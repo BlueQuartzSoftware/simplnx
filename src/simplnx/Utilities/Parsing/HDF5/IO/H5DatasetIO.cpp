@@ -87,7 +87,7 @@ std::string GetNameFromFilterType(H5Z_filter_t id)
  * @param dims Specifies full dataset dimensions.
  * @param elementByteSize Specifies bytes per value.
  * @param compressionLevel Specifies gzip level from 0 through 9.
- * @return An owned property list, an empty handle when compression is disabled or the dataset is below the size threshold (pass H5P_DEFAULT), or an error.
+ * @return An owned property list, an empty handle when compression is disabled, the dataset is empty, or the dataset is below the size threshold (pass H5P_DEFAULT), or an error.
  * @pre The caller holds support::ApiLock().
  *
  * BundleOuterSlabs targets approximately 1 MiB C-order chunks. Large slices use
@@ -121,7 +121,10 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
     const usize castD = static_cast<usize>(d);
     if(castD == 0)
     {
-      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcplLocked encountered a zero-valued dimension");
+      // A zero-valued dimension means an empty dataset (for example a NeighborList
+      // where no feature has neighbors). HDF5 cannot chunk a zero-sized dataset,
+      // but it can store one contiguously, so use the default creation properties.
+      return {hdf5::PropertyListIdHandle{}};
     }
     if(totalBytes > std::numeric_limits<usize>::max() / castD)
     {
