@@ -30,6 +30,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ComputeKernelAvgMisorientationsTest.cpp
   ComputeFeatureNeighborMisorientationsTest.cpp
   FeatureNeighborOrientationTestUtils.cpp
+  ComputeMDFTest.cpp
   ComputeMisorientationsTest.cpp
   ComputeQuaternionConjugateTest.cpp
   ComputeSchmidsTest.cpp
