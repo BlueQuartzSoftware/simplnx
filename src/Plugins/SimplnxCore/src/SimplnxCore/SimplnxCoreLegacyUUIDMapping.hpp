@@ -83,6 +83,7 @@
 #include "SimplnxCore/Filters/NearestPointFuseRegularGridsFilter.hpp"
 #include "SimplnxCore/Filters/PadImageGeometryFilter.hpp"
 #include "SimplnxCore/Filters/PointSampleTriangleGeometryFilter.hpp"
+#include "SimplnxCore/Filters/PottsModelFilter.hpp"
 #include "SimplnxCore/Filters/M3CSurfaceMeshingFilter.hpp"
 #include "SimplnxCore/Filters/QuickSurfaceMeshFilter.hpp"
 #include "SimplnxCore/Filters/ReadCSVFileFilter.hpp"
@@ -239,6 +240,7 @@ namespace nx::core
     {nx::core::Uuid::FromString("9f77b4a9-6416-5220-a688-115f4e14c90d").value(), {.simplnx_uuid=nx::core::FilterTraits<ComputeLargestCrossSectionsFilter>::uuid, .convert_json=&ComputeLargestCrossSectionsFilter::FromSIMPLJson}}, // ComputeLargestCrossSections
     {nx::core::Uuid::FromString("b9134758-d5e5-59dd-9907-28d23e0e0143").value(), {.simplnx_uuid=nx::core::FilterTraits<WriteStlFileFilter>::uuid, .convert_json=&WriteStlFileFilter::FromSIMPLJson}}, // WriteStlFile
     {nx::core::Uuid::FromString("ac99b706-d1e0-5f78-9246-fbbe1efd93d2").value(), {.simplnx_uuid=nx::core::FilterTraits<AddBadDataFilter>::uuid, .convert_json=&AddBadDataFilter::FromSIMPLJson}}, // AddBadData
+    {nx::core::Uuid::FromString("e15ec84b-1e02-53a6-a830-59e0813775a1").value(), {.simplnx_uuid=nx::core::FilterTraits<PottsModelFilter>::uuid, .convert_json=&PottsModelFilter::FromSIMPLJson}}, // PottsModel
     {nx::core::Uuid::FromString("52b2918a-4fb5-57aa-97d4-ccc084b89572").value(), {.simplnx_uuid=nx::core::FilterTraits<AppendImageGeometryFilter>::uuid, .convert_json=&AppendImageGeometryFilter::FromSIMPLJson}}, // AppendImageGeometry
     {nx::core::Uuid::FromString("a1e9cf6d-2d1b-573e-98b8-0314c993d2b6").value(), {.simplnx_uuid=nx::core::FilterTraits<ComputeFeatureClusteringFilter>::uuid, .convert_json=&ComputeFeatureClusteringFilter::FromSIMPLJson}}, // ComputeFeatureClustering
     {nx::core::Uuid::FromString("8efc447d-1c92-5ec5-885c-60b4a597835c").value(), {.simplnx_uuid=nx::core::FilterTraits<WriteOnScaleTableFileFilter>::uuid, .convert_json=&WriteOnScaleTableFileFilter::FromSIMPLJson}}, // ExportOnScaleTableFile
