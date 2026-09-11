@@ -221,6 +221,8 @@ constexpr StringLiteralType k_DataContainerProxyKey = "Data Containers";
 constexpr StringLiteralType k_AttributeMatrixProxyKey = "Attribute Matricies";
 constexpr StringLiteralType k_DataArrayProxyKey = "Data Arrays";
 constexpr StringLiteralType k_DataObjectNameKey = "Name";
+constexpr StringLiteralType k_CellEnsembleDataName = "CellEnsembleData";
+constexpr StringLiteralType k_StatisticsName = "Statistics";
 } // namespace
 
 Result<DataContainerReaderFilterParameterConverter::ValueType> DataContainerReaderFilterParameterConverter::Convert(const nlohmann::json& json)
@@ -256,7 +258,15 @@ Result<DataContainerReaderFilterParameterConverter::ValueType> DataContainerRead
       for(const auto& daIter : amIter[k_DataArrayProxyKey])
       {
         std::string daName = daIter[k_DataObjectNameKey].get<std::string>();
-        dataPaths.emplace_back(amPath.createChildPath(daName));
+        if(amName == k_CellEnsembleDataName && daName == k_StatisticsName)
+        {
+          // The legacy importer creates a Statistics group under the DataContainer instead of under CellEnsembleData.
+          dataPaths.emplace_back(dcPath.createChildPath(daName));
+        }
+        else
+        {
+          dataPaths.emplace_back(amPath.createChildPath(daName));
+        }
       }
 
       dataPaths.push_back(std::move(amPath));
