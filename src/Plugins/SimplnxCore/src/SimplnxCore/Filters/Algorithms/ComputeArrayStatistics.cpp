@@ -4,6 +4,7 @@
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/IO/Generic/IExternalSort.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/ChunkAlignedTransfer.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
@@ -15,11 +16,18 @@
 
 #include <nonstd/span.hpp>
 
+#ifdef SIMPLNX_ENABLE_MULTICORE
+#include <tbb/enumerable_thread_specific.h>
+#endif
+
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -1808,6 +1816,1101 @@ Result<> WriteStatisticsOutput(DataArray<T>* outputArray, const T* values, usize
 }
 
 /**
+ * @brief Bulk-reads one tuple range and names the array and range in any error.
+ * @tparam U Store value type.
+ * @param store Source store.
+ * @param offset First tuple.
+ * @param buffer Destination with one value for each tuple.
+ * @param arrayPath Array path for diagnostics.
+ * @return Bulk-read result.
+ */
+template <typename U>
+Result<> ReadStatisticsTuples(const AbstractDataStore<U>& store, usize offset, nonstd::span<U> buffer, const DataPath& arrayPath)
+{
+  Result<> result = store.copyIntoBuffer(offset, buffer);
+  if(result.invalid())
+  {
+    for(auto& error : result.errors())
+    {
+      error.message = fmt::format("ComputeArrayStatistics: bulk read failed for array '{}' over tuple range [{}, {}): {}", arrayPath.toString(), offset, offset + buffer.size(), error.message);
+    }
+  }
+  return result;
+}
+
+/**
+ * @brief Writes one output only when its statistic is requested.
+ * @tparam U Output value type.
+ * @param dataStructure Owns the output array.
+ * @param isRequested True when the filter requests this statistic.
+ * @param path Output array path.
+ * @param values Source values.
+ * @param count Number of values.
+ * @return Validation or bulk-write result.
+ */
+template <typename U>
+Result<> WriteRequestedStatisticsOutput(DataStructure& dataStructure, bool isRequested, const DataPath& path, const U* values, usize count)
+{
+  if(!isRequested)
+  {
+    return {};
+  }
+  return WriteStatisticsOutput(dataStructure.getDataAs<DataArray<U>>(path), values, count, path);
+}
+
+/**
+ * @struct ScalarStatisticsValues
+ * @brief Borrows the per-group scalar results that the bounded implementations write.
+ * @tparam T Input and extrema value type.
+ */
+template <typename T>
+struct ScalarStatisticsValues
+{
+  usize group_count = 0;                        // Number of values in each result array.
+  const uint64* lengths = nullptr;              // Selected-value counts.
+  const T* minimums = nullptr;                  // Minimum values.
+  const T* maximums = nullptr;                  // Maximum values.
+  const float32* means = nullptr;               // Means.
+  const float32* medians = nullptr;             // Medians.
+  const float32* standard_deviations = nullptr; // Population standard deviations.
+  const float32* summations = nullptr;          // Sums.
+  const int32* unique_counts = nullptr;         // Unique-value counts.
+};
+
+/**
+ * @brief Bulk-writes the requested scalar outputs in a fixed order.
+ * @tparam T Input and extrema value type.
+ * @param dataStructure Owns the output arrays.
+ * @param inputValues Selected statistics and output paths.
+ * @param values Results for every output group.
+ * @param shouldCancel Checked before each output write.
+ * @return First validation or bulk-write error; cancellation returns a valid result and leaves later outputs unwritten.
+ */
+template <typename T>
+Result<> WriteScalarStatisticsOutputs(DataStructure& dataStructure, const ComputeArrayStatisticsInputValues& inputValues, const ScalarStatisticsValues<T>& values, const std::atomic_bool& shouldCancel)
+{
+  const usize count = values.group_count;
+  const std::array<std::function<Result<>()>, 8> writes = {
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_length, inputValues.length_array_name, values.lengths, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_min, inputValues.minimum_array_name, values.minimums, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_max, inputValues.maximum_array_name, values.maximums, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_mean, inputValues.mean_array_name, values.means, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_median, inputValues.median_array_name, values.medians, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_std_deviation, inputValues.std_deviation_array_name, values.standard_deviations, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_summation, inputValues.summation_array_name, values.summations, count); },
+      [&]() { return WriteRequestedStatisticsOutput(dataStructure, inputValues.find_num_unique_values, inputValues.num_unique_values_name, values.unique_counts, count); },
+  };
+  for(const auto& write : writes)
+  {
+    if(shouldCancel)
+    {
+      return {};
+    }
+    Result<> writeResult = write();
+    if(writeResult.invalid())
+    {
+      return writeResult;
+    }
+  }
+  return {};
+}
+
+/**
+ * @brief Removes existing Mode entries and sizes the Mode output to the output groups.
+ * @tparam T Input value type.
+ * @param modeArray Mode output.
+ * @param groupCount Number of output groups.
+ * @param modePath Mode output path for diagnostics.
+ * @return Resize or storage error.
+ */
+template <typename T>
+Result<> ResetModeOutput(NeighborList<T>& modeArray, usize groupCount, const DataPath& modePath)
+{
+  try
+  {
+    modeArray.clearAllLists();
+    Result<> resizeResult = modeArray.resizeTuples({groupCount});
+    if(resizeResult.invalid())
+    {
+      for(auto& error : resizeResult.errors())
+      {
+        error.message = fmt::format("ComputeArrayStatistics: could not resize Mode output '{}' to {} tuples: {}", modePath.toString(), groupCount, error.message);
+      }
+    }
+    return resizeResult;
+  } catch(const std::exception& exception)
+  {
+    return MakeErrorResult(-57309, fmt::format("ComputeArrayStatistics: could not initialize Mode output '{}': {}", modePath.toString(), exception.what()));
+  }
+}
+
+/**
+ * @brief Appends one Mode value to one output group.
+ * @tparam T Input value type.
+ * @param modeArray Mode output.
+ * @param group Output group.
+ * @param value Mode value.
+ * @param modePath Mode output path for diagnostics.
+ * @return Storage error.
+ */
+template <typename T>
+Result<> AppendModeValue(NeighborList<T>& modeArray, usize group, const T& value, const DataPath& modePath)
+{
+  try
+  {
+    modeArray.addEntry(static_cast<int32>(group), value);
+  } catch(const std::exception& exception)
+  {
+    return MakeErrorResult(-57314, fmt::format("ComputeArrayStatistics: could not append a Mode value to output group {} in '{}': {}", group, modePath.toString(), exception.what()));
+  }
+  return {};
+}
+
+// Target bytes for the value, mask and output pages combined.
+constexpr usize k_ScanPageBytes = 32ULL * 1024ULL * 1024ULL;
+// A block is the unit of parallel work. Blocks lie on a global tuple grid, so ordered merges do not depend on the page size.
+constexpr usize k_ScanBlockBytes = 1024ULL * 1024ULL;
+
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+std::atomic<usize> GScanPageBytesOverride{0};   // Test page byte budget; 0 selects the production size.
+std::atomic<usize> GScanBlockTuplesOverride{0}; // Test block tuple count; 0 selects the production size.
+std::atomic<usize> GHistogramPages{0};          // Parallel histogram page dispatches.
+std::atomic<usize> GMomentPages{0};             // Parallel count, extrema, and sum page dispatches.
+std::atomic<usize> GDeviationPages{0};          // Parallel squared-difference page dispatches.
+std::atomic<usize> GStandardizePages{0};        // Parallel standardization page dispatches.
+#endif
+
+/**
+ * @enum ScanPageKind
+ * @brief Names the work of one parallel page dispatch.
+ */
+enum class ScanPageKind : uint8
+{
+  Histogram,
+  Moment,
+  Deviation,
+  Standardize
+};
+
+/**
+ * @brief Returns the page byte budget.
+ * @return Budget over every buffer that one page reads or writes.
+ */
+usize ScanPageBytes()
+{
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+  if(const usize pageBytes = GScanPageBytesOverride.load(std::memory_order_relaxed); pageBytes != 0)
+  {
+    return pageBytes;
+  }
+#endif
+  return k_ScanPageBytes;
+}
+
+/**
+ * @brief Returns the tuples in one parallel block.
+ * @tparam T Input value type.
+ * @return Block size in tuples of T, so it does not depend on the presence of a mask.
+ */
+template <typename T>
+usize ScanBlockTuples()
+{
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+  if(const usize blockTuples = GScanBlockTuplesOverride.load(std::memory_order_relaxed); blockTuples != 0)
+  {
+    return blockTuples;
+  }
+#endif
+  return k_ScanBlockBytes / sizeof(T);
+}
+
+/**
+ * @struct ReductionPagePlan
+ * @brief Page and block sizes of one reduction pass.
+ *
+ * page_tuples is a whole multiple of block_tuples, and every page starts at a multiple of page_tuples. Thus global
+ * block b always covers tuples [b * block_tuples, (b + 1) * block_tuples). The page size has no effect on it.
+ */
+struct ReductionPagePlan
+{
+  usize block_tuples = 1; // Tuples in one block.
+  usize page_tuples = 1;  // Tuples in one page.
+};
+
+/**
+ * @brief Plans the pages of a reduction pass.
+ * @tparam T Input value type.
+ * @param bytesPerTuple Bytes that one tuple occupies in every page buffer.
+ * @return Plan whose page holds at least one block.
+ */
+template <typename T>
+ReductionPagePlan PlanReductionPages(usize bytesPerTuple)
+{
+  const usize blockTuples = ScanBlockTuples<T>();
+  const usize budgetTuples = ScanPageBytes() / bytesPerTuple;
+  return {.block_tuples = blockTuples, .page_tuples = std::max(blockTuples, (budgetTuples / blockTuples) * blockTuples)};
+}
+
+/**
+ * @brief Runs one function for each block of one resident page on all cores.
+ * @tparam BlockFunction Callable that accepts a block index of the page.
+ * @param blockCount Blocks in the page.
+ * @param kind Work type for the test witness.
+ * @param shouldCancel Checked before each block; a cancelled page leaves the remaining blocks unprocessed.
+ * @param blockFunction Reduces or transforms one block of caller-owned buffers.
+ *
+ * The workers touch only resident buffers that the caller owns. Store I/O stays on the calling thread. Thus the
+ * parallel loop does not depend on the store type, and the parallel algorithm receives no store.
+ */
+template <typename BlockFunction>
+void RunPageBlocks(usize blockCount, ScanPageKind kind, const std::atomic_bool& shouldCancel, const BlockFunction& blockFunction)
+{
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+  switch(kind)
+  {
+  case ScanPageKind::Histogram:
+    GHistogramPages.fetch_add(1, std::memory_order_relaxed);
+    break;
+  case ScanPageKind::Moment:
+    GMomentPages.fetch_add(1, std::memory_order_relaxed);
+    break;
+  case ScanPageKind::Deviation:
+    GDeviationPages.fetch_add(1, std::memory_order_relaxed);
+    break;
+  case ScanPageKind::Standardize:
+    GStandardizePages.fetch_add(1, std::memory_order_relaxed);
+    break;
+  }
+#else
+  (void)kind;
+#endif
+  ParallelDataAlgorithm algorithm;
+  algorithm.setRange(0, blockCount);
+  algorithm.execute([&](const Range& range) {
+    for(usize blockIndex = range.min(); blockIndex < range.max(); ++blockIndex)
+    {
+      if(shouldCancel)
+      {
+        return;
+      }
+      blockFunction(blockIndex);
+    }
+  });
+}
+
+/**
+ * @class StatisticsPageReader
+ * @brief Owns the value and mask page buffers of one whole-array scan and fills them with serial bulk reads.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ */
+template <typename T, typename MaskT>
+class StatisticsPageReader
+{
+public:
+  /**
+   * @brief Allocates page buffers.
+   * @param valueStore Input values.
+   * @param maskStore Optional mask.
+   * @param inputValues Supplies array paths for diagnostics.
+   * @param capacityTuples Largest page.
+   * @pre Every argument outlives the reader.
+   */
+  StatisticsPageReader(const AbstractDataStore<T>& valueStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues, usize capacityTuples)
+  : m_ValueStore(valueStore)
+  , m_MaskStore(maskStore)
+  , m_InputValues(inputValues)
+  , m_Values(std::make_unique_for_overwrite<T[]>(capacityTuples))
+  , m_Mask(maskStore == nullptr ? nullptr : std::make_unique_for_overwrite<MaskT[]>(capacityTuples))
+  {
+  }
+
+  /**
+   * @brief Reads values, then the mask, for one tuple range.
+   * @param offset First tuple.
+   * @param count Tuples to read; at most the capacity.
+   * @return First bulk-read error.
+   */
+  Result<> read(usize offset, usize count)
+  {
+    Result<> result = ReadStatisticsTuples(m_ValueStore, offset, nonstd::span<T>(m_Values.get(), count), m_InputValues.selected_array_path);
+    if(result.invalid() || m_MaskStore == nullptr)
+    {
+      return result;
+    }
+    return ReadStatisticsTuples(*m_MaskStore, offset, nonstd::span<MaskT>(m_Mask.get(), count), m_InputValues.mask_array_path);
+  }
+
+  /**
+   * @brief Returns the value page.
+   * @return Values of the last read.
+   */
+  const T* values() const
+  {
+    return m_Values.get();
+  }
+
+  /**
+   * @brief Returns the mask page.
+   * @return Mask of the last read, or nullptr when every tuple is selected.
+   */
+  const MaskT* mask() const
+  {
+    return m_Mask.get();
+  }
+
+private:
+  const AbstractDataStore<T>& m_ValueStore;
+  const AbstractDataStore<MaskT>* m_MaskStore = nullptr;
+  const ComputeArrayStatisticsInputValues& m_InputValues;
+  std::unique_ptr<T[]> m_Values;
+  std::unique_ptr<MaskT[]> m_Mask;
+};
+
+/**
+ * @brief Returns the bytes that one tuple occupies in the value and mask page buffers.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param maskStore Optional mask.
+ * @return Value bytes plus mask bytes of one tuple.
+ */
+template <typename T, typename MaskT>
+usize ValueAndMaskTupleBytes(const AbstractDataStore<MaskT>* maskStore)
+{
+  return sizeof(T) + (maskStore == nullptr ? 0 : sizeof(MaskT));
+}
+
+/**
+ * @brief Tells if one page tuple is selected.
+ * @tparam MaskT Mask value type.
+ * @param mask Mask page, or nullptr when every tuple is selected.
+ * @param index Tuple index in the page.
+ * @return True when the tuple takes part in the statistics.
+ */
+template <typename MaskT>
+bool IsSelected(const MaskT* mask, usize index)
+{
+  return mask == nullptr || static_cast<bool>(mask[index]);
+}
+
+/**
+ * @struct WholeArrayStatistics
+ * @brief Results of one ungrouped bounded scan.
+ * @tparam T Input and extrema value type.
+ */
+template <typename T>
+struct WholeArrayStatistics
+{
+  uint64 length = 0;                 // Selected values.
+  T minimum = {};                    // Minimum; T{} for an empty selection.
+  T maximum = {};                    // Maximum; T{} for an empty selection.
+  float32 summation = 0.0F;          // Float32 cast of the exact or Float64 sum.
+  float32 mean = 0.0F;               // Summation divided by the Float32 length; Boolean input divides the exact count in Float64.
+  float32 median = 0.0F;             // Median; computed by the histogram engine only.
+  float32 standard_deviation = 0.0F; // Population deviation; computed only when requested.
+  int32 unique_count = 0;            // Unique values; computed by the histogram engine only.
+  std::vector<T> modes;              // Values with the largest count in ascending order; histogram engine only.
+};
+
+/**
+ * @brief Tells if the one-pass histogram engine covers a value type.
+ * @tparam T Input value type.
+ *
+ * A histogram of Boolean or 8/16-bit values has at most 65536 counters. It gives every whole-array statistic
+ * exactly, including median, mode, and unique counts.
+ */
+template <typename T>
+constexpr bool k_UsesHistogramEngine = std::is_same_v<T, bool> || (std::is_integral_v<T> && sizeof(T) <= 2);
+
+/**
+ * @brief Number of histogram counters: one for each representable value.
+ * @tparam T Boolean or 8/16-bit input type.
+ */
+template <typename T>
+constexpr usize k_HistogramBins = std::is_same_v<T, bool> ? 2 : (usize{1} << (8 * sizeof(T)));
+
+/**
+ * @brief Maps a value to its counter.
+ * @tparam T Boolean or 8/16-bit input type.
+ * @param value Input value.
+ * @return Counter index. Ascending counters are ascending values, also for signed types.
+ */
+template <typename T>
+usize HistogramBin(T value)
+{
+  return static_cast<usize>(static_cast<int32>(value) - static_cast<int32>(std::numeric_limits<T>::min()));
+}
+
+/**
+ * @brief Maps a counter back to its value.
+ * @tparam T Boolean or 8/16-bit input type.
+ * @param bin Counter index.
+ * @return Value that the counter counts.
+ */
+template <typename T>
+T HistogramValue(usize bin)
+{
+  return static_cast<T>(static_cast<int32>(bin) + static_cast<int32>(std::numeric_limits<T>::min()));
+}
+
+/**
+ * @brief Adds the selected values of one block to a histogram.
+ * @tparam T Boolean or 8/16-bit input type.
+ * @tparam MaskT Mask value type.
+ * @param values Block values.
+ * @param mask Block mask, or nullptr when every tuple is selected.
+ * @param count Tuples in the block.
+ * @param histogram Counters of the calling thread.
+ */
+template <typename T, typename MaskT>
+void countBlockValues(const T* values, const MaskT* mask, usize count, uint64* histogram)
+{
+  if(mask == nullptr)
+  {
+    for(usize index = 0; index < count; ++index)
+    {
+      ++histogram[HistogramBin(values[index])];
+    }
+    return;
+  }
+  // Adding the selection flag keeps the loop free of a data-dependent branch.
+  for(usize index = 0; index < count; ++index)
+  {
+    histogram[HistogramBin(values[index])] += static_cast<uint64>(static_cast<bool>(mask[index]));
+  }
+}
+
+/**
+ * @class ThreadHistograms
+ * @brief One histogram for each thread that takes part in a scan.
+ * @tparam T Input value type.
+ *
+ * The histograms live for the whole scan and are merged once at the end. Integer counts commute, so the merged
+ * result does not depend on which thread counted which block. For 16-bit input each participating thread holds
+ * 512 KiB of counters. This scratch memory is outside the cache budget, like the page buffers.
+ */
+template <typename T>
+class ThreadHistograms
+{
+public:
+  /**
+   * @brief Prepares one zeroed histogram for each thread that asks for one.
+   */
+  ThreadHistograms()
+#ifdef SIMPLNX_ENABLE_MULTICORE
+  : m_Histograms([]() { return std::vector<uint64>(k_HistogramBins<T>, 0); })
+#else
+  : m_Histogram(k_HistogramBins<T>, 0)
+#endif
+  {
+  }
+
+  /**
+   * @brief Returns the counters of the calling thread.
+   * @return First counter; the calling thread is the only user of these counters.
+   */
+  uint64* local()
+  {
+#ifdef SIMPLNX_ENABLE_MULTICORE
+    return m_Histograms.local().data();
+#else
+    return m_Histogram.data();
+#endif
+  }
+
+  /**
+   * @brief Returns the sum of every thread's counters.
+   * @return Merged counters.
+   * @pre No worker uses the histograms.
+   */
+  std::vector<uint64> merge()
+  {
+#ifdef SIMPLNX_ENABLE_MULTICORE
+    std::vector<uint64> merged(k_HistogramBins<T>, 0);
+    m_Histograms.combine_each([&merged](const std::vector<uint64>& histogram) {
+      for(usize bin = 0; bin < merged.size(); ++bin)
+      {
+        merged[bin] += histogram[bin];
+      }
+    });
+    return merged;
+#else
+    return m_Histogram;
+#endif
+  }
+
+private:
+#ifdef SIMPLNX_ENABLE_MULTICORE
+  tbb::enumerable_thread_specific<std::vector<uint64>> m_Histograms;
+#else
+  std::vector<uint64> m_Histogram;
+#endif
+};
+
+/**
+ * @brief Derives every whole-array statistic from a merged value histogram.
+ * @tparam T Boolean or 8/16-bit input type.
+ * @param histogram Count of each value.
+ * @param findStdDeviation True when the deviation is requested.
+ * @return Statistics that equal the element-order bounded formulas.
+ *
+ * Length, extrema, sum, mean, median, modes, and unique count are exact. The deviation uses the element-order
+ * expression Float64(value - mean) for each value and weights its square by the count. Thus only the order of the
+ * Float64 summation differs, and the result equals the element-order result within summation rounding.
+ */
+template <typename T>
+WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram, bool findStdDeviation)
+{
+  using GlobalSumType = std::conditional_t<std::is_signed_v<T>, int64, uint64>;
+  WholeArrayStatistics<T> statistics;
+  // Unsigned accumulation wraps in a defined way; the cast back gives the signed sum.
+  uint64 sumBits = 0;
+  uint64 maximumCount = 0;
+  std::optional<usize> firstBin;
+  usize lastBin = 0;
+  for(usize bin = 0; bin < histogram.size(); ++bin)
+  {
+    const uint64 count = histogram[bin];
+    if(count == 0)
+    {
+      continue;
+    }
+    if(!firstBin.has_value())
+    {
+      firstBin = bin;
+    }
+    lastBin = bin;
+    statistics.length += count;
+    sumBits += static_cast<uint64>(static_cast<int64>(HistogramValue<T>(bin))) * count;
+    maximumCount = std::max(maximumCount, count);
+    ++statistics.unique_count;
+  }
+  if(!firstBin.has_value())
+  {
+    return statistics;
+  }
+  statistics.minimum = HistogramValue<T>(*firstBin);
+  statistics.maximum = HistogramValue<T>(lastBin);
+  statistics.summation = static_cast<float32>(static_cast<GlobalSumType>(sumBits));
+  if constexpr(std::is_same_v<T, bool>)
+  {
+    // Divide the exact true count in Float64, as the grouped engine does, so the mean is rounded once.
+    statistics.mean = static_cast<float32>(static_cast<float64>(sumBits) / static_cast<float64>(statistics.length));
+  }
+  else
+  {
+    statistics.mean = statistics.summation / static_cast<float32>(statistics.length);
+  }
+
+  const uint64 lowerPosition = (statistics.length - 1) / 2;
+  const uint64 upperPosition = statistics.length / 2;
+  T medianLower = {};
+  T medianUpper = {};
+  float64 sumOfDifferences = 0.0;
+  uint64 runPosition = 0;
+  for(usize bin = *firstBin; bin <= lastBin; ++bin)
+  {
+    const uint64 count = histogram[bin];
+    if(count == 0)
+    {
+      continue;
+    }
+    const T value = HistogramValue<T>(bin);
+    const uint64 runEnd = runPosition + count;
+    if(runPosition <= lowerPosition && lowerPosition < runEnd)
+    {
+      medianLower = value;
+    }
+    if(runPosition <= upperPosition && upperPosition < runEnd)
+    {
+      medianUpper = value;
+    }
+    runPosition = runEnd;
+    if(count == maximumCount)
+    {
+      statistics.modes.push_back(value);
+    }
+    if(findStdDeviation)
+    {
+      const float64 difference = static_cast<float64>(value - statistics.mean);
+      sumOfDifferences += static_cast<float64>(count) * (difference * difference);
+    }
+  }
+  statistics.median = statistics.length % 2 == 1 ? static_cast<float32>(medianUpper) : static_cast<float32>((medianLower + medianUpper) * 0.5F);
+  if(findStdDeviation)
+  {
+    statistics.standard_deviation = static_cast<float32>(std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length)));
+  }
+  return statistics;
+}
+
+/**
+ * @brief Computes whole-array statistics of Boolean or 8/16-bit input in one bounded pass.
+ * @tparam T Boolean or 8/16-bit input type.
+ * @tparam MaskT Mask value type.
+ * @param inputStore Input values.
+ * @param maskStore Optional mask.
+ * @param inputValues Selected statistics and array paths.
+ * @param shouldCancel Checked between pages and before each block.
+ * @return Bulk-read error, or statistics; after cancellation the statistics are incomplete.
+ */
+template <typename T, typename MaskT>
+Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
+                                                           const std::atomic_bool& shouldCancel)
+{
+  const usize tupleCount = inputStore.getNumberOfTuples();
+  const ReductionPagePlan plan = PlanReductionPages<T>(ValueAndMaskTupleBytes<T>(maskStore));
+  StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, std::min(plan.page_tuples, tupleCount));
+  ThreadHistograms<T> histograms;
+  for(usize offset = 0; offset < tupleCount; offset += plan.page_tuples)
+  {
+    if(shouldCancel)
+    {
+      return {WholeArrayStatistics<T>{}};
+    }
+    const usize count = std::min(plan.page_tuples, tupleCount - offset);
+    Result<> readResult = reader.read(offset, count);
+    if(readResult.invalid())
+    {
+      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(readResult));
+    }
+    if(shouldCancel)
+    {
+      return {WholeArrayStatistics<T>{}};
+    }
+    const usize blockCount = (count + plan.block_tuples - 1) / plan.block_tuples;
+    RunPageBlocks(blockCount, ScanPageKind::Histogram, shouldCancel, [&](usize blockIndex) {
+      const usize blockStart = blockIndex * plan.block_tuples;
+      const MaskT* maskPtr = reader.mask();
+      CountBlockValues(reader.values() + blockStart, maskPtr == nullptr ? nullptr : maskPtr + blockStart, std::min(plan.block_tuples, count - blockStart), histograms.local());
+    });
+  }
+  if(shouldCancel)
+  {
+    return {WholeArrayStatistics<T>{}};
+  }
+  return {SummarizeHistogram<T>(histograms.merge(), inputValues.find_std_deviation)};
+}
+
+/**
+ * @brief Accumulator type of block sums.
+ * @tparam T Input value type.
+ *
+ * Integer inputs sum in UInt64, so wraparound is defined in any order. Floating-point inputs sum in Float64.
+ */
+template <typename T>
+using MomentSumType = std::conditional_t<std::is_integral_v<T>, uint64, float64>;
+
+/**
+ * @struct BlockMoments
+ * @brief Count, extrema, and sum of the selected values of one block.
+ * @tparam T Input value type.
+ *
+ * Extrema start at the max() and lowest() sentinels and change only on a strict comparison. Thus NaN never
+ * becomes an extremum, and the first of equal values (for example -0 before +0) is kept.
+ */
+template <typename T>
+struct BlockMoments
+{
+  uint64 count = 0;                             // Selected values.
+  T minimum = std::numeric_limits<T>::max();    // Minimum or sentinel.
+  T maximum = std::numeric_limits<T>::lowest(); // Maximum or sentinel.
+  MomentSumType<T> sum = 0;                     // Sum; NaN propagates.
+};
+
+/**
+ * @brief Reduces the selected values of one block to count, extrema, and sum.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param values Block values.
+ * @param mask Block mask, or nullptr when every tuple is selected.
+ * @param count Tuples in the block.
+ * @return Block partial.
+ */
+template <typename T, typename MaskT>
+BlockMoments<T> ReduceBlockMoments(const T* values, const MaskT* mask, usize count)
+{
+  BlockMoments<T> moments;
+  for(usize index = 0; index < count; ++index)
+  {
+    if(!IsSelected(mask, index))
+    {
+      continue;
+    }
+    const T value = values[index];
+    ++moments.count;
+    if(value < moments.minimum)
+    {
+      moments.minimum = value;
+    }
+    if(value > moments.maximum)
+    {
+      moments.maximum = value;
+    }
+    moments.sum += static_cast<MomentSumType<T>>(value);
+  }
+  return moments;
+}
+
+/**
+ * @brief Merges one block into the running total.
+ * @tparam T Input value type.
+ * @param total Running total of all earlier blocks.
+ * @param block Next block in ascending block order.
+ *
+ * The strict comparisons make the merged extrema equal to one element-order scan. An empty block is skipped.
+ */
+template <typename T>
+void MergeBlockMoments(BlockMoments<T>& total, const BlockMoments<T>& block)
+{
+  if(block.count == 0)
+  {
+    return;
+  }
+  total.count += block.count;
+  if(block.minimum < total.minimum)
+  {
+    total.minimum = block.minimum;
+  }
+  if(block.maximum > total.maximum)
+  {
+    total.maximum = block.maximum;
+  }
+  total.sum += block.sum;
+}
+
+/**
+ * @struct BlockDeviation
+ * @brief Selected-value count and Float64 sum of squared differences from the mean of one block.
+ */
+struct BlockDeviation
+{
+  uint64 count = 0;             // Selected values.
+  float64 sum_of_squares = 0.0; // Sum of Float64(value - mean) squared.
+};
+
+/**
+ * @brief Sums the squared differences of the selected values of one block from the mean.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param values Block values.
+ * @param mask Block mask, or nullptr when every tuple is selected.
+ * @param count Tuples in the block.
+ * @param mean Whole-array Float32 mean.
+ * @return Block partial.
+ *
+ * The difference uses the element-order expression. The subtraction is in the promoted type of T and Float32,
+ * and only its result converts to Float64.
+ */
+template <typename T, typename MaskT>
+BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize count, float32 mean)
+{
+  BlockDeviation deviation;
+  for(usize index = 0; index < count; ++index)
+  {
+    if(!IsSelected(mask, index))
+    {
+      continue;
+    }
+    const float64 difference = static_cast<float64>(values[index] - mean);
+    deviation.sum_of_squares += difference * difference;
+    ++deviation.count;
+  }
+  return deviation;
+}
+
+/**
+ * @brief Computes whole-array count, extrema, sum, mean, and optional deviation of any numeric input in two passes.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param inputStore Input values.
+ * @param maskStore Optional mask.
+ * @param inputValues Selected statistics and array paths.
+ * @param shouldCancel Checked between pages and before each block.
+ * @return Bulk-read error, or statistics without median, modes, and unique count; after cancellation the statistics
+ * are incomplete.
+ *
+ * Each pass reduces fixed blocks into per-block slots on all cores, then merges the slots in block order on the
+ * calling thread. The merge order depends only on the global block grid, so the result is the same for every
+ * thread count and page size. Integer sums are exact. The mean and the per-element deviation expression are the
+ * element-order formulas; only Float64 sums regroup by block.
+ */
+template <typename T, typename MaskT>
+Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
+                                                        const std::atomic_bool& shouldCancel)
+{
+  using GlobalSumType = std::conditional_t<std::is_integral_v<T>, std::conditional_t<std::is_signed_v<T>, int64, uint64>, float64>;
+  const usize tupleCount = inputStore.getNumberOfTuples();
+  const ReductionPagePlan plan = PlanReductionPages<T>(ValueAndMaskTupleBytes<T>(maskStore));
+  const usize capacityTuples = std::min(plan.page_tuples, tupleCount);
+  StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, capacityTuples);
+  const usize maximumBlocks = (capacityTuples + plan.block_tuples - 1) / plan.block_tuples;
+
+  // Reads every page, reduces its blocks into slots in parallel, then merges the slots in block order.
+  const auto scanPages = [&](ScanPageKind kind, auto& slots, const auto& reduceBlock, const auto& mergeSlot) -> Result<> {
+    for(usize offset = 0; offset < tupleCount; offset += plan.page_tuples)
+    {
+      if(shouldCancel)
+      {
+        return {};
+      }
+      const usize count = std::min(plan.page_tuples, tupleCount - offset);
+      Result<> readResult = reader.read(offset, count);
+      if(readResult.invalid())
+      {
+        return readResult;
+      }
+      if(shouldCancel)
+      {
+        return {};
+      }
+      const usize blockCount = (count + plan.block_tuples - 1) / plan.block_tuples;
+      RunPageBlocks(blockCount, kind, shouldCancel, [&](usize blockIndex) {
+        const usize blockStart = blockIndex * plan.block_tuples;
+        const MaskT* maskPtr = reader.mask();
+        slots[blockIndex] = reduceBlock(reader.values() + blockStart, maskPtr == nullptr ? nullptr : maskPtr + blockStart, std::min(plan.block_tuples, count - blockStart));
+      });
+      if(shouldCancel)
+      {
+        return {};
+      }
+      for(usize blockIndex = 0; blockIndex < blockCount; ++blockIndex)
+      {
+        mergeSlot(slots[blockIndex]);
+      }
+    }
+    return {};
+  };
+
+  WholeArrayStatistics<T> statistics;
+  BlockMoments<T> total;
+  {
+    std::vector<BlockMoments<T>> slots(maximumBlocks);
+    Result<> passResult = scanPages(
+        ScanPageKind::Moment, slots, [](const T* values, const MaskT* mask, usize count) { return ReduceBlockMoments(values, mask, count); },
+        [&total](const BlockMoments<T>& block) { MergeBlockMoments(total, block); });
+    if(passResult.invalid())
+    {
+      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(passResult));
+    }
+    if(shouldCancel)
+    {
+      return {statistics};
+    }
+  }
+  statistics.length = total.count;
+  if(statistics.length == 0)
+  {
+    return {statistics};
+  }
+  statistics.minimum = total.minimum;
+  statistics.maximum = total.maximum;
+  statistics.summation = static_cast<float32>(static_cast<GlobalSumType>(total.sum));
+  statistics.mean = statistics.summation / static_cast<float32>(statistics.length);
+
+  if(inputValues.find_std_deviation)
+  {
+    float64 sumOfDifferences = 0.0;
+    std::vector<BlockDeviation> slots(maximumBlocks);
+    const float32 mean = statistics.mean;
+    Result<> passResult = scanPages(
+        ScanPageKind::Deviation, slots, [mean](const T* values, const MaskT* mask, usize count) { return ReduceBlockDeviation(values, mask, count, mean); },
+        [&sumOfDifferences](const BlockDeviation& block) {
+          if(block.count != 0)
+          {
+            sumOfDifferences += block.sum_of_squares;
+          }
+        });
+    if(passResult.invalid())
+    {
+      return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(passResult));
+    }
+    statistics.standard_deviation = static_cast<float32>(std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length)));
+  }
+  return {statistics};
+}
+
+/**
+ * @brief Writes the standardized value of every selected tuple in bounded pieces.
+ * @tparam T Input value type.
+ * @tparam MaskT Mask value type.
+ * @param inputStore Input values.
+ * @param maskStore Optional mask; unselected tuples keep their current standardized value.
+ * @param standardizedStore Standardized output with the input tuple count.
+ * @param mean Whole-array mean.
+ * @param standardDeviation Whole-array deviation.
+ * @param inputValues Supplies array paths for diagnostics.
+ * @param shouldCancel Checked between pieces and before each block.
+ * @return First bulk-read or bulk-write error.
+ *
+ * Pieces follow the output chunk grid when available.
+ * Without a mask every tuple of a piece is written, so the current values are not read.
+ */
+template <typename T, typename MaskT>
+Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, AbstractDataStore<float32>& standardizedStore, float32 mean,
+                               float32 standardDeviation, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel)
+{
+  const usize tupleCount = inputStore.getNumberOfTuples();
+  const usize pieceCapacity = std::min(tupleCount, std::max<usize>(1, ScanPageBytes() / (ValueAndMaskTupleBytes<T>(maskStore) + sizeof(float32))));
+  const usize blockTuples = ScanBlockTuples<T>();
+  StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, pieceCapacity);
+  auto standardizedBuffer = std::make_unique_for_overwrite<float32[]>(pieceCapacity);
+  const ShapeType tupleShape = standardizedStore.getTupleShape();
+  for(usize offset = 0; offset < tupleCount;)
+  {
+    if(shouldCancel)
+    {
+      return {};
+    }
+    // Query the current grid because an earlier write can change it.
+    const ShapeType chunkShape = standardizedStore.getChunkShape().value_or(ShapeType{});
+    const usize count = ComputeNextChunkAlignedPiece(tupleShape, chunkShape, offset, tupleCount - offset, pieceCapacity);
+    Result<> readResult = reader.read(offset, count);
+    if(readResult.invalid())
+    {
+      return readResult;
+    }
+    if(shouldCancel)
+    {
+      return {};
+    }
+    const nonstd::span<float32> standardized(standardizedBuffer.get(), count);
+    if(maskStore != nullptr)
+    {
+      readResult = standardizedStore.copyIntoBuffer(offset, standardized);
+      if(readResult.invalid())
+      {
+        return readResult;
+      }
+    }
+    const usize blockCount = (count + blockTuples - 1) / blockTuples;
+    RunPageBlocks(blockCount, ScanPageKind::Standardize, shouldCancel, [&](usize blockIndex) {
+      const usize blockStart = blockIndex * blockTuples;
+      const usize blockEnd = blockStart + std::min(blockTuples, count - blockStart);
+      const T* valuesPtr = reader.values();
+      const MaskT* maskPtr = reader.mask();
+      for(usize index = blockStart; index < blockEnd; ++index)
+      {
+        if(IsSelected(maskPtr, index))
+        {
+          standardized[index] = (static_cast<float32>(valuesPtr[index]) - mean) / standardDeviation;
+        }
+      }
+    });
+    if(shouldCancel)
+    {
+      return {};
+    }
+    Result<> writeResult = standardizedStore.copyFromBuffer(offset, nonstd::span<const float32>(standardized.data(), count));
+    if(writeResult.invalid())
+    {
+      return writeResult;
+    }
+    offset += count;
+  }
+  return {};
+}
+
+/**
+ * @brief Tells if an ungrouped scan of type T uses a parallel whole-array engine.
+ * @tparam T Input value type.
+ * @param inputValues Selected statistics.
+ * @return True when a parallel engine covers every requested statistic.
+ *
+ * The histogram engine covers every request for its types. For other types, the two-pass engine covers requests
+ * without median, mode, or unique count; those requests keep the sorted exact implementation.
+ */
+template <typename T>
+bool UsesParallelWholeArrayEngine(const ComputeArrayStatisticsInputValues& inputValues)
+{
+  return k_UsesHistogramEngine<T> || !(inputValues.find_median || inputValues.find_mode || inputValues.find_num_unique_values);
+}
+
+/**
+ * @brief Computes and writes ungrouped statistics with the parallel whole-array engines.
+ * @tparam T Input and extrema value type.
+ * @tparam MaskT Mask value type.
+ * @param dataStructure Owns the output arrays.
+ * @param inputStore Input values.
+ * @param maskStore Optional mask.
+ * @param standardizedArray Standardized output, or nullptr when standardization is not requested.
+ * @param inputValues Selected statistics and output paths.
+ * @param shouldCancel Cancellation flag.
+ * @return First bulk-I/O or output error; cancellation returns a valid result and leaves later outputs unwritten.
+ * @pre UsesParallelWholeArrayEngine<T>(inputValues) is true, and the caller validated the requested outputs.
+ */
+template <typename T, typename MaskT>
+Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, Float32ArrayType* standardizedArray,
+                                      const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel)
+{
+  Result<WholeArrayStatistics<T>> statisticsResult = [&]() {
+    if constexpr(k_UsesHistogramEngine<T>)
+    {
+      return ComputeHistogramStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel);
+    }
+    else
+    {
+      return ComputeMomentStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel);
+    }
+  }();
+  if(statisticsResult.invalid() || shouldCancel)
+  {
+    return ConvertResult(std::move(statisticsResult));
+  }
+  const WholeArrayStatistics<T>& statistics = statisticsResult.value();
+
+  if constexpr(!std::is_same_v<T, bool>)
+  {
+    if(inputValues.find_mode)
+    {
+      auto* modeArrayPtr = dataStructure.getDataAs<NeighborList<T>>(inputValues.mode_array_name);
+      if(shouldCancel)
+      {
+        return {};
+      }
+      Result<> resetResult = ResetModeOutput(*modeArrayPtr, 1, inputValues.mode_array_name);
+      if(resetResult.invalid())
+      {
+        return resetResult;
+      }
+      for(const T& mode : statistics.modes)
+      {
+        if(shouldCancel)
+        {
+          return {};
+        }
+        Result<> appendResult = AppendModeValue(*modeArrayPtr, 0, mode, inputValues.mode_array_name);
+        if(appendResult.invalid())
+        {
+          return appendResult;
+        }
+      }
+    }
+  }
+
+  if(shouldCancel)
+  {
+    return {};
+  }
+  ScalarStatisticsValues<T> values;
+  values.group_count = 1;
+  values.lengths = &statistics.length;
+  values.minimums = &statistics.minimum;
+  values.maximums = &statistics.maximum;
+  values.means = &statistics.mean;
+  values.medians = &statistics.median;
+  values.standard_deviations = &statistics.standard_deviation;
+  values.summations = &statistics.summation;
+  values.unique_counts = &statistics.unique_count;
+  Result<> writeResult = WriteScalarStatisticsOutputs(dataStructure, inputValues, values, shouldCancel);
+  if(writeResult.invalid() || shouldCancel || !inputValues.standardize_data)
+  {
+    return writeResult;
+  }
+  return StandardizeWholeArray<T, MaskT>(inputStore, maskStore, standardizedArray->getDataStoreRef(), statistics.mean, statistics.standard_deviation, inputValues, shouldCancel);
+}
+
+/**
  * @brief Computes bounded statistics for one runtime-selected value and mask type.
  * @tparam T Input and extrema value type.
  * @tparam MaskT Mask value type.
@@ -1845,14 +2948,6 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
 
   const usize groupCount = layout.group_count;
   auto* featureHasDataArrayPtr = inputValues.compute_by_index ? dataStructure.getDataAs<BoolArrayType>(inputValues.feature_has_data_array_name) : nullptr;
-  auto* lengthArrayPtr = inputValues.find_length ? dataStructure.getDataAs<UInt64ArrayType>(inputValues.length_array_name) : nullptr;
-  auto* minimumArrayPtr = inputValues.find_min ? dataStructure.getDataAs<DataArray<T>>(inputValues.minimum_array_name) : nullptr;
-  auto* maximumArrayPtr = inputValues.find_max ? dataStructure.getDataAs<DataArray<T>>(inputValues.maximum_array_name) : nullptr;
-  auto* meanArrayPtr = inputValues.find_mean ? dataStructure.getDataAs<Float32ArrayType>(inputValues.mean_array_name) : nullptr;
-  auto* medianArrayPtr = inputValues.find_median ? dataStructure.getDataAs<Float32ArrayType>(inputValues.median_array_name) : nullptr;
-  auto* stdDeviationArrayPtr = inputValues.find_std_deviation ? dataStructure.getDataAs<Float32ArrayType>(inputValues.std_deviation_array_name) : nullptr;
-  auto* summationArrayPtr = inputValues.find_summation ? dataStructure.getDataAs<Float32ArrayType>(inputValues.summation_array_name) : nullptr;
-  auto* uniqueValuesArrayPtr = inputValues.find_num_unique_values ? dataStructure.getDataAs<Int32ArrayType>(inputValues.num_unique_values_name) : nullptr;
   auto* standardizedArrayPtr = inputValues.standardize_data ? dataStructure.getDataAs<Float32ArrayType>(inputValues.standardized_array_name) : nullptr;
   if(inputValues.compute_by_index && featureHasDataArrayPtr == nullptr)
   {
@@ -1875,6 +2970,10 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   {
     return MakeErrorResult(k_InvalidStandardizedOutput, fmt::format("ComputeArrayStatistics: standardized output '{}' is missing, has the wrong type, or does not contain {} tuples.",
                                                                     inputValues.standardized_array_name.toString(), tupleCount));
+  }
+  if(!layout.compute_by_index && groupCount == 1 && UsesParallelWholeArrayEngine<T>(inputValues))
+  {
+    return GenerateWholeArrayStatistics<T, MaskT>(dataStructure, inputStore, maskStorePtr, standardizedArrayPtr, inputValues, shouldCancel);
   }
 
   std::vector<uint64> lengths(groupCount, 0);
@@ -1930,40 +3029,22 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   auto featureBuffer = featureIdsStorePtr == nullptr ? nullptr : std::make_unique<int32[]>(k_ChunkTuples);
   auto maskBuffer = maskStorePtr == nullptr ? nullptr : std::make_unique<MaskT[]>(k_ChunkTuples);
   const auto readChunk = [&](usize offset, usize count) -> Result<> {
-    Result<> result = inputStore.copyIntoBuffer(offset, nonstd::span<T>(valueBuffer.get(), count));
+    Result<> result = ReadStatisticsTuples(inputStore, offset, nonstd::span<T>(valueBuffer.get(), count), inputValues.selected_array_path);
     if(result.invalid())
     {
-      for(auto& error : result.errors())
-      {
-        error.message =
-            fmt::format("ComputeArrayStatistics: bulk read failed for array '{}' over tuple range [{}, {}): {}", inputValues.selected_array_path.toString(), offset, offset + count, error.message);
-      }
       return result;
     }
     if(featureIdsStorePtr != nullptr)
     {
-      result = featureIdsStorePtr->copyIntoBuffer(offset, nonstd::span<int32>(featureBuffer.get(), count));
+      result = ReadStatisticsTuples(*featureIdsStorePtr, offset, nonstd::span<int32>(featureBuffer.get(), count), inputValues.feature_ids_array_path);
       if(result.invalid())
       {
-        for(auto& error : result.errors())
-        {
-          error.message = fmt::format("ComputeArrayStatistics: bulk read failed for array '{}' over tuple range [{}, {}): {}", inputValues.feature_ids_array_path.toString(), offset, offset + count,
-                                      error.message);
-        }
         return result;
       }
     }
     if(maskStorePtr != nullptr)
     {
-      result = maskStorePtr->copyIntoBuffer(offset, nonstd::span<MaskT>(maskBuffer.get(), count));
-      if(result.invalid())
-      {
-        for(auto& error : result.errors())
-        {
-          error.message =
-              fmt::format("ComputeArrayStatistics: bulk read failed for array '{}' over tuple range [{}, {}): {}", inputValues.mask_array_path.toString(), offset, offset + count, error.message);
-        }
-      }
+      result = ReadStatisticsTuples(*maskStorePtr, offset, nonstd::span<MaskT>(maskBuffer.get(), count), inputValues.mask_array_path);
     }
     return result;
   };
@@ -2290,36 +3371,17 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
       {
         return {};
       }
-      try
+      Result<> resetResult = ResetModeOutput(*modeArrayPtr, groupCount, inputValues.mode_array_name);
+      if(resetResult.invalid())
       {
-        modeArrayPtr->clearAllLists();
-        Result<> resizeResult = modeArrayPtr->resizeTuples({groupCount});
-        if(resizeResult.invalid())
-        {
-          for(auto& error : resizeResult.errors())
-          {
-            error.message = fmt::format("ComputeArrayStatistics: could not resize Mode output '{}' to {} tuples: {}", inputValues.mode_array_name.toString(), groupCount, error.message);
-          }
-          return resizeResult;
-        }
-      } catch(const std::exception& exception)
-      {
-        return MakeErrorResult(-57309, fmt::format("ComputeArrayStatistics: could not initialize Mode output '{}': {}", inputValues.mode_array_name.toString(), exception.what()));
+        return resetResult;
       }
       const auto appendMode = [&](usize group, const T& value) -> Result<> {
         if(shouldCancel)
         {
           return {};
         }
-        try
-        {
-          modeArrayPtr->addEntry(static_cast<int32>(group), value);
-        } catch(const std::exception& exception)
-        {
-          return MakeErrorResult(-57314,
-                                 fmt::format("ComputeArrayStatistics: could not append a Mode value to output group {} in '{}': {}", group, inputValues.mode_array_name.toString(), exception.what()));
-        }
-        return {};
+        return AppendModeValue(*modeArrayPtr, group, value, inputValues.mode_array_name);
       };
       if(externalSort != nullptr)
       {
@@ -2445,111 +3507,31 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
       return writeResult;
     }
   }
-  if(shouldCancel)
+  ScalarStatisticsValues<T> scalarValues;
+  scalarValues.group_count = groupCount;
+  scalarValues.lengths = lengths.data();
+  scalarValues.minimums = minimums.get();
+  scalarValues.maximums = maximums.get();
+  scalarValues.means = means.data();
+  scalarValues.medians = medians.data();
+  scalarValues.standard_deviations = standardDeviations.data();
+  // Boolean groups keep exact true counts in uint64; the output array stores them as Float32.
+  std::vector<float32> summationValues;
+  if constexpr(std::is_same_v<T, bool>)
   {
-    return {};
+    summationValues.resize(groupCount);
+    std::transform(sums.cbegin(), sums.cend(), summationValues.begin(), [](uint64 count) { return static_cast<float32>(count); });
+    scalarValues.summations = summationValues.data();
   }
-  if(inputValues.find_length)
+  else
   {
-    Result<> writeResult = WriteStatisticsOutput(lengthArrayPtr, lengths.data(), groupCount, inputValues.length_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
+    scalarValues.summations = sums.data();
   }
-  if(shouldCancel)
+  scalarValues.unique_counts = uniqueCounts.data();
+  Result<> scalarWriteResult = WriteScalarStatisticsOutputs(dataStructure, inputValues, scalarValues, shouldCancel);
+  if(scalarWriteResult.invalid())
   {
-    return {};
-  }
-  if(inputValues.find_min)
-  {
-    Result<> writeResult = WriteStatisticsOutput(minimumArrayPtr, minimums.get(), groupCount, inputValues.minimum_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_max)
-  {
-    Result<> writeResult = WriteStatisticsOutput(maximumArrayPtr, maximums.get(), groupCount, inputValues.maximum_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_mean)
-  {
-    Result<> writeResult = WriteStatisticsOutput(meanArrayPtr, means.data(), groupCount, inputValues.mean_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_median)
-  {
-    Result<> writeResult = WriteStatisticsOutput(medianArrayPtr, medians.data(), groupCount, inputValues.median_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_std_deviation)
-  {
-    Result<> writeResult = WriteStatisticsOutput(stdDeviationArrayPtr, standardDeviations.data(), groupCount, inputValues.std_deviation_array_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_summation)
-  {
-    Result<> writeResult;
-    if constexpr(std::is_same_v<T, bool>)
-    {
-      std::vector<float32> summationValues(groupCount);
-      std::transform(sums.cbegin(), sums.cend(), summationValues.begin(), [](uint64 count) { return static_cast<float32>(count); });
-      writeResult = WriteStatisticsOutput(summationArrayPtr, summationValues.data(), groupCount, inputValues.summation_array_name);
-    }
-    else
-    {
-      writeResult = WriteStatisticsOutput(summationArrayPtr, sums.data(), groupCount, inputValues.summation_array_name);
-    }
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  if(inputValues.find_num_unique_values)
-  {
-    Result<> writeResult = WriteStatisticsOutput(uniqueValuesArrayPtr, uniqueCounts.data(), groupCount, inputValues.num_unique_values_name);
-    if(writeResult.invalid())
-    {
-      return writeResult;
-    }
+    return scalarWriteResult;
   }
 
   if(shouldCancel)
@@ -2948,3 +3930,33 @@ void ComputeArrayStatistics::sendThreadSafeProgressMessage(usize completedWork)
   std::lock_guard<std::mutex> guard(m_ProgressMessageMutex);
   m_Throttle.incrementPercent(completedWork);
 }
+
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+void nx::core::SetComputeArrayStatisticsPageBytesForTesting(usize pageBytes)
+{
+  GScanPageBytesOverride.store(pageBytes, std::memory_order_relaxed);
+}
+
+void nx::core::SetComputeArrayStatisticsBlockTuplesForTesting(usize blockTuples)
+{
+  GScanBlockTuplesOverride.store(blockTuples, std::memory_order_relaxed);
+}
+
+ComputeArrayStatisticsScanWitness nx::core::GetComputeArrayStatisticsScanWitnessForTesting()
+{
+  ComputeArrayStatisticsScanWitness witness;
+  witness.histogram_pages = GHistogramPages.load(std::memory_order_relaxed);
+  witness.moment_pages = GMomentPages.load(std::memory_order_relaxed);
+  witness.deviation_pages = GDeviationPages.load(std::memory_order_relaxed);
+  witness.standardize_pages = GStandardizePages.load(std::memory_order_relaxed);
+  return witness;
+}
+
+void nx::core::ResetComputeArrayStatisticsScanWitnessForTesting()
+{
+  GHistogramPages.store(0, std::memory_order_relaxed);
+  GMomentPages.store(0, std::memory_order_relaxed);
+  GDeviationPages.store(0, std::memory_order_relaxed);
+  GStandardizePages.store(0, std::memory_order_relaxed);
+}
+#endif
