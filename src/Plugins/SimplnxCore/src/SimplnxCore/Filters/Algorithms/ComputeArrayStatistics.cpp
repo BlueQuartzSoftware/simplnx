@@ -2754,6 +2754,10 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
     {
       return ConvertInvalidResult<WholeArrayStatistics<T>>(std::move(passResult));
     }
+    if(shouldCancel)
+    {
+      return {statistics};
+    }
     statistics.standard_deviation = static_cast<float32>(std::sqrt(sumOfDifferences / static_cast<float64>(statistics.length)));
   }
   return {statistics};
