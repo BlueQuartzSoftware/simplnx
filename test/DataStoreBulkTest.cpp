@@ -761,3 +761,182 @@ TEST_CASE("Resident bounded reads retain bool and missing-buffer behavior at zer
     REQUIRE(output[0] == 77);
   }
 }
+
+namespace
+{
+/**
+ * @struct RecordedWrite
+ * @brief Records the flat element range of one bulk write.
+ */
+struct RecordedWrite
+{
+  usize start_index = 0;
+  usize value_count = 0;
+
+  bool operator==(const RecordedWrite&) const = default;
+};
+
+/**
+ * @class ChunkReportingDataStore
+ * @brief Resident store that reports a configurable residency and chunk grid and records every bulk write.
+ *
+ * The grid can change after the first write.
+ */
+class ChunkReportingDataStore final : public DataStore<int32>
+{
+public:
+  ChunkReportingDataStore(const ShapeType& tupleShape, IDataStore::StoreType storeType, std::optional<ShapeType> chunkShape)
+  : DataStore<int32>(tupleShape, ShapeType{2}, 0)
+  , m_StoreType(storeType)
+  , m_ChunkShape(std::move(chunkShape))
+  {
+  }
+
+  /**
+   * @brief Returns the bulk writes in the order they arrived.
+   * @return Recorded writes.
+   */
+  const std::vector<RecordedWrite>& writes() const
+  {
+    return m_Writes;
+  }
+
+  /**
+   * @brief Returns how often getChunkShape() was called.
+   * @return Query count.
+   */
+  usize chunkShapeQueries() const
+  {
+    return m_ChunkShapeQueries;
+  }
+
+  /**
+   * @brief Sets the chunk grid that the store reports after its first bulk write.
+   * @param chunkShape Chunk shape that replaces the current one.
+   */
+  void setChunkShapeAfterFirstWrite(ShapeType chunkShape)
+  {
+    m_ChunkShapeAfterFirstWrite = std::move(chunkShape);
+  }
+
+  IDataStore::StoreType getStoreType() const override
+  {
+    return m_StoreType;
+  }
+
+  std::optional<ShapeType> getChunkShape() const override
+  {
+    ++m_ChunkShapeQueries;
+    return m_ChunkShape;
+  }
+
+  [[nodiscard]] Result<> copyFromBuffer(usize startIndex, nonstd::span<const int32> buffer) override
+  {
+    m_Writes.push_back({startIndex, buffer.size()});
+    if(m_ChunkShapeAfterFirstWrite.has_value())
+    {
+      m_ChunkShape = m_ChunkShapeAfterFirstWrite;
+      m_ChunkShapeAfterFirstWrite.reset();
+    }
+    return DataStore<int32>::copyFromBuffer(startIndex, buffer);
+  }
+
+private:
+  IDataStore::StoreType m_StoreType;
+  std::optional<ShapeType> m_ChunkShape;
+  std::vector<RecordedWrite> m_Writes;
+  mutable usize m_ChunkShapeQueries = 0;
+  std::optional<ShapeType> m_ChunkShapeAfterFirstWrite;
+};
+} // namespace
+
+namespace Catch
+{
+/**
+ * @brief Prints a recorded write in assertion messages.
+ */
+template <>
+struct StringMaker<RecordedWrite>
+{
+  static std::string convert(const RecordedWrite& write)
+  {
+    return "{" + std::to_string(write.start_index) + ", " + std::to_string(write.value_count) + "}";
+  }
+};
+} // namespace Catch
+
+TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of-core destinations", "[simplnx][DataStore][DataStoreBulk][ChunkAlignedTransfer]")
+{
+  // Two int32 components per tuple: a slice of 64 x 256 tuples is 128 KiB, and 1 MiB is 131072 tuples.
+  const ShapeType tupleShape{12, 64, 256};
+  constexpr usize k_SliceTuples = usize{64} * 256;
+  constexpr usize k_Tuples = 12 * k_SliceTuples;
+  constexpr usize k_PageValues = usize{1024} * 1024 / sizeof(int32);
+  DataStore<int32> source(tupleShape, ShapeType{2}, 0);
+  for(usize index = 0; index < source.getSize(); ++index)
+  {
+    source.setValue(index, static_cast<int32>(index * 3 + 1));
+  }
+  const auto requireCopied = [&](const ChunkReportingDataStore& destination, usize destinationTuple, usize tupleCount) {
+    REQUIRE(std::equal(source.data(), source.data() + tupleCount * 2, destination.data() + destinationTuple * 2));
+  };
+
+  SECTION("An in-memory destination with a chunk grid keeps 1 MiB pages and does not query the grid")
+  {
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::InMemory, ShapeType{4, 64, 256});
+    REQUIRE(destination.copyFrom(0, source, 0, k_Tuples).valid());
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
+    CHECK(destination.chunkShapeQueries() == 0);
+    requireCopied(destination, 0, k_Tuples);
+  }
+
+  SECTION("An out-of-core destination without a chunk grid keeps 1 MiB pages")
+  {
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, std::nullopt);
+    REQUIRE(destination.copyFrom(0, source, 0, k_Tuples).valid());
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
+    requireCopied(destination, 0, k_Tuples);
+  }
+
+  SECTION("A copy of at most 1 MiB does not query the grid")
+  {
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
+    REQUIRE(destination.copyFrom(0, source, 0, 8 * k_SliceTuples).valid());
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}});
+    CHECK(destination.chunkShapeQueries() == 0);
+    requireCopied(destination, 0, 8 * k_SliceTuples);
+  }
+
+  SECTION("A copy smaller than one aligned unit keeps 1 MiB pages")
+  {
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{12, 64, 256});
+    REQUIRE(destination.copyFrom(0, source, 0, 10 * k_SliceTuples).valid());
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 4}});
+    CHECK(destination.chunkShapeQueries() == 1);
+    requireCopied(destination, 0, 10 * k_SliceTuples);
+  }
+
+  SECTION("An out-of-core destination gets an unaligned head and chunk-aligned pieces")
+  {
+    constexpr usize k_Offset = 100;
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
+    REQUIRE(destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset).valid());
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)}, {usize{2} * 4 * k_SliceTuples, usize{2} * 8 * k_SliceTuples}});
+    // One query selects the path, then one query plans each piece.
+    CHECK(destination.chunkShapeQueries() == 3);
+    requireCopied(destination, k_Offset, k_Tuples - k_Offset);
+  }
+
+  SECTION("The grid is queried again before each piece")
+  {
+    constexpr usize k_Offset = 100;
+    ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
+    destination.setChunkShapeAfterFirstWrite(ShapeType{3, 64, 256});
+    REQUIRE(destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset).valid());
+    // Slice 4 is not on the three-slice grid, so an unaligned piece runs to slice 6 before the aligned tail.
+    CHECK(destination.writes() == std::vector<RecordedWrite>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)},
+                                                             {usize{2} * 4 * k_SliceTuples, usize{2} * 2 * k_SliceTuples},
+                                                             {usize{2} * 6 * k_SliceTuples, usize{2} * 6 * k_SliceTuples}});
+    requireCopied(destination, k_Offset, k_Tuples - k_Offset);
+  }
+}
