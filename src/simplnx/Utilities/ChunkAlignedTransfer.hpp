@@ -14,7 +14,9 @@ namespace nx::core
  */
 struct ChunkAlignedPiece
 {
+  /// First flat tuple of the range.
   usize start_tuple = 0;
+  /// Number of tuples in the range. The count is 0 only for a piece of an empty range.
   usize tuple_count = 0;
   /**
    * @brief True if the range meets the alignment rule.
