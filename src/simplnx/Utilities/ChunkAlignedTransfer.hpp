@@ -9,6 +9,13 @@
 namespace nx::core
 {
 /**
+ * @brief Byte target of one piece of a chunk-aligned store-to-store copy.
+ *
+ * Larger pieces reduce the number of bulk transfers but require a larger buffer per copy.
+ */
+inline constexpr usize k_AlignedCopyTargetBytes = usize{32} * 1024 * 1024;
+
+/**
  * @struct ChunkAlignedPiece
  * @brief Describes one consecutive flat tuple range of a transfer plan.
  */
@@ -97,4 +104,22 @@ SIMPLNX_EXPORT ChunkAlignedPiece ComputeNextChunkAlignedPiece(const ShapeType& t
  * Each piece is the result of ComputeNextChunkAlignedPiece() at the end of the previous piece.
  */
 SIMPLNX_EXPORT std::vector<ChunkAlignedPiece> PlanChunkAlignedPieces(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuplesPerPiece);
+
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+/**
+ * @brief Overrides the piece byte target of chunk-aligned store-to-store copies.
+ * @param targetBytes Piece byte target, or 0 to restore k_AlignedCopyTargetBytes.
+ *
+ * This is a `*ForTesting` seam. Its storage is in ChunkAlignedTransfer.cpp, so simplnx and every test executable
+ * share one value on every platform. A header-inline seam would give each module its own copy. A test that sets a
+ * value restores 0 before it ends.
+ */
+SIMPLNX_EXPORT void SetAlignedCopyTargetBytesForTesting(usize targetBytes);
+
+/**
+ * @brief Returns the piece byte target of chunk-aligned store-to-store copies.
+ * @return The value from SetAlignedCopyTargetBytesForTesting(), or k_AlignedCopyTargetBytes if no value is set.
+ */
+SIMPLNX_EXPORT usize GetAlignedCopyTargetBytesForTesting();
+#endif
 } // namespace nx::core
