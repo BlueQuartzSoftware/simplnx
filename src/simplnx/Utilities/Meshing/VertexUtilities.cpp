@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <limits>
 #include <numeric>
 #include <span>
@@ -132,53 +133,6 @@ Result<> GatherCoordinatePages(const Store& vertices, usize vertexCount, nonstd:
   }
   return result;
 }
-
-// Uses Hoare's method for speed
-IGeometry::MeshIndexType ProcessSection(std::vector<IGeometry::MeshIndexType>& sorted, IGeometry::MeshIndexType begin, IGeometry::MeshIndexType end,
-                                        const INodeGeometry0D::SharedVertexListType::StoreType& vertices, IGeometry::MeshIndexType offset)
-{
-  const INodeGeometry0D::SharedVertexListType::value_type threshold = vertices[(sorted[begin] * 3) + offset];
-
-  IGeometry::MeshIndexType front = begin;
-  IGeometry::MeshIndexType back = end;
-
-  while(true)
-  {
-    while(vertices[(sorted[front] * 3) + offset] < threshold)
-    {
-      front++;
-    }
-
-    while(vertices[(sorted[back] * 3) + offset] > threshold)
-    {
-      back--;
-    }
-
-    if(front >= back)
-    {
-      return back;
-    }
-
-    std::swap(sorted[front], sorted[back]);
-    front++;
-    back--;
-  }
-}
-
-void QuickSortVertices(std::vector<IGeometry::MeshIndexType>& sorted, IGeometry::MeshIndexType begin, IGeometry::MeshIndexType end, const INodeGeometry0D::SharedVertexListType::StoreType& vertices,
-                       IGeometry::MeshIndexType offset, const std::atomic_bool& shouldCancel)
-{
-  if(begin >= end || shouldCancel)
-  {
-    return;
-  }
-
-  IGeometry::MeshIndexType next = ProcessSection(sorted, begin, end, vertices, offset);
-
-  // Recurse
-  QuickSortVertices(sorted, begin, next, vertices, offset, shouldCancel);
-  QuickSortVertices(sorted, next + 1, end, vertices, offset, shouldCancel);
-}
 } // namespace
 
 Result<> meshing_utilities::detail::GatherVertexCoordinates(const Float32AbstractDataStoreType& vertices, nonstd::span<const IGeometry::MeshIndexType> indexes, nonstd::span<usize> order,
@@ -203,17 +157,7 @@ Result<> meshing_utilities::detail::GatherVertexCoordinates(const ITemporaryReco
 
 meshing_utilities::SortedVerticesList meshing_utilities::OrderSharedVertices(const nx::core::INodeGeometry0D& geom, const std::atomic_bool& shouldCancel)
 {
-  const BoundingBox3DfType& bounds = geom.getBoundingBox();
-
-  const FloatVec3Type diff = bounds.sideLengths();
-
-  // Inverse of to_underlying
-  const AxialAlignment axis = static_cast<AxialAlignment>(std::distance(diff.begin(), std::ranges::max_element(diff)));
-
-  // Getting the verts list by ref here for the validation in the ref function
-  const INodeGeometry0D::SharedVertexListType::StoreType& vertexListStore = geom.getVerticesRef().getDataStoreRef();
-
-  return {.axis = axis, .ordering = std::move(OrderSharedVerticesAlongAxis(axis, vertexListStore, shouldCancel))};
+  return {.axis = AxialAlignment::X, .ordering = OrderSharedVerticesAlongAxis(AxialAlignment::X, geom.getVerticesRef().getDataStoreRef(), shouldCancel)};
 }
 
 std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlongAxis(nx::core::meshing_utilities::AxialAlignment axis,
@@ -221,58 +165,49 @@ std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlon
 {
   std::vector<IGeometry::MeshIndexType> sorted(vertexList.getNumberOfTuples());
   std::iota(sorted.begin(), sorted.end(), 0);
+  if(shouldCancel)
+  {
+    return sorted;
+  }
 
-  QuickSortVertices(sorted, 0, sorted.size() - 1, vertexList, to_underlying(axis), shouldCancel);
-
+  std::sort(sorted.begin(), sorted.end(), [&vertexList, axis](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) {
+    for(usize c = 0; c < 3; ++c)
+    {
+      const usize offset = (static_cast<usize>(axis) + c) % 3;
+      const float32 left = vertexList[lhs * 3 + offset];
+      const float32 right = vertexList[rhs * 3 + offset];
+      // NaNs follow numbers on each axis to preserve a strict weak order.
+      const bool leftNaN = std::isnan(left);
+      const bool rightNaN = std::isnan(right);
+      if(leftNaN != rightNaN)
+      {
+        return !leftNaN;
+      }
+      if(left < right)
+      {
+        return true;
+      }
+      if(left > right)
+      {
+        return false;
+      }
+    }
+    // The first input instance precedes all copies, including signed zeros.
+    return lhs < rhs;
+  });
   return sorted;
 }
 
 bool meshing_utilities::HasDuplicateVertices(const IGeometry::SharedVertexListType::StoreType& verts, const nx::core::meshing_utilities::SortedVerticesList& sortedVertices)
 {
-  using VertTType = INodeGeometry0D::SharedVertexListType::value_type;
-
-  // Leverage ordering assumptions to speed up duplicate checks
-  std::array<IGeometry::MeshIndexType, 3> offset{};
-
-  switch(sortedVertices.axis)
+  for(usize i = 1; i < sortedVertices.ordering.size(); ++i)
   {
-  case meshing_utilities::AxialAlignment::X: {
-    offset = {0, 1, 2};
-    break;
-  }
-  case meshing_utilities::AxialAlignment::Y: {
-    offset = {1, 2, 0};
-    break;
-  }
-  case meshing_utilities::AxialAlignment::Z: {
-    offset = {2, 1, 0};
-    break;
-  }
-  }
-
-  for(usize i = 1; i < sortedVertices.ordering.size(); i++)
-  {
-    const IGeometry::MeshIndexType prevIndex = sortedVertices.ordering[i - 1] * 3;
-    const IGeometry::MeshIndexType currentIndex = sortedVertices.ordering[i] * 3;
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[0]] - verts[currentIndex + offset[0]]))
+    const IGeometry::MeshIndexType previous = sortedVertices.ordering[i - 1] * 3;
+    const IGeometry::MeshIndexType current = sortedVertices.ordering[i] * 3;
+    if(verts[previous] == verts[current] && verts[previous + 1] == verts[current + 1] && verts[previous + 2] == verts[current + 2])
     {
-      // value on first axis is different; proceed to next iteration
-      continue;
+      return true;
     }
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[1]] - verts[currentIndex + offset[1]]))
-    {
-      // value on second axis is different; proceed to next iteration
-      continue;
-    }
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[2]] - verts[currentIndex + offset[2]]))
-    {
-      // value on third axis is different; proceed to next iteration
-      continue;
-    }
-
-    // Duplicate found break
-    return true;
   }
-
   return false;
 }

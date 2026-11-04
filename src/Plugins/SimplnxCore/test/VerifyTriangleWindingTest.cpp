@@ -1408,3 +1408,30 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Unassociated named child", 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   unit_test::CheckArraysInheritTupleDims(baseline);
 }
+
+TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: Cancel after sorting", "[SimplnxCore][VerifyTriangleWindingFilter][L19]")
+{
+  DataStructure dataStructure;
+  auto* geomPtr = TriangleGeom::Create(dataStructure, "Mesh");
+  REQUIRE(geomPtr != nullptr);
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {3}, {3}, geomPtr->getId());
+  verticesPtr->fill(0);
+  geomPtr->setVertices(*verticesPtr);
+  auto* facesPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, "Faces", {1}, {3}, geomPtr->getId());
+  (*facesPtr)[0] = 0;
+  (*facesPtr)[1] = 1;
+  (*facesPtr)[2] = 2;
+  geomPtr->setFaceList(*facesPtr);
+  VerifyTriangleWindingInputValues inputs;
+  inputs.target_geometry_path = DataPath({"Mesh"});
+  inputs.repair_normals = false;
+  const std::atomic_bool cancel = true;
+  const IFilter::MessageHandler handler;
+  // No labels are needed: cancellation must return before duplicate validation or winding work.
+  auto result = VerifyTriangleWinding(dataStructure, handler, cancel, &inputs)();
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK_FALSE(geomPtr->getElementNeighborsId().has_value());
+  CHECK((*facesPtr)[0] == 0);
+  CHECK((*facesPtr)[1] == 1);
+  CHECK((*facesPtr)[2] == 2);
+}
