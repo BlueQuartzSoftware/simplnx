@@ -90,6 +90,12 @@ When Clear is on, the selected Feature Attribute Matrix must be a direct child o
 
 When Clear Feature Attribute Matrix is on, error **-67460** rejects a matrix registered as Cell, Vertex, Edge, Face, or Polyhedron data by any geometry. This also applies to matrices shared through links. Select a Feature Attribute Matrix that is not registered as element data, or turn Clear off.
 
+### Spatial Parameter Limits
+
+In Spacing mode, every **Spacing** component must be finite and greater than zero in the geometry length units. In Scaling mode, every **Scaling Factor** component must be finite and greater than zero, in percent. Each mode ignores the inactive resampling vectors.
+
+A layout can depend on geometry metadata that an earlier filter changes during execution. If derived spacing, dimensions or their product cannot be represented during preflight, preflight warns and uses dimensions 1 by 1 by 1 with unit spacing as stand-ins. Execution recomputes the layout from final source metadata. If that layout remains invalid, execution returns an error before cell copying and deferred replacement. Small placeholder outputs can remain after failure. No workload limit is imposed.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

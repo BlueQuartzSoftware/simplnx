@@ -143,6 +143,11 @@ IFilter::PreflightResult ResampleImageGeomFilter::preflightImpl(const DataStruct
   inputValues.cell_feature_attribute_matrix = filterArgs.value<DataPath>(k_FeatureAttributeMatrix_Key);
   inputValues.selected_image_geometry_path = filterArgs.value<DataPath>(k_SelectedImageGeometryPath_Key);
   inputValues.report_uncleared_feature_data = true;
+  auto validation = ValidateResamplingParameters(inputValues);
+  if(validation.invalid())
+  {
+    return {ConvertResultTo<OutputActions>(std::move(validation), {})};
+  }
   return PreflightImageGeometryResample(dataStructure, inputValues);
 }
 
