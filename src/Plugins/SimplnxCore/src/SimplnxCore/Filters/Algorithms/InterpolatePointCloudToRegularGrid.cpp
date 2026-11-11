@@ -23,6 +23,7 @@ using namespace nx::core;
 
 namespace
 {
+
 /**
  * @struct VoxelAccumulator
  * @brief Per-output-voxel state for interpolated statistics.
@@ -345,14 +346,15 @@ struct WriteWeightedAverageFunctor
  * @param interpolationTechnique Selects uniform or Gaussian weights.
  * @param sigmas Provides Gaussian standard deviations.
  * @param kernel Receives flattened kernel weights.
- * @param kernelNumVoxels Provides radius in each grid direction.
+ * @param layout Provides checked kernel radii, dimensions and element count.
  *
  * The kernel is reused for every vertex, avoiding repeated exponential work.
  */
-void ComputeKernel(uint64 interpolationTechnique, const std::vector<float32>& sigmas, std::vector<float32>& kernel, const int64 kernelNumVoxels[3])
+void ComputeKernel(uint64 interpolationTechnique, const std::vector<float32>& sigmas, std::vector<float32>& kernel, const InterpolationKernelLayout& layout)
 {
-  const auto kDimX = static_cast<usize>(2 * kernelNumVoxels[0] + 1);
-  const auto kDimY = static_cast<usize>(2 * kernelNumVoxels[1] + 1);
+  const auto& kernelNumVoxels = layout.Radii;
+  const usize kDimX = layout.dimensions[0];
+  const usize kDimY = layout.dimensions[1];
 
   for(int64 z = -kernelNumVoxels[2]; z <= kernelNumVoxels[2]; z++)
   {
@@ -371,8 +373,9 @@ void ComputeKernel(uint64 interpolationTechnique, const std::vector<float32>& si
         }
         else if(interpolationTechnique == InterpolatePointCloudToRegularGrid::k_Gaussian)
         {
-          kernel[idx] = std::exp(-((static_cast<float32>(x * x) / (2.0f * sigmas[0] * sigmas[0])) + (static_cast<float32>(y * y) / (2.0f * sigmas[1] * sigmas[1])) +
-                                   (static_cast<float32>(z * z) / (2.0f * sigmas[2] * sigmas[2]))));
+          kernel[idx] = std::exp(-((InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(x) / (2.0f * sigmas[0] * sigmas[0])) +
+                                   (InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(y) / (2.0f * sigmas[1] * sigmas[1])) +
+                                   (InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(z) / (2.0f * sigmas[2] * sigmas[2]))));
         }
       }
     }
@@ -400,7 +403,6 @@ Result<> InterpolatePointCloudToRegularGrid::operator()()
   const auto* imagePtr = m_DataStructure.getDataAs<ImageGeom>(m_InputValues->image_geom_path);
   const DataPath interpolatedGroupPath = imagePtr->getCellDataPath();
   const SizeVec3Type dims = imagePtr->getDimensions();
-  const FloatVec3Type res = imagePtr->getSpacing();
 
   const usize dimX = dims[0];
   const usize dimY = dims[1];
@@ -409,32 +411,18 @@ Result<> InterpolatePointCloudToRegularGrid::operator()()
 
   const usize numVerts = verticesPtr->getNumberOfVertices();
 
-  // Convert physical kernel extents to inclusive grid radii.
-  int64 kernelNumVoxels[3] = {0, 0, 0};
-  kernelNumVoxels[0] = static_cast<int64>(std::ceil((m_InputValues->kernel_size[0] / res[0]) * 0.5f));
-  kernelNumVoxels[1] = static_cast<int64>(std::ceil((m_InputValues->kernel_size[1] / res[1]) * 0.5f));
-  kernelNumVoxels[2] = static_cast<int64>(std::ceil((m_InputValues->kernel_size[2] / res[2]) * 0.5f));
-
-  if(m_InputValues->kernel_size[0] < res[0])
+  auto kernelLayout = ComputeKernelLayout(*imagePtr, *m_InputValues);
+  if(kernelLayout.invalid())
   {
-    kernelNumVoxels[0] = 0;
+    return ConvertResult(std::move(kernelLayout));
   }
-  if(m_InputValues->kernel_size[1] < res[1])
-  {
-    kernelNumVoxels[1] = 0;
-  }
-  if(m_InputValues->kernel_size[2] < res[2])
-  {
-    kernelNumVoxels[2] = 0;
-  }
-
-  const auto kDimX = static_cast<usize>(2 * kernelNumVoxels[0] + 1);
-  const auto kDimY = static_cast<usize>(2 * kernelNumVoxels[1] + 1);
-  const auto kDimZ = static_cast<usize>(2 * kernelNumVoxels[2] + 1);
-  const usize totalKernel = kDimX * kDimY * kDimZ;
-
-  std::vector<float32> kernel(totalKernel, 0.0f);
-  ComputeKernel(m_InputValues->interpolation_technique, m_InputValues->sigmas, kernel, kernelNumVoxels);
+  const auto& layout = kernelLayout.value();
+  const auto& kernelNumVoxels = layout.Radii;
+  const usize kDimX = layout.dimensions[0];
+  const usize kDimY = layout.dimensions[1];
+  const usize totalKernel = layout.ElementCount;
+  std::vector<float32> kernel(totalKernel, 0.0F);
+  ComputeKernel(m_InputValues->interpolation_technique, m_InputValues->sigmas, kernel, layout);
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare = nullptr;
   if(m_InputValues->use_mask)
@@ -756,4 +744,67 @@ Result<> InterpolatePointCloudToRegularGrid::operator()()
   }
 
   return {};
+}
+
+// -----------------------------------------------------------------------------
+float32 InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(int64 offset)
+{
+  return static_cast<float32>(static_cast<float64>(offset) * static_cast<float64>(offset));
+}
+
+// -----------------------------------------------------------------------------
+Result<InterpolationKernelLayout> InterpolatePointCloudToRegularGrid::ComputeKernelLayout(const ImageGeom& image, const InterpolatePointCloudToRegularGridInputValues& inputValues)
+{
+  InterpolationKernelLayout layout;
+  const auto spacing = image.getSpacing();
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    if(!std::isfinite(spacing[axis]) || spacing[axis] <= 0)
+    {
+      return MakeErrorResult<InterpolationKernelLayout>(k_KernelRadiusRepresentation,
+                                                        fmt::format("Image Geometry '{}' {} spacing {} cannot produce a kernel radius. Final spacing must be finite and positive.",
+                                                                    inputValues.image_geom_path.toString(), "XYZ"[axis], spacing[axis]));
+    }
+    const float32 radius = inputValues.kernel_size[axis] < spacing[axis] ? 0.0F : std::ceil((inputValues.kernel_size[axis] / spacing[axis]) * 0.5F);
+    const float64 exclusiveBound = std::ldexp(1.0, 62);
+    if(!std::isfinite(radius) || radius < 0 || static_cast<float64>(radius) >= exclusiveBound)
+    {
+      return MakeErrorResult<InterpolationKernelLayout>(
+          k_KernelRadiusRepresentation,
+          fmt::format("Kernel Size {} value {} and Image Geometry '{}' spacing {} produce radius {}. The radius must be finite, nonnegative and below exclusive bound {}.", "XYZ"[axis],
+                      inputValues.kernel_size[axis], inputValues.image_geom_path.toString(), spacing[axis], radius, exclusiveBound));
+    }
+    layout.Radii[axis] = static_cast<int64>(radius);
+    const uint64 width = 2 * static_cast<uint64>(layout.Radii[axis]) + 1;
+    if(width > std::numeric_limits<usize>::max())
+    {
+      return MakeErrorResult<InterpolationKernelLayout>(k_KernelRadiusRepresentation, fmt::format("Kernel Size {} produces width {} from radius {}, exceeding usize limit {}.", "XYZ"[axis], width,
+                                                                                                  layout.Radii[axis], std::numeric_limits<usize>::max()));
+    }
+    layout.dimensions[axis] = static_cast<usize>(width);
+  }
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    if(layout.dimensions[axis] > std::numeric_limits<usize>::max() / layout.ElementCount)
+    {
+      return MakeErrorResult<InterpolationKernelLayout>(k_KernelProductRepresentation,
+                                                        fmt::format("Kernel Size for Image Geometry '{}' produces a kernel tuple product that cannot fit usize: X={}, Y={}, Z={}.",
+                                                                    inputValues.image_geom_path.toString(), layout.dimensions[0], layout.dimensions[1], layout.dimensions[2]));
+    }
+    layout.ElementCount *= layout.dimensions[axis];
+  }
+  if(layout.ElementCount > std::numeric_limits<usize>::max() / sizeof(float32))
+  {
+    return MakeErrorResult<InterpolationKernelLayout>(k_KernelStorageRepresentation,
+                                                      fmt::format("Kernel Size for Image Geometry '{}' produces a kernel byte count that cannot fit usize: element count={}, element bytes={}.",
+                                                                  inputValues.image_geom_path.toString(), layout.ElementCount, sizeof(float32)));
+  }
+  const usize containerLimit = std::vector<float32>{}.max_size();
+  if(layout.ElementCount > containerLimit)
+  {
+    return MakeErrorResult<InterpolationKernelLayout>(k_KernelStorageRepresentation,
+                                                      fmt::format("Kernel Size for Image Geometry '{}' produces kernel container size {}, exceeding vector<float32> limit {}.",
+                                                                  inputValues.image_geom_path.toString(), layout.ElementCount, containerLimit));
+  }
+  return {layout};
 }
