@@ -83,6 +83,12 @@ diagnostics with earlier diagnostics. Return on failure and preserve that status
 records. Keep warnings from completed transfers and preparation. Check cancellation again before reserving buffers or
 writing output values. Check each transfer result as usual.
 
+A large scratch buffer that holds part of an out-of-core array in memory, such as the piece buffer of
+`AbstractDataStore::copyFrom()`, reserves its bytes with `CacheMemoryBudgetManager::Instance().reserveWorkingMemory()`
+and is sized from `reservation.sizeBytes()`; a fixed page of at most 1 MiB needs no reservation. When the grant cannot
+hold the smallest work unit, use the fixed page when possible, and otherwise return an error that names the granted and
+required bytes.
+
 Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives
 during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful
 batch can leave completed batches in the destination.
