@@ -381,6 +381,7 @@ set(SIMPLNX_THIRD_PARTY_SOURCES
 )
 
 set(SIMPLNX_HDRS
+  ${SIMPLNX_SOURCE_DIR}/Parameters/NumberBounds.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Aliases.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Any.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Array.hpp
