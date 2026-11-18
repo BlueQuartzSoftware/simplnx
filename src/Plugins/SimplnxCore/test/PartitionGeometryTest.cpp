@@ -4,6 +4,7 @@
 #include <nonstd/span.hpp>
 
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -11,6 +12,7 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "simplnx/Common/Aliases.hpp"
@@ -29,17 +31,23 @@
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
+#include "simplnx/Filter/Actions/CreateRectGridGeometryAction.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/Dream3dImportParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include "SimplnxCore/Filters/Algorithms/PartitionGeometry.hpp"
 #include "SimplnxCore/Filters/ExtractTripleLinesFilter.hpp"
 #include "SimplnxCore/Filters/PartitionGeometryFilter.hpp"
 #include "SimplnxCore/Filters/ReadDREAM3DFilter.hpp"
@@ -424,8 +432,11 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Feature matrix partition count"
   if(start < 0)
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
-    REQUIRE(preflight.output_actions.errors().size() == 1);
-    CHECK(preflight.output_actions.errors()[0].code == -3046);
+    for(const auto& error : preflight.output_actions.errors())
+    {
+      CHECK(error.code == k_NumberBelowLowerBound);
+      CHECK(error.message.find("Starting Feature ID") != std::string::npos);
+    }
     unit_test::CheckArraysInheritTupleDims(dataStructure);
     return;
   }
@@ -575,8 +586,11 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Partition counts precede image 
   args.insertOrAssign(PartitionGeometryFilter::k_MinGridCoord_Key, std::vector<float32>{3.0F, 3.0F, 3.0F});
   const auto preflightResult = PartitionGeometryFilter().preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  CHECK(preflightResult.output_actions.errors()[0].code == -3012 - static_cast<int32>(axis));
+  for(const auto& error : preflightResult.output_actions.errors())
+  {
+    CHECK(error.code == k_NumberBelowLowerBound);
+    CHECK(error.message.find(fmt::format("Number Of Cells Per Axis ({})", "XYZ"[axis])) != std::string::npos);
+  }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -602,7 +616,6 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Selected vertex tuple counts", 
     REQUIRE(preflightResult.output_actions.errors().size() == 1);
     const auto& error = preflightResult.output_actions.errors()[0];
     CHECK(error.code == -3043);
-    CHECK(error.code != -3014);
     CHECK(error.message.find(k_SelectedTupleGeometryPath.toString()) != std::string::npos);
     CHECK(error.message.find(k_SelectedVertexTupleMatrixPath.toString()) != std::string::npos);
     CHECK(error.message.find(fmt::format("has {} tuples", tupleCount)) != std::string::npos);
@@ -778,9 +791,11 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Vertex tuple and partition Z co
   imageArgs.insertOrAssign(PartitionGeometryFilter::k_NumberOfCellsPerAxis_Key, std::vector<int32>{2, 2, 0});
   const auto imagePreflight = PartitionGeometryFilter().preflight(imageDataStructure, imageArgs);
   SIMPLNX_RESULT_REQUIRE_INVALID(imagePreflight.output_actions);
-  REQUIRE(imagePreflight.output_actions.errors().size() == 1);
-  CHECK(imagePreflight.output_actions.errors()[0].code == -3014);
-  CHECK(imagePreflight.output_actions.errors()[0].message.find("Z dimension (0)") != std::string::npos);
+  for(const auto& error : imagePreflight.output_actions.errors())
+  {
+    CHECK(error.code == k_NumberBelowLowerBound);
+    CHECK(error.message == "Number Of Cells Per Axis (Z) must be greater than or equal to 1. The value is 0.");
+  }
   CHECK(vertexPreflight.output_actions.errors()[0].code != imagePreflight.output_actions.errors()[0].code);
   unit_test::CheckArraysInheritTupleDims(vertexDataStructure);
   unit_test::CheckArraysInheritTupleDims(imageDataStructure);
@@ -809,8 +824,8 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Mode errors precede image tuple
   const auto preflightResult = PartitionGeometryFilter().preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  const int32 firstAxisError = mode == static_cast<ChoicesParameter::ValueType>(PartitionGeometryFilter::PartitioningMode::Advanced) ? -3003 : -3006;
-  CHECK(preflightResult.output_actions.errors()[0].code == firstAxisError - static_cast<int32>(axis));
+  const int32 expectedError = mode == static_cast<ChoicesParameter::ValueType>(PartitionGeometryFilter::PartitioningMode::Advanced) ? k_NumberBelowLowerBound : -3006 - static_cast<int32>(axis);
+  CHECK(preflightResult.output_actions.errors()[0].code == expectedError);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -1382,7 +1397,7 @@ TEST_CASE("SimplnxCore::PartitionGeometry: Advanced numeric domain regression", 
   PartitionGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors()[0].code == (row == 4 ? -3003 : row >= 6 ? -86015 : -86014));
+  CHECK(result.output_actions.errors()[0].code == (row == 0 || row == 3 || row == 4 || row == 5 ? k_NumberBelowLowerBound : k_NumberNotFinite));
   CHECK(result.output_actions.errors()[0].message.find(row >= 6 ? "Partition Grid Origin" : "Cell Length") != std::string::npos);
   CHECK(result.output_actions.errors()[0].message.find(row == 1 || row == 5 ? "Y" : row == 2 ? "Z" : "X") != std::string::npos);
 }
@@ -1437,7 +1452,7 @@ TEST_CASE("SimplnxCore::PartitionGeometry: Inactive advanced parameters and exis
   else
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(pre.output_actions);
-    CHECK(pre.output_actions.errors()[0].code == (row == 1 ? -3003 : -1));
+    CHECK(pre.output_actions.errors()[0].code == (row == 1 ? k_NumberBelowLowerBound : -1));
   }
 }
 
@@ -1478,10 +1493,6 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic preflight accepts Extract
   CHECK(partitionGrid.getDimensions() == SizeVec3Type{2, 3, 4});
   CHECK(partitionGrid.getSpacing() == FloatVec3Type{1.0F, 1.0F, 1.0F});
 }
-
-#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
-#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
-#include <limits>
 
 namespace
 {
@@ -1535,7 +1546,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Signed count and identifier dom
     std::vector<int32> counts = {1, 1, 1};
     counts[axis] = -1;
     args.insertOrAssign(PartitionGeometryFilter::k_NumberOfCellsPerAxis_Key, counts);
-    expectedCode = -86150;
+    expectedCode = k_NumberBelowLowerBound;
   }
   SECTION("Product overflow")
   {
@@ -1555,18 +1566,20 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Signed count and identifier dom
 
   auto result = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
+  for(const auto& error : result.output_actions.errors())
+  {
+    CHECK(error.code == expectedCode);
+  }
   const auto& diagnostic = result.output_actions.errors()[0].message;
   CHECK(diagnostic.find(expectedCode == -86173 ? "Starting Feature ID" : "Number Of Cells Per Axis") != std::string::npos);
-  if(expectedCode == -86150)
+  if(expectedCode == k_NumberBelowLowerBound)
   {
     CHECK(diagnostic.find(component) != std::string::npos);
-    CHECK(diagnostic.find("value -1") != std::string::npos);
+    CHECK(diagnostic.find("The value is -1.") != std::string::npos);
   }
   else if(expectedCode == -86152)
   {
-    CHECK(diagnostic.find("tuple product") != std::string::npos);
+    CHECK(diagnostic.find("would create too many cells") != std::string::npos);
     CHECK(diagnostic.find(std::to_string(std::numeric_limits<int32>::max())) != std::string::npos);
   }
   else
@@ -1575,9 +1588,6 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Signed count and identifier dom
     CHECK(diagnostic.find(std::to_string(std::numeric_limits<int32>::max())) != std::string::npos);
   }
 }
-
-#include "simplnx/Filter/Actions/CreateRectGridGeometryAction.hpp"
-#include <cmath>
 
 namespace
 {
@@ -1614,7 +1624,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Partition count boundaries", "[
     args.insertOrAssign(PartitionGeometryFilter::k_NumberOfCellsPerAxis_Key, counts);
     auto result = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    CHECK(result.output_actions.errors()[0].code == -3012 - axis);
+    CHECK(result.output_actions.errors()[0].code == k_NumberBelowLowerBound);
   }
   SECTION("Active vector length")
   {
@@ -1670,13 +1680,16 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final prepared grid representat
 {
   DataStructure ds;
   CreateCountImage(ds);
-  const auto row = GENERATE(0, 1, 2);
+  const auto row = GENERATE(0, 1, 2, 3, 4);
   CAPTURE(row);
-  CreateExistingCountGrid(ds, row == 0 ? SizeVec3Type{usize{1} << 32, usize{1} << 32, 1} : SizeVec3Type{2, 1, 1}, row == 2 ? FloatVec3Type{0, 1, 1} : FloatVec3Type{1, 1, 1});
+  constexpr auto k_MaxFeatureId = std::numeric_limits<int32>::max();
+  const auto dimensions = row == 0 ? SizeVec3Type{usize{1} << 32, usize{1} << 32, 1} : row == 3 ? SizeVec3Type{static_cast<usize>(k_MaxFeatureId) + 2, 1, 1} : SizeVec3Type{2, 1, 1};
+  const auto spacing = row == 2 ? FloatVec3Type{0, 1, 1} : row == 4 ? FloatVec3Type{std::numeric_limits<float32>::infinity(), 1, 1} : FloatVec3Type{1, 1, 1};
+  CreateExistingCountGrid(ds, dimensions, spacing);
   auto args = ExistingCountPartitionArguments();
   if(row == 1)
   {
-    args.insertOrAssign(PartitionGeometryFilter::k_StartingFeatureID_Key, std::numeric_limits<int32>::max());
+    args.insertOrAssign(PartitionGeometryFilter::k_StartingFeatureID_Key, k_MaxFeatureId);
   }
   PartitionGeometryFilter filter;
   auto preflight = filter.preflight(ds, args);
@@ -1684,9 +1697,12 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final prepared grid representat
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
-  CHECK(result.result.errors()[0].code == (row == 1 ? -86173 : -86171));
+  const std::array<int32, 5> expectedCodes = {-86213, -86173, -86212, -86214, -86211};
+  const std::array<std::string_view, 5> expectedMessages = {"total number of cells", "Starting Feature ID", "spacing", "partition count", "spacing"};
+  CHECK(result.result.errors()[0].code == expectedCodes[row]);
   const auto& message = result.result.errors()[0].message;
-  CHECK(message.find(row == 0 ? "product" : row == 1 ? "Starting Feature ID" : "spacing") != std::string::npos);
+  CHECK(message.find(expectedMessages[row]) != std::string::npos);
+  CHECK(message.find("'Existing'") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final coordinate conversion", "[SimplnxCore][GeometryCountControls]")
@@ -1704,7 +1720,8 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final coordinate conversion", "
   auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   CHECK(result.result.errors()[0].code == -86172);
-  CHECK(result.result.errors()[0].message.find("X coordinate nan") != std::string::npos);
+  CHECK(result.result.errors()[0].message.find("Input geometry 'Image'") != std::string::npos);
+  CHECK(result.result.errors()[0].message.find("X coordinate at element index 0") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::PartitionGeometryFilter: Rectilinear coordinate precision", "[SimplnxCore][GeometryCountControls]")
@@ -1735,8 +1752,6 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Rectilinear coordinate precisio
   CHECK(ds.getDataRefAs<Int32ArrayType>(path)[0] == 1);
   unit_test::CheckArraysInheritTupleDims(ds);
 }
-
-#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 
 TEST_CASE("SimplnxCore::PartitionGeometryFilter: Masked coordinates bypass conversion", "[SimplnxCore][GeometryCountControls]")
 {
@@ -1778,6 +1793,106 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Masked coordinates bypass conve
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
+TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[SimplnxCore][PartitionGeometryFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure ds;
+  CreateExistingCountGrid(ds);
+  auto args = ExistingCountPartitionArguments();
+  std::string_view expectedLocation;
+  int32 expectedCode = -86172;
+  Float32ArrayType* coordinatesToInvalidate = nullptr;
+
+  SECTION("NaN rectilinear bound")
+  {
+    const DataPath rectPath({"Rect"});
+    auto created = CreateRectGridGeometryAction(rectPath, 2, 3, 2, "Cell Data", "X", "Y", "Z").apply(ds, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    REQUIRE_NOTHROW(ds.getDataRefAs<RectGridGeom>(rectPath));
+    auto& geom = ds.getDataRefAs<RectGridGeom>(rectPath);
+    geom.getXBoundsRef()[0] = 3.0F;
+    geom.getXBoundsRef()[1] = 4.0F;
+    geom.getYBoundsRef()[0] = 0.0F;
+    geom.getYBoundsRef()[1] = 0.5F;
+    geom.getYBoundsRef()[2] = std::numeric_limits<float32>::quiet_NaN();
+    geom.getZBoundsRef()[0] = 0.0F;
+    geom.getZBoundsRef()[1] = 1.0F;
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryToPartition_Key, rectPath);
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key, rectPath.createChildPath("Cell Data"));
+    expectedLocation = "'Rect' has an invalid Y bound at element index 2";
+  }
+
+  SECTION("Unmasked NaN vertex")
+  {
+    const DataPath pointsPath({"Points"});
+    auto created = CreateVertexGeometryAction(pointsPath, 3, "Vertex Data", "Vertices").apply(ds, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(pointsPath));
+    auto& vertices = ds.getDataRefAs<VertexGeom>(pointsPath).getVerticesRef();
+    const std::array<float32, 9> coordinates = {0.25F, 0.25F, 0.25F, 0.75F, 0.75F, 0.75F, 4.0F, 0.5F, 0.5F};
+    auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coordinates));
+    SIMPLNX_RESULT_REQUIRE_VALID(write);
+    coordinatesToInvalidate = &vertices;
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryToPartition_Key, pointsPath);
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key, pointsPath.createChildPath("Vertex Data"));
+    expectedLocation = "'Points' has an invalid Y coordinate at element index 2";
+  }
+
+  SECTION("Finite vertex with offset too large")
+  {
+    const auto max = std::numeric_limits<float32>::max();
+    REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Existing"})));
+    auto& grid = ds.getDataRefAs<ImageGeom>(DataPath({"Existing"}));
+    grid.setOrigin({-max, 0, 0});
+    grid.setSpacing({max, 1, 1});
+    const DataPath pointsPath({"Points"});
+    auto created = CreateVertexGeometryAction(pointsPath, 2, "Vertex Data", "Vertices").apply(ds, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+    REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(pointsPath));
+    auto& vertices = ds.getDataRefAs<VertexGeom>(pointsPath).getVerticesRef();
+    const std::array<float32, 6> coordinates = {-max, 0.25F, 0.25F, max, 0.75F, 0.75F};
+    auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coordinates));
+    SIMPLNX_RESULT_REQUIRE_VALID(write);
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryToPartition_Key, pointsPath);
+    args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key, pointsPath.createChildPath("Vertex Data"));
+    expectedCode = -86215;
+    expectedLocation = "X coordinate at element index 1 of input geometry 'Points'";
+  }
+
+  PartitionGeometryFilter filter;
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = [&]() -> Result<> {
+    if(coordinatesToInvalidate == nullptr)
+    {
+      return scope.executeFilter(filter, ds, args).result;
+    }
+
+    // Prepare outputs from finite coordinates so this case tests the algorithm's execute-time check.
+    auto applied = preflight.output_actions.value().applyRegular(ds, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    coordinatesToInvalidate->setValue(7, std::numeric_limits<float32>::quiet_NaN());
+
+    PartitionGeometryInputValues input{};
+    input.partitioning_mode = args.value<ChoicesParameter::ValueType>(PartitionGeometryFilter::k_PartitioningMode_Key);
+    input.starting_feature_id = args.value<int32>(PartitionGeometryFilter::k_StartingFeatureID_Key);
+    input.out_of_bounds_feature_id = args.value<int32>(PartitionGeometryFilter::k_OutOfBoundsFeatureID_Key);
+    input.input_geometry_to_partition = args.value<DataPath>(PartitionGeometryFilter::k_InputGeometryToPartition_Key);
+    input.input_geom_cell_am_path = args.value<DataPath>(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key);
+    input.partition_ids_array_name = args.value<std::string>(PartitionGeometryFilter::k_PartitionIdsArrayName_Key);
+    input.existing_partition_grid_path = args.value<DataPath>(PartitionGeometryFilter::k_ExistingPartitionGridPath_Key);
+    const std::atomic_bool shouldCancel = false;
+    const IFilter::MessageHandler messageHandler;
+    return scope.execute([&] { return PartitionGeometry(ds, messageHandler, shouldCancel, &input)(); });
+  }();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors()[0].code == expectedCode);
+  CHECK(result.errors()[0].message.find(expectedLocation) != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::PartitionGeometryFilter: Derived partition metadata validation", "[SimplnxCore][PartitionGeometryFilter]")
 {
   const auto mode = GENERATE(ChoicesParameter::ValueType{0}, ChoicesParameter::ValueType{2});
@@ -1793,7 +1908,9 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Derived partition metadata vali
   }
   else
   {
-    args.insertOrAssign(PartitionGeometryFilter::k_MinGridCoord_Key, std::vector<float32>{std::numeric_limits<float32>::quiet_NaN(), 0, 0});
+    const auto max = std::numeric_limits<float32>::max();
+    args.insertOrAssign(PartitionGeometryFilter::k_MinGridCoord_Key, std::vector<float32>{-max, 0, 0});
+    args.insertOrAssign(PartitionGeometryFilter::k_MaxGridCoord_Key, std::vector<float32>{max, 1, 1});
   }
   PartitionGeometryFilter filter;
   auto preflight = filter.preflight(ds, args);
@@ -1801,7 +1918,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Derived partition metadata vali
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
-  CHECK(result.result.errors()[0].code == -86171);
+  CHECK(result.result.errors()[0].code == (mode == 0 ? -86171 : -86211));
   CHECK(result.result.errors()[0].message.find("Partition grid 'Grid' X") != std::string::npos);
-  CHECK(result.result.errors()[0].message.find("Origin=nan") != std::string::npos);
+  CHECK(result.result.errors()[0].message.find(mode == 0 ? "origin must be finite" : "spacing must be finite") != std::string::npos);
 }

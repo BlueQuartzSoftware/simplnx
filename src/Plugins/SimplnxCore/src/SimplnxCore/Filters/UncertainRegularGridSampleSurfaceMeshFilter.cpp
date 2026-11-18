@@ -13,42 +13,11 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
-#include "simplnx/Utilities/GeometryUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <random>
 
 using namespace nx::core;
-
-namespace
-{
-constexpr int32 k_OriginFinite = -86107;
-constexpr int32 k_UncertaintyFinite = -86106;
-constexpr int32 k_SpacingDomain = -86105;
-
-/**
- * @brief Checks the active spatial parameter domains before output actions.
- * @param spacing Gives physical cell lengths in XYZ order.
- * @param origin Gives grid origin coordinates in XYZ order.
- * @param uncertainty Gives signed physical coordinate perturbations in XYZ order.
- * @pre spacing, origin and uncertainty each have three components.
- * @return The first active parameter error, otherwise success.
- */
-Result<> ValidateUncertainSamplingParameters(nonstd::span<const float32> spacing, nonstd::span<const float32> origin, nonstd::span<const float32> uncertainty)
-{
-  auto result = geometry_utilities::ValidatePositiveFiniteVector(spacing, "Spacing", k_SpacingDomain);
-  if(result.invalid())
-  {
-    return result;
-  }
-  result = geometry_utilities::ValidateFiniteVector(origin, "Origin", k_OriginFinite);
-  if(result.invalid())
-  {
-    return result;
-  }
-  return geometry_utilities::ValidateFiniteVector(uncertainty, "Uncertainty", k_UncertaintyFinite);
-}
-} // namespace
 
 namespace nx::core
 {
@@ -96,13 +65,13 @@ Parameters UncertainRegularGridSampleSurfaceMeshFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_Dimensions_Key, "Number of Cells per Axis", "The dimensions of the created Image geometry", std::vector<uint64>{128, 128, 128},
-                                                            std::vector<std::string>{"X Points", "Y Points", "Z Points"}));
-  params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F},
-                                                             std::vector<std::string>{"x", "y", "z"}));
+                                                        std::vector<std::string>{"X Points", "Y Points", "Z Points"}));
+  params.insert(
+      std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F}, std::vector<std::string>{"x", "y", "z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The spacing of the created Image geometry", std::vector<float32>{1.0F, 1.0F, 1.0F},
-                                                             std::vector<std::string>{"x", "y", "z"}));
-  params.insert(std::make_unique<VectorFloat32ParameterType>(k_Uncertainty_Key, "Uncertainty", "uncertainty values associated with X, Y and Z positions of Cells",
-                                                             std::vector<float32>{0.1F, 0.1F, 0.1F}, std::vector<std::string>{"x", "y", "z"}));
+                                                         std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::Bounds::Positive()));
+  params.insert(std::make_unique<VectorFloat32ParameterType>(k_Uncertainty_Key, "Uncertainty", "uncertainty values associated with X, Y and Z positions of Cells", std::vector<float32>{0.1F, 0.1F, 0.1F},
+                                                         std::vector<std::string>{"x", "y", "z"}));
 
   params.insertSeparator(Parameters::Separator{"Input Data Objects"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_TriangleGeometryPath_Key, "Triangle Geometry", "The geometry to be sampled onto grid", DataPath{},
@@ -158,11 +127,6 @@ IFilter::PreflightResult UncertainRegularGridSampleSurfaceMeshFilter::preflightI
   auto pFeatureIdsArrayNameValue = filterArgs.value<std::string>(k_FeatureIdsArrayName_Key);
   auto pSeedArrayNameValue = filterArgs.value<std::string>(k_SeedArrayName_Key);
   auto pOutputTypeValue = filterArgs.value<ChoicesParameter::ValueType>(k_OutputType_Key);
-
-  if(auto validation = ValidateUncertainSamplingParameters(pSpacingValue, pOriginValue, pUncertaintyValue); validation.invalid())
-  {
-    return {ConvertResultTo<OutputActions>(std::move(validation), {})};
-  }
 
   nx::core::Result<OutputActions> resultOutputActions;
 

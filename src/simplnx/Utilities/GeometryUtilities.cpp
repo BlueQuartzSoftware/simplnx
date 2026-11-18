@@ -675,24 +675,18 @@ geometry_utilities::SliceTriangleReturnType geometry_utilities::SliceTriangleGeo
 }
 
 // -----------------------------------------------------------------------------
-Result<SizeVec3Type> geometry_utilities::ValidateImageDimensions(nonstd::span<const uint64> dimensions, std::string_view name, int32 code)
+Result<SizeVec3Type> geometry_utilities::ValidateImageDimensionProduct(nonstd::span<const uint64> dimensions, std::string_view name, int32 code)
 {
   SizeVec3Type result;
   usize product = 1;
   for(usize axis = 0; axis < 3; ++axis)
   {
-    if(dimensions[axis] == 0 || dimensions[axis] > std::numeric_limits<usize>::max())
+    const uint64 dimension = dimensions[axis];
+    if(dimension > std::numeric_limits<usize>::max() || (dimension != 0 && product > std::numeric_limits<usize>::max() / dimension))
     {
-      return MakeErrorResult<SizeVec3Type>(code, fmt::format("{} {} value {} must be a positive dimension no greater than {}.", name, "XYZ"[axis], dimensions[axis], std::numeric_limits<usize>::max()));
+      return MakeErrorResult<SizeVec3Type>(code, fmt::format("{} (X={}, Y={}, Z={}) would create too many cells. Reduce one or more values.", name, dimensions[0], dimensions[1], dimensions[2]));
     }
-    result[axis] = static_cast<usize>(dimensions[axis]);
-  }
-  for(usize axis = 0; axis < 3; ++axis)
-  {
-    if(result[axis] > std::numeric_limits<usize>::max() / product)
-    {
-      return MakeErrorResult<SizeVec3Type>(code, fmt::format("{} tuple product cannot fit usize: X={}, Y={}, Z={}.", name, dimensions[0], dimensions[1], dimensions[2]));
-    }
+    result[axis] = static_cast<usize>(dimension);
     product *= result[axis];
   }
   return {result};

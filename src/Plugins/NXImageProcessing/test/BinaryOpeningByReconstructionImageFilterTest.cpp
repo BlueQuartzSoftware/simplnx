@@ -4,6 +4,7 @@
 
 #include "NXImageProcessing/Filters/BinaryOpeningByReconstructionImageFilter.hpp"
 
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/StructuringElement.hpp"
 
@@ -248,7 +249,6 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: prefligh
   unit_test::LoadPlugins();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
 
-  constexpr int32 k_NonFiniteBinaryValue = -8570;
   constexpr int32 k_BinaryValueOutOfRange = -8571;
   constexpr int32 k_BinaryValueTruncated = -8572;
   constexpr int32 k_ForegroundEqualsBackground = -8579;
@@ -279,7 +279,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: prefligh
   {
     auto result = filter.preflight(dataStructure, makeArgs(std::numeric_limits<float64>::infinity(), 0.0));
     REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().front().code == k_NonFiniteBinaryValue);
+    REQUIRE(result.output_actions.errors().front().code == k_NumberNotFinite);
   }
 
   SECTION("out-of-range fg (negative, invalid for uint8) is rejected")

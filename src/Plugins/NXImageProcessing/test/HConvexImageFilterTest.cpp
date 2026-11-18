@@ -21,6 +21,7 @@
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
@@ -54,7 +55,6 @@ static_assert(std::is_same_v<decltype(&image_processing::ExecuteMorphologicalRec
 namespace
 {
 // Filter-local error codes for the Height guards (kept in sync with HConvexImageFilter.cpp).
-constexpr int32 k_NonFiniteHeight = -8553;
 constexpr int32 k_NegativeHeight = -8556;
 
 Arguments MakeHConvexArguments(const DataPath& inputPath, float64 height, bool fullyConnected = false)
@@ -755,7 +755,7 @@ TEST_CASE("NXImageProcessing::HConvexImageFilter: Preflight non-finite Height gu
   SECTION("invalid Heights are rejected before output creation")
   {
     const auto [height, expectedCode] =
-        GENERATE(table<float64, int32>({{std::numeric_limits<float64>::quiet_NaN(), k_NonFiniteHeight}, {std::numeric_limits<float64>::infinity(), k_NonFiniteHeight}, {-1.0, k_NegativeHeight}}));
+        GENERATE(table<float64, int32>({{std::numeric_limits<float64>::quiet_NaN(), k_NumberNotFinite}, {std::numeric_limits<float64>::infinity(), k_NumberNotFinite}, {-1.0, k_NegativeHeight}}));
     CAPTURE(height);
     const auto args = MakeHConvexArguments(inputPath, height);
     const auto preflight = filter.preflight(dataStructure, args);

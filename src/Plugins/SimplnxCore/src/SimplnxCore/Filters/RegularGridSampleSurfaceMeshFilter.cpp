@@ -24,15 +24,12 @@
 #include "simplnx/Utilities/GeometryUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
-#include <cmath>
 #include <sstream>
 
 using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_CreationOriginFinite = -86112;
-
 RegularGridSampleSurfaceMeshFilter::GeometryOption ConvertIndexToGeometryOption(RegularGridSampleSurfaceMeshFilter::GeometryOption value)
 {
   switch(value)
@@ -44,16 +41,6 @@ RegularGridSampleSurfaceMeshFilter::GeometryOption ConvertIndexToGeometryOption(
     return RegularGridSampleSurfaceMeshFilter::GeometryOption::UseExisting;
   }
   throw std::runtime_error(fmt::format("RegularGridSampleSurfaceMeshFilter: Invalid value '{}' for GeometryOption", to_underlying(value)));
-}
-/**
- * @brief Checks the active spatial parameter domains before output actions.
- * @param origin Gives creation coordinates in XYZ order.
- * @pre origin has three components.
- * @return The first active parameter error, otherwise success.
- */
-Result<> ValidateCreationOrigin(nonstd::span<const float32> origin)
-{
-  return geometry_utilities::ValidateFiniteVector(origin, "Origin", k_CreationOriginFinite);
 }
 } // namespace
 
@@ -99,11 +86,11 @@ Parameters RegularGridSampleSurfaceMeshFilter::parameters() const
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_UseExistingGeometry_Key, "Use existing geometry", "Should the filter create a new geometry or use an existing one",
                                                                     to_underlying(GeometryOption::Create), ChoicesParameter::ChoicesType{"Create geometry", "Use existing geometry"}));
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_Dimensions_Key, "Dimensions (Voxels)", "The dimensions of the created Image geometry", std::vector<uint64>{128, 128, 128},
-                                                            std::vector<std::string>{"x", "y", "z"}));
-  params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F},
-                                                             std::vector<std::string>{"x", "y", "z"}));
+                                                        std::vector<std::string>{"x", "y", "z"}));
+  params.insert(
+      std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F}, std::vector<std::string>{"x", "y", "z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The spacing of the created Image geometry", std::vector<float32>{1.0F, 1.0F, 1.0F},
-                                                             std::vector<std::string>{"x", "y", "z"}));
+                                                         std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::Bounds::Positive()));
   params.insert(std::make_unique<ChoicesParameter>(k_LengthUnit_Key, "Length Units (For Description Only)", "The units to be displayed below", to_underlying(IGeometry::LengthUnit::Micrometer),
                                                    IGeometry::GetAllLengthUnitStrings()));
 
@@ -200,18 +187,6 @@ IFilter::PreflightResult RegularGridSampleSurfaceMeshFilter::preflightImpl(const
 
   if(geometryOptionIndex == GeometryOption::Create)
   {
-    if(auto validation = ValidateCreationOrigin(pOriginValue); validation.invalid())
-    {
-      return {ConvertResultTo<OutputActions>(std::move(validation), {})};
-    }
-
-    if(!(std::isfinite(pSpacingValue[0]) && pSpacingValue[0] > 0.0F) || !(std::isfinite(pSpacingValue[1]) && pSpacingValue[1] > 0.0F) || !(std::isfinite(pSpacingValue[2]) && pSpacingValue[2] > 0.0F))
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-11802, fmt::format("**Spacing** must be a finite value greater than zero on every axis when creating an Image Geometry. "
-                                                                                   "Received X={}, Y={}, Z={}. Set each spacing component to a finite positive value.",
-                                                                                   pSpacingValue[0], pSpacingValue[1], pSpacingValue[2]))};
-    }
-
     tupleDims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};
 
     auto createDataGroupAction = std::make_unique<CreateImageGeometryAction>(pImageGeomPathValue, tupleDims, std::vector<float32>(pOriginValue), std::vector<float32>(pSpacingValue), pCellAMNameValue);

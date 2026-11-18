@@ -1,3 +1,4 @@
+#include "SimplnxCore/Filters/ApplyTransformationToGeometryFilter.hpp"
 #include "SimplnxCore/Filters/ResampleImageGeomFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
@@ -16,6 +17,7 @@
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/Output.hpp"
@@ -34,8 +36,10 @@
 #include <catch2/catch.hpp>
 
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -574,13 +578,13 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Invalid Parameters", "[SimplnxCore][R
   {
     args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, std::make_any<ChoicesParameter::ValueType>(k_SpacingModeIndex));
     args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{-1.0F, -1.0F, -1.0F}));
-    errCode = -11502;
+    errCode = k_NumberBelowLowerBound;
   }
   SECTION("Scaling")
   {
     args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, std::make_any<ChoicesParameter::ValueType>(k_ScalingModeIndex));
     args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{-1.0F, -1.0F, -1.0F}));
-    errCode = -11500;
+    errCode = k_NumberBelowLowerBound;
   }
 
   // We do not need to test the "Exact Dimensions" resampling mode because the parameter type "VectorUInt64Parameter" automatically keeps the input values in range
@@ -1456,10 +1460,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Reject another geometry element
   CHECK(featuresPtr->getSize() > 0);
 }
 
-#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
-#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
-#include <limits>
-
 namespace
 {
 void CreateSamplingImage(DataStructure& ds)
@@ -1488,7 +1488,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Spatial parameter domains", "[S
   args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{0});
   args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{std::numeric_limits<float32>::infinity(), 1, 1});
-  const int32 expectedCode = -86113;
+  const int32 expectedCode = k_NumberNotFinite;
   const std::string parameter = "Spacing";
 
   auto result = filter.preflight(ds, args);
@@ -1496,11 +1496,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Spatial parameter domains", "[S
   REQUIRE(result.output_actions.errors().size() == 1);
   CHECK(result.output_actions.errors()[0].code == expectedCode);
   CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("X value inf") != std::string::npos);
+  CHECK(result.output_actions.errors()[0].message.find("The value is inf") != std::string::npos);
 }
-
-#include "SimplnxCore/Filters/ApplyTransformationToGeometryFilter.hpp"
-#include <cmath>
 
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[SimplnxCore][ResampleImageGeomFilter][SpatialSamplingControls]")
 {
@@ -1517,13 +1514,13 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[Simpln
 
   const auto row = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
   CAPTURE(row);
-  int32 expectedCode = -86113;
+  int32 expectedCode = k_NumberBelowLowerBound;
   if(row < 3)
   {
     args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{row == 0 ? 0.0F : row == 1 ? std::numeric_limits<float32>::quiet_NaN() : -1.0F, 1, 1});
-    if(row == 2)
+    if(row == 1)
     {
-      expectedCode = -11502;
+      expectedCode = k_NumberNotFinite;
     }
   }
   else if(row < 6)
@@ -1533,7 +1530,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[Simpln
                                                                                      row == 4 ? std::numeric_limits<float32>::infinity() :
                                                                                                 0.0F,
                                                                                      100, 100});
-    expectedCode = row == 5 ? -11500 : -86114;
+    expectedCode = row == 5 ? k_NumberBelowLowerBound : k_NumberNotFinite;
   }
   else
   {
@@ -1561,7 +1558,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[Simpln
   const auto& message = result.output_actions.errors()[0].message;
   if(row < 6)
   {
-    CHECK(message.find(row >= 3 ? "Scaling Factor" : "Spacing") != std::string::npos);
+    CHECK(message.find(row >= 3 ? "Scale Factor (percentages)" : "New Spacing") != std::string::npos);
     CHECK(message.find("X") != std::string::npos);
   }
 }
@@ -1638,7 +1635,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived spacing warnings", "[Si
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.warnings().size() == 1);
   CHECK(preflight.output_actions.warnings()[0].code == -86129);
-  CHECK(preflight.output_actions.warnings()[0].message.find("stand-in") != std::string::npos);
+  CHECK(preflight.output_actions.warnings()[0].message.find("The preview uses one cell per axis") != std::string::npos);
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
@@ -1743,7 +1740,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension domains", "[Sim
   {
     args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{uint64{1} << 63, 2, 1});
   }
-  const int32 expectedCode = -86153;
+  const int32 expectedCode = component.empty() ? -86153 : k_NumberBelowLowerBound;
 
   auto result = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
@@ -1754,11 +1751,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension domains", "[Sim
   if(!component.empty())
   {
     CHECK(diagnostic.find(component) != std::string::npos);
-    CHECK(diagnostic.find("value 0") != std::string::npos);
+    CHECK(diagnostic.find("value is 0") != std::string::npos);
   }
   else
   {
-    CHECK(diagnostic.find("product") != std::string::npos);
+    CHECK(diagnostic.find("too many cells") != std::string::npos);
   }
 }
 
