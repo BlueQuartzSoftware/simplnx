@@ -255,11 +255,9 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
     if(inputValues.resampling_mode != k_SpacingModeIndex && (!std::isfinite(spacing) || spacing <= 0))
     {
       return MakeErrorResult<ResampledImageLayout>(k_DerivedSpacingRepresentation,
-                                                   fmt::format("Image Geometry '{}' has invalid New Spacing on the {} axis ({}). The input spacing is {} and the input dimension is {}. Check Scale "
-                                                               "Factor (percentages) ({}) or Exact Dimensions (pixels) ({}).",
-                                                               inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], spacing, sourceSpacing[axis], sourceDimensions[axis],
-                                                               inputValues.resampling_mode == k_ScalingModeIndex ? inputValues.scaling[axis] : 100.0F,
-                                                               inputValues.resampling_mode == k_ExactDimensionsModeIndex ? inputValues.exact_dimensions[axis] : uint64{0}));
+                                                   fmt::format("Image Geometry '{}' has invalid derived spacing on the {} axis ({}). The input spacing is {} and the input dimension is {}. "
+                                                               "Use finite, positive input spacing and check the active resampling setting.",
+                                                               inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], spacing, sourceSpacing[axis], sourceDimensions[axis]));
     }
     layout.spacing[axis] = spacing;
     const float32 quotient = (sourceSpacing[axis] * static_cast<float32>(sourceDimensions[axis])) / spacing;
