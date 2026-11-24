@@ -42,6 +42,7 @@ DataStructure CreateSamplingFixtureInput()
   DataStructure dataStructure;
   auto* triangleGeomPtr = TriangleGeom::Create(dataStructure, k_TriGeomName);
   REQUIRE(triangleGeomPtr != nullptr);
+  triangleGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
   auto* verticesPtr =
       Float32ArrayType::Create(dataStructure, "Vertices", data_store_utilities::CreateDataStore<float32>(dataStructure, k_TriGeomPath.createChildPath("Vertices"), {3}, {3}), triangleGeomPtr->getId());
   auto* facesPtr = IGeometry::MeshIndexArrayType::Create(
@@ -121,6 +122,7 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: tuple order
   REQUIRE(matrixPtr != nullptr);
   REQUIRE(labelsPtr != nullptr);
   CHECK(imageGeomPtr->getDimensions() == SizeVec3Type{2, 3, 4});
+  CHECK(imageGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(imageGeomPtr->getSpacing() == FloatVec3Type{1, 2, 5});
   CHECK(matrixPtr->getShape() == ShapeType{4, 3, 2});
   CHECK(labelsPtr->getTupleShape() == ShapeType{4, 3, 2});

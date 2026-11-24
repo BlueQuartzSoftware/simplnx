@@ -346,7 +346,7 @@ if(SIMPLNX_BUILD_PYTHON_TESTS)
 
   CreatePythonTests(PREFIX "PY_SIMPLNX"
     INPUT_DIR ${simplnx_SOURCE_DIR}/wrapping/python/testing
-    TEST_NAMES storage_contract_test
+    TEST_NAMES geometry_units_test storage_contract_test
   )
   AddPythonTest(NAME PY_SIMPLNX_array_selection_test
     FILE ${simplnx_SOURCE_DIR}/wrapping/python/testing/array_selection_test.py
