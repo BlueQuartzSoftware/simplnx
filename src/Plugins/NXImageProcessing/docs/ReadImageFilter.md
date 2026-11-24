@@ -22,6 +22,8 @@ All pages of a multi-page TIFF that the filter reads must have the same dimensio
 
 ### NRRD Volumes
 
+The **Length Unit** parameter labels the output geometry for both a full NRRD volume and a cropped volume.
+
 For a [NRRD](https://teem.sourceforge.net/nrrd/format.html) input (attached single-file `.nrrd`, or detached `.nhdr` + external data file), the geometry is built directly from the NRRD header. Supported header features:
 
 - `encoding: raw` and `encoding: gzip` (only the data segment is compressed).
