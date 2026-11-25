@@ -1,5 +1,6 @@
 #include "ImageFilterIntegrationTestUtils.hpp"
 #include "ReconstructionFilterTestUtils.hpp"
+#include "UnaryFilterTestUtils.hpp"
 
 #include "NXImageProcessing/Filters/HMinimaImageFilter.hpp"
 #include "NXImageProcessing/Filters/MorphologicalWatershedFromMarkersImageFilter.hpp"
@@ -541,3 +542,8 @@ TEST_CASE("NXImageProcessing::HMinimaImageFilter: resident integration fractiona
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 // NOLINTEND(bugprone-chained-comparison)
+
+TEST_CASE("NXImageProcessing::HMinimaImageFilter: preflight rejects a non-scalar input", "[NXImageProcessing][HMinimaImageFilter]")
+{
+  ip_test::RequirePreflightRejectsNonScalarInput<HMinimaImageFilter, float32>();
+}
