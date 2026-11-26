@@ -6,8 +6,6 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include "OrientationAnalysis/Filters/ComputeGBCDMetricBasedFilter.hpp"
@@ -256,56 +254,27 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: InValid Filter Exe
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: SIMPL Backwards Compatibility", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ComputeGBCDMetricBasedFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ComputeGBCDMetricBasedFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ComputeGBCDMetricBasedFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<int32>(ComputeGBCDMetricBasedFilter::k_PhaseOfInterest_Key) == 5);
-      // Complex type (AxisAngleFilterParameterConverter<float32>) - verified by successful pipeline loading
-      CHECK(args.value<ChoicesParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_ChosenLimitDists_Key) == 0);
-      CHECK(args.value<int32>(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key) == 5);
-      CHECK(args.value<bool>(ComputeGBCDMetricBasedFilter::k_ExcludeTripleLines_Key) == true);
-      CHECK(args.value<FileSystemPathParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_DistOutputFile_Key) == fs::path("/test/path/file.txt"));
-      CHECK(args.value<FileSystemPathParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_ErrOutputFile_Key) == fs::path("/test/path/file.txt"));
-      CHECK(args.value<bool>(ComputeGBCDMetricBasedFilter::k_SaveRelativeErr_Key) == true);
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_TriangleGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_NodeTypesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceLabelsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceNormalsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceAreasArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFeatureFaceLabelsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_FeaturePhasesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_CrystalStructuresArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-    }
-  }
+  const auto version = GENERATE("6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeGBCDMetricBasedFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeGBCDMetricBasedFilter>::uuid);
+  CHECK(args.value<int32>(ComputeGBCDMetricBasedFilter::k_PhaseOfInterest_Key) == 5);
+  CHECK(args.value<VectorFloat32ParameterType::ValueType>(ComputeGBCDMetricBasedFilter::k_MisorientationRotation_Key) == VectorFloat32ParameterType::ValueType{2, -1, 3, 43});
+  CHECK(args.value<ChoicesParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_ChosenLimitDists_Key) == 0);
+  CHECK(args.value<int32>(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key) == 5);
+  CHECK(args.value<bool>(ComputeGBCDMetricBasedFilter::k_ExcludeTripleLines_Key) == true);
+  CHECK(args.value<FileSystemPathParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_DistOutputFile_Key) == fs::path("/test/path/distribution.txt"));
+  CHECK(args.value<FileSystemPathParameter::ValueType>(ComputeGBCDMetricBasedFilter::k_ErrOutputFile_Key) == fs::path("/test/path/errors.txt"));
+  CHECK(args.value<bool>(ComputeGBCDMetricBasedFilter::k_SaveRelativeErr_Key) == true);
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_TriangleGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_NodeTypesArrayPath_Key) == DataPath({"DataContainer", "CellData", "NodeTypes"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceLabelsArrayPath_Key) == DataPath({"DataContainer", "CellData", "FaceLabels"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceNormalsArrayPath_Key) == DataPath({"DataContainer", "CellData", "FaceNormals"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceAreasArrayPath_Key) == DataPath({"DataContainer", "CellData", "FaceAreas"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFeatureFaceLabelsArrayPath_Key) == DataPath({"DataContainer", "CellData", "FeatureFaceLabels"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key) == DataPath({"DataContainer", "CellData", "FeatureEulerAngles"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_FeaturePhasesArrayPath_Key) == DataPath({"DataContainer", "CellData", "FeaturePhases"}));
+  CHECK(args.value<DataPath>(ComputeGBCDMetricBasedFilter::k_CrystalStructuresArrayPath_Key) == DataPath({"DataContainer", "CellData", "CrystalStructures"}));
 }
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Laue Index Bounds", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
