@@ -6,13 +6,10 @@
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 
 #include "simplnx/Common/ScopeGuard.hpp"
-#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <filesystem>
@@ -91,42 +88,12 @@ TEST_CASE("NXImageProcessing::ReadVolumeGraphicsFileFilter - Valid filter execut
 
 TEST_CASE("NXImageProcessing::ReadVolumeGraphicsFileFilter: SIMPL Backwards Compatibility", "[NXImageProcessing][ReadVolumeGraphicsFileFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ReadVolumeGraphicsFileFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ReadVolumeGraphicsFileFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<FileSystemPathParameter::ValueType>(ReadVolumeGraphicsFileFilter::k_VGHeaderFile_Key) == fs::path("/test/path/file.vgi"));
-      CHECK(args.value<DataPath>(ReadVolumeGraphicsFileFilter::k_CreatedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<std::string>(ReadVolumeGraphicsFileFilter::k_CellAttributeMatrixName_Key) == "CellData");
-      CHECK(args.value<std::string>(ReadVolumeGraphicsFileFilter::k_DensityArrayName_Key) == "Density");
-    }
-  }
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "ReadVolumeGraphicsFileFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadVolumeGraphicsFileFilter>::uuid);
+  CHECK(args.value<FileSystemPathParameter::ValueType>(ReadVolumeGraphicsFileFilter::k_VGHeaderFile_Key) == fs::path("/test/path/file.vgi"));
+  CHECK(args.value<DataPath>(ReadVolumeGraphicsFileFilter::k_CreatedImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<std::string>(ReadVolumeGraphicsFileFilter::k_CellAttributeMatrixName_Key) == "CellData");
+  CHECK(args.value<std::string>(ReadVolumeGraphicsFileFilter::k_DensityArrayName_Key) == "Density");
 }
 
 TEST_CASE("NXImageProcessing::ReadVolumeGraphicsFileFilter rejects unsupported voxel types", "[NXImageProcessing][ReadVolumeGraphicsFileFilter]")
