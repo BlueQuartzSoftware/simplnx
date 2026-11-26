@@ -17,8 +17,6 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -627,45 +625,16 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: real HDF5 65536-block convers
 
 TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: SIMPL Backwards Compatibility", "[OrientationAnalysis][ReadCtfDataFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ReadCtfDataFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ReadCtfDataFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ReadCtfDataFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<FileSystemPathParameter::ValueType>(ReadCtfDataFilter::k_InputFile_Key) == fs::path("/some/test/path/data.ctf"));
-      CHECK(args.value<bool>(ReadCtfDataFilter::k_DegreesToRadians_Key) == true);
-      CHECK(args.value<bool>(ReadCtfDataFilter::k_EdaxHexagonalAlignment_Key) == false);
-      CHECK(args.value<DataPath>(ReadCtfDataFilter::k_CreatedImageGeometryPath_Key) == DataPath({"ImageDataContainer"}));
-      CHECK(args.value<std::string>(ReadCtfDataFilter::k_CellAttributeMatrixName_Key) == "CellData");
-      CHECK(args.value<std::string>(ReadCtfDataFilter::k_CellEnsembleAttributeMatrixName_Key) == "CellEnsembleData");
-    }
-  }
+  const auto version = GENERATE("6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ReadCtfDataFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadCtfDataFilter>::uuid);
+  CHECK(args.value<FileSystemPathParameter::ValueType>(ReadCtfDataFilter::k_InputFile_Key) == fs::path("/some/test/path/data.ctf"));
+  CHECK(args.value<bool>(ReadCtfDataFilter::k_DegreesToRadians_Key) == true);
+  CHECK(args.value<bool>(ReadCtfDataFilter::k_EdaxHexagonalAlignment_Key) == false);
+  CHECK(args.value<DataPath>(ReadCtfDataFilter::k_CreatedImageGeometryPath_Key) == DataPath({"ImageDataContainer"}));
+  CHECK(args.value<std::string>(ReadCtfDataFilter::k_CellAttributeMatrixName_Key) == "CellData");
+  CHECK(args.value<std::string>(ReadCtfDataFilter::k_CellEnsembleAttributeMatrixName_Key) == "CellEnsembleData");
 }
 
 TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation symmetry", "[OrientationAnalysis][ReadCtfDataFilter]")
