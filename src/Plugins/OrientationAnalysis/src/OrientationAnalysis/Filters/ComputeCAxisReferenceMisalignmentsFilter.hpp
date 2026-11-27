@@ -39,6 +39,24 @@ public:
   static constexpr StringLiteralType k_CAxisReferenceMisalignmentsArrayName_Key = "c_axis_reference_misalignments_array_name";
 
   /**
+   * @brief Preflight: the reference direction has a non-finite component or a near-zero length.
+   */
+  static constexpr int32 k_InvalidReferenceDirectionError = -98710;
+  /**
+   * @brief Preflight: the Phases array or the enabled mask has a different tuple count than the quaternion array.
+   */
+  static constexpr int32 k_TupleCountMismatchError = -98711;
+  /**
+   * @brief Preflight: the output path equals the path of an input array.
+   */
+  static constexpr int32 k_OutputPathCollisionError = -98726;
+
+  /**
+   * @brief Reference directions at or below this dimensionless norm are treated as zero.
+   */
+  static constexpr float64 k_MinReferenceDirectionNorm = 1.0e-12;
+
+  /**
    * @brief Returns the name of the filter.
    * @return Registered filter name.
    */

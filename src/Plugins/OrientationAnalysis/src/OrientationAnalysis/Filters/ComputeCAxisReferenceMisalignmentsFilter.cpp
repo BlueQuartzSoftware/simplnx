@@ -9,7 +9,12 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
+#include <fmt/format.h>
+
+#include <cmath>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -34,6 +39,79 @@ ComputeCAxisReferenceMisalignmentsInputValues CreateInputValues(const Arguments&
   inputValues.crystal_structures_array_path = filterArgs.value<DataPath>(ComputeCAxisReferenceMisalignmentsFilter::k_CrystalStructuresArrayPath_Key);
   inputValues.output_array_path = inputValues.quats_array_path.replaceName(filterArgs.value<std::string>(ComputeCAxisReferenceMisalignmentsFilter::k_CAxisReferenceMisalignmentsArrayName_Key));
   return inputValues;
+}
+
+/**
+ * @brief Checks that a sibling input has the tuple count of the quaternion array.
+ * @param dataStructure Holds both arrays.
+ * @param array Sibling input.
+ * @param path Path of the sibling input.
+ * @param label User-facing name of the sibling input, for the message.
+ * @param quatsPath Path of the quaternion array.
+ * @param quatsTupleCount Tuple count of the quaternion array.
+ * @return An error naming both paths and both counts, or a valid result.
+ */
+Result<> ValidateTupleCount(const DataStructure& dataStructure, const IDataArray& array, const DataPath& path, std::string_view label, const DataPath& quatsPath, usize quatsTupleCount)
+{
+  if(!CheckArraysHaveSameTupleCount(dataStructure, {quatsPath, path}))
+  {
+    return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_TupleCountMismatchError,
+                           fmt::format("{} array '{}' has {} tuples, but Input Quaternions array '{}' has {} tuples. Select arrays with one tuple per quaternion.", label, path.toString(),
+                                       array.getNumberOfTuples(), quatsPath.toString(), quatsTupleCount));
+  }
+  return {};
+}
+
+/**
+ * @brief Checks that the reference direction is finite and not near zero. VectorParameter guarantees three components.
+ * @param referenceDirection Three sample-frame components.
+ * @return k_InvalidReferenceDirectionError for a non-finite component or a near-zero norm, or a valid result.
+ */
+Result<> ValidateReferenceDirection(const std::vector<float32>& referenceDirection)
+{
+  const float64 norm = std::hypot(static_cast<float64>(referenceDirection[0]), static_cast<float64>(referenceDirection[1]), static_cast<float64>(referenceDirection[2]));
+  if(!std::isfinite(referenceDirection[0]) || !std::isfinite(referenceDirection[1]) || !std::isfinite(referenceDirection[2]) ||
+     norm <= ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm)
+  {
+    return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_InvalidReferenceDirectionError,
+                           fmt::format("Reference Direction [{}, {}, {}] must contain finite components and have length greater than {}. Enter a nonzero sample-frame direction, such as [0, 0, 1].",
+                                       referenceDirection[0], referenceDirection[1], referenceDirection[2], ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm));
+  }
+  return {};
+}
+
+/**
+ * @brief Makes the input checks that the parameters cannot make.
+ *
+ * Checks that the reference direction is finite and not near zero.
+ * Phases and the enabled mask must have one tuple per quaternion.
+ * The parameters already check existence, array kinds, element types and component shapes.
+ * @param dataStructure Holds the selected arrays.
+ * @param inputValues Identifies the arrays and the reference direction. output_array_path is not read.
+ * @return The error of the first failed check, or a valid result.
+ */
+Result<> ValidateInputs(const DataStructure& dataStructure, const ComputeCAxisReferenceMisalignmentsInputValues& inputValues)
+{
+  if(auto result = ValidateReferenceDirection(inputValues.reference_direction); result.invalid())
+  {
+    return result;
+  }
+
+  const DataPath& quatsPathRef = inputValues.quats_array_path;
+  const usize quatsTupleCount = dataStructure.getDataRefAs<IDataArray>(quatsPathRef).getNumberOfTuples();
+
+  const DataPath& phasesPathRef = inputValues.phases_array_path;
+  if(auto result = ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(phasesPathRef), phasesPathRef, "Phases", quatsPathRef, quatsTupleCount); result.invalid())
+  {
+    return result;
+  }
+
+  if(inputValues.use_mask)
+  {
+    const DataPath& maskPathRef = inputValues.mask_array_path;
+    return ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(maskPathRef), maskPathRef, "Mask", quatsPathRef, quatsTupleCount);
+  }
+  return {};
 }
 } // namespace
 
@@ -121,11 +199,7 @@ IFilter::PreflightResult ComputeCAxisReferenceMisalignmentsFilter::preflightImpl
                                                                                  const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   const ComputeCAxisReferenceMisalignmentsInputValues inputValues = CreateInputValues(filterArgs);
-  if(auto result = ComputeCAxisReferenceMisalignments::ValidateReferenceDirection(inputValues.reference_direction); result.invalid())
-  {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(result), {})};
-  }
-  if(auto result = ComputeCAxisReferenceMisalignments::ValidateInputTupleCounts(dataStructure, inputValues); result.invalid())
+  if(auto result = ValidateInputs(dataStructure, inputValues); result.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(result), {})};
   }
@@ -139,7 +213,7 @@ IFilter::PreflightResult ComputeCAxisReferenceMisalignmentsFilter::preflightImpl
   {
     if(inputValues.output_array_path == inputRef.second)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(ComputeCAxisReferenceMisalignments::k_OutputPathCollisionError,
+      return {.output_actions = MakeErrorResult<OutputActions>(k_OutputPathCollisionError,
                                                                fmt::format("The output array path '{}' is the path of the selected {} array. Change the C-Axis Reference Misalignments name '{}' to a "
                                                                            "name that no input array uses.",
                                                                            inputValues.output_array_path.toString(), inputRef.first, inputValues.output_array_path.getTargetName()))};
