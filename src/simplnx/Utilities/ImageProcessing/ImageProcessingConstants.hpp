@@ -48,6 +48,13 @@ using IntegerToFloat32Type = std::conditional_t<std::is_integral_v<T>, float32, 
 template <class T>
 using AlwaysFloat64Type = float64;
 
+/**
+ * @brief Maps integer input to float64 and retains the type of floating-point input.
+ * @tparam T Input pixel type.
+ */
+template <class T>
+using IntegerToFloat64Type = std::conditional_t<std::is_integral_v<T>, float64, T>;
+
 template <class T>
 using AlwaysUInt8Type = uint8;
 
