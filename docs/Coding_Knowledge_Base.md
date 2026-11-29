@@ -71,6 +71,7 @@ repository, but contains no code from one.
 - [Concurrency and storage](#concurrency-and-storage)
   - [Lock one mutex around a filter's static header cache](#lock-one-mutex-around-a-filters-static-header-cache)
   - [Write out-of-core stores from one thread](#write-out-of-core-stores-from-one-thread)
+  - [Prepare the destination before reserving write buffers](#prepare-the-destination-before-reserving-write-buffers)
   - [Check shape products before you allocate](#check-shape-products-before-you-allocate)
 - [Error codes and messages](#error-codes-and-messages)
   - [Give every condition its own error code](#give-every-condition-its-own-error-code)
@@ -1264,6 +1265,20 @@ workers call `setValue()`, `setComponent()`, `copyFromBuffer()` or a writable it
 
 **Pattern to use:** compute in worker-owned buffers, join, then write serially; or gate the whole algorithm with
 `requireArraysInMemory()` as `ComputeFZQuaternions` does.
+
+### Prepare the destination before reserving write buffers
+
+**Rule:** if a writer holds a shared working-memory reservation during its first output transfer, prepare the actual destination before taking that reservation. Start this sequence only after confirming there is output work to do.
+
+**Example of the broken rule:** masked Otsu labeling and Threshold Maximum Connected Components can reserve output buffers before a reopened destination has completed first-write setup. Both operations need memory from the same budget. [Original correction and review](https://github.com/BlueQuartzSoftware/simplnx/pull/1888#pullrequestreview-6046899942) · [C15 findings and implementation PRs](https://github.com/BlueQuartzSoftware/simplnx/issues/1874)
+
+**Why:** a writer can consume the memory that its own destination needs to become writable. The first transfer then fails even though setup and writing each fit separately.
+
+**What to look for:** a loop holds a working-memory reservation across its first `copyFromBuffer` or extent write. A preflight placeholder or a completed read-only scan cannot establish that the execution destination is ready.
+
+**Pattern to use:** check cancellation, then cross-cast the destination store to `IDataStoreWritePreparation*`. If the capability is present, call `prepareForWrite()` once. Check its failure status and preserve that status when combining it with earlier diagnostics. An invalid result can contain zero error records. Return on failure. Check cancellation again before reserving write buffers or changing output values. Keep warnings from completed transfers and preparation. A store without the capability follows its ordinary write path and can still reject a transfer.
+
+Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful batch can leave completed batches in the destination.
 
 ### Check shape products before you allocate
 

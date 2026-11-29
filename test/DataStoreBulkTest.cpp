@@ -5,7 +5,9 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
+#include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
 
 #include <catch2/catch.hpp>
@@ -29,6 +31,23 @@ constexpr int32 k_ExtentReadFailure = -91010;
 constexpr int32 k_SourceReadFailure = -91011;
 constexpr int32 k_DestinationWriteFailure = -91012;
 constexpr int32 k_ExtentWarningCode = -91013;
+
+constexpr int32 k_PreparationProbeWarning = -91014;
+
+/**
+ * @class WritePreparationProbe
+ * @brief Returns a known warning so a caller can verify dispatch through the optional store interface.
+ */
+class WritePreparationProbe final : public DataStore<int32>, public IDataStoreWritePreparation
+{
+public:
+  using DataStore<int32>::DataStore;
+
+  Result<> prepareForWrite() override
+  {
+    return MakeWarningVoidResult(k_PreparationProbeWarning, "Preparation probe called.");
+  }
+};
 
 class TrackingDataStore final : public DataStore<int32>
 {
@@ -128,6 +147,34 @@ void FillTupleValues(DataStore<int32>& store)
   }
 }
 } // namespace
+
+TEST_CASE("DataStore write preparation is an optional capability on the destination", "[simplnx][DataStore][StoreWritePreparation]")
+{
+  DataStore<int32> ordinary(ShapeType{2}, ShapeType{2}, 7);
+  IDataStore& ordinaryStoreRef = ordinary;
+  REQUIRE(dynamic_cast<IDataStoreWritePreparation*>(&ordinaryStoreRef) == nullptr);
+  const std::array<int32, 2> replacement = {13, 17};
+  const auto write = ordinary.copyFromBuffer(1, nonstd::span<const int32>(replacement));
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+  std::array<int32, 4> values{};
+  const auto ordinaryRead = ordinary.copyIntoBuffer(0, nonstd::span<int32>(values));
+  SIMPLNX_RESULT_REQUIRE_VALID(ordinaryRead);
+  REQUIRE(values == std::array<int32, 4>{7, 13, 17, 7});
+
+  WritePreparationProbe participating(ShapeType{2}, ShapeType{2}, 7);
+  IDataStore& destinationRef = participating;
+  auto* capabilityPtr = dynamic_cast<IDataStoreWritePreparation*>(&destinationRef);
+  REQUIRE(capabilityPtr != nullptr);
+  const auto preparation = capabilityPtr->prepareForWrite();
+  SIMPLNX_RESULT_REQUIRE_VALID(preparation);
+  REQUIRE(preparation.warnings().size() == 1);
+  REQUIRE(preparation.warnings().front().code == -91014);
+  REQUIRE(destinationRef.getTupleShape() == ShapeType{2});
+  REQUIRE(destinationRef.getComponentShape() == ShapeType{2});
+  const auto participatingRead = participating.copyIntoBuffer(0, nonstd::span<int32>(values));
+  SIMPLNX_RESULT_REQUIRE_VALID(participatingRead);
+  REQUIRE(values == std::array<int32, 4>{7, 7, 7, 7});
+}
 
 TEMPLATE_TEST_CASE("DataStore bulk transfers validate ranges for resident scalar and boolean stores", "[simplnx][DataStore][DataStoreBulk]", int32, bool)
 {
