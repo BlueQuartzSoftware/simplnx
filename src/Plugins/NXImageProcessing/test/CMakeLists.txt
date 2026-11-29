@@ -127,6 +127,8 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ReadZeissTxmFileTest.cpp
   UnaryFilterTestUtils.cpp
   WriteImageTest.cpp
+  WriteImageTestUtilities.cpp
+  WriteImageTestUtilities.hpp
 )
 
 create_simplnx_plugin_unit_test(PLUGIN_NAME ${PLUGIN_NAME}

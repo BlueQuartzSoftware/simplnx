@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="632" height="107" viewBox="0 0 632 107" font-family="Helvetica Neue, Arial, sans-serif" role="img">
+  <title>Grayscale export with and without a mask</title>
+  <desc>The same eight pixels shown without and with a mask. Red replaces black at pixels 3, 4, 7, and 8. The two pixels with intensity 4 are white in both strips.</desc>
+  <rect width="632" height="107" fill="#ffffff"/>
+  <g id="without-mask">
+    <text x="16" y="28" font-family="Arial, sans-serif" font-size="14" font-weight="600" fill="#2c3e50">Without mask</text>
+    <rect x="15" y="39" width="290" height="38" fill="#5d6d7e"/>
+    <image x="16" y="40" width="288" height="36" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAkAAAABICAIAAACRNN0lAAABOElEQVR4nO3VsQ3AMBADMX/239nZIY1zBjmBGuFmXWrvvW40M6cngH/xC8/pAQDwhYABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgACQJGABJAgZAkoABkCRgAKyiF8unBpD4HhpzAAAAAElFTkSuQmCC"/>
+    <text x="34" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="70" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">4</text>
+    <text x="106" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">NaN</text>
+    <text x="142" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">+∞</text>
+    <text x="178" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="214" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">4</text>
+    <text x="250" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="286" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">−∞</text>
+  </g>
+  <g id="with-mask">
+    <text x="328" y="28" font-family="Arial, sans-serif" font-size="14" font-weight="600" fill="#2c3e50">With mask</text>
+    <rect x="327" y="39" width="290" height="38" fill="#5d6d7e"/>
+    <image x="328" y="40" width="288" height="36" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAkAAAABICAIAAACRNN0lAAABPElEQVR4nO3V0QnAIBAFQU3/PZsakh9dmangwXHsHJdaa40rzbl7AR/cei3/xQme3QMA4A8BAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwABIEjAAkgQMgCQBAyBJwAAYRS/oogaP+X9HbQAAAABJRU5ErkJggg=="/>
+    <text x="346" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="382" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">4</text>
+    <text x="418" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">NaN</text>
+    <text x="454" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">+∞</text>
+    <text x="490" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="526" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">4</text>
+    <text x="562" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">0</text>
+    <text x="598" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" fill="#555555">−∞</text>
+  </g>
+</svg>

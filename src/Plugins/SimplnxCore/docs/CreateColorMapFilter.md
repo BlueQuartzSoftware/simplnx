@@ -12,6 +12,8 @@ is normalized and converted to a color based on where the value falls in the spe
 The user can apply an optional data mask and then set the RGB values (0-255) that will be used if the data mask has a FALSE
 value.
 
+With the same preset, [Write Image](../NXImageProcessing/WriteImageFilter.md) can produce different RGB values for wide integer inputs because the two filters calculate the color fraction at different precision.
+
 ### Required Input Sources
 
 - A single-component (scalar) **Data Array** to colorize. This can be any scalar array already present in the **DataStructure**, for example a Confidence Index or Image Quality array read by an EBSD reader, a Feature ID array, or any computed scalar metric.
