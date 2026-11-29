@@ -1,7 +1,9 @@
 #include "CurvatureFlowImageFilter.hpp"
 
 #include "NXImageProcessing/utils/ImageFilterTemplateExecutors.hpp"
+#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
 
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -9,6 +11,11 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
+
+#include <fmt/format.h>
+
+#include <cmath>
+#include <utility>
 
 using namespace nx::core;
 
@@ -39,8 +46,8 @@ Parameters CurvatureFlowImageFilter::parameters() const
 {
   Parameters params;
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float64ParameterType>(k_TimeStep_Key, "Time Step", "The timestep between iteration updates", 0.05));
-  params.insert(std::make_unique<UInt32ParameterType>(k_NumberOfIterations_Key, "Number Of Iterations", "The number of update iterations ", 5u));
+  params.insert(std::make_unique<Float64ParameterType>(k_TimeStep_Key, "Time Step", "The finite, nonnegative interval between updates. Zero copies the input exactly.", 0.05));
+  params.insert(std::make_unique<UInt32ParameterType>(k_NumberOfIterations_Key, "Number Of Iterations", "The number of update iterations. Zero copies the input exactly.", 5u));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
@@ -72,6 +79,15 @@ IFilter::PreflightResult CurvatureFlowImageFilter::preflightImpl(const DataStruc
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  const auto timeStep = filterArgs.value<float64>(k_TimeStep_Key);
+  if(resultOutputActions.valid() && (!std::isfinite(timeStep) || timeStep < 0.0))
+  {
+    constexpr int32 k_InvalidTimeStep = -28800;
+    resultOutputActions = MergeResults(
+        std::move(resultOutputActions),
+        MakeErrorResult<OutputActions>(
+            k_InvalidTimeStep, fmt::format("Curvature Flow Time Step must be finite and nonnegative. Received {}. Enter zero for an exact copy or a positive finite value for smoothing.", timeStep)));
+  }
   return {.output_actions = std::move(resultOutputActions)};
 }
 
@@ -86,7 +102,30 @@ Result<> CurvatureFlowImageFilter::executeImpl(DataStructure& dataStructure, con
   auto timeStep = filterArgs.value<float64>(k_TimeStep_Key);
   auto numberOfIterations = filterArgs.value<uint32>(k_NumberOfIterations_Key);
 
-  return image_processing::ExecuteFiniteDifferenceImageFilter<image_processing::detail::CurvatureFlowFn, image_processing::AllNumeric>(
-      dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::detail::CurvatureFlowFn{}, timeStep, numberOfIterations, shouldCancel, messageHandler);
+  auto result =
+      image_processing::ExecuteFiniteDifferenceImageFilter<image_processing::detail::CurvatureFlowFn, image_processing::AllNumeric, true, image_processing::detail::ReportCurvatureFlowConversion>(
+          dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::detail::CurvatureFlowFn{}, timeStep, numberOfIterations, shouldCancel, messageHandler);
+  const auto appendOutputContext = [&](auto& diagnostic) {
+    const auto type = dataStructure.getDataRefAs<IDataArray>(outputArrayPath).getDataType();
+    diagnostic.message += fmt::format(" Output array '{}' has type '{}'.", outputArrayPath.toString(), DataTypeToString(type).view());
+  };
+  if(result.invalid())
+  {
+    for(auto& error : result.errors())
+    {
+      if(error.code == image_processing::detail::k_CurvatureFlowNonFiniteIntegerOutput)
+      {
+        appendOutputContext(error);
+      }
+    }
+  }
+  for(auto& warning : result.warnings())
+  {
+    if(warning.code == image_processing::detail::k_CurvatureFlowClippedIntegerOutput)
+    {
+      appendOutputContext(warning);
+    }
+  }
+  return image_processing::detail::FinishCheckedImageExecution(std::move(result), shouldCancel);
 }
 } // namespace nx::core

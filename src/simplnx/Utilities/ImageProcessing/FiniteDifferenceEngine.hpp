@@ -4,10 +4,13 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp" // CreateDataStoreWithFormat (update buffer)
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
+#include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp" // CalculateChange in-plane parallelization
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
@@ -30,6 +33,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -38,6 +42,140 @@ namespace nx::core::image_processing
 {
 namespace detail
 {
+/**
+ * @struct FiniteDifferenceArrayPaths
+ * @brief Identifies input and output arrays in transfer errors.
+ * @details The caller owns both paths through the synchronous engine call. Direct store callers may omit them.
+ */
+struct FiniteDifferenceArrayPaths
+{
+  const DataPath* input = nullptr;
+  const DataPath* output = nullptr;
+};
+
+/**
+ * @class FiniteDifferenceTransfers
+ * @brief Collects diagnostics from serial transfers in order, including warnings from the first failed transfer.
+ */
+class FiniteDifferenceTransfers
+{
+public:
+  explicit FiniteDifferenceTransfers(FiniteDifferenceArrayPaths paths = {})
+  : m_Paths(paths)
+  {
+  }
+
+  bool inputRead(Result<> transfer)
+  {
+    return record(std::move(transfer), m_Paths.input == nullptr ? "" : "Reading input array", m_Paths.input);
+  }
+
+  bool outputWrite(Result<> transfer)
+  {
+    return record(std::move(transfer), m_Paths.output == nullptr ? "" : "Writing output array", m_Paths.output);
+  }
+
+  bool scratchRead(Result<> transfer)
+  {
+    return record(std::move(transfer), "Reading finite-difference scratch storage");
+  }
+
+  bool scratchWrite(Result<> transfer)
+  {
+    return record(std::move(transfer), "Writing finite-difference scratch storage");
+  }
+
+  bool append(Result<> transfer)
+  {
+    AccumulateTransferResult(m_Result, std::move(transfer));
+    return m_Result.valid();
+  }
+
+  Result<> takeResult()
+  {
+    return std::move(m_Result);
+  }
+
+  template <bool CheckedOutput, auto ReportConversion>
+  Result<> finish(const TerminalConversionState& state)
+  {
+    if constexpr(CheckedOutput)
+    {
+      constexpr TerminalConversionReporterType* k_ReporterPtr = ReportConversion;
+      static_assert(k_ReporterPtr != nullptr, "Checked finite-difference output requires a terminal conversion reporter");
+      return k_ReporterPtr(state, takeResult());
+    }
+    return takeResult();
+  }
+
+private:
+  bool record(Result<> transfer, std::string_view operation, const DataPath* path = nullptr)
+  {
+    if(transfer.invalid() && !operation.empty())
+    {
+      const std::string context = path == nullptr ? fmt::format(" {}.", operation) : fmt::format(" {} '{}'.", operation, path->toString());
+      for(auto& error : transfer.errors())
+      {
+        error.message += context;
+      }
+    }
+    return append(std::move(transfer));
+  }
+
+  FiniteDifferenceArrayPaths m_Paths;
+  Result<> m_Result;
+};
+
+template <bool CheckedOutput, class T, class Real>
+bool ConvertFiniteDifferenceOutputBuffer(nonstd::span<const Real> input, nonstd::span<T> output, usize offset, TerminalConversionState& state, const std::atomic_bool& shouldCancel,
+                                         usize valuesPerRow = 0, usize rowStride = 0)
+{
+  if constexpr(CheckedOutput)
+  {
+    return ConvertTerminalImageBuffer(input, output, offset, state, shouldCancel, valuesPerRow, rowStride);
+  }
+  for(usize index = 0; index < input.size(); ++index)
+  {
+    if((index & 4095ULL) == 0 && shouldCancel)
+    {
+      return false;
+    }
+    output[index] = static_cast<T>(input[index]);
+  }
+  return true;
+}
+
+template <class T>
+Result<> CopyCurvatureFlowInput(const AbstractDataStore<T>& input, AbstractDataStore<T>& output, const std::atomic_bool& shouldCancel, const FiniteDifferenceArrayPaths& paths)
+{
+  constexpr usize k_BufferBytes = usize{1024} * 1024;
+  const usize capacity = std::min(input.getSize(), k_BufferBytes / sizeof(T));
+  std::vector<T> buffer(capacity);
+  FiniteDifferenceTransfers transfers(paths);
+  for(usize offset = 0; offset < input.getSize();)
+  {
+    if(shouldCancel)
+    {
+      return transfers.takeResult();
+    }
+    const usize count = std::min(capacity, input.getSize() - offset);
+    if(!transfers.inputRead(input.copyIntoBuffer(offset, nonstd::span<T>(buffer.data(), count))))
+    {
+      return transfers.takeResult();
+    }
+    if(shouldCancel)
+    {
+      return transfers.takeResult();
+    }
+    if(!transfers.outputWrite(output.copyFromBuffer(offset, nonstd::span<const T>(buffer.data(), count))))
+    {
+      return transfers.takeResult();
+    }
+    offset += count;
+  }
+  return transfers.takeResult();
+}
+
 inline std::string SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType inputStoreType, std::string inputDataFormat, IDataStore::StoreType outputStoreType, std::string outputDataFormat)
 {
   if(inputStoreType == IDataStore::StoreType::OutOfCore)
@@ -908,14 +1046,15 @@ struct CurvatureAnisoFn : FiniteDifferenceFnBase
 template <class F, class Real, class StoreT>
 Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type& dims, const std::array<double, 3>& sc, uint32 effDim, uint32 iter, const std::atomic_bool& shouldCancel)
 {
+  FiniteDifferenceTransfers transfers;
   if(fn.gradient_magnitude_fixed)
   {
     fn.template setGlobalK<Real>(fn.fixed_avg_grad_mag_sq);
-    return {};
+    return transfers.takeResult();
   }
   if(fn.interval != 0 && (iter % fn.interval) != 0)
   {
-    return {};
+    return transfers.takeResult();
   }
 
   const int64 nX = static_cast<int64>(dims[0]);
@@ -928,7 +1067,7 @@ Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type&
   // ALWAYS radius 1, independent of the calling functor's own radius()).
   std::array<std::vector<Real>, 3> win = {std::vector<Real>(slice), std::vector<Real>(slice), std::vector<Real>(slice)};
   std::array<int64, 3> windowZ = {std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min()};
-  auto loadPlane = [&](usize slot, int64 zWanted) -> Result<> {
+  auto loadPlane = [&](usize slot, int64 zWanted) -> bool {
     const int64 zc = clampi(zWanted, nz - 1);
     for(usize sourceSlot = 0; sourceSlot < windowZ.size(); ++sourceSlot)
     {
@@ -936,21 +1075,21 @@ Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type&
       {
         win[slot] = win[sourceSlot];
         windowZ[slot] = zc;
-        return {};
+        return true;
       }
     }
-    if(Result<> result = accum.copyIntoBuffer(static_cast<usize>(zc) * slice, nonstd::span<Real>(win[slot].data(), slice)); result.invalid())
+    if(!transfers.scratchRead(accum.copyIntoBuffer(static_cast<usize>(zc) * slice, nonstd::span<Real>(win[slot].data(), slice))))
     {
-      return result;
+      return false;
     }
     windowZ[slot] = zc;
-    return {};
+    return true;
   };
   for(int64 k = 0; k < 3; ++k)
   {
-    if(Result<> rr = loadPlane(static_cast<usize>(k), k - 1); rr.invalid())
+    if(!loadPlane(static_cast<usize>(k), k - 1))
     {
-      return rr;
+      return transfers.takeResult();
     }
   }
 
@@ -960,7 +1099,7 @@ Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type&
   {
     if(shouldCancel)
     {
-      return {};
+      return transfers.takeResult();
     }
     const std::vector<Real>& planeMinus = win[0];
     const std::vector<Real>& planeCenter = win[1];
@@ -1001,22 +1140,23 @@ Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type&
       std::swap(win[1], win[2]);
       std::swap(windowZ[0], windowZ[1]);
       std::swap(windowZ[1], windowZ[2]);
-      if(Result<> rr = loadPlane(2, z + 2); rr.invalid())
+      if(!loadPlane(2, z + 2))
       {
-        return rr;
+        return transfers.takeResult();
       }
     }
   }
 
   const double avgGradMagSq = (counter > 0) ? (sum / static_cast<double>(counter)) : 0.0;
   fn.template setGlobalK<Real>(avgGradMagSq);
-  return {};
+  return transfers.takeResult();
 }
 
 template <class T, class F, class Real, class InputStoreT, class WorkingStoreT>
 Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const InputStoreT& inStore, WorkingStoreT& firstStore, const SizeVec3Type& dims, const std::array<double, 3>& sc,
-                                                              const std::atomic_bool& shouldCancel)
+                                                              const std::atomic_bool& shouldCancel, const detail::FiniteDifferenceArrayPaths& paths = {})
 {
+  FiniteDifferenceTransfers transfers(paths);
   const int64 nX = static_cast<int64>(dims[0]);
   const int64 ny = static_cast<int64>(dims[1]);
   const int64 nz = static_cast<int64>(dims[2]);
@@ -1026,7 +1166,7 @@ Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const Input
   std::array<std::vector<Real>, 3> win = {std::vector<Real>(slice), std::vector<Real>(slice), std::vector<Real>(slice)};
   std::array<int64, 3> windowZ = {std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min()};
   std::vector<T> inputPlane(slice);
-  auto loadPlane = [&](usize slot, int64 zWanted) -> Result<> {
+  auto loadPlane = [&](usize slot, int64 zWanted) -> bool {
     const int64 zc = clampi(zWanted, nz - 1);
     for(usize sourceSlot = 0; sourceSlot < windowZ.size(); ++sourceSlot)
     {
@@ -1034,29 +1174,29 @@ Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const Input
       {
         win[slot] = win[sourceSlot];
         windowZ[slot] = zc;
-        return {};
+        return true;
       }
     }
-    if(Result<> result = inStore.copyIntoBuffer(static_cast<usize>(zc) * slice, nonstd::span<T>(inputPlane.data(), slice)); result.invalid())
+    if(!transfers.inputRead(inStore.copyIntoBuffer(static_cast<usize>(zc) * slice, nonstd::span<T>(inputPlane.data(), slice))))
     {
-      return result;
+      return false;
     }
     for(usize index = 0; index < slice; ++index)
     {
       win[slot][index] = static_cast<Real>(inputPlane[index]);
     }
-    if(Result<> result = firstStore.copyFromBuffer(static_cast<usize>(zc) * slice, nonstd::span<const Real>(win[slot].data(), slice)); result.invalid())
+    if(!transfers.scratchWrite(firstStore.copyFromBuffer(static_cast<usize>(zc) * slice, nonstd::span<const Real>(win[slot].data(), slice))))
     {
-      return result;
+      return false;
     }
     windowZ[slot] = zc;
-    return {};
+    return true;
   };
   for(int64 slot = 0; slot < 3; ++slot)
   {
-    if(Result<> result = loadPlane(static_cast<usize>(slot), slot - 1); result.invalid())
+    if(!loadPlane(static_cast<usize>(slot), slot - 1))
     {
-      return result;
+      return transfers.takeResult();
     }
   }
 
@@ -1066,7 +1206,7 @@ Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const Input
   {
     if(shouldCancel)
     {
-      return {};
+      return transfers.takeResult();
     }
     const std::vector<Real>& planeMinus = win[0];
     const std::vector<Real>& planeCenter = win[1];
@@ -1100,15 +1240,15 @@ Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const Input
       std::swap(win[1], win[2]);
       std::swap(windowZ[0], windowZ[1]);
       std::swap(windowZ[1], windowZ[2]);
-      if(Result<> result = loadPlane(2, z + 2); result.invalid())
+      if(!loadPlane(2, z + 2))
       {
-        return result;
+        return transfers.takeResult();
       }
     }
   }
   const double avgGradMagSq = counter > 0 ? sum / static_cast<double>(counter) : 0.0;
   fn.template setGlobalK<Real>(avgGradMagSq);
-  return {};
+  return transfers.takeResult();
 }
 } // namespace detail
 
@@ -1144,21 +1284,21 @@ inline Result<std::unique_ptr<ITemporaryRecordStore>> CreateFiniteDifferenceScra
     auto result = data_store_utilities::CreateTemporaryRecordStore(config);
     if(result.invalid())
     {
-      return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(
-          -8637, fmt::format("Finite-difference failed to create a fixed-record OOC working store: {}", DescribeFiniteDifferenceResultError(result)));
+      auto error = MakeErrorResult(-8637, fmt::format("Finite-difference failed to create scratch storage: {}", DescribeFiniteDifferenceResultError(result)));
+      return ConvertInvalidResult<std::unique_ptr<ITemporaryRecordStore>>(MergeResults(std::move(error), ConvertResult(std::move(result))));
     }
-    std::unique_ptr<ITemporaryRecordStore> store = std::move(result.value());
-    if(store == nullptr)
+    if(result.value() == nullptr)
     {
-      return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(-8637, "Finite-difference failed to create a fixed-record OOC working store: provider returned a null store");
+      auto error = MakeErrorResult(-8637, "Finite-difference failed to create scratch storage: provider returned a null store");
+      return ConvertInvalidResult<std::unique_ptr<ITemporaryRecordStore>>(MergeResults(ConvertResult(std::move(result)), std::move(error)));
     }
-    return {std::move(store)};
+    return result;
   } catch(const std::bad_alloc& exception)
   {
-    return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(-8637, fmt::format("Finite-difference failed to create a fixed-record OOC working store: {}", exception.what()));
+    return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(-8637, fmt::format("Finite-difference failed to create scratch storage: {}", exception.what()));
   } catch(const std::exception& exception)
   {
-    return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(-8637, fmt::format("Finite-difference failed to create a fixed-record OOC working store: {}", exception.what()));
+    return MakeErrorResult<std::unique_ptr<ITemporaryRecordStore>>(-8637, fmt::format("Finite-difference failed to create scratch storage: {}", exception.what()));
   }
 }
 
@@ -1180,17 +1320,19 @@ public:
       auto result = m_Store.read(static_cast<uint64>(valueOffset), static_cast<uint64>(values.size()), bytes, m_ShouldCancel);
       if(result.invalid())
       {
-        return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC read failed: {}", DescribeFiniteDifferenceResultError(result)));
+        auto error = MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record read failed: {}", DescribeFiniteDifferenceResultError(result)));
+        return MergeResults(std::move(error), ConvertResult(std::move(result)));
       }
       if(result.value() != values.size())
       {
-        return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC read returned {} of {} values.", result.value(), values.size()));
+        auto error = MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record read returned {} of {} values.", result.value(), values.size()));
+        return MergeResults(ConvertResult(std::move(result)), std::move(error));
       }
+      return ConvertResult(std::move(result));
     } catch(const std::exception& exception)
     {
       return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC read failed: {}", exception.what()));
     }
-    return {};
   }
 
   Result<> copyFromBuffer(usize valueOffset, nonstd::span<const Real> values)
@@ -1205,13 +1347,14 @@ public:
       Result<> result = m_Store.write(static_cast<uint64>(valueOffset), static_cast<uint64>(values.size()), bytes, m_ShouldCancel);
       if(result.invalid())
       {
-        return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC write failed: {}", DescribeFiniteDifferenceResultError(result)));
+        auto error = MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record write failed: {}", DescribeFiniteDifferenceResultError(result)));
+        return MergeResults(std::move(error), std::move(result));
       }
+      return result;
     } catch(const std::exception& exception)
     {
       return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC write failed: {}", exception.what()));
     }
-    return {};
   }
 
 private:
@@ -1229,14 +1372,16 @@ Result<> ReadFiniteDifference2DRegion(const StoreT& store, usize nx, usize xBegi
   {
     return store.copyIntoBuffer(yBegin * nx, buffer.subspan(0, valueCount));
   }
+  Result<> result;
   for(usize row = 0; row < rows; ++row)
   {
-    if(Result<> result = store.copyIntoBuffer((yBegin + row) * nx + xBegin, buffer.subspan(row * width, width)); result.invalid())
+    AccumulateTransferResult(result, store.copyIntoBuffer((yBegin + row) * nx + xBegin, buffer.subspan(row * width, width)));
+    if(result.invalid())
     {
       return result;
     }
   }
-  return {};
+  return result;
 }
 
 template <class StoreT, class ValueT>
@@ -1249,28 +1394,31 @@ Result<> WriteFiniteDifference2DRegion(StoreT& store, usize nx, usize xBegin, us
   {
     return store.copyFromBuffer(yBegin * nx, buffer.subspan(0, valueCount));
   }
+  Result<> result;
   for(usize row = 0; row < rows; ++row)
   {
-    if(Result<> result = store.copyFromBuffer((yBegin + row) * nx + xBegin, buffer.subspan(row * width, width)); result.invalid())
+    AccumulateTransferResult(result, store.copyFromBuffer((yBegin + row) * nx + xBegin, buffer.subspan(row * width, width)));
+    if(result.invalid())
     {
       return result;
     }
   }
-  return {};
+  return result;
 }
 
 template <class F, class Real, class StoreT>
 Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usize nx, usize ny, const std::array<double, 3>& sc, const detail::FiniteDifference2DBufferPlan& plan,
                                           nonstd::span<Real> inputBuffer, uint32 iter, const std::atomic_bool& shouldCancel)
 {
+  detail::FiniteDifferenceTransfers transfers;
   if(fn.gradient_magnitude_fixed)
   {
     fn.template setGlobalK<Real>(fn.fixed_avg_grad_mag_sq);
-    return {};
+    return transfers.takeResult();
   }
   if(fn.interval != 0 && (iter % fn.interval) != 0)
   {
-    return {};
+    return transfers.takeResult();
   }
 
   double sum = 0.0;
@@ -1299,14 +1447,14 @@ Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usi
     {
       if(shouldCancel)
       {
-        return {};
+        return transfers.takeResult();
       }
       const usize yEnd = yBegin + std::min(plan.core_rows, ny - yBegin);
       const usize loadYBegin = yBegin == 0 ? 0 : yBegin - 1;
       const usize loadYEnd = yEnd + std::min(usize{1}, ny - yEnd);
-      if(Result<> result = ReadFiniteDifference2DRegion(currentStore, nx, 0, nx, loadYBegin, loadYEnd, inputBuffer); result.invalid())
+      if(!transfers.scratchRead(ReadFiniteDifference2DRegion(currentStore, nx, 0, nx, loadYBegin, loadYEnd, inputBuffer)))
       {
-        return result;
+        return transfers.takeResult();
       }
       for(usize y = yBegin; y < yEnd; ++y)
       {
@@ -1320,7 +1468,7 @@ Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usi
     {
       if(shouldCancel)
       {
-        return {};
+        return transfers.takeResult();
       }
       const usize loadYBegin = y == 0 ? 0 : y - 1;
       const usize loadYEnd = std::min(y + 2, ny);
@@ -1329,9 +1477,9 @@ Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usi
         const usize xEnd = xBegin + std::min(plan.core_cols, nx - xBegin);
         const usize loadXBegin = xBegin == 0 ? 0 : xBegin - 1;
         const usize loadXEnd = xEnd + std::min(usize{1}, nx - xEnd);
-        if(Result<> result = ReadFiniteDifference2DRegion(currentStore, nx, loadXBegin, loadXEnd, loadYBegin, loadYEnd, inputBuffer); result.invalid())
+        if(!transfers.scratchRead(ReadFiniteDifference2DRegion(currentStore, nx, loadXBegin, loadXEnd, loadYBegin, loadYEnd, inputBuffer)))
         {
-          return result;
+          return transfers.takeResult();
         }
         accumulateTile(xBegin, xEnd, y, loadXBegin, loadXEnd, loadYBegin);
       }
@@ -1339,13 +1487,14 @@ Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usi
   }
   const double average = counter > 0 ? sum / static_cast<double>(counter) : 0.0;
   fn.template setGlobalK<Real>(average);
-  return {};
+  return transfers.takeResult();
 }
 
-template <class T, class F, class Real, class WorkingStoreT>
+// The checked driver calls this route for active evolution. sc holds finite reciprocal spacings for each active axis.
+template <class T, class F, class Real, bool CheckedOutput, auto ReportConversion, class WorkingStoreT>
 Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, WorkingStoreT& firstStore, WorkingStoreT& secondStore, usize nx, usize ny,
                                         const std::array<double, 3>& sc, F fn, float64 timeStep, uint32 numberOfIterations, const std::atomic_bool& shouldCancel,
-                                        const IFilter::MessageHandler& messageHandler, usize residentLimit)
+                                        const IFilter::MessageHandler& messageHandler, usize residentLimit, const detail::FiniteDifferenceArrayPaths& paths = {})
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
   messageHandler.sendInfoMessage("Applying Finite Difference Iterations");
@@ -1383,6 +1532,9 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
     return MakeErrorResult(-8635, fmt::format("Finite-difference 2D working-buffer layout overflows for dimensions {} x {} and radius {}.", nx, ny, planRadius));
   }
 
+  detail::FiniteDifferenceTransfers transfers(paths);
+  detail::TerminalConversionState conversionState(outStore.getSize());
+  const auto finish = [&] { return transfers.finish<CheckedOutput, ReportConversion>(conversionState); };
   {
     std::vector<T> inputBlock(outputCapacity);
     std::vector<Real> castBlock(outputCapacity);
@@ -1393,21 +1545,21 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
       {
         if(shouldCancel)
         {
-          return {};
+          return finish();
         }
         const usize xEnd = xBegin + std::min(plan.core_cols, nx - xBegin);
         const usize valueCount = (yEnd - yBegin) * (xEnd - xBegin);
-        if(Result<> result = ReadFiniteDifference2DRegion(inStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<T>(inputBlock.data(), inputBlock.size())); result.invalid())
+        if(!transfers.inputRead(ReadFiniteDifference2DRegion(inStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<T>(inputBlock.data(), inputBlock.size()))))
         {
-          return result;
+          return finish();
         }
         for(usize index = 0; index < valueCount; ++index)
         {
           castBlock[index] = static_cast<Real>(inputBlock[index]);
         }
-        if(Result<> result = WriteFiniteDifference2DRegion(firstStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const Real>(castBlock.data(), valueCount)); result.invalid())
+        if(!transfers.scratchWrite(WriteFiniteDifference2DRegion(firstStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const Real>(castBlock.data(), valueCount))))
         {
-          return result;
+          return finish();
         }
       }
     }
@@ -1422,13 +1574,13 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
       if constexpr(F::k_NeedsGlobalGradient)
       {
-        if(Result<> result = UpdateGlobalConductance2DBounded(fn, *currentStorePtr, nx, ny, sc, plan, nonstd::span<Real>(inputBlock.data(), inputBlock.size()), iter, shouldCancel); result.invalid())
+        if(!transfers.append(UpdateGlobalConductance2DBounded(fn, *currentStorePtr, nx, ny, sc, plan, nonstd::span<Real>(inputBlock.data(), inputBlock.size()), iter, shouldCancel)))
         {
-          return result;
+          return finish();
         }
       }
 
@@ -1443,7 +1595,7 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
         {
           if(shouldCancel)
           {
-            return {};
+            return finish();
           }
           const usize xEnd = xBegin + std::min(plan.core_cols, nx - xBegin);
           const usize loadXBegin = xBegin > radius ? xBegin - radius : 0;
@@ -1451,10 +1603,9 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
           const usize loadedWidth = loadXEnd - loadXBegin;
           const usize coreWidth = xEnd - xBegin;
           const usize coreRows = yEnd - yBegin;
-          if(Result<> result = ReadFiniteDifference2DRegion(*currentStorePtr, nx, loadXBegin, loadXEnd, loadYBegin, loadYEnd, nonstd::span<Real>(inputBlock.data(), inputBlock.size()));
-             result.invalid())
+          if(!transfers.scratchRead(ReadFiniteDifference2DRegion(*currentStorePtr, nx, loadXBegin, loadXEnd, loadYBegin, loadYEnd, nonstd::span<Real>(inputBlock.data(), inputBlock.size()))))
           {
-            return result;
+            return finish();
           }
 
           auto calculateRows = [&](const Range& rowRange) {
@@ -1486,9 +1637,9 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
             calculateRows(Range{0, coreRows});
           }
           const usize valueCount = coreRows * coreWidth;
-          if(Result<> result = WriteFiniteDifference2DRegion(*nextStorePtr, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const Real>(outputBlock.data(), valueCount)); result.invalid())
+          if(!transfers.scratchWrite(WriteFiniteDifference2DRegion(*nextStorePtr, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const Real>(outputBlock.data(), valueCount))))
           {
-            return result;
+            return finish();
           }
           completedValues += valueCount;
           progressThrottle.updatePercent(completedValues);
@@ -1512,33 +1663,47 @@ Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, Abs
       {
         if(shouldCancel)
         {
-          return {};
+          return finish();
         }
         const usize xEnd = xBegin + std::min(plan.core_cols, nx - xBegin);
         const usize valueCount = (yEnd - yBegin) * (xEnd - xBegin);
-        if(Result<> result = ReadFiniteDifference2DRegion(*currentStorePtr, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<Real>(workingBlock.data(), workingBlock.size())); result.invalid())
+        if(!transfers.scratchRead(ReadFiniteDifference2DRegion(*currentStorePtr, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<Real>(workingBlock.data(), workingBlock.size()))))
         {
-          return result;
+          return finish();
         }
-        for(usize index = 0; index < valueCount; ++index)
+        if(!detail::ConvertFiniteDifferenceOutputBuffer<CheckedOutput>(nonstd::span<const Real>(workingBlock.data(), valueCount), nonstd::span<T>(outputValues.data(), valueCount),
+                                                                       yBegin * nx + xBegin, conversionState, shouldCancel, xEnd - xBegin, nx))
         {
-          outputValues[index] = static_cast<T>(workingBlock[index]);
+          continue;
         }
-        if(Result<> result = WriteFiniteDifference2DRegion(outStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const T>(outputValues.data(), valueCount)); result.invalid())
+        if(!transfers.outputWrite(WriteFiniteDifference2DRegion(outStore, nx, xBegin, xEnd, yBegin, yEnd, nonstd::span<const T>(outputValues.data(), valueCount))))
         {
-          return result;
+          return finish();
         }
       }
     }
   }
-  return {};
+  return finish();
 }
 
 template <class T, class F, class Real, class WorkingStoreT>
+Result<> ApplyFiniteDifference2DBounded(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, WorkingStoreT& firstStore, WorkingStoreT& secondStore, usize nx, usize ny,
+                                        const std::array<double, 3>& sc, F fn, float64 timeStep, uint32 numberOfIterations, const std::atomic_bool& shouldCancel,
+                                        const IFilter::MessageHandler& messageHandler, usize residentLimit, const detail::FiniteDifferenceArrayPaths& paths = {})
+{
+  return ApplyFiniteDifference2DBounded<T, F, Real, false, nullptr>(inStore, outStore, firstStore, secondStore, nx, ny, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler,
+                                                                    residentLimit, paths);
+}
+
+// The checked driver calls this route for active evolution. sc holds finite reciprocal spacings for each active axis.
+template <class T, class F, class Real, bool CheckedOutput, auto ReportConversion, class WorkingStoreT>
 Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, WorkingStoreT& firstStore, WorkingStoreT& secondStore, const SizeVec3Type& dims,
                                          const std::array<double, 3>& sc, F fn, float64 timeStep, uint32 numberOfIterations, const std::atomic_bool& shouldCancel,
-                                         const IFilter::MessageHandler& messageHandler)
+                                         const IFilter::MessageHandler& messageHandler, const detail::FiniteDifferenceArrayPaths& paths = {})
 {
+  detail::FiniteDifferenceTransfers transfers(paths);
+  detail::TerminalConversionState conversionState(outStore.getSize());
+  const auto finish = [&] { return transfers.finish<CheckedOutput, ReportConversion>(conversionState); };
   ThrottledMessageHandler progressThrottle(messageHandler);
   messageHandler.sendInfoMessage("Applying Finite Difference Iterations");
 
@@ -1556,27 +1721,27 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
-      if(Result<> result = inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputPlane.data(), slice)); result.invalid())
+      if(!transfers.inputRead(inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputPlane.data(), slice))))
       {
-        return result;
+        return finish();
       }
-      if(Result<> result = outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(inputPlane.data(), slice)); result.invalid())
+      if(!transfers.outputWrite(outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(inputPlane.data(), slice))))
       {
-        return result;
+        return finish();
       }
     }
-    return {};
+    return finish();
   }
 
   if constexpr(F::k_NeedsGlobalGradient)
   {
     if(!fn.gradient_magnitude_fixed)
     {
-      if(Result<> result = detail::InitializeFiniteDifferenceWorkingStoreAndConductance<T, F, Real>(fn, inStore, firstStore, dims, sc, shouldCancel); result.invalid())
+      if(!transfers.append(detail::InitializeFiniteDifferenceWorkingStoreAndConductance<T, F, Real>(fn, inStore, firstStore, dims, sc, shouldCancel, paths)))
       {
-        return result;
+        return finish();
       }
     }
     else
@@ -1587,19 +1752,19 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
       {
         if(shouldCancel)
         {
-          return {};
+          return finish();
         }
-        if(Result<> result = inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputPlane.data(), slice)); result.invalid())
+        if(!transfers.inputRead(inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputPlane.data(), slice))))
         {
-          return result;
+          return finish();
         }
         for(usize index = 0; index < slice; ++index)
         {
           workingPlane[index] = static_cast<Real>(inputPlane[index]);
         }
-        if(Result<> result = firstStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const Real>(workingPlane.data(), slice)); result.invalid())
+        if(!transfers.scratchWrite(firstStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const Real>(workingPlane.data(), slice))))
         {
-          return result;
+          return finish();
         }
       }
     }
@@ -1613,9 +1778,9 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
   WorkingStoreT* currentStorePtr = &firstStore;
   WorkingStoreT* nextStorePtr = &secondStore;
 
-  auto processIteration = [&](auto&& loadPlane, WorkingStoreT* destinationStore, bool finalIteration) -> Result<> {
+  auto processIteration = [&](auto&& loadPlane, WorkingStoreT* destinationStore, bool finalIteration) -> bool {
     std::vector<int64> windowZ(windowPlanes, std::numeric_limits<int64>::min());
-    auto loadWindowPlane = [&](usize slot, int64 zWanted) -> Result<> {
+    auto loadWindowPlane = [&](usize slot, int64 zWanted) -> bool {
       const int64 z = clampi(zWanted, nz - 1);
       for(usize sourceSlot = 0; sourceSlot < windowZ.size(); ++sourceSlot)
       {
@@ -1623,28 +1788,28 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
         {
           window[slot] = window[sourceSlot];
           windowZ[slot] = z;
-          return {};
+          return true;
         }
       }
-      if(Result<> result = loadPlane(window[slot], z); result.invalid())
+      if(!loadPlane(window[slot], z))
       {
-        return result;
+        return false;
       }
       windowZ[slot] = z;
-      return {};
+      return true;
     };
     for(int64 slot = 0; slot < static_cast<int64>(windowPlanes); ++slot)
     {
-      if(Result<> result = loadWindowPlane(static_cast<usize>(slot), slot - radius); result.invalid())
+      if(!loadWindowPlane(static_cast<usize>(slot), slot - radius))
       {
-        return result;
+        return false;
       }
     }
     for(int64 z = 0; z < nz; ++z)
     {
       if(shouldCancel)
       {
-        return {};
+        return true;
       }
       auto calculateRows = [&](const Range& rowRange) {
         const auto interiorX = detail::CreateFiniteDifferenceInteriorRange(static_cast<usize>(nX), radius);
@@ -1704,18 +1869,22 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
       algorithm.execute(calculateRows);
       if(finalIteration)
       {
-        for(usize index = 0; index < slice; ++index)
+        if(detail::ConvertFiniteDifferenceOutputBuffer<CheckedOutput>(nonstd::span<const Real>(nextPlane.data(), slice), nonstd::span<T>(finalOutputPlane.data(), slice), static_cast<usize>(z) * slice,
+                                                                      conversionState, shouldCancel))
         {
-          finalOutputPlane[index] = static_cast<T>(nextPlane[index]);
+          if(!transfers.outputWrite(outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(finalOutputPlane.data(), slice))))
+          {
+            return false;
+          }
         }
-        if(Result<> result = outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(finalOutputPlane.data(), slice)); result.invalid())
+        if(shouldCancel)
         {
-          return result;
+          return true;
         }
       }
-      else if(Result<> result = destinationStore->copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const Real>(nextPlane.data(), slice)); result.invalid())
+      else if(!transfers.scratchWrite(destinationStore->copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const Real>(nextPlane.data(), slice))))
       {
-        return result;
+        return false;
       }
       progressThrottle.updateCount(static_cast<usize>(z + 1));
       if(z + 1 < nz)
@@ -1725,29 +1894,29 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
           std::swap(window[slot], window[slot + 1]);
           std::swap(windowZ[slot], windowZ[slot + 1]);
         }
-        if(Result<> result = loadWindowPlane(windowPlanes - 1, z + 1 + radius); result.invalid())
+        if(!loadWindowPlane(windowPlanes - 1, z + 1 + radius))
         {
-          return result;
+          return false;
         }
       }
     }
-    return {};
+    return true;
   };
 
   for(uint32 iter = 0; iter < numberOfIterations; ++iter)
   {
     if(shouldCancel)
     {
-      return {};
+      return finish();
     }
     if constexpr(F::k_NeedsGlobalGradient)
     {
       const bool initializedConductance = iter == 0 && !fn.gradient_magnitude_fixed;
       if(!initializedConductance)
       {
-        if(Result<> result = detail::UpdateGlobalConductance<F, Real>(fn, *currentStorePtr, dims, sc, 3, iter, shouldCancel); result.invalid())
+        if(!transfers.append(detail::UpdateGlobalConductance<F, Real>(fn, *currentStorePtr, dims, sc, 3, iter, shouldCancel)))
         {
-          return result;
+          return finish();
         }
       }
     }
@@ -1759,13 +1928,13 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
       if(iter == 0)
       {
         std::optional<int64> loadedInputZ;
-        auto loadInputPlane = [&](std::vector<Real>& destination, int64 wantedZ) -> Result<> {
+        auto loadInputPlane = [&](std::vector<Real>& destination, int64 wantedZ) -> bool {
           const int64 z = clampi(wantedZ, nz - 1);
           if(!loadedInputZ.has_value() || *loadedInputZ != z)
           {
-            if(Result<> result = inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputCastPlane.data(), slice)); result.invalid())
+            if(!transfers.inputRead(inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(inputCastPlane.data(), slice))))
             {
-              return result;
+              return false;
             }
             loadedInputZ = z;
           }
@@ -1773,19 +1942,20 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
           {
             destination[index] = static_cast<Real>(inputCastPlane[index]);
           }
-          return {};
+          return true;
         };
-        if(Result<> result = processIteration(loadInputPlane, &firstStore, finalIteration); result.invalid())
+        if(!processIteration(loadInputPlane, &firstStore, finalIteration))
         {
-          return result;
+          return finish();
         }
         if(finalIteration)
         {
-          if(!shouldCancel)
+          auto result = finish();
+          if(result.valid() && !shouldCancel)
           {
             ThrottleProgress(progressThrottle, iter, numberOfIterations);
           }
-          return {};
+          return result;
         }
         currentStorePtr = &firstStore;
         nextStorePtr = &secondStore;
@@ -1797,21 +1967,22 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
       }
     }
 
-    auto loadWorkingPlane = [&](std::vector<Real>& destination, int64 wantedZ) -> Result<> {
+    auto loadWorkingPlane = [&](std::vector<Real>& destination, int64 wantedZ) -> bool {
       const int64 z = clampi(wantedZ, nz - 1);
-      return currentStorePtr->copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<Real>(destination.data(), slice));
+      return transfers.scratchRead(currentStorePtr->copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<Real>(destination.data(), slice)));
     };
-    if(Result<> result = processIteration(loadWorkingPlane, nextStorePtr, finalIteration); result.invalid())
+    if(!processIteration(loadWorkingPlane, nextStorePtr, finalIteration))
     {
-      return result;
+      return finish();
     }
     if(finalIteration)
     {
-      if(!shouldCancel)
+      auto result = finish();
+      if(result.valid() && !shouldCancel)
       {
         ThrottleProgress(progressThrottle, iter, numberOfIterations);
       }
-      return {};
+      return result;
     }
     std::swap(currentStorePtr, nextStorePtr);
     if(!shouldCancel)
@@ -1819,12 +1990,21 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
       ThrottleProgress(progressThrottle, iter, numberOfIterations);
     }
   }
-  return {};
+  return finish();
 }
 
-template <class T, class F, class Real>
+template <class T, class F, class Real, class WorkingStoreT>
+Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, WorkingStoreT& firstStore, WorkingStoreT& secondStore, const SizeVec3Type& dims,
+                                         const std::array<double, 3>& sc, F fn, float64 timeStep, uint32 numberOfIterations, const std::atomic_bool& shouldCancel,
+                                         const IFilter::MessageHandler& messageHandler, const detail::FiniteDifferenceArrayPaths& paths = {})
+{
+  return ApplyFiniteDifference3DPingPong<T, F, Real, false, nullptr>(inStore, outStore, firstStore, secondStore, dims, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler, paths);
+}
+
+template <class T, class F, class Real, bool CheckedOutput = false, auto ReportConversion = nullptr>
 Result<> ApplyFiniteDifferenceOocRaw(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, const SizeVec3Type& dims, const std::array<double, 3>& sc, const F& fn, float64 timeStep,
-                                     uint32 numberOfIterations, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, usize residentLimit2D)
+                                     uint32 numberOfIterations, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, usize residentLimit2D,
+                                     const detail::FiniteDifferenceArrayPaths& paths = {})
 {
   const usize nx = dims[0];
   const usize ny = dims[1];
@@ -1872,25 +2052,35 @@ Result<> ApplyFiniteDifferenceOocRaw(const AbstractDataStore<T>& inStore, Abstra
   config.record_size = sizeof(Real);
   config.max_records_per_batch = static_cast<uint64>(maxRecordsPerBatch);
   config.initial_record_count = static_cast<uint64>(volume);
+  detail::FiniteDifferenceTransfers transfers;
   auto firstResult = CreateFiniteDifferenceScratchStore(config);
   if(firstResult.invalid())
   {
     return ConvertResult(std::move(firstResult));
   }
+  auto firstRecords = std::move(firstResult.value());
+  transfers.append(ConvertResult(std::move(firstResult)));
   auto secondResult = CreateFiniteDifferenceScratchStore(config);
   if(secondResult.invalid())
   {
-    return ConvertResult(std::move(secondResult));
+    transfers.append(ConvertResult(std::move(secondResult)));
+    return transfers.takeResult();
   }
-  std::unique_ptr<ITemporaryRecordStore> firstRecords = std::move(firstResult.value());
-  std::unique_ptr<ITemporaryRecordStore> secondRecords = std::move(secondResult.value());
+  auto secondRecords = std::move(secondResult.value());
+  transfers.append(ConvertResult(std::move(secondResult)));
   TemporaryFiniteDifferenceStore<Real> firstStore(*firstRecords, shouldCancel);
   TemporaryFiniteDifferenceStore<Real> secondStore(*secondRecords, shouldCancel);
   if(nz == 1)
   {
-    return ApplyFiniteDifference2DBounded<T, F, Real>(inStore, outStore, firstStore, secondStore, nx, ny, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler, residentLimit2D);
+    transfers.append(ApplyFiniteDifference2DBounded<T, F, Real, CheckedOutput, ReportConversion>(inStore, outStore, firstStore, secondStore, nx, ny, sc, fn, timeStep, numberOfIterations, shouldCancel,
+                                                                                                 messageHandler, residentLimit2D, paths));
   }
-  return ApplyFiniteDifference3DPingPong<T, F, Real>(inStore, outStore, firstStore, secondStore, dims, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler);
+  else
+  {
+    transfers.append(ApplyFiniteDifference3DPingPong<T, F, Real, CheckedOutput, ReportConversion>(inStore, outStore, firstStore, secondStore, dims, sc, fn, timeStep, numberOfIterations, shouldCancel,
+                                                                                                  messageHandler, paths));
+  }
+  return transfers.takeResult();
 }
 
 // Full ITK-free FiniteDifference driver. Resident DataStore execution retains the original full-volume
@@ -1915,9 +2105,12 @@ Result<> ApplyFiniteDifferenceOocRaw(const AbstractDataStore<T>& inStore, Abstra
 // CurvatureAnisoFn sets k_NativePrecision=true so Real==T reproduces THAT model instead (verified: with Real
 // hardcoded to float64, the float32-input live-ITK grid diverged from ITK by ~1 ULP at essentially every voxel --
 // a deterministic precision-MODEL mismatch, not thread-order FP noise -- and resolved once Real became T here).
-template <class T, class F>
+// Checked callers supply a finite, nonnegative time step and a reporter for the final output conversion.
+// Every active axis must have finite, positive spacing. A zero checked step or iteration count copies the native input.
+template <class T, class F, bool CheckedOutput = false, auto ReportConversion = nullptr>
 Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, const SizeVec3Type& dims, FloatVec3Type spacing, F fn, float64 timeStep, uint32 numberOfIterations,
-                               const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, usize residentLimit2D = detail::k_FiniteDifference2DResidentLimit)
+                               const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, usize residentLimit2D = detail::k_FiniteDifference2DResidentLimit,
+                               const detail::FiniteDifferenceArrayPaths& paths = {})
 {
   using RealType = std::conditional_t<F::k_NativePrecision, T, float64>;
   if(dims[0] == 0 || dims[1] == 0 || dims[2] == 0)
@@ -1958,6 +2151,15 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     return {};
   }
 
+  if constexpr(CheckedOutput)
+  {
+    if(timeStep == 0.0 || numberOfIterations == 0)
+    {
+      return detail::CopyCurvatureFlowInput(inStore, outStore, shouldCancel, paths);
+    }
+  }
+
+  detail::FiniteDifferenceTransfers transfers(paths);
   const bool hasOutOfCoreEndpoint = inStore.getStoreType() == IDataStore::StoreType::OutOfCore || outStore.getStoreType() == IDataStore::StoreType::OutOfCore;
   if(hasOutOfCoreEndpoint && detail::ShouldUseFiniteDifferenceResidentState(dims, numberOfIterations))
   {
@@ -1967,29 +2169,34 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
       return ConvertInvalidResult<void>(std::move(allocationResult));
     }
     auto allocation = std::move(allocationResult.value());
+    transfers.append(ConvertResult(std::move(allocationResult)));
     if(allocation.holdsCompleteState())
     {
+      std::optional<DataStore<T>> residentOutput;
       try
       {
         DataStore<T> residentInput(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
-        DataStore<T> residentOutput(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
-        if(Result<> result = inStore.copyIntoBuffer(0, residentInput.createSpan()); result.invalid())
+        residentOutput.emplace(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
+        if(!transfers.inputRead(inStore.copyIntoBuffer(0, residentInput.createSpan())) || shouldCancel)
         {
-          return result;
+          return transfers.takeResult();
         }
-        if(Result<> result = ApplyFiniteDifference(residentInput, residentOutput, dims, spacing, fn, timeStep, numberOfIterations, shouldCancel, messageHandler, residentLimit2D); result.invalid())
+        if(!transfers.append(ApplyFiniteDifference<T, F, CheckedOutput, ReportConversion>(residentInput, *residentOutput, dims, spacing, fn, timeStep, numberOfIterations, shouldCancel, messageHandler,
+                                                                                          residentLimit2D)) ||
+           shouldCancel)
         {
-          return result;
+          return transfers.takeResult();
         }
-        if(shouldCancel)
-        {
-          return {};
-        }
-        const auto outputSpan = residentOutput.createSpan();
-        return outStore.copyFromBuffer(0, nonstd::span<const T>(outputSpan.data(), outputSpan.size()));
       } catch(const std::bad_alloc&)
       {
-        // Release the complete-state reservation before entering the raw-record fallback.
+        // Release staged storage and the complete-state reservation before falling back to raw records.
+        residentOutput.reset();
+      }
+      if(residentOutput.has_value())
+      {
+        const auto outputSpan = residentOutput->createSpan();
+        transfers.outputWrite(outStore.copyFromBuffer(0, nonstd::span<const T>(outputSpan.data(), outputSpan.size())));
+        return transfers.takeResult();
       }
     }
   }
@@ -2000,20 +2207,23 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
   const int64 r = fn.radius();
   if(r < 0 || r > (std::numeric_limits<int64>::max() - 1) / 2)
   {
-    return MakeErrorResult(-8634, fmt::format("Finite-difference neighborhood radius must be nonnegative and addressable. Radius: {}.", r));
+    transfers.append(MakeErrorResult(-8634, fmt::format("Finite-difference neighborhood radius must be nonnegative and addressable. Radius: {}.", r)));
+    return transfers.takeResult();
   }
-  // sc[i] = 1/spacing[i] (ITK InitializeFunctionCoefficients, UseImageSpacing on). A zero/near-zero spacing yields inf
-  // here -- this MATCHES ITK's own unguarded 1.0/spacing[i], so (per the "ITK-faithful guard only" decision) no spacing
-  // guard is added; the degenerate input is the caller's responsibility, as in ITK.
+  // Raw callers supply finite, positive spacing on every active axis. ImageGeom enforces this at the filter boundary.
   const std::array<double, 3> sc = {1.0 / static_cast<double>(spacing[0]), 1.0 / static_cast<double>(spacing[1]), 1.0 / static_cast<double>(spacing[2])};
   auto clampi = [](int64 v, int64 hi) { return v < 0 ? int64{0} : (v > hi ? hi : v); };
   const std::vector<usize> shape{static_cast<usize>(nz), static_cast<usize>(ny), static_cast<usize>(nX)};
 
   if(hasOutOfCoreEndpoint)
   {
-    return ApplyFiniteDifferenceOocRaw<T, F, RealType>(inStore, outStore, dims, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler, residentLimit2D);
+    transfers.append(ApplyFiniteDifferenceOocRaw<T, F, RealType, CheckedOutput, ReportConversion>(inStore, outStore, dims, sc, fn, timeStep, numberOfIterations, shouldCancel, messageHandler,
+                                                                                                  residentLimit2D, paths));
+    return transfers.takeResult();
   }
 
+  detail::TerminalConversionState conversionState(outStore.getSize());
+  const auto finish = [&] { return transfers.finish<CheckedOutput, ReportConversion>(conversionState); };
   // Resident/fallback stores: accum (Real) = cast<Real>(in), streamed plane by plane -- ITK's IntermediateType
   // cast-IN (a no-op whenever Real==T, i.e. F::k_NativePrecision).
   const auto workingDataFormat = detail::SelectFiniteDifferenceWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), outStore.getStoreType(), outStore.getDataFormat());
@@ -2034,19 +2244,19 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
-      if(Result<> rr = inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(planeIn.data(), slice)); rr.invalid())
+      if(!transfers.inputRead(inStore.copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<T>(planeIn.data(), slice))))
       {
-        return rr;
+        return finish();
       }
       for(usize i = 0; i < slice; ++i)
       {
         planeOut[i] = static_cast<RealType>(planeIn[i]);
       }
-      if(Result<> rr = accum.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const RealType>(planeOut.data(), slice)); rr.invalid())
+      if(!transfers.scratchWrite(accum.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const RealType>(planeOut.data(), slice))))
       {
-        return rr;
+        return finish();
       }
     }
   }
@@ -2069,13 +2279,13 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
       if constexpr(F::k_NeedsGlobalGradient)
       {
-        if(Result<> result = detail::UpdateGlobalConductance<F, RealType>(fn, accum, dims, sc, effDim, iter, shouldCancel); result.invalid())
+        if(!transfers.append(detail::UpdateGlobalConductance<F, RealType>(fn, accum, dims, sc, effDim, iter, shouldCancel)))
         {
-          return result;
+          return finish();
         }
       }
 
@@ -2131,7 +2341,7 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
       calculateAlgorithm.execute(calculateChange);
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
 
       progressThrottle.reset(volume, fmt::format("Finite Difference: Applying Changes for Iteration {} of {}", iter + 1, numberOfIterations));
@@ -2162,7 +2372,7 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
       applyAlgorithm.execute(applyUpdate);
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
       if(!shouldCancel)
       {
@@ -2170,20 +2380,23 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
       }
     }
 
+    // Stores and spans remain alive through the synchronous join. Workers write disjoint resident ranges.
     auto castOutput = [&](const Range& range) {
-      for(usize tuple = range.min(); tuple < range.max(); ++tuple)
+      const auto source = nonstd::span<const RealType>(accumValues.data(), accumValues.size()).subspan(range.min(), range.max() - range.min());
+      auto destination = outputValues.subspan(range.min(), range.max() - range.min());
+      if constexpr(CheckedOutput)
       {
-        if(((tuple - range.min()) & 4095ULL) == 0 && shouldCancel)
-        {
-          return;
-        }
-        outputValues[tuple] = static_cast<T>(accumValues[tuple]);
+        detail::ConvertResidentTerminalImageBuffer(source, destination, range.min(), conversionState, shouldCancel);
+      }
+      else
+      {
+        detail::ConvertFiniteDifferenceOutputBuffer<false>(source, destination, range.min(), conversionState, shouldCancel);
       }
     };
     ParallelDataAlgorithm castAlgorithm;
     castAlgorithm.setRange(0, volume);
     castAlgorithm.execute(castOutput);
-    return {};
+    return finish();
   }
 
   // Non-DataStore resident fallback: two Real stores are ping-ponged. CalculateChange and ApplyUpdate are fused per
@@ -2204,15 +2417,15 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
   {
     if(shouldCancel)
     {
-      return {};
+      return finish();
     }
 
     // (aniso) global reduction hook -- no-op unless F::k_NeedsGlobalGradient (Task 4 specializes this).
     if constexpr(F::k_NeedsGlobalGradient)
     {
-      if(Result<> rr = detail::UpdateGlobalConductance<F, RealType>(fn, *currentStorePtr, dims, sc, effDim, iter, shouldCancel); rr.invalid())
+      if(!transfers.append(detail::UpdateGlobalConductance<F, RealType>(fn, *currentStorePtr, dims, sc, effDim, iter, shouldCancel)))
       {
-        return rr;
+        return finish();
       }
     }
 
@@ -2220,9 +2433,9 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     // seed the window at z = -r .. +r
     for(int64 k = 0; k < static_cast<int64>(windowPlanes); ++k)
     {
-      if(Result<> rr = loadPlane(win[static_cast<usize>(k)], (k - r)); rr.invalid())
+      if(!transfers.scratchRead(loadPlane(win[static_cast<usize>(k)], (k - r))))
       {
-        return rr;
+        return finish();
       }
     }
     progressThrottle.reset(static_cast<usize>(nz), fmt::format("Finite Difference: Updating Slices for Iteration {} of {}", iter + 1, numberOfIterations));
@@ -2230,7 +2443,7 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
       // In-plane voxel loop, parallelized over the row range [0, nY). Each `nextPlane[y*nX+x]` depends ONLY on the
       // frozen (read-only) rolling window `win`, the shared const functor `fn`, and `sc` -- there is no shared mutable
@@ -2278,9 +2491,9 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
       ParallelDataAlgorithm parallelAlgorithm;
       parallelAlgorithm.setRange(0, static_cast<usize>(ny));
       parallelAlgorithm.execute(calculateChangeRows);
-      if(Result<> rr = nextStorePtr->copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const RealType>(nextPlane.data(), slice)); rr.invalid())
+      if(!transfers.scratchWrite(nextStorePtr->copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const RealType>(nextPlane.data(), slice))))
       {
-        return rr;
+        return finish();
       }
       progressThrottle.updateCount(static_cast<usize>(z + 1));
       // advance the rolling window by one z (drop the oldest plane, load clamp(z+1+r))
@@ -2290,9 +2503,9 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
         {
           std::swap(win[k], win[k + 1]);
         }
-        if(Result<> rr = loadPlane(win[windowPlanes - 1], z + 1 + r); rr.invalid())
+        if(!transfers.scratchRead(loadPlane(win[windowPlanes - 1], z + 1 + r)))
         {
-          return rr;
+          return finish();
         }
       }
     }
@@ -2311,22 +2524,23 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
     {
       if(shouldCancel)
       {
-        return {};
+        return finish();
       }
-      if(Result<> rr = currentStorePtr->copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<RealType>(planeIn.data(), slice)); rr.invalid())
+      if(!transfers.scratchRead(currentStorePtr->copyIntoBuffer(static_cast<usize>(z) * slice, nonstd::span<RealType>(planeIn.data(), slice))))
       {
-        return rr;
+        return finish();
       }
-      for(usize i = 0; i < slice; ++i)
+      if(!detail::ConvertFiniteDifferenceOutputBuffer<CheckedOutput>(nonstd::span<const RealType>(planeIn.data(), slice), nonstd::span<T>(planeOut.data(), slice), static_cast<usize>(z) * slice,
+                                                                     conversionState, shouldCancel))
       {
-        planeOut[i] = static_cast<T>(planeIn[i]);
+        continue;
       }
-      if(Result<> rr = outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(planeOut.data(), slice)); rr.invalid())
+      if(!transfers.outputWrite(outStore.copyFromBuffer(static_cast<usize>(z) * slice, nonstd::span<const T>(planeOut.data(), slice))))
       {
-        return rr;
+        return finish();
       }
     }
   }
-  return {};
+  return finish();
 }
 } // namespace nx::core::image_processing

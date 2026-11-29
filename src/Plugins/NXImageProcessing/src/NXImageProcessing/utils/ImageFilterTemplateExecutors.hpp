@@ -213,13 +213,13 @@ struct AxisProjectionExecuteFn
 };
 
 /**
- * @brief Dispatched execute body shared by every ITK-free finite-difference PDE filter (CurvatureFlow now;
- *        MinMaxCurvatureFlow/GradientAnisotropicDiffusion/CurvatureAnisotropicDiffusion later): output is
- *        SameAsInputType (type T). The functor @p fn (CurvatureFlowFn etc.) and its extra parameters (StencilRadius,
- *        ConductanceParameter, ...) are supplied by the caller; this functor only resolves the T-typed input/output
- *        stores and forwards to the streaming @ref ApplyFiniteDifference driver.
+ * @struct FiniteDifferenceExecuteFn
+ * @brief Selects the typed stores for the finite-difference filters and identifies their paths when a transfer fails.
+ * @tparam F Per-filter update functor.
+ * @tparam CheckedOutput Whether to check the final numeric conversion.
+ * @tparam ReportConversion Reports the completed conversion counts when CheckedOutput is enabled.
  */
-template <class F>
+template <class F, bool CheckedOutput, auto ReportConversion>
 struct FiniteDifferenceExecuteFn
 {
   DataStructure& data_structure;
@@ -238,7 +238,8 @@ struct FiniteDifferenceExecuteFn
   {
     const auto& inArray = data_structure.getDataRefAs<DataArray<T>>(input_array_path);
     auto& outArray = data_structure.getDataRefAs<DataArray<T>>(output_array_path);
-    return ApplyFiniteDifference<T>(inArray.getDataStoreRef(), outArray.getDataStoreRef(), dims, spacing, fn, time_step, number_of_iterations, should_cancel, message_handler);
+    return ApplyFiniteDifference<T, F, CheckedOutput, ReportConversion>(inArray.getDataStoreRef(), outArray.getDataStoreRef(), dims, spacing, fn, time_step, number_of_iterations, should_cancel,
+                                                                        message_handler, k_FiniteDifference2DResidentLimit, {&input_array_path, &output_array_path});
   }
 };
 
@@ -376,14 +377,24 @@ Result<> ExecuteAxisProjectionImageFilter(DataStructure& dataStructure, const Da
 }
 
 /**
- * @brief Execute a finite-difference PDE image filter (CurvatureFlow now; MinMaxCurvatureFlow/Gradient- and
- *        Curvature-AnisotropicDiffusion later) via the shared @ref ApplyFiniteDifference streaming driver. The
- *        output has the SAME type as the input (SameAsInputType). @p fn carries the per-filter update functor
- *        (CurvatureFlowFn etc.), which may itself hold extra parameters set by the caller. @p TypeSetPolicy
- *        selects which scalar types the filter accepts (AllNumeric for CurvatureFlow; FloatingScalar for the
- *        other three). The caller's preflight must have enforced a scalar input.
+ * @brief Dispatches a scalar image to the streaming finite-difference driver. Output has the input scalar type.
+ * @pre Preflight validated the scalar input and the update functor's control values.
+ * @tparam F Per-filter update functor.
+ * @tparam TypeSetPolicy Supported input scalar types.
+ * @tparam CheckedOutput Whether to check the final numeric conversion.
+ * @tparam ReportConversion Receives terminal conversion counts and transfer diagnostics for checked output.
+ * @param dataStructure Contains the geometry, input and output.
+ * @param imageGeomPath Path of the image geometry.
+ * @param inputArrayPath Path of the scalar input array.
+ * @param outputArrayPath Path of the preallocated output array.
+ * @param fn Update functor with the filter settings.
+ * @param timeStep Interval between updates.
+ * @param numberOfIterations Number of Jacobi updates.
+ * @param shouldCancel Caller-owned cancellation flag.
+ * @param messageHandler Receives progress messages.
+ * @return Execution diagnostics, including warnings from completed transfers.
  */
-template <class F, class TypeSetPolicy>
+template <class F, class TypeSetPolicy, bool CheckedOutput = false, auto ReportConversion = nullptr>
 Result<> ExecuteFiniteDifferenceImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath, F fn, float64 timeStep,
                                             uint32 numberOfIterations, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
@@ -392,7 +403,8 @@ Result<> ExecuteFiniteDifferenceImageFilter(DataStructure& dataStructure, const 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const SizeVec3Type dims = imageGeom.getDimensions();
   const FloatVec3Type spacing = imageGeom.getSpacing();
-  detail::FiniteDifferenceExecuteFn<F> executeFn{dataStructure, inputArrayPath, outputArrayPath, dims, spacing, std::move(fn), timeStep, numberOfIterations, shouldCancel, messageHandler};
+  detail::FiniteDifferenceExecuteFn<F, CheckedOutput, ReportConversion> executeFn{dataStructure, inputArrayPath, outputArrayPath,    dims,         spacing,
+                                                                                  std::move(fn), timeStep,       numberOfIterations, shouldCancel, messageHandler};
   return TypeSetPolicy::Dispatch(inputType, executeFn);
 }
 

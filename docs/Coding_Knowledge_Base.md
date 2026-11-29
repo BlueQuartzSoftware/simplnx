@@ -834,11 +834,7 @@ Reset a prior fixed notation explicitly with `std::defaultfloat`. For printf, us
 
 ### Write floating-point output through a saturating cast
 
-**Rule:** a filter whose output type can be an integer type (for example an output type that follows the input type)
-writes each computed finite floating-point value through `image_processing::detail::SaturateCastFromDouble<U>()`, which
-clamps it to the range of `U`, and reports one warning with the number of clipped values. A NaN or an infinity computed
-for an integer output is an error that names the value's index and the output type; it is never written as 0. The
-general rule is in the numeric-correctness reference of `cpp-best-practices`.
+**Rule:** for a computed filter output that can be integral, call `image_processing::ConvertTerminalImageValue`. It truncates a finite value toward zero and clips to the destination range. Count clipped values and report one warning. A nonfinite value returns `NonFinite` and leaves the destination untouched. Report the output type and the flat index for a single rejection, or the count for multiple rejections. Mark partial counts on interrupted conversion. For an operation whose contract explicitly maps nonfinite input to a bounded intensity, use its intentional saturation policy.
 
 **Exact integer arithmetic:** A filter can use a wider integer output when its documented contract allows the type
 change and the wider type can hold the exact result. Apply the same type mapping in preflight and execution. When
@@ -854,9 +850,7 @@ and checks the bounds of 64-bit inputs before multiplying (issue #1874).
 
 **What to look for:** `static_cast<U>(floatingExpression)` where `U` can be integral.
 
-**Pattern to use:** `SaturateCastFromDouble<U>()` in
-`simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp` for finite values; the nonfinite integer-output
-error and the clipping warning of `SmoothingRecursiveGaussianImageFilter` and `CurvatureFlowImageFilter` (PR #1888).
+**Pattern to use:** `image_processing::ConvertTerminalImageValue` in `simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp` classifies the numeric result. Curvature Flow reports one set of diagnostics after the workers join. Intensity Windowing, Invert Intensity, Rescale Intensity and Sigmoid retain the intentional clamping policy in `image_processing::detail::SaturateCastFromDouble`.
 
 ### Decide NaN and infinity handling by where the value comes from
 
