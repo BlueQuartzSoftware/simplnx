@@ -61,8 +61,8 @@ std::map<std::string, std::vector<DataPath>> RetrieveGeometryElementPaths(std::v
 }
 
 template <typename NodeGeomType, typename GetVerticesArrayFunc, typename GetCellArrayFunc>
-void UpdateCellArrayIndices(DataStructure& dataStructure, NodeGeomType* outputGeomPtr, std::vector<NodeGeomType*>& inputGeoms, GetVerticesArrayFunc getVerticesArray, GetCellArrayFunc getCellArray,
-                            const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel)
+void UpdateCellArrayIndices(NodeGeomType* outputGeomPtr, std::vector<NodeGeomType*>& inputGeoms, GetVerticesArrayFunc getVerticesArray, GetCellArrayFunc getCellArray,
+                            const std::atomic_bool& shouldCancel)
 {
   // Update the cell array indices to correctly map to the expanded vertex array
   uint64 verticesOffset = 0;
@@ -237,7 +237,7 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
   // array updated since all the vertex indices will be different after concatenation
   msgHandler.sendInfoMessage(fmt::format("Updating edge values to use new vertex indices..."));
   auto getVerticesArrayFunc = [](INodeGeometry1D* ptr) -> auto { return ptr->getVertices(); };
-  UpdateCellArrayIndices(dataStructure, outputGeom1dPtr, inputGeoms, getVerticesArrayFunc, getEdgesArrayFunc, msgHandler, shouldCancel);
+  UpdateCellArrayIndices(outputGeom1dPtr, inputGeoms, getVerticesArrayFunc, getEdgesArrayFunc, shouldCancel);
   return {};
 }
 
@@ -306,7 +306,7 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
   // array updated since all the vertex indices will be different after concatenation
   msgHandler.sendInfoMessage(fmt::format("Updating face values to use new vertex indices..."));
   auto getVerticesArrayFunc = [](INodeGeometry2D* ptr) -> auto { return ptr->getVertices(); };
-  UpdateCellArrayIndices(dataStructure, outputGeom2dPtr, inputGeoms, getVerticesArrayFunc, getFacesArrayFunc, msgHandler, shouldCancel);
+  UpdateCellArrayIndices(outputGeom2dPtr, inputGeoms, getVerticesArrayFunc, getFacesArrayFunc, shouldCancel);
   return {};
 }
 
@@ -375,7 +375,7 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
   // polyhedra array updated since all the vertex indices will be different after concatenation
   msgHandler.sendInfoMessage(fmt::format("Updating polyhedron values to use new vertex indices..."));
   auto getVerticesArrayFunc = [](INodeGeometry3D* ptr) -> auto { return ptr->getVertices(); };
-  UpdateCellArrayIndices(dataStructure, outputGeom3dPtr, inputGeoms, getVerticesArrayFunc, getPolyArrayFunc, msgHandler, shouldCancel);
+  UpdateCellArrayIndices(outputGeom3dPtr, inputGeoms, getVerticesArrayFunc, getPolyArrayFunc, shouldCancel);
   return {};
 }
 } // namespace

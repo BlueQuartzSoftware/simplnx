@@ -112,19 +112,19 @@ TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: Preflight guards (pr
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: ITK real-image golden (default in-place)", "[NXImageProcessing][ItkGolden][MaximumProjectionImageFilter]")
 {
-  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projDim=*/0, /*removeOriginalGeometry=*/true, "fb78c55635b17fc9ff38ef0ef14f0948");
+  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projectionDimension=*/0, /*removeOriginalGeometry=*/true, "fb78c55635b17fc9ff38ef0ef14f0948");
 }
 TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: ITK real-image golden (new geometry)", "[NXImageProcessing][ItkGolden][MaximumProjectionImageFilter]")
 {
-  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projDim=*/0, /*removeOriginalGeometry=*/false, "fb78c55635b17fc9ff38ef0ef14f0948");
+  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projectionDimension=*/0, /*removeOriginalGeometry=*/false, "fb78c55635b17fc9ff38ef0ef14f0948");
 }
 TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: ITK real-image golden (dimensional)", "[NXImageProcessing][ItkGolden][MaximumProjectionImageFilter]")
 {
-  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projDim=*/2, /*removeOriginalGeometry=*/true, "f3f0d97c83c6b0d92df10c28e2481520");
+  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("RA-Float.nrrd", /*projectionDimension=*/2, /*removeOriginalGeometry=*/true, "f3f0d97c83c6b0d92df10c28e2481520");
 }
 TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: ITK real-image golden (short)", "[NXImageProcessing][ItkGolden][MaximumProjectionImageFilter]")
 {
-  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("Ramp-Up-Short.nrrd", /*projDim=*/1, /*removeOriginalGeometry=*/true, "5390344262c91e83bc9208b0991a2fc9");
+  projection_test::RunProjectionMd5ItkGolden<MaximumProjectionImageFilter>("Ramp-Up-Short.nrrd", /*projectionDimension=*/1, /*removeOriginalGeometry=*/true, "5390344262c91e83bc9208b0991a2fc9");
 }
 
 TEST_CASE("NXImageProcessing::MaximumProjectionImageFilter: Warning names discarded objects", "[NXImageProcessing][MaximumProjectionImageFilter]")

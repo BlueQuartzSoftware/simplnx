@@ -18,7 +18,7 @@ namespace
 constexpr int32 k_TargetNotFoundErrorCode = -3245;
 constexpr int32 k_ClassTypeErrorCode = -3246;
 
-Result<> TerminateNode(DataStructure& dataStructure, const DataPath& path, IDataAction::Mode mode)
+Result<> TerminateNode(DataStructure& dataStructure, const DataPath& path)
 {
   DataObject* targetObjectPtr = dataStructure.getData(path);
   if(targetObjectPtr == nullptr)
@@ -112,13 +112,13 @@ DeleteDataAction::DeleteDataAction(DataPath path, DeleteDataAction::DeleteType t
 
 DeleteDataAction::~DeleteDataAction() noexcept = default;
 
-Result<> DeleteDataAction::apply(DataStructure& dataStructure, Mode mode) const
+Result<> DeleteDataAction::apply(DataStructure& dataStructure, Mode /*mode*/) const
 {
   // auto* targetObject = dataStructure.getDataAs<BaseGroup>(path());
   switch(type())
   {
   case DeleteType::JustObject:
-    return TerminateNode(dataStructure, path(), mode);
+    return TerminateNode(dataStructure, path());
 
     /* Can be implemented down the line for better DataStructure handling*/
     // case DeleteType::IndependentChildren:

@@ -219,7 +219,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Ph
   unit_test::CheckArraysInheritTupleDims(fixture.ds);
 }
 
-inline void RequireAvgClose(const DataStructure& dataStructure, usize featureIdx, float32 expectedDeg, float32 tolDeg = 1e-3f, bool isMode1 = false)
+inline void RequireAvgClose(const DataStructure& dataStructure, usize featureIdx, float32 expectedDeg, float32 tolDeg = 1e-3f)
 {
   const std::string& avgName = k_FeatureAvgMisorientationsOutName;
   const auto avgPath = k_CellFeatureDataPath.createChildPath(avgName);
@@ -238,7 +238,7 @@ inline void RequireAvgClose(const DataStructure& dataStructure, usize featureIdx
 }
 
 // Class 4 invariant predicates — assert every invariant on the filter's output.
-inline void AssertClass4Invariants(const DataStructure& dataStructure, bool isMode1)
+inline void AssertClass4Invariants(const DataStructure& dataStructure)
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_CellDataPath.createChildPath(k_FeatureIdsName)));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_CellDataPath.createChildPath(k_FeatureIdsName));
@@ -445,7 +445,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
     analytical_fixtures::RequireFRMClose(td.ds, i, 0.0f);
   }
   analytical_fixtures::RequireAvgClose(td.ds, 1, 0.0f);
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/false);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // Fixture B: Mode 0, single 2x2x2 grain, all quats identical (5 deg about z), AvgQuats[1] = identity.
@@ -480,7 +480,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
     analytical_fixtures::RequireFRMClose(td.ds, i, 5.0f);
   }
   analytical_fixtures::RequireAvgClose(td.ds, 1, 5.0f);
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/false);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // Fixture C: Mode 0, 4x3x1 image with 5 features. Tests:
@@ -589,7 +589,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
   analytical_fixtures::RequireAvgClose(td.ds, 3, 5.0f); // 5 / 1 (only voxel 5 valid)
   analytical_fixtures::RequireAvgClose(td.ds, 4, 0.0f); // count==0 -> avg=0 (path 7)
 
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/false);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // Fixture D: Mode 1, 3x3x1 single grain. Center voxel (4) has max GBEuclideanDistance and
@@ -654,7 +654,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
   REQUIRE(centers[1 * 3 + 1] == Approx(1.5f).margin(1e-5f));
   REQUIRE(centers[1 * 3 + 2] == Approx(0.5f).margin(1e-5f));
 
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/true);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // Fixture E is a 2x3x1 Mode 1 image with two three-voxel Features.
@@ -738,7 +738,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
   REQUIRE(centers[2 * 3 + 1] == Approx(2.5f).margin(1e-5f));
   REQUIRE(centers[2 * 3 + 2] == Approx(0.5f).margin(1e-5f));
 
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/true);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // Fixture F: Mode 1, 3D (3x3x2 = 18 voxels) single grain. Verifies the linear voxelIdx -> 3D coord
@@ -797,7 +797,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
   REQUIRE(centers[1 * 3 + 1] == Approx(1.5f).margin(1e-5f));
   REQUIRE(centers[1 * 3 + 2] == Approx(1.5f).margin(1e-5f));
 
-  analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/true);
+  analytical_fixtures::AssertClass4Invariants(td.ds);
 }
 
 // The Class 4 sweep checks invariants without exact-value comparisons.
@@ -838,7 +838,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     auto executeResult = filter.execute(td.ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-    analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/false);
+    analytical_fixtures::AssertClass4Invariants(td.ds);
   }
 
   // Sweep 2: Mode 1 with the Fixture-D config (re-run, assert invariants only).
@@ -871,6 +871,6 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Cl
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     auto executeResult = filter.execute(td.ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-    analytical_fixtures::AssertClass4Invariants(td.ds, /*isMode1=*/true);
+    analytical_fixtures::AssertClass4Invariants(td.ds);
   }
 }

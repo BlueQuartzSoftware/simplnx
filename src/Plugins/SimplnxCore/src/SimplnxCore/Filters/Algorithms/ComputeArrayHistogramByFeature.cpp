@@ -1255,7 +1255,7 @@ public:
    * @pre executeDirect outlives this wrapper.
    */
   template <typename... ArgsT>
-  explicit ComputeArrayHistogramByFeatureDirect(const std::function<Result<>()>& executeDirect, ArgsT&&... args)
+  explicit ComputeArrayHistogramByFeatureDirect(const std::function<Result<>()>& executeDirect, ArgsT&&... /*args*/)
   : m_ExecuteDirect(executeDirect)
   {
   }
@@ -1298,7 +1298,7 @@ public:
    * @param shouldCancel Cancellation flag.
    * @pre Referenced arrays, stores, inputValues, overflow, and shouldCancel outlive this wrapper.
    */
-  ComputeArrayHistogramByFeatureScanline(const std::function<Result<>()>& executeDirect, const IDataArray& inputArray, IDataArray& binRangesArray, const AbstractDataStore<int32>& featureIdsStore,
+  ComputeArrayHistogramByFeatureScanline(const std::function<Result<>()>& /*executeDirect*/, const IDataArray& inputArray, IDataArray& binRangesArray, const AbstractDataStore<int32>& featureIdsStore,
                                          const IDataArray* maskArray, DataArray<uint64>& countsArray, DataArray<uint64>& mostPopulatedArray, INeighborList* modalBinRanges,
                                          const ComputeArrayHistogramByFeatureInputValues& inputValues, usize numFeatures, std::atomic<usize>& overflow, const std::atomic_bool& shouldCancel)
   : m_InputArray(inputArray)

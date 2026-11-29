@@ -290,13 +290,11 @@ struct PrintBinaryDataArray
  * @param inputStringArray Supplies string tuples.
  * @param mesgHandler Receives progress messages.
  * @param shouldCancel Supplies the cancellation flag.
- * @param delimiter Reserved for API consistency. This function does not use it.
  * @return Valid result. This function does not report stream failures.
  *
  * Cancellation is checked before each batch and can leave partial output.
  */
-Result<> PrintStringArray(std::ostream& outputStrm, const StringArray& inputStringArray, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
-                          const std::string& delimiter = ",")
+Result<> PrintStringArray(std::ostream& outputStrm, const StringArray& inputStringArray, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel)
 {
   auto numTuples = inputStringArray.getNumberOfTuples();
   ThrottledMessageHandler progressThrottle(mesgHandler);
@@ -587,7 +585,7 @@ Result<> PrintDataSetsToMultipleFiles(const std::vector<DataPath>& objectPaths, 
       auto* stringArrayPtr = dataStructure.getDataAs<StringArray>(dataPath);
       if(stringArrayPtr != nullptr)
       {
-        PrintStringArray(outStrm, *stringArrayPtr, mesgHandler, shouldCancel, delimiter);
+        PrintStringArray(outStrm, *stringArrayPtr, mesgHandler, shouldCancel);
       }
       auto* neighborListPtr = dataStructure.getDataAs<INeighborList>(dataPath);
       if(neighborListPtr != nullptr)
@@ -634,7 +632,7 @@ void PrintSingleDataObject(std::ostream& outputStrm, const DataPath& objectPath,
   auto* stringArrayPtr = dataStructure.getDataAs<StringArray>(objectPath);
   if(stringArrayPtr != nullptr)
   {
-    PrintStringArray(outputStrm, *stringArrayPtr, mesgHandler, shouldCancel, delimiter);
+    PrintStringArray(outputStrm, *stringArrayPtr, mesgHandler, shouldCancel);
   }
   auto* neighborListPtr = dataStructure.getDataAs<INeighborList>(objectPath);
   if(neighborListPtr != nullptr)

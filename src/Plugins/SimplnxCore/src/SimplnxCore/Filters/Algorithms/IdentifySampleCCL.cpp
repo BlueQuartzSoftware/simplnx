@@ -1482,7 +1482,7 @@ struct IdentifySampleCCLFunctor
     const int64 dimY = static_cast<int64>(udims[1]);
     const int64 dimZ = static_cast<int64>(udims[2]);
 
-    // Discover good components and select the largest root.
+    messageHandler.sendInfoMessage("Identifying the largest connected sample");
     auto goodCondition = [](const T* data, usize inSlice) -> bool { return static_cast<bool>(data[inSlice]); };
     auto cclResult = RunForwardCcl<T>(goodVoxels, dimX, dimY, dimZ, goodCondition, shouldCancel);
     if(cclResult.invalid())
@@ -1495,7 +1495,7 @@ struct IdentifySampleCCLFunctor
       return {};
     }
 
-    // Replay the same traversal to remove good voxels outside the largest root.
+    messageHandler.sendInfoMessage("Removing voxels outside the largest sample");
     const uint64 largestRoot = cclResult.value().largest_root;
     auto replayGoodResult = ReplayForwardCcl<T>(
         goodVoxels, dimX, dimY, dimZ, *cclResult.value().equivalences, goodCondition,
@@ -1520,7 +1520,7 @@ struct IdentifySampleCCLFunctor
 
     if(fillHoles)
     {
-      // Discover bad components. Boundary-connected roots are exterior space.
+      messageHandler.sendInfoMessage("Identifying holes in the sample");
       auto holeCondition = [](const T* data, usize inSlice) -> bool { return !static_cast<bool>(data[inSlice]); };
       auto holeCCL = RunForwardCcl<T>(goodVoxels, dimX, dimY, dimZ, holeCondition, shouldCancel);
       if(holeCCL.invalid())
@@ -1533,7 +1533,7 @@ struct IdentifySampleCCLFunctor
         return {};
       }
 
-      // Replay bad labels to mark roots that touch a domain boundary.
+      messageHandler.sendInfoMessage("Identifying background connected to the image boundary");
       const bool allowInMemoryFallback = goodVoxels.getStoreType() != IDataStore::StoreType::OutOfCore;
       auto boundaryRootsResult = ExternalRootFlags::Create(holeCCL.value().next_label, allowInMemoryFallback);
       if(boundaryRootsResult.invalid())
@@ -1570,7 +1570,7 @@ struct IdentifySampleCCLFunctor
         return {};
       }
 
-      // Replay bad labels again to fill roots that do not touch the boundary.
+      messageHandler.sendInfoMessage("Filling enclosed holes");
       auto fillResult = ReplayForwardCcl<T>(
           goodVoxels, dimX, dimY, dimZ, *holeCCL.value().equivalences, holeCondition,
           [&boundaryRoots, &shouldCancel](T* data, usize inSlice, uint64 root, usize /*x*/, usize /*y*/, usize /*z*/) -> Result<bool> {

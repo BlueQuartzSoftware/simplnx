@@ -172,10 +172,9 @@ const FilterHandle k_ImportD3DHandle(Uuid::FromString("0dbd31c7-19e0-4077-83ef-f
 
 /**
  * @brief Returns the binary test-output directory.
- * @param app Application that establishes the test runtime.
  * @return Binary test-output directory.
  */
-fs::path GetDataDir(const Application& app)
+fs::path GetDataDir()
 {
   return fs::path(unit_test::k_BinaryTestOutputDir.view());
 }
@@ -188,7 +187,7 @@ fs::path GetTestFilePath(const fs::path& filename)
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / filename;
+  return GetDataDir() / filename;
 }
 
 fs::path GetIODataPath()
@@ -236,7 +235,7 @@ fs::path GetExportDataPath()
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / constants::k_ExportFilename1;
+  return GetDataDir() / constants::k_ExportFilename1;
 }
 
 /**
@@ -252,7 +251,7 @@ fs::path GetReExportDataPath()
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / constants::k_ExportFilename2;
+  return GetDataDir() / constants::k_ExportFilename2;
 }
 
 /**
@@ -268,7 +267,7 @@ fs::path GetMultiExportDataPath1()
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / constants::k_MultiExportFilename1;
+  return GetDataDir() / constants::k_MultiExportFilename1;
 }
 
 /**
@@ -284,7 +283,7 @@ fs::path GetMultiExportDataPath2()
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / constants::k_MultiExportFilename2;
+  return GetDataDir() / constants::k_MultiExportFilename2;
 }
 
 /**
@@ -300,7 +299,7 @@ fs::path GetReMultiExportDataPath()
     throw std::runtime_error("nx::core::Application instance not found");
   }
 
-  return GetDataDir(*app) / constants::k_MultiExportFilename3;
+  return GetDataDir() / constants::k_MultiExportFilename3;
 }
 
 /**
@@ -1417,9 +1416,9 @@ TEST_CASE("DREAM3DFileTest:DREAM3D File IO Test", "[WriteDREAM3DFilter]")
 
 TEST_CASE("DREAM3DFileTest::StringArray", "[ReadDREAM3DFilter][WriteDREAM3DFilter]")
 {
-  auto app = Application::GetOrCreateInstance();
+  Application::GetOrCreateInstance();
 
-  fs::path path = GetDataDir(*app) / "StringArray.dream3d";
+  fs::path path = GetDataDir() / "StringArray.dream3d";
 
   DataStructure exportDataStructure;
 
@@ -2192,7 +2191,7 @@ TEST_CASE("DREAM3DFileTest: PreflightCache avoids re-reading unchanged files", "
   auto* groupPtr = DataGroup::Create(writtenData, "CacheGroup");
   auto floatStore = std::make_shared<DataStore<float32>>(ShapeType{16}, ShapeType{1}, 2.5f);
   Float32ArrayType::Create(writtenData, "CacheFloats", floatStore, groupPtr->getId());
-  fs::path filePath = GetDataDir(*Application::Instance()) / "preflight_cache_integration.dream3d";
+  fs::path filePath = GetDataDir() / "preflight_cache_integration.dream3d";
   fs::remove(filePath);
   REQUIRE(dream3d::WriteFile(filePath, writtenData, Pipeline{}, false).valid());
   fs::last_write_time(filePath, fs::last_write_time(filePath) - std::chrono::seconds(10));

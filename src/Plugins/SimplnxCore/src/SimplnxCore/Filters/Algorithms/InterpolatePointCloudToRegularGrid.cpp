@@ -71,10 +71,9 @@ public:
    * @param recordCount Specifies output voxels per source array.
    * @param useExternalStorage Selects temporary record stores instead of vectors.
    * @param requireExternalStorage Rejects a missing external provider when true.
-   * @param shouldCancel Is not examined while allocating storage.
    * @return Initialized accumulator storage, or an allocation/provider error.
    */
-  static Result<AccumulatorStorage> Create(usize arrayCount, uint64 recordCount, bool useExternalStorage, bool requireExternalStorage, const std::atomic_bool& shouldCancel)
+  static Result<AccumulatorStorage> Create(usize arrayCount, uint64 recordCount, bool useExternalStorage, bool requireExternalStorage)
   {
     AccumulatorStorage storage;
     storage.m_RecordCount = recordCount;
@@ -529,14 +528,14 @@ Result<> InterpolatePointCloudToRegularGrid::operator()()
   const bool useExternalState = !ForceInCoreAlgorithm() && (usesOutOfCoreStore || ForceOocAlgorithm());
   RecordAlgorithmPathExecution(useExternalState ? AlgorithmPath::OutOfCore : AlgorithmPath::InCore, usesOutOfCoreStore);
 
-  auto interpStorageResult = AccumulatorStorage<VoxelAccumulator>::Create(numInterpArrays, numVoxels, useExternalState, usesOutOfCoreStore, m_ShouldCancel);
+  auto interpStorageResult = AccumulatorStorage<VoxelAccumulator>::Create(numInterpArrays, numVoxels, useExternalState, usesOutOfCoreStore);
   if(interpStorageResult.invalid())
   {
     return ConvertResult(std::move(interpStorageResult));
   }
   AccumulatorStorage<VoxelAccumulator> interpAccum = std::move(interpStorageResult.value());
 
-  auto copyStorageResult = AccumulatorStorage<CopyAccumulator>::Create(numCopyArrays, numVoxels, useExternalState, usesOutOfCoreStore, m_ShouldCancel);
+  auto copyStorageResult = AccumulatorStorage<CopyAccumulator>::Create(numCopyArrays, numVoxels, useExternalState, usesOutOfCoreStore);
   if(copyStorageResult.invalid())
   {
     return ConvertResult(std::move(copyStorageResult));

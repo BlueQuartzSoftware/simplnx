@@ -161,7 +161,7 @@ std::pair<std::string, usize> GetXdmfTypeAndSize(DataType type)
   throw std::runtime_error("GetXdmfTypeAndSize: invalid DataType");
 }
 
-void WriteGeomXdmf(std::ostream& out, const ImageGeom& imageGeom, std::string_view hdf5FilePath)
+void WriteGeomXdmf(std::ostream& out, const ImageGeom& imageGeom, std::string_view /*hdf5FilePath*/)
 {
   std::string name = imageGeom.getName();
 
@@ -514,8 +514,8 @@ std::string GetXdmfArrayType(usize numComp)
   return "";
 }
 
-void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view dataContainerName, const IDataArray& array, std::string_view centering, usize precision,
-                                  std::string_view xdmfTypeName, std::string_view hdf5FilePath)
+void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view /*dataContainerName*/, const IDataArray& array, std::string_view centering,
+                                  usize precision, std::string_view xdmfTypeName, std::string_view hdf5FilePath)
 {
   ShapeType tupleDims = array.getTupleShape();
 
