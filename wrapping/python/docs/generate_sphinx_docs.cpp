@@ -26,7 +26,7 @@ using namespace nx::core;
 namespace
 {
 
-std::map<nx::core::Uuid, std::string> s_ParameterMap;
+std::map<nx::core::Uuid, std::string> ParameterNamesByUuid;
 
 const std::string k_WebServerAddress = "https://www.dream3d.io/nx_reference_manual";
 const std::string k_WebServerFilterFolder = "html";
@@ -36,14 +36,14 @@ void AddParameterTrait(const char* parameterName, const char* uuid)
   const auto uuidResult = nx::core::Uuid::FromString(uuid);
   if(uuidResult.has_value())
   {
-    s_ParameterMap[uuidResult.value()] = parameterName;
+    ParameterNamesByUuid[uuidResult.value()] = parameterName;
   }
 }
 } // namespace
 
 static void GenerateParameterList()
 {
-  ::s_ParameterMap.clear();
+  ::ParameterNamesByUuid.clear();
   AddParameterTrait("simplnx.OEMEbsdScanSelectionParameter", "3935c833-aa51-4a58-81e9-3a51972c05ea");
   AddParameterTrait("simplnx.ReadH5EbsdFileParameter", "FAC15aa6-b367-508e-bf73-94ab6be0058b");
   AddParameterTrait("simplnx.NumericTypeParameter", "a8ff9dbd-45e7-4ed6-8537-12dd53069bce");
@@ -130,7 +130,7 @@ static bool CheckScalarPrimitive(std::ostream& rstStream, const nx::core::AnyPar
 
   if(scalarPrimitives.find(paramValue->uuid()) != scalarPrimitives.end())
   {
-    rstStream << "| " << paramValue->humanName() << " | " << ParseScalarType(s_ParameterMap[paramValue->uuid()]) << " | " << paramValue->helpText() << " |\n";
+    rstStream << "| " << paramValue->humanName() << " | " << ParseScalarType(ParameterNamesByUuid[paramValue->uuid()]) << " | " << paramValue->helpText() << " |\n";
     return true;
   }
   return false;
@@ -145,7 +145,7 @@ static bool CheckVectorPrimitive(std::ostream& rstStream, const nx::core::AnyPar
       nx::core::Uuid::FromString("4ceaffc1-7326-4f65-a33a-eae263dc22d1").value(), nx::core::Uuid::FromString("17309744-c4e8-4d1e-807e-e7012387f1ec").value(),
       nx::core::Uuid::FromString("88f231a1-7956-41f5-98b7-4471705d2805").value(), nx::core::Uuid::FromString("57cbdfdf-9d1a-4de8-95d7-71d0c01c5c96").value()};
 
-  std::string paramTypeName = nx::core::string_utilities::Replace(s_ParameterMap[paramValue->uuid()], "simplnx.", "");
+  std::string paramTypeName = nx::core::string_utilities::Replace(ParameterNamesByUuid[paramValue->uuid()], "simplnx.", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Vector", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Parameter", "");
 
@@ -182,7 +182,7 @@ static bool CheckArraySelectionParameter(std::ostream& rstStream, const nx::core
 {
   static const std::set<nx::core::Uuid> param = {nx::core::Uuid::FromString("ab047a7f-f9ab-4e6f-99b5-610e7b69fc5b").value()};
 
-  std::string paramTypeName = s_ParameterMap[paramValue->uuid()];
+  std::string paramTypeName = ParameterNamesByUuid[paramValue->uuid()];
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "simplnx.", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Parameter", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Selection", " Selection");
@@ -221,7 +221,7 @@ static bool CheckGeometrySelectionParameter(std::ostream& rstStream, const nx::c
 {
   static const std::set<nx::core::Uuid> param = {nx::core::Uuid::FromString("d11e0bd8-f227-4fd1-b618-b6f16b259fc8").value()};
 
-  std::string paramTypeName = s_ParameterMap[paramValue->uuid()];
+  std::string paramTypeName = ParameterNamesByUuid[paramValue->uuid()];
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "simplnx.", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Parameter", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Selection", " Selection");
@@ -257,7 +257,7 @@ static bool CheckGeometrySelectionParameter(std::ostream& rstStream, const nx::c
  */
 static void CheckParameter(std::ostream& rstStream, const nx::core::AnyParameterType& paramValue)
 {
-  std::string paramTypeName = s_ParameterMap[paramValue->uuid()];
+  std::string paramTypeName = ParameterNamesByUuid[paramValue->uuid()];
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "simplnx.", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Parameter", " | ");
 
@@ -845,7 +845,8 @@ static void GeneratePythonRstFiles()
         rstStream << parameterPair.first;
         std::string helpText = anyParameter->helpText();
         helpText = EscapeRst(string_utilities::Replace(helpText, "\n", " "));
-        memberStream << "      :param nx." << nx::core::string_utilities::Replace(s_ParameterMap[anyParameter->uuid()], "simplnx.", "") << " " << anyParameter->name() << ": " << helpText << "\n";
+        memberStream << "      :param nx." << nx::core::string_utilities::Replace(ParameterNamesByUuid[anyParameter->uuid()], "simplnx.", "") << " " << anyParameter->name() << ": " << helpText
+                     << "\n";
       }
       rstStream << ")\n\n";
 

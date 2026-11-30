@@ -20,21 +20,21 @@ using namespace nx::core;
 
 namespace
 {
-std::map<nx::core::Uuid, std::string> s_ParameterMap;
+std::map<nx::core::Uuid, std::string> ParameterNamesByUuid;
 
 void AddParameterTrait(const char* parameterName, const char* uuid)
 {
   const auto uuidResult = nx::core::Uuid::FromString(uuid);
   if(uuidResult.has_value())
   {
-    s_ParameterMap[uuidResult.value()] = parameterName;
+    ParameterNamesByUuid[uuidResult.value()] = parameterName;
   }
 }
 } // namespace
 
 static void GenerateParameterList()
 {
-  ::s_ParameterMap.clear();
+  ::ParameterNamesByUuid.clear();
   AddParameterTrait("simplnx.SeparatorParameter", "e6936d18-7476-4855-9e13-e795d717c50f");
   AddParameterTrait("simplnx.OEMEbsdScanSelectionParameter", "3935c833-aa51-4a58-81e9-3a51972c05ea");
   AddParameterTrait("simplnx.ReadH5EbsdFileParameter", "FAC15aa6-b367-508e-bf73-94ab6be0058b");
@@ -140,7 +140,7 @@ TEST_CASE("nx::core::FilterValidation::Filter Parameter Keys", "[simplnx][Filter
           }
         }
 
-        std::string pType = s_ParameterMap[paramValue->uuid()];
+        std::string pType = ParameterNamesByUuid[paramValue->uuid()];
         if(!nx::core::string_utilities::EndsWith(parameter.first, "_path") &&
            (pType == "simplnx.ArraySelectionParameter" || pType == "simplnx.ArrayCreationParameter" || pType == "simplnx.AttributeMatrixSelectionParameter" ||
             pType == "simplnx.DataGroupCreationParameter" || pType == "simplnx.DataGroupSelectionParameter" || pType == "simplnx.DataPathSelectionParameter" ||

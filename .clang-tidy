@@ -91,11 +91,6 @@
 # nxcleanup P4 check readability-suspicious-call-argument
 # nxcleanup P4 check readability-use-anyofallof
 # nxcleanup P4 naming-kind ClassMethod
-# nxcleanup P4 naming-kind ConstexprVariable
-# nxcleanup P4 naming-kind Function
-# nxcleanup P4 naming-kind GlobalConstant
-# nxcleanup P4 naming-kind GlobalFunction
-# nxcleanup P4 naming-kind GlobalVariable
 # nxcleanup P4 naming-kind PublicMember
 # nxcleanup P4 naming-kind TypeAlias
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
@@ -136,8 +131,8 @@ CheckOptions:
   readability-identifier-naming.MethodIgnoredRegexp: ^(at|back|begin|capacity|cbegin|cend|c_str|c_view|clear|compare|contains|copy|crbegin|crend|data|emplace|emplace_back|emplace_front|empty|end|ends_with|erase|find|find_first_not_of|find_first_of|find_last_not_of|find_last_of|front|get_allocator|insert|insert_or_assign|length|lower_bound|max_size|merge|npos|pop_back|pop_front|push_back|push_front|rbegin|rend|replace|reserve|resize|rfind|shrink_to_fit|size|starts_with|str|substr|swap|try_emplace|upper_bound|view|kdtree_get_point_count|kdtree_get_pt|kdtree_get_bbox|kdtree_distance)$
   readability-identifier-naming.FunctionCase: CamelCase
   readability-identifier-naming.GlobalFunctionCase: CamelCase
-  # Enable GlobalFunction in P4 after its findings are resolved.
-  readability-identifier-naming.GlobalFunctionIgnoredRegexp: .*
+  # swap and to_underlying keep their std spelling; the plugin entry points are exported C names.
+  readability-identifier-naming.GlobalFunctionIgnoredRegexp: '^(swap|to_underlying|SIMPLNX_CreatePlugin|SIMPLNX_DestroyPlugin)$'
   readability-identifier-naming.PrivateMemberPrefix: m_
   readability-identifier-naming.PrivateMemberCase: CamelCase
   readability-identifier-naming.ProtectedMemberPrefix: m_
@@ -151,18 +146,12 @@ CheckOptions:
   readability-identifier-naming.GlobalVariableCase: CamelCase
   readability-identifier-naming.GlobalConstantCase: CamelCase
   readability-identifier-naming.GlobalConstantPrefix: k_
-  # Enable GlobalConstant in P4 after its findings are resolved.
-  readability-identifier-naming.GlobalConstantIgnoredRegexp: .*
   readability-identifier-naming.ConstexprVariableCase: CamelCase
   readability-identifier-naming.ConstexprVariablePrefix: k_
-  # Enable ConstexprVariable in P4 after its findings are resolved.
-  readability-identifier-naming.ConstexprVariableIgnoredRegexp: .*
+  # Parameter keys keep the project convention k_<Name>_Key.
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^k_[A-Za-z0-9]+_Key$'
   readability-identifier-naming.TypeAliasCase: CamelCase
   readability-identifier-naming.TypeAliasSuffix: Type
   # Enable TypeAlias in P4 after its findings are resolved.
   readability-identifier-naming.TypeAliasIgnoredRegexp: .*
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-  # Enable Function in P4 after its findings are resolved.
-  readability-identifier-naming.FunctionIgnoredRegexp: .*
-  # Enable GlobalVariable in P4 after its findings are resolved.
-  readability-identifier-naming.GlobalVariableIgnoredRegexp: .*

@@ -104,7 +104,7 @@ constexpr NumericType GetNumericType() noexcept
   }
   else
   {
-    static_assert(dependent_false<T>, "nx::core::GetNumericType: Unsupported type");
+    static_assert(k_DependentFalse<T>, "nx::core::GetNumericType: Unsupported type");
   }
 }
 
@@ -162,7 +162,7 @@ constexpr DataType GetDataType() noexcept
   }
   else
   {
-    static_assert(dependent_false<T>, "nx::core::GetDataType: Unsupported type");
+    static_assert(k_DependentFalse<T>, "nx::core::GetDataType: Unsupported type");
   }
 }
 

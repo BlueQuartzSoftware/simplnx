@@ -191,7 +191,7 @@ protected:
 class HyperGridBitMap3D : public HyperGridBitMap
 {
 public:
-  static constexpr float32 Dimensions = 3; // Number of coordinate components.
+  static constexpr float32 k_Dimensions = 3; // Number of coordinate components.
 
   GridBitMap xTable;  // Occupied-grid incidence by X position.
   GridBitMap yTable;  // Occupied-grid incidence by Y position.
@@ -265,7 +265,7 @@ public:
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
     // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
-    float32 sideLength = epsilon / std::sqrt(Dimensions);
+    float32 sideLength = epsilon / std::sqrt(k_Dimensions);
     std::array<float32, 3> spacing = {sideLength, sideLength, sideLength};
 
     float32 buffer = sideLength;
@@ -418,7 +418,7 @@ public:
 class HyperGridBitMap2D : public HyperGridBitMap
 {
 public:
-  static constexpr float32 Dimensions = 2; // Number of coordinate components.
+  static constexpr float32 k_Dimensions = 2; // Number of coordinate components.
 
   GridBitMap xTable; // Occupied-grid incidence by X position.
   GridBitMap yTable; // Occupied-grid incidence by Y position.
@@ -488,7 +488,7 @@ public:
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
     // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
-    float32 sideLength = epsilon / std::sqrt(Dimensions);
+    float32 sideLength = epsilon / std::sqrt(k_Dimensions);
     std::array<float32, 2> spacing = {sideLength, sideLength};
 
     float32 buffer = sideLength;
@@ -669,7 +669,7 @@ concept IsHGBP = std::is_base_of_v<HyperGridBitMap, HGBMT>;
 template <IsHGBP HGBPT>
 std::vector<usize> NeighborGridQuery(usize targetGridId, const HGBPT& hyperGridBitMap)
 {
-  usize searchSpace = std::ceil(std::sqrt(HGBPT::Dimensions));
+  usize searchSpace = std::ceil(std::sqrt(HGBPT::k_Dimensions));
 
   std::vector<usize> neighborGridIds = {};
 
@@ -708,7 +708,7 @@ std::vector<usize> NeighborGridQuery(usize targetGridId, const HGBPT& hyperGridB
   }
   SearchTablePositions(finalGridMask, searchSpace, yPos, hyperGridBitMap.yTable);
 
-  if constexpr(HGBPT::Dimensions == 3)
+  if constexpr(HGBPT::k_Dimensions == 3)
   {
     usize zPos = 0;
     for(usize i = 0; i < hyperGridBitMap.z_table.num_positions; i++)
@@ -1177,7 +1177,7 @@ private:
       }
       for(usize qPointId : m_HyperGridBitMap.grid_voxels[qGridId])
       {
-        float64 dist = cluster_utilities::GetDistance(m_InputDataStore, (HGBPT::Dimensions * pPointId), m_InputDataStore, (HGBPT::Dimensions * qPointId), HGBPT::Dimensions, m_DistMetric);
+        float64 dist = cluster_utilities::GetDistance(m_InputDataStore, (HGBPT::k_Dimensions * pPointId), m_InputDataStore, (HGBPT::k_Dimensions * qPointId), HGBPT::k_Dimensions, m_DistMetric);
         if(dist < m_Epsilon)
         {
           return true;

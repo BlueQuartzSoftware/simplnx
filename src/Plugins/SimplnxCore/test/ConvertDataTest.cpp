@@ -24,8 +24,8 @@ namespace fs = std::filesystem;
 
 const std::string k_AttributeMatrixName = "AttributeMatrix";
 const std::string k_DataArrayName = "DataArray";
-const DataPath AttributeMatrixPath({k_AttributeMatrixName});
-const DataPath k_DataArrayPath = AttributeMatrixPath.createChildPath(k_DataArrayName);
+const DataPath k_AttributeMatrixPath({k_AttributeMatrixName});
+const DataPath k_DataArrayPath = k_AttributeMatrixPath.createChildPath(k_DataArrayName);
 const size_t k_TupleDim = 2;
 const size_t k_ComponentDim = 2;
 
@@ -86,10 +86,10 @@ static void TestConversion(DataStructure& dataStructure, ConvertDataFilter& filt
 
   if(checkArray)
   {
-    AttributeMatrix* amPtr = dataStructure.getDataAs<AttributeMatrix>(AttributeMatrixPath);
+    AttributeMatrix* amPtr = dataStructure.getDataAs<AttributeMatrix>(k_AttributeMatrixPath);
 
     DataArray<T>* dataArrayPtr = dataStructure.getDataAs<DataArray<T>>(k_DataArrayPath);
-    DataArray<U>* convertedDataArrayPtr = dataStructure.getDataAs<DataArray<U>>(AttributeMatrixPath.createChildPath(newArrayName));
+    DataArray<U>* convertedDataArrayPtr = dataStructure.getDataAs<DataArray<U>>(k_AttributeMatrixPath.createChildPath(newArrayName));
 
     CheckConvertedArray<T, U>(dataArrayPtr, convertedDataArrayPtr);
   }
@@ -432,7 +432,7 @@ static void TestInvalidDataArray()
   DataStructure dataStructure;
   CreateDataStructure<int8>(dataStructure);
 
-  Arguments args = GetArgs(AttributeMatrixPath.createChildPath("Array1"), DataType::int8, "NewArray");
+  Arguments args = GetArgs(k_AttributeMatrixPath.createChildPath("Array1"), DataType::int8, "NewArray");
   auto executeResults = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResults.result);
 }

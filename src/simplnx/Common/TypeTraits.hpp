@@ -6,7 +6,7 @@ namespace nx::core
 {
 // Based on P1830R1
 template <class...>
-inline constexpr bool dependent_false = false;
+inline constexpr bool k_DependentFalse = false;
 
 // Based on std::to_underlying from c++23
 template <class Enum>

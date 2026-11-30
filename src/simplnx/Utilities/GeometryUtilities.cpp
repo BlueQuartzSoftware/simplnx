@@ -289,7 +289,7 @@ Result<> geometry_utilities::ComputeTriangleNormals(const nx::core::TriangleGeom
 namespace slice_helper
 {
 // Define a small epsilon for floating-point comparisons
-const float EPSILON = 1e-6f;
+const float k_Epsilon = 1e-6f;
 // Edge Structure: Pair of points representing a line segment
 struct Edge
 {
@@ -320,7 +320,7 @@ struct Edge
     auto diffStart = e.start - start;
     auto diffEnd = e.end - end;
 
-    return (diffStart[0] < EPSILON && diffStart[1] < EPSILON && diffStart[2] < EPSILON && diffEnd[0] < EPSILON && diffEnd[1] < EPSILON && diffEnd[2] < EPSILON);
+    return (diffStart[0] < k_Epsilon && diffStart[1] < k_Epsilon && diffStart[2] < k_Epsilon && diffEnd[0] < k_Epsilon && diffEnd[1] < k_Epsilon && diffEnd[2] < k_Epsilon);
   }
 
   bool operator<(const Edge& e) const
@@ -360,11 +360,11 @@ struct PointInfo
   explicit PointInfo(float signedDistance)
   : signed_distance(signedDistance)
   {
-    if(signed_distance > EPSILON)
+    if(signed_distance > k_Epsilon)
     {
       location = 1; // Above the plane
     }
-    else if(signed_distance < -EPSILON)
+    else if(signed_distance < -k_Epsilon)
     {
       location = 2; // Below the plane
     }

@@ -253,7 +253,7 @@ constexpr CSVType GetCSVType() noexcept
   }
   else
   {
-    static_assert(dependent_false<T>, "nx::core::GetCSVType: Unsupported type");
+    static_assert(k_DependentFalse<T>, "nx::core::GetCSVType: Unsupported type");
   }
 }
 

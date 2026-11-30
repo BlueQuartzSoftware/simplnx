@@ -315,7 +315,7 @@ public:
     }
     else
     {
-      static_assert(dependent_false<T>, "Unsupported type T in NeighborList");
+      static_assert(k_DependentFalse<T>, "Unsupported type T in NeighborList");
     }
   }
 

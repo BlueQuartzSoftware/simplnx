@@ -258,12 +258,12 @@ template <typename T>
 std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& dirVec, const MTPointsCache<T>& cache)
 {
   using PointTType = Eigen::Vector3<T>;
-  constexpr T epsilon = std::numeric_limits<T>::epsilon();
+  constexpr T k_TypeEpsilon = std::numeric_limits<T>::epsilon();
 
   PointTType crossE2 = dirVec.cross(cache.edge2);
   T determinant = cache.edge1.dot(crossE2);
 
-  if(determinant > -epsilon && determinant < epsilon)
+  if(determinant > -k_TypeEpsilon && determinant < k_TypeEpsilon)
   {
     // Ray is parallel to given triangle
     return {};
@@ -274,7 +274,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& dirVec,
 
   // Allow ADL for efficient absolute value function
   using std::abs;
-  if((uCoff < 0 && abs(uCoff) > epsilon) || (uCoff > 1 && abs(uCoff - 1.0) > epsilon))
+  if((uCoff < 0 && abs(uCoff) > k_TypeEpsilon) || (uCoff > 1 && abs(uCoff - 1.0) > k_TypeEpsilon))
   {
     // Ray intersects plane, but not triangle
     return {};
@@ -282,7 +282,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& dirVec,
 
   T vCoff = invDet * dirVec.dot(cache.s_cross_e1);
 
-  if((vCoff < 0 && abs(vCoff) > epsilon) || (uCoff + vCoff > 1 && abs(uCoff + vCoff - 1.0) > epsilon))
+  if((vCoff < 0 && abs(vCoff) > k_TypeEpsilon) || (uCoff + vCoff > 1 && abs(uCoff + vCoff - 1.0) > k_TypeEpsilon))
   {
     // Ray intersects plane, but not triangle
     return {};
@@ -290,7 +290,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& dirVec,
 
   T tCoff = invDet * cache.edge2.dot(cache.s_cross_e1);
 
-  if(tCoff > epsilon)
+  if(tCoff > k_TypeEpsilon)
   {
     // Ray intersection
     return {cache.origin + dirVec * tCoff};
@@ -306,7 +306,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& origin,
                                                 const Eigen::Vector3<T>& pointC)
 {
   using PointTType = Eigen::Vector3<T>;
-  constexpr T epsilon = std::numeric_limits<T>::epsilon();
+  constexpr T k_TypeEpsilon = std::numeric_limits<T>::epsilon();
 
   PointTType edge1 = pointB - pointA;
   PointTType edge2 = pointC - pointA;
@@ -314,7 +314,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& origin,
   PointTType crossE2 = dirVec.cross(edge2);
   T determinant = edge1.dot(crossE2);
 
-  if(determinant > -epsilon && determinant < epsilon)
+  if(determinant > -k_TypeEpsilon && determinant < k_TypeEpsilon)
   {
     // Ray is parallel to given triangle
     return {};
@@ -327,7 +327,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& origin,
 
   // Allow ADL for efficient absolute value function
   using std::abs;
-  if((uCoff < 0 && abs(uCoff) > epsilon) || (uCoff > 1 && abs(uCoff - 1.0) > epsilon))
+  if((uCoff < 0 && abs(uCoff) > k_TypeEpsilon) || (uCoff > 1 && abs(uCoff - 1.0) > k_TypeEpsilon))
   {
     // Ray intersects plane, but not triangle
     return {};
@@ -337,7 +337,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& origin,
 
   T vCoff = invDet * dirVec.dot(sCrossE1);
 
-  if((vCoff < 0 && abs(vCoff) > epsilon) || (uCoff + vCoff > 1 && abs(uCoff + vCoff - 1.0) > epsilon))
+  if((vCoff < 0 && abs(vCoff) > k_TypeEpsilon) || (uCoff + vCoff > 1 && abs(uCoff + vCoff - 1.0) > k_TypeEpsilon))
   {
     // Ray intersects plane, but not triangle
     return {};
@@ -345,7 +345,7 @@ std::optional<Eigen::Vector3<T>> MTIntersection(const Eigen::Vector3<T>& origin,
 
   T tCoff = invDet * edge2.dot(sCrossE1);
 
-  if(tCoff > epsilon)
+  if(tCoff > k_TypeEpsilon)
   {
     // Ray intersection
     return {origin + dirVec * tCoff};
