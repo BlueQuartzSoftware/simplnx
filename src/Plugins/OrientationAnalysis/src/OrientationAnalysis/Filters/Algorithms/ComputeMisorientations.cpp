@@ -9,6 +9,7 @@
 #include <nonstd/span.hpp>
 
 #include <algorithm>
+#include <concepts>
 #include <memory>
 #include <vector>
 
@@ -53,10 +54,39 @@ void ComputeMisorientation(const ebsdlib::QuatD& q1, const ebsdlib::QuatD& q2, f
 }
 
 /**
+ * @class ISecondOrientationProvider
+ * @brief Base of the providers of the second orientation. ComputeMisorientationChunks() calls prepareChunk() once per
+ * chunk before it computes the chunk's misorientations.
+ *
+ * Only prepareChunk() is virtual. ComputeMisorientationChunks() is a template on the concrete provider, so the
+ * per-tuple computeMisorientation() stays a direct, non-virtual call.
+ */
+class ISecondOrientationProvider
+{
+public:
+  virtual ~ISecondOrientationProvider() noexcept = default;
+
+  /**
+   * @brief Prepares the second orientations of one chunk.
+   * @param tupleOffset First tuple of the chunk.
+   * @param tupleCount Number of tuples in the chunk.
+   * @return Success, or a bulk-I/O error.
+   */
+  virtual Result<> prepareChunk(usize tupleOffset, usize tupleCount) = 0;
+
+protected:
+  ISecondOrientationProvider() = default;
+  ISecondOrientationProvider(const ISecondOrientationProvider&) = default;
+  ISecondOrientationProvider(ISecondOrientationProvider&&) noexcept = default;
+  ISecondOrientationProvider& operator=(const ISecondOrientationProvider&) = default;
+  ISecondOrientationProvider& operator=(ISecondOrientationProvider&&) noexcept = default;
+};
+
+/**
  * @class ArraysSecondOrientationProvider
  * @brief Provides a second orientation from local Euler buffers.
  */
-class ArraysSecondOrientationProvider
+class ArraysSecondOrientationProvider final : public ISecondOrientationProvider
 {
 public:
   ArraysSecondOrientationProvider(const AbstractDataStore<float32>& inputOrientationsRef, usize chunkTuples)
@@ -65,7 +95,7 @@ public:
   {
   }
 
-  Result<> prepareChunk(usize tupleOffset, usize tupleCount)
+  Result<> prepareChunk(usize tupleOffset, usize tupleCount) override
   {
     return m_InputOrientationsRef.copyIntoBuffer(tupleOffset * k_EulerComponents, nonstd::span<float32>(m_EulersBuffer.get(), tupleCount * k_EulerComponents));
   }
@@ -86,7 +116,7 @@ private:
  * @class ReferenceSecondOrientationProvider
  * @brief Provides one fixed second orientation.
  */
-class ReferenceSecondOrientationProvider
+class ReferenceSecondOrientationProvider final : public ISecondOrientationProvider
 {
 public:
   explicit ReferenceSecondOrientationProvider(const ebsdlib::QuatD& referenceOrientation)
@@ -94,7 +124,7 @@ public:
   {
   }
 
-  static Result<> prepareChunk(usize /*unused*/, usize /*unused*/)
+  Result<> prepareChunk(usize /*tupleOffset*/, usize /*tupleCount*/) override
   {
     return {};
   }
@@ -110,7 +140,7 @@ private:
 
 /**
  * @brief Computes misorientations through bounded chunks.
- * @tparam SecondOrientationProvider Provides the second orientation.
+ * @tparam SecondOrientationProvider Provides the second orientation; derives from ISecondOrientationProvider.
  * @param dataStructure Provides selected arrays.
  * @param inputValues Identifies selected arrays and mode.
  * @param secondOrientationProvider Provides second orientations.
@@ -119,6 +149,7 @@ private:
  * @return Success, or a bulk-I/O error.
  */
 template <typename SecondOrientationProvider>
+requires std::derived_from<SecondOrientationProvider, ISecondOrientationProvider>
 Result<> ComputeMisorientationChunks(DataStructure& dataStructure, const ComputeMisorientationsInputValues& inputValues, SecondOrientationProvider& secondOrientationProvider, usize chunkTuples,
                                      const std::atomic_bool& shouldCancel)
 {
