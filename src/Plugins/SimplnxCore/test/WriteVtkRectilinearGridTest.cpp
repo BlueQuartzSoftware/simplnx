@@ -116,8 +116,8 @@ void CheckVtkGridHeader(std::istream& computedFile, std::istream& exemplarFile, 
 
 void CheckVtkBinaryCellData(std::istream& computedFile, std::istream& exemplarFile)
 {
-  std::array<char, 16 * 1024> computedBytes;
-  std::array<char, 16 * 1024> exemplarBytes;
+  std::array<char, 16 * 1024> computedBytes{};
+  std::array<char, 16 * 1024> exemplarBytes{};
   do
   {
     computedFile.read(computedBytes.data(), computedBytes.size());
