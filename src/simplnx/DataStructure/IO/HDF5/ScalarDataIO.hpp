@@ -55,7 +55,7 @@ public:
    * @param importable
    * @return Result<>
    */
-  Result<> writeData(DataStructureWriter& dataStructureWriter, const ScalarData<T>& scalarData, GroupWriterType& parentGroup, bool importable) const
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const ScalarData<T>& scalarData, GroupWriterType& parentGroup, bool importable)
   {
     auto datasetWriter = parentGroup.createDataset(scalarData.getName());
 
@@ -72,7 +72,7 @@ public:
   /**
    * @brief Attempts to write the DataObject to HDF5.
    * Returns an error if the DataObject cannot be cast to a ScalarData.
-   * Otherwise, this method returns writeData(...)
+   * Otherwise, this method returns WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

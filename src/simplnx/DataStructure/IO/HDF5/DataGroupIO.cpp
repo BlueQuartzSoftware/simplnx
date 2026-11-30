@@ -27,7 +27,7 @@ Result<> DataGroupIO::readData(DataStructureReader& structureReader, const Group
   return BaseGroupIO::ReadBaseGroupData(structureReader, *dataGroupPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
-Result<> DataGroupIO::writeData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable)
+Result<> DataGroupIO::WriteData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(dataGroup.getName());
   return WriteBaseGroupData(dataStructureWriter, dataGroup, parentGroup, importable);

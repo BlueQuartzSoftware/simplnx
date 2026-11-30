@@ -300,7 +300,7 @@ public:
    * @param importable Stored importable state.
    * @return Write warnings or errors.
    */
-  Result<> writeData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable) const
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable)
   {
     auto datasetWriter = parentGroup.createDataset(dataArray.getName());
     datasetWriter.setCompressionLevel(dataStructureWriter.getWriteOptions().compression_level);

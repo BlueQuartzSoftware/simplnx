@@ -54,7 +54,7 @@ Result<> EdgeGeomIO::finishImportingData(DataStructure& dataStructure, const Dat
   return {};
 }
 
-Result<> EdgeGeomIO::writeData(DataStructureWriter& dataStructureWriter, const EdgeGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> EdgeGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const EdgeGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
   auto groupWriter = parentGroupWriter.createGroup(geometry.getName());
   auto result = INodeGeom1dIO::WriteNodeGeom1dData(dataStructureWriter, geometry, parentGroupWriter, importable);

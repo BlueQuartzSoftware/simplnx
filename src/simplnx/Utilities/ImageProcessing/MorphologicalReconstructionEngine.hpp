@@ -118,7 +118,7 @@ void ApplyReconstructionMarkerOptions(nonstd::span<T> values, usize start, const
 template <class T, bool Dilation>
 struct ReconTraits
 {
-  static bool compare(T a, T b)
+  static bool Compare(T a, T b)
   {
     if constexpr(Dilation)
     {

@@ -244,7 +244,7 @@ public:
    * @return Write warnings or errors.
    * @pre Each list size fits int32 and the packed value count fits usize.
    */
-  Result<> writeData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable) const
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable)
   {
     DataStructure tmp;
 
@@ -261,8 +261,7 @@ public:
       totalItems += numNeighbors;
     }
 
-    DataArrayIO<int32> dataArrayIO;
-    Result<> result = dataArrayIO.writeData(dataStructureWriter, *numNeighborsArrayPtr, parentGroupWriter, false);
+    Result<> result = DataArrayIO<int32>::WriteData(dataStructureWriter, *numNeighborsArrayPtr, parentGroupWriter, false);
     if(result.invalid())
     {
       return result;

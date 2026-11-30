@@ -45,12 +45,12 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const GridMontage& montage, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const GridMontage& montage, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @brief Attempts to write the DataObject to HDF5.
    * Returns an error if the DataObject cannot be cast to a GridMontage.
-   * Otherwise, this method returns writeData(...)
+   * Otherwise, this method returns WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

@@ -97,7 +97,7 @@ public:
    * @param msgHandler Receives five-percent progress updates.
    * @return Header, open, seek, parse, flush, or destination-write error, or success after cancellation.
    */
-  static Result<> readFile(DataStructure& dataStructure, const std::string& inputFilePath, usize importStartingRow, usize headersLineNumber, const std::vector<CSVType>& columnDataTypes,
+  static Result<> ReadFile(DataStructure& dataStructure, const std::string& inputFilePath, usize importStartingRow, usize headersLineNumber, const std::vector<CSVType>& columnDataTypes,
                            const std::vector<bool>& columnsSkipped, const DataPath& groupPath, const ShapeType& tupleDims, const std::vector<char>& delimiters, bool consecutiveDelimiters,
                            const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& msgHandler);
 };

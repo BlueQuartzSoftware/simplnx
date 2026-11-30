@@ -38,7 +38,7 @@ Result<> TriangleGeomIO::finishImportingData(DataStructure& dataStructure, const
   return INodeGeom2dIO::FinishImportingNodeGeom2dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> TriangleGeomIO::writeData(DataStructureWriter& dataStructureWriter, const TriangleGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> TriangleGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const TriangleGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
   return INodeGeom2dIO::WriteNodeGeom2dData(dataStructureWriter, geometry, parentGroupWriter, importable);
 }

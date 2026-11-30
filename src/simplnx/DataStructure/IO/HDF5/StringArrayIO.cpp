@@ -79,7 +79,7 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   return {};
 }
 
-Result<> StringArrayIO::writeData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable)
+Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable)
 {
   auto datasetWriter = parentGroup.createDataset(stringArray.getName());
 

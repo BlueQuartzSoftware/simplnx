@@ -420,7 +420,7 @@ struct NormalFixture
   NormalFixture& operator=(const NormalFixture&) = default;
   NormalFixture& operator=(NormalFixture&&) = default;
 
-  static Arguments arguments()
+  static Arguments MakeArguments()
   {
     Arguments args;
     args.insertOrAssign(TriangleNormalFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(k_NormalGeometryPath));
@@ -514,7 +514,7 @@ Float64ArrayType* AddNormalReportingOutput(NormalFixture& fixture, NormalTransfe
 {
   TriangleNormalFilter filter;
   REQUIRE(fixture.data_structure.getData(k_NormalOutputPath) == nullptr);
-  const auto preflight = filter.preflight(fixture.data_structure, fixture.arguments());
+  const auto preflight = filter.preflight(fixture.data_structure, fixture.MakeArguments());
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   auto store = std::make_shared<NormalReportingStore<float64>>(fixture.faces_ptr->getNumberOfTuples(), state, NormalStoreRole::Normals);
   store->fill(k_NormalSentinel);
@@ -535,7 +535,7 @@ TEST_CASE("SimplnxCore::TriangleNormalFilter: computation block tail", "[Simplnx
   scope.requireExpectedStore(*fixture.faces_ptr);
   REQUIRE(fixture.data_structure.getData(k_NormalOutputPath) == nullptr);
   TriangleNormalFilter filter;
-  const auto args = fixture.arguments();
+  const auto args = fixture.MakeArguments();
   const auto preflight = filter.preflight(fixture.data_structure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = scope.executeFilter(filter, fixture.data_structure, args);
@@ -707,7 +707,7 @@ TEST_CASE("SimplnxCore::TriangleNormalFilter: empty geometry", "[SimplnxCore][Tr
   scope.requireExpectedStore(*fixture.faces_ptr);
   REQUIRE(fixture.data_structure.getData(k_NormalOutputPath) == nullptr);
   TriangleNormalFilter filter;
-  const auto args = fixture.arguments();
+  const auto args = fixture.MakeArguments();
   const auto preflight = filter.preflight(fixture.data_structure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = scope.executeFilter(filter, fixture.data_structure, args);

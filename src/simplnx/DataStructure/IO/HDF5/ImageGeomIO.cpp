@@ -92,7 +92,7 @@ Result<> ImageGeomIO::readData(DataStructureReader& dataStructureReader, const G
   return MergeResults(std::move(result), IGridGeometryIO::ReadGridGeometryData(dataStructureReader, *imageGeomPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore));
 }
 
-Result<> ImageGeomIO::writeData(DataStructureWriter& dataStructureWriter, const ImageGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> ImageGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const ImageGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
   Result<> result = IGridGeometryIO::WriteGridGeometryData(dataStructureWriter, geometry, parentGroupWriter, importable);
   if(result.invalid())
