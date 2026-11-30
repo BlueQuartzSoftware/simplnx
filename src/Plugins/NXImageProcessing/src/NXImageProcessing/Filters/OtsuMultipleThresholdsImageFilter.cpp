@@ -1,9 +1,15 @@
 #include "OtsuMultipleThresholdsImageFilter.hpp"
 
-#include "NXImageProcessing/utils/ImageFilterTemplateExecutors.hpp"
-
+#include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
+#include "simplnx/DataStructure/AbstractDataStore.hpp"
+#include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/IDataArray.hpp"
+#include "simplnx/Filter/Arguments.hpp"
+#include "simplnx/Filter/Parameters.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
@@ -13,11 +19,14 @@
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
+#include "simplnx/Utilities/ImageProcessing/OtsuImageEngine.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <fmt/format.h>
 
-#include <algorithm>
+#include <atomic>
+#include <memory>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -26,28 +35,8 @@ namespace
 {
 constexpr int32 k_OtsuClassIntervalOverflow = -8312;
 
-struct OtsuOperation
-{
-  uint32 num_bins = 128u;
-  uint8 num_thresholds = 1u;
-  uint8 label_offset = 0u;
-  bool valley_emphasis = false;
-  bool return_bin_midpoint = false;
-
-  template <class T, class U>
-  auto makeClassifyOp(const std::vector<float64>& thresholds) const
-  {
-    const uint8 offset = label_offset;
-    return [thresholds, offset](T value) -> U {
-      // class index = count of thresholds this value STRICTLY EXCEEDS, + labelOffset. std::lower_bound gives the
-      // count of thresholds < value, i.e. a value exactly equal to a threshold lands in the LOWER class -- which
-      // is ITK's ThresholdLabeler convention ("values equal to a threshold are in the lower class"). Using
-      // std::upper_bound here put a value == threshold one class too high (e.g. every voxel of a constant image).
-      const auto idx = static_cast<usize>(std::ranges::lower_bound(thresholds, static_cast<float64>(value)) - thresholds.begin());
-      return static_cast<U>(offset + idx);
-    };
-  }
-};
+constexpr int32 k_OtsuExcludedLabelCollision = -28907;
+constexpr int32 k_OtsuMaskTupleMismatch = -28908;
 } // namespace
 
 namespace nx::core
@@ -83,6 +72,15 @@ Parameters OtsuMultipleThresholdsImageFilter::parameters() const
   params.insert(
       std::make_unique<BoolParameter>(k_ReturnBinMidpoint_Key, "ReturnBinMidpoint", "Should the threshold value be mid-point of the bin or the maximum? Default is to return bin maximum.", false));
 
+  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseMaskArray_Key, "Use Mask Array", "Explicitly exclude pixels with a zero/false mask value before fitting the histogram.", false));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask Array", "Select a scalar bool or uint8 mask with one value per input tuple. Nonzero values select pixels.",
+                                                          DataPath{}, GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::boolean, DataType::uint8},
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+  params.insert(
+      std::make_unique<UInt8ParameterType>(k_MaskedLabel_Key, "Excluded Label", "Label for pixels excluded by the input mask. Choose a value outside the ordinary class interval.", uint8{255}));
+  params.linkParameters(k_UseMaskArray_Key, k_MaskArrayPath_Key, true);
+  params.linkParameters(k_UseMaskArray_Key, k_MaskedLabel_Key, true);
+
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
@@ -97,7 +95,7 @@ Parameters OtsuMultipleThresholdsImageFilter::parameters() const
 }
 IFilter::VersionType OtsuMultipleThresholdsImageFilter::parametersVersion() const
 {
-  return 1;
+  return 2;
 }
 IFilter::UniquePointerType OtsuMultipleThresholdsImageFilter::clone() const
 {
@@ -130,6 +128,19 @@ IFilter::PreflightResult OtsuMultipleThresholdsImageFilter::preflightImpl(const 
                                                                          labelOffset, static_cast<uint32>(numberOfThresholds)))};
   }
 
+  const bool useMask = filterArgs.value<bool>(k_UseMaskArray_Key);
+  if(useMask)
+  {
+    const uint32 maskedLabel = filterArgs.value<uint8>(k_MaskedLabel_Key);
+    if(maskedLabel >= labelOffset && maskedLabel <= lastLabel)
+    {
+      return {.output_actions = MakeErrorResult<OutputActions>(
+                  k_OtsuExcludedLabelCollision,
+                  fmt::format("Excluded Label ({}) collides with the configured class interval [{}, {}]. Select an Excluded Label outside this interval or reduce the class interval.", maskedLabel,
+                              labelOffset, lastLabel))};
+    }
+  }
+
   // Output is a uint8 label image regardless of the (numeric) input element type.
   Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysUInt8Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
@@ -141,15 +152,38 @@ Result<> OtsuMultipleThresholdsImageFilter::executeImpl(DataStructure& dataStruc
   auto outputArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_OutputImageArrayName_Key);
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
-  auto numberOfThresholds = filterArgs.value<uint8>(k_NumberOfThresholds_Key);
-  auto labelOffset = filterArgs.value<uint8>(k_LabelOffset_Key);
-  auto numberOfHistogramBins = filterArgs.value<uint32>(k_NumberOfHistogramBins_Key);
-  auto valleyEmphasis = filterArgs.value<bool>(k_ValleyEmphasis_Key);
-  auto returnBinMidpoint = filterArgs.value<bool>(k_ReturnBinMidpoint_Key);
-
-  const OtsuOperation operation{
-      .num_bins = numberOfHistogramBins, .num_thresholds = numberOfThresholds, .label_offset = labelOffset, .valley_emphasis = valleyEmphasis, .return_bin_midpoint = returnBinMidpoint};
-  return image_processing::ExecuteHistogramImageFilter<image_processing::AllNumeric>(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
+  const image_processing::OtsuImageOptions options{.number_of_bins = filterArgs.value<uint32>(k_NumberOfHistogramBins_Key),
+                                                   .number_of_thresholds = filterArgs.value<uint8>(k_NumberOfThresholds_Key),
+                                                   .label_offset = filterArgs.value<uint8>(k_LabelOffset_Key),
+                                                   .excluded_label = filterArgs.value<uint8>(k_MaskedLabel_Key),
+                                                   .valley_emphasis = filterArgs.value<bool>(k_ValleyEmphasis_Key),
+                                                   .return_bin_midpoint = filterArgs.value<bool>(k_ReturnBinMidpoint_Key)};
+  const auto& inputArrayRef = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
+  const IDataArray* maskPtr = nullptr;
+  if(filterArgs.value<bool>(k_UseMaskArray_Key))
+  {
+    const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
+    maskPtr = &dataStructure.getDataRefAs<IDataArray>(maskPath);
+    // Upstream filters can resize arrays during execution. Compare their final counts before reading either store.
+    const auto maskTuples = maskPtr->getNumberOfTuples();
+    const auto inputTuples = inputArrayRef.getNumberOfTuples();
+    if(maskTuples != inputTuples)
+    {
+      return MakeErrorResult(k_OtsuMaskTupleMismatch, fmt::format("Mask Array '{}' has {} tuples, but input '{}' has {}. Select a scalar mask with one value per input tuple.", maskPath.toString(),
+                                                                  maskTuples, selectedInputArray.toString(), inputTuples));
+    }
+  }
+  // Dispatch is synchronous, so the filter arguments and local paths remain live.
+  return image_processing::AllNumeric::Dispatch(inputArrayRef.getDataType(), [&]<class T>() -> Result<> {
+    const auto& inputStoreRef = dataStructure.getDataRefAs<DataArray<T>>(selectedInputArray).getDataStoreRef();
+    auto& outputStoreRef = dataStructure.getDataRefAs<DataArray<uint8>>(outputArrayPath).getDataStoreRef();
+    if(maskPtr != nullptr && maskPtr->getDataType() == DataType::boolean)
+    {
+      return image_processing::ApplyOtsuImage(inputStoreRef, outputStoreRef, &maskPtr->getIDataStoreRefAs<AbstractDataStore<bool>>(), options, shouldCancel, messageHandler);
+    }
+    const auto* maskStorePtr = maskPtr == nullptr ? nullptr : &maskPtr->getIDataStoreRefAs<AbstractDataStore<uint8>>();
+    return image_processing::ApplyOtsuImage(inputStoreRef, outputStoreRef, maskStorePtr, options, shouldCancel, messageHandler);
+  });
 }
 
 namespace

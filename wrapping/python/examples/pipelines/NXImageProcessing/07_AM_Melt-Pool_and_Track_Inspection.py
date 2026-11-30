@@ -65,6 +65,9 @@ simplnx_utilities.check_filter_result(nximgproc.SigmoidImageFilter, result)
 # Filter 4: Otsu Multiple Thresholds Image Filter
 result = nximgproc.OtsuMultipleThresholdsImageFilter.execute(
     data_structure=data_structure,
+    mask_array_path=nx.DataPath(''),
+    masked_label=255,
+    use_mask_array=False,
     input_image_data_path=nx.DataPath('Melt Pool Image/Cell Data/Sigmoid Contrast'),
     input_image_geometry_path=nx.DataPath('Melt Pool Image'),
     label_offset=0,

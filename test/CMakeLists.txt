@@ -56,6 +56,8 @@ set(SIMPLNX_TEST_SRCS
   EmptyStringStoreTest.cpp
   ExtentTest.cpp
   GeometryUtilitiesTest.cpp
+  OtsuNumericContractsTest.cpp
+  PointwiseEngineTest.cpp
   ImageRotationUtilitiesTest.cpp
   ImageTransferResultTest.cpp
   MorphologicalReconstructionTest.cpp

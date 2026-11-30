@@ -6,6 +6,7 @@
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
@@ -224,14 +225,15 @@ Result<> ApplyPointwiseImpl(const AbstractDataStore<T>& inputStore, AbstractData
 
   const auto* inMemoryInputStorePtr = dynamic_cast<const DataStore<T>*>(&inputStore);
   auto* inMemoryOutputStorePtr = dynamic_cast<DataStore<U>*>(&outputStore);
-  if(!options.force_buffered && inMemoryInputStorePtr != nullptr && inMemoryOutputStorePtr != nullptr)
+  if(!options.force_buffered && inputStore.getStoreType() == IDataStore::StoreType::InMemory && outputStore.getStoreType() == IDataStore::StoreType::InMemory && inMemoryInputStorePtr != nullptr &&
+     inMemoryOutputStorePtr != nullptr)
   {
     if(shouldCancel)
     {
       return {};
     }
 
-    // Exact DataStore casts guarantee resident, contiguous storage. Obtain the views before entering TBB so workers
+    // Resident DataStore endpoints provide contiguous storage. Obtain the views before entering TBB so workers
     // never call a DataStore method; they only read immutable input memory and write disjoint output values. Any OOC
     // or other abstract store takes the buffered path below.
     const nonstd::span<const T> inputSpan = inMemoryInputStorePtr->createSpan();
@@ -297,48 +299,55 @@ Result<> ApplyPointwiseImpl(const AbstractDataStore<T>& inputStore, AbstractData
     outputBuffer = std::make_unique_for_overwrite<U[]>(plan.batch_values);
     mappedBufferPtr = outputBuffer.get();
   }
+  Result<> status;
   for(usize start = 0; start < totalValues;)
   {
     if(shouldCancel)
     {
-      return {};
+      return status;
     }
     const usize count = std::min(plan.batch_values, totalValues - start);
-    if(Result<> readResult = inputStore.copyIntoBuffer(start, nonstd::span<T>(inputBuffer.get(), count)); readResult.invalid())
+    AccumulateTransferResult(status, inputStore.copyIntoBuffer(start, nonstd::span<T>(inputBuffer.get(), count)));
+    if(status.invalid() || shouldCancel)
     {
-      return readResult;
+      return status;
     }
     ParallelDataAlgorithm parallelAlgorithm;
     parallelAlgorithm.setRange(0, count);
     parallelAlgorithm.execute(PointwiseMapBody<T, U, MapOpT>{inputBuffer.get(), mappedBufferPtr, mapOp, shouldCancel});
     if(shouldCancel)
     {
-      return {};
+      return status;
     }
-    if(Result<> writeResult = outputStore.copyFromBuffer(start, nonstd::span<const U>(mappedBufferPtr, count)); writeResult.invalid())
+    AccumulateTransferResult(status, outputStore.copyFromBuffer(start, nonstd::span<const U>(mappedBufferPtr, count)));
+    if(status.invalid())
     {
-      return writeResult;
+      return status;
     }
     progressThrottle.incrementPercent(1, 1);
     start += count;
   }
 
-  return {};
+  return status;
 }
 } // namespace detail
 
 /**
- * @brief Applies a per-value map @p mapOp to every value of @p inputStore, writing results to
- *        @p outputStore. Exact DataStore endpoints use direct contiguous spans. Other stores stream
- *        through the AbstractDataStore bulk-I/O API with a combined 64 MiB scratch target. Batches
- *        normally use a bounded common alignment of complete trailing-dimensional slabs for every
- *        out-of-core endpoint. If mismatched layouts would require an oversized common alignment,
- *        batching falls back to the output slab alignment so allocation remains bounded and writes
- *        stay rectangular; the input backend handles those pathological reads. One selected alignment
- *        unit is the minimum when it exceeds the target. Per-batch work is parallelized over local
- *        buffers; store I/O remains serial because DataStore and AbstractDataStore are not thread-safe.
+ * @brief Applies a per-value map to a contiguous pair of resident stores or to bounded CPU buffers.
+ * @tparam T Input value type.
+ * @tparam U Output value type.
+ * @tparam MapOpT Callable that maps one input to one output.
+ * @param inputStore Store to read.
+ * @param outputStore Destination with the same value count as the input.
+ * @param mapOp Operation applied independently to each value. Workers can call it concurrently.
+ * @param shouldCancel Requests cancellation between blocks and before a buffered write.
+ * @param messageHandler Receives progress for the operation.
+ * @return Transfer warnings in order, including warnings before cancellation or a failed read or write.
  *
- * @pre @p inputStore and @p outputStore have the same value count (getSize()).
+ * The buffered path uses serial store transfers and parallel computation on owned memory. Its combined scratch target is 64 MiB.
+ * Batches use a bounded common alignment of complete trailing-dimensional slabs when possible.
+ * If the common alignment exceeds the bound, the output slab determines alignment. The input store then handles the reads.
+ * At least one selected alignment unit is needed even when its size exceeds the target.
  */
 template <class T, class U, class MapOpT>
 Result<> ApplyPointwise(const AbstractDataStore<T>& inputStore, AbstractDataStore<U>& outputStore, const MapOpT& mapOp, const std::atomic_bool& shouldCancel,
