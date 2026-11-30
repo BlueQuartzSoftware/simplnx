@@ -1,6 +1,8 @@
 #include "ImageFilterIntegrationTestUtils.hpp"
 
+#include "NXImageProcessing/Filters/BinaryThresholdImageFilter.hpp"
 #include "NXImageProcessing/Filters/ConnectedComponentImageFilter.hpp"
+#include "SimplnxCore/Filters/ComputeArrayStatisticsFilter.hpp"
 #include "SimplnxCore/Filters/ConvertDataFilter.hpp"
 
 #include "simplnx/Common/Array.hpp"
@@ -52,6 +54,44 @@ DataPath Components(DataStructure& dataStructure, const DataPath& input, const s
   args.insertOrAssign(ConnectedComponentImageFilter::k_FullyConnected_Key, std::make_any<bool>(false));
   ExecuteChecked(filter, dataStructure, args);
   return input.replaceName(name);
+}
+
+StoreExpectation::StoreExpectation(IDataStore::StoreType expectedType)
+: m_ExpectedType(expectedType)
+{
+}
+
+void StoreExpectation::requireExpectedStore(const IDataArray& array) const
+{
+  CAPTURE(array.getName());
+  REQUIRE(array.getIDataStoreRef().getStoreType() == m_ExpectedType);
+}
+
+DataPath Select(DataStructure& dataStructure, const DataPath& input, float64 lower, float64 upper, const std::string& name)
+{
+  const BinaryThresholdImageFilter filter;
+  auto args = ImageArguments(filter, input, name);
+  args.insertOrAssign(BinaryThresholdImageFilter::k_LowerThreshold_Key, std::make_any<float64>(lower));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_UpperThreshold_Key, std::make_any<float64>(upper));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_InsideValue_Key, std::make_any<uint8>(1));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_OutsideValue_Key, std::make_any<uint8>(0));
+  ExecuteChecked(filter, dataStructure, args);
+  return input.replaceName(name);
+}
+
+DataPath ComputeMaskedMean(DataStructure& dataStructure, const DataPath& input, const DataPath& mask)
+{
+  const ComputeArrayStatisticsFilter filter;
+  const DataPath stats({"Phase Statistics"});
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMean_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_UseMask_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(input));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(mask));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(stats));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_MeanArrayName_Key, std::make_any<std::string>("Phase Fraction"));
+  ExecuteChecked(filter, dataStructure, args);
+  return stats.createChildPath("Phase Fraction");
 }
 
 void SetGeometry(DataStructure& dataStructure)

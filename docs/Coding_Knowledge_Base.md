@@ -183,7 +183,8 @@ if(executeResult.result.invalid())
    `AllowedComponentShapes`, numeric bounds). This runs before `preflightImpl()`.
 2. **`preflightImpl()`:** constraints that parameter declarations cannot express, relationships between inputs,
    and checks on geometry and file metadata available in preflight.
-3. **Execute:** checks that need array values, such as feature ids or phases used as indices.
+3. **Execute:** checks that need array values, such as feature ids or phases used as indices, and final counts
+   that an upstream filter computes during execution.
 
 Do not repeat a parameter or preflight check in the filter's `executeImpl()` or in its algorithm class.
 
@@ -198,7 +199,7 @@ user run a pipeline that preflight could have rejected.
 checks metadata that preflight could have checked.
 
 **Pattern to use:** parameter validation in `IFilter::preflight()`; relational checks in `preflightImpl()`;
-value-dependent checks in the algorithm.
+checks that need array values or execution-sized inputs in the algorithm.
 
 ### Declare the component shape the algorithm reads
 
@@ -261,6 +262,9 @@ output-type option that the writing code ignores.
   Get the cell count from the geometry, never from `getCellData()->getNumberOfTuples()`.
 - **Sibling inputs** that the algorithm reads with the same index have the same tuple count:
   `CheckArraysHaveSameTupleCount()`. Include an optional input (a mask) only when its option is on.
+  If an upstream filter can resize either array during execution, its preflight count is provisional. Compare the final
+  tuple counts in execute before reading either input. For example, `ScalarSegmentFeaturesFilter` creates an
+  `Active` array with one tuple in preflight. The Otsu pipeline test uses the three final tuples as its mask.
 - **Scans stacked into one Image Geometry:** compare every selected scan's columns and rows separately with the
   first scan, using header-only reads in preflight. Recheck the loaded scan against the destination geometry before
   copying cell data, because the file can change after preflight. Equal point counts do not imply equal dimensions.

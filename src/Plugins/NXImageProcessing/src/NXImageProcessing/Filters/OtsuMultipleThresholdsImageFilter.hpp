@@ -26,6 +26,9 @@ public:
   static constexpr StringLiteralType k_NumberOfHistogramBins_Key = "number_of_histogram_bins";
   static constexpr StringLiteralType k_ValleyEmphasis_Key = "valley_emphasis";
   static constexpr StringLiteralType k_ReturnBinMidpoint_Key = "return_bin_midpoint";
+  static constexpr StringLiteralType k_UseMaskArray_Key = "use_mask_array";
+  static constexpr StringLiteralType k_MaskArrayPath_Key = "mask_array_path";
+  static constexpr StringLiteralType k_MaskedLabel_Key = "masked_label";
 
   static Result<Arguments> FromSIMPLJson(const nlohmann::json& json);
 

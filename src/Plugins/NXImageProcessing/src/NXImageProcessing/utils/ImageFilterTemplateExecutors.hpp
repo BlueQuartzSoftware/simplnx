@@ -6,7 +6,6 @@
 #include "simplnx/Utilities/ImageProcessing/BoxNeighborhoodEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/ContourEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/FiniteDifferenceEngine.hpp"
-#include "simplnx/Utilities/ImageProcessing/HistogramEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/PointwiseEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/StreamingStatistics.hpp"
@@ -132,59 +131,6 @@ struct ContourExecuteFn
     auto& outStore = data_structure.getDataRefAs<DataArray<T>>(output_array_path).getDataStoreRef();
     const auto predicate = predicate_factory.template make<T>();
     return ApplyContour<T>(inStore, outStore, dims, neighbor_offsets, predicate, should_cancel, message_handler);
-  }
-};
-
-template <template <class> class OutTypeMap, class OperationT>
-struct HistogramExecuteFn
-{
-  DataStructure& data_structure;
-  const DataPath& input_array_path;
-  const DataPath& output_array_path;
-  const OperationT& operation;
-  const std::atomic_bool& should_cancel;
-  const IFilter::MessageHandler& message_handler;
-
-  template <class T>
-  Result<> operator()() const
-  {
-    using U = OutTypeMap<T>; // Otsu uses AlwaysUInt8Type (a uint8 label image); generalized like the other façade helpers.
-    const auto& inStore = data_structure.getDataRefAs<DataArray<T>>(input_array_path).getDataStoreRef();
-    auto& outStore = data_structure.getDataRefAs<DataArray<U>>(output_array_path).getDataStoreRef();
-
-    Result<Histogram> hist = [&]() -> Result<Histogram> {
-      if constexpr(std::is_integral_v<T>)
-      {
-        return ComputeIntegralHistogram<T>(inStore, operation.num_bins, should_cancel);
-      }
-      else
-      {
-        // Only min/max feed the histogram range below, so the parallel min/max reduction replaces the full
-        // (mean/variance-computing) statistics pass.
-        Result<ArrayMinMax<T>> stats = ComputeArrayMinMax<T>(inStore, should_cancel);
-        if(stats.invalid())
-        {
-          return {nonstd::make_unexpected(std::move(stats.errors()))};
-        }
-        if(should_cancel)
-        {
-          return {};
-        }
-        return ComputeHistogram<T>(inStore, operation.num_bins, static_cast<float64>(stats.value().min), static_cast<float64>(stats.value().max), should_cancel);
-      }
-    }();
-    if(hist.invalid())
-    {
-      return {nonstd::make_unexpected(std::move(hist.errors()))};
-    }
-    if(should_cancel)
-    {
-      return {};
-    }
-
-    const std::vector<float64> thresholds = OtsuMultipleThresholds(hist.value(), operation.num_thresholds, operation.valley_emphasis, operation.return_bin_midpoint);
-    auto classifyOp = operation.template makeClassifyOp<T, U>(thresholds);
-    return ApplyPointwise<T, U>(inStore, outStore, classifyOp, should_cancel, message_handler);
   }
 };
 
@@ -328,23 +274,6 @@ Result<> ExecuteContourImageFilter(DataStructure& dataStructure, const DataPath&
   const SizeVec3Type dims = imageGeom.getDimensions();
   const std::vector<SEOffset> neighborOffsets = MakeContourNeighborOffsets(fullyConnected);
   detail::ContourExecuteFn<PredicateFactoryT> executeFn{dataStructure, inputArrayPath, outputArrayPath, dims, neighborOffsets, predicateFactory, shouldCancel, messageHandler};
-  return TypeSetPolicy::Dispatch(inputType, executeFn);
-}
-
-/// @brief Executes a histogram-driven classification filter such as multi-Otsu thresholding.
-/// @details Integral inputs fuse range and exact-frequency discovery into one bounded scan when their observed span
-/// is at most 65,535. Wider integral ranges use the completed range plus a second histogram scan. Floating-point
-/// inputs retain separate streaming statistics and histogram scans. Derived thresholds feed the pointwise engine.
-/// The same bounded implementation serves in-core and out-of-core stores.
-/// @tparam OutTypeMap Maps each input type to the output type. The default creates a uint8 label image.
-/// @tparam OperationT Exposes the histogram and threshold settings plus a typed classification-operation factory.
-template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = AlwaysUInt8Type, class OperationT>
-Result<> ExecuteHistogramImageFilter(DataStructure& dataStructure, const DataPath& inputArrayPath, const DataPath& outputArrayPath, const OperationT& operation, const std::atomic_bool& shouldCancel,
-                                     const IFilter::MessageHandler& messageHandler)
-{
-  const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
-  const DataType inputType = inputArray.getDataType();
-  detail::HistogramExecuteFn<OutTypeMap, OperationT> executeFn{dataStructure, inputArrayPath, outputArrayPath, operation, shouldCancel, messageHandler};
   return TypeSetPolicy::Dispatch(inputType, executeFn);
 }
 
