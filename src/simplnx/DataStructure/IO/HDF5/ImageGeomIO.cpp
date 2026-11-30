@@ -58,7 +58,7 @@ DataObject::Type ImageGeomIO::getDataType() const
 
 std::string ImageGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> ImageGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

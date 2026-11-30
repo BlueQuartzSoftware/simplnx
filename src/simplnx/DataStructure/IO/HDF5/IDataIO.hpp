@@ -101,7 +101,7 @@ protected:
   template <class IOClassT>
   static Result<> WriteDataObjectImpl(IOClassT* instance, DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter)
   {
-    using T = typename IOClassT::data_type;
+    using T = typename IOClassT::DataObjectType;
     const auto* targetDataPtr = dynamic_cast<const T*>(dataObject);
     if(targetDataPtr == nullptr)
     {

@@ -85,7 +85,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteMaskImageFilter(DataStructure& dataStru
  * @brief Execute for the Adaptive Histogram Equalization filter (Stark 2000). Reads the input dims from the
  *        ImageGeom. Dispatches over the 10 numeric scalar types in @c AllNumeric. Resolves the in/out stores
  *        and runs the engine (@ref ApplyAdaptiveHistogramEqualization).
- *        Output type == input type (SameAsInput). Single-implementation: identical code path in-core and OOC,
+ *        Output type == input type (SameAsInputType). Single-implementation: identical code path in-core and OOC,
  *        so no DispatchAlgorithm and no in/out IDataArray refs are needed. @p radius is the per-axis box-window
  *        radius; @p alpha / @p beta are the Stark parameters (no range validation -- ITK imposes none).
  */
@@ -98,7 +98,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteAdaptiveHistogramEqualizationImageFilte
  *        dims from the ImageGeom. Dispatches over the numeric types in @c AllNumeric. Resolves the in/out stores
  *        and runs the morphology engine (@ref ApplyMorphology).
  *        The engine internally routes the in-core moving-histogram Direct path vs the out-of-core Scanline path
- *        via DispatchAlgorithm. Output type == input type (SameAsInput). @p se is the rasterized structuring
+ *        via DispatchAlgorithm. Output type == input type (SameAsInputType). @p se is the rasterized structuring
  *        element (built once by the caller from the kernel type + radius); @p op selects Dilate (max fold)
  *        or Erode (min fold). Single façade shared by every morphology filter (Task 6 composites reuse it).
  */
@@ -113,7 +113,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologyImageFilter(DataStructure& da
  *        radius-1 full-box boundary neighborhood once. Dispatches over the 10 numeric scalar types in
  *        @c AllNumeric. Resolves the in/out stores and runs the engine.
  *        The engine routes the ITK-faithful in-core Scatter path vs the OOC streamed Gather path via
- *        DispatchAlgorithm. Output type == input type (SameAsInput).
+ *        DispatchAlgorithm. Output type == input type (SameAsInputType).
  *
  * @p se is the paint structuring element (built once by the caller from the kernel type + radius); @p op selects
  * Dilate (paint the object value) or Erode (paint the background value). @p objectValue / @p backgroundValue are
@@ -131,7 +131,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteObjectMorphologyImageFilter(DataStructu
  *        Dispatches over the integer scalar types in @c IntegerOnly. Binary morphology is defined on integer
  *        label images. Resolves the in/out stores and runs the binary morphology engine
  *        (@ref ApplyBinaryMorphology). The engine internally routes the in-core moving fg-count Direct path vs
- *        the out-of-core Scanline path via DispatchAlgorithm. Output type == input type (SameAsInput).
+ *        the out-of-core Scanline path via DispatchAlgorithm. Output type == input type (SameAsInputType).
  *
  * @p se is the rasterized structuring element (built once by the caller from the kernel type + radius); @p op
  * selects Dilate (any foreground neighbor -> foreground) or Erode (all foreground neighbors -> foreground).
@@ -171,7 +171,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologyCompositeImageFilter(DataStru
  *        label images. Runs the binary-input safeguard EXACTLY ONCE on the original input.
  *        Then composes the two-pass sequence for @p op through @ref ApplyBinaryMorphology.
  *        The engine routes the in-core moving fg-count Direct path vs the out-of-core Scanline path per pass.
- *        Output type == input type (SameAsInput). @p se is the rasterized structuring element (built once by
+ *        Output type == input type (SameAsInputType). @p se is the rasterized structuring element (built once by
  *        the caller). Scratch stores are allocated per run inheriting the active OOC endpoint format, so an OOC
  *        endpoint keeps the composite
  *        bounded-memory and streamed: Opening and the plain (SafeBorder == false) Closing use ONE same-extent
@@ -197,7 +197,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteBinaryMorphologyCompositeImageFilter(Da
  *        mode). @p op / @p fullyConnected pick direction + connectivity; @p height feeds the HMaxima/HMinima
  *        markers (ignored by the border markers). When @p differenceFromInput is true (HConvex: the h-dome), the
  *        reconstruction result is subtracted from the input in place after reconstruction (output = input -
- *        reconstruction). Output type == input type (SameAsInput). The caller's preflight must have enforced a
+ *        reconstruction). Output type == input type (SameAsInputType). The caller's preflight must have enforced a
  *        scalar input (@ref PreflightImageFilter requireScalar=true) and, for the height markers, a finite
  *        @p height.
  */
@@ -209,7 +209,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologicalReconstructionImageFilter(
  * @brief Execute opening-by-reconstruction (@p firstOp == Erode) or closing-by-reconstruction (@p firstOp ==
  *        Dilate): a grayscale morphological erode/dilate with @p se followed by a geodesic reconstruction of that
  *        result under the input, optionally re-valued to preserve original intensities (@p preserveIntensities).
- *        Output type == input type (SameAsInput). The caller's preflight must have enforced a scalar input.
+ *        Output type == input type (SameAsInputType). The caller's preflight must have enforced a scalar input.
  */
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteReconstructionOpenCloseImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
                                                                             const DataPath& outputArrayPath, const StructuringElement& se, MorphOp firstOp, bool fullyConnected,
@@ -397,7 +397,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteDoubleThresholdImageFilter(DataStructur
  * @brief Execute the (ITK-free) RelabelComponent filter: given an ALREADY-LABELED integer scalar image, computes
  *        each label's pixel count, optionally sorts by size (descending, ties by ascending original label -- see
  *        @ref detail::RelabelComponentExecuteFn), drops components smaller than @p minimumObjectSize (mapped to
- *        background), and reassigns consecutive labels 1,2,... in that order. Output is SameAsInput -- this does
+ *        background), and reassigns consecutive labels 1,2,... in that order. Output is SameAsInputType -- this does
  *        NOT run the ConnectedComponent union-find engine. Reproduces legacy ITK's RelabelComponentImageFilter
  *        label VALUES exactly (see the Parity model). The caller's preflight must have enforced an integer scalar
  *        input.
@@ -409,7 +409,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteRelabelComponentImageFilter(DataStructu
  * @brief Execute the (ITK-free) BinaryThinning filter: thins the foreground (non-zero) voxels of an integer scalar
  *        image to a 1-pixel-wide skeleton (values 0/1) via the per-z-slice 2D sequential thinning @ref
  *        ApplyBinaryThinning engine. A 3D image is thinned per-z-slice independently (ITK's neighbor offsets are 2D),
- *        so the output is SameAsInput (same type as input). Reproduces legacy ITK's BinaryThinningImageFilter output
+ *        so the output is SameAsInputType (same type as input). Reproduces legacy ITK's BinaryThinningImageFilter output
  *        VALUES exactly (see the Parity model). The caller's preflight must have enforced an integer scalar input.
  */
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteBinaryThinningImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath,

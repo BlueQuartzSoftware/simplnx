@@ -80,7 +80,7 @@ IFilter::PreflightResult GradientAnisotropicDiffusionImageFilter::preflightImpl(
   // requireScalar=true: the Perona-Malik conductance term is defined on scalar images. The output is SameAsInput
   // (type-preserving). FloatingScalar admits only float32/float64 (the legacy FloatingScalarPixelIdTypeList) --
   // the exp()-based conductance term requires a signed, unbounded-precision pixel type (integer input is rejected).
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
 
   // ITK's AnisotropicDiffusionImageFilter::InitializeIteration WARNS (never throws) when TimeStep exceeds the CFL

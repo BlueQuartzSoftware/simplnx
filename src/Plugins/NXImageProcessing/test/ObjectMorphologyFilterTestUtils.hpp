@@ -418,7 +418,7 @@ inline void RunObjectMorphologyComputedExpected(const std::function<DataPath(Dat
 
 //------------------------------------------------------------------------------
 /**
- * @brief Real-image golden for a SameAsInput object-morphology filter (plan Sec.3/Sec.6, Task 8).
+ * @brief Real-image golden for a SameAsInputType object-morphology filter (plan Sec.3/Sec.6, Task 8).
  *
  * The function reads @p inputFile (an RA-Slice-* 64x64x1 image) through our reader, runs @p FilterT with Ball
  * radius {1,1,1} and Object Value 1 (@p setParams; Erode also pins Background Value 0), then applies two oracles

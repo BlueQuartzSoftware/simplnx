@@ -15,7 +15,7 @@ namespace hdf5
 class SIMPLNX_EXPORT EdgeGeomIO : public INodeGeom1dIO
 {
 public:
-  using data_type = EdgeGeom;
+  using DataObjectType = EdgeGeom;
 
   /**
    * @brief Default constructor.

@@ -75,7 +75,7 @@ IFilter::PreflightResult MinMaxCurvatureFlowImageFilter::preflightImpl(const Dat
   // requireScalar=true: min/max curvature flow is defined on scalar images. The output is SameAsInput
   // (type-preserving). FloatingScalar admits only float32/float64 (the legacy FloatingScalarPixelIdTypeList) --
   // unlike CurvatureFlow, the min/max threshold comparison requires a floating-point pixel type.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }

@@ -701,7 +701,7 @@ inline void RunMorphologyEmptySEPassthrough(const std::function<DataPath(DataStr
 
 //------------------------------------------------------------------------------
 /**
- * @brief Real-image md5 golden for a SameAsInput grayscale/binary morphology filter (plan Sec.3/4/6).
+ * @brief Real-image md5 golden for a SameAsInputType grayscale/binary morphology filter (plan Sec.3/4/6).
  *
  * The helper reads @p inputFile (uint8) through our reader, then runs @p FilterT with the case's kernel parameters.
  * @p setKernelParams supplies those parameters -- @ref DefaultKernelParamSetter for the grayscale primitives,

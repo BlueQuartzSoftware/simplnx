@@ -14,7 +14,7 @@ namespace hdf5
 class SIMPLNX_EXPORT StringArrayIO : public IDataIO
 {
 public:
-  using data_type = StringArray;
+  using DataObjectType = StringArray;
 
   /**
    * @brief Default constructor.
@@ -49,7 +49,7 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const data_type& stringArray, GroupWriterType& parentGroup, bool importable);
+  static Result<> writeData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @brief Replaces the AbstractDataStore using data from the HDF5 dataset.

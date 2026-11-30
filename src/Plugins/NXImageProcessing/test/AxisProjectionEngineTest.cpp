@@ -662,8 +662,8 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: projection preflight defers 
     DataStructure dataStructure;
     const DataPath inputPath = buildInput(dataStructure);
     const DataPath outputPath({"Projected Same", "CellData", "Same Output"});
-    auto preflightResult = PreflightAxisProjection<ProjectionScalar, SameAsInput>(dataStructure, DataPath({"Image Geometry"}), inputPath, /*projDim=*/0,
-                                                                                  /*performInPlace=*/false, "Projected Same", "Same Output");
+    auto preflightResult = PreflightAxisProjection<ProjectionScalar, SameAsInputType>(dataStructure, DataPath({"Image Geometry"}), inputPath, /*projDim=*/0,
+                                                                                      /*performInPlace=*/false, "Projected Same", "Same Output");
     requireOutputAction(preflightResult, outputPath);
 
     const Result<> applyResult = preflightResult.value().applyAll(dataStructure, IDataAction::Mode::Execute);

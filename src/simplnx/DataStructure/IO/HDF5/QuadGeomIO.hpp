@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT QuadGeomIO : public INodeGeom2dIO
 {
 public:
-  using data_type = QuadGeom;
+  using DataObjectType = QuadGeom;
 
   /**
    * @brief Default constructor.

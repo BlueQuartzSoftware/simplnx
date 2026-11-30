@@ -74,7 +74,7 @@ IFilter::PreflightResult CurvatureFlowImageFilter::preflightImpl(const DataStruc
   // requireScalar=true: curvature flow is defined on scalar images. The output is SameAsInput (type-preserving); an
   // input type T produces a T-typed output array. AllNumeric admits every scalar type (integer AND floating point --
   // the legacy ScalarPixelIdTypeList), matching the legacy ITK filter, which has no minimum-dimension requirement.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }

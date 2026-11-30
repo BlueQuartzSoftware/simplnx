@@ -215,7 +215,7 @@ struct AxisProjectionExecuteFn
 /**
  * @brief Dispatched execute body shared by every ITK-free finite-difference PDE filter (CurvatureFlow now;
  *        MinMaxCurvatureFlow/GradientAnisotropicDiffusion/CurvatureAnisotropicDiffusion later): output is
- *        SameAsInput (type T). The functor @p fn (CurvatureFlowFn etc.) and its extra parameters (StencilRadius,
+ *        SameAsInputType (type T). The functor @p fn (CurvatureFlowFn etc.) and its extra parameters (StencilRadius,
  *        ConductanceParameter, ...) are supplied by the caller; this functor only resolves the T-typed input/output
  *        stores and forwards to the streaming @ref ApplyFiniteDifference driver.
  */
@@ -253,7 +253,7 @@ struct FiniteDifferenceExecuteFn
  * @p operation must expose `template <class T, class U> auto makeMapOp() const` returning a callable
  *   `U(T)`.
  */
-template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInput, class OperationT>
+template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInputType, class OperationT>
 Result<> ExecuteImageFilter(DataStructure& dataStructure, const DataPath& inputArrayPath, const DataPath& outputArrayPath, const OperationT& operation, const std::atomic_bool& shouldCancel,
                             const IFilter::MessageHandler& messageHandler)
 {
@@ -273,7 +273,7 @@ Result<> ExecuteImageFilter(DataStructure& dataStructure, const DataPath& inputA
  * that needs only a subset of the statistics may also provide a `computeStatistics<T>` member
  *        returning `Result<ArrayStatistics<T>>`; otherwise the full statistics pass is used.
  */
-template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInput, class OperationT>
+template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInputType, class OperationT>
 Result<> ExecuteTwoPassImageFilter(DataStructure& dataStructure, const DataPath& inputArrayPath, const DataPath& outputArrayPath, const OperationT& operation, const std::atomic_bool& shouldCancel,
                                    const IFilter::MessageHandler& messageHandler)
 {
@@ -306,7 +306,7 @@ Result<> ExecuteBoxNeighborhoodImageFilter(DataStructure& dataStructure, const D
  *        Box for full connectivity, center excluded; see @ref MakeContourNeighborOffsets), dispatches on the
  *        input element type via @p TypeSetPolicy (IntegerOnly by default -- contour is defined on integer label
  *        images), resolves the in/out stores, and runs the contour engine (@ref ApplyContour). Output type ==
- *        input type (SameAsInput). Single-implementation: the same Z-slab streaming path in-core and OOC.
+ *        input type (SameAsInputType). Single-implementation: the same Z-slab streaming path in-core and OOC.
  *
  * @p predicateFactory is a small factory object exposing `template <class T> auto make() const` that returns
  * the per-element-type contour predicate (e.g. @ref BinaryContourPredicateFactory). Passing a factory rather
@@ -353,7 +353,7 @@ Result<> ExecuteHistogramImageFilter(DataStructure& dataStructure, const DataPat
  *        input/output stores, dispatches on the input element type via @p TypeSetPolicy (ProjectionScalar's
  *        4 types uint8/int16/uint16/float32 by default; Binary passes AllNumeric), and runs the
  *        axis-projection engine with the supplied reduce functor. The output element type is the input type
- *        mapped through @p OutTypeMap (SameAsInput for Max/Min/Median/Binary; a fixed float map for
+ *        mapped through @p OutTypeMap (SameAsInputType for Max/Min/Median/Binary; a fixed float map for
  *        Mean/StdDev/Sum) -- this MUST be the same OutTypeMap passed to PreflightAxisProjection, or the
  *        resolved output store type will not match what was allocated. @p TypeSetPolicy MUST likewise match
  *        the one PreflightAxisProjection validated against, so the dispatched-over types and the accepted
@@ -364,7 +364,7 @@ Result<> ExecuteHistogramImageFilter(DataStructure& dataStructure, const DataPat
  *   renames to the original geometry afterward. @p imageGeomPath is always the ORIGINAL geometry (still
  *   intact during executeImpl), so the full input dims are read from it.
  */
-template <class TypeSetPolicy = ProjectionScalar, template <class> class OutTypeMap = SameAsInput, class ReduceFn>
+template <class TypeSetPolicy = ProjectionScalar, template <class> class OutTypeMap = SameAsInputType, class ReduceFn>
 Result<> ExecuteAxisProjectionImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath, usize projDim,
                                           const ReduceFn& reduce, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
@@ -379,7 +379,7 @@ Result<> ExecuteAxisProjectionImageFilter(DataStructure& dataStructure, const Da
 /**
  * @brief Execute a finite-difference PDE image filter (CurvatureFlow now; MinMaxCurvatureFlow/Gradient- and
  *        Curvature-AnisotropicDiffusion later) via the shared @ref ApplyFiniteDifference streaming driver. The
- *        output has the SAME type as the input (SameAsInput). @p fn carries the per-filter update functor
+ *        output has the SAME type as the input (SameAsInputType). @p fn carries the per-filter update functor
  *        (CurvatureFlowFn etc.), which may itself hold extra parameters set by the caller. @p TypeSetPolicy
  *        selects which scalar types the filter accepts (AllNumeric for CurvatureFlow; FloatingScalar for the
  *        other three). The caller's preflight must have enforced a scalar input.

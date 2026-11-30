@@ -18,7 +18,7 @@ DataObject::Type TetrahedralGeomIO::getDataType() const
 
 std::string TetrahedralGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> TetrahedralGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

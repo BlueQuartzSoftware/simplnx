@@ -92,7 +92,6 @@
 # nxcleanup P4 check readability-use-anyofallof
 # nxcleanup P4 naming-kind ClassMethod
 # nxcleanup P4 naming-kind PublicMember
-# nxcleanup P4 naming-kind TypeAlias
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
 # nxcleanup disabled-by-decision misc-include-cleaner: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Include removal can break other platforms or build configurations.
 
@@ -152,6 +151,6 @@ CheckOptions:
   readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^k_[A-Za-z0-9]+_Key$'
   readability-identifier-naming.TypeAliasCase: CamelCase
   readability-identifier-naming.TypeAliasSuffix: Type
-  # Enable TypeAlias in P4 after its findings are resolved.
-  readability-identifier-naming.TypeAliasIgnoredRegexp: .*
+  # STL-compatible aliases, single-letter template-style aliases and the fixed-width names in Types.hpp keep their spelling.
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(value_type|reference|const_reference|pointer|const_pointer|iterator|const_iterator|reverse_iterator|const_reverse_iterator|iterator_category|difference_type|size_type|index_type|node_type|key_type|mapped_type|allocator_type|collection_type|[A-Z]|u?int(8|16|32|64)|float(32|64)|usize)$'
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE

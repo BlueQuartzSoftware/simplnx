@@ -94,7 +94,7 @@ IFilter::PreflightResult DiscreteGaussianImageFilter::preflightImpl(const DataSt
   // so an input type T produces a T-typed output array. AllNumeric admits ALL scalar types INCLUDING floating point
   // (the legacy ScalarPixelIdTypeList). The FIR convolution handles any dimension size via edge clamping, so this
   // preflight has no minimum-dimension guard following it.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }

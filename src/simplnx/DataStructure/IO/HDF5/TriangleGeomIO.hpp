@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT TriangleGeomIO : public INodeGeom3dIO
 {
 public:
-  using data_type = TriangleGeom;
+  using DataObjectType = TriangleGeom;
 
   /**
    * @brief Default constructor.

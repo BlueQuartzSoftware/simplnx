@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT TetrahedralGeomIO : public INodeGeom3dIO
 {
 public:
-  using data_type = TetrahedralGeom;
+  using DataObjectType = TetrahedralGeom;
 
   /**
    * @brief Default constructor.

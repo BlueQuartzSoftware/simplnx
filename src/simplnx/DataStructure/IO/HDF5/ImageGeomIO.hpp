@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT ImageGeomIO : public IGridGeometryIO
 {
 public:
-  using data_type = ImageGeom;
+  using DataObjectType = ImageGeom;
 
   /**
    * @brief Default constructor.

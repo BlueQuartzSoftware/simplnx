@@ -113,7 +113,7 @@
 namespace
 {
 using namespace nx::core;
-using ip_bench::SourceArrayValidator;
+using ip_bench::SourceArrayValidatorType;
 
 constexpr int32 k_InvalidSourceArray = -9130;
 constexpr int32 k_SourceReadFailed = -9131;
@@ -136,7 +136,7 @@ Result<> ValidateUint8Shape(const IDataArray& sourceArray, const std::filesystem
   return {};
 }
 
-SourceArrayValidator RequireUint8Values(std::vector<uint8> requiredValues, std::string purpose)
+SourceArrayValidatorType RequireUint8Values(std::vector<uint8> requiredValues, std::string purpose)
 {
   return [requiredValues = std::move(requiredValues), purpose = std::move(purpose)](const IDataArray& sourceArray, const std::filesystem::path& sourcePath) -> Result<> {
     if(Result<> shapeResult = ValidateUint8Shape(sourceArray, sourcePath, 1, purpose); shapeResult.invalid())
@@ -183,7 +183,7 @@ SourceArrayValidator RequireUint8Values(std::vector<uint8> requiredValues, std::
   };
 }
 
-SourceArrayValidator RequireUint8ZeroAndNonzero(std::string purpose)
+SourceArrayValidatorType RequireUint8ZeroAndNonzero(std::string purpose)
 {
   return [purpose = std::move(purpose)](const IDataArray& sourceArray, const std::filesystem::path& sourcePath) -> Result<> {
     if(Result<> shapeResult = ValidateUint8Shape(sourceArray, sourcePath, 1, purpose); shapeResult.invalid())
@@ -219,7 +219,7 @@ SourceArrayValidator RequireUint8ZeroAndNonzero(std::string purpose)
   };
 }
 
-Result<DataPath> BuildPrimaryInput(DataStructure& dataStructure, const ip_bench::BenchmarkInputContext& context, const SourceArrayValidator& sourceValidator = {})
+Result<DataPath> BuildPrimaryInput(DataStructure& dataStructure, const ip_bench::BenchmarkInputContext& context, const SourceArrayValidatorType& sourceValidator = {})
 {
   DataPath inputPath;
   Result<> buildResult = ip_bench::BuildTiledInput(dataStructure, context.real_input_path, context.geometry_path, context.cell_attribute_matrix_name, context.input_array_name, context.target_voxels,

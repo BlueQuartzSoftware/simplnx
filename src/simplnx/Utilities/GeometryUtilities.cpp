@@ -583,10 +583,10 @@ usize geometry_utilities::DetermineBoundsAndNumSlices(float32& minDim, float32& 
 
 // ----------------------------------------------------------------------------
 //
-using TriStore = AbstractDataStore<INodeGeometry2D::SharedFaceListType::value_type>;
-using VertsStore = AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>;
+using TriStoreType = AbstractDataStore<INodeGeometry2D::SharedFaceListType::value_type>;
+using VertsStoreType = AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>;
 
-inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStore& verts, TriStore& triangleList)
+inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStoreType& verts, TriStoreType& triangleList)
 {
   usize v0Idx = triangleList[triangleId * 3];
   usize v1Idx = triangleList[triangleId * 3 + 1];
@@ -606,8 +606,8 @@ geometry_utilities::SliceTriangleReturnType geometry_utilities::SliceTriangleGeo
   }
 
   // Get the Abstract Data Store Classes
-  TriStore& triEdgeStore = triangle.getFaces()->getDataStoreRef();
-  VertsStore& triVertStore = triangle.getVertices()->getDataStoreRef();
+  TriStoreType& triEdgeStore = triangle.getFaces()->getDataStoreRef();
+  VertsStoreType& triVertStore = triangle.getVertices()->getDataStoreRef();
   usize numTris = triangle.getNumberOfFaces();
 
   // determine bounds and number of slices needed for CAD geometry

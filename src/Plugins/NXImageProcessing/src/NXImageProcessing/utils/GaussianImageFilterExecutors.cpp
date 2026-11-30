@@ -946,7 +946,7 @@ struct SmoothingRecursiveGaussianExecuteFn
 
 /**
  * @brief Dispatched execute body for the (ITK-free) DiscreteGaussian filter. Input is the T-typed (any scalar) image;
- *        output is SameAsInput (type T). The full separable FIR cascade (verbatim GaussianOperator kernel per axis,
+ *        output is SameAsInputType (type T). The full separable FIR cascade (verbatim GaussianOperator kernel per axis,
  *        descending axis order, T-typed intermediates with per-pass static_cast<T>, ZeroFluxNeumann boundary) lives in
  *        the streaming engine @ref ApplyDiscreteGaussian, which this functor simply dispatches to. Matches the legacy
  *        ITK DiscreteGaussianImageFilter.

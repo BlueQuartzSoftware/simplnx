@@ -110,8 +110,8 @@ IFilter::PreflightResult HMinimaImageFilter::preflightImpl(const DataStructure& 
   // requireScalar=true: the grayscale reconstruction engine is defined on scalar images (matching the legacy ITK
   // operator); the shared preflight also validates type membership and the geometry/tuple match.
   return {.output_actions =
-              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
-                                                                                                                               /*requireScalar=*/true)};
+              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
+                                                                                                                                   /*requireScalar=*/true)};
 }
 Result<> HMinimaImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                          const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const

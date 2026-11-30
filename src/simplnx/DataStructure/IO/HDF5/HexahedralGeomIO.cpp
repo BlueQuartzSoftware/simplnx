@@ -17,7 +17,7 @@ DataObject::Type HexahedralGeomIO::getDataType() const
 
 std::string HexahedralGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> HexahedralGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

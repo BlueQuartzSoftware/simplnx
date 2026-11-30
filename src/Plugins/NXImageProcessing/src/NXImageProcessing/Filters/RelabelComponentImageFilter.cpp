@@ -82,8 +82,8 @@ IFilter::PreflightResult RelabelComponentImageFilter::preflightImpl(const DataSt
   // requireScalar=true: relabeling operates on a scalar label image. The output is SameAsInput (type-preserving).
   // IntegerOnly admits ONLY integer scalar types (the legacy IntegerScalarPixelIdTypeList); float input is rejected.
   Result<OutputActions> resultOutputActions =
-      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
-                                                                                                                        /*requireScalar=*/true);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
+                                                                                                                            /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
 

@@ -9,7 +9,7 @@ template <typename T>
 class ScalarDataIO : public IDataIO
 {
 public:
-  using data_type = ScalarData<T>;
+  using DataObjectType = ScalarData<T>;
 
   ScalarDataIO() = default;
   ~ScalarDataIO() noexcept override = default;
@@ -90,7 +90,7 @@ public:
 
   std::string getTypeName() const override
   {
-    return data_type::GetTypeName();
+    return DataObjectType::GetTypeName();
   }
 
   ScalarDataIO(const ScalarDataIO& other) = delete;

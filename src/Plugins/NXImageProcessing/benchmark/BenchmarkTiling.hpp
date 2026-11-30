@@ -15,7 +15,7 @@ namespace ip_bench
 {
 using namespace nx::core;
 
-using SourceArrayValidator = std::function<Result<>(const IDataArray& sourceArray, const std::filesystem::path& sourcePath)>;
+using SourceArrayValidatorType = std::function<Result<>(const IDataArray& sourceArray, const std::filesystem::path& sourcePath)>;
 
 /**
  * @brief Builds a large, tile-replicated input from a filter's real input image, for benchmarking.
@@ -47,7 +47,7 @@ using SourceArrayValidator = std::function<Result<>(const IDataArray& sourceArra
  * @return Any read, validation, size, allocation, or fill error.
  */
 Result<> BuildTiledInput(DataStructure& dataStructure, const std::filesystem::path& realInput, const DataPath& geomPath, const std::string& cellAmName, const std::string& arrayName,
-                         usize targetVoxels, usize minZSlices, DataStorageMode storeMode, DataPath& outArrayPath, bool force2D = false, const SourceArrayValidator& sourceValidator = {});
+                         usize targetVoxels, usize minZSlices, DataStorageMode storeMode, DataPath& outArrayPath, bool force2D = false, const SourceArrayValidatorType& sourceValidator = {});
 
 /**
  * @brief Adds a tiled array to an ImageGeom previously created by BuildTiledInput.
@@ -58,6 +58,6 @@ Result<> BuildTiledInput(DataStructure& dataStructure, const std::filesystem::pa
  * destination volume in memory. The optional validator runs on the small in-core source before replication.
  */
 Result<> AddTiledArray(DataStructure& dataStructure, const std::filesystem::path& realInput, const DataPath& geomPath, const std::string& cellAmName, const std::string& arrayName,
-                       DataStorageMode storeMode, DataPath& outArrayPath, const SourceArrayValidator& sourceValidator = {});
+                       DataStorageMode storeMode, DataPath& outArrayPath, const SourceArrayValidatorType& sourceValidator = {});
 
 } // namespace ip_bench

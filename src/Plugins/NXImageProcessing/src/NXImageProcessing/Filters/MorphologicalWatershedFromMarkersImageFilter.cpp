@@ -110,8 +110,8 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
   // Validate the grayscale input (allowed type, single-component, tuple==geom cells) via the shared preflight, but
   // DISCARD its CreateArrayAction: that action would allocate the output of the INPUT (grayscale) type, whereas this
   // filter's output must be the MARKER's type. requireScalar=true because the flood is defined on scalar images.
-  Result<OutputActions> grayscaleValidation =
-      image_processing::PreflightImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
+  Result<OutputActions> grayscaleValidation = image_processing::PreflightImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath,
+                                                                                                                                                      outputArrayPath, /*requireScalar=*/true);
   if(grayscaleValidation.invalid())
   {
     return {.output_actions = std::move(grayscaleValidation)};

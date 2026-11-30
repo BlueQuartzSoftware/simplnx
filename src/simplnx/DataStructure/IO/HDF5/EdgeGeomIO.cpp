@@ -19,7 +19,7 @@ DataObject::Type EdgeGeomIO::getDataType() const
 
 std::string EdgeGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> EdgeGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

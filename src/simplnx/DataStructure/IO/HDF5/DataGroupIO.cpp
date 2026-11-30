@@ -17,7 +17,7 @@ DataObject::Type DataGroupIO::getDataType() const
 
 std::string DataGroupIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> DataGroupIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

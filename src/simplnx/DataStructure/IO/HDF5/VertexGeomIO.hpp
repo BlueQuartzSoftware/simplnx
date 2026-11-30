@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT VertexGeomIO : public INodeGeom0dIO
 {
 public:
-  using data_type = VertexGeom;
+  using DataObjectType = VertexGeom;
 
   /**
    * @brief Default constructor.

@@ -25,11 +25,11 @@ template <typename T>
 class NeighborListIO : public IDataIO
 {
 public:
-  using data_type = NeighborList<T>;
+  using DataObjectType = NeighborList<T>;
 
-  using StoreType = typename data_type::StoreType;
+  using StoreType = typename DataObjectType::StoreType;
 
-  using SharedVectorType = typename data_type::SharedVectorType;
+  using SharedVectorType = typename DataObjectType::SharedVectorType;
 
   NeighborListIO() = default;
 
@@ -146,7 +146,7 @@ public:
       return result;
     }
 
-    auto* dataObjectPtr = data_type::Import(dataStructureReader.getDataStructure(), objectName, importId, listStorePtr, parentId);
+    auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, importId, listStorePtr, parentId);
     if(dataObjectPtr == nullptr)
     {
       std::string ss = "Failed to import NeighborList from HDF5";
@@ -321,7 +321,7 @@ public:
 
   std::string getTypeName() const override
   {
-    return data_type::GetTypeName();
+    return DataObjectType::GetTypeName();
   }
 
   NeighborListIO(const NeighborListIO& other) = delete;

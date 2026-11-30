@@ -97,7 +97,7 @@ IFilter::PreflightResult AdaptiveHistogramEqualizationImageFilter::preflightImpl
   }
 
   return {.output_actions =
-              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath)};
+              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath)};
 }
 Result<> AdaptiveHistogramEqualizationImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                                                const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const

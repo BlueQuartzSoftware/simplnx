@@ -38,7 +38,7 @@ inline constexpr int32 k_RelabelComponentTooManyObjects = -8590;
  * @brief Output pixel type == input pixel type. The default OutTypeMap for the façade.
  */
 template <class T>
-using SameAsInput = T;
+using SameAsInputType = T;
 
 template <class T>
 using AlwaysFloat64Type = float64;

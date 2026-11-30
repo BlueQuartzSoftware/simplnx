@@ -80,7 +80,7 @@ IFilter::PreflightResult SmoothingRecursiveGaussianImageFilter::preflightImpl(co
   // requireScalar=true: the recursive Gaussian is defined on scalar images. The output is SameAsInput (type-preserving),
   // so an input type T produces a float32-free, T-typed output array. The SignedScalar policy admits only signed integer
   // + floating point types (the legacy SignedScalarPixelIdTypeList); unsigned types are rejected.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::SignedScalar, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::SignedScalar, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {

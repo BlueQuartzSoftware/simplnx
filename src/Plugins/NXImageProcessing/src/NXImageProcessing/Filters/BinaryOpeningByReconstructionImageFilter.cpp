@@ -125,7 +125,7 @@ IFilter::PreflightResult BinaryOpeningByReconstructionImageFilter::preflightImpl
 
   // requireScalar=true: binary morphology + reconstruction are defined on scalar images. IntegerOnly restricts to
   // the integer element types the legacy binary filter accepts; the shared preflight also validates the geometry.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {

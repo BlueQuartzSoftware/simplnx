@@ -14,7 +14,7 @@ namespace hdf5
 class SIMPLNX_EXPORT DataGroupIO : public BaseGroupIO
 {
 public:
-  using data_type = DataGroup;
+  using DataObjectType = DataGroup;
 
   /**
    * @brief Default constructor.

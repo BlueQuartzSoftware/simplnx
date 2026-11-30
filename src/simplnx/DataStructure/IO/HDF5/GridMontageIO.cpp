@@ -17,7 +17,7 @@ DataObject::Type GridMontageIO::getDataType() const
 
 std::string GridMontageIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> GridMontageIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

@@ -14,7 +14,7 @@ namespace hdf5
 class SIMPLNX_EXPORT GridMontageIO : public BaseGroupIO
 {
 public:
-  using data_type = GridMontage;
+  using DataObjectType = GridMontage;
 
   /**
    * @brief Default constructor.

@@ -611,7 +611,7 @@ inline DataPath ProjectionOutputArrayPath(const DataStructure& dataStructure, co
  *        output array. The output array inherits the input store's data format, so an OOC input
  *        produces an OOC output. @p chunkShapeHint optionally requests tuple-space chunks for the output store.
  */
-template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInput>
+template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInputType>
 Result<OutputActions> PreflightImageFilter(const DataStructure& dataStructure, const DataPath& inputArrayPath, const DataPath& imageGeomPath, const DataPath& outputArrayPath,
                                            bool requireScalar = false, std::optional<ShapeType> chunkShapeHint = {},
                                            DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default)
@@ -648,7 +648,7 @@ Result<OutputActions> PreflightImageFilter(const DataStructure& dataStructure, c
   return {std::move(outputActions)};
 }
 
-template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInput>
+template <class TypeSetPolicy = AllNumeric, template <class> class OutTypeMap = SameAsInputType>
 Result<OutputActions> PreflightFullOverwriteImageFilter(const DataStructure& dataStructure, const DataPath& inputArrayPath, const DataPath& imageGeomPath, const DataPath& outputArrayPath,
                                                         bool requireScalar = false, std::optional<ShapeType> chunkShapeHint = {})
 {
@@ -676,14 +676,14 @@ Result<OutputActions> PreflightFullOverwriteImageFilter(const DataStructure& dat
  *            original geometry, any OTHER arrays in its cell data and other geometry children are
  *            discarded; a warning enumerates them.
  *
- * The output element type is the input type mapped through @p OutTypeMap (SameAsInput for type-preserving
+ * The output element type is the input type mapped through @p OutTypeMap (SameAsInputType for type-preserving
  * reducers like Max; a fixed float map for Mean/StdDev/Sum). The execute façade MUST be instantiated with
  * the SAME OutTypeMap so the allocated type and the written type agree. The input array is validated to be
  * scalar (1 component), of a type allowed by @p TypeSetPolicy (ProjectionScalar's 4 types by default;
  * Binary passes AllNumeric), and tuple-consistent with the geometry. The output array inherits the input
  * store's data format, so an OOC input produces an OOC output.
  */
-template <class TypeSetPolicy = ProjectionScalar, template <class> class OutTypeMap = SameAsInput>
+template <class TypeSetPolicy = ProjectionScalar, template <class> class OutTypeMap = SameAsInputType>
 Result<OutputActions> PreflightAxisProjection(const DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, usize projDim, bool performInPlace,
                                               const std::string& outputGeomName, const std::string& outputArrayName)
 {

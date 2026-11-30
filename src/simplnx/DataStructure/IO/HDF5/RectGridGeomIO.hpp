@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT RectGridGeomIO : public IGridGeometryIO
 {
 public:
-  using data_type = RectGridGeom;
+  using DataObjectType = RectGridGeom;
 
   /**
    * @brief Validates available rectilinear grid bounds after their arrays have been imported.

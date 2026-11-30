@@ -27,7 +27,6 @@
 
 using namespace nx::core;
 
-using Dimensions = std::vector<usize>;
 namespace fs = std::filesystem;
 
 namespace

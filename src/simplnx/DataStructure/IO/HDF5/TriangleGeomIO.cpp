@@ -18,7 +18,7 @@ DataObject::Type TriangleGeomIO::getDataType() const
 
 std::string TriangleGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> TriangleGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,

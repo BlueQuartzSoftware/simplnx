@@ -80,8 +80,8 @@ IFilter::PreflightResult CurvatureAnisotropicDiffusionImageFilter::preflightImpl
   // requireScalar=true: the conductance term is defined on scalar images. The output is SameAsInput
   // (type-preserving). FloatingScalar admits only float32/float64 (the legacy FloatingScalarPixelIdTypeList) --
   // the exp()-based conductance term requires a signed, unbounded-precision pixel type (integer input is rejected).
-  Result<OutputActions> resultOutputActions = image_processing::PreflightImageFilter<image_processing::FloatingScalar, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath,
-                                                                                                                                                      outputArrayPath, /*requireScalar=*/true);
+  Result<OutputActions> resultOutputActions = image_processing::PreflightImageFilter<image_processing::FloatingScalar, image_processing::SameAsInputType>(
+      dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
 
   // ITK's AnisotropicDiffusionImageFilter::InitializeIteration WARNS (never throws) when TimeStep exceeds the CFL
   // stability bound. Only append the check once the input/geometry above are confirmed valid (imageGeomPath is

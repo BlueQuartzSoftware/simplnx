@@ -51,7 +51,7 @@
 
 using namespace nx::core;
 using namespace nx::core::image_processing;
-using BinaryMorphWord = image_processing::detail::BinaryMorphWordType;
+using image_processing::detail::BinaryMorphWordType;
 
 namespace
 {
@@ -2289,27 +2289,27 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary blocks match compl
 TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logical planes across wrap", "[NXImageProcessing][MorphologyEngine]")
 {
   const SizeVec3Type kBoundDims{65, 2, 8};
-  constexpr BinaryMorphWord k_TailMask = (BinaryMorphWord{1} << 1) - BinaryMorphWord{1};
+  constexpr BinaryMorphWordType k_TailMask = (BinaryMorphWordType{1} << 1) - BinaryMorphWordType{1};
   const image_processing::detail::PackedBinaryPlaneLayout layout = image_processing::detail::MakePackedBinaryPlaneLayout(kBoundDims);
   image_processing::detail::PackedBinaryRing ring(layout, 3);
 
-  BinaryMorphWord* plane4Ptr = ring.appendPlane(4);
-  plane4Ptr[0] = BinaryMorphWord{0x0123456789ABCDEF};
-  plane4Ptr[1] = BinaryMorphWord{0x13579BDF2468ACE0} & k_TailMask;
-  plane4Ptr[2] = BinaryMorphWord{0x0F0E0D0C0B0A0908};
-  plane4Ptr[3] = BinaryMorphWord{0x2468ACE013579BDF} & k_TailMask;
+  BinaryMorphWordType* plane4Ptr = ring.appendPlane(4);
+  plane4Ptr[0] = BinaryMorphWordType{0x0123456789ABCDEF};
+  plane4Ptr[1] = BinaryMorphWordType{0x13579BDF2468ACE0} & k_TailMask;
+  plane4Ptr[2] = BinaryMorphWordType{0x0F0E0D0C0B0A0908};
+  plane4Ptr[3] = BinaryMorphWordType{0x2468ACE013579BDF} & k_TailMask;
 
-  BinaryMorphWord* plane5Ptr = ring.appendPlane(5);
-  plane5Ptr[0] = BinaryMorphWord{0x89ABCDEF01234567};
-  plane5Ptr[1] = BinaryMorphWord{0xFEDCBA9876543211} & k_TailMask;
-  plane5Ptr[2] = BinaryMorphWord{0x76543210FEDCBA98};
-  plane5Ptr[3] = BinaryMorphWord{0xABCDEF0123456781} & k_TailMask;
+  BinaryMorphWordType* plane5Ptr = ring.appendPlane(5);
+  plane5Ptr[0] = BinaryMorphWordType{0x89ABCDEF01234567};
+  plane5Ptr[1] = BinaryMorphWordType{0xFEDCBA9876543211} & k_TailMask;
+  plane5Ptr[2] = BinaryMorphWordType{0x76543210FEDCBA98};
+  plane5Ptr[3] = BinaryMorphWordType{0xABCDEF0123456781} & k_TailMask;
 
-  BinaryMorphWord* plane6Ptr = ring.appendPlane(6);
-  plane6Ptr[0] = BinaryMorphWord{0x55AA55AA55AA55AA};
-  plane6Ptr[1] = BinaryMorphWord{0xAAAAAAAAAAAAAAAA} & k_TailMask;
-  plane6Ptr[2] = BinaryMorphWord{0xAA55AA55AA55AA55};
-  plane6Ptr[3] = BinaryMorphWord{0x5555555555555555} & k_TailMask;
+  BinaryMorphWordType* plane6Ptr = ring.appendPlane(6);
+  plane6Ptr[0] = BinaryMorphWordType{0x55AA55AA55AA55AA};
+  plane6Ptr[1] = BinaryMorphWordType{0xAAAAAAAAAAAAAAAA} & k_TailMask;
+  plane6Ptr[2] = BinaryMorphWordType{0xAA55AA55AA55AA55};
+  plane6Ptr[3] = BinaryMorphWordType{0x5555555555555555} & k_TailMask;
 
   const image_processing::detail::PackedBinaryPlanesView initialView = ring.view();
   REQUIRE(initialView.z_lo == 4);
@@ -2321,38 +2321,38 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logic
   REQUIRE(initialView.layout.dim_y == 2);
   REQUIRE(initialView.layout.words_per_row == 2);
   REQUIRE(initialView.layout.plane_words == 4);
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 4, false) == BinaryMorphWord{0x0123456789ABCDEF});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 4, false) == BinaryMorphWord{0x0F0E0D0C0B0A0908});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 5, false) == BinaryMorphWord{0x89ABCDEF01234567});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 5, false) == BinaryMorphWord{0x76543210FEDCBA98});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 6, false) == BinaryMorphWord{0x55AA55AA55AA55AA});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 6, false) == BinaryMorphWord{0xAA55AA55AA55AA55});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 4, false) == BinaryMorphWordType{0x0123456789ABCDEF});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 4, false) == BinaryMorphWordType{0x0F0E0D0C0B0A0908});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 5, false) == BinaryMorphWordType{0x89ABCDEF01234567});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 5, false) == BinaryMorphWordType{0x76543210FEDCBA98});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 6, false) == BinaryMorphWordType{0x55AA55AA55AA55AA});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 6, false) == BinaryMorphWordType{0xAA55AA55AA55AA55});
 
-  BinaryMorphWord* plane7Ptr = ring.appendPlane(7);
-  plane7Ptr[0] = BinaryMorphWord{0x1111222233334444};
-  plane7Ptr[1] = BinaryMorphWord{0xFFFFFFFFFFFFFFFF} & k_TailMask;
-  plane7Ptr[2] = BinaryMorphWord{0x4444333322221111};
-  plane7Ptr[3] = BinaryMorphWord{0x0000000000000001} & k_TailMask;
+  BinaryMorphWordType* plane7Ptr = ring.appendPlane(7);
+  plane7Ptr[0] = BinaryMorphWordType{0x1111222233334444};
+  plane7Ptr[1] = BinaryMorphWordType{0xFFFFFFFFFFFFFFFF} & k_TailMask;
+  plane7Ptr[2] = BinaryMorphWordType{0x4444333322221111};
+  plane7Ptr[3] = BinaryMorphWordType{0x0000000000000001} & k_TailMask;
 
   const image_processing::detail::PackedBinaryPlanesView wrappedView = ring.view();
   REQUIRE(wrappedView.z_lo == 5);
   REQUIRE(wrappedView.depth == 3);
   REQUIRE(wrappedView.capacity == 3);
   REQUIRE(wrappedView.head == 1);
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 5, false) == BinaryMorphWord{0x89ABCDEF01234567});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 5, false) == BinaryMorphWord{0x76543210FEDCBA98});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 6, false) == BinaryMorphWord{0x55AA55AA55AA55AA});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 6, false) == BinaryMorphWord{0xAA55AA55AA55AA55});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 7, false) == BinaryMorphWord{0x1111222233334444});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 7, false) == BinaryMorphWord{0x4444333322221111});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 5, false) == BinaryMorphWordType{0x89ABCDEF01234567});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 5, false) == BinaryMorphWordType{0x76543210FEDCBA98});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 6, false) == BinaryMorphWordType{0x55AA55AA55AA55AA});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 6, false) == BinaryMorphWordType{0xAA55AA55AA55AA55});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 7, false) == BinaryMorphWordType{0x1111222233334444});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 7, false) == BinaryMorphWordType{0x4444333322221111});
   REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 1, 0, 5, false) ==
-          ((BinaryMorphWord{0x89ABCDEF01234567} >> 1) | ((BinaryMorphWord{0xFEDCBA9876543211} & k_TailMask) << 63)));
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, -1, false) == BinaryMorphWord{0});
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 8, true) == std::numeric_limits<BinaryMorphWord>::max());
+          ((BinaryMorphWordType{0x89ABCDEF01234567} >> 1) | ((BinaryMorphWordType{0xFEDCBA9876543211} & k_TailMask) << 63)));
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, -1, false) == BinaryMorphWordType{0});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 8, true) == std::numeric_limits<BinaryMorphWordType>::max());
 
   const StructuringElement boxRadiusOne = MakeStructuringElement(KernelType::Box, {1, 1, 1});
   std::vector<uint8> rawOutput(65 * 2, uint8{0xA5});
-  std::vector<BinaryMorphWord> packedOutput(layout.plane_words, BinaryMorphWord{0xDEADBEEFDEADBEEF});
+  std::vector<BinaryMorphWordType> packedOutput(layout.plane_words, BinaryMorphWordType{0xDEADBEEFDEADBEEF});
   std::atomic_bool shouldCancel{true};
   const bool rawCompleted = image_processing::detail::RunPrepackedBinaryMorphologyBlock<uint8, true>(wrappedView, rawOutput.data(), kBoundDims, SizeVec3Type{65, 2, 1}, SizeVec3Type{0, 0, 6},
                                                                                                      boxRadiusOne, uint8{1}, uint8{0}, false, shouldCancel);
@@ -2361,22 +2361,22 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logic
   REQUIRE_FALSE(rawCompleted);
   REQUIRE_FALSE(packedCompleted);
   REQUIRE(std::ranges::all_of(rawOutput, [](uint8 value) { return value == uint8{0xA5}; }));
-  REQUIRE(std::ranges::all_of(packedOutput, [](BinaryMorphWord value) { return value == BinaryMorphWord{0xDEADBEEFDEADBEEF}; }));
+  REQUIRE(std::ranges::all_of(packedOutput, [](BinaryMorphWordType value) { return value == BinaryMorphWordType{0xDEADBEEFDEADBEEF}; }));
 
   image_processing::detail::PackedBinaryRing onePlaneRing(layout, 1);
-  BinaryMorphWord* plane2Ptr = onePlaneRing.appendPlane(2);
-  plane2Ptr[0] = BinaryMorphWord{0x0000000000000001};
-  plane2Ptr[1] = BinaryMorphWord{0x0000000000000001} & k_TailMask;
-  BinaryMorphWord* plane3Ptr = onePlaneRing.appendPlane(3);
-  plane3Ptr[0] = BinaryMorphWord{0x8000000000000000};
-  plane3Ptr[1] = BinaryMorphWord{0x0000000000000000} & k_TailMask;
+  BinaryMorphWordType* plane2Ptr = onePlaneRing.appendPlane(2);
+  plane2Ptr[0] = BinaryMorphWordType{0x0000000000000001};
+  plane2Ptr[1] = BinaryMorphWordType{0x0000000000000001} & k_TailMask;
+  BinaryMorphWordType* plane3Ptr = onePlaneRing.appendPlane(3);
+  plane3Ptr[0] = BinaryMorphWordType{0x8000000000000000};
+  plane3Ptr[1] = BinaryMorphWordType{0x0000000000000000} & k_TailMask;
 
   const image_processing::detail::PackedBinaryPlanesView onePlaneView = onePlaneRing.view();
   REQUIRE(onePlaneView.z_lo == 3);
   REQUIRE(onePlaneView.depth == 1);
   REQUIRE(onePlaneView.capacity == 1);
   REQUIRE(onePlaneView.head == 0);
-  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(onePlaneView, kBoundDims, 0, 0, 3, false) == BinaryMorphWord{0x8000000000000000});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(onePlaneView, kBoundDims, 0, 0, 3, false) == BinaryMorphWordType{0x8000000000000000});
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: pre-cancel preserves poisoned scanline outputs", "[NXImageProcessing][MorphologyEngine]")
