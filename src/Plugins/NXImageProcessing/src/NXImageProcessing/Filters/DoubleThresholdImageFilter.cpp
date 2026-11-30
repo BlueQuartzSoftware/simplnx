@@ -63,7 +63,7 @@ Parameters DoubleThresholdImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -91,7 +91,7 @@ IFilter::PreflightResult DoubleThresholdImageFilter::preflightImpl(const DataStr
   // requireScalar=true: double thresholding is defined on scalar images. The output is a FIXED uint8 (matching the
   // legacy ITK FilterOutputType), so AlwaysUInt8Type maps every input type to a uint8 output array. AllNumeric admits
   // all 10 scalar types (matching the legacy ScalarPixelIdTypeList). There is no minimum-dimension requirement.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysUInt8Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysUInt8Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
@@ -112,7 +112,7 @@ Result<> DoubleThresholdImageFilter::executeImpl(DataStructure& dataStructure, c
   auto outsideValue = filterArgs.value<uint8>(k_OutsideValue_Key);
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
 
-  return ImageProcessing::ExecuteDoubleThresholdImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, threshold1, threshold2, threshold3, threshold4, insideValue,
-                                                            outsideValue, fullyConnected, shouldCancel, messageHandler);
+  return image_processing::ExecuteDoubleThresholdImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, threshold1, threshold2, threshold3, threshold4, insideValue,
+                                                             outsideValue, fullyConnected, shouldCancel, messageHandler);
 }
 } // namespace nx::core

@@ -34,7 +34,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 struct RecursiveGaussianPassOptions
 {
@@ -2464,4 +2464,4 @@ Result<> CastFloat32StoreTo(const AbstractDataStore<float32>& src, AbstractDataS
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

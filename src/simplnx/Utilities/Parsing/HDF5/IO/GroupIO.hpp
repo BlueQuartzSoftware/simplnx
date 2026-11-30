@@ -31,7 +31,7 @@ SIMPLNX_EXPORT void ResetGroupConstructionFailureForTesting() noexcept;
  * @class GroupIO
  * @brief Owns or lazily opens one move-only HDF5 group identifier.
  *
- * Methods serialize HDF5 calls with the process-wide Support::ApiLock(). The
+ * Methods serialize HDF5 calls with the process-wide support::ApiLock(). The
  * lock is non-recursive, so methods resolve operations that can acquire the
  * lock before they enter a leaf HDF5 critical section. Concurrent access to
  * the same GroupIO object is not supported.

@@ -33,11 +33,11 @@
 namespace morph_test
 {
 using namespace nx::core;
-using nx::core::ImageProcessing::KernelType;
-using nx::core::ImageProcessing::MakeStructuringElement;
-using nx::core::ImageProcessing::MorphOp;
-using nx::core::ImageProcessing::SEOffset;
-using nx::core::ImageProcessing::StructuringElement;
+using nx::core::image_processing::KernelType;
+using nx::core::image_processing::MakeStructuringElement;
+using nx::core::image_processing::MorphOp;
+using nx::core::image_processing::SEOffset;
+using nx::core::image_processing::StructuringElement;
 
 //------------------------------------------------------------------------------
 // simplnx flat index for voxel (x,y,z): X fastest-moving, then Y, then Z.
@@ -804,14 +804,14 @@ void RequireKernelRadiusPreflight()
     {
       auto result = filter.preflight(dataStructure, KernelRadiusTestArguments<FilterT>(inputPath, invalidRadii[i]));
       SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-      REQUIRE(result.output_actions.errors().front().code == ImageProcessing::k_KernelRadiusRangeError);
+      REQUIRE(result.output_actions.errors().front().code == image_processing::k_KernelRadiusRangeError);
       const auto& message = result.output_actions.errors().front().message;
       REQUIRE(message.find(i == 0 ? "X" : "Y") != std::string::npos);
       REQUIRE(message.find(std::to_string(invalidRadii[i][i])) != std::string::npos);
       REQUIRE(message.find("2147483646") != std::string::npos);
       auto executeResult = filter.execute(dataStructure, KernelRadiusTestArguments<FilterT>(inputPath, invalidRadii[i]));
       SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-      REQUIRE(executeResult.result.errors().front().code == ImageProcessing::k_KernelRadiusRangeError);
+      REQUIRE(executeResult.result.errors().front().code == image_processing::k_KernelRadiusRangeError);
       REQUIRE_FALSE(dataStructure.containsData(inputPath.replaceName("Output")));
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(inputPath));
       const auto& input = dataStructure.getDataRefAs<UInt8ArrayType>(inputPath);
@@ -908,14 +908,14 @@ void RequireKernelRadiusLayoutPreflight()
   FilterT filter;
   auto result = filter.preflight(dataStructure, KernelRadiusTestArguments<FilterT>(inputPath, {100000000, 100000000, 0}, true));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().front().code == ImageProcessing::k_MorphologyVolumeError);
+  REQUIRE(result.output_actions.errors().front().code == image_processing::k_MorphologyVolumeError);
   REQUIRE(result.output_actions.errors().front().message.find("volume") != std::string::npos);
   const auto geometryPath = inputPath.getParent().getParent();
   RequireSingleGeometryContext(result.output_actions.errors().front().message, geometryPath);
   // Public execute repeats preflight and must preserve one copy of the geometry context.
   auto executeResult = filter.execute(dataStructure, KernelRadiusTestArguments<FilterT>(inputPath, {100000000, 100000000, 0}, true));
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().front().code == ImageProcessing::k_MorphologyVolumeError);
+  REQUIRE(executeResult.result.errors().front().code == image_processing::k_MorphologyVolumeError);
   RequireSingleGeometryContext(executeResult.result.errors().front().message, geometryPath);
   REQUIRE_FALSE(dataStructure.containsData(inputPath.replaceName("Output")));
   unit_test::CheckArraysInheritTupleDims(dataStructure);

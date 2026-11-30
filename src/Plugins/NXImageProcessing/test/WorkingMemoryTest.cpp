@@ -37,7 +37,7 @@ private:
 
 TEST_CASE("NXImageProcessing::WorkingMemory tuning override is scoped and nestable", "[NXImageProcessing][WorkingMemory]")
 {
-  using namespace ImageProcessing;
+  using namespace image_processing;
 
   REQUIRE(ResolvePreferredWorkingMemoryBytes(64 * k_MiB) == 64 * k_MiB);
   {
@@ -54,7 +54,7 @@ TEST_CASE("NXImageProcessing::WorkingMemory tuning override is scoped and nestab
 
 TEST_CASE("NXImageProcessing::WorkingMemory request clamps to useful bytes and the shared quarter-budget ceiling", "[NXImageProcessing][WorkingMemory]")
 {
-  using namespace ImageProcessing;
+  using namespace image_processing;
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const CacheBudgetSentinel budgetSentinel(1000);
@@ -79,7 +79,7 @@ TEST_CASE("NXImageProcessing::WorkingMemory request clamps to useful bytes and t
 
 TEST_CASE("NXImageProcessing::WorkingMemory useful-state fractions scale with the dataset-specific useful size", "[NXImageProcessing][WorkingMemory]")
 {
-  using namespace ImageProcessing;
+  using namespace image_processing;
 
   REQUIRE(ResolveWorkingMemoryFractionBytes(/*usefulBytes=*/1000, /*numerator=*/1, /*denominator=*/2, /*minimumBytes=*/64) == 500);
   REQUIRE(ResolveWorkingMemoryFractionBytes(/*usefulBytes=*/100, /*numerator=*/1, /*denominator=*/4, /*minimumBytes=*/64) == 64);

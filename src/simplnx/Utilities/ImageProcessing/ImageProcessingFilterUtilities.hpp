@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief Adds the selected geometry path to layout errors at a filter boundary.
@@ -465,7 +465,7 @@ inline Result<> ValidatePositiveSpacing(const FloatVec3Type& spacing, const Size
  *        `ImageDimension` is that same effDim. Appends a @p warningCode @ref Warning to @p actions in place --
  *        @p actions is left VALID either way (a warning is never an error). Shared by the anisotropic-diffusion
  *        pair (GradientAnisotropicDiffusion and CurvatureAnisotropicDiffusion), which both pass the SAME shared
- *        warning code (@ref ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep) for this condition.
+ *        warning code (@ref image_processing::k_AnisotropicDiffusionUnstableTimeStep) for this condition.
  */
 inline void AppendUnstableTimeStepWarning(Result<OutputActions>& actions, float64 timeStep, const FloatVec3Type& spacing, const SizeVec3Type& dims, int32 warningCode)
 {
@@ -808,4 +808,4 @@ Result<OutputActions> PreflightAxisProjection(const DataStructure& dataStructure
   return result;
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

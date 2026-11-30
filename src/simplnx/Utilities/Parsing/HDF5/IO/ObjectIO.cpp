@@ -73,7 +73,7 @@ std::string ObjectIO::getObjectPath() const
     return getName();
   }
   std::string path = "/";
-  path += Support::GetObjectPath(getId());
+  path += support::GetObjectPath(getId());
   return path;
 }
 
@@ -135,7 +135,7 @@ ObjectIO::ObjectType ObjectIO::getObjectType() const
   herr_t error = 1;
   H5O_info2_t objectInfo{};
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     error = H5Oget_info_by_name3(parentId, name.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
   }
   if(error < 0)
@@ -178,7 +178,7 @@ usize ObjectIO::getNumAttributes() const
 
   // getId() self-locks; resolve it before the leaf-locked bare H5Aget_num_attrs.
   const hid_t selfId = getId();
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return H5Aget_num_attrs(selfId);
 }
 
@@ -201,7 +201,7 @@ std::string ObjectIO::getAttributeNameByIndex(int64 idx) const
   const size_t size = 1024;
   char buffer[size];
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t attrId = H5Aopen_idx(selfId, idx);
     H5Aget_name(attrId, size, buffer);
     H5Aclose(attrId);
@@ -213,7 +213,7 @@ void ObjectIO::deleteAttribute(const std::string& name) const
 {
   // getId() self-locks; resolve it before the leaf-locked existence-check + delete.
   const hid_t selfId = getId();
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   if(H5Aexists(selfId, name.c_str()) != 0)
   {
     H5Adelete(selfId, name.c_str());
@@ -248,7 +248,7 @@ Result<std::string> ObjectIO::readStringAttribute(const std::string& attributeNa
   bool attributeOpened = false;
   {
     // One leaf critical section spanning the bare H5A*/H5T* open, read and close calls.
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t attribId = H5Aopen(selfId, attributeName.c_str(), H5P_DEFAULT);
     hid_t attrTypeId = H5Aget_type(attribId);
     if(H5Tis_variable_str(attrTypeId) == 1) // Test if the string is variable length
@@ -304,7 +304,7 @@ Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const 
   deleteAttribute(attributeName);
   const hid_t selfId = getId();
 
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   hid_t attributeType = H5Tcopy(H5T_C_S1);
   H5Tset_size(attributeType, size);
   H5Tset_strpad(attributeType, H5T_STR_NULLTERM);
@@ -341,7 +341,7 @@ bool ObjectIO::hasAttribute(const std::string& attributeName) const
 {
   // getId() self-locks; resolve it before the leaf-locked bare H5Aexists.
   const hid_t selfId = getId();
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return H5Aexists(selfId, attributeName.c_str()) > 0;
 }
 
@@ -354,14 +354,14 @@ usize ObjectIO::GetNumElementsInAttribute(hid_t attribId)
   hid_t dataspaceId = -1;
   size_t typeSize = 0;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     attrType = H5Aget_type(attribId);
     typeSize = H5Tget_size(attrType);
     dataspaceId = H5Aget_space(attribId);
   }
   const Type type = GetTypeFromId(attrType);
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(dataspaceId >= 0)
     {
       if(type == Type::string)

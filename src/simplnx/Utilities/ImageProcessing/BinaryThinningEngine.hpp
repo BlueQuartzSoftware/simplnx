@@ -34,7 +34,7 @@
 
 #include <thread>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1305,4 +1305,4 @@ Result<> ApplyBinaryThinning(const AbstractDataStore<T>& inStore, AbstractDataSt
   }
   return detail::ApplyBinaryThinningExternal2D(inStore, outStore, dims, shouldCancel, grantedBytes, 0, 0, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

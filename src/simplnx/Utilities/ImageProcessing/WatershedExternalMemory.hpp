@@ -23,7 +23,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 inline constexpr usize k_WatershedExternalTargetBytes = 64ULL * 1024ULL * 1024ULL;
 inline constexpr usize k_WatershedTransferTargetBytes = 8ULL * 1024ULL * 1024ULL;
@@ -1343,4 +1343,4 @@ private:
   std::unique_ptr<WatershedExternalBucketQueue<TInput>> m_Buckets;
   std::unique_ptr<WatershedExternalMinHeap<TInput>> m_Heap;
 };
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

@@ -16,7 +16,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 struct Histogram
 {
@@ -587,4 +587,4 @@ inline std::vector<float64> OtsuMultipleThresholds(const Histogram& h, usize num
   }
   return thresholds;
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

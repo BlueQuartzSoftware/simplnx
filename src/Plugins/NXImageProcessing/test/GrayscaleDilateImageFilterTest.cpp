@@ -17,7 +17,7 @@ TEST_CASE("NXImageProcessing::GrayscaleDilateImageFilter: Computed-expected (Ann
   using morph_test::KernelType;
   auto build = [](DataStructure& dataStructure, usize dx, usize dy, usize dz) { return morph_test::BuildMorphologyImage<float32>(dataStructure, dx, dy, dz); };
   const auto setParams = morph_test::DefaultKernelParamSetter<GrayscaleDilateImageFilter>();
-  constexpr auto k_Dilate = ImageProcessing::MorphOp::Dilate;
+  constexpr auto k_Dilate = image_processing::MorphOp::Dilate;
 
   SECTION("Annulus 3D r{1,1,1}")
   {

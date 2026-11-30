@@ -49,7 +49,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: hand-com
   BinaryOpeningByReconstructionImageFilter filter;
   rt::RunReconstructionFilter<BinaryOpeningByReconstructionImageFilter>(
       filter, dataStructure, inputPath,
-      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Ball), {1, 1, 1}, 1.0, 0.0),
+      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Ball), {1, 1, 1}, 1.0, 0.0),
       /*fullyConnected=*/false, /*height=*/0.0);
 
   const DataPath outputPath({"Image Geometry", "CellData", "Output"});
@@ -103,7 +103,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: hand-com
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
   const rt::ReconParamSetterType setter =
-      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Ball), {1, 1, 1}, 1.0, 0.0);
+      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Ball), {1, 1, 1}, 1.0, 0.0);
   setter(args, /*fullyConnected=*/false, /*height=*/0.0);
 
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
@@ -158,7 +158,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: Annulus 
   BinaryOpeningByReconstructionImageFilter filter;
   rt::RunReconstructionFilter<BinaryOpeningByReconstructionImageFilter>(
       filter, dataStructure, inputPath,
-      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Annulus), {1, 1, 1}, 1.0, 0.0),
+      rt::BinaryReconParamSetter<BinaryOpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Annulus), {1, 1, 1}, 1.0, 0.0),
       /*fullyConnected=*/false, /*height=*/0.0);
 
   const DataPath outputPath({"Image Geometry", "CellData", "Output"});
@@ -344,7 +344,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: ITK real
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_InputImageDataPath_Key, std::make_any<DataPath>(input));
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_KernelType_Key,
-                      std::make_any<ChoicesParameter::ValueType>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Ball)));
+                      std::make_any<ChoicesParameter::ValueType>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Ball)));
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_KernelRadius_Key, std::make_any<std::vector<uint32>>(std::vector<uint32>{5, 1, 1}));
   args.insertOrAssign(BinaryOpeningByReconstructionImageFilter::k_ForegroundValue_Key, std::make_any<float64>(200.0));
 

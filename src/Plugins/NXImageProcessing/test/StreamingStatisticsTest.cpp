@@ -112,7 +112,7 @@ private:
 };
 
 template <class T>
-void RequireStatisticsExactlyEqual(const ImageProcessing::ArrayStatistics<T>& actual, const ImageProcessing::ArrayStatistics<T>& expected)
+void RequireStatisticsExactlyEqual(const image_processing::ArrayStatistics<T>& actual, const image_processing::ArrayStatistics<T>& expected)
 {
   REQUIRE(actual.count == expected.count);
   REQUIRE(actual.min == expected.min);
@@ -125,9 +125,9 @@ void RequireStatisticsExactlyEqual(const ImageProcessing::ArrayStatistics<T>& ac
 }
 
 template <class T>
-ImageProcessing::ArrayMinMax<T> ComputeSerialMinMaxReference(const std::vector<T>& values)
+image_processing::ArrayMinMax<T> ComputeSerialMinMaxReference(const std::vector<T>& values)
 {
-  ImageProcessing::ArrayMinMax<T> result;
+  image_processing::ArrayMinMax<T> result;
   result.count = values.size();
   if(values.empty())
   {
@@ -149,7 +149,7 @@ ImageProcessing::ArrayMinMax<T> ComputeSerialMinMaxReference(const std::vector<T
   return result;
 }
 
-void RequireMinMaxBitsEqual(const ImageProcessing::ArrayMinMax<float32>& actual, const ImageProcessing::ArrayMinMax<float32>& expected)
+void RequireMinMaxBitsEqual(const image_processing::ArrayMinMax<float32>& actual, const image_processing::ArrayMinMax<float32>& expected)
 {
   REQUIRE(actual.count == expected.count);
   REQUIRE(std::bit_cast<uint32>(actual.min) == std::bit_cast<uint32>(expected.min));
@@ -167,7 +167,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC default scan reservation 
   manager.clear();
   manager.setBudgetBytes(384 * k_MiB);
   {
-    auto planResult = ImageProcessing::detail::CreateStreamingScanBufferPlan(store, k_ValueCount);
+    auto planResult = image_processing::detail::CreateStreamingScanBufferPlan(store, k_ValueCount);
     SIMPLNX_RESULT_REQUIRE_VALID(planResult);
     REQUIRE(planResult.value().reservation.sizeBytes() == 96 * k_MiB);
     REQUIRE(planResult.value().batch_values == (96 * k_MiB) / sizeof(int16));
@@ -180,8 +180,8 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC scan rejects a grant smal
 {
   OocStatisticsStore<float32> store(1);
   const StatisticsCacheBudgetScope budgetScope(4);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(1);
-  const auto planResult = ImageProcessing::detail::CreateStreamingScanBufferPlan(store);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(1);
+  const auto planResult = image_processing::detail::CreateStreamingScanBufferPlan(store);
   SIMPLNX_RESULT_REQUIRE_INVALID(planResult);
   REQUIRE(planResult.errors()[0].code == -8790);
   REQUIRE(planResult.errors()[0].message.find("1-byte") != std::string::npos);
@@ -191,9 +191,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC scan rejects a grant smal
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize blocks match in-memory statistics exactly with serial bounded reads", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_NormalizeStatisticsBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_NormalizeStatisticsBlockValues;
   constexpr usize k_ValueCount = 3 * k_BlockValues + 17;
-  constexpr uint64 k_GrantedBytes = 2ULL * (k_BlockValues * sizeof(float64) + sizeof(ImageProcessing::detail::NormalizeStatisticsBlock<float64>));
+  constexpr uint64 k_GrantedBytes = 2ULL * (k_BlockValues * sizeof(float64) + sizeof(image_processing::detail::NormalizeStatisticsBlock<float64>));
   DataStore<float64> inMemoryStore(ShapeType{k_ValueCount}, ShapeType{1}, 0.0);
   OocStatisticsStore<float64> oocStore(k_ValueCount);
   constexpr std::array<float64, 8> k_Pattern = {1.0e12, 1.0, -1.0e12, 0.125, std::numbers::pi, -2.75, 1.0e-9, -1.0e-9};
@@ -205,10 +205,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize blocks match in
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const auto expectedResult = ImageProcessing::ComputeNormalizeStatistics<float64>(inMemoryStore, shouldCancel);
-  const auto actualResult = ImageProcessing::ComputeNormalizeStatistics<float64>(oocStore, shouldCancel);
+  const auto expectedResult = image_processing::ComputeNormalizeStatistics<float64>(inMemoryStore, shouldCancel);
+  const auto actualResult = image_processing::ComputeNormalizeStatistics<float64>(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(expectedResult);
   SIMPLNX_RESULT_REQUIRE_VALID(actualResult);
   RequireStatisticsExactlyEqual(actualResult.value(), expectedResult.value());
@@ -227,7 +227,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize blocks match in
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize handles a total shorter than one statistics block", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_ValueCount = ImageProcessing::detail::k_NormalizeStatisticsBlockValues / 2 + 3;
+  constexpr usize k_ValueCount = image_processing::detail::k_NormalizeStatisticsBlockValues / 2 + 3;
   constexpr uint64 k_GrantedBytes = static_cast<uint64>(k_ValueCount) * sizeof(float32);
   DataStore<float32> inMemoryStore(ShapeType{k_ValueCount}, ShapeType{1}, 0.0f);
   OocStatisticsStore<float32> oocStore(k_ValueCount);
@@ -239,10 +239,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize handles a total
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const auto expectedResult = ImageProcessing::ComputeNormalizeStatistics<float32>(inMemoryStore, shouldCancel);
-  const auto actualResult = ImageProcessing::ComputeNormalizeStatistics<float32>(oocStore, shouldCancel);
+  const auto expectedResult = image_processing::ComputeNormalizeStatistics<float32>(inMemoryStore, shouldCancel);
+  const auto actualResult = image_processing::ComputeNormalizeStatistics<float32>(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(expectedResult);
   SIMPLNX_RESULT_REQUIRE_VALID(actualResult);
   RequireStatisticsExactlyEqual(actualResult.value(), expectedResult.value());
@@ -252,7 +252,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize handles a total
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: an under-block OOC grant preserves fixed-block arithmetic with bounded reads", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_NormalizeStatisticsBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_NormalizeStatisticsBlockValues;
   constexpr usize k_ValueCount = k_BlockValues + 19;
   constexpr usize k_GrantedValues = k_BlockValues / 2 - 1;
   constexpr uint64 k_GrantedBytes = static_cast<uint64>(k_GrantedValues) * sizeof(float64);
@@ -267,10 +267,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: an under-block OOC grant pres
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const auto expectedResult = ImageProcessing::ComputeNormalizeStatistics<float64>(inMemoryStore, shouldCancel);
-  const auto actualResult = ImageProcessing::ComputeNormalizeStatistics<float64>(oocStore, shouldCancel);
+  const auto expectedResult = image_processing::ComputeNormalizeStatistics<float64>(inMemoryStore, shouldCancel);
+  const auto actualResult = image_processing::ComputeNormalizeStatistics<float64>(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(expectedResult);
   SIMPLNX_RESULT_REQUIRE_VALID(actualResult);
   RequireStatisticsExactlyEqual(actualResult.value(), expectedResult.value());
@@ -280,7 +280,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: an under-block OOC grant pres
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: cancellation after the final OOC read skips its block merge", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_NormalizeStatisticsBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_NormalizeStatisticsBlockValues;
   constexpr usize k_ValueCount = 2 * k_BlockValues + 17;
   constexpr uint64 k_GrantedBytes = static_cast<uint64>(k_BlockValues) * sizeof(int16);
   OocStatisticsStore<int16> oocStore(k_ValueCount);
@@ -290,10 +290,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: cancellation after the final 
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
   oocStore.cancelAfterReadCalls(shouldCancel, 3);
-  const auto result = ImageProcessing::ComputeNormalizeStatistics<int16>(oocStore, shouldCancel);
+  const auto result = image_processing::ComputeNormalizeStatistics<int16>(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(shouldCancel.load());
   REQUIRE(result.value().count == 2 * k_BlockValues);
@@ -309,8 +309,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StreamingStatistics: ComputeArraySum matc
   const Result<> copyResult = store.copyFromBuffer(0, values);
   SIMPLNX_RESULT_REQUIRE_VALID(copyResult);
   std::atomic_bool shouldCancel{false};
-  const auto statistics = ImageProcessing::ComputeArrayStatistics(store, shouldCancel);
-  const auto sum = ImageProcessing::ComputeArraySum(store, shouldCancel);
+  const auto statistics = image_processing::ComputeArrayStatistics(store, shouldCancel);
+  const auto sum = image_processing::ComputeArraySum(store, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(statistics);
   SIMPLNX_RESULT_REQUIRE_VALID(sum);
   REQUIRE(sum.value() == statistics.value().sum);
@@ -318,7 +318,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StreamingStatistics: ComputeArraySum matc
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: ComputeArraySum OOC blocks are serial with a short final batch", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_NormalizeStatisticsBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_NormalizeStatisticsBlockValues;
   constexpr usize k_ValueCount = 2 * k_BlockValues + 17;
   const std::array<float64, 8> pattern = {1.0e16, 1.0, -1.0e16, 0.125, std::numbers::pi, -2.75, 1.0e-9, -1.0e-9};
   OocStatisticsStore<float64> oocStore(k_ValueCount);
@@ -329,10 +329,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: ComputeArraySum OOC blocks ar
     oocStore.setValue(index, value);
     inMemoryStore.setValue(index, value);
   }
-  ImageProcessing::ScopedWorkingMemoryTuningOverride tuningOverride(k_BlockValues * sizeof(float64));
+  image_processing::ScopedWorkingMemoryTuningOverride tuningOverride(k_BlockValues * sizeof(float64));
   std::atomic_bool shouldCancel{false};
-  const auto expected = ImageProcessing::ComputeArrayStatistics(inMemoryStore, shouldCancel);
-  const auto actual = ImageProcessing::ComputeArraySum(oocStore, shouldCancel);
+  const auto expected = image_processing::ComputeArrayStatistics(inMemoryStore, shouldCancel);
+  const auto actual = image_processing::ComputeArraySum(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(expected);
   SIMPLNX_RESULT_REQUIRE_VALID(actual);
   REQUIRE(actual.value() == expected.value().sum);
@@ -342,34 +342,34 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: ComputeArraySum OOC blocks ar
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: exact integral sum plan is bounded and overflow-safe", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArraySumBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArraySumBlockValues;
   constexpr usize k_ValueBytes = sizeof(int16);
   constexpr usize k_TwoBlockPayload = 2 * k_BlockValues * k_ValueBytes + 2 * sizeof(int64);
-  const auto plan = ImageProcessing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/2 * k_BlockValues + 17, k_ValueBytes, k_TwoBlockPayload, /*workerCount=*/8);
+  const auto plan = image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/2 * k_BlockValues + 17, k_ValueBytes, k_TwoBlockPayload, /*workerCount=*/8);
   REQUIRE(plan.has_value());
   REQUIRE(plan->batch_values == 2 * k_BlockValues);
   REQUIRE(plan->block_capacity == 2);
   REQUIRE(plan->resident_bytes == k_TwoBlockPayload);
 
-  REQUIRE_FALSE(ImageProcessing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/k_BlockValues, k_ValueBytes,
-                                                                         /*availableBytes=*/k_BlockValues * k_ValueBytes, /*workerCount=*/8)
+  REQUIRE_FALSE(image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/k_BlockValues, k_ValueBytes,
+                                                                          /*availableBytes=*/k_BlockValues * k_ValueBytes, /*workerCount=*/8)
                     .has_value());
-  REQUIRE_FALSE(ImageProcessing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/k_BlockValues, /*valueBytes=*/0, std::numeric_limits<usize>::max(), /*workerCount=*/8).has_value());
-  REQUIRE_FALSE(ImageProcessing::detail::CreateExactIntegralSumBatchPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(),
-                                                                         /*workerCount=*/8)
+  REQUIRE_FALSE(image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/k_BlockValues, /*valueBytes=*/0, std::numeric_limits<usize>::max(), /*workerCount=*/8).has_value());
+  REQUIRE_FALSE(image_processing::detail::CreateExactIntegralSumBatchPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(),
+                                                                          /*workerCount=*/8)
                     .has_value());
 
   constexpr usize k_Int32ExactBoundary = (usize{1} << 53) / (uint64{1} << 31);
-  REQUIRE(ImageProcessing::detail::CanUseExactIntegralArraySum<int16>(268'435'456));
-  REQUIRE(ImageProcessing::detail::CanUseExactIntegralArraySum<int32>(k_Int32ExactBoundary));
-  REQUIRE_FALSE(ImageProcessing::detail::CanUseExactIntegralArraySum<int32>(k_Int32ExactBoundary + 1));
-  REQUIRE_FALSE(ImageProcessing::detail::CanUseExactIntegralArraySum<uint64>(1));
-  REQUIRE_FALSE(ImageProcessing::detail::CanUseExactIntegralArraySum<float32>(1));
+  REQUIRE(image_processing::detail::CanUseExactIntegralArraySum<int16>(268'435'456));
+  REQUIRE(image_processing::detail::CanUseExactIntegralArraySum<int32>(k_Int32ExactBoundary));
+  REQUIRE_FALSE(image_processing::detail::CanUseExactIntegralArraySum<int32>(k_Int32ExactBoundary + 1));
+  REQUIRE_FALSE(image_processing::detail::CanUseExactIntegralArraySum<uint64>(1));
+  REQUIRE_FALSE(image_processing::detail::CanUseExactIntegralArraySum<float32>(1));
 }
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: exact integral OOC sum uses parallel bounded blocks", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArraySumBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArraySumBlockValues;
   constexpr usize k_ValueCount = 2 * k_BlockValues + 17;
   constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(int16) + 2ULL * sizeof(int64);
   DataStore<int16> inMemoryStore(ShapeType{k_ValueCount}, ShapeType{1}, int16{});
@@ -383,11 +383,11 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: exact integral OOC sum uses p
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride tuningOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride tuningOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const auto expected = ImageProcessing::ComputeArrayStatistics(inMemoryStore, shouldCancel);
-  ImageProcessing::detail::ArraySumExecutionDetails execution;
-  const auto actual = ImageProcessing::ComputeArraySum(oocStore, shouldCancel, &execution);
+  const auto expected = image_processing::ComputeArrayStatistics(inMemoryStore, shouldCancel);
+  image_processing::detail::ArraySumExecutionDetails execution;
+  const auto actual = image_processing::ComputeArraySum(oocStore, shouldCancel, &execution);
   SIMPLNX_RESULT_REQUIRE_VALID(expected);
   SIMPLNX_RESULT_REQUIRE_VALID(actual);
   REQUIRE(actual.value() == expected.value().sum);
@@ -409,9 +409,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StreamingStatistics: unsafe integral and 
     store.setValue(index, static_cast<T>(index + 1));
   }
   std::atomic_bool shouldCancel{false};
-  const auto expected = ImageProcessing::ComputeArrayStatistics(store, shouldCancel);
-  ImageProcessing::detail::ArraySumExecutionDetails execution;
-  const auto actual = ImageProcessing::ComputeArraySum(store, shouldCancel, &execution);
+  const auto expected = image_processing::ComputeArrayStatistics(store, shouldCancel);
+  image_processing::detail::ArraySumExecutionDetails execution;
+  const auto actual = image_processing::ComputeArraySum(store, shouldCancel, &execution);
   SIMPLNX_RESULT_REQUIRE_VALID(expected);
   SIMPLNX_RESULT_REQUIRE_VALID(actual);
   REQUIRE(actual.value() == expected.value().sum);
@@ -420,7 +420,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StreamingStatistics: unsafe integral and 
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: cancelled integral sum does not merge a partial batch", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArraySumBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArraySumBlockValues;
   constexpr usize k_ValueCount = k_BlockValues + 4;
   constexpr uint64 k_GrantedBytes = static_cast<uint64>(k_BlockValues) * sizeof(int16) + sizeof(int64);
   OocStatisticsStore<int16> oocStore(k_ValueCount);
@@ -429,11 +429,11 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: cancelled integral sum does n
     oocStore.setValue(index, int16{1});
   }
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride tuningOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride tuningOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
   oocStore.cancelAfterReadCalls(shouldCancel, 1);
-  ImageProcessing::detail::ArraySumExecutionDetails execution;
-  const auto result = ImageProcessing::ComputeArraySum(oocStore, shouldCancel, &execution);
+  image_processing::detail::ArraySumExecutionDetails execution;
+  const auto result = image_processing::ComputeArraySum(oocStore, shouldCancel, &execution);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(shouldCancel.load());
   REQUIRE(result.value() == 0.0);
@@ -453,9 +453,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: constant image yields finite 
   SECTION("float32 constant 0.1 (rounding makes Sum^2/N vs SumSq cancellation-prone)")
   {
     DataStore<float32> store(ShapeType{4, 5, 6}, ShapeType{1}, 0.1f);
-    const auto result = ImageProcessing::ComputeArrayStatistics<float32>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayStatistics<float32>(store, shouldCancel);
     REQUIRE(result.valid());
-    const ImageProcessing::ArrayStatistics<float32>& stats = result.value();
+    const image_processing::ArrayStatistics<float32>& stats = result.value();
     REQUIRE(stats.min == 0.1f);
     REQUIRE(stats.max == 0.1f);
     REQUIRE(std::isfinite(stats.variance));
@@ -467,9 +467,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: constant image yields finite 
   SECTION("float64 constant large magnitude")
   {
     DataStore<float64> store(ShapeType{3, 3, 3}, ShapeType{1}, 1.0e6);
-    const auto result = ImageProcessing::ComputeArrayStatistics<float64>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayStatistics<float64>(store, shouldCancel);
     REQUIRE(result.valid());
-    const ImageProcessing::ArrayStatistics<float64>& stats = result.value();
+    const image_processing::ArrayStatistics<float64>& stats = result.value();
     REQUIRE(std::isfinite(stats.sigma));
     REQUIRE(stats.sigma == 0.0);
   }
@@ -477,9 +477,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: constant image yields finite 
   SECTION("single voxel: n==1 -> variance/sigma 0, no divide-by-(n-1)")
   {
     DataStore<int32> store(ShapeType{1, 1, 1}, ShapeType{1}, 42);
-    const auto result = ImageProcessing::ComputeArrayStatistics<int32>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayStatistics<int32>(store, shouldCancel);
     REQUIRE(result.valid());
-    const ImageProcessing::ArrayStatistics<int32>& stats = result.value();
+    const image_processing::ArrayStatistics<int32>& stats = result.value();
     REQUIRE(stats.count == 1);
     REQUIRE(stats.min == 42);
     REQUIRE(stats.max == 42);
@@ -501,7 +501,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: min-max-only reduction", "[NX
       store.setValue(i, values[i]);
     }
 
-    const auto result = ImageProcessing::ComputeArrayMinMax<float32>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayMinMax<float32>(store, shouldCancel);
     REQUIRE(result.valid());
     REQUIRE(result.value().count == values.size());
     REQUIRE(result.value().min == -3.0f);
@@ -512,7 +512,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: min-max-only reduction", "[NX
   {
     DataStore<float32> store(ShapeType{3}, ShapeType{1}, 1.0f);
     store.setValue(0, std::numeric_limits<float32>::quiet_NaN());
-    const auto result = ImageProcessing::ComputeArrayMinMax<float32>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayMinMax<float32>(store, shouldCancel);
     REQUIRE(result.valid());
     REQUIRE(std::isnan(result.value().min));
     REQUIRE(std::isnan(result.value().max));
@@ -525,7 +525,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: min-max-only reduction", "[NX
     store.setValue(1024, -123456);
     store.setValue(k_ValueCount - 2048, 654321);
 
-    const auto result = ImageProcessing::ComputeArrayMinMax<int32>(store, shouldCancel);
+    const auto result = image_processing::ComputeArrayMinMax<int32>(store, shouldCancel);
     REQUIRE(result.valid());
     REQUIRE(result.value().count == k_ValueCount);
     REQUIRE(result.value().min == -123456);
@@ -535,9 +535,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: min-max-only reduction", "[NX
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max preserves serial special values", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArrayMinMaxBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArrayMinMaxBlockValues;
   constexpr usize k_ValueCount = 2 * k_BlockValues + 17;
-  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(ImageProcessing::detail::ArrayMinMaxBlock<float32>);
+  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(image_processing::detail::ArrayMinMaxBlock<float32>);
 
   const auto runCase = [&](const std::vector<float32>& values) {
     OocStatisticsStore<float32> oocStore(values.size());
@@ -547,11 +547,11 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max prese
     }
 
     const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-    const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+    const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
     usize batchValues = 0;
     usize blockCapacity = 0;
     {
-      const auto planResult = ImageProcessing::detail::CreateArrayMinMaxBatchPlan<float32>(oocStore);
+      const auto planResult = image_processing::detail::CreateArrayMinMaxBatchPlan<float32>(oocStore);
       SIMPLNX_RESULT_REQUIRE_VALID(planResult);
       batchValues = planResult.value().batch_values;
       blockCapacity = planResult.value().block_capacity;
@@ -560,8 +560,8 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max prese
     }
 
     std::atomic_bool shouldCancel{false};
-    ImageProcessing::detail::ArrayMinMaxExecutionDetails execution;
-    const auto actualResult = ImageProcessing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
+    image_processing::detail::ArrayMinMaxExecutionDetails execution;
+    const auto actualResult = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
     SIMPLNX_RESULT_REQUIRE_VALID(actualResult);
     RequireMinMaxBitsEqual(actualResult.value(), ComputeSerialMinMaxReference(values));
     const std::vector<usize> reads = oocStore.readBatchValues();
@@ -571,7 +571,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max prese
     REQUIRE(oocStore.maxConcurrentReads() == 1);
     REQUIRE(execution.used_fixed_block_parallel);
     REQUIRE(execution.block_capacity == blockCapacity);
-    REQUIRE(execution.resident_bytes == batchValues * sizeof(float32) + blockCapacity * sizeof(ImageProcessing::detail::ArrayMinMaxBlock<float32>));
+    REQUIRE(execution.resident_bytes == batchValues * sizeof(float32) + blockCapacity * sizeof(image_processing::detail::ArrayMinMaxBlock<float32>));
     REQUIRE(execution.resident_bytes <= k_GrantedBytes);
   };
 
@@ -604,9 +604,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max prese
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max cancels before the first merge", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArrayMinMaxBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArrayMinMaxBlockValues;
   constexpr usize k_ValueCount = 2 * k_BlockValues + 17;
-  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(ImageProcessing::detail::ArrayMinMaxBlock<float32>);
+  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(image_processing::detail::ArrayMinMaxBlock<float32>);
   OocStatisticsStore<float32> oocStore(k_ValueCount);
   for(usize index = 0; index < k_ValueCount; ++index)
   {
@@ -614,11 +614,11 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max cance
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
   oocStore.cancelAfterReadCalls(shouldCancel, 1);
-  ImageProcessing::detail::ArrayMinMaxExecutionDetails execution;
-  const auto result = ImageProcessing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
+  image_processing::detail::ArrayMinMaxExecutionDetails execution;
+  const auto result = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(shouldCancel.load());
   REQUIRE(result.value().count == k_ValueCount);
@@ -630,9 +630,9 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max cance
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does not return a completed batch after cancellation", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
-  constexpr usize k_BlockValues = ImageProcessing::detail::k_ArrayMinMaxBlockValues;
+  constexpr usize k_BlockValues = image_processing::detail::k_ArrayMinMaxBlockValues;
   constexpr usize k_ValueCount = 3 * k_BlockValues + 17;
-  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(ImageProcessing::detail::ArrayMinMaxBlock<float32>);
+  constexpr uint64 k_GrantedBytes = 2ULL * k_BlockValues * sizeof(float32) + 2ULL * sizeof(image_processing::detail::ArrayMinMaxBlock<float32>);
   OocStatisticsStore<float32> oocStore(k_ValueCount);
   for(usize index = 0; index < k_ValueCount; ++index)
   {
@@ -640,10 +640,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does 
   }
 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
   oocStore.cancelAfterReadCalls(shouldCancel, 2);
-  const auto result = ImageProcessing::ComputeArrayMinMax<float32>(oocStore, shouldCancel);
+  const auto result = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(shouldCancel.load());
   REQUIRE(result.value().count == k_ValueCount);
@@ -656,8 +656,8 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max handl
 {
   OocStatisticsStore<float32> oocStore(0);
   std::atomic_bool shouldCancel{false};
-  ImageProcessing::detail::ArrayMinMaxExecutionDetails execution;
-  const auto result = ImageProcessing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
+  image_processing::detail::ArrayMinMaxExecutionDetails execution;
+  const auto result = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel, &execution);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(result.value().count == 0);
   REQUIRE(oocStore.readBatchValues().empty());
@@ -673,8 +673,8 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: parallel normalize statistics
     store.setValue(i, static_cast<int16>(static_cast<int32>((i * 37) % 1001) - 500));
   }
   std::atomic_bool shouldCancel{false};
-  const auto streamingResult = ImageProcessing::ComputeArrayStatistics<int16>(store, shouldCancel);
-  const auto parallelResult = ImageProcessing::ComputeNormalizeStatistics<int16>(store, shouldCancel);
+  const auto streamingResult = image_processing::ComputeArrayStatistics<int16>(store, shouldCancel);
+  const auto parallelResult = image_processing::ComputeNormalizeStatistics<int16>(store, shouldCancel);
   REQUIRE(streamingResult.valid());
   REQUIRE(parallelResult.valid());
   const auto& streaming = streamingResult.value();

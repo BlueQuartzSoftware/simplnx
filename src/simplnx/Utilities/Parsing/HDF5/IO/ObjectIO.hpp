@@ -48,10 +48,10 @@ class FileIO;
 class GroupIO;
 
 /**
- * @namespace Support
+ * @namespace support
  * @brief Provides shared HDF5 synchronization support.
  */
-namespace Support
+namespace support
 {
 /**
  * @brief Returns the process-wide nonrecursive HDF5 API mutex.
@@ -60,13 +60,13 @@ namespace Support
  * This forward declaration avoids an H5Support include cycle.
  */
 SIMPLNX_EXPORT std::mutex& ApiLock();
-} // namespace Support
+} // namespace support
 
 /**
  * @class ObjectIO
  * @brief Base wrapper for one HDF5 file, group, or dataset object.
  *
- * Public HDF5 operations use Support::ApiLock(). A public wrapper method must
+ * Public HDF5 operations use support::ApiLock(). A public wrapper method must
  * not run while the caller holds that nonrecursive lock.
  */
 class SIMPLNX_EXPORT ObjectIO
@@ -235,7 +235,7 @@ public:
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
   {
     // getId() self-locks; resolve it before the leaf locks below. HDF5 is not thread-safe, so
-    // every bare H5A* call must run under Support::ApiLock().
+    // every bare H5A* call must run under support::ApiLock().
     const hid_t objectId = getId();
     if(objectId <= 0)
     {
@@ -244,7 +244,7 @@ public:
 
     hid_t attribId = H5I_INVALID_HID;
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       HDF_ERROR_HANDLER_OFF
       attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
       HDF_ERROR_HANDLER_ON
@@ -261,7 +261,7 @@ public:
     herr_t error = 0;
     bool compatibleType = false;
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       const hid_t fileTypeId = H5Aget_type(attribId);
       if(fileTypeId >= 0)
       {
@@ -321,7 +321,7 @@ public:
     hsize_t dims = 1;
     hid_t dataspaceId = H5I_INVALID_HID;
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       dataspaceId = H5Screate_simple(rank, &dims, nullptr);
     }
     if(dataspaceId >= 0)
@@ -330,7 +330,7 @@ public:
       deleteAttribute(attributeName);
       const hid_t selfId = getId();
       {
-        std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+        std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
         /* Create the attribute. */
         hid_t attributeId = H5Acreate(selfId, attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
         if(attributeId >= 0)
@@ -389,7 +389,7 @@ public:
     std::transform(dims.begin(), dims.end(), hDims.begin(), [](usize x) { return static_cast<hsize_t>(x); });
     hid_t dataspaceId = H5I_INVALID_HID;
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       dataspaceId = H5Screate_simple(rank, hDims.data(), nullptr);
     }
     if(dataspaceId >= 0)
@@ -398,7 +398,7 @@ public:
       deleteAttribute(attributeName);
       const hid_t selfId = getId();
       {
-        std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+        std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
         /* Create the attribute. */
         hid_t attributeId = H5Acreate(selfId, attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
         if(attributeId >= 0)

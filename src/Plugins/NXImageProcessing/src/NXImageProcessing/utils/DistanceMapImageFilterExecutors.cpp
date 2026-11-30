@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -350,4 +350,4 @@ Result<> ExecuteApproximateSignedDistanceMapImageFilter(DataStructure& dataStruc
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

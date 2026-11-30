@@ -3,7 +3,7 @@
 
 #include <new>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T>
 Result<> ReconstructVincent<T>::operator()()
@@ -445,4 +445,4 @@ template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<uint64>;
 
 template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<float32>;
 template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<float64>;
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

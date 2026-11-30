@@ -96,7 +96,6 @@
 # nxcleanup P4 naming-kind GlobalConstant
 # nxcleanup P4 naming-kind GlobalFunction
 # nxcleanup P4 naming-kind GlobalVariable
-# nxcleanup P4 naming-kind Namespace
 # nxcleanup P4 naming-kind PublicMember
 # nxcleanup P4 naming-kind TypeAlias
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
@@ -167,5 +166,3 @@ CheckOptions:
   readability-identifier-naming.FunctionIgnoredRegexp: .*
   # Enable GlobalVariable in P4 after its findings are resolved.
   readability-identifier-naming.GlobalVariableIgnoredRegexp: .*
-  # Enable Namespace in P4 after its findings are resolved.
-  readability-identifier-naming.NamespaceIgnoredRegexp: .*

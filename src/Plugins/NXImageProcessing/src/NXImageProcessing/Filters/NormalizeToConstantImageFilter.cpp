@@ -19,20 +19,20 @@ struct NormalizeToConstantOperation
 {
   float64 constant = 1.0;
   template <class T>
-  Result<ImageProcessing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
+  Result<image_processing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
   {
-    auto sumResult = ImageProcessing::ComputeArraySum(inputStore, shouldCancel);
+    auto sumResult = image_processing::ComputeArraySum(inputStore, shouldCancel);
     if(sumResult.invalid())
     {
       return {nonstd::make_unexpected(std::move(sumResult.errors()))};
     }
-    ImageProcessing::ArrayStatistics<T> stats;
+    image_processing::ArrayStatistics<T> stats;
     stats.count = inputStore.getSize();
     stats.sum = sumResult.value();
     return {stats};
   }
   template <class T>
-  Result<> validate(const ImageProcessing::ArrayStatistics<T>& stats) const
+  Result<> validate(const image_processing::ArrayStatistics<T>& stats) const
   {
     if(stats.sum == 0.0)
     {
@@ -41,7 +41,7 @@ struct NormalizeToConstantOperation
     return {};
   }
   template <class T, class U>
-  auto makeMapOp(const ImageProcessing::ArrayStatistics<T>& stats) const
+  auto makeMapOp(const image_processing::ArrayStatistics<T>& stats) const
   {
     const double factor = constant / stats.sum; // out = x * (constant / sum)
     return [factor](T value) -> U { return static_cast<U>(static_cast<double>(value) * factor); };
@@ -81,7 +81,7 @@ Parameters NormalizeToConstantImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));
@@ -104,7 +104,7 @@ IFilter::PreflightResult NormalizeToConstantImageFilter::preflightImpl(const Dat
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> NormalizeToConstantImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
@@ -117,7 +117,7 @@ Result<> NormalizeToConstantImageFilter::executeImpl(DataStructure& dataStructur
   auto constant = filterArgs.value<float64>(k_Constant_Key);
 
   const NormalizeToConstantOperation operation{constant};
-  return ImageProcessing::ExecuteTwoPassImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat64Type>(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel,
-                                                                                                                     messageHandler);
+  return image_processing::ExecuteTwoPassImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel,
+                                                                                                                        messageHandler);
 }
 } // namespace nx::core

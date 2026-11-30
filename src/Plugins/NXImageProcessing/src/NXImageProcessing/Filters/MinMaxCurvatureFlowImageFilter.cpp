@@ -47,7 +47,7 @@ Parameters MinMaxCurvatureFlowImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetFloatingScalarTypes()));
+                                                          nx::core::image_processing::GetFloatingScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -75,7 +75,7 @@ IFilter::PreflightResult MinMaxCurvatureFlowImageFilter::preflightImpl(const Dat
   // requireScalar=true: min/max curvature flow is defined on scalar images. The output is SameAsInput
   // (type-preserving). FloatingScalar admits only float32/float64 (the legacy FloatingScalarPixelIdTypeList) --
   // unlike CurvatureFlow, the min/max threshold comparison requires a floating-point pixel type.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::FloatingScalar, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInput>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
@@ -97,8 +97,8 @@ Result<> MinMaxCurvatureFlowImageFilter::executeImpl(DataStructure& dataStructur
   // single-plane, unwindowed neighborhood that would silently diverge from ITK's minimum radius-1 ball).
   const int64 clampedStencilRadius = (stencilRadius > 1) ? static_cast<int64>(stencilRadius) : int64{1};
 
-  return ImageProcessing::ExecuteFiniteDifferenceImageFilter<ImageProcessing::detail::MinMaxCurvatureFlowFn, ImageProcessing::FloatingScalar>(
-      dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, ImageProcessing::detail::MinMaxCurvatureFlowFn{clampedStencilRadius}, timeStep, numberOfIterations, shouldCancel,
+  return image_processing::ExecuteFiniteDifferenceImageFilter<image_processing::detail::MinMaxCurvatureFlowFn, image_processing::FloatingScalar>(
+      dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::detail::MinMaxCurvatureFlowFn{clampedStencilRadius}, timeStep, numberOfIterations, shouldCancel,
       messageHandler);
 }
 } // namespace nx::core

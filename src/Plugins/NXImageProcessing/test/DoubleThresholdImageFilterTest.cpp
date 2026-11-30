@@ -147,7 +147,7 @@ TEST_CASE("NXImageProcessing::DoubleThresholdImageFilter: preflight guards", "[N
     args.insertOrAssign(DtFilterType::k_FullyConnected_Key, std::make_any<bool>(false));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("scalar float input creates a uint8 output")
   {

@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief Specifies the maximum number of values in an elementwise staging chunk.
@@ -867,4 +867,4 @@ inline usize SelectRelabelStagingValues(usize numValues, uint64 grantedBytes, us
 }
 
 } // namespace detail
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

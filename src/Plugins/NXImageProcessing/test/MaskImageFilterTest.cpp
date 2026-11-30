@@ -109,9 +109,9 @@ TEST_CASE("NXImageProcessing::MaskEngine: adaptive OOC batches read the mask fir
   }
 
   const MaskCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const Result<> maskResult = ImageProcessing::ApplyTypedMask(inputStore, outputStore, maskStore, k_NumComponents, int32{-7}, shouldCancel);
+  const Result<> maskResult = image_processing::ApplyTypedMask(inputStore, outputStore, maskStore, k_NumComponents, int32{-7}, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(maskResult);
 
   REQUIRE(maskStore.readCalls() == 4);
@@ -147,9 +147,9 @@ TEST_CASE("NXImageProcessing::MaskEngine: adaptive OOC batches keep multi-compon
   }
 
   const MaskCacheBudgetScope budgetScope(4 * k_GrantedBytes);
-  const ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
+  const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const Result<> maskResult = ImageProcessing::ApplyTypedMask(inputStore, outputStore, maskStore, k_NumComponents, int32{-9}, shouldCancel);
+  const Result<> maskResult = image_processing::ApplyTypedMask(inputStore, outputStore, maskStore, k_NumComponents, int32{-9}, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(maskResult);
 
   REQUIRE(maskStore.readCalls() == 2);
@@ -175,7 +175,7 @@ TEST_CASE("NXImageProcessing::MaskEngine: cancellation before a chunk avoids all
   MaskTransferCountingStore<int32> outputStore(tupleShape, ShapeType{1}, -1);
   MaskTransferCountingStore<uint8> maskStore(tupleShape, ShapeType{1}, 1);
   std::atomic_bool shouldCancel{true};
-  const Result<> maskResult = ImageProcessing::ApplyTypedMask(inputStore, outputStore, maskStore, /*numComponents=*/1, int32{-7}, shouldCancel);
+  const Result<> maskResult = image_processing::ApplyTypedMask(inputStore, outputStore, maskStore, /*numComponents=*/1, int32{-7}, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(maskResult);
 
   REQUIRE(maskStore.readCalls() == 0);

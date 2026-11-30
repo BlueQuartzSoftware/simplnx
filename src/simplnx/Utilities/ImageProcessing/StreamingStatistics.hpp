@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T>
 struct ArrayStatistics
@@ -1046,4 +1046,4 @@ Result<ArrayStatistics<T>> ComputeNormalizeStatistics(const AbstractDataStore<T>
   detail::FinalizeNormalizeStatistics(stats);
   return {stats};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

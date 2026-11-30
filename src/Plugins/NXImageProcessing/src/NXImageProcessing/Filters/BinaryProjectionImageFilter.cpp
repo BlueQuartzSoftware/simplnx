@@ -130,7 +130,7 @@ Parameters BinaryProjectionImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Data"});
   params.insert(std::make_unique<StringParameter>(k_OutputImageGeomName_Key, "Created Image Geometry", "The name of the projected geometry", "Projected Image"));
@@ -171,7 +171,7 @@ IFilter::PreflightResult BinaryProjectionImageFilter::preflightImpl(const DataSt
   // full set of scalar numeric types, so the façade is instantiated with the AllNumeric type policy (the
   // default SameAsInput OutTypeMap keeps the allocated and written output types in lock-step). The scalar
   // (single-component) and tuple-consistency checks are performed inside PreflightAxisProjection.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightAxisProjection<ImageProcessing::AllNumeric>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightAxisProjection<image_processing::AllNumeric>(
       dataStructure, imageGeomPath, selectedInputArray, static_cast<usize>(projectionDimension), performInPlace, outputGeomName, outputArrayName);
   if(resultOutputActions.invalid())
   {
@@ -183,9 +183,9 @@ IFilter::PreflightResult BinaryProjectionImageFilter::preflightImpl(const DataSt
   // parameters here (the array is guaranteed present/scalar by the successful PreflightAxisProjection above).
   // Float input types can represent any Float64 value, so they are skipped.
   const DataType inputType = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getDataType();
-  if(ImageProcessing::GetIntegerScalarTypes().contains(inputType))
+  if(image_processing::GetIntegerScalarTypes().contains(inputType))
   {
-    Result<> paramGuard = ImageProcessing::IntegerOnly::Dispatch(inputType, BinaryIntegerParamGuard{.foreground_value = foregroundValue, .background_value = backgroundValue});
+    Result<> paramGuard = image_processing::IntegerOnly::Dispatch(inputType, BinaryIntegerParamGuard{.foreground_value = foregroundValue, .background_value = backgroundValue});
     if(paramGuard.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(paramGuard), OutputActions{})};
@@ -214,11 +214,11 @@ Result<> BinaryProjectionImageFilter::executeImpl(DataStructure& dataStructure, 
   // Resolve the output array's location via the shared helper so preflight (which allocated it) and this
   // execute (which writes it) stay byte-identical. For an in-place run this is the temporary geometry the
   // deferred swap renames afterward; the original geometry is still intact here.
-  const DataPath outputArrayPath = ImageProcessing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
+  const DataPath outputArrayPath = image_processing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
 
-  const ImageProcessing::BinaryReduce reduce{.foreground_value = foregroundValue, .background_value = backgroundValue};
-  return ImageProcessing::ExecuteAxisProjectionImageFilter<ImageProcessing::AllNumeric>(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, static_cast<usize>(projectionDimension),
-                                                                                        reduce, shouldCancel, messageHandler);
+  const image_processing::BinaryReduce reduce{.foreground_value = foregroundValue, .background_value = backgroundValue};
+  return image_processing::ExecuteAxisProjectionImageFilter<image_processing::AllNumeric>(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, static_cast<usize>(projectionDimension),
+                                                                                          reduce, shouldCancel, messageHandler);
 }
 
 namespace

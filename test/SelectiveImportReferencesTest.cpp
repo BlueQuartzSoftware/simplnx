@@ -1012,7 +1012,7 @@ template <usize Count>
 void RequireAliasFileValues(const hdf5::FileIO& file, const DataPath& path, const std::array<int32, Count>& expected)
 {
   const auto fileId = file.getId();
-  const std::lock_guard lock(hdf5::Support::ApiLock());
+  const std::lock_guard lock(hdf5::support::ApiLock());
   const auto datasetPath = "/DataStructure/" + path.toString();
   const hid_t dataset = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
   REQUIRE(dataset >= 0);

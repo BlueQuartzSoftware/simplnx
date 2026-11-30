@@ -1,6 +1,6 @@
 #pragma once
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief The grayscale morphology operation to apply through a flat structuring element.
@@ -54,4 +54,4 @@ enum class RegionalExtremaOp
   Maxima,
   Minima
 };
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

@@ -15,7 +15,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -206,13 +206,13 @@ TEST_CASE("NXImageProcessing::RegionalExtremaEngine: total working-memory grants
   constexpr usize k_SmallerTargetBytes = 2 * 4 * k_PlaneValues * sizeof(int16);
   constexpr usize k_LargerTargetBytes = 2 * 6 * k_PlaneValues * sizeof(int16);
 
-  auto smallerResult = ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_SmallerTargetBytes);
+  auto smallerResult = image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_SmallerTargetBytes);
   REQUIRE(smallerResult.valid());
   const auto& smaller = smallerResult.value();
   REQUIRE(smaller.max_slab_values == 4 * k_PlaneValues);
   REQUIRE(smaller.resident_bytes <= k_SmallerTargetBytes);
 
-  auto largerResult = ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_LargerTargetBytes);
+  auto largerResult = image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_LargerTargetBytes);
   REQUIRE(largerResult.valid());
   const auto& larger = largerResult.value();
   REQUIRE(larger.max_slab_values == 6 * k_PlaneValues);
@@ -221,14 +221,14 @@ TEST_CASE("NXImageProcessing::RegionalExtremaEngine: total working-memory grants
 
   constexpr usize k_NormalizedDimZ = 8;
   constexpr usize k_NormalizedTargetBytes = 2 * 7 * k_PlaneValues * sizeof(int16);
-  auto normalizedResult = ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_NormalizedDimZ}, k_NormalizedTargetBytes);
+  auto normalizedResult = image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_NormalizedDimZ}, k_NormalizedTargetBytes);
   REQUIRE(normalizedResult.valid());
   REQUIRE(normalizedResult.value().max_slab_values == 6 * k_PlaneValues);
 
-  auto usefulResult = ImageProcessing::detail::CalculateRegionalExtremaUsefulWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
+  auto usefulResult = image_processing::detail::CalculateRegionalExtremaUsefulWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
   REQUIRE(usefulResult.valid());
   REQUIRE(usefulResult.value() == 2 * k_DimX * k_DimY * k_DimZ * sizeof(int16));
-  auto minimumResult = ImageProcessing::detail::CalculateRegionalExtremaMinimumWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
+  auto minimumResult = image_processing::detail::CalculateRegionalExtremaMinimumWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
   REQUIRE(minimumResult.valid());
   REQUIRE(minimumResult.value() == 2 * 3 * k_PlaneValues * sizeof(int16));
 
@@ -242,25 +242,25 @@ TEST_CASE("NXImageProcessing::RegionalExtremaEngine: total working-memory grants
   constexpr usize k_2DValues = k_2DDimX * k_2DDimY;
   constexpr usize k_2DTargetBytes = (k_2DValues + 2 * 4 * k_2DDimX) * sizeof(int16);
   const SizeVec3Type k2DDims{k_2DDimX, k_2DDimY, 1};
-  auto fixed2DResult = ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(k2DDims, k_2DTargetBytes);
+  auto fixed2DResult = image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(k2DDims, k_2DTargetBytes);
   REQUIRE(fixed2DResult.valid());
   REQUIRE(fixed2DResult.value().fixed_work_values == k_2DValues);
   REQUIRE(fixed2DResult.value().fixed_buffer_values >= 3 * k_2DDimX);
   REQUIRE(fixed2DResult.value().resident_bytes <= k_2DTargetBytes);
 
   constexpr usize k_OverwideTargetBytes = 72;
-  auto overwideResult = ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{31, 4, 1}, k_OverwideTargetBytes);
+  auto overwideResult = image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{31, 4, 1}, k_OverwideTargetBytes);
   REQUIRE(overwideResult.valid());
   const auto& overwide = overwideResult.value();
   REQUIRE(overwide.fixed_work_values == 0);
-  auto overwideSweepResult = ImageProcessing::detail::CreateSweep2DPlan(/*dimX=*/31, /*dimY=*/4, overwide.max_slab_values, /*fullWidthHaloRows=*/2, /*tiledRows=*/3);
+  auto overwideSweepResult = image_processing::detail::CreateSweep2DPlan(/*dimX=*/31, /*dimY=*/4, overwide.max_slab_values, /*fullWidthHaloRows=*/2, /*tiledRows=*/3);
   REQUIRE(overwideSweepResult.valid());
   REQUIRE_FALSE(overwideSweepResult.value().full_width);
   const usize actualTileBytes = 2 * 3 * (overwideSweepResult.value().core_columns + 2) * sizeof(int16);
   REQUIRE(actualTileBytes <= k_OverwideTargetBytes);
   REQUIRE(overwide.resident_bytes >= actualTileBytes);
 
-  REQUIRE(ImageProcessing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, /*targetBytes=*/1).invalid());
+  REQUIRE(image_processing::detail::CreateRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, /*targetBytes=*/1).invalid());
 
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -269,7 +269,7 @@ TEST_CASE("NXImageProcessing::RegionalExtremaEngine: total working-memory grants
   manager.setBudgetBytes(256 * k_MiB);
   {
     ScopedWorkingMemoryTuningOverride override(128 * k_MiB);
-    auto allocationResult = ImageProcessing::detail::ReserveRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{512, 512, 128});
+    auto allocationResult = image_processing::detail::ReserveRegionalExtremaWorkingMemoryPlan<int16>(SizeVec3Type{512, 512, 128});
     REQUIRE(allocationResult.valid());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == allocationResult.value().plan.resident_bytes);
     REQUIRE(allocationResult.value().plan.resident_bytes < 64 * k_MiB);

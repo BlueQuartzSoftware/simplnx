@@ -51,7 +51,7 @@ Parameters GradientMagnitudeImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -80,7 +80,7 @@ IFilter::PreflightResult GradientMagnitudeImageFilter::preflightImpl(const DataS
   // the legacy ITK FilterOutputType), so AlwaysFloat32Type maps every input type to a float32 output array. AllNumeric
   // admits ALL scalar types INCLUDING floating point (the legacy ScalarPixelIdTypeList). Unlike the recursive-Gaussian
   // family, the central-difference gradient magnitude has no minimum-dimension requirement (no dim guard follows).
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat32Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat32Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {
@@ -94,7 +94,7 @@ IFilter::PreflightResult GradientMagnitudeImageFilter::preflightImpl(const DataS
   if(useImageSpacing)
   {
     const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
-    if(Result<> spacingCheck = ImageProcessing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), ImageProcessing::k_GradientMagnitudeZeroSpacing, 0.0);
+    if(Result<> spacingCheck = image_processing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), image_processing::k_GradientMagnitudeZeroSpacing, 0.0);
        spacingCheck.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(spacingCheck), OutputActions{})};
@@ -113,7 +113,7 @@ Result<> GradientMagnitudeImageFilter::executeImpl(DataStructure& dataStructure,
 
   auto useImageSpacing = filterArgs.value<bool>(k_UseImageSpacing_Key);
 
-  return ImageProcessing::ExecuteGradientMagnitudeImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, useImageSpacing, shouldCancel, messageHandler);
+  return image_processing::ExecuteGradientMagnitudeImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, useImageSpacing, shouldCancel, messageHandler);
 }
 
 namespace

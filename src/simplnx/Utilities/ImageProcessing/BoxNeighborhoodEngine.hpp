@@ -28,7 +28,7 @@
 #include <tbb/task_arena.h>
 #endif
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -610,4 +610,4 @@ Result<> ApplyBoxNeighborhood(const AbstractDataStore<T>& inputStore, AbstractDa
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

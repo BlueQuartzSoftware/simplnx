@@ -32,9 +32,9 @@
 namespace contour_test
 {
 using namespace nx::core;
-using nx::core::ImageProcessing::BinaryContourPredicate;
-using nx::core::ImageProcessing::MakeContourNeighborOffsets;
-using nx::core::ImageProcessing::SEOffset;
+using nx::core::image_processing::BinaryContourPredicate;
+using nx::core::image_processing::MakeContourNeighborOffsets;
+using nx::core::image_processing::SEOffset;
 
 //------------------------------------------------------------------------------
 // simplnx flat index for voxel (x,y,z): X fastest-moving, then Y, then Z.

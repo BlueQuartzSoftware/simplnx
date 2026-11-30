@@ -18,7 +18,7 @@ namespace nx::core::hdf5
  * @class FileIO
  * @brief Owns one move-only HDF5 file identifier.
  *
- * Static open methods serialize their HDF5 calls with Support::ApiLock().
+ * Static open methods serialize their HDF5 calls with support::ApiLock().
  * Different wrapper objects can operate on different threads, but concurrent
  * access to the same FileIO object is not supported. HDF5 receives a narrow
  * native path string.
@@ -71,7 +71,7 @@ public:
    * Benchmarks use this test hook to install a latency-simulating HDF5 virtual
    * file driver. Production leaves it empty and uses H5P_DEFAULT.
    *
-   * Assignment and invocation run under Support::ApiLock(), so they cannot race.
+   * Assignment and invocation run under support::ApiLock(), so they cannot race.
    * The callback also runs under this non-recursive lock. It must not call a
    * lock-taking HDF5 wrapper or SetFaplConfigurator().
    */

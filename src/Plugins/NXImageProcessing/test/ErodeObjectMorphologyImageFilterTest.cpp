@@ -15,8 +15,8 @@
 
 using namespace nx::core;
 namespace omt = object_morph_test;
-using nx::core::ImageProcessing::KernelType;
-using nx::core::ImageProcessing::ObjectMorphOp;
+using nx::core::image_processing::KernelType;
+using nx::core::image_processing::ObjectMorphOp;
 
 // =============================================================================
 // WHY NO LIVE-LEGACY PARITY GRID FOR ERODE (unlike Dilate).
@@ -373,14 +373,14 @@ TEST_CASE("NXImageProcessing::ErodeObjectMorphologyImageFilter: Preflight cast-g
 TEST_CASE("NXImageProcessing::ErodeObjectMorphologyImageFilter: ITK real-image golden (float)", "[NXImageProcessing][ItkGolden][ErodeObjectMorphologyImageFilter]")
 {
   object_morph_test::RunObjectMorphologyItkGoldenBaseline<ErodeObjectMorphologyImageFilter, float32>("RA-Slice-Float.nrrd", "BasicFilters_ErodeObjectMorphologyImageFilter_float.nrrd",
-                                                                                                     ImageProcessing::ObjectMorphOp::Erode, 1.0f, 0.0f,
+                                                                                                     image_processing::ObjectMorphOp::Erode, 1.0f, 0.0f,
                                                                                                      object_morph_test::ErodeParamSetter<ErodeObjectMorphologyImageFilter>(1.0, 0.0), 0.01);
 }
 
 TEST_CASE("NXImageProcessing::ErodeObjectMorphologyImageFilter: ITK real-image golden (short)", "[NXImageProcessing][ItkGolden][ErodeObjectMorphologyImageFilter]")
 {
   object_morph_test::RunObjectMorphologyItkGoldenBaseline<ErodeObjectMorphologyImageFilter, int16>("RA-Slice-Short.nrrd", "BasicFilters_ErodeObjectMorphologyImageFilter_short.nrrd",
-                                                                                                   ImageProcessing::ObjectMorphOp::Erode, int16{1}, int16{0},
+                                                                                                   image_processing::ObjectMorphOp::Erode, int16{1}, int16{0},
                                                                                                    object_morph_test::ErodeParamSetter<ErodeObjectMorphologyImageFilter>(1.0, 0.0), 0.01);
 }
 

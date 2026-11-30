@@ -148,7 +148,7 @@ TEST_CASE("NXImageProcessing::GrayscaleGrindPeakImageFilter: Preflight scalar gu
 
     auto result = filter.preflight(dataStructure, makeArgs(vecPath));
     REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
 }
 

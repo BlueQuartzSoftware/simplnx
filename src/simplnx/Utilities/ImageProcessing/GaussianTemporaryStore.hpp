@@ -17,7 +17,7 @@
 #include <string>
 #include <utility>
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 template <class ResultT>
 std::string DescribeGaussianTemporaryStoreError(const Result<ResultT>& result)
@@ -166,4 +166,4 @@ Result<std::unique_ptr<GaussianTemporaryStore<T>>> CreateGaussianTemporaryStore(
     return MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, fmt::format("Gaussian failed to create fixed-record scratch: {}", exception.what()));
   }
 }
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

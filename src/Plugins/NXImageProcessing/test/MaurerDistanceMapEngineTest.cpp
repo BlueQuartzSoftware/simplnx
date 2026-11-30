@@ -30,7 +30,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -665,7 +665,7 @@ struct SeamResults
 };
 
 template <class T>
-SeamResults RunSeam(const std::vector<int32>& pattern, const SizeVec3Type& dims, const ImageProcessing::detail::Maurer3DSlabParameters<T>& parameters, TransferLog& /*unused*/,
+SeamResults RunSeam(const std::vector<int32>& pattern, const SizeVec3Type& dims, const image_processing::detail::Maurer3DSlabParameters<T>& parameters, TransferLog& /*unused*/,
                     RecordingInputStore<T>& inputStore, RecordingWorkStore& workStore, RecordingOutputStore& outputStore, std::atomic_bool& shouldCancel)
 {
   REQUIRE(pattern.size() == dims[0] * dims[1] * dims[2]);
@@ -675,13 +675,13 @@ SeamResults RunSeam(const std::vector<int32>& pattern, const SizeVec3Type& dims,
   }
 
   bool hasBoundary = false;
-  Result<> xyResult = ImageProcessing::detail::StreamMaurer3DInitAndTransformXY<T>(inputStore, workStore, parameters, shouldCancel, hasBoundary);
+  Result<> xyResult = image_processing::detail::StreamMaurer3DInitAndTransformXY<T>(inputStore, workStore, parameters, shouldCancel, hasBoundary);
   Result<> zResult;
   bool zRan = false;
   if(xyResult.valid())
   {
     zRan = true;
-    zResult = ImageProcessing::detail::RunMaurer3DZPass<T>(workStore, outputStore, parameters, shouldCancel, hasBoundary);
+    zResult = image_processing::detail::RunMaurer3DZPass<T>(workStore, outputStore, parameters, shouldCancel, hasBoundary);
   }
   return {.xy_result = std::move(xyResult), .z_result = std::move(zResult), .z_ran = zRan};
 }
@@ -832,7 +832,7 @@ std::vector<float32> BuildMaurerEncodedInitReference(const std::vector<T>& input
             }
           }
         }
-        reference[index] = ImageProcessing::detail::MaurerSignedValue(isBoundary ? 0.0f : k_Max, isObject, insideIsPositive);
+        reference[index] = image_processing::detail::MaurerSignedValue(isBoundary ? 0.0f : k_Max, isObject, insideIsPositive);
       }
     }
   }
@@ -1031,7 +1031,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: every interior neighbour 
 {
   constexpr int64 k_Dim5 = 5;
   constexpr int64 k_Center5 = 2;
-  const uint32 expectedBoundaryBits = std::bit_cast<uint32>(ImageProcessing::detail::MaurerSignedValue(0.0f, true, false));
+  const uint32 expectedBoundaryBits = std::bit_cast<uint32>(image_processing::detail::MaurerSignedValue(0.0f, true, false));
 
   auto checkCase = [expectedBoundaryBits](usize dimX, usize dimY, usize dimZ, usize holeX, usize holeY, usize holeZ) {
     std::vector<int32> pattern(dimX * dimY * dimZ, 1);
@@ -1092,8 +1092,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: encoded initiali
         const bool expectedHasBoundary = std::any_of(reference.cbegin(), reference.cend(), [](float32 value) { return value == 0.0f; });
         std::vector<float32> work(input.size(), poison);
         std::atomic_bool shouldCancel{false};
-        const bool hasBoundary = ImageProcessing::detail::BuildMaurerEncodedInit<T>(nonstd::span<const T>(input.data(), input.size()), T{0}, dims, insideIsPositive,
-                                                                                    nonstd::span<float32>(work.data(), work.size()), shouldCancel);
+        const bool hasBoundary = image_processing::detail::BuildMaurerEncodedInit<T>(nonstd::span<const T>(input.data(), input.size()), T{0}, dims, insideIsPositive,
+                                                                                     nonstd::span<float32>(work.data(), work.size()), shouldCancel);
         REQUIRE(hasBoundary == expectedHasBoundary);
         for(usize index = 0; index < work.size(); ++index)
         {
@@ -1192,45 +1192,45 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: featureless volume normal
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 2D planner bounds direct transpose batches", "[NXImageProcessing][MaurerDistanceMapEngine]")
 {
-  const auto benchmark = ImageProcessing::detail::BuildMaurer2DBufferPlan(5888, 5888, sizeof(uint8));
+  const auto benchmark = image_processing::detail::BuildMaurer2DBufferPlan(5888, 5888, sizeof(uint8));
   REQUIRE(benchmark.valid);
   REQUIRE_FALSE(benchmark.spill_x);
   REQUIRE_FALSE(benchmark.spill_y);
   REQUIRE(benchmark.row_batch_rows > 1000);
   REQUIRE(benchmark.column_batch_cols > 1000);
-  REQUIRE(benchmark.resident_bytes <= ImageProcessing::detail::k_Maurer2DResidentLimit);
+  REQUIRE(benchmark.resident_bytes <= image_processing::detail::k_Maurer2DResidentLimit);
 
   for(const usize inputBytes : {sizeof(uint8), sizeof(uint64)})
   {
-    const auto stress = ImageProcessing::detail::BuildMaurer2DBufferPlan(16385, 1025, inputBytes);
+    const auto stress = image_processing::detail::BuildMaurer2DBufferPlan(16385, 1025, inputBytes);
     CAPTURE(inputBytes);
     REQUIRE(stress.valid);
     REQUIRE(stress.row_batch_rows > 0);
     REQUIRE(stress.column_batch_cols > 0);
-    REQUIRE(stress.resident_bytes <= ImageProcessing::detail::k_Maurer2DResidentLimit);
+    REQUIRE(stress.resident_bytes <= image_processing::detail::k_Maurer2DResidentLimit);
   }
 
-  const auto oneCell = ImageProcessing::detail::BuildMaurer2DBufferPlan(1, 1, sizeof(uint64));
+  const auto oneCell = image_processing::detail::BuildMaurer2DBufferPlan(1, 1, sizeof(uint64));
   REQUIRE(oneCell.valid);
-  REQUIRE(oneCell.resident_bytes <= ImageProcessing::detail::k_Maurer2DResidentLimit);
+  REQUIRE(oneCell.resident_bytes <= image_processing::detail::k_Maurer2DResidentLimit);
 }
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 2D planner selects spill lines", "[NXImageProcessing][MaurerDistanceMapEngine]")
 {
-  const auto xPlan = ImageProcessing::detail::BuildMaurer2DBufferPlan(100000000, 1, sizeof(uint8));
-  const auto yPlan = ImageProcessing::detail::BuildMaurer2DBufferPlan(1, 100000000, sizeof(uint8));
+  const auto xPlan = image_processing::detail::BuildMaurer2DBufferPlan(100000000, 1, sizeof(uint8));
+  const auto yPlan = image_processing::detail::BuildMaurer2DBufferPlan(1, 100000000, sizeof(uint8));
   REQUIRE(xPlan.valid);
   REQUIRE(yPlan.valid);
   REQUIRE(xPlan.spill_x);
   REQUIRE(yPlan.spill_y);
   REQUIRE(xPlan.line_block_values >= 2);
   REQUIRE(yPlan.line_block_values >= 2);
-  REQUIRE(xPlan.resident_bytes <= ImageProcessing::detail::k_Maurer2DResidentLimit);
-  REQUIRE(yPlan.resident_bytes <= ImageProcessing::detail::k_Maurer2DResidentLimit);
+  REQUIRE(xPlan.resident_bytes <= image_processing::detail::k_Maurer2DResidentLimit);
+  REQUIRE(yPlan.resident_bytes <= image_processing::detail::k_Maurer2DResidentLimit);
 
   constexpr usize k_SmallTestLimit = 8192;
-  const auto forcedX = ImageProcessing::detail::BuildMaurer2DBufferPlan(100, 8, sizeof(uint8), k_SmallTestLimit);
-  const auto forcedY = ImageProcessing::detail::BuildMaurer2DBufferPlan(8, 100, sizeof(uint8), k_SmallTestLimit);
+  const auto forcedX = image_processing::detail::BuildMaurer2DBufferPlan(100, 8, sizeof(uint8), k_SmallTestLimit);
+  const auto forcedY = image_processing::detail::BuildMaurer2DBufferPlan(8, 100, sizeof(uint8), k_SmallTestLimit);
   REQUIRE(forcedX.valid);
   REQUIRE(forcedX.spill_x);
   REQUIRE(forcedX.spill_y);
@@ -1243,9 +1243,9 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 2D planner selects spill 
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 2D planner rejects overflow", "[NXImageProcessing][MaurerDistanceMapEngine]")
 {
-  const auto overflow = ImageProcessing::detail::BuildMaurer2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint8));
-  const auto zeroX = ImageProcessing::detail::BuildMaurer2DBufferPlan(0, 1, sizeof(uint8));
-  const auto zeroY = ImageProcessing::detail::BuildMaurer2DBufferPlan(1, 0, sizeof(uint8));
+  const auto overflow = image_processing::detail::BuildMaurer2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint8));
+  const auto zeroX = image_processing::detail::BuildMaurer2DBufferPlan(0, 1, sizeof(uint8));
+  const auto zeroY = image_processing::detail::BuildMaurer2DBufferPlan(1, 0, sizeof(uint8));
   REQUIRE_FALSE(overflow.valid);
   REQUIRE(overflow.overflow);
   REQUIRE_FALSE(zeroX.valid);
@@ -1257,10 +1257,10 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 2D planner rejects overfl
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: working format follows OOC endpoint precedence", "[NXImageProcessing][MaurerDistanceMapEngine]")
 {
   using StoreType = IDataStore::StoreType;
-  REQUIRE(ImageProcessing::detail::SelectDistanceWorkingDataFormat(StoreType::InMemory, "input", StoreType::InMemory, "output") == "input");
-  REQUIRE(ImageProcessing::detail::SelectDistanceWorkingDataFormat(StoreType::OutOfCore, "input-ooc", StoreType::OutOfCore, "output-ooc") == "input-ooc");
-  REQUIRE(ImageProcessing::detail::SelectDistanceWorkingDataFormat(StoreType::InMemory, "input", StoreType::OutOfCore, "output-ooc") == "output-ooc");
-  REQUIRE(ImageProcessing::detail::SelectDistanceWorkingDataFormat(StoreType::OutOfCore, "input-ooc", StoreType::InMemory, "output") == "input-ooc");
+  REQUIRE(image_processing::detail::SelectDistanceWorkingDataFormat(StoreType::InMemory, "input", StoreType::InMemory, "output") == "input");
+  REQUIRE(image_processing::detail::SelectDistanceWorkingDataFormat(StoreType::OutOfCore, "input-ooc", StoreType::OutOfCore, "output-ooc") == "input-ooc");
+  REQUIRE(image_processing::detail::SelectDistanceWorkingDataFormat(StoreType::InMemory, "input", StoreType::OutOfCore, "output-ooc") == "output-ooc");
+  REQUIRE(image_processing::detail::SelectDistanceWorkingDataFormat(StoreType::OutOfCore, "input-ooc", StoreType::InMemory, "output") == "input-ooc");
   DataStore<uint8> residentStore(ShapeType{1}, ShapeType{1}, 0);
   const IDataStore& abstractResidentStore = residentStore;
   REQUIRE_FALSE(abstractResidentStore.getChunkShape().has_value());
@@ -1272,7 +1272,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D slab plan charges two 
   for(const usize rows : {usize{1}, usize{3}, usize{6}})
   {
     const usize grant = PlanGrant(dims, rows);
-    auto planResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, grant);
+    auto planResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, grant);
     SIMPLNX_RESULT_REQUIRE_VALID(planResult);
     REQUIRE(planResult.value().max_y_rows == rows);
     REQUIRE(planResult.value().staging_values == rows * 5 * 7);
@@ -1280,12 +1280,12 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D slab plan charges two 
     REQUIRE(planResult.value().resident_bytes <= grant);
   }
 
-  auto minimumGrantPlanResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, PlanGrant(dims, 1) - 1);
+  auto minimumGrantPlanResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, PlanGrant(dims, 1) - 1);
   SIMPLNX_RESULT_REQUIRE_INVALID(minimumGrantPlanResult);
 
   const SizeVec3Type largeDims{512, 512, 128};
   const usize largeGrant = PlanGrant(largeDims, 512);
-  auto largePlanResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(largeDims, largeGrant);
+  auto largePlanResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(largeDims, largeGrant);
   SIMPLNX_RESULT_REQUIRE_VALID(largePlanResult);
   REQUIRE(largePlanResult.value().max_y_rows == 512);
   REQUIRE(largePlanResult.value().staging_values == 512 * 512 * 128);
@@ -1303,23 +1303,23 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: resident state requires a
   constexpr uint64 k_GiB = 1024ULL * k_MiB;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(dims);
+  auto requiredResult = image_processing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ValueCount * (sizeof(uint8) + sizeof(float32)));
 
-  auto halfResult = ImageProcessing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(SizeVec3Type{k_DimX, k_DimY, k_DimZ / 2});
+  auto halfResult = image_processing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(SizeVec3Type{k_DimX, k_DimY, k_DimZ / 2});
   SIMPLNX_RESULT_REQUIRE_VALID(halfResult);
   REQUIRE(halfResult.value() * 2 == requiredResult.value());
-  Result<usize> overflowDimsResult = ImageProcessing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  Result<usize> overflowDimsResult = image_processing::detail::CalculateMaurerResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowDimsResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseMaurerResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseMaurerResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseMaurerResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseMaurerResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
-  auto smallSlabPlan = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 16 * k_MiB);
-  auto mediumSlabPlan = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 128 * k_MiB);
+  auto smallSlabPlan = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 16 * k_MiB);
+  auto mediumSlabPlan = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 128 * k_MiB);
   const usize fullSlabGrant = PlanGrant(dims, k_DimY);
-  auto fullSlabPlan = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, fullSlabGrant);
+  auto fullSlabPlan = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, fullSlabGrant);
   SIMPLNX_RESULT_REQUIRE_VALID(smallSlabPlan);
   SIMPLNX_RESULT_REQUIRE_VALID(mediumSlabPlan);
   SIMPLNX_RESULT_REQUIRE_VALID(fullSlabPlan);
@@ -1330,7 +1330,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: resident state requires a
   REQUIRE(smallSlabPlan.value().max_y_rows > 0);
   REQUIRE(mediumSlabPlan.value().max_y_rows > smallSlabPlan.value().max_y_rows);
   REQUIRE(fullSlabPlan.value().max_y_rows == k_DimY);
-  auto requireMinimumRowsForBatchCount = [k_DimY](const ImageProcessing::detail::Maurer3DSlabMemoryPlan& plan) {
+  auto requireMinimumRowsForBatchCount = [k_DimY](const image_processing::detail::Maurer3DSlabMemoryPlan& plan) {
     const usize batchCount = (k_DimY + plan.max_y_rows - 1) / plan.max_y_rows;
     REQUIRE(plan.max_y_rows == (k_DimY + batchCount - 1) / batchCount);
   };
@@ -1340,7 +1340,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: resident state requires a
   REQUIRE(smallSlabPlan.value().resident_bytes <= 16 * k_MiB);
   REQUIRE(mediumSlabPlan.value().resident_bytes <= 128 * k_MiB);
   REQUIRE(fullSlabPlan.value().resident_bytes <= fullSlabGrant);
-  auto undersizedGrantPlanResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 1);
+  auto undersizedGrantPlanResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 1);
   SIMPLNX_RESULT_REQUIRE_INVALID(undersizedGrantPlanResult);
 
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -1348,7 +1348,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: resident state requires a
   manager.clear();
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveMaurerResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveMaurerResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 128 * k_MiB);
@@ -1357,7 +1357,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: resident state requires a
 
   manager.setBudgetBytes(k_GiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveMaurerResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveMaurerResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -1370,10 +1370,10 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D chunk hint follows the
 {
   const SizeVec3Type dims{512, 512, 128};
   constexpr usize k_GrantBytes = 16ULL * 1024ULL * 1024ULL;
-  auto planResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, k_GrantBytes);
+  auto planResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, k_GrantBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
 
-  auto hintResult = ImageProcessing::detail::CreateMaurer3DChunkHint<uint8>(dims, k_GrantBytes);
+  auto hintResult = image_processing::detail::CreateMaurer3DChunkHint<uint8>(dims, k_GrantBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(hintResult);
   REQUIRE(hintResult.value() == ShapeType{1, planResult.value().max_y_rows, dims[0]});
   REQUIRE(hintResult.value()[0] * hintResult.value()[1] * hintResult.value()[2] * sizeof(float32) > 0);
@@ -1381,19 +1381,19 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D chunk hint follows the
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D batch alignment preserves a short fallback", "[NXImageProcessing][MaurerDistanceMapEngine][WorkingMemory]")
 {
-  REQUIRE(ImageProcessing::detail::AlignMaurer3DYBatchRows(120, 7) == 119);
-  REQUIRE(ImageProcessing::detail::AlignMaurer3DYBatchRows(6, 7) == 6);
-  REQUIRE(ImageProcessing::detail::AlignMaurer3DYBatchRows(57, 57) == 57);
+  REQUIRE(image_processing::detail::AlignMaurer3DYBatchRows(120, 7) == 119);
+  REQUIRE(image_processing::detail::AlignMaurer3DYBatchRows(6, 7) == 6);
+  REQUIRE(image_processing::detail::AlignMaurer3DYBatchRows(57, 57) == 57);
 }
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D scratch inherits a valid output chunk hint", "[NXImageProcessing][MaurerDistanceMapEngine][WorkingMemory]")
 {
   const ShapeType outputChunkShape{1, 7, 32};
   const ShapeType scratchTupleShape{8, 17, 32};
-  const auto scratchHint = ImageProcessing::detail::SelectMaurer3DScratchChunkHint(outputChunkShape, scratchTupleShape);
+  const auto scratchHint = image_processing::detail::SelectMaurer3DScratchChunkHint(outputChunkShape, scratchTupleShape);
   REQUIRE(scratchHint.has_value());
   REQUIRE(*scratchHint == outputChunkShape);
-  REQUIRE_FALSE(ImageProcessing::detail::SelectMaurer3DScratchChunkHint(ShapeType{1, 18, 32}, scratchTupleShape).has_value());
+  REQUIRE_FALSE(image_processing::detail::SelectMaurer3DScratchChunkHint(ShapeType{1, 18, 32}, scratchTupleShape).has_value());
 }
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: bounded 3D reads each input plane once", "[NXImageProcessing][MaurerDistanceMapEngine][WorkingMemory]")
@@ -1647,14 +1647,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: XY stream and Z pass tran
       RecordingInputStore<uint8> inputStore(ShapeType{testCase.dim_z, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
       RecordingWorkStore workStore(ShapeType{testCase.dim_z, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
       RecordingOutputStore outputStore(ShapeType{testCase.dim_z, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-      const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                              .background_value = uint8{0},
-                                                                              .inside_is_positive = false,
-                                                                              .squared_distance = true,
-                                                                              .use_spacing = false,
-                                                                              .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                              .max_y_rows = 3,
-                                                                              .worker_count = 2};
+      const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                               .background_value = uint8{0},
+                                                                               .inside_is_positive = false,
+                                                                               .squared_distance = true,
+                                                                               .use_spacing = false,
+                                                                               .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                               .max_y_rows = 3,
+                                                                               .worker_count = 2};
 
       const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
       SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1694,14 +1694,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: single store call in flig
     RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
     RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
     RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-    const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                            .background_value = uint8{0},
-                                                                            .inside_is_positive = false,
-                                                                            .squared_distance = true,
-                                                                            .use_spacing = false,
-                                                                            .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                            .max_y_rows = maxYRows,
-                                                                            .worker_count = 2};
+    const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                             .background_value = uint8{0},
+                                                                             .inside_is_positive = false,
+                                                                             .squared_distance = true,
+                                                                             .use_spacing = false,
+                                                                             .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                             .max_y_rows = maxYRows,
+                                                                             .worker_count = 2};
 
     const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1725,14 +1725,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during a pre
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel, std::nullopt, 3);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, k_Poison, log, shouldCancel);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 3,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 3,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1757,14 +1757,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during the f
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel, 1);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 2,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 2,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1788,14 +1788,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during a scr
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel, std::nullopt, std::nullopt, 9);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 3,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 3,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1823,14 +1823,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: input read error stops th
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel, 5);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 3,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 3,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_INVALID(results.xy_result);
@@ -1858,14 +1858,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: scratch-plane write error
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel, std::nullopt, 3);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 3,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 3,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_INVALID(results.xy_result);
@@ -1891,14 +1891,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: work read error stops the
   RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
   RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel, 9);
   RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-  const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                          .background_value = uint8{0},
-                                                                          .inside_is_positive = false,
-                                                                          .squared_distance = true,
-                                                                          .use_spacing = false,
-                                                                          .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                          .max_y_rows = 3,
-                                                                          .worker_count = 2};
+  const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                           .background_value = uint8{0},
+                                                                           .inside_is_positive = false,
+                                                                           .squared_distance = true,
+                                                                           .use_spacing = false,
+                                                                           .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                           .max_y_rows = 3,
+                                                                           .worker_count = 2};
 
   const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -1930,14 +1930,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: store exceptions become e
     RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel, std::nullopt, std::nullopt, 2);
     RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
     RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-    const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                            .background_value = uint8{0},
-                                                                            .inside_is_positive = false,
-                                                                            .squared_distance = true,
-                                                                            .use_spacing = false,
-                                                                            .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                            .max_y_rows = 3,
-                                                                            .worker_count = 2};
+    const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                             .background_value = uint8{0},
+                                                                             .inside_is_positive = false,
+                                                                             .squared_distance = true,
+                                                                             .use_spacing = false,
+                                                                             .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                             .max_y_rows = 3,
+                                                                             .worker_count = 2};
 
     const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_INVALID(results.xy_result);
@@ -1962,14 +1962,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: store exceptions become e
     RecordingInputStore<uint8> inputStore(ShapeType{k_WriteDimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
     RecordingWorkStore workStore(ShapeType{k_WriteDimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel, std::nullopt, std::nullopt, std::nullopt, std::nullopt, 3);
     RecordingOutputStore outputStore(ShapeType{k_WriteDimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-    const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = writeDims,
-                                                                            .background_value = uint8{0},
-                                                                            .inside_is_positive = false,
-                                                                            .squared_distance = true,
-                                                                            .use_spacing = false,
-                                                                            .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                            .max_y_rows = 3,
-                                                                            .worker_count = 2};
+    const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = writeDims,
+                                                                             .background_value = uint8{0},
+                                                                             .inside_is_positive = false,
+                                                                             .squared_distance = true,
+                                                                             .use_spacing = false,
+                                                                             .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                             .max_y_rows = 3,
+                                                                             .worker_count = 2};
 
     const SeamResults results = RunSeam(writePattern, writeDims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_INVALID(results.xy_result);
@@ -1991,14 +1991,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: store exceptions become e
     RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
     RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel, std::nullopt, std::nullopt, std::nullopt, 9);
     RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel);
-    const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                            .background_value = uint8{0},
-                                                                            .inside_is_positive = false,
-                                                                            .squared_distance = true,
-                                                                            .use_spacing = false,
-                                                                            .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                            .max_y_rows = 3,
-                                                                            .worker_count = 2};
+    const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                             .background_value = uint8{0},
+                                                                             .inside_is_positive = false,
+                                                                             .squared_distance = true,
+                                                                             .use_spacing = false,
+                                                                             .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                             .max_y_rows = 3,
+                                                                             .worker_count = 2};
 
     const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -2018,14 +2018,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: store exceptions become e
     RecordingInputStore<uint8> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint8{0}, log, shouldCancel);
     RecordingWorkStore workStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f, log, shouldCancel);
     RecordingOutputStore outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, -999.0f, log, shouldCancel, std::nullopt, 2);
-    const ImageProcessing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
-                                                                            .background_value = uint8{0},
-                                                                            .inside_is_positive = false,
-                                                                            .squared_distance = true,
-                                                                            .use_spacing = false,
-                                                                            .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
-                                                                            .max_y_rows = 3,
-                                                                            .worker_count = 2};
+    const image_processing::detail::Maurer3DSlabParameters<uint8> parameters{.dims = dims,
+                                                                             .background_value = uint8{0},
+                                                                             .inside_is_positive = false,
+                                                                             .squared_distance = true,
+                                                                             .use_spacing = false,
+                                                                             .spacing = FloatVec3Type{1.0f, 1.0f, 1.0f},
+                                                                             .max_y_rows = 3,
+                                                                             .worker_count = 2};
 
     const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -2056,7 +2056,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: seam matches the
     RecordingInputStore<T> inputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, T{0}, log, shouldCancel);
     RecordingWorkStore workStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, 0.0f, log, shouldCancel);
     RecordingOutputStore outputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, -999.0f, log, shouldCancel);
-    const ImageProcessing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, true, false, FloatVec3Type{1.0f, 1.0f, 1.0f}, 3, 2};
+    const image_processing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, true, false, FloatVec3Type{1.0f, 1.0f, 1.0f}, 3, 2};
 
     const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -2086,7 +2086,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: seam matches the
             RecordingInputStore<T> inputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, T{0}, log, shouldCancel);
             RecordingWorkStore workStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, 0.0f, log, shouldCancel);
             RecordingOutputStore outputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, -999.0f, log, shouldCancel);
-            const ImageProcessing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, true, false, FloatVec3Type{1.0f, 1.0f, 1.0f}, maxYRows, 2};
+            const image_processing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, true, false, FloatVec3Type{1.0f, 1.0f, 1.0f}, maxYRows, 2};
 
             const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
             SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -2111,7 +2111,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: seam matches the
       RecordingInputStore<T> inputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, T{0}, log, shouldCancel);
       RecordingWorkStore workStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, 0.0f, log, shouldCancel);
       RecordingOutputStore outputStore(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, -999.0f, log, shouldCancel);
-      const ImageProcessing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, false, true, spacing, 2, 2};
+      const image_processing::detail::Maurer3DSlabParameters<T> parameters{dims, T{0}, false, false, true, spacing, 2, 2};
 
       const SeamResults results = RunSeam(pattern, dims, parameters, log, inputStore, workStore, outputStore, shouldCancel);
       SIMPLNX_RESULT_REQUIRE_VALID(results.xy_result);
@@ -2142,14 +2142,14 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: encoded-sign line matches
         std::vector<float32> encoded = source;
         for(usize index = 0; index < encoded.size(); ++index)
         {
-          encoded[index] = ImageProcessing::detail::MaurerSignedValue(encoded[index], inside[index] != 0, insideIsPositive);
+          encoded[index] = image_processing::detail::MaurerSignedValue(encoded[index], inside[index] != 0, insideIsPositive);
         }
         std::vector<float32> expectedG(source.size());
         std::vector<float32> expectedH(source.size());
         std::vector<float32> encodedG(source.size());
         std::vector<float32> encodedH(source.size());
-        ImageProcessing::detail::Voronoi1D(expected, inside, expected.size(), insideIsPositive, useSpacing, spacing, expectedG, expectedH);
-        ImageProcessing::detail::Voronoi1DEncodedSign(encoded, encoded.size(), useSpacing, spacing, encodedG, encodedH);
+        image_processing::detail::Voronoi1D(expected, inside, expected.size(), insideIsPositive, useSpacing, spacing, expectedG, expectedH);
+        image_processing::detail::Voronoi1DEncodedSign(encoded, encoded.size(), useSpacing, spacing, encodedG, encodedH);
         RequireBitIdentical(encoded, expected);
       }
     }
@@ -2177,7 +2177,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: external envelope matches
         std::vector<float32> expected = source;
         std::vector<float32> residentG(source.size());
         std::vector<float32> residentH(source.size());
-        ImageProcessing::detail::Voronoi1D(expected, inside, expected.size(), insideIsPositive, useSpacing, spacing, residentG, residentH);
+        image_processing::detail::Voronoi1D(expected, inside, expected.size(), insideIsPositive, useSpacing, spacing, residentG, residentH);
 
         DataStore<float32> sourceStore(ShapeType{source.size()}, ShapeType{1}, 0.0f);
         DataStore<uint8> insideStore(ShapeType{inside.size()}, ShapeType{1}, 0);
@@ -2188,7 +2188,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: external envelope matches
         REQUIRE(insideStore.copyFromBuffer(0, inside).valid());
         std::atomic_bool shouldCancel{false};
         const Result<> result =
-            ImageProcessing::detail::ExternalVoronoi1D(sourceStore, insideStore, 0, source.size(), insideIsPositive, useSpacing, spacing, 3, gStore, hStore, outputStore, shouldCancel);
+            image_processing::detail::ExternalVoronoi1D(sourceStore, insideStore, 0, source.size(), insideIsPositive, useSpacing, spacing, 3, gStore, hStore, outputStore, shouldCancel);
         REQUIRE(result.valid());
         std::vector<float32> actual(source.size());
         REQUIRE(outputStore.copyIntoBuffer(0, actual).valid());
@@ -2206,7 +2206,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: external envelope matches
   REQUIRE(cancelledInside.copyFromBuffer(0, inside).valid());
   std::atomic_bool shouldCancel{true};
   REQUIRE(
-      ImageProcessing::detail::ExternalVoronoi1D(cancelledSource, cancelledInside, 0, sources.front().size(), false, false, 1.0f, 3, cancelledG, cancelledH, cancelledOutput, shouldCancel).valid());
+      image_processing::detail::ExternalVoronoi1D(cancelledSource, cancelledInside, 0, sources.front().size(), false, false, 1.0f, 3, cancelledG, cancelledH, cancelledOutput, shouldCancel).valid());
   std::vector<float32> cancelledValues(sources.front().size());
   REQUIRE(cancelledOutput.copyIntoBuffer(0, cancelledValues).valid());
   REQUIRE(std::ranges::all_of(cancelledValues, [](float32 value) { return value == -123.0f; }));
@@ -2226,8 +2226,8 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: external envelope matches
     cancelDuringOutput.store(true);
     return result;
   };
-  REQUIRE(ImageProcessing::detail::ExternalVoronoi1DToSink(midTransferSource, midTransferInside, 0, sources[1].size(), false, false, 1.0f, 3, midTransferG, midTransferH, cancellingSink,
-                                                           cancelDuringOutput)
+  REQUIRE(image_processing::detail::ExternalVoronoi1DToSink(midTransferSource, midTransferInside, 0, sources[1].size(), false, false, 1.0f, 3, midTransferG, midTransferH, cancellingSink,
+                                                            cancelDuringOutput)
               .valid());
   REQUIRE(outputBlockCount == 1);
   std::vector<float32> partiallyWritten(sources[1].size());

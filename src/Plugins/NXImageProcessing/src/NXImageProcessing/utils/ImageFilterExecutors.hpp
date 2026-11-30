@@ -13,7 +13,7 @@
 #include <atomic>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief The composite grayscale-morphology operation to apply, each built from the Dilate/Erode
@@ -452,4 +452,4 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologicalWatershedFromMarkersImageF
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologicalWatershedImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath,
                                                                            float64 level, bool markWatershedLine, bool fullyConnected, const std::atomic_bool& shouldCancel,
                                                                            const IFilter::MessageHandler& messageHandler);
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

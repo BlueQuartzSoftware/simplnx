@@ -34,7 +34,7 @@ std::string MFilePath = unit_test::k_BinaryDir.str() + "/ImportHDF5DatasetTest.h
 template <typename T, uint8 Dims = 1>
 void WritePointerArrayDataset(nx::core::hdf5::GroupIO& ptrGroupWriter)
 {
-  std::string dsetName = nx::core::hdf5::Support::HdfTypeForPrimitiveAsStr<T>();
+  std::string dsetName = nx::core::hdf5::support::HdfTypeForPrimitiveAsStr<T>();
   std::vector<usize> dims = {};
 
   if constexpr(Dims == 1)
@@ -206,7 +206,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
 
   // Fill in Dataset Path with a valid path so that we can continue our error checks
   importInfoList.clear();
-  std::string typeStr = nx::core::hdf5::Support::HdfTypeForPrimitiveAsStr<int8>();
+  std::string typeStr = nx::core::hdf5::support::HdfTypeForPrimitiveAsStr<int8>();
   importInfo.data_set_path = "Pointer/Pointer1DArrayDataset<" + typeStr + ">";
   importInfoList.push_back(importInfo);
   val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
@@ -286,7 +286,7 @@ void DatasetTest(ReadHDF5DatasetFilter& filter, const std::list<ReadHDF5DatasetP
     return;
   }
 
-  std::string typeStr = nx::core::hdf5::Support::HdfTypeForPrimitiveAsStr<T>();
+  std::string typeStr = nx::core::hdf5::support::HdfTypeForPrimitiveAsStr<T>();
 
   DataStructure dataStructure;
   DataGroup* levelZeroGroupPtr = DataGroup::Create(dataStructure, constants::k_LevelZero);
@@ -676,7 +676,7 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension RED tokens", "[SimplnxCore][R
   auto args = filter.getDefaultArguments();
   ReadHDF5DatasetParameter::DatasetImportInfo info;
   // Query the established fixture name instead of depending on the HDF5 spelling for int32.
-  info.data_set_path = "/Pointer/Pointer1DArrayDataset<" + hdf5::Support::HdfTypeForPrimitiveAsStr<int32>() + ">";
+  info.data_set_path = "/Pointer/Pointer1DArrayDataset<" + hdf5::support::HdfTypeForPrimitiveAsStr<int32>() + ">";
   info.component_dimensions = components ? (negative ? "-1" : "72abc") : "72";
   info.tuple_dimensions = components ? "40" : (negative ? "-1" : "40x");
   ReadHDF5DatasetParameter::ValueType value = {.parent = std::nullopt, .input_file = MFilePath, .datasets = {info}};

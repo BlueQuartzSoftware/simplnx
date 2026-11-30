@@ -29,7 +29,7 @@
 #include <thread>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 // A radius-1 connectivity neighborhood with the center excluded has at most 26 neighbors (Box: 3^3 - 1). This
 // single invariant sizes the per-voxel gather buffer, bounds the offset-count assert, and backs the docs below.
@@ -739,4 +739,4 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     bandCount = nextBandCount;
   }
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

@@ -18,7 +18,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -464,7 +464,7 @@ TEST_CASE("NXImageProcessing::SweepTemporaryStore: performs typed bulk I/O and r
   std::atomic_bool shouldCancel{false};
   auto backend = std::make_unique<TestSweepTemporaryRecordStore>(sizeof(float32), 12, 4);
   auto* backendPtr = backend.get();
-  ImageProcessing::detail::SweepTemporaryStore<float32> store(std::move(backend), shouldCancel, "reconstruction");
+  image_processing::detail::SweepTemporaryStore<float32> store(std::move(backend), shouldCancel, "reconstruction");
   REQUIRE(store.getSize() == 12);
 
   const std::array<float32, 6> written = {1.25f, -2.5f, 3.75f, 9.0f, -11.0f, 13.5f};
@@ -490,7 +490,7 @@ TEST_CASE("NXImageProcessing::SweepTemporaryStore: performs typed bulk I/O and r
 
 TEST_CASE("NXImageProcessing::Sweep2DPlan: bounds full-width and overwide sweep buffers", "[NXImageProcessing][MorphologicalReconstructionEngine]")
 {
-  using ImageProcessing::detail::CreateSweep2DPlan;
+  using image_processing::detail::CreateSweep2DPlan;
 
   SECTION("reconstruction full-width row blocks")
   {
@@ -543,14 +543,14 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   constexpr usize k_SmallerTargetBytes = (2 * 2 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
   constexpr usize k_LargerTargetBytes = (2 * 4 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
 
-  auto smallerResult = ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_SmallerTargetBytes);
+  auto smallerResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_SmallerTargetBytes);
   REQUIRE(smallerResult.valid());
   const auto& smaller = smallerResult.value();
   REQUIRE(smaller.max_slab_values == 2 * k_PlaneValues);
   REQUIRE(smaller.resident_bytes <= k_SmallerTargetBytes);
   REQUIRE_FALSE(smaller.use_resident_full_sweep);
 
-  auto largerResult = ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_LargerTargetBytes);
+  auto largerResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_LargerTargetBytes);
   REQUIRE(largerResult.valid());
   const auto& larger = largerResult.value();
   REQUIRE(larger.max_slab_values == 4 * k_PlaneValues);
@@ -558,10 +558,10 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   REQUIRE(larger.resident_bytes <= k_LargerTargetBytes);
   REQUIRE_FALSE(larger.use_resident_full_sweep);
 
-  auto usefulResult = ImageProcessing::detail::CalculateReconstructionUsefulWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
+  auto usefulResult = image_processing::detail::CalculateReconstructionUsefulWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
   REQUIRE(usefulResult.valid());
   REQUIRE(usefulResult.value() == (2 * k_DimX * k_DimY * k_DimZ + k_PlaneValues) * sizeof(int16));
-  auto fullResult = ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, usefulResult.value());
+  auto fullResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, usefulResult.value());
   REQUIRE(fullResult.valid());
   REQUIRE(fullResult.value().max_slab_values == k_DimX * k_DimY * k_DimZ);
   REQUIRE(fullResult.value().resident_bytes <= usefulResult.value());
@@ -571,7 +571,8 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   constexpr usize k_PrefixDimY = 1024;
   constexpr usize k_PrefixDimZ = 256;
   constexpr usize k_PrefixPlaneValues = k_PrefixDimX * k_PrefixDimY;
-  auto prefixPlanResult = ImageProcessing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{k_PrefixDimX, k_PrefixDimY, k_PrefixDimZ}, /*maxSlabValues=*/127 * k_PrefixPlaneValues);
+  auto prefixPlanResult =
+      image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{k_PrefixDimX, k_PrefixDimY, k_PrefixDimZ}, /*maxSlabValues=*/127 * k_PrefixPlaneValues);
   REQUIRE(prefixPlanResult.valid());
   REQUIRE(prefixPlanResult.value().resident_planes == 252);
   REQUIRE(prefixPlanResult.value().resident_values == 252 * k_PrefixPlaneValues);
@@ -579,8 +580,8 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   REQUIRE(prefixPlanResult.value().resident_bytes < 512ULL * 1024ULL * 1024ULL);
 
   constexpr usize k_ScaledPlaneValues = 7 * 6;
-  auto smallerPrefixResult = ImageProcessing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/3 * k_ScaledPlaneValues);
-  auto largerPrefixResult = ImageProcessing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/6 * k_ScaledPlaneValues);
+  auto smallerPrefixResult = image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/3 * k_ScaledPlaneValues);
+  auto largerPrefixResult = image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/6 * k_ScaledPlaneValues);
   REQUIRE(smallerPrefixResult.valid());
   REQUIRE(largerPrefixResult.valid());
   REQUIRE(smallerPrefixResult.value().resident_planes == 4);
@@ -589,11 +590,11 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   REQUIRE(largerPrefixResult.value().resident_bytes == 13 * k_ScaledPlaneValues * sizeof(int16));
   REQUIRE(largerPrefixResult.value().resident_planes > smallerPrefixResult.value().resident_planes);
 
-  auto insufficientPrefixResult = ImageProcessing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/k_ScaledPlaneValues);
+  auto insufficientPrefixResult = image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/k_ScaledPlaneValues);
   REQUIRE(insufficientPrefixResult.valid());
   REQUIRE(insufficientPrefixResult.value().resident_planes == 0);
 
-  auto minimumResult = ImageProcessing::detail::CalculateReconstructionMinimumWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
+  auto minimumResult = image_processing::detail::CalculateReconstructionMinimumWorkingMemoryBytes<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ});
   REQUIRE(minimumResult.valid());
   REQUIRE(minimumResult.value() == 3 * k_PlaneValues * sizeof(int16));
 
@@ -608,25 +609,25 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   constexpr usize k_2DValues = k_2DDimX * k_2DDimY;
   constexpr usize k_2DTargetBytes = (k_2DValues + 2 * 3 * k_2DDimX) * sizeof(int16);
   const SizeVec3Type k2DDims{k_2DDimX, k_2DDimY, 1};
-  auto fixed2DResult = ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(k2DDims, k_2DTargetBytes);
+  auto fixed2DResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(k2DDims, k_2DTargetBytes);
   REQUIRE(fixed2DResult.valid());
   REQUIRE(fixed2DResult.value().fixed_work_values == k_2DValues);
   REQUIRE(fixed2DResult.value().fixed_buffer_values >= 2 * k_2DDimX);
   REQUIRE(fixed2DResult.value().resident_bytes <= k_2DTargetBytes);
 
   constexpr usize k_OverwideTargetBytes = 48;
-  auto overwideResult = ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{31, 4, 1}, k_OverwideTargetBytes);
+  auto overwideResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{31, 4, 1}, k_OverwideTargetBytes);
   REQUIRE(overwideResult.valid());
   const auto& overwide = overwideResult.value();
   REQUIRE(overwide.fixed_work_values == 0);
-  auto overwideSweepResult = ImageProcessing::detail::CreateSweep2DPlan(/*dimX=*/31, /*dimY=*/4, overwide.max_slab_values, /*fullWidthHaloRows=*/1, /*tiledRows=*/1);
+  auto overwideSweepResult = image_processing::detail::CreateSweep2DPlan(/*dimX=*/31, /*dimY=*/4, overwide.max_slab_values, /*fullWidthHaloRows=*/1, /*tiledRows=*/1);
   REQUIRE(overwideSweepResult.valid());
   REQUIRE_FALSE(overwideSweepResult.value().full_width);
   const usize actualTileBytes = (3 * overwideSweepResult.value().core_columns + 2) * sizeof(int16);
   REQUIRE(actualTileBytes <= k_OverwideTargetBytes);
   REQUIRE(overwide.resident_bytes == actualTileBytes);
 
-  REQUIRE(ImageProcessing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, /*targetBytes=*/1).invalid());
+  REQUIRE(image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, /*targetBytes=*/1).invalid());
 
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -635,7 +636,7 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   manager.setBudgetBytes(256 * k_MiB);
   {
     ScopedWorkingMemoryTuningOverride override(128 * k_MiB);
-    auto allocationResult = ImageProcessing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{512, 512, 128});
+    auto allocationResult = image_processing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{512, 512, 128});
     REQUIRE(allocationResult.valid());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 64 * k_MiB);
     REQUIRE(allocationResult.value().plan.resident_bytes <= 64 * k_MiB);
@@ -645,38 +646,38 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
 
   manager.setBudgetBytes(1024 * k_MiB);
   const SizeVec3Type suppliedMarkerDims{512, 512, 128};
-  auto suppliedUsefulResult = ImageProcessing::detail::CalculateReconstructionUsefulWorkingMemoryBytes<int16>(suppliedMarkerDims);
+  auto suppliedUsefulResult = image_processing::detail::CalculateReconstructionUsefulWorkingMemoryBytes<int16>(suppliedMarkerDims);
   REQUIRE(suppliedUsefulResult.valid());
   {
-    auto allocationResult = ImageProcessing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(suppliedMarkerDims);
+    auto allocationResult = image_processing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(suppliedMarkerDims);
     REQUIRE(allocationResult.valid());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == suppliedUsefulResult.value());
   }
   {
-    auto allocationResult = ImageProcessing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(suppliedMarkerDims, /*preferredNumerator=*/1, /*preferredDenominator=*/4);
+    auto allocationResult = image_processing::detail::ReserveReconstructionWorkingMemoryPlan<int16>(suppliedMarkerDims, /*preferredNumerator=*/1, /*preferredDenominator=*/4);
     REQUIRE(allocationResult.valid());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == suppliedUsefulResult.value() / 4);
   }
   REQUIRE(manager.reservedWorkingMemoryBytes() == 0);
   manager.setBudgetBytes(previousBudget);
 
-  const auto height3DPreference = ImageProcessing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskMinusHeight);
+  const auto height3DPreference = image_processing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskMinusHeight);
   REQUIRE(height3DPreference.numerator == 1);
   REQUIRE(height3DPreference.denominator == 4);
-  const auto minimumBorder3DPreference = ImageProcessing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskWithMinimumInterior);
+  const auto minimumBorder3DPreference = image_processing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskWithMinimumInterior);
   REQUIRE(minimumBorder3DPreference.numerator == 1);
   REQUIRE(minimumBorder3DPreference.denominator == 1);
-  const auto maximumBorder3DPreference = ImageProcessing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskWithMaximumInterior);
+  const auto maximumBorder3DPreference = image_processing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 5}, ReconstructionMarkerSource::MaskWithMaximumInterior);
   REQUIRE(maximumBorder3DPreference.numerator == 1);
   REQUIRE(maximumBorder3DPreference.denominator == 1);
-  const auto height2DPreference = ImageProcessing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 1}, ReconstructionMarkerSource::MaskPlusHeight);
+  const auto height2DPreference = image_processing::detail::SelectReconstructionWorkingMemoryFraction(SizeVec3Type{7, 6, 1}, ReconstructionMarkerSource::MaskPlusHeight);
   REQUIRE(height2DPreference.numerator == 1);
   REQUIRE(height2DPreference.denominator == 1);
 }
 
 TEST_CASE("NXImageProcessing::BoundedMemorySweepStore: provides bulk-only fixed-capacity storage", "[NXImageProcessing][MorphologicalReconstructionEngine]")
 {
-  auto storeResult = ImageProcessing::detail::BoundedMemorySweepStore<int16>::Create(/*logicalValues=*/6, /*capacityValues=*/12);
+  auto storeResult = image_processing::detail::BoundedMemorySweepStore<int16>::Create(/*logicalValues=*/6, /*capacityValues=*/12);
   REQUIRE(storeResult.valid());
   auto store = std::move(storeResult.value());
   REQUIRE(store->getSize() == 6);
@@ -688,12 +689,12 @@ TEST_CASE("NXImageProcessing::BoundedMemorySweepStore: provides bulk-only fixed-
   REQUIRE(store->copyIntoBuffer(1, nonstd::span<int16>(read.data(), read.size())).valid());
   REQUIRE(read == written);
   REQUIRE(store->copyIntoBuffer(4, nonstd::span<int16>(read.data(), 3)).invalid());
-  REQUIRE(ImageProcessing::detail::BoundedMemorySweepStore<int16>::Create(/*logicalValues=*/13, /*capacityValues=*/12).invalid());
+  REQUIRE(image_processing::detail::BoundedMemorySweepStore<int16>::Create(/*logicalValues=*/13, /*capacityValues=*/12).invalid());
 }
 
 TEST_CASE("NXImageProcessing::BoundedReconstructionQueue: rejects overflow and reuses released entries", "[NXImageProcessing][MorphologicalReconstructionEngine][WorkingMemory]")
 {
-  ImageProcessing::detail::BoundedReconstructionQueue<uint64> queue(3);
+  image_processing::detail::BoundedReconstructionQueue<uint64> queue(3);
   REQUIRE(queue.capacity() == 3);
   REQUIRE(queue.empty());
   REQUIRE(queue.tryPush(11));

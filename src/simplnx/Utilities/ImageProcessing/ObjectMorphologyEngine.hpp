@@ -31,7 +31,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1279,4 +1279,4 @@ Result<> ApplyObjectMorphology(const AbstractDataStore<T>& in, AbstractDataStore
   }
   return DispatchAlgorithm<ObjectMorphScatter<T>, ObjectMorphGather<T>>({&inArray, &outArray}, in, out, dims, se, boxOffsets, op, objectValue, backgroundValue, shouldCancel, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

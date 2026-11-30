@@ -23,7 +23,7 @@ bool HostIsLittleEndian()
 
 bool ProbeSingleDeflateEligibility(hid_t datasetId, usize elementSize, hid_t memoryTypeId, int32* deflateLevelOut)
 {
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 
   // Require one deflate filter. The captured level lets raw writers match the
   // dataset creation property list.

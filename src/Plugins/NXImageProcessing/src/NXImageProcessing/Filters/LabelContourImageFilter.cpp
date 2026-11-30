@@ -69,7 +69,7 @@ Parameters LabelContourImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -101,7 +101,7 @@ IFilter::PreflightResult LabelContourImageFilter::preflightImpl(const DataStruct
   }
 
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};
@@ -111,7 +111,7 @@ IFilter::PreflightResult LabelContourImageFilter::preflightImpl(const DataStruct
   // conversion is UNDEFINED for a non-finite or out-of-range value, so validate the parameter here (the array is
   // guaranteed present/scalar/integer by the successful checks above). There is no foreground for this filter.
   const DataType inputType = inputArray.getDataType();
-  Result<> paramGuard = ImageProcessing::ValidateBackgroundInRange(inputType, backgroundValue, k_NonFiniteBackgroundValue, k_BackgroundValueOutOfRange, k_BackgroundValueTruncated);
+  Result<> paramGuard = image_processing::ValidateBackgroundInRange(inputType, backgroundValue, k_NonFiniteBackgroundValue, k_BackgroundValueOutOfRange, k_BackgroundValueTruncated);
   if(paramGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(paramGuard), OutputActions{})};
@@ -135,9 +135,9 @@ Result<> LabelContourImageFilter::executeImpl(DataStructure& dataStructure, cons
 
   // The factory casts the background to the (integer) element type inside the type-dispatched façade; preflight
   // has already guaranteed the cast is well-defined.
-  const ImageProcessing::LabelContourPredicateFactory predicateFactory{backgroundValue};
+  const image_processing::LabelContourPredicateFactory predicateFactory{backgroundValue};
 
-  return ImageProcessing::ExecuteContourImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, fullyConnected, predicateFactory, shouldCancel, messageHandler);
+  return image_processing::ExecuteContourImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, fullyConnected, predicateFactory, shouldCancel, messageHandler);
 }
 
 namespace

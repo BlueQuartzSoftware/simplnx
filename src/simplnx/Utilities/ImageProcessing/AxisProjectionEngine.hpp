@@ -41,7 +41,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1703,4 +1703,4 @@ Result<> ApplyAxisProjection(const AbstractDataStore<TIn>& in, AbstractDataStore
   }
   return detail::ApplyAxisProjectionResident(in, out, shape, projDim, reduce, shouldCancel, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

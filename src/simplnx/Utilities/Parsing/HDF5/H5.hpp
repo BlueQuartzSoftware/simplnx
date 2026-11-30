@@ -50,7 +50,7 @@ std::optional<DataType> SIMPLNX_EXPORT ToCommonType(Type typeEnum);
  * @brief Identifies a native numeric HDF5 type.
  * @param typeId Supplies a valid HDF5 datatype identifier.
  * @return Matching numeric Type, or unknown for invalid and unsupported types.
- * @pre The caller does not hold Support::ApiLock().
+ * @pre The caller does not hold support::ApiLock().
  *
  * The function gets the non-recursive process-wide HDF5 API lock. It does not
  * classify HDF5 string types.
@@ -78,7 +78,7 @@ std::string SIMPLNX_EXPORT GetNameFromBuffer(std::string_view buffer);
  * @param id Supplies a valid named HDF5 object identifier.
  * @return Complete object path from H5Iget_name().
  * @throws std::runtime_error If HDF5 cannot get the path.
- * @pre The caller does not hold Support::ApiLock().
+ * @pre The caller does not hold support::ApiLock().
  *
  * The function gets the non-recursive process-wide HDF5 API lock.
  */
@@ -89,7 +89,7 @@ std::string SIMPLNX_EXPORT GetPathFromId(IdType id);
  * @param id Supplies a valid named HDF5 object identifier.
  * @return Final path segment.
  * @throws std::runtime_error If the object path or name is invalid.
- * @pre The caller does not hold Support::ApiLock().
+ * @pre The caller does not hold support::ApiLock().
  */
 std::string SIMPLNX_EXPORT GetNameFromId(IdType id);
 

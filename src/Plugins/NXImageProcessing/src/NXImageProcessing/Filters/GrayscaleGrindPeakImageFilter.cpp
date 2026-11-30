@@ -51,7 +51,7 @@ Parameters GrayscaleGrindPeakImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -77,8 +77,8 @@ IFilter::PreflightResult GrayscaleGrindPeakImageFilter::preflightImpl(const Data
   // requireScalar=true: the grayscale reconstruction engine is defined on scalar images (matching the legacy ITK
   // operator); the shared preflight also validates type membership and the geometry/tuple match.
   return {.output_actions =
-              ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
-                                                                                                                            /*requireScalar=*/true)};
+              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
+                                                                                                                               /*requireScalar=*/true)};
 }
 Result<> GrayscaleGrindPeakImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                                     const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
@@ -91,8 +91,8 @@ Result<> GrayscaleGrindPeakImageFilter::executeImpl(DataStructure& dataStructure
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
 
   // GrindPeak == reconstruct-by-dilation of the min-border marker under the input mask; height is unused here.
-  return ImageProcessing::ExecuteMorphologicalReconstructionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, ImageProcessing::ReconstructOp::Dilation, fullyConnected,
-                                                                        ImageProcessing::detail::ReconMarker::GrindPeakMinBorder, /*height=*/0.0, shouldCancel, messageHandler);
+  return image_processing::ExecuteMorphologicalReconstructionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::ReconstructOp::Dilation, fullyConnected,
+                                                                         image_processing::detail::ReconMarker::GrindPeakMinBorder, /*height=*/0.0, shouldCancel, messageHandler);
 }
 
 namespace

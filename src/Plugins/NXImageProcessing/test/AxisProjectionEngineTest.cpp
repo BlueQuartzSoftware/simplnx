@@ -27,8 +27,8 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
-namespace projection_detail = nx::core::ImageProcessing::detail;
+using namespace nx::core::image_processing;
+namespace projection_detail = nx::core::image_processing::detail;
 
 namespace
 {

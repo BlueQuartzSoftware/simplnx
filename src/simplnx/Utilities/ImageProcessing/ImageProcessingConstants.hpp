@@ -7,7 +7,7 @@
 
 #include <set>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 // Error codes (offset chosen to avoid collision with core/ITK codes).
 inline constexpr int32 k_UnsupportedDataType = -8000;
@@ -127,4 +127,4 @@ DataType GetMappedOutputType(DataType inputType)
 {
   return ExecuteDataFunctionNoBool(detail::MappedOutputTypeFn<OutTypeMap>{}, inputType);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

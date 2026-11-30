@@ -18,7 +18,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -173,7 +173,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: hybrid vector-plane r
   VectorScratchCountingDataStore scratch(ShapeType{4, 1, k_PlaneValues}, ShapeType{3}, 0);
   std::vector<int32> prefix(k_PrefixPlanes * k_VectorValues);
   std::atomic_bool shouldCancel{false};
-  ImageProcessing::detail::DanielssonHybridVectorPlaneStore router(scratch, prefix, k_PrefixPlanes, k_VectorValues, shouldCancel);
+  image_processing::detail::DanielssonHybridVectorPlaneStore router(scratch, prefix, k_PrefixPlanes, k_VectorValues, shouldCancel);
 
   const std::vector<int32> prefixValues(k_VectorValues, 17);
   const std::vector<int32> secondPrefixValues(k_VectorValues, 23);
@@ -211,8 +211,8 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: compact vector scratc
   std::vector<int32> prefix;
   std::vector<int16> staging(k_VectorValues);
   std::atomic_bool shouldCancel{false};
-  ImageProcessing::detail::DanielssonVectorTransferStats transferStats;
-  ImageProcessing::detail::DanielssonCompactHybridVectorPlaneStore router(scratch, prefix, staging, 0, k_VectorValues, shouldCancel, &transferStats);
+  image_processing::detail::DanielssonVectorTransferStats transferStats;
+  image_processing::detail::DanielssonCompactHybridVectorPlaneStore router(scratch, prefix, staging, 0, k_VectorValues, shouldCancel, &transferStats);
   const std::vector<int32> values{std::numeric_limits<int16>::lowest(), -17, 0, 23, 1024, std::numeric_limits<int16>::max()};
   auto writePlaneResult4 = router.writePlane(1, values);
   SIMPLNX_RESULT_REQUIRE_VALID(writePlaneResult4);
@@ -229,8 +229,8 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: compact vector scratc
   tooLarge.back() = std::numeric_limits<int16>::max() + 1;
   auto writePlaneResult5 = router.writePlane(2, tooLarge);
   SIMPLNX_RESULT_REQUIRE_INVALID(writePlaneResult5);
-  REQUIRE(ImageProcessing::detail::DanielssonCanUseCompactVectorScratch(SizeVec3Type{16383, 1, 1}));
-  REQUIRE_FALSE(ImageProcessing::detail::DanielssonCanUseCompactVectorScratch(SizeVec3Type{16384, 1, 1}));
+  REQUIRE(image_processing::detail::DanielssonCanUseCompactVectorScratch(SizeVec3Type{16383, 1, 1}));
+  REQUIRE_FALSE(image_processing::detail::DanielssonCanUseCompactVectorScratch(SizeVec3Type{16384, 1, 1}));
 }
 
 template <class T>
@@ -325,28 +325,28 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: tracked update keeps 
                 {
                   std::array<int32, 3> plainHere = initialHere;
                   std::array<int32, 3> trackedHere = initialHere;
-                  float64 hereNorm = ImageProcessing::detail::DanielssonVectorNorm(trackedHere.data(), useSpacing, spacing.data());
+                  float64 hereNorm = image_processing::detail::DanielssonVectorNorm(trackedHere.data(), useSpacing, spacing.data());
 
-                  ImageProcessing::detail::DanielssonUpdateCore(plainHere.data(), there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
-                  ImageProcessing::detail::DanielssonUpdateCoreTracked(trackedHere.data(), hereNorm, there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
+                  image_processing::detail::DanielssonUpdateCore(plainHere.data(), there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
+                  image_processing::detail::DanielssonUpdateCoreTracked(trackedHere.data(), hereNorm, there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
 
                   CAPTURE(useSpacing, hereX, hereY, hereZ, thereX, thereY, thereZ, offset[0], offset[1], offset[2]);
                   REQUIRE(trackedHere == plainHere);
-                  REQUIRE(hereNorm == ImageProcessing::detail::DanielssonVectorNorm(trackedHere.data(), useSpacing, spacing.data()));
+                  REQUIRE(hereNorm == image_processing::detail::DanielssonVectorNorm(trackedHere.data(), useSpacing, spacing.data()));
                 }
 
                 std::array<int32, 3> plainChain = initialHere;
                 std::array<int32, 3> trackedChain = initialHere;
-                float64 chainNorm = ImageProcessing::detail::DanielssonVectorNorm(trackedChain.data(), useSpacing, spacing.data());
+                float64 chainNorm = image_processing::detail::DanielssonVectorNorm(trackedChain.data(), useSpacing, spacing.data());
                 for(const std::array<int32, 3>& offset : k_ChainOffsets)
                 {
-                  ImageProcessing::detail::DanielssonUpdateCore(plainChain.data(), there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
-                  ImageProcessing::detail::DanielssonUpdateCoreTracked(trackedChain.data(), chainNorm, there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
+                  image_processing::detail::DanielssonUpdateCore(plainChain.data(), there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
+                  image_processing::detail::DanielssonUpdateCoreTracked(trackedChain.data(), chainNorm, there.data(), offset[0], offset[1], offset[2], useSpacing, spacing.data());
                 }
 
                 CAPTURE(useSpacing, hereX, hereY, hereZ, thereX, thereY, thereZ);
                 REQUIRE(trackedChain == plainChain);
-                REQUIRE(chainNorm == ImageProcessing::detail::DanielssonVectorNorm(trackedChain.data(), useSpacing, spacing.data()));
+                REQUIRE(chainNorm == image_processing::detail::DanielssonVectorNorm(trackedChain.data(), useSpacing, spacing.data()));
               }
             }
           }
@@ -632,28 +632,28 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: mixed storage selects
   SECTION("resident input and resident output preserve the input format")
   {
     const auto selectedFormat =
-        nx::core::ImageProcessing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore");
+        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore");
     REQUIRE(selectedFormat == DataStore<float32>::k_DataStore);
   }
 
   SECTION("resident input and OOC output select the output format")
   {
     const auto selectedFormat =
-        nx::core::ImageProcessing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(selectedFormat == k_OutputOocFormat);
   }
 
   SECTION("OOC input and resident output select the input format")
   {
     const auto selectedFormat =
-        nx::core::ImageProcessing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore);
+        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore);
     REQUIRE(selectedFormat == k_InputOocFormat);
   }
 
   SECTION("OOC input takes precedence when both endpoints are OOC")
   {
     const auto selectedFormat =
-        nx::core::ImageProcessing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(selectedFormat == k_InputOocFormat);
   }
 }
@@ -667,18 +667,18 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident state requir
   constexpr usize k_ValueCount = k_SliceValues * k_DimZ;
   constexpr usize k_VisitCount = (2 * k_DimX - 2) + (2 * k_DimY - 2) + (2 * k_DimZ - 2);
   constexpr usize k_ExpectedBytes =
-      k_ValueCount * (3 * sizeof(int32) + sizeof(uint8)) + k_SliceValues * sizeof(uint8) + k_SliceValues * sizeof(float32) + k_VisitCount * sizeof(ImageProcessing::detail::AxisVisit);
+      k_ValueCount * (3 * sizeof(int32) + sizeof(uint8)) + k_SliceValues * sizeof(uint8) + k_SliceValues * sizeof(float32) + k_VisitCount * sizeof(image_processing::detail::AxisVisit);
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(dims);
+  auto requiredResult = image_processing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ExpectedBytes);
-  auto calculateDanielssonResidentWorkingMemoryBytesResult = ImageProcessing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  auto calculateDanielssonResidentWorkingMemoryBytesResult = image_processing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(calculateDanielssonResidentWorkingMemoryBytesResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseDanielssonResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseDanielssonResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseDanielssonResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseDanielssonResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   // Cache budgets of at most 1 GiB avoid the machine-dependent upper cap.
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -686,7 +686,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident state requir
   manager.clear();
   REQUIRE_FALSE(manager.setBudgetBytes(256 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveDanielssonResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveDanielssonResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 64 * k_MiB);
@@ -695,7 +695,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident state requir
 
   REQUIRE_FALSE(manager.setBudgetBytes(512 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveDanielssonResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveDanielssonResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -714,14 +714,14 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: the slab path reads e
   constexpr usize k_ValueCount = k_SliceValues * k_DimZ;
   constexpr usize k_VisitCount = (2 * k_DimX - 2) + (2 * k_DimY - 2) + (2 * k_DimZ - 2);
   constexpr uint64 k_RequiredBytes =
-      k_ValueCount * (3 * sizeof(int32) + sizeof(uint8)) + k_SliceValues * sizeof(uint8) + k_SliceValues * sizeof(float32) + k_VisitCount * sizeof(ImageProcessing::detail::AxisVisit);
+      k_ValueCount * (3 * sizeof(int32) + sizeof(uint8)) + k_SliceValues * sizeof(uint8) + k_SliceValues * sizeof(float32) + k_VisitCount * sizeof(image_processing::detail::AxisVisit);
   constexpr uint64 k_PartialBudgetBytes = 8192;
   constexpr uint64 k_CompleteBudgetBytes = 4 * k_RequiredBytes;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
   const FloatVec3Type spacing{1.0f, 1.0f, 1.0f};
   const std::vector<int32> pattern = MakePattern(k_DimX, k_DimY, k_DimZ);
   const std::vector<float32> expected = RunInCore<uint8>(pattern, k_DimX, k_DimY, k_DimZ, true, false, spacing);
-  const auto requiredResult = ImageProcessing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(dims);
+  const auto requiredResult = image_processing::detail::CalculateDanielssonResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_RequiredBytes);
 
@@ -763,9 +763,9 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: scalar axis visits ma
 {
   for(const int64 length : {int64{1}, int64{2}, int64{5}})
   {
-    const std::vector<ImageProcessing::detail::AxisVisit> expected = ImageProcessing::detail::BuildAxisVisits(length);
-    std::vector<ImageProcessing::detail::AxisVisit> actual;
-    ImageProcessing::detail::ForEachAxisVisit(length, [&](const ImageProcessing::detail::AxisVisit& visit) { actual.push_back(visit); });
+    const std::vector<image_processing::detail::AxisVisit> expected = image_processing::detail::BuildAxisVisits(length);
+    std::vector<image_processing::detail::AxisVisit> actual;
+    image_processing::detail::ForEachAxisVisit(length, [&](const image_processing::detail::AxisVisit& visit) { actual.push_back(visit); });
     CAPTURE(length);
     REQUIRE(actual.size() == expected.size());
     for(usize index = 0; index < expected.size(); ++index)
@@ -774,53 +774,53 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: scalar axis visits ma
       REQUIRE(actual[index].pull == expected[index].pull);
     }
   }
-  REQUIRE(ImageProcessing::detail::DanielssonVisitArraysFit(512, 512, 128));
-  REQUIRE_FALSE(ImageProcessing::detail::DanielssonVisitArraysFit(8, 7, 6, 0));
-  REQUIRE_FALSE(ImageProcessing::detail::DanielssonVisitArraysFit(1, 1, 1000000000));
+  REQUIRE(image_processing::detail::DanielssonVisitArraysFit(512, 512, 128));
+  REQUIRE_FALSE(image_processing::detail::DanielssonVisitArraysFit(8, 7, 6, 0));
+  REQUIRE_FALSE(image_processing::detail::DanielssonVisitArraysFit(1, 1, 1000000000));
 }
 
 TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: 2D planner bounds blocks and overwide rows", "[NXImageProcessing][DanielssonDistanceMapEngine]")
 {
-  const auto benchmark = ImageProcessing::detail::BuildDanielsson2DBufferPlan(5888, 5888, sizeof(uint8));
+  const auto benchmark = image_processing::detail::BuildDanielsson2DBufferPlan(5888, 5888, sizeof(uint8));
   REQUIRE(benchmark.valid);
   REQUIRE(benchmark.core_cols == 5888);
   REQUIRE(benchmark.core_rows > 1);
-  REQUIRE(benchmark.resident_bytes <= ImageProcessing::detail::k_Danielsson2DResidentLimit);
+  REQUIRE(benchmark.resident_bytes <= image_processing::detail::k_Danielsson2DResidentLimit);
 
   for(const usize inputBytes : {sizeof(uint8), sizeof(uint64)})
   {
-    const auto stress = ImageProcessing::detail::BuildDanielsson2DBufferPlan(16385, 1025, inputBytes);
+    const auto stress = image_processing::detail::BuildDanielsson2DBufferPlan(16385, 1025, inputBytes);
     CAPTURE(inputBytes);
     REQUIRE(stress.valid);
     REQUIRE(stress.core_cols == 16385);
     REQUIRE(stress.core_rows > 0);
-    REQUIRE(stress.resident_bytes <= ImageProcessing::detail::k_Danielsson2DResidentLimit);
+    REQUIRE(stress.resident_bytes <= image_processing::detail::k_Danielsson2DResidentLimit);
   }
 
-  const auto overwide = ImageProcessing::detail::BuildDanielsson2DBufferPlan(100000000, 2, sizeof(uint8));
+  const auto overwide = image_processing::detail::BuildDanielsson2DBufferPlan(100000000, 2, sizeof(uint8));
   REQUIRE(overwide.valid);
   REQUIRE(overwide.core_cols < 100000000);
   REQUIRE(overwide.core_rows == 1);
-  REQUIRE(overwide.resident_bytes <= ImageProcessing::detail::k_Danielsson2DResidentLimit);
+  REQUIRE(overwide.resident_bytes <= image_processing::detail::k_Danielsson2DResidentLimit);
 
   constexpr usize k_SmallLimit = 6000;
-  const auto forcedTiled = ImageProcessing::detail::BuildDanielsson2DBufferPlan(100, 8, sizeof(uint8), k_SmallLimit);
+  const auto forcedTiled = image_processing::detail::BuildDanielsson2DBufferPlan(100, 8, sizeof(uint8), k_SmallLimit);
   REQUIRE(forcedTiled.valid);
   REQUIRE(forcedTiled.core_cols < 100);
   REQUIRE(forcedTiled.core_rows == 1);
   REQUIRE(forcedTiled.resident_bytes <= k_SmallLimit);
 
-  const auto oneCell = ImageProcessing::detail::BuildDanielsson2DBufferPlan(1, 1, sizeof(uint64));
+  const auto oneCell = image_processing::detail::BuildDanielsson2DBufferPlan(1, 1, sizeof(uint64));
   REQUIRE(oneCell.valid);
-  REQUIRE(oneCell.resident_bytes <= ImageProcessing::detail::k_Danielsson2DResidentLimit);
+  REQUIRE(oneCell.resident_bytes <= image_processing::detail::k_Danielsson2DResidentLimit);
 }
 
 TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: 2D planner rejects invalid and overflow dimensions", "[NXImageProcessing][DanielssonDistanceMapEngine]")
 {
-  const auto overflow = ImageProcessing::detail::BuildDanielsson2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint64));
-  const auto offsetOverflow = ImageProcessing::detail::BuildDanielsson2DBufferPlan(ImageProcessing::detail::k_DanielssonMaxDimension + 1, 1, sizeof(uint8));
-  const auto zeroX = ImageProcessing::detail::BuildDanielsson2DBufferPlan(0, 1, sizeof(uint8));
-  const auto zeroY = ImageProcessing::detail::BuildDanielsson2DBufferPlan(1, 0, sizeof(uint8));
+  const auto overflow = image_processing::detail::BuildDanielsson2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint64));
+  const auto offsetOverflow = image_processing::detail::BuildDanielsson2DBufferPlan(image_processing::detail::k_DanielssonMaxDimension + 1, 1, sizeof(uint8));
+  const auto zeroX = image_processing::detail::BuildDanielsson2DBufferPlan(0, 1, sizeof(uint8));
+  const auto zeroY = image_processing::detail::BuildDanielsson2DBufferPlan(1, 0, sizeof(uint8));
   REQUIRE_FALSE(overflow.valid);
   REQUIRE(overflow.overflow);
   REQUIRE_FALSE(offsetOverflow.valid);
@@ -841,13 +841,13 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident vector-prefi
   constexpr usize k_GrantBytes = 128ULL * 1024ULL * 1024ULL;
   // The bounded path keeps one input plane, two live int32 vector planes, one float32 output plane, one int16
   // staging plane, and the X/Y reflective-visit payload while processing the Z schedule.
-  constexpr usize k_AxisVisitBytes = 2 * (2 * k_DimX - 2) * sizeof(ImageProcessing::detail::AxisVisit);
+  constexpr usize k_AxisVisitBytes = 2 * (2 * k_DimX - 2) * sizeof(image_processing::detail::AxisVisit);
   constexpr usize k_FixedBytes = k_PlaneValues * (sizeof(uint8) + 2 * 3 * sizeof(int32) + sizeof(float32) + 3 * sizeof(int16)) + k_AxisVisitBytes;
   constexpr usize k_VectorPlaneBytes = k_PlaneValues * 3 * sizeof(int32);
   constexpr usize k_ExpectedPrefixPlanes = (k_GrantBytes - k_FixedBytes) / k_VectorPlaneBytes;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  const auto partialPlan = ImageProcessing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(dims, k_GrantBytes);
+  const auto partialPlan = image_processing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(dims, k_GrantBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(partialPlan);
   REQUIRE(partialPlan.value().fixed_bytes == k_FixedBytes);
   REQUIRE(partialPlan.value().axis_visit_bytes == k_AxisVisitBytes);
@@ -857,21 +857,21 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident vector-prefi
   REQUIRE(partialPlan.value().resident_prefix_values == k_ExpectedPrefixPlanes * k_PlaneValues * 3);
   REQUIRE(partialPlan.value().resident_bytes <= k_GrantBytes);
 
-  const auto noPrefixPlan = ImageProcessing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(dims, k_FixedBytes - 1);
+  const auto noPrefixPlan = image_processing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(dims, k_FixedBytes - 1);
   SIMPLNX_RESULT_REQUIRE_VALID(noPrefixPlan);
   REQUIRE(noPrefixPlan.value().resident_prefix_planes == 0);
   REQUIRE(noPrefixPlan.value().resident_bytes == 0);
 
-  const auto turnaroundPlan = ImageProcessing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{7, 5, 4}, std::numeric_limits<usize>::max());
+  const auto turnaroundPlan = image_processing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{7, 5, 4}, std::numeric_limits<usize>::max());
   SIMPLNX_RESULT_REQUIRE_VALID(turnaroundPlan);
   REQUIRE(turnaroundPlan.value().resident_prefix_planes == 2);
 
-  constexpr usize k_OverLimitDim = ImageProcessing::detail::k_DanielssonVisitArrayLimit / (2 * sizeof(ImageProcessing::detail::AxisVisit)) + 2;
-  const auto generatedPlan = ImageProcessing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{k_OverLimitDim, 1, 3}, std::numeric_limits<usize>::max());
+  constexpr usize k_OverLimitDim = image_processing::detail::k_DanielssonVisitArrayLimit / (2 * sizeof(image_processing::detail::AxisVisit)) + 2;
+  const auto generatedPlan = image_processing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{k_OverLimitDim, 1, 3}, std::numeric_limits<usize>::max());
   SIMPLNX_RESULT_REQUIRE_VALID(generatedPlan);
   REQUIRE(generatedPlan.value().axis_visit_bytes == 0);
 
-  auto createDanielssonResidentVectorPrefixPlanResult = ImageProcessing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2}, k_GrantBytes);
+  auto createDanielssonResidentVectorPrefixPlanResult = image_processing::detail::CreateDanielssonResidentVectorPrefixPlan<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2}, k_GrantBytes);
   SIMPLNX_RESULT_REQUIRE_INVALID(createDanielssonResidentVectorPrefixPlanResult);
 
   // The last forward state remains in the two existing live vector planes at the Z turnaround. A prefix can therefore
@@ -896,7 +896,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident vector prefi
     std::atomic_bool shouldCancel{false};
     IFilter::MessageHandler messageHandler{};
     DanielssonDistanceSlab<uint8> engine(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, squared, useSpacing, spacing, shouldCancel, messageHandler,
-                                         ImageProcessing::detail::k_Danielsson2DResidentLimit, ImageProcessing::detail::k_DanielssonVisitArrayLimit, prefixPlanes);
+                                         image_processing::detail::k_Danielsson2DResidentLimit, image_processing::detail::k_DanielssonVisitArrayLimit, prefixPlanes);
     auto engineResult = engine();
     SIMPLNX_RESULT_REQUIRE_VALID(engineResult);
     std::vector<float32> output(pattern.size());
@@ -924,7 +924,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: compact scratch prese
   constexpr usize k_DimZ = 3;
   constexpr usize k_VoxelCount = k_DimX * k_DimY * k_DimZ;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
-  REQUIRE(ImageProcessing::detail::DanielssonCanUseCompactVectorScratch(dims));
+  REQUIRE(image_processing::detail::DanielssonCanUseCompactVectorScratch(dims));
 
   std::vector<uint8> pattern(k_VoxelCount, uint8{0});
   pattern[FlatIndex(0, 0, 1, k_DimX, k_DimY)] = 1;
@@ -940,7 +940,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: compact scratch prese
   auto inCoreResult = inCore();
   SIMPLNX_RESULT_REQUIRE_VALID(inCoreResult);
   DanielssonDistanceSlab<uint8> slab(inputStore, slabOutput, dims, /*squaredDistance=*/true, /*useSpacing=*/false, FloatVec3Type{1.0F, 1.0F, 1.0F}, shouldCancel, messageHandler,
-                                     ImageProcessing::detail::k_Danielsson2DResidentLimit, /*visitArrayLimit=*/0);
+                                     image_processing::detail::k_Danielsson2DResidentLimit, /*visitArrayLimit=*/0);
   auto slabResult = slab();
   SIMPLNX_RESULT_REQUIRE_VALID(slabResult);
 
@@ -970,9 +970,9 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: fused 3D schedule tra
   DataStore<float32> outputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0F);
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  ImageProcessing::detail::DanielssonVectorTransferStats transferStats;
+  image_processing::detail::DanielssonVectorTransferStats transferStats;
   DanielssonDistanceSlab<uint8> engine(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, /*squaredDistance=*/true, /*useSpacing=*/false, FloatVec3Type{1.0F, 1.0F, 1.0F}, shouldCancel,
-                                       messageHandler, ImageProcessing::detail::k_Danielsson2DResidentLimit, ImageProcessing::detail::k_DanielssonVisitArrayLimit, k_PrefixPlanes, &transferStats);
+                                       messageHandler, image_processing::detail::k_Danielsson2DResidentLimit, image_processing::detail::k_DanielssonVisitArrayLimit, k_PrefixPlanes, &transferStats);
   auto engineResult = engine();
   SIMPLNX_RESULT_REQUIRE_VALID(engineResult);
 

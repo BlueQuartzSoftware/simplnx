@@ -2,7 +2,7 @@
 
 #include <new>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T, bool UseTemporaryWork>
 template <bool Dilation>
@@ -521,4 +521,4 @@ SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS(float32);
 SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS(float64);
 
 #undef SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

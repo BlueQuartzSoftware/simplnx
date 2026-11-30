@@ -73,18 +73,18 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: resident st
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto float32Result = ImageProcessing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float32>(dims);
+  auto float32Result = image_processing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float32>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(float32Result);
   REQUIRE(float32Result.value() == k_ValueCount * (sizeof(float32) + 2 * sizeof(float32)));
   REQUIRE(float32Result.value() == 96 * k_MiB);
-  auto float64Result = ImageProcessing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float64>(dims);
+  auto float64Result = image_processing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float64>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(float64Result);
   REQUIRE(float64Result.value() == 128 * k_MiB);
-  auto overflowResult = ImageProcessing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float64>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  auto overflowResult = image_processing::detail::CalculateLaplacianRecursiveGaussianResidentWorkingMemoryBytes<float64>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseLaplacianRecursiveGaussianResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseLaplacianRecursiveGaussianResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseLaplacianRecursiveGaussianResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseLaplacianRecursiveGaussianResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   // Cache budgets of at most 1 GiB avoid the machine-dependent upper cap.
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -92,7 +92,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: resident st
   manager.clear();
   REQUIRE_FALSE(manager.setBudgetBytes(256 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveLaplacianRecursiveGaussianResidentWorkingMemory<float32>(dims);
+    auto allocationResult = image_processing::detail::ReserveLaplacianRecursiveGaussianResidentWorkingMemory<float32>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 64 * k_MiB);
@@ -101,7 +101,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: resident st
 
   REQUIRE_FALSE(manager.setBudgetBytes(512 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveLaplacianRecursiveGaussianResidentWorkingMemory<float32>(dims);
+    auto allocationResult = image_processing::detail::ReserveLaplacianRecursiveGaussianResidentWorkingMemory<float32>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == float32Result.value());
@@ -134,7 +134,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
     args.insertOrAssign(LaplacianFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
     const auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::ImageProcessing::k_RecursiveGaussianTooFewPixels);
+    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_RecursiveGaussianTooFewPixels);
   }
   // The "too-few-pixels" arm above trips via X == 3. ValidateSeparableImageDims separately rejects a genuinely 3D image
   // (Z > 1) whose Z < 4 (`zIs2D || dims[2] >= 4`, zIs2D == (dims[2]==1)); a Z of 2 or 3 (NOT treated as 2D) hits that
@@ -153,7 +153,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
     args.insertOrAssign(LaplacianFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
     const auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::ImageProcessing::k_RecursiveGaussianTooFewPixels);
+    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_RecursiveGaussianTooFewPixels);
   }
   SECTION("3D image with Z==3 rejected (too few Z pixels)")
   {
@@ -169,7 +169,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
     args.insertOrAssign(LaplacianFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
     const auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::ImageProcessing::k_RecursiveGaussianTooFewPixels);
+    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_RecursiveGaussianTooFewPixels);
   }
   SECTION("Z==1 accepted as a 2D image")
   {
@@ -201,7 +201,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
     args.insertOrAssign(LaplacianFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
     const auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::ImageProcessing::k_RecursiveGaussianNonPositiveSigma);
+    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_RecursiveGaussianNonPositiveSigma);
   }
 }
 

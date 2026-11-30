@@ -8,7 +8,7 @@
 
 #include <atomic>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -57,4 +57,4 @@ Result<> ExecuteMaskImageFilter(DataStructure& dataStructure, const DataPath& in
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

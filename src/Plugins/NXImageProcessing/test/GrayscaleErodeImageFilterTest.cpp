@@ -17,7 +17,7 @@ TEST_CASE("NXImageProcessing::GrayscaleErodeImageFilter: Computed-expected (Annu
   using morph_test::KernelType;
   auto build = [](DataStructure& dataStructure, usize dx, usize dy, usize dz) { return morph_test::BuildMorphologyImage<float32>(dataStructure, dx, dy, dz); };
   const auto setParams = morph_test::DefaultKernelParamSetter<GrayscaleErodeImageFilter>();
-  constexpr auto k_Erode = ImageProcessing::MorphOp::Erode;
+  constexpr auto k_Erode = image_processing::MorphOp::Erode;
 
   SECTION("Annulus 3D r{1,1,1}")
   {

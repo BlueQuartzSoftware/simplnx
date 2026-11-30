@@ -16,7 +16,7 @@
 
 using namespace nx::core;
 namespace omt = object_morph_test;
-using nx::core::ImageProcessing::KernelType;
+using nx::core::image_processing::KernelType;
 
 namespace
 {
@@ -49,7 +49,7 @@ const std::vector<omt::ObjCase> k_ParityConfigs = {{.label = "3D r{1,1,1}", .rad
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: Computed-expected grid (Ball/Box/Cross)", "[NXImageProcessing][DilateObjectMorphologyImageFilter]")
 {
-  constexpr auto k_Dilate = ImageProcessing::ObjectMorphOp::Dilate;
+  constexpr auto k_Dilate = image_processing::ObjectMorphOp::Dilate;
   const std::vector<std::pair<const char*, KernelType>> kernels = {{"Ball", KernelType::Ball}, {"Box", KernelType::Box}, {"Cross", KernelType::Cross}};
 
   SECTION("ObjectValue=1 (uint8)")
@@ -95,7 +95,7 @@ TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: Annulus compute
 {
   const auto build = [](DataStructure& dataStructure, usize dx, usize dy, usize dz) { return omt::BuildObjectImage<uint8>(dataStructure, dx, dy, dz, uint8{1}, uint8{0}); };
   const auto setParams = omt::DilateParamSetter<DilateObjectMorphologyImageFilter>(1.0);
-  constexpr auto k_Dilate = ImageProcessing::ObjectMorphOp::Dilate;
+  constexpr auto k_Dilate = image_processing::ObjectMorphOp::Dilate;
 
   SECTION("Annulus 3D r{1,1,1}")
   {
@@ -120,7 +120,7 @@ TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: float32 exact-e
 {
   const auto build = [](DataStructure& dataStructure, usize dx, usize dy, usize dz) { return omt::BuildObjectImage<float32>(dataStructure, dx, dy, dz, 3.0f, 0.0f); };
   const auto setParams = omt::DilateParamSetter<DilateObjectMorphologyImageFilter>(3.0);
-  omt::RunObjectMorphologyComputedExpected<DilateObjectMorphologyImageFilter, float32>(build, 12, 12, 12, KernelType::Ball, {2, 2, 2}, ImageProcessing::ObjectMorphOp::Dilate, 3.0f, 0.0f, setParams);
+  omt::RunObjectMorphologyComputedExpected<DilateObjectMorphologyImageFilter, float32>(build, 12, 12, 12, KernelType::Ball, {2, 2, 2}, image_processing::ObjectMorphOp::Dilate, 3.0f, 0.0f, setParams);
 }
 
 // -----------------------------------------------------------------------------
@@ -200,7 +200,7 @@ TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: Computed-expect
   const usize numSlots = k_D * k_D * k_D;
   REQUIRE(outStore.getSize() == numSlots);
 
-  const std::vector<uint8> expected = omt::ObjectMorphologyOracle<uint8>(input, k_D, k_D, k_D, KernelType::Ball, {2, 2, 2}, ImageProcessing::ObjectMorphOp::Dilate, k_ObjectValue, k_BackgroundValue);
+  const std::vector<uint8> expected = omt::ObjectMorphologyOracle<uint8>(input, k_D, k_D, k_D, KernelType::Ball, {2, 2, 2}, image_processing::ObjectMorphOp::Dilate, k_ObjectValue, k_BackgroundValue);
 
   // Stream the output in bounded chunks and compare.
   constexpr usize k_ChunkValues = 65536;
@@ -370,14 +370,14 @@ TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: Preflight cast-
 TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: ITK real-image golden (float)", "[NXImageProcessing][ItkGolden][DilateObjectMorphologyImageFilter]")
 {
   object_morph_test::RunObjectMorphologyItkGoldenBaseline<DilateObjectMorphologyImageFilter, float32>("RA-Slice-Float.nrrd", "BasicFilters_DilateObjectMorphologyImageFilter_float.nrrd",
-                                                                                                      ImageProcessing::ObjectMorphOp::Dilate, 1.0f, 0.0f,
+                                                                                                      image_processing::ObjectMorphOp::Dilate, 1.0f, 0.0f,
                                                                                                       object_morph_test::DilateParamSetter<DilateObjectMorphologyImageFilter>(1.0), 0.01);
 }
 
 TEST_CASE("NXImageProcessing::DilateObjectMorphologyImageFilter: ITK real-image golden (short)", "[NXImageProcessing][ItkGolden][DilateObjectMorphologyImageFilter]")
 {
   object_morph_test::RunObjectMorphologyItkGoldenBaseline<DilateObjectMorphologyImageFilter, int16>("RA-Slice-Short.nrrd", "BasicFilters_DilateObjectMorphologyImageFilter_short.nrrd",
-                                                                                                    ImageProcessing::ObjectMorphOp::Dilate, int16{1}, int16{0},
+                                                                                                    image_processing::ObjectMorphOp::Dilate, int16{1}, int16{0},
                                                                                                     object_morph_test::DilateParamSetter<DilateObjectMorphologyImageFilter>(1.0), 0.01);
 }
 

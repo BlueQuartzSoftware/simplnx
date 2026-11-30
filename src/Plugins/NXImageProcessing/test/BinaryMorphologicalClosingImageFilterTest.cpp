@@ -90,7 +90,7 @@ TEST_CASE("NXImageProcessing::BinaryMorphologicalClosingImageFilter: Rejects non
   auto executeResult = filter.execute(dataStructure, args);
   REQUIRE(executeResult.result.invalid()); // non-binary input rejected at execute
   REQUIRE_FALSE(executeResult.result.errors().empty());
-  REQUIRE(executeResult.result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+  REQUIRE(executeResult.result.errors()[0].code == image_processing::k_NonBinaryInput);
 }
 
 // -----------------------------------------------------------------------------

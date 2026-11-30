@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -397,4 +397,4 @@ Result<> ExecuteFiniteDifferenceImageFilter(DataStructure& dataStructure, const 
   return TypeSetPolicy::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

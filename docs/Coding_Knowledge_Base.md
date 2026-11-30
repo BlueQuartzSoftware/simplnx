@@ -785,7 +785,7 @@ Reset a prior fixed notation explicitly with `std::defaultfloat`. For printf, us
 ### Write floating-point output through a saturating cast
 
 **Rule:** a filter whose output type can be an integer type (for example an output type that follows the input type)
-writes each computed finite floating-point value through `ImageProcessing::detail::SaturateCastFromDouble<U>()`, which
+writes each computed finite floating-point value through `image_processing::detail::SaturateCastFromDouble<U>()`, which
 clamps it to the range of `U`, and reports one warning with the number of clipped values. A NaN or an infinity computed
 for an integer output is an error that names the value's index and the output type; it is never written as 0. The
 general rule is in the numeric-correctness reference of `cpp-best-practices`.

@@ -10,7 +10,7 @@
 #include <atomic>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -76,4 +76,4 @@ Result<> ExecuteObjectMorphologyImageFilter(DataStructure& dataStructure, const 
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

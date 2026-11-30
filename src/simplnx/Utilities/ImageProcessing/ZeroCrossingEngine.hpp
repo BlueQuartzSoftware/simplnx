@@ -23,7 +23,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -489,4 +489,4 @@ Result<> ApplyZeroCrossing(const AbstractDataStore<T>& inStore, AbstractDataStor
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

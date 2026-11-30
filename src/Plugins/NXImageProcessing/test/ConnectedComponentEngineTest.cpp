@@ -18,7 +18,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -223,22 +223,22 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: resident provisional lab
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateConnectedComponentResidentProvisionalBytes(dims);
+  auto requiredResult = image_processing::detail::CalculateConnectedComponentResidentProvisionalBytes(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ValueCount * sizeof(uint32));
   REQUIRE(requiredResult.value() == 128 * k_MiB);
-  const auto overflowResult = ImageProcessing::detail::CalculateConnectedComponentResidentProvisionalBytes(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  const auto overflowResult = image_processing::detail::CalculateConnectedComponentResidentProvisionalBytes(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseConnectedComponentResidentProvisional(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseConnectedComponentResidentProvisional(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseConnectedComponentResidentProvisional(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseConnectedComponentResidentProvisional(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
   manager.clear();
   manager.setBudgetBytes(256 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveConnectedComponentResidentProvisional(dims);
+    auto allocationResult = image_processing::detail::ReserveConnectedComponentResidentProvisional(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 64 * k_MiB);
@@ -247,7 +247,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: resident provisional lab
 
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveConnectedComponentResidentProvisional(dims);
+    auto allocationResult = image_processing::detail::ReserveConnectedComponentResidentProvisional(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -258,7 +258,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: resident provisional lab
 
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: provisional selection requires a complete resident grant", "[NXImageProcessing][ConnectedComponentEngine][WorkingMemory]")
 {
-  using ImageProcessing::detail::TryCreateConnectedComponentResidentProvisionalSelection;
+  using image_processing::detail::TryCreateConnectedComponentResidentProvisionalSelection;
 
   constexpr usize k_DimX = 512;
   constexpr usize k_DimY = 512;
@@ -296,10 +296,10 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: full resident state uses
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateConnectedComponentResidentWorkingMemoryBytes<uint8>(dims);
+  auto requiredResult = image_processing::detail::CalculateConnectedComponentResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == 214 * k_MiB + 32);
-  const auto overflowResult = ImageProcessing::detail::CalculateConnectedComponentResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  const auto overflowResult = image_processing::detail::CalculateConnectedComponentResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowResult);
 
   // Cache budgets of at most 1 GiB avoid the machine-dependent upper cap.
@@ -308,7 +308,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: full resident state uses
   manager.clear();
   REQUIRE_FALSE(manager.setBudgetBytes(768 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveConnectedComponentResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveConnectedComponentResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 192 * k_MiB);
@@ -317,7 +317,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: full resident state uses
 
   REQUIRE_FALSE(manager.setBudgetBytes(1024 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveConnectedComponentResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveConnectedComponentResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -344,7 +344,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded, resident-provis
 
   DataStore<int32> residentInput(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, int32{0});
   OutOfCoreReportingDataStore<uint32> oocOutput(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, uint32{0});
-  REQUIRE(ImageProcessing::detail::SelectConnectedComponentProvisionalDataFormat(residentInput, oocOutput) == oocOutput.getDataFormat());
+  REQUIRE(image_processing::detail::SelectConnectedComponentProvisionalDataFormat(residentInput, oocOutput) == oocOutput.getDataFormat());
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
@@ -353,7 +353,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded, resident-provis
     manager.clear();
     manager.setBudgetBytes(budgetBytes);
     {
-      auto selectionResult = ImageProcessing::detail::CreateConnectedComponentProvisionalSelection(dims, /*usesOutOfCoreEndpoint=*/true, "Unregistered-Connected-Component-Test-Format");
+      auto selectionResult = image_processing::detail::CreateConnectedComponentProvisionalSelection(dims, /*usesOutOfCoreEndpoint=*/true, "Unregistered-Connected-Component-Test-Format");
       SIMPLNX_RESULT_REQUIRE_VALID(selectionResult);
       REQUIRE(selectionResult.value().data_store != nullptr);
       REQUIRE(selectionResult.value().holdsResidentState() == expectResidentProvisional);
@@ -508,7 +508,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: grouped three-dimensiona
   std::atomic_bool shouldCancel{false};
   const auto predicate = [](int32 value) { return value != 0; };
   ScopedWorkingMemoryTuningOverride tuningOverride(tuningBytes);
-  const Result<> result = ImageProcessing::detail::ReplayThreeDimensionalLabels(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, predicate, finalLabel, shouldCancel);
+  const Result<> result = image_processing::detail::ReplayThreeDimensionalLabels(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, predicate, finalLabel, shouldCancel);
   REQUIRE(result.valid());
 
   std::vector<uint32> actual(k_VolumeValues);
@@ -637,8 +637,8 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: rejects mismatched store
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: checked true-2-D plan", "[NXImageProcessing][ConnectedComponentEngine]")
 {
   unit_test::LoadPlugins();
-  using ImageProcessing::detail::CcRun;
-  using ImageProcessing::detail::CreateConnectedComponent2DPlan;
+  using image_processing::detail::CcRun;
+  using image_processing::detail::CreateConnectedComponent2DPlan;
 
   constexpr usize k_DimX = 7;
   constexpr usize k_DimY = 11;
@@ -720,8 +720,8 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: checked true-2-D plan", 
 
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: provisional adapter supports abstract and fixed-record stores", "[NXImageProcessing][ConnectedComponentEngine]")
 {
-  using ImageProcessing::detail::ConnectedComponentProvisionalStore;
-  using ImageProcessing::detail::SweepTemporaryStore;
+  using image_processing::detail::ConnectedComponentProvisionalStore;
+  using image_processing::detail::SweepTemporaryStore;
 
   std::atomic_bool shouldCancel{false};
   const std::array<uint32, 8> expected = {3, 1, 4, 1, 5, 9, 2, 6};
@@ -751,8 +751,8 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: provisional adapter supp
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: true-2-D row blocks align to OOC chunk bands", "[NXImageProcessing][ConnectedComponentEngine]")
 {
   unit_test::LoadPlugins();
-  using ImageProcessing::detail::AlignConnectedComponent2DRows;
-  using ImageProcessing::detail::CreateConnectedComponent2DFinalChunkValues;
+  using image_processing::detail::AlignConnectedComponent2DRows;
+  using image_processing::detail::CreateConnectedComponent2DFinalChunkValues;
 
   const std::optional<ShapeType> twoRowChunks = ShapeType{1, 2, 9};
   const std::optional<ShapeType> fourRowChunks = ShapeType{1, 4, 9};
@@ -791,8 +791,8 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: true-2-D row blocks alig
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D blocks preserve connectivity and transfer caps", "[NXImageProcessing][ConnectedComponentEngine]")
 {
   unit_test::LoadPlugins();
-  using ImageProcessing::detail::CcRun;
-  using ImageProcessing::detail::CreateConnectedComponent2DPlan;
+  using image_processing::detail::CcRun;
+  using image_processing::detail::CreateConnectedComponent2DPlan;
 
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;
@@ -848,7 +848,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D blocks 
   REQUIRE(inputStore.maximumReadValues() <= std::max(labelPlanResult.value().core_rows, labelPass1PlanResult.value().core_rows) * k_DimX);
   REQUIRE(inputStore.readCount() ==
           (k_DimY + labelPass1PlanResult.value().core_rows - 1) / labelPass1PlanResult.value().core_rows + (k_DimY + labelPlanResult.value().core_rows - 1) / labelPlanResult.value().core_rows);
-  const auto finalChunkResult = ImageProcessing::detail::CreateConnectedComponent2DFinalChunkValues(mask.size(), k_DimX, labelTargetBytes, std::nullopt, std::nullopt);
+  const auto finalChunkResult = image_processing::detail::CreateConnectedComponent2DFinalChunkValues(mask.size(), k_DimX, labelTargetBytes, std::nullopt, std::nullopt);
   REQUIRE(finalChunkResult.valid());
   REQUIRE(outputStore.maximumWriteValues() <= finalChunkResult.value());
 
@@ -867,7 +867,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D blocks 
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D tiles preserve run and neighbor continuity", "[NXImageProcessing][ConnectedComponentEngine]")
 {
   unit_test::LoadPlugins();
-  using ImageProcessing::detail::CreateConnectedComponent2DPlan;
+  using image_processing::detail::CreateConnectedComponent2DPlan;
 
   constexpr usize k_DimX = 13;
   constexpr usize k_DimY = 5;
@@ -978,7 +978,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: minimum tile payload pre
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D cancellation and input errors stop before final output", "[NXImageProcessing][ConnectedComponentEngine]")
 {
   unit_test::LoadPlugins();
-  using ImageProcessing::detail::CcRun;
+  using image_processing::detail::CcRun;
 
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;

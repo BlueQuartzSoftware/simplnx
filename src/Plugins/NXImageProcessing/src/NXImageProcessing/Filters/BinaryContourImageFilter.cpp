@@ -74,7 +74,7 @@ Parameters BinaryContourImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -107,7 +107,7 @@ IFilter::PreflightResult BinaryContourImageFilter::preflightImpl(const DataStruc
   }
 
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};
@@ -117,7 +117,7 @@ IFilter::PreflightResult BinaryContourImageFilter::preflightImpl(const DataStruc
   // façade. That conversion is UNDEFINED for a non-finite or out-of-range value, so validate the parameters
   // here (the array is guaranteed present/scalar/integer by the successful checks above).
   const DataType inputType = inputArray.getDataType();
-  Result<> paramGuard = ImageProcessing::ValidateBinaryFgBgInRange(inputType, foregroundValue, backgroundValue, k_NonFiniteBinaryValue, k_BinaryValueOutOfRange, k_BinaryValueTruncated);
+  Result<> paramGuard = image_processing::ValidateBinaryFgBgInRange(inputType, foregroundValue, backgroundValue, k_NonFiniteBinaryValue, k_BinaryValueOutOfRange, k_BinaryValueTruncated);
   if(paramGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(paramGuard), OutputActions{})};
@@ -142,9 +142,9 @@ Result<> BinaryContourImageFilter::executeImpl(DataStructure& dataStructure, con
 
   // The factory casts fg/bg to the (integer) element type inside the type-dispatched façade; preflight has
   // already guaranteed the cast is well-defined.
-  const ImageProcessing::BinaryContourPredicateFactory predicateFactory{.foreground = foregroundValue, .background = backgroundValue};
+  const image_processing::BinaryContourPredicateFactory predicateFactory{.foreground = foregroundValue, .background = backgroundValue};
 
-  return ImageProcessing::ExecuteContourImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, fullyConnected, predicateFactory, shouldCancel, messageHandler);
+  return image_processing::ExecuteContourImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, fullyConnected, predicateFactory, shouldCancel, messageHandler);
 }
 
 namespace

@@ -24,15 +24,15 @@ struct RescaleIntensityOperation
   float64 output_maximum = 255.0;
 
   template <class T>
-  Result<ImageProcessing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
+  Result<image_processing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
   {
-    Result<ImageProcessing::ArrayMinMax<T>> minMaxResult = ImageProcessing::ComputeArrayMinMax<T>(inputStore, shouldCancel);
+    Result<image_processing::ArrayMinMax<T>> minMaxResult = image_processing::ComputeArrayMinMax<T>(inputStore, shouldCancel);
     if(minMaxResult.invalid())
     {
       return {nonstd::make_unexpected(std::move(minMaxResult.errors()))};
     }
 
-    ImageProcessing::ArrayStatistics<T> stats;
+    image_processing::ArrayStatistics<T> stats;
     stats.count = minMaxResult.value().count;
     stats.min = minMaxResult.value().min;
     stats.max = minMaxResult.value().max;
@@ -40,13 +40,13 @@ struct RescaleIntensityOperation
   }
 
   template <class T>
-  Result<> validate(const ImageProcessing::ArrayStatistics<T>& /*stats*/) const
+  Result<> validate(const image_processing::ArrayStatistics<T>& /*stats*/) const
   {
     return {};
   }
 
   template <class T, class U>
-  auto makeMapOp(const ImageProcessing::ArrayStatistics<T>& stats) const
+  auto makeMapOp(const image_processing::ArrayStatistics<T>& stats) const
   {
     const double inMin = static_cast<double>(stats.min);
     const double inMax = static_cast<double>(stats.max);
@@ -69,7 +69,7 @@ struct RescaleIntensityOperation
       // casting to U before clamping was undefined behavior; SaturateCastFromDouble clamps to U's range too.
       v = std::min(v, outMax);
       v = std::max(v, outMin);
-      return ImageProcessing::detail::SaturateCastFromDouble<U>(v);
+      return image_processing::detail::SaturateCastFromDouble<U>(v);
     };
   }
 };
@@ -108,7 +108,7 @@ Parameters RescaleIntensityImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));
@@ -130,7 +130,7 @@ IFilter::PreflightResult RescaleIntensityImageFilter::preflightImpl(const DataSt
   auto outputArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_OutputImageArrayName_Key);
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> RescaleIntensityImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
@@ -144,7 +144,7 @@ Result<> RescaleIntensityImageFilter::executeImpl(DataStructure& dataStructure, 
   auto outputMaximum = filterArgs.value<float64>(k_OutputMaximum_Key);
 
   const RescaleIntensityOperation operation{.output_minimum = outputMinimum, .output_maximum = outputMaximum};
-  return ImageProcessing::ExecuteTwoPassImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
+  return image_processing::ExecuteTwoPassImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
 }
 
 namespace

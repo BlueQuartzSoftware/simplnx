@@ -18,7 +18,7 @@ namespace
 {
 rt::ReconParamSetterType BallSetter(bool preserveIntensities)
 {
-  return rt::SEReconParamSetter<OpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Ball), {1, 1, 1}, preserveIntensities);
+  return rt::SEReconParamSetter<OpeningByReconstructionImageFilter>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Ball), {1, 1, 1}, preserveIntensities);
 }
 } // namespace
 
@@ -153,7 +153,7 @@ TEST_CASE("NXImageProcessing::OpeningByReconstructionImageFilter: FromSIMPLJson"
 TEST_CASE("NXImageProcessing::OpeningByReconstructionImageFilter: ITK real-image golden (OpeningByReconstruction)", "[NXImageProcessing][ItkGolden][OpeningByReconstructionImageFilter]")
 {
   rt::RunReconstructionMd5ItkGolden<OpeningByReconstructionImageFilter>("STAPLE1.png", "095f00a68a84df4396914fa758f34dcc", [](Arguments& args) {
-    args.insertOrAssign(OpeningByReconstructionImageFilter::k_KernelType_Key, std::make_any<ChoicesParameter::ValueType>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Ball)));
+    args.insertOrAssign(OpeningByReconstructionImageFilter::k_KernelType_Key, std::make_any<ChoicesParameter::ValueType>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Ball)));
     args.insertOrAssign(OpeningByReconstructionImageFilter::k_KernelRadius_Key, std::make_any<std::vector<uint32>>(std::vector<uint32>{1, 1, 1}));
   });
 }

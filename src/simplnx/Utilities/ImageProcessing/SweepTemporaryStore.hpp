@@ -19,7 +19,7 @@
 #include <string_view>
 #include <utility>
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 struct Sweep2DPlan
 {
@@ -282,4 +282,4 @@ Result<std::unique_ptr<SweepTemporaryStore<T>>> CreateSweepTemporaryStore(usize 
     return MakeErrorResult<std::unique_ptr<SweepTemporaryStore<T>>>(-8680, fmt::format("{} failed to create fixed-record scratch: {}", context, exception.what()));
   }
 }
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

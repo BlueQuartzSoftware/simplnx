@@ -54,43 +54,43 @@ Result<> ReadHDF5Dataset::operator()()
     switch(type)
     {
     case DataType::float32: {
-      fillArrayResults = hdf5::Support::FillDataArray<float32>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<float32>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::float64: {
-      fillArrayResults = hdf5::Support::FillDataArray<float64>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<float64>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::int8: {
-      fillArrayResults = hdf5::Support::FillDataArray<int8>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<int8>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::int16: {
-      fillArrayResults = hdf5::Support::FillDataArray<int16>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<int16>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::int32: {
-      fillArrayResults = hdf5::Support::FillDataArray<int32>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<int32>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::int64: {
-      fillArrayResults = hdf5::Support::FillDataArray<int64>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<int64>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::uint8: {
-      fillArrayResults = hdf5::Support::FillDataArray<uint8>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<uint8>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::uint16: {
-      fillArrayResults = hdf5::Support::FillDataArray<uint16>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<uint16>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::uint32: {
-      fillArrayResults = hdf5::Support::FillDataArray<uint32>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<uint32>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     case DataType::uint64: {
-      fillArrayResults = hdf5::Support::FillDataArray<uint64>(m_DataStructure, dataArrayPath, datasetReader);
+      fillArrayResults = hdf5::support::FillDataArray<uint64>(m_DataStructure, dataArrayPath, datasetReader);
       break;
     }
     default: {

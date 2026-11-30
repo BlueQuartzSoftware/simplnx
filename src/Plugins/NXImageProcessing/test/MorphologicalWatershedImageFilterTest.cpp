@@ -81,7 +81,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedImageFilter: preflight guard
     args.insertOrAssign(WsFilterType::k_FullyConnected_Key, std::make_any<bool>(false));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("scalar input creates a uint32 output")
   {
@@ -106,19 +106,19 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedImageFilter: preflight RAM-f
   // ~1e11 voxels * >=11 bytes/voxel ~= 1.1 TB working set: larger than any machine's RAM, so it must be rejected with
   // this filter's memory code (-79042). The guard is a pure numeric estimate -- nothing is allocated. The ERROR takes
   // precedence over the OOC warning, so inputIsOutOfCore is irrelevant here.
-  const Result<OutputActions> tooLarge = ImageProcessing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(100'000'000'000ULL), /*inputIsOutOfCore=*/true, -79042, -79044);
+  const Result<OutputActions> tooLarge = image_processing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(100'000'000'000ULL), /*inputIsOutOfCore=*/true, -79042, -79044);
   SIMPLNX_RESULT_REQUIRE_INVALID(tooLarge);
   REQUIRE(tooLarge.errors().front().code == -79042);
 
   // A tiny volume trivially fits on any test machine. In-core input: accepted with NO warning (RAM is the expected
   // backing -- no surprise to report).
-  const Result<OutputActions> tinyInCore = ImageProcessing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(64), /*inputIsOutOfCore=*/false, -79042, -79044);
+  const Result<OutputActions> tinyInCore = image_processing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(64), /*inputIsOutOfCore=*/false, -79042, -79044);
   SIMPLNX_RESULT_REQUIRE_VALID(tinyInCore);
   REQUIRE(tinyInCore.warnings().empty());
 
   // Same tiny volume, but the input is stored out-of-core: still VALID (it fits), yet now carries the OOC-override
   // warning with this filter's warning code (-79044) -- watershed will load its working set into RAM regardless.
-  const Result<OutputActions> tinyOoc = ImageProcessing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(64), /*inputIsOutOfCore=*/true, -79042, -79044);
+  const Result<OutputActions> tinyOoc = image_processing::ValidateWatershedFitsInMemory(DataType::int16, static_cast<usize>(64), /*inputIsOutOfCore=*/true, -79042, -79044);
   SIMPLNX_RESULT_REQUIRE_VALID(tinyOoc);
   REQUIRE(tinyOoc.warnings().size() == 1);
   REQUIRE(tinyOoc.warnings().front().code == -79044);

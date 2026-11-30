@@ -15,7 +15,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -106,14 +106,14 @@ TEST_CASE("simplnx::StructuringElement: Checked construction failures", "[simpln
   const std::array<uint32, 3> radius = {1, 1, 0};
   SECTION("bad_alloc")
   {
-    auto result = ImageProcessing::detail::MakeCheckedStructuringElementWith(KernelType::Box, radius, [](KernelType, nonstd::span<const uint32>) -> StructuringElement { throw std::bad_alloc{}; });
+    auto result = image_processing::detail::MakeCheckedStructuringElementWith(KernelType::Box, radius, [](KernelType, nonstd::span<const uint32>) -> StructuringElement { throw std::bad_alloc{}; });
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == k_KernelConstructionError);
     REQUIRE(result.errors().front().message.find("Kernel Radius (X=1, Y=1, Z=0)") != std::string::npos);
   }
   SECTION("length_error")
   {
-    auto result = ImageProcessing::detail::MakeCheckedStructuringElementWith(
+    auto result = image_processing::detail::MakeCheckedStructuringElementWith(
         KernelType::Box, radius, [](KernelType, nonstd::span<const uint32>) -> StructuringElement { throw std::length_error("injected construction failure"); });
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == k_KernelConstructionError);
@@ -287,20 +287,20 @@ TEST_CASE("simplnx::MorphologyLayout: Representation boundaries", "[simplnx][Str
 TEST_CASE("simplnx::MorphologyLayout: Packed word endpoint", "[simplnx][StructuringElement]")
 {
   constexpr int64 k_SignedMax = std::numeric_limits<int64>::max();
-  REQUIRE(ImageProcessing::detail::MorphologyPackedWordEnd(k_SignedMax - 8, k_SignedMax - 1) == k_SignedMax - 1);
-  REQUIRE(ImageProcessing::detail::MorphologyPackedWordEnd(0, 3) == 3);
-  REQUIRE(ImageProcessing::detail::MorphologyPackedWordEnd(-10, 3) == 3);
-  REQUIRE(ImageProcessing::detail::MorphologyPackedWordEnd(-70, 3) == -6);
-  const std::array<ImageProcessing::detail::BinaryMorphWordType, 1> word = {5};
-  ImageProcessing::detail::PackedBinaryPlanesView view;
+  REQUIRE(image_processing::detail::MorphologyPackedWordEnd(k_SignedMax - 8, k_SignedMax - 1) == k_SignedMax - 1);
+  REQUIRE(image_processing::detail::MorphologyPackedWordEnd(0, 3) == 3);
+  REQUIRE(image_processing::detail::MorphologyPackedWordEnd(-10, 3) == 3);
+  REQUIRE(image_processing::detail::MorphologyPackedWordEnd(-70, 3) == -6);
+  const std::array<image_processing::detail::BinaryMorphWordType, 1> word = {5};
+  image_processing::detail::PackedBinaryPlanesView view;
   view.words = word.data();
   view.z_lo = 0;
   view.depth = 1;
   view.capacity = 1;
   view.layout.words_per_row = 1;
   view.layout.plane_words = 1;
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(view, {3, 1, 1}, 0, 0, 0, false) == 5);
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(view, {3, 1, 1}, k_SignedMax - 8, 0, 0, false) == 0);
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(view, {3, 1, 1}, 0, 0, 0, false) == 5);
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(view, {3, 1, 1}, k_SignedMax - 8, 0, 0, false) == 0);
 }
 
 TEST_CASE("simplnx::MorphologyLayout: Direct engine guards", "[simplnx][StructuringElement]")
@@ -315,7 +315,7 @@ TEST_CASE("simplnx::MorphologyLayout: Direct engine guards", "[simplnx][Structur
   auto& out = outputPtr->getDataStoreRef();
   const SizeVec3Type dims = {static_cast<usize>(std::numeric_limits<int64>::max()) - 2, 1, 1};
   const auto se = MakeStructuringElement(KernelType::Box, {2, 0, 0});
-  const auto box = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const auto box = image_processing::detail::MakeFullBoxNeighborOffsets();
   const std::atomic_bool cancel = false;
   const IFilter::MessageHandler handler;
   std::vector<Result<>> results;
@@ -334,7 +334,7 @@ TEST_CASE("simplnx::MorphologyLayout: Direct engine guards", "[simplnx][Structur
   results.push_back(ApplyMorphologyGradient<uint8>(in, out, dims, se, *inputPtr, *outputPtr, cancel, handler));
   results.push_back(ApplyBinaryMorphology<uint8>(in, out, dims, se, MorphOp::Dilate, 5, 0, false, *inputPtr, *outputPtr, cancel, handler));
   results.push_back(ApplyObjectMorphology<uint8>(in, out, dims, se, box, ObjectMorphOp::Dilate, 5, 0, *inputPtr, *outputPtr, cancel, handler));
-  results.push_back(ApplyMorphologyCompositePipeline<uint8>(in, out, dims, se, MorphOp::Erode, MorphOp::Dilate, false, ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology, cancel, 0));
+  results.push_back(ApplyMorphologyCompositePipeline<uint8>(in, out, dims, se, MorphOp::Erode, MorphOp::Dilate, false, image_processing::detail::MorphologyCompositeOutputMode::Morphology, cancel, 0));
   results.push_back(ApplyBinaryMorphologyCompositePipeline<uint8>(in, out, dims, se, MorphOp::Erode, MorphOp::Dilate, false, 5, 0, cancel, 0));
   for(const auto& result : results)
   {

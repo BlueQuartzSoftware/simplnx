@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -593,4 +593,4 @@ Result<> ApplyGradientMagnitude(const AbstractDataStore<T>& inStore, AbstractDat
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

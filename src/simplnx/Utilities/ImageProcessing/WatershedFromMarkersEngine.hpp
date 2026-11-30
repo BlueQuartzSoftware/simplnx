@@ -25,7 +25,7 @@
 #include <queue>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1466,4 +1466,4 @@ Result<> ApplyWatershedFromMarkers(const AbstractDataStore<TInput>& inStore, con
   }
   return ApplyWatershedFromMarkersExternal(inStore, markerStore, outStore, dims, markWatershedLine, fullyConnected, borderSentinel, shouldCancel, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

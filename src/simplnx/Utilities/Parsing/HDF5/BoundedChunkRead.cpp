@@ -487,7 +487,7 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
   }
   else
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t space = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
     hid_t properties = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId));
     auto closeMetadata = MakeScopeGuard([&space, &properties]() noexcept {
@@ -643,12 +643,12 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
   auto closeProperties = MakeScopeGuard([&properties]() noexcept {
     if(properties >= 0)
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
       H5Pclose(properties);
     }
   });
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     if(m_BoundedTypeQueryFailed)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded native type capture failed."));
@@ -828,7 +828,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -862,7 +862,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
   } while(NextChunk(metadata, extent));
   if(metadata.has_sparse)
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     H5D_fill_value_t fillStatus = H5D_FILL_VALUE_ERROR;
     if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pfill_value_defined(properties, &fillStatus)) < 0 || fillStatus == H5D_FILL_VALUE_ERROR)
     {
@@ -950,7 +950,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -1048,7 +1048,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       if(got != static_cast<std::ptrdiff_t>(metadata.Record.stored_size))
       {
         {
-          const std::lock_guard<std::mutex> lock(Support::ApiLock());
+          const std::lock_guard<std::mutex> lock(support::ApiLock());
           if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
           {
             diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded short-read recovery flush failed."));
@@ -1142,7 +1142,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     }
   }
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     int status = H5Pclose(properties);
     properties = H5I_INVALID_HID;
 #if SIMPLNX_BUILD_TESTS

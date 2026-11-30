@@ -34,11 +34,11 @@
 namespace object_morph_test
 {
 using namespace nx::core;
-using nx::core::ImageProcessing::KernelType;
-using nx::core::ImageProcessing::MakeStructuringElement;
-using nx::core::ImageProcessing::ObjectMorphOp;
-using nx::core::ImageProcessing::SEOffset;
-using nx::core::ImageProcessing::StructuringElement;
+using nx::core::image_processing::KernelType;
+using nx::core::image_processing::MakeStructuringElement;
+using nx::core::image_processing::ObjectMorphOp;
+using nx::core::image_processing::SEOffset;
+using nx::core::image_processing::StructuringElement;
 
 //------------------------------------------------------------------------------
 // simplnx flat index for voxel (x,y,z): X fastest-moving, then Y, then Z.
@@ -233,7 +233,7 @@ inline DataPath BuildObjectImageWithExtraLabel(DataStructure& dataStructure, usi
 }
 
 /**
- * @brief Runs the public @ref nx::core::ImageProcessing::ApplyObjectMorphology entry on real DataArrays (so
+ * @brief Runs the public @ref nx::core::image_processing::ApplyObjectMorphology entry on real DataArrays (so
  *        DispatchAlgorithm can inspect storage) and returns the output as a flat vector. The caller sets the
  *        Force{InCore,Ooc}AlgorithmGuard to select the scatter vs gather path deterministically. Uses the
  *        engine's own fixed-box builder (exactly as the façade does) for the boundary neighborhood.
@@ -251,12 +251,12 @@ inline std::vector<T> RunApplyObjectMorphology(const std::vector<T>& input, usiz
   }
 
   const StructuringElement se = MakeStructuringElement(kernelType, radius);
-  const std::vector<SEOffset> boxOffsets = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const std::vector<SEOffset> boxOffsets = image_processing::detail::MakeFullBoxNeighborOffsets();
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
 
-  const Result<> result = ImageProcessing::ApplyObjectMorphology<T>(inArrayPtr->getDataStoreRef(), outArrayPtr->getDataStoreRef(), SizeVec3Type{dimX, dimY, dimZ}, se, boxOffsets, op, objectValue,
-                                                                    backgroundValue, *inArrayPtr, *outArrayPtr, shouldCancel, messageHandler);
+  const Result<> result = image_processing::ApplyObjectMorphology<T>(inArrayPtr->getDataStoreRef(), outArrayPtr->getDataStoreRef(), SizeVec3Type{dimX, dimY, dimZ}, se, boxOffsets, op, objectValue,
+                                                                     backgroundValue, *inArrayPtr, *outArrayPtr, shouldCancel, messageHandler);
   REQUIRE(result.valid());
 
   std::vector<T> out(input.size());

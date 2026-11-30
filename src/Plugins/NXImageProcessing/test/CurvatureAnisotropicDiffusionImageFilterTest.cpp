@@ -114,7 +114,7 @@ TEST_CASE("NXImageProcessing::CurvatureAnisotropicDiffusionImageFilter: prefligh
     args.insertOrAssign(CurvatureAnisoFilterType::k_NumberOfIterations_Key, std::make_any<uint32>(5u));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("scalar float input creates a SameAsInput output")
   {
@@ -144,7 +144,7 @@ TEST_CASE("NXImageProcessing::CurvatureAnisotropicDiffusionImageFilter: prefligh
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
     REQUIRE_FALSE(result.output_actions.warnings().empty());
-    REQUIRE(result.output_actions.warnings().front().code == nx::core::ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep);
+    REQUIRE(result.output_actions.warnings().front().code == nx::core::image_processing::k_AnisotropicDiffusionUnstableTimeStep);
   }
 }
 
@@ -272,7 +272,7 @@ TEST_CASE("NXImageProcessing::CurvatureAnisotropicDiffusionImageFilter: over-lar
   const auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE_FALSE(result.output_actions.warnings().empty());
-  REQUIRE(result.output_actions.warnings().front().code == nx::core::ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep);
+  REQUIRE(result.output_actions.warnings().front().code == nx::core::image_processing::k_AnisotropicDiffusionUnstableTimeStep);
   REQUIRE(result.output_actions.warnings().front().message.find("ImageDimension=3") != std::string::npos);
 }
 

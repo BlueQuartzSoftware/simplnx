@@ -58,7 +58,7 @@ Parameters MeanProjectionImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Data"});
   params.insert(std::make_unique<StringParameter>(k_OutputImageGeomName_Key, "Created Image Geometry", "The name of the projected geometry", "Projected Image"));
@@ -98,7 +98,7 @@ IFilter::PreflightResult MeanProjectionImageFilter::preflightImpl(const DataStru
   // input policy (any scalar numeric input) and the AlwaysFloat64Type OutTypeMap (Float64 output); the
   // execute façade below MUST use the same pair, or the allocated and written output types disagree. The
   // scalar (single-component) and tuple-consistency checks are performed inside PreflightAxisProjection.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightAxisProjection<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat64Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightAxisProjection<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(
       dataStructure, imageGeomPath, selectedInputArray, static_cast<usize>(projectionDimension), performInPlace, outputGeomName, outputArrayName);
 
   return {.output_actions = std::move(resultOutputActions)};
@@ -118,10 +118,10 @@ Result<> MeanProjectionImageFilter::executeImpl(DataStructure& dataStructure, co
   // Resolve the output array's location via the shared helper so preflight (which allocated it) and this
   // execute (which writes it) stay byte-identical. For an in-place run this is the temporary geometry the
   // deferred swap renames afterward; the original geometry is still intact here.
-  const DataPath outputArrayPath = ImageProcessing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
+  const DataPath outputArrayPath = image_processing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
 
-  const ImageProcessing::MeanReduce reduce{};
-  return ImageProcessing::ExecuteAxisProjectionImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat64Type>(
+  const image_processing::MeanReduce reduce{};
+  return image_processing::ExecuteAxisProjectionImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(
       dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, static_cast<usize>(projectionDimension), reduce, shouldCancel, messageHandler);
 }
 } // namespace nx::core

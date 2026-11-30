@@ -5,7 +5,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief Temporarily replaces ImageProcessing's compiled preferred working-memory
@@ -58,4 +58,4 @@ private:
  * useful-size clamping and the aggregate one-quarter cache-budget ceiling remain.
  */
 [[nodiscard]] SIMPLNX_EXPORT CacheMemoryBudgetManager::WorkingMemoryReservation ReserveWorkingMemoryFraction(uint64 usefulBytes, uint32 numerator, uint32 denominator, uint64 minimumBytes);
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

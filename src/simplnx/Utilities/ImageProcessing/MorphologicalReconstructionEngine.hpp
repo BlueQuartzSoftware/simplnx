@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 enum class ReconstructionMarkerSource
 {
@@ -1044,4 +1044,4 @@ Result<> ApplyMorphologicalReconstruction(const AbstractDataStore<T>& markerStor
   return DispatchAlgorithm<ReconstructVincent<T>, ReconstructSweepWithWorkingMemory<T>>({&maskArray, &outArray}, markerStore, maskStore, outStore, dims, op, fullyConnected, shouldCancel,
                                                                                         messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

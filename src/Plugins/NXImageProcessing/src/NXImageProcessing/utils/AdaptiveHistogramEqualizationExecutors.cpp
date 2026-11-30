@@ -9,7 +9,7 @@
 #include <array>
 #include <atomic>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -63,4 +63,4 @@ Result<> ExecuteAdaptiveHistogramEqualizationImageFilter(DataStructure& dataStru
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

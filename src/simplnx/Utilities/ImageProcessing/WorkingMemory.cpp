@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <atomic>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace
 {
@@ -49,4 +49,4 @@ CacheMemoryBudgetManager::WorkingMemoryReservation ReserveWorkingMemoryFraction(
   const uint64 preferredBytes = ResolveWorkingMemoryFractionBytes(usefulBytes, numerator, denominator, minimumBytes);
   return ReserveWorkingMemory(preferredBytes, usefulBytes);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

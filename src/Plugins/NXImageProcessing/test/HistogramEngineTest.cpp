@@ -15,7 +15,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -276,7 +276,7 @@ TEST_CASE("NXImageProcessing::HistogramEngine: reservation-owned scan policy hon
   manager.setBudgetBytes(384ULL * k_MiB);
   {
     OutOfCoreCountingReadDataStore<uint8> oocStore(384ULL * k_MiB, uint8{0});
-    const auto scan = ImageProcessing::detail::ReserveHistogramScanBuffer<uint8>(oocStore, 384ULL * k_MiB, {});
+    const auto scan = image_processing::detail::ReserveHistogramScanBuffer<uint8>(oocStore, 384ULL * k_MiB, {});
     REQUIRE(scan.reservation.sizeBytes() == 96ULL * k_MiB);
   }
   REQUIRE(manager.reservedWorkingMemoryBytes() == 0);

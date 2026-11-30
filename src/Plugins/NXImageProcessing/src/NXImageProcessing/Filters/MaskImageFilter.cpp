@@ -49,10 +49,10 @@ Parameters MaskImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insert(std::make_unique<ArraySelectionParameter>(k_MaskImageDataPath_Key, "Mask Cell Data",
                                                           "The mask image data; must be uint8, uint16, or uint32 and have the same number of tuples as the input.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));
@@ -100,13 +100,13 @@ IFilter::PreflightResult MaskImageFilter::preflightImpl(const DataStructure& dat
   // is undefined for a non-finite or out-of-range value on an integer type (and a fractional value truncates),
   // so validate it up front via the shared guard, mirroring the object-morphology / contour filters.
   const auto outsideValue = filterArgs.value<float64>(k_OutsideValue_Key);
-  Result<> outsideGuard = ImageProcessing::ValidateScalarValueForType(inputArray.getDataType(), outsideValue, "Outside Value", -8102, -8103, -8104);
+  Result<> outsideGuard = image_processing::ValidateScalarValueForType(inputArray.getDataType(), outsideValue, "Outside Value", -8102, -8103, -8104);
   if(outsideGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(outsideGuard), OutputActions{})};
   }
 
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};
@@ -127,7 +127,7 @@ Result<> MaskImageFilter::executeImpl(DataStructure& dataStructure, const Argume
 
   auto outsideValue = filterArgs.value<float64>(k_OutsideValue_Key);
 
-  return ImageProcessing::ExecuteMaskImageFilter(dataStructure, selectedInputArray, maskArrayPath, outputArrayPath, outsideValue, shouldCancel, messageHandler);
+  return image_processing::ExecuteMaskImageFilter(dataStructure, selectedInputArray, maskArrayPath, outputArrayPath, outsideValue, shouldCancel, messageHandler);
 }
 
 namespace

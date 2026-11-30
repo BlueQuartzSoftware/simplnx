@@ -22,7 +22,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -191,7 +191,7 @@ private:
 template <class T>
 std::vector<float32> ReferenceIsoContour(const std::vector<T>& field, usize dimX, usize dimY, usize dimZ, float64 levelSet, float64 farValue, FloatVec3Type spacing)
 {
-  using RealTType = ImageProcessing::detail::IsoRealType<T>;
+  using RealTType = image_processing::detail::IsoRealType<T>;
   const RealTType level = static_cast<RealTType>(levelSet);
   const float32 positiveFar = static_cast<float32>(farValue);
   const float32 negativeFar = -positiveFar;
@@ -522,7 +522,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab route matc
       {
         DYNAMIC_SECTION(dims[0] << "x" << dims[1] << "x" << dims[2] << " mode " << static_cast<int32>(mode) << " core " << expectedCorePlanes)
         {
-          const auto plan = ImageProcessing::detail::PlanIsoContourSlab<T>(dims, budgetBytes / 4);
+          const auto plan = image_processing::detail::PlanIsoContourSlab<T>(dims, budgetBytes / 4);
           REQUIRE(plan.core_planes == expectedCorePlanes);
           const IsoContourCountingResult result = RunSlabCounting(field, dims, budgetBytes, k_LevelSet, k_FarValue, kSpacing);
           RequireBitIdentical(result.output, expected);
@@ -781,25 +781,25 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab plan derives the pl
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type kLargeDims{512, 512, 128};
 
-  const auto uint8Partial = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 128 * k_MiB);
+  const auto uint8Partial = image_processing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 128 * k_MiB);
   REQUIRE(uint8Partial.core_planes == 101);
   REQUIRE(uint8Partial.input_planes == 105);
   REQUIRE(uint8Partial.input_bytes == 105 * 256 * 1024);
   REQUIRE(uint8Partial.output_bytes == 101 * k_MiB);
 
-  const auto uint8Complete = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 160 * k_MiB);
+  const auto uint8Complete = image_processing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 160 * k_MiB);
   REQUIRE(uint8Complete.core_planes == 128);
   REQUIRE(uint8Complete.input_planes == 128);
   REQUIRE(uint8Complete.input_bytes == 32 * k_MiB);
   REQUIRE(uint8Complete.output_bytes == 128 * k_MiB);
 
-  const auto float64Partial = ImageProcessing::detail::PlanIsoContourSlab<float64>(kLargeDims, 128 * k_MiB);
+  const auto float64Partial = image_processing::detail::PlanIsoContourSlab<float64>(kLargeDims, 128 * k_MiB);
   REQUIRE(float64Partial.core_planes == 40);
   REQUIRE(float64Partial.input_planes == 44);
   REQUIRE(float64Partial.input_bytes == 44 * 2 * k_MiB);
   REQUIRE(float64Partial.output_bytes == 40 * k_MiB);
 
-  const auto float64Thin = ImageProcessing::detail::PlanIsoContourSlab<float64>(SizeVec3Type{1024, 1024, 2}, 20 * k_MiB);
+  const auto float64Thin = image_processing::detail::PlanIsoContourSlab<float64>(SizeVec3Type{1024, 1024, 2}, 20 * k_MiB);
   REQUIRE(float64Thin.core_planes == 1);
   REQUIRE(float64Thin.input_planes == 2);
   REQUIRE(float64Thin.input_bytes == 16 * k_MiB);
@@ -807,33 +807,33 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab plan derives the pl
 
   const SizeVec3Type kThreePlaneDims{9, 8, 3};
   constexpr uint64 k_ThreePlaneUsefulBytes = 3 * 9 * 8 * (sizeof(uint8) + sizeof(float32));
-  const auto uint8Thin = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kThreePlaneDims, k_ThreePlaneUsefulBytes - 1);
+  const auto uint8Thin = image_processing::detail::PlanIsoContourSlab<uint8>(kThreePlaneDims, k_ThreePlaneUsefulBytes - 1);
   REQUIRE(uint8Thin.core_planes <= 2);
   REQUIRE(uint8Thin.input_planes == 3);
 
   const SizeVec3Type kSmallDims{5, 6, 7};
-  const auto smallPartial = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kSmallDims, 512);
+  const auto smallPartial = image_processing::detail::PlanIsoContourSlab<uint8>(kSmallDims, 512);
   REQUIRE(smallPartial.core_planes == 2);
   REQUIRE(smallPartial.input_planes == 6);
   REQUIRE(smallPartial.input_bytes == 180);
   REQUIRE(smallPartial.output_bytes == 240);
 
-  const auto smallComplete = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kSmallDims, 2048);
+  const auto smallComplete = image_processing::detail::PlanIsoContourSlab<uint8>(kSmallDims, 2048);
   REQUIRE(smallComplete.core_planes == 7);
   REQUIRE(smallComplete.input_planes == 7);
   REQUIRE(smallComplete.input_bytes == 210);
   REQUIRE(smallComplete.output_bytes == 840);
 
-  auto uint8Useful = ImageProcessing::detail::IsoContourSlabUsefulBytes<uint8>(kLargeDims);
+  auto uint8Useful = image_processing::detail::IsoContourSlabUsefulBytes<uint8>(kLargeDims);
   SIMPLNX_RESULT_REQUIRE_VALID(uint8Useful);
   REQUIRE(uint8Useful.value() == 160 * k_MiB);
-  auto float64Useful = ImageProcessing::detail::IsoContourSlabUsefulBytes<float64>(kLargeDims);
+  auto float64Useful = image_processing::detail::IsoContourSlabUsefulBytes<float64>(kLargeDims);
   SIMPLNX_RESULT_REQUIRE_VALID(float64Useful);
   REQUIRE(float64Useful.value() == 384 * k_MiB);
-  auto overflow = ImageProcessing::detail::IsoContourSlabUsefulBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  auto overflow = image_processing::detail::IsoContourSlabUsefulBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflow);
   REQUIRE(overflow.errors().front().code == -8626);
-  auto zeroDimension = ImageProcessing::detail::IsoContourSlabUsefulBytes<uint8>(SizeVec3Type{4, 4, 0});
+  auto zeroDimension = image_processing::detail::IsoContourSlabUsefulBytes<uint8>(SizeVec3Type{4, 4, 0});
   SIMPLNX_RESULT_REQUIRE_VALID(zeroDimension);
   REQUIRE(zeroDimension.value() == 0);
 }
@@ -842,7 +842,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab reservation follows
 {
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type kDims{512, 512, 128};
-  auto usefulResult = ImageProcessing::detail::IsoContourSlabUsefulBytes<uint8>(kDims);
+  auto usefulResult = image_processing::detail::IsoContourSlabUsefulBytes<uint8>(kDims);
   SIMPLNX_RESULT_REQUIRE_VALID(usefulResult);
   const usize usefulBytes = usefulResult.value();
 
@@ -851,7 +851,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab reservation follows
     {
       auto reservation = ReserveWorkingMemory(usefulBytes, usefulBytes);
       REQUIRE(reservation.sizeBytes() == 128 * k_MiB);
-      const auto plan = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kDims, reservation.sizeBytes());
+      const auto plan = image_processing::detail::PlanIsoContourSlab<uint8>(kDims, reservation.sizeBytes());
       REQUIRE(plan.core_planes == 101);
       REQUIRE(plan.input_planes == 105);
     }
@@ -864,7 +864,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab reservation follows
     {
       auto reservation = ReserveWorkingMemory(usefulBytes, usefulBytes);
       REQUIRE(reservation.sizeBytes() == 160 * k_MiB);
-      const auto plan = ImageProcessing::detail::PlanIsoContourSlab<uint8>(kDims, reservation.sizeBytes());
+      const auto plan = image_processing::detail::PlanIsoContourSlab<uint8>(kDims, reservation.sizeBytes());
       REQUIRE(plan.core_planes == 128);
       REQUIRE(plan.input_planes == 128);
     }
@@ -1060,45 +1060,45 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab cancellation and tr
 
 TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: 2D planner bounds row blocks and overwide tiles", "[NXImageProcessing][IsoContourDistanceEngine]")
 {
-  const auto benchmark = ImageProcessing::detail::BuildIsoContour2DBufferPlan(5888, 5888, sizeof(uint8));
+  const auto benchmark = image_processing::detail::BuildIsoContour2DBufferPlan(5888, 5888, sizeof(uint8));
   REQUIRE(benchmark.valid);
   REQUIRE(benchmark.core_cols == 5888);
   REQUIRE(benchmark.core_rows > 1);
-  REQUIRE(benchmark.resident_bytes <= ImageProcessing::detail::k_IsoContour2DResidentLimit);
+  REQUIRE(benchmark.resident_bytes <= image_processing::detail::k_IsoContour2DResidentLimit);
 
   for(const usize inputBytes : {sizeof(uint8), sizeof(uint64)})
   {
-    const auto stress = ImageProcessing::detail::BuildIsoContour2DBufferPlan(16385, 1025, inputBytes);
+    const auto stress = image_processing::detail::BuildIsoContour2DBufferPlan(16385, 1025, inputBytes);
     CAPTURE(inputBytes);
     REQUIRE(stress.valid);
     REQUIRE(stress.core_cols == 16385);
     REQUIRE(stress.core_rows > 0);
-    REQUIRE(stress.resident_bytes <= ImageProcessing::detail::k_IsoContour2DResidentLimit);
+    REQUIRE(stress.resident_bytes <= image_processing::detail::k_IsoContour2DResidentLimit);
   }
 
-  const auto overwide = ImageProcessing::detail::BuildIsoContour2DBufferPlan(100000000, 2, sizeof(uint8));
+  const auto overwide = image_processing::detail::BuildIsoContour2DBufferPlan(100000000, 2, sizeof(uint8));
   REQUIRE(overwide.valid);
   REQUIRE(overwide.core_cols < 100000000);
   REQUIRE(overwide.core_rows == 1);
-  REQUIRE(overwide.resident_bytes <= ImageProcessing::detail::k_IsoContour2DResidentLimit);
+  REQUIRE(overwide.resident_bytes <= image_processing::detail::k_IsoContour2DResidentLimit);
 
   constexpr usize k_SmallLimit = 4995;
-  const auto forcedTiled = ImageProcessing::detail::BuildIsoContour2DBufferPlan(100, 8, sizeof(uint8), k_SmallLimit);
+  const auto forcedTiled = image_processing::detail::BuildIsoContour2DBufferPlan(100, 8, sizeof(uint8), k_SmallLimit);
   REQUIRE(forcedTiled.valid);
   REQUIRE(forcedTiled.core_cols < 100);
   REQUIRE(forcedTiled.core_rows == 1);
   REQUIRE(forcedTiled.resident_bytes <= k_SmallLimit);
 
-  const auto oneCell = ImageProcessing::detail::BuildIsoContour2DBufferPlan(1, 1, sizeof(uint64));
+  const auto oneCell = image_processing::detail::BuildIsoContour2DBufferPlan(1, 1, sizeof(uint64));
   REQUIRE(oneCell.valid);
-  REQUIRE(oneCell.resident_bytes <= ImageProcessing::detail::k_IsoContour2DResidentLimit);
+  REQUIRE(oneCell.resident_bytes <= image_processing::detail::k_IsoContour2DResidentLimit);
 }
 
 TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: 2D planner rejects invalid and overflow dimensions", "[NXImageProcessing][IsoContourDistanceEngine]")
 {
-  const auto overflow = ImageProcessing::detail::BuildIsoContour2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint64));
-  const auto zeroX = ImageProcessing::detail::BuildIsoContour2DBufferPlan(0, 1, sizeof(uint8));
-  const auto zeroY = ImageProcessing::detail::BuildIsoContour2DBufferPlan(1, 0, sizeof(uint8));
+  const auto overflow = image_processing::detail::BuildIsoContour2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), sizeof(uint64));
+  const auto zeroX = image_processing::detail::BuildIsoContour2DBufferPlan(0, 1, sizeof(uint8));
+  const auto zeroY = image_processing::detail::BuildIsoContour2DBufferPlan(1, 0, sizeof(uint8));
   REQUIRE_FALSE(overflow.valid);
   REQUIRE(overflow.overflow);
   REQUIRE_FALSE(zeroX.valid);

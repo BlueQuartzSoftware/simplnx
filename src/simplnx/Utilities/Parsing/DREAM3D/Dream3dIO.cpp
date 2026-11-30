@@ -1394,7 +1394,7 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
     const hid_t datasetId = datasetIO.getId();
     H5T_class_t classType = H5T_NO_CLASS;
     {
-      std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
       const hid_t typeId = H5Dget_type(datasetId);
       classType = H5Tget_class(typeId);
       H5Tclose(typeId);
@@ -1516,7 +1516,7 @@ static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::st
   bool isStringAttribute = false;
   hid_t typeId = -1;
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
     HDF_ERROR_HANDLER_OFF
     const hid_t attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
     HDF_ERROR_HANDLER_ON
@@ -1530,7 +1530,7 @@ static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::st
   }
   const hdf5::Type type = hdf5::GetTypeFromId(typeId);
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
     H5Tclose(typeId);
   }
 

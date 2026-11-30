@@ -21,7 +21,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -189,7 +189,7 @@ std::vector<float32> RunChamferEngine(const std::vector<float32>& field, usize d
   }
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  FastChamferDistance engine(store, SizeVec3Type{dx, dy, dz}, maxDist, shouldCancel, messageHandler, ImageProcessing::detail::k_Chamfer2DResidentLimit, negate, rowGroupRows);
+  FastChamferDistance engine(store, SizeVec3Type{dx, dy, dz}, maxDist, shouldCancel, messageHandler, image_processing::detail::k_Chamfer2DResidentLimit, negate, rowGroupRows);
   const Result<> result = engine();
   REQUIRE(result.valid());
   std::vector<float32> output(field.size());
@@ -518,21 +518,21 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: resident state requires
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateFastChamferResidentWorkingMemoryBytes(dims);
+  auto requiredResult = image_processing::detail::CalculateFastChamferResidentWorkingMemoryBytes(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ValueCount * sizeof(float32));
-  const auto overflowResult = ImageProcessing::detail::CalculateFastChamferResidentWorkingMemoryBytes(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  const auto overflowResult = image_processing::detail::CalculateFastChamferResidentWorkingMemoryBytes(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseFastChamferResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseFastChamferResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseFastChamferResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseFastChamferResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
   manager.clear();
   manager.setBudgetBytes(256 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveFastChamferResidentWorkingMemory(dims);
+    auto allocationResult = image_processing::detail::ReserveFastChamferResidentWorkingMemory(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 64 * k_MiB);
@@ -541,7 +541,7 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: resident state requires
 
   manager.setBudgetBytes(1024 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveFastChamferResidentWorkingMemory(dims);
+    auto allocationResult = image_processing::detail::ReserveFastChamferResidentWorkingMemory(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -552,55 +552,55 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: resident state requires
 
 TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: 2D planner bounds row blocks and overwide tiles", "[NXImageProcessing][FastChamferDistanceEngine]")
 {
-  const auto benchmark = ImageProcessing::detail::BuildChamfer2DBufferPlan(5888, 5888);
+  const auto benchmark = image_processing::detail::BuildChamfer2DBufferPlan(5888, 5888);
   REQUIRE(benchmark.valid);
   REQUIRE(benchmark.core_cols == 5888);
   REQUIRE(benchmark.core_rows > 1);
-  REQUIRE(benchmark.resident_bytes <= ImageProcessing::detail::k_Chamfer2DResidentLimit);
+  REQUIRE(benchmark.resident_bytes <= image_processing::detail::k_Chamfer2DResidentLimit);
 
-  const auto stress = ImageProcessing::detail::BuildChamfer2DBufferPlan(16385, 1025);
+  const auto stress = image_processing::detail::BuildChamfer2DBufferPlan(16385, 1025);
   REQUIRE(stress.valid);
   REQUIRE(stress.core_cols == 16385);
   REQUIRE(stress.core_rows > 0);
-  REQUIRE(stress.resident_bytes <= ImageProcessing::detail::k_Chamfer2DResidentLimit);
+  REQUIRE(stress.resident_bytes <= image_processing::detail::k_Chamfer2DResidentLimit);
 
   for(const auto dimensions : {std::array<usize, 2>{1, 16385}, std::array<usize, 2>{16385, 1}})
   {
-    const auto oneDimensional = ImageProcessing::detail::BuildChamfer2DBufferPlan(dimensions[0], dimensions[1]);
+    const auto oneDimensional = image_processing::detail::BuildChamfer2DBufferPlan(dimensions[0], dimensions[1]);
     CAPTURE(dimensions[0], dimensions[1]);
     REQUIRE(oneDimensional.valid);
-    REQUIRE(oneDimensional.resident_bytes <= ImageProcessing::detail::k_Chamfer2DResidentLimit);
+    REQUIRE(oneDimensional.resident_bytes <= image_processing::detail::k_Chamfer2DResidentLimit);
   }
 
-  const auto overwide = ImageProcessing::detail::BuildChamfer2DBufferPlan(100000000, 2);
+  const auto overwide = image_processing::detail::BuildChamfer2DBufferPlan(100000000, 2);
   REQUIRE(overwide.valid);
   REQUIRE(overwide.core_cols < 100000000);
   REQUIRE(overwide.core_rows == 1);
-  REQUIRE(overwide.resident_bytes <= ImageProcessing::detail::k_Chamfer2DResidentLimit);
+  REQUIRE(overwide.resident_bytes <= image_processing::detail::k_Chamfer2DResidentLimit);
 
   constexpr usize k_SmallLimit = 4500;
-  const auto forcedTiled = ImageProcessing::detail::BuildChamfer2DBufferPlan(100, 8, k_SmallLimit);
+  const auto forcedTiled = image_processing::detail::BuildChamfer2DBufferPlan(100, 8, k_SmallLimit);
   REQUIRE(forcedTiled.valid);
   REQUIRE(forcedTiled.core_cols < 100);
   REQUIRE(forcedTiled.core_rows == 1);
   REQUIRE(forcedTiled.resident_bytes <= k_SmallLimit);
 
-  constexpr usize k_OneColumnTileLimit = ImageProcessing::detail::k_Chamfer2DFixedStateBytes + ImageProcessing::detail::k_Chamfer2DMaxTileRecords * sizeof(float32);
-  const auto oneColumnTiles = ImageProcessing::detail::BuildChamfer2DBufferPlan(9, 7, k_OneColumnTileLimit);
+  constexpr usize k_OneColumnTileLimit = image_processing::detail::k_Chamfer2DFixedStateBytes + image_processing::detail::k_Chamfer2DMaxTileRecords * sizeof(float32);
+  const auto oneColumnTiles = image_processing::detail::BuildChamfer2DBufferPlan(9, 7, k_OneColumnTileLimit);
   REQUIRE(oneColumnTiles.valid);
   REQUIRE(oneColumnTiles.core_cols == 1);
   REQUIRE(oneColumnTiles.resident_bytes == k_OneColumnTileLimit);
 
-  const auto oneCell = ImageProcessing::detail::BuildChamfer2DBufferPlan(1, 1);
+  const auto oneCell = image_processing::detail::BuildChamfer2DBufferPlan(1, 1);
   REQUIRE(oneCell.valid);
-  REQUIRE(oneCell.resident_bytes <= ImageProcessing::detail::k_Chamfer2DResidentLimit);
+  REQUIRE(oneCell.resident_bytes <= image_processing::detail::k_Chamfer2DResidentLimit);
 }
 
 TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: 2D planner rejects invalid and overflow dimensions", "[NXImageProcessing][FastChamferDistanceEngine]")
 {
-  const auto overflow = ImageProcessing::detail::BuildChamfer2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max());
-  const auto zeroX = ImageProcessing::detail::BuildChamfer2DBufferPlan(0, 1);
-  const auto zeroY = ImageProcessing::detail::BuildChamfer2DBufferPlan(1, 0);
+  const auto overflow = image_processing::detail::BuildChamfer2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max());
+  const auto zeroX = image_processing::detail::BuildChamfer2DBufferPlan(0, 1);
+  const auto zeroY = image_processing::detail::BuildChamfer2DBufferPlan(1, 0);
   REQUIRE_FALSE(overflow.valid);
   REQUIRE(overflow.overflow);
   REQUIRE_FALSE(zeroX.valid);
@@ -611,7 +611,7 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: 2D planner rejects inva
 
 TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: row-group wavefront is bit-identical to the serial recurrence", "[NXImageProcessing][FastChamferDistanceEngine]")
 {
-  STATIC_REQUIRE(ImageProcessing::detail::k_ChamferRowGroupRows == 8);
+  STATIC_REQUIRE(image_processing::detail::k_ChamferRowGroupRows == 8);
   const std::array<SizeVec3Type, 12> dimensions = {SizeVec3Type{1, 1, 1}, SizeVec3Type{1, 1, 5}, SizeVec3Type{5, 1, 1},    SizeVec3Type{1, 7, 1},  SizeVec3Type{2, 2, 2},  SizeVec3Type{3, 3, 3},
                                                    SizeVec3Type{7, 6, 5}, SizeVec3Type{9, 8, 1}, SizeVec3Type{17, 13, 11}, SizeVec3Type{33, 9, 7}, SizeVec3Type{5, 40, 3}, SizeVec3Type{6, 30, 20}};
   for(const SizeVec3Type& dims : dimensions)
@@ -720,7 +720,7 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: bounded 3-D route match
     }
     std::atomic_bool shouldCancel{false};
     IFilter::MessageHandler messageHandler{};
-    FastChamferDistance engine(store, dims, k_MaxDist, shouldCancel, messageHandler, ImageProcessing::detail::k_Chamfer2DResidentLimit, negate);
+    FastChamferDistance engine(store, dims, k_MaxDist, shouldCancel, messageHandler, image_processing::detail::k_Chamfer2DResidentLimit, negate);
     const Result<> result = engine();
     REQUIRE(result.valid());
     RequireBitIdentical(ReadStoreValues(store), ReferenceChamfer(field, k_DimX, k_DimY, k_DimZ, k_MaxDist, negate));
@@ -750,7 +750,7 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: complete-grant route co
     }
     std::atomic_bool shouldCancel{false};
     IFilter::MessageHandler messageHandler{};
-    FastChamferDistance engine(store, dims, k_MaxDist, shouldCancel, messageHandler, ImageProcessing::detail::k_Chamfer2DResidentLimit, negate);
+    FastChamferDistance engine(store, dims, k_MaxDist, shouldCancel, messageHandler, image_processing::detail::k_Chamfer2DResidentLimit, negate);
     const Result<> result = engine();
     REQUIRE(result.valid());
     RequireBitIdentical(ReadStoreValues(store), ReferenceChamfer(field, k_DimX, k_DimY, k_DimZ, k_MaxDist, negate));

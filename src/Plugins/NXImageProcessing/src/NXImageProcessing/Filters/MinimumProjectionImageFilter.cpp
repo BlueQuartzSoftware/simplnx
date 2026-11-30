@@ -60,7 +60,7 @@ Parameters MinimumProjectionImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetProjectionScalarTypes()));
+                                                          nx::core::image_processing::GetProjectionScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Data"});
   params.insert(std::make_unique<StringParameter>(k_OutputImageGeomName_Key, "Created Image Geometry", "The name of the projected geometry", "Projected Image"));
@@ -98,7 +98,7 @@ IFilter::PreflightResult MinimumProjectionImageFilter::preflightImpl(const DataS
   // Minimum projection preserves the element type, so both preflight and execute use the default
   // SameAsInput OutTypeMap (kept in lock-step so the allocated and written output types agree).
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightAxisProjection(dataStructure, imageGeomPath, selectedInputArray, static_cast<usize>(projectionDimension), performInPlace, outputGeomName, outputArrayName);
+      image_processing::PreflightAxisProjection(dataStructure, imageGeomPath, selectedInputArray, static_cast<usize>(projectionDimension), performInPlace, outputGeomName, outputArrayName);
   return {.output_actions = std::move(resultOutputActions)};
 }
 
@@ -116,9 +116,9 @@ Result<> MinimumProjectionImageFilter::executeImpl(DataStructure& dataStructure,
   // Resolve the output array's location via the shared helper so preflight (which allocated it) and this
   // execute (which writes it) stay byte-identical. For an in-place run this is the temporary geometry the
   // deferred swap renames afterward; the original geometry is still intact here.
-  const DataPath outputArrayPath = ImageProcessing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
+  const DataPath outputArrayPath = image_processing::ProjectionOutputArrayPath(dataStructure, imageGeomPath, performInPlace, outputGeomName, outputArrayName);
 
-  return ImageProcessing::ExecuteAxisProjectionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, static_cast<usize>(projectionDimension), ImageProcessing::MinReduce{},
-                                                           shouldCancel, messageHandler);
+  return image_processing::ExecuteAxisProjectionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, static_cast<usize>(projectionDimension), image_processing::MinReduce{},
+                                                            shouldCancel, messageHandler);
 }
 } // namespace nx::core

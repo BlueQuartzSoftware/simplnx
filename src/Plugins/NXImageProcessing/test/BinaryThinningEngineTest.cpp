@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -284,7 +284,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D thins each z-slice indepe
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked 3D slice-batch memory plan", "[NXImageProcessing][BinaryThinningEngine][WorkingMemory]")
 {
-  using ImageProcessing::detail::CreateBinaryThinningSliceBatchPlan;
+  using image_processing::detail::CreateBinaryThinningSliceBatchPlan;
 
   constexpr usize k_DimX = 7;
   constexpr usize k_DimY = 5;
@@ -310,8 +310,8 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked 3D slice-batch memor
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D slice batches match one-slice results and transfer each value once", "[NXImageProcessing][BinaryThinningEngine][WorkingMemory]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningSliceBatches;
-  using ImageProcessing::detail::CreateBinaryThinningSliceBatchPlan;
+  using image_processing::detail::ApplyBinaryThinningSliceBatches;
+  using image_processing::detail::CreateBinaryThinningSliceBatchPlan;
 
   constexpr usize k_DimX = 19;
   constexpr usize k_DimY = 17;
@@ -381,8 +381,8 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D slice batches match one-s
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D slice-batch cancellation and I-O failures stop before the next output batch", "[NXImageProcessing][BinaryThinningEngine][WorkingMemory]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningSliceBatches;
-  using ImageProcessing::detail::CreateBinaryThinningSliceBatchPlan;
+  using image_processing::detail::ApplyBinaryThinningSliceBatches;
+  using image_processing::detail::CreateBinaryThinningSliceBatchPlan;
 
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;
@@ -447,8 +447,8 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D slice-batch cancellation 
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plans", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::CreateBinaryThinningExternal2DPlan;
-  using ImageProcessing::detail::CreateBinaryThinningFixed2DPlan;
+  using image_processing::detail::CreateBinaryThinningExternal2DPlan;
+  using image_processing::detail::CreateBinaryThinningFixed2DPlan;
 
   constexpr usize k_TargetBytes = 1024 * 1024;
   const auto fixedResult = CreateBinaryThinningFixed2DPlan<int64>(700000, k_TargetBytes);
@@ -459,7 +459,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE(fixedPlan.transfer_values > 0);
   REQUIRE(fixedPlan.transfer_values <= fixedPlan.work_capacity_values);
   REQUIRE(fixedPlan.minimum_fixed_bytes ==
-          ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + fixedPlan.work_capacity_values + fixedPlan.marker_capacity_words * sizeof(uint64) + sizeof(int64));
+          image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + fixedPlan.work_capacity_values + fixedPlan.marker_capacity_words * sizeof(uint64) + sizeof(int64));
   REQUIRE(fixedPlan.resident_bytes <= k_TargetBytes);
   REQUIRE(fixedPlan.use_fixed_capacity);
 
@@ -468,7 +468,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE_FALSE(spillResult.value().use_fixed_capacity);
   REQUIRE(spillResult.value().minimum_fixed_bytes > k_TargetBytes);
 
-  const usize blockTargetBytes = ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * 9;
+  const usize blockTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * 9;
   const auto blockResult = CreateBinaryThinningExternal2DPlan(/*dimX=*/9, /*dimY=*/7, blockTargetBytes);
   REQUIRE(blockResult.valid());
   REQUIRE_FALSE(blockResult.value().use_tiles);
@@ -476,7 +476,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE(blockResult.value().core_columns == 9);
   REQUIRE(blockResult.value().resident_bytes == blockTargetBytes);
 
-  const usize tileTargetBytes = ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
+  const usize tileTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
   const auto tileResult = CreateBinaryThinningExternal2DPlan(/*dimX=*/13, /*dimY=*/5, tileTargetBytes);
   REQUIRE(tileResult.valid());
   REQUIRE(tileResult.value().use_tiles);
@@ -485,17 +485,17 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE(tileResult.value().resident_bytes == tileTargetBytes);
 
   REQUIRE(CreateBinaryThinningFixed2DPlan<int64>(/*volumeValues=*/1, /*targetBytes=*/0).invalid());
-  REQUIRE(CreateBinaryThinningFixed2DPlan<int64>(/*volumeValues=*/1, ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 1).invalid());
+  REQUIRE(CreateBinaryThinningFixed2DPlan<int64>(/*volumeValues=*/1, image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 1).invalid());
   REQUIRE(CreateBinaryThinningExternal2DPlan(/*dimX=*/0, /*dimY=*/5, tileTargetBytes).invalid());
   REQUIRE(CreateBinaryThinningExternal2DPlan(/*dimX=*/13, /*dimY=*/0, tileTargetBytes).invalid());
-  REQUIRE(CreateBinaryThinningExternal2DPlan(/*dimX=*/13, /*dimY=*/5, ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 9).invalid());
+  REQUIRE(CreateBinaryThinningExternal2DPlan(/*dimX=*/13, /*dimY=*/5, image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 9).invalid());
   REQUIRE(CreateBinaryThinningExternal2DPlan(std::numeric_limits<usize>::max(), /*dimY=*/2, std::numeric_limits<usize>::max()).invalid());
 }
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: work-store adapter supports abstract and fixed-record stores", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::BinaryThinningWorkStore;
-  using ImageProcessing::detail::SweepTemporaryStore;
+  using image_processing::detail::BinaryThinningWorkStore;
+  using image_processing::detail::SweepTemporaryStore;
 
   constexpr std::array<uint8, 8> k_Expected = {3, 1, 4, 1, 5, 9, 2, 6};
   std::array<uint8, 8> actual = {};
@@ -526,8 +526,8 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: work-store adapter supports 
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: fixed-capacity true-2-D path matches resident and bounds transfers", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningFixed2D;
-  using ImageProcessing::detail::CreateBinaryThinningFixed2DPlan;
+  using image_processing::detail::ApplyBinaryThinningFixed2D;
+  using image_processing::detail::CreateBinaryThinningFixed2DPlan;
 
   constexpr usize k_TargetBytes = 1024 * 1024;
   std::atomic_bool shouldCancel{false};
@@ -606,14 +606,14 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: fixed-capacity true-2-D path
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D row blocks match resident and bound scratch transfers", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningExternal2D;
-  using ImageProcessing::detail::ApplyBinaryThinningExternalSubstepBlocks;
-  using ImageProcessing::detail::BinaryThinningWorkStore;
-  using ImageProcessing::detail::CreateBinaryThinningExternal2DPlan;
+  using image_processing::detail::ApplyBinaryThinningExternal2D;
+  using image_processing::detail::ApplyBinaryThinningExternalSubstepBlocks;
+  using image_processing::detail::BinaryThinningWorkStore;
+  using image_processing::detail::CreateBinaryThinningExternal2DPlan;
 
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;
-  const usize targetBytes = ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * k_DimX;
+  const usize targetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * k_DimX;
   const auto planResult = CreateBinaryThinningExternal2DPlan(k_DimX, k_DimY, targetBytes);
   REQUIRE(planResult.valid());
   const auto& plan = planResult.value();
@@ -710,14 +710,14 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D row blocks
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D X tiles match resident and bound scratch transfers", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningExternal2D;
-  using ImageProcessing::detail::ApplyBinaryThinningExternalSubstepTiles;
-  using ImageProcessing::detail::BinaryThinningWorkStore;
-  using ImageProcessing::detail::CreateBinaryThinningExternal2DPlan;
+  using image_processing::detail::ApplyBinaryThinningExternal2D;
+  using image_processing::detail::ApplyBinaryThinningExternalSubstepTiles;
+  using image_processing::detail::BinaryThinningWorkStore;
+  using image_processing::detail::CreateBinaryThinningExternal2DPlan;
 
   constexpr usize k_DimX = 13;
   constexpr usize k_DimY = 7;
-  const usize targetBytes = ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
+  const usize targetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
   const auto planResult = CreateBinaryThinningExternal2DPlan(k_DimX, k_DimY, targetBytes);
   REQUIRE(planResult.valid());
   const auto& plan = planResult.value();
@@ -785,15 +785,15 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D X tiles ma
 
 TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D cancellation and I-O failures propagate", "[NXImageProcessing][BinaryThinningEngine]")
 {
-  using ImageProcessing::detail::ApplyBinaryThinningExternal2D;
-  using ImageProcessing::detail::ApplyBinaryThinningExternalSubstepBlocks;
-  using ImageProcessing::detail::BinaryThinningWorkStore;
-  using ImageProcessing::detail::CreateBinaryThinningExternal2DPlan;
+  using image_processing::detail::ApplyBinaryThinningExternal2D;
+  using image_processing::detail::ApplyBinaryThinningExternalSubstepBlocks;
+  using image_processing::detail::BinaryThinningWorkStore;
+  using image_processing::detail::CreateBinaryThinningExternal2DPlan;
 
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;
   constexpr int32 k_Poison = -77;
-  const usize targetBytes = ImageProcessing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * k_DimX;
+  const usize targetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * k_DimX;
   const auto planResult = CreateBinaryThinningExternal2DPlan(k_DimX, k_DimY, targetBytes);
   REQUIRE(planResult.valid());
   const auto& plan = planResult.value();

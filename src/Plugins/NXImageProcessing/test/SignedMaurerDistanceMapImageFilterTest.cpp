@@ -269,7 +269,7 @@ TEST_CASE("NXImageProcessing::SignedMaurerDistanceMapImageFilter: preflight adds
       return;
     }
     const SizeVec3Type dims{k_DimX, k_DimY, dimZ};
-    auto planResult = ImageProcessing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 16ULL * 1024ULL * 1024ULL);
+    auto planResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(dims, 16ULL * 1024ULL * 1024ULL);
     SIMPLNX_RESULT_REQUIRE_VALID(planResult);
     REQUIRE(actionPtr->chunkShapeHint() == ShapeType{1, planResult.value().max_y_rows, k_DimX});
   };

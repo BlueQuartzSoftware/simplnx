@@ -499,7 +499,7 @@ public:
  * order. Ineligible datasets use serial H5Dread fallback paths outside this class.
  * Direct raw reads bypass HDF5 conversion and filter handling.
  *
- * HDF5 metadata and raw-HDF5 calls hold Support::ApiLock(). POSIX raw reads use
+ * HDF5 metadata and raw-HDF5 calls hold support::ApiLock(). POSIX raw reads use
  * shared positional I/O outside that lock. Windows uses H5Dread_chunk because
  * its HDF5 VFD holds the file range lock. zlib work remains outside the lock.
  *
@@ -555,7 +555,7 @@ public:
    * tupleShape[d] + chunkShape[d] - 1 and the total chunk count fit uint64.
    *
    * The constructor probes exact raw datatype identity once and captures the deflate level. It does not retain memoryTypeId.
-   * The caller must not hold Support::ApiLock() during construction.
+   * The caller must not hold support::ApiLock() during construction.
    */
   ParallelChunkCodec(std::filesystem::path filePath, std::string datasetPath, std::vector<uint64> tupleShape, std::vector<uint64> chunkShape, std::vector<uint64> componentShape, usize elementSize,
                      hid_t datasetId, hid_t memoryTypeId);
@@ -615,7 +615,7 @@ public:
    *
    * One metadata probe supplies allocation, size, and filter state. POSIX reads
    * raw bytes through positional I/O. Windows uses H5Dread_chunk. Inflation and
-   * edge clamping run outside Support::ApiLock().
+   * edge clamping run outside support::ApiLock().
    *
    * A false allocation state can identify an unallocated sparse chunk or a
    * failed HDF5 metadata query.
@@ -663,7 +663,7 @@ public:
    * Each task scatters one clamped chunk into a disjoint region of out. This
    * raw-byte contract does not make generic DataStore access concurrently safe.
    * Chunks without raw metadata use a serial fill-aware H5Dread under
-   * Support::ApiLock().
+   * support::ApiLock().
    * Other worker failures are rethrown after scheduled tasks finish.
    */
   void inflateChunksIntoSpan(nonstd::span<std::byte> out, nonstd::span<const uint64> flatChunkIndices) const;
@@ -699,7 +699,7 @@ public:
   bool deflateSpanIntoChunks(nonstd::span<const std::byte> source, nonstd::span<const uint64> flatChunkIndices, uint64 sourceStartTuple = 0, std::string* firstErrorOut = nullptr) const;
 
   /**
-   * @brief Compresses one nominal chunk with zlib outside Support::ApiLock().
+   * @brief Compresses one nominal chunk with zlib outside support::ApiLock().
    * @param flatChunkIndex Row-major logical chunk index for diagnostics.
    * @param nominalBytes Full padded chunk bytes.
    * @param errorOut Optional zlib failure diagnostic destination.
@@ -711,7 +711,7 @@ public:
   std::vector<std::byte> compressNominalChunk(uint64 flatChunkIndex, nonstd::span<const std::byte> nominalBytes, std::string* errorOut = nullptr) const;
 
   /**
-   * @brief Writes pre-compressed bytes for one chunk under Support::ApiLock().
+   * @brief Writes pre-compressed bytes for one chunk under support::ApiLock().
    * @param flatChunkIndex Row-major logical chunk index.
    * @param compressedBytes Deflate bytes that use this dataset's filter stream.
    * @param errorOut Optional HDF5 failure diagnostic destination.
@@ -799,7 +799,7 @@ private:
   std::vector<std::byte> gatherChunkBytes(uint64 flatChunkIndex, nonstd::span<const std::byte> source, uint64 sourceStartTuple) const;
 
   /**
-   * @brief Compresses nominal bytes with zlib outside Support::ApiLock().
+   * @brief Compresses nominal bytes with zlib outside support::ApiLock().
    * @param flatChunkIndex Row-major logical chunk index for diagnostics.
    * @param nominalBytes Full padded chunk bytes.
    * @param firstErrorOut Shared first-failure destination, or null.
@@ -840,7 +840,7 @@ private:
    * @param errorMutex Serializes firstErrorOut updates.
    * @return True when H5Dwrite_chunk succeeds.
    *
-   * The full-rank offset appends component zeros. Support::ApiLock() guards
+   * The full-rank offset appends component zeros. support::ApiLock() guards
    * only this leaf write.
    */
   bool writeCompressedChunkImpl(uint64 flatChunkIndex, nonstd::span<const std::byte> storedBytes, uint32 filterMask, std::string* firstErrorOut, std::mutex& errorMutex) const;

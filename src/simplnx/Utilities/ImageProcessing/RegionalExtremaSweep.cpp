@@ -4,7 +4,7 @@
 
 #include <array>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T>
 template <bool Maxima, class WorkStore>
@@ -882,4 +882,4 @@ template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaSweep<uint64>;
 
 template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaSweep<float32>;
 template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaSweep<float64>;
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

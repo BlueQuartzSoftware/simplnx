@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -50,7 +50,7 @@ std::vector<T> RunDG(const std::vector<T>& field, usize dx, usize dy, usize dz, 
 
 TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: kernel coefficients are normalized + symmetric", "[NXImageProcessing][DiscreteGaussianEngine]")
 {
-  const std::vector<float64> k = nx::core::ImageProcessing::detail::GaussianKernelCoefficients(4.0, 0.01, 32);
+  const std::vector<float64> k = nx::core::image_processing::detail::GaussianKernelCoefficients(4.0, 0.01, 32);
   double sum = std::accumulate(k.begin(), k.end(), 0.0);
   REQUIRE(sum == Approx(1.0).margin(1e-9)); // normalized
   REQUIRE(k.size() % 2 == 1);               // odd length (symmetric about center)
@@ -70,7 +70,7 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: storage plan selects autom
   SECTION("resident input and resident output keep the direct path and input format")
   {
     const auto plan =
-        nx::core::ImageProcessing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::InMemory, k_InputResidentFormat, IDataStore::StoreType::InMemory, k_OutputResidentFormat);
+        nx::core::image_processing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::InMemory, k_InputResidentFormat, IDataStore::StoreType::InMemory, k_OutputResidentFormat);
     REQUIRE_FALSE(plan.use_fused_plane_pass);
     REQUIRE_FALSE(plan.use_temporary_record_store);
     REQUIRE(plan.working_data_format == k_InputResidentFormat);
@@ -78,7 +78,8 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: storage plan selects autom
 
   SECTION("resident input and OOC output automatically fuse and select the output format")
   {
-    const auto plan = nx::core::ImageProcessing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::InMemory, k_InputResidentFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+    const auto plan =
+        nx::core::image_processing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::InMemory, k_InputResidentFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(plan.use_fused_plane_pass);
     REQUIRE(plan.use_temporary_record_store);
     REQUIRE(plan.working_data_format == k_OutputOocFormat);
@@ -86,7 +87,8 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: storage plan selects autom
 
   SECTION("OOC input and resident output automatically fuse and select the input format")
   {
-    const auto plan = nx::core::ImageProcessing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, k_OutputResidentFormat);
+    const auto plan =
+        nx::core::image_processing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, k_OutputResidentFormat);
     REQUIRE(plan.use_fused_plane_pass);
     REQUIRE(plan.use_temporary_record_store);
     REQUIRE(plan.working_data_format == k_InputOocFormat);
@@ -94,7 +96,7 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: storage plan selects autom
 
   SECTION("OOC input takes scratch-format precedence when both endpoints are OOC")
   {
-    const auto plan = nx::core::ImageProcessing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+    const auto plan = nx::core::image_processing::detail::SelectDiscreteGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(plan.use_fused_plane_pass);
     REQUIRE(plan.use_temporary_record_store);
     REQUIRE(plan.working_data_format == k_InputOocFormat);
@@ -104,7 +106,7 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: storage plan selects autom
 TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: true 2D planner bounds full-width blocks and overwide tiles", "[NXImageProcessing][DiscreteGaussianEngine]")
 {
   constexpr usize k_ResidentLimit = 64ULL * 1024ULL * 1024ULL;
-  const auto benchmarkPlan = ImageProcessing::detail::BuildDiscreteGaussian2DBufferPlan(5824, 5824, 4, 4, sizeof(float32), k_ResidentLimit);
+  const auto benchmarkPlan = image_processing::detail::BuildDiscreteGaussian2DBufferPlan(5824, 5824, 4, 4, sizeof(float32), k_ResidentLimit);
   REQUIRE(benchmarkPlan.valid);
   REQUIRE_FALSE(benchmarkPlan.overflow);
   REQUIRE(benchmarkPlan.core_cols == 5824);
@@ -112,7 +114,7 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: true 2D planner bounds ful
   REQUIRE(benchmarkPlan.core_rows < 5824);
   REQUIRE(benchmarkPlan.resident_bytes <= k_ResidentLimit);
 
-  const auto tilePlan = ImageProcessing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 4096);
+  const auto tilePlan = image_processing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 4096);
   REQUIRE(tilePlan.valid);
   REQUIRE_FALSE(tilePlan.overflow);
   REQUIRE(tilePlan.core_rows == 1);
@@ -120,13 +122,13 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: true 2D planner bounds ful
   REQUIRE(tilePlan.core_cols < 16385);
   REQUIRE(tilePlan.resident_bytes <= 4096);
 
-  const auto oneColumnPlan = ImageProcessing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 728);
+  const auto oneColumnPlan = image_processing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 728);
   REQUIRE(oneColumnPlan.valid);
   REQUIRE(oneColumnPlan.core_cols == 1);
   REQUIRE(oneColumnPlan.resident_bytes <= 728);
 
-  REQUIRE_FALSE(ImageProcessing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 727).valid);
-  const auto overflowPlan = ImageProcessing::detail::BuildDiscreteGaussian2DBufferPlan(std::numeric_limits<usize>::max(), 17, 4, 4, sizeof(float64), k_ResidentLimit);
+  REQUIRE_FALSE(image_processing::detail::BuildDiscreteGaussian2DBufferPlan(16385, 17, 4, 4, sizeof(float64), 727).valid);
+  const auto overflowPlan = image_processing::detail::BuildDiscreteGaussian2DBufferPlan(std::numeric_limits<usize>::max(), 17, 4, 4, sizeof(float64), k_ResidentLimit);
   REQUIRE_FALSE(overflowPlan.valid);
   REQUIRE(overflowPlan.overflow);
 }

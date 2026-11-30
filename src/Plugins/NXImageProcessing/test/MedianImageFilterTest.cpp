@@ -107,10 +107,10 @@ std::vector<T> BoxMedian2DOracle(const std::vector<T>& input, usize dimX, usize 
         static_cast<void>(dz);
         for(usize dy = 0; dy <= 2 * radius[1]; ++dy)
         {
-          const usize neighborY = ImageProcessing::detail::ClampCoord(static_cast<int64>(y) - static_cast<int64>(radius[1]) + static_cast<int64>(dy), dimY);
+          const usize neighborY = image_processing::detail::ClampCoord(static_cast<int64>(y) - static_cast<int64>(radius[1]) + static_cast<int64>(dy), dimY);
           for(usize dx = 0; dx <= 2 * radius[0]; ++dx)
           {
-            const usize neighborX = ImageProcessing::detail::ClampCoord(static_cast<int64>(x) - static_cast<int64>(radius[0]) + static_cast<int64>(dx), dimX);
+            const usize neighborX = image_processing::detail::ClampCoord(static_cast<int64>(x) - static_cast<int64>(radius[0]) + static_cast<int64>(dx), dimX);
             scratch[index++] = input[neighborY * dimX + neighborX];
           }
         }
@@ -156,7 +156,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: validates stores and cancel
   {
     DataStore<int32> inputStore(ShapeType{1}, ShapeType{1}, 0);
     DataStore<int32> outputStore(ShapeType{1}, ShapeType{1}, 0);
-    const Result<> result = ImageProcessing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{0, 1, 1}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
+    const Result<> result = image_processing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{0, 1, 1}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == -8610);
   }
@@ -165,11 +165,11 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: validates stores and cancel
   {
     DataStore<int32> shortStore(ShapeType{63}, ShapeType{1}, 0);
     DataStore<int32> fullStore(ShapeType{64}, ShapeType{1}, 0);
-    Result<> result = ImageProcessing::ApplyBoxNeighborhood(shortStore, fullStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
+    Result<> result = image_processing::ApplyBoxNeighborhood(shortStore, fullStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == -8613);
 
-    result = ImageProcessing::ApplyBoxNeighborhood(fullStore, shortStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
+    result = image_processing::ApplyBoxNeighborhood(fullStore, shortStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == -8614);
   }
@@ -180,7 +180,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: validates stores and cancel
     DataStore<int32> inputStore(ShapeType{4, 4, 4}, ShapeType{1}, 1);
     DataStore<int32> outputStore(ShapeType{4, 4, 4}, ShapeType{1}, k_Poison);
     shouldCancel = true;
-    const Result<> result = ImageProcessing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
+    const Result<> result = image_processing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{4, 4, 4}, std::array<usize, 3>{1, 1, 1}, median, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     for(const int32 value : outputStore)
     {
@@ -191,7 +191,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: validates stores and cancel
 
 TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D blocks and tiles preserve median transfers", "[NXImageProcessing][MedianImageFilter][BoxNeighborhoodEngine]")
 {
-  const usize workerCount = ImageProcessing::detail::BoxNeighborhood2DWorkerCount();
+  const usize workerCount = image_processing::detail::BoxNeighborhood2DWorkerCount();
   const usize workerScratchBytes = k_MedianTestNeighborhoodValues * sizeof(int32) * workerCount;
   const std::vector<int32> input = MakeMedianTestInput();
   const std::vector<int32> expected = BoxMedian2DOracle(input, k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius);
@@ -221,7 +221,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D blocks and tiles
     {
       const usize targetBytes = transferCase.buffer_bytes + workerScratchBytes;
       const auto planResult =
-          ImageProcessing::detail::CreateBoxNeighborhood2DPlan(k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32), targetBytes, workerScratchBytes);
+          image_processing::detail::CreateBoxNeighborhood2DPlan(k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32), targetBytes, workerScratchBytes);
       SIMPLNX_RESULT_REQUIRE_VALID(planResult);
       const auto& plan = planResult.value();
       REQUIRE(plan.full_width == transferCase.full_width);
@@ -238,7 +238,7 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D blocks and tiles
 
       std::atomic_bool shouldCancel{false};
       Result<> applyResult =
-          ImageProcessing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{k_MedianTestDimX, k_MedianTestDimY, 1}, k_MedianTestRadius, median, shouldCancel, {}, targetBytes);
+          image_processing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{k_MedianTestDimX, k_MedianTestDimY, 1}, k_MedianTestRadius, median, shouldCancel, {}, targetBytes);
       SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
 
       std::vector<int32> actual(k_MedianTestValues);
@@ -253,10 +253,10 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D blocks and tiles
   }
 
   auto equalScratchPlanResult =
-      ImageProcessing::detail::CreateBoxNeighborhood2DPlan(k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32), workerScratchBytes, workerScratchBytes);
+      image_processing::detail::CreateBoxNeighborhood2DPlan(k_MedianTestDimX, k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32), workerScratchBytes, workerScratchBytes);
   SIMPLNX_RESULT_REQUIRE_INVALID(equalScratchPlanResult);
-  auto overflowDimPlanResult = ImageProcessing::detail::CreateBoxNeighborhood2DPlan(std::numeric_limits<usize>::max(), k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32),
-                                                                                    216 + workerScratchBytes, workerScratchBytes);
+  auto overflowDimPlanResult = image_processing::detail::CreateBoxNeighborhood2DPlan(std::numeric_limits<usize>::max(), k_MedianTestDimY, k_MedianTestRadius[0], k_MedianTestRadius[1], sizeof(int32),
+                                                                                     216 + workerScratchBytes, workerScratchBytes);
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowDimPlanResult);
 }
 
@@ -277,10 +277,11 @@ TEST_CASE("NXImageProcessing::BoxNeighborhoodEngine: bounded 2D cancellation aft
     inputStore.setValue(index, input[index]);
   }
 
-  const usize workerCount = ImageProcessing::detail::BoxNeighborhood2DWorkerCount();
+  const usize workerCount = image_processing::detail::BoxNeighborhood2DWorkerCount();
   const usize workerScratchBytes = k_MedianTestNeighborhoodValues * sizeof(int32) * workerCount;
   const usize targetBytes = 216 + workerScratchBytes;
-  Result<> applyResult = ImageProcessing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{k_MedianTestDimX, k_MedianTestDimY, 1}, k_MedianTestRadius, median, shouldCancel, {}, targetBytes);
+  Result<> applyResult =
+      image_processing::ApplyBoxNeighborhood(inputStore, outputStore, SizeVec3Type{k_MedianTestDimX, k_MedianTestDimY, 1}, k_MedianTestRadius, median, shouldCancel, {}, targetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
   REQUIRE(shouldCancel);
   REQUIRE(inputStore.readCount() == 1);
