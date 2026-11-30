@@ -1,7 +1,10 @@
 #include "ImageFilterIntegrationTestUtils.hpp"
 
+#include "NXImageProcessing/Filters/BinaryThresholdImageFilter.hpp"
 #include "NXImageProcessing/Filters/ConnectedComponentImageFilter.hpp"
+#include "NXImageProcessing/Filters/ThresholdMaximumConnectedComponentsImageFilter.hpp"
 #include "SimplnxCore/Filters/ConvertDataFilter.hpp"
+#include "UnaryFilterTestUtils.hpp"
 
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/Common/Types.hpp"
@@ -19,6 +22,9 @@
 #include <catch2/catch.hpp>
 
 #include <any>
+#include <array>
+#include <cmath>
+#include <limits>
 #include <string>
 
 namespace image_integration
@@ -52,6 +58,87 @@ DataPath Components(DataStructure& dataStructure, const DataPath& input, const s
   args.insertOrAssign(ConnectedComponentImageFilter::k_FullyConnected_Key, std::make_any<bool>(false));
   ExecuteChecked(filter, dataStructure, args);
   return input.replaceName(name);
+}
+
+StoreExpectation::StoreExpectation(IDataStore::StoreType expectedType)
+: m_ExpectedType(expectedType)
+{
+}
+
+void StoreExpectation::requireExpectedStore(const IDataArray& array) const
+{
+  CAPTURE(array.getName());
+  REQUIRE(array.getIDataStoreRef().getStoreType() == m_ExpectedType);
+}
+
+DataPath Select(DataStructure& dataStructure, const DataPath& input, float64 lower, float64 upper, const std::string& name)
+{
+  const BinaryThresholdImageFilter filter;
+  auto args = ImageArguments(filter, input, name);
+  args.insertOrAssign(BinaryThresholdImageFilter::k_LowerThreshold_Key, std::make_any<float64>(lower));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_UpperThreshold_Key, std::make_any<float64>(upper));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_InsideValue_Key, std::make_any<uint8>(1));
+  args.insertOrAssign(BinaryThresholdImageFilter::k_OutsideValue_Key, std::make_any<uint8>(0));
+  ExecuteChecked(filter, dataStructure, args);
+  return input.replaceName(name);
+}
+
+void CheckThresholdComponents(IDataStore::StoreType storeType)
+{
+  const StoreExpectation expectedStore{storeType};
+  const usize variant = GENERATE(usize{0}, usize{1}, usize{2}, usize{3});
+  const auto inf = std::numeric_limits<float64>::infinity();
+  DataStructure dataStructure;
+  const bool noFinite = variant >= 2;
+  const uint8 outside = variant == 3 ? 7 : 0;
+  const auto input =
+      noFinite ? ip_test::BuildScalarValuesImage<float64>(dataStructure, {std::numeric_limits<float64>::quiet_NaN(), -inf, inf}) : ip_test::BuildScalarValuesImage<int32>(dataStructure, {100, 102});
+  const ShapeType shape{1, 1, noFinite ? usize{3} : usize{2}};
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  auto args = ImageArguments(filter, input, "Thresholded");
+  args.insertOrAssign(ThresholdMaximumConnectedComponentsImageFilter::k_MinimumObjectSizeInPixels_Key, std::make_any<uint32>(0));
+  const std::array<float64, 4> upperBounds{65536, 99, 65536, 65536};
+  args.insertOrAssign(ThresholdMaximumConnectedComponentsImageFilter::k_UpperBoundary_Key, std::make_any<float64>(upperBounds.at(variant)));
+  args.insertOrAssign(ThresholdMaximumConnectedComponentsImageFilter::k_InsideValue_Key, std::make_any<uint8>(1));
+  args.insertOrAssign(ThresholdMaximumConnectedComponentsImageFilter::k_OutsideValue_Key, std::make_any<uint8>(outside));
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE(result.result.warnings().size() == (variant == 1 ? 1 : 0));
+  if(variant == 1)
+  {
+    REQUIRE(result.result.warnings().front().code == -28615);
+    REQUIRE(result.result.warnings().front().message.find("empty native intensity band") != std::string::npos);
+  }
+  const auto thresholded = input.replaceName("Thresholded");
+  const std::vector<uint8> expected = variant == 0 ? std::vector<uint8>{0, 1} : std::vector<uint8>(noFinite ? 3 : 2, outside);
+  REQUIRE(Read<uint8>(dataStructure, thresholded, shape, expectedStore) == expected);
+  if(outside == 7)
+  {
+    // CC treats all nonzero values as foreground, including the documented expert Outside Value.
+    const auto direct = Components(dataStructure, thresholded, "DirectComponents");
+    REQUIRE(Read<uint32>(dataStructure, direct, shape, expectedStore) == std::vector<uint32>{1, 1, 1});
+  }
+  const auto desired = Select(dataStructure, thresholded, 1, 1, "DesiredInside");
+  const std::vector<uint8> expectedDesired = variant == 0 ? std::vector<uint8>{0, 1} : std::vector<uint8>(noFinite ? 3 : 2, 0);
+  REQUIRE(Read<uint8>(dataStructure, desired, shape, expectedStore) == expectedDesired);
+  const auto labels = Components(dataStructure, desired, "Components");
+  const std::vector<uint32> expectedLabels = variant == 0 ? std::vector<uint32>{0, 1} : std::vector<uint32>(noFinite ? 3 : 2, 0);
+  REQUIRE(Read<uint32>(dataStructure, labels, shape, expectedStore) == expectedLabels);
+  REQUIRE(Read<uint8>(dataStructure, thresholded, shape, expectedStore) == expected);
+  if(noFinite)
+  {
+    const auto sourceValues = Read<float64>(dataStructure, input, shape, expectedStore);
+    REQUIRE(std::isnan(sourceValues[0]));
+    REQUIRE(sourceValues[1] == -inf);
+    REQUIRE(sourceValues[2] == inf);
+  }
+  else
+  {
+    REQUIRE(Read<int32>(dataStructure, input, shape, expectedStore) == std::vector<int32>{100, 102});
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 void SetGeometry(DataStructure& dataStructure)

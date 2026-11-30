@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="716" height="235" viewBox="0 0 716 235" role="img">
+<title>Starting threshold for intensities 100 and 102</title><desc>Full input plane and both saved masks. The previous mask labels all 72 pixels Inside. The corrected mask labels the 36 pixels of intensity 102 Inside.</desc>
+<rect width="716" height="235" fill="white"/>
+<text x="16" y="24" font-family="Arial,sans-serif" font-size="18" fill="#2C3E50" font-weight="700" text-anchor="start">Starting threshold for intensities 100 and 102</text>
+<text x="16" y="43" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="start">Same 12-column by 6-row input plane in both runs</text>
+<g id="panel-0">
+<text x="16" y="63" font-family="Arial,sans-serif" font-size="14" fill="#2C3E50" font-weight="700" text-anchor="start">Input intensity</text>
+<rect x="15" y="70" width="218" height="110" fill="#5D6D7E"/>
+<image x="16" y="71" width="216" height="108" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbAAAADYCAIAAAAF/CH+AAAClUlEQVR4nO3WsQ3AMAwEMSX77+wUvsYTOAU5gaDi8M/AD6y1bp8A8/oBwCaIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgigCACnCxEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIIIgAJwsRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAFm+wA0vwSt5GwTFgAAAABJRU5ErkJggg=="/>
+<text x="70" y="198" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="middle">100</text>
+<text x="178" y="198" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="middle">102</text>
+</g>
+<g id="panel-1">
+<text x="250" y="63" font-family="Arial,sans-serif" font-size="14" fill="#2C3E50" font-weight="700" text-anchor="start">Previous mask</text>
+<rect x="249" y="70" width="218" height="110" fill="#5D6D7E"/>
+<image x="250" y="71" width="216" height="108" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbAAAADYCAIAAAAF/CH+AAACkklEQVR4nO3WMRHAMBADwU/QGKAxBWcKX2MOuxBU3OhZ+xsAZl4jAByCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAggiwM1DBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIAIIIcPMQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBFgjh+fRgLyq31tigAAAABJRU5ErkJggg=="/>
+<text x="250" y="198" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="start">Lower threshold 1</text>
+</g>
+<g id="panel-2">
+<text x="484" y="63" font-family="Arial,sans-serif" font-size="14" fill="#2C3E50" font-weight="700" text-anchor="start">Corrected mask</text>
+<rect x="483" y="70" width="218" height="110" fill="#5D6D7E"/>
+<image x="484" y="71" width="216" height="108" preserveAspectRatio="none" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbAAAADYCAIAAAAF/CH+AAACnUlEQVR4nO3WMRGAQBAEwQdlyEMRmggIkEDwk7wCkm4FVxdM7XY/74C/Hef19wkwdj8AmAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEEESAlYUIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIkAEESCCCBBBBIggAkQQASKIABFEgAgiQAQRIIIIEEEEiCACRBABBBFgZSECRBABIogAEUSACCJABBEggggQQQSIIAJEEAEiiAARRIAIIsCYPpqGBfKHnP+ZAAAAAElFTkSuQmCC"/>
+<text x="484" y="198" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="start">Lower threshold 101</text>
+</g>
+<text x="16" y="225" font-family="Arial,sans-serif" font-size="13" fill="#2C3E50" font-weight="700" text-anchor="start">Mask values</text>
+<rect x="110" y="214" width="16" height="13" fill="#E8ECF0" stroke="#667788" stroke-width="0.5"/>
+<text x="132" y="225" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="start">0 · Outside</text>
+<rect x="240" y="214" width="16" height="13" fill="#2874A6" stroke="#667788" stroke-width="0.5"/>
+<text x="262" y="225" font-family="Arial,sans-serif" font-size="13" fill="#555555" font-weight="400" text-anchor="start">1 · Inside</text>
+</svg>
