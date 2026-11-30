@@ -106,6 +106,7 @@ set(SIMPLNX_TEST_SRCS
   StructuringElementValidationTest.cpp
   StbImageIOTest.cpp
   StoreResizeContractsTest.cpp
+  ThresholdMaximumConnectedComponentsEngineTest.cpp
   ThrottledMessageHandlerTest.cpp
   ScaleBarRendererTest.cpp
   SelectiveImportReferencesTest.cpp

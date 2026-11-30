@@ -37,6 +37,7 @@ private:
 
 DataPath Select(DataStructure& dataStructure, const DataPath& input, float64 lower, float64 upper, const std::string& name);
 DataPath ComputeMaskedMean(DataStructure& dataStructure, const DataPath& input, const DataPath& mask);
+void CheckThresholdComponents(IDataStore::StoreType storeType);
 
 void ExecuteChecked(const IFilter& filter, DataStructure& dataStructure, const Arguments& args);
 DataPath ConvertToFloat32(DataStructure& dataStructure, const DataPath& input);
