@@ -269,13 +269,39 @@ inline FiniteDifference2DBufferPlan BuildFiniteDifference2DBufferPlan(usize nx, 
   return plan;
 }
 
-// Curvature-flow update functor (radius 1, no global data). See the Parity model (itkCurvatureFlowFunction).
-struct CurvatureFlowFn
+/**
+ * @brief Base of the finite-difference update functors. It holds the stencil radius that the engine reads through
+ * radius() to size its rolling z-window (2 * radius() + 1 planes).
+ *
+ * The functors stay aggregates: the base is not virtual, because the engine is a template on the concrete functor and
+ * computeUpdate() is a member template. A functor that is brace-initialized with designated initializers gets the
+ * default radius of 1; MinMaxCurvatureFlowFn passes its run-time radius to the constructor.
+ */
+struct FiniteDifferenceFnBase
 {
-  static int64 radius()
+  FiniteDifferenceFnBase() = default;
+
+  explicit FiniteDifferenceFnBase(int64 radius)
+  : m_Radius(radius)
   {
-    return 1;
   }
+
+  /**
+   * @brief Returns the stencil radius in voxels.
+   * @return The radius.
+   */
+  int64 radius() const
+  {
+    return m_Radius;
+  }
+
+private:
+  int64 m_Radius = 1;
+};
+
+// Curvature-flow update functor (radius 1, no global data). See the Parity model (itkCurvatureFlowFunction).
+struct CurvatureFlowFn : FiniteDifferenceFnBase
+{
   static constexpr bool k_NeedsGlobalGradient = false;
   // The legacy ITK bridge functor declares IntermediateType=float64 for this filter, so ApplyFiniteDifference's
   // Real stays float64 regardless of T (see CurvatureAnisoFn below, the one functor where this is true).
@@ -504,24 +530,18 @@ double MinMaxStencilAverage(const GetFn& get, const std::vector<std::array<int64
 // Min/max curvature-flow update functor (itkMinMaxCurvatureFlowFunction.hxx::ComputeUpdate): the base curvature-flow
 // update (CurvatureFlowFn), gated by whether the local stencil average is above/below a gradient-direction threshold
 // (see MinMaxComputeThreshold/MinMaxStencilAverage above). Unlike CurvatureFlowFn's fixed radius 1, this functor's
-// radius is a RUNTIME member (the user's Stencil Radius parameter), which is why every functor exposes radius() as a
-// method rather than a `static constexpr` -- the driver widens its rolling z-window to 2*radius()+1 planes for it.
-struct MinMaxCurvatureFlowFn
+// radius is a RUNTIME value (the user's Stencil Radius parameter), which is why the functors share radius() through
+// FiniteDifferenceFnBase rather than a `static constexpr` -- the driver widens its rolling z-window to 2*radius()+1
+// planes for it.
+struct MinMaxCurvatureFlowFn : FiniteDifferenceFnBase
 {
-  int64 stencil_radius = 2;
-
   explicit MinMaxCurvatureFlowFn(int64 radius = 2)
-  : stencil_radius(radius)
+  : FiniteDifferenceFnBase(radius)
   , m_StencilOffsets2D(radius >= 0 && radius <= k_MaxPrecomputedMinMaxStencilRadius ? BuildMinMaxStencilOffsets(2, radius) : std::vector<std::array<int64, 3>>{})
   , m_StencilOffsets3D(radius >= 0 && radius <= k_MaxPrecomputedMinMaxStencilRadius ? BuildMinMaxStencilOffsets(3, radius) : std::vector<std::array<int64, 3>>{})
   , m_InverseStencilPixelCount2D(m_StencilOffsets2D.empty() ? 0.0 : 1.0 / static_cast<double>(m_StencilOffsets2D.size()))
   , m_InverseStencilPixelCount3D(m_StencilOffsets3D.empty() ? 0.0 : 1.0 / static_cast<double>(m_StencilOffsets3D.size()))
   {
-  }
-
-  int64 radius() const
-  {
-    return stencil_radius;
   }
 
   const std::vector<std::array<int64, 3>>& stencilOffsets(uint32 effDim) const
@@ -555,16 +575,16 @@ struct MinMaxCurvatureFlowFn
     // ComputeNeighborhoodScales), so MinMaxComputeThreshold below keeps using raw sc[] unchanged. Division (not
     // multiplication by a precomputed reciprocal) matches ITK's `ScaleCoefficients[i] / m_Radius[i]` bit-for-bit for
     // every stencilRadius, not merely the powers of two exercised by the current parity tests (1, 2).
-    const double radiusD = static_cast<double>(stencil_radius);
+    const double radiusD = static_cast<double>(radius());
     const std::array<double, 3> baseSc = {sc[0] / radiusD, sc[1] / radiusD, sc[2] / radiusD};
     const double update = CurvatureFlowFn{}.computeUpdate(get, baseSc, effDim);
     if(update == 0.0)
     {
       return 0.0;
     }
-    const double threshold = MinMaxComputeThreshold(get, sc, effDim, stencil_radius);
+    const double threshold = MinMaxComputeThreshold(get, sc, effDim, radius());
     const auto& offsets = stencilOffsets(effDim);
-    const double avgValue = offsets.empty() ? MinMaxStencilAverageDynamic(get, effDim, stencil_radius) : MinMaxStencilAverage(get, offsets, inverseStencilPixelCount(effDim));
+    const double avgValue = offsets.empty() ? MinMaxStencilAverageDynamic(get, effDim, radius()) : MinMaxStencilAverage(get, offsets, inverseStencilPixelCount(effDim));
     return (avgValue < threshold) ? std::max(update, 0.0) : std::min(update, 0.0);
   }
 
@@ -581,7 +601,7 @@ private:
 // magnitude over the WHOLE image, recalibrating K every `interval` iterations) -- see the specialized
 // detail::UpdateGlobalConductance below, which the driver invokes once per iteration (before CalculateChange)
 // purely because k_NeedsGlobalGradient is true.
-struct GradientAnisoFn
+struct GradientAnisoFn : FiniteDifferenceFnBase
 {
   // Modified global average-gradient-magnitude term (itkGradientNDAnisotropicDiffusionFunction.h: m_K), recomputed
   // every iteration by detail::UpdateGlobalConductance via setGlobalK() -- mutable per-iteration STATE, unlike
@@ -598,10 +618,6 @@ struct GradientAnisoFn
   bool gradientMagnitudeFixed = false;
   double fixedAvgGradMagSq = 0.0;
 
-  static int64 radius()
-  {
-    return 1;
-  }
   static constexpr bool k_NeedsGlobalGradient = true;
   // The legacy ITK bridge functor declares IntermediateType=float64 for this filter (verified), so Real stays
   // float64 regardless of T -- unlike CurvatureAnisoFn below, whose legacy bridge has NO IntermediateType.
@@ -695,21 +711,18 @@ struct GradientAnisoFn
 // conductance-weighted, and the summed per-axis "speed" term is further modulated by an upwind ("propagation")
 // gradient-magnitude term -- unlike GradientAnisoFn, which conductance-weights the raw forward/backward
 // differences directly with no normalization or upwind step.
-struct CurvatureAnisoFn
+struct CurvatureAnisoFn : FiniteDifferenceFnBase
 {
-  // Same conductance state + m_K formula as GradientAnisoFn -- see that struct's field comments (this is
+  // Same conductance state + m_K formula as GradientAnisoFn -- see that struct's field comments (these fields are
   // deliberately a byte-for-byte duplicate of that layout, not a shared base, so each functor stays a simple
-  // aggregate the caller can brace-initialize in member-declaration order).
+  // aggregate the caller initializes with designated initializers in member-declaration order; the only base,
+  // FiniteDifferenceFnBase, holds the radius and keeps its default of 1).
   double m_k = 0.0;
   double conductance = 1.0;
   uint32 interval = 1u;
   bool gradientMagnitudeFixed = false;
   double fixedAvgGradMagSq = 0.0;
 
-  static int64 radius()
-  {
-    return 1;
-  }
   static constexpr bool k_NeedsGlobalGradient = true;
   // Unlike CurvatureFlowFn/MinMaxCurvatureFlowFn/GradientAnisoFn, ITKCurvatureAnisotropicDiffusionImageFilter's
   // legacy bridge functor declares NO IntermediateType (verified by grep) -- so live ITK runs it NATIVELY in the
