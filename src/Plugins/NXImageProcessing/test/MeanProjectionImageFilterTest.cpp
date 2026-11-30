@@ -119,5 +119,6 @@ TEST_CASE("NXImageProcessing::MeanProjectionImageFilter: Independent oracle (in-
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::MeanProjectionImageFilter: ITK real-image golden (z_projection)", "[NXImageProcessing][ItkGolden][MeanProjectionImageFilter]")
 {
-  projection_test::RunProjectionBaselineItkGolden<MeanProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_MeanProjectionImageFilter_z_projection.nrrd", /*projDim=*/2, /*tolerance=*/0.0001);
+  projection_test::RunProjectionBaselineItkGolden<MeanProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_MeanProjectionImageFilter_z_projection.nrrd", /*projectionDimension=*/2,
+                                                                             /*tolerance=*/0.0001);
 }

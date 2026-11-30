@@ -136,10 +136,9 @@ std::pair<Arguments, std::vector<Warning>> GetResolvedArgs(const Arguments& filt
 /**
  * @brief Groups parameters and identifies ungrouped parameters.
  * @param params Filter parameter definitions.
- * @param args Unused resolved arguments.
  * @return Group-to-child map and ungrouped parameter keys.
  */
-std::pair<std::map<std::string, std::vector<std::string>>, std::set<std::string>> GetGroupedParameters(const Parameters& params, const Arguments& args)
+std::pair<std::map<std::string, std::vector<std::string>>, std::set<std::string>> GetGroupedParameters(const Parameters& params)
 {
   std::set<std::string> ungroupedParameters;
   for(const auto& [name, parameter] : params)
@@ -224,7 +223,7 @@ IFilter::PreflightResult IFilter::preflight(const DataStructure& data, const Arg
 
   auto [resolvedArgs, warnings] = GetResolvedArgs(args, params, *this, executionContext);
 
-  auto [groupedParameters, ungroupedParameters] = GetGroupedParameters(params, resolvedArgs);
+  auto [groupedParameters, ungroupedParameters] = GetGroupedParameters(params);
 
   for(const auto& [groupKey, dependentKeys] : groupedParameters)
   {

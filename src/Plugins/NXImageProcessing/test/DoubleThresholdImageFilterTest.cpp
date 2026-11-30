@@ -155,7 +155,7 @@ TEST_CASE("NXImageProcessing::DoubleThresholdImageFilter: preflight guards", "[N
     const std::vector<float32> field = MakeDoubleThresholdField<float32>(12, 12, 1);
     const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, 12, 12, 1, field);
     DtFilterType filter;
-    RunDT(filter, dataStructure, inputPath, k_ThreshCases[0], /*inside=*/1, /*outside=*/0, /*fullyConnected=*/false);
+    RunDT(filter, dataStructure, inputPath, k_ThreshCases[0], /*insideValue=*/1, /*outsideValue=*/0, /*fullyConnected=*/false);
     const DataPath outputPath({"Image Geometry", "CellData", "Output"});
     REQUIRE(dataStructure.getDataRefAs<IDataArray>(outputPath).getDataType() == DataType::uint8);
   }

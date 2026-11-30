@@ -79,5 +79,6 @@ TEST_CASE("NXImageProcessing::SumProjectionImageFilter: Computed-expected grid (
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::SumProjectionImageFilter: ITK real-image golden (z_projection)", "[NXImageProcessing][ItkGolden][SumProjectionImageFilter]")
 {
-  projection_test::RunProjectionBaselineItkGolden<SumProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_SumProjectionImageFilter_z_projection.nrrd", /*projDim=*/2, /*tolerance=*/0.0001);
+  projection_test::RunProjectionBaselineItkGolden<SumProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_SumProjectionImageFilter_z_projection.nrrd", /*projectionDimension=*/2,
+                                                                            /*tolerance=*/0.0001);
 }

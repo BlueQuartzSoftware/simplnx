@@ -30,6 +30,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr StringLiteralType k_ApplicationName = "DREAM3DNX";
+
 /**
  * @brief Locates the executable that hosts this process.
  * @return Executable path, or an error when the platform query fails.
@@ -75,10 +77,6 @@ Result<std::filesystem::path> FindCurrentPath()
 #endif
 }
 
-std::string GetApplicationName(Application* app)
-{
-  return "DREAM3DNX";
-}
 } // namespace
 
 std::shared_ptr<Application> Application::SInstance = nullptr;
@@ -192,7 +190,7 @@ std::filesystem::path Application::getCurrentDir() const
 
 Result<> Application::loadPreferences()
 {
-  return loadPreferences(Preferences::DefaultFilePath(GetApplicationName(this)));
+  return loadPreferences(Preferences::DefaultFilePath(k_ApplicationName.str()));
 }
 
 Result<> Application::loadPreferences(const std::filesystem::path& filepath)
@@ -226,8 +224,7 @@ Result<> Application::savePreferences()
   {
     return MakeErrorResult(-2, "No preferences to save");
   }
-  std::string applicationName = GetApplicationName(this);
-  const auto filepath = Preferences::DefaultFilePath(applicationName);
+  const auto filepath = Preferences::DefaultFilePath(k_ApplicationName.str());
 
   auto result = m_Preferences->saveToFile(filepath);
   if(result.invalid())

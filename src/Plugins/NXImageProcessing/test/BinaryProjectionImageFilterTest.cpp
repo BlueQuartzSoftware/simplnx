@@ -148,10 +148,11 @@ TEST_CASE("NXImageProcessing::BinaryProjectionImageFilter: Fractional in-range f
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::BinaryProjectionImageFilter: ITK real-image golden (defaults, MHA)", "[NXImageProcessing][ItkGolden][BinaryProjectionImageFilter]")
 {
-  projection_test::RunProjectionMd5ItkGolden<BinaryProjectionImageFilter>("2th_cthead1.mha", /*projDim=*/0, /*removeOriginalGeometry=*/true, "3fc3603b27bf51df592190227d6cd6ed");
+  projection_test::RunProjectionMd5ItkGolden<BinaryProjectionImageFilter>("2th_cthead1.mha", /*projectionDimension=*/0, /*removeOriginalGeometry=*/true, "3fc3603b27bf51df592190227d6cd6ed");
 }
 TEST_CASE("NXImageProcessing::BinaryProjectionImageFilter: ITK real-image golden (another_dimension)", "[NXImageProcessing][ItkGolden][BinaryProjectionImageFilter]")
 {
   const auto setForeground = [](Arguments& args) { args.insertOrAssign(BinaryProjectionImageFilter::k_ForegroundValue_Key, std::make_any<float64>(255.0)); };
-  projection_test::RunProjectionMd5ItkGolden<BinaryProjectionImageFilter>("WhiteDots.png", /*projDim=*/1, /*removeOriginalGeometry=*/true, "827f263ef9fb63d05499d14fcef32f60", setForeground);
+  projection_test::RunProjectionMd5ItkGolden<BinaryProjectionImageFilter>("WhiteDots.png", /*projectionDimension=*/1, /*removeOriginalGeometry=*/true, "827f263ef9fb63d05499d14fcef32f60",
+                                                                          setForeground);
 }

@@ -294,7 +294,7 @@ Result<> BuildInput(DataStructure& dataStructure, DataStorageMode storageMode)
 }
 
 template <typename T>
-OocCounters ReadOocCounters(const AbstractDataStore<T>& store)
+OocCounters ReadOocCounters([[maybe_unused]] const AbstractDataStore<T>& store)
 {
 #ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
   if(const auto* oocStore = dynamic_cast<const simplnx_ooc::HDF5ChunkedStore<T>*>(&store); oocStore != nullptr)
@@ -314,7 +314,7 @@ OocCounters SubtractCounters(const OocCounters& after, const OocCounters& before
 }
 
 template <typename T>
-std::string ChunkShape(const AbstractDataStore<T>& store)
+std::string ChunkShape([[maybe_unused]] const AbstractDataStore<T>& store)
 {
 #ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
   if(const auto* oocStore = dynamic_cast<const simplnx_ooc::HDF5ChunkedStore<T>*>(&store); oocStore != nullptr)

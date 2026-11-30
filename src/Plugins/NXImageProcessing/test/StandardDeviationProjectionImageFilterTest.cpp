@@ -262,7 +262,8 @@ TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: constant c
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: ITK real-image golden (z_projection)", "[NXImageProcessing][ItkGolden][StandardDeviationProjectionImageFilter]")
 {
-  projection_test::RunProjectionBaselineItkGolden<StandardDeviationProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_StandardDeviationProjectionImageFilter_z_projection.nrrd", /*projDim=*/2,
+  projection_test::RunProjectionBaselineItkGolden<StandardDeviationProjectionImageFilter>("RA-Float.nrrd", "BasicFilters_StandardDeviationProjectionImageFilter_z_projection.nrrd",
+                                                                                          /*projectionDimension=*/2,
                                                                                           /*tolerance=*/0.0001);
 }
 

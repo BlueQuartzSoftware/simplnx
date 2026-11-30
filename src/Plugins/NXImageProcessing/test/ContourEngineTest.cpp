@@ -738,7 +738,7 @@ TEST_CASE("NXImageProcessing::ContourEngine: bounded 2D blocks and tiles preserv
   constexpr usize k_DimX = 9;
   constexpr usize k_DimY = 7;
   constexpr usize k_DimZ = 1;
-  const std::vector<int32> binary = contour_test::MakeContourPattern<int32>(k_DimX, k_DimY, k_DimZ, /*foreground=*/1, /*background=*/0);
+  const std::vector<int32> binary = contour_test::MakeContourPattern<int32>(k_DimX, k_DimY, k_DimZ, /*fg=*/1, /*bg=*/0);
   const std::vector<int32> labels = contour_test::MakeMultiLabelContourPattern<int32>(k_DimX, k_DimY, k_DimZ);
   const std::vector<SEOffset> offsets = MakeContourNeighborOffsets(/*fullyConnected=*/true);
   const BinaryContourPredicate<int32> binaryPredicate{/*foreground=*/.foreground = 1, /*background=*/.background = 0};

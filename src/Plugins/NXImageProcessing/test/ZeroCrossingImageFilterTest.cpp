@@ -125,7 +125,7 @@ TEST_CASE("NXImageProcessing::ZeroCrossingImageFilter: preflight guards", "[NXIm
     const std::vector<int16> field = MakeZeroCrossingField<int16>(12, 12, 1);
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 12, 12, 1, field);
     ZcFilterType filter;
-    RunZC(filter, dataStructure, inputPath, /*fg=*/1, /*bg=*/0);
+    RunZC(filter, dataStructure, inputPath, /*foregroundValue=*/1, /*backgroundValue=*/0);
     const DataPath outputPath({"Image Geometry", "CellData", "Output"});
     REQUIRE(dataStructure.getDataRefAs<IDataArray>(outputPath).getDataType() == DataType::uint8);
   }

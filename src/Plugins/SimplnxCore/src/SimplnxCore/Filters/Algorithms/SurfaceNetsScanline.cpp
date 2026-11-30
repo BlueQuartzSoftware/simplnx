@@ -145,15 +145,12 @@ void GetQuadTriangleIDs(std::array<VertexData, 4>& vData, bool isQuadFrontFacing
  * @param ci Padded X coordinate.
  * @param cj Padded Y coordinate.
  * @param ck Padded Z coordinate.
- * @param paddedX Preserves the padded-dimension call signature.
- * @param paddedY Preserves the padded-dimension call signature.
- * @param paddedZ Preserves the padded-dimension call signature.
  * @param dimX ImageGeom X dimension.
  * @param dimY ImageGeom Y dimension.
  * @param dimZ ImageGeom Z dimension.
  * @return Flat ImageGeom index, or usize max outside the image.
  */
-inline usize EdgeCellNxIndex(int32 ci, int32 cj, int32 ck, int32 paddedX, int32 paddedY, int32 paddedZ, usize dimX, usize dimY, usize dimZ)
+inline usize EdgeCellNxIndex(int32 ci, int32 cj, int32 ck, usize dimX, usize dimY, usize dimZ)
 {
   const int32 nxX = ci - 1;
   const int32 nxY = cj - 1;
@@ -178,15 +175,14 @@ inline usize EdgeCellNxIndex(int32 ci, int32 cj, int32 ck, int32 paddedX, int32 
  * @param paddedY Padded Y dimension.
  * @param paddedZ Padded Z dimension.
  * @param dimX ImageGeom X dimension.
- * @param dimY ImageGeom Y dimension.
  * @param slice0 First buffered Feature ID slice.
  * @param slice0Z ImageGeom Z index in slice0.
  * @param slice1 Second buffered Feature ID slice.
  * @param slice1Z ImageGeom Z index in slice1.
  * @return Feature ID, or the padding label at the exterior or on a buffer miss.
  */
-inline int32 CornerLabel(int32 ci, int32 cj, int32 ck, int32 paddedX, int32 paddedY, int32 paddedZ, usize dimX, usize dimY, const std::vector<int32>& slice0, int32 slice0Z,
-                         const std::vector<int32>& slice1, int32 slice1Z)
+inline int32 CornerLabel(int32 ci, int32 cj, int32 ck, int32 paddedX, int32 paddedY, int32 paddedZ, usize dimX, const std::vector<int32>& slice0, int32 slice0Z, const std::vector<int32>& slice1,
+                         int32 slice1Z)
 {
   // Exterior padded corners close the mesh at the volume boundary.
   if(ci <= 0 || cj <= 0 || ck <= 0 || ci >= paddedX - 1 || cj >= paddedY - 1 || ck >= paddedZ - 1)
@@ -428,14 +424,14 @@ Result<> SurfaceNetsScanline::operator()()
         //   [7] = (i,   j+1, k+1)   left-front-top
         std::array<int32, 8> cellLabels{};
 
-        cellLabels[0] = CornerLabel(i, j, k, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[1] = CornerLabel(i + 1, j, k, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[2] = CornerLabel(i + 1, j + 1, k, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[3] = CornerLabel(i, j + 1, k, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[4] = CornerLabel(i, j, k + 1, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[5] = CornerLabel(i + 1, j, k + 1, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[6] = CornerLabel(i + 1, j + 1, k + 1, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
-        cellLabels[7] = CornerLabel(i, j + 1, k + 1, paddedX, paddedY, paddedZ, dimX, dimY, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[0] = CornerLabel(i, j, k, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[1] = CornerLabel(i + 1, j, k, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[2] = CornerLabel(i + 1, j + 1, k, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[3] = CornerLabel(i, j + 1, k, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[4] = CornerLabel(i, j, k + 1, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[5] = CornerLabel(i + 1, j, k + 1, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[6] = CornerLabel(i + 1, j + 1, k + 1, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
+        cellLabels[7] = CornerLabel(i, j + 1, k + 1, paddedX, paddedY, paddedZ, dimX, *slice0Ptr, slice0Z, *slice1Ptr, slice1Z);
 
         MMCellFlag flag;
         flag.clear();
@@ -1074,8 +1070,7 @@ Result<> SurfaceNetsScanline::operator()()
     LabelType secondLabel = label1.value() == MMSurfaceNet::Padding ? -1 : label1.value();
     std::array<usize, 6> triangleVertexIds{};
     GetQuadTriangleIDs(vData, frontFacing, triangleVertexIds);
-    const std::array<usize, 2> nxIndices = {EdgeCellNxIndex(i, j, k, paddedX, paddedY, paddedZ, dimX, dimY, dimZ),
-                                            EdgeCellNxIndex(i + otherLabelOffset[0], j + otherLabelOffset[1], k + otherLabelOffset[2], paddedX, paddedY, paddedZ, dimX, dimY, dimZ)};
+    const std::array<usize, 2> nxIndices = {EdgeCellNxIndex(i, j, k, dimX, dimY, dimZ), EdgeCellNxIndex(i + otherLabelOffset[0], j + otherLabelOffset[1], k + otherLabelOffset[2], dimX, dimY, dimZ)};
     const auto appendTriangle = [&](usize offset) {
       faceBuffer.insert(faceBuffer.end(), triangleVertexIds.begin() + offset, triangleVertexIds.begin() + offset + 3);
       faceLabelBuffer.push_back(std::min(firstLabel, secondLabel));

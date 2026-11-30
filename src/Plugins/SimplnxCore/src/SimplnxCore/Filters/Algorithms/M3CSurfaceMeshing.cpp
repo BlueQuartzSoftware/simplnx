@@ -1733,8 +1733,8 @@ int64 GetNumberTriangles(const int32* p, Face* sq, const NeighborAccessor& neigh
  * @param tcrd2 Is retained by the legacy call shape and is unused.
  * @param mcid Specifies the source cube index.
  */
-void GetCase0Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& v1, Segment* e1, int nfedge, int64 tin, int64* tout, const double tcrd1[3], const double tcrd2[3],
-                       SiteIdType mcid)
+void GetCase0Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& /*v1*/, Segment* e1, int nfedge, int64 tin, int64* tout, const double /*tcrd1*/[3],
+                       const double /*tcrd2*/[3], SiteIdType mcid)
 {
 
   const FaceEdgeLoops loops = BurnAndOrientFaceEdgeLoops(afe, e1, nfedge);
@@ -1852,8 +1852,8 @@ void GetCase0Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
  * @param tcrd2 Is retained by the legacy call shape and is unused.
  * @param mcid Specifies the source cube index.
  */
-void GetCase2Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& v1, Segment* e1, int nfedge, const SiteIdType* afc, int /*nfctr*/, int64 tin, int64* tout,
-                       const double tcrd1[3], const double tcrd2[3], SiteIdType mcid)
+void GetCase2Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& /*v1*/, Segment* e1, int nfedge, const SiteIdType* afc, int /*nfctr*/, int64 tin, int64* tout,
+                       const double /*tcrd1*/[3], const double /*tcrd2*/[3], SiteIdType mcid)
 {
 
   const FaceEdgeLoops loops = BurnFaceEdgeLoops(afe, e1, nfedge);
@@ -2163,8 +2163,8 @@ void GetCase2Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
  *
  * Open loops use a fan from the body-center node.
  */
-void GetCaseMTriangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& v1, Segment* e1, int nfedge, const SiteIdType* afc, int nfctr, int64 tin, int64* tout,
-                       SiteIdType ccn, const double tcrd1[3], const double tcrd2[3], SiteIdType mcid)
+void GetCaseMTriangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe, const NodeCoords& /*v1*/, Segment* e1, int nfedge, const SiteIdType* afc, int nfctr, int64 tin, int64* tout,
+                       SiteIdType ccn, const double /*tcrd1*/[3], const double /*tcrd2*/[3], SiteIdType mcid)
 {
 
   const FaceEdgeLoops loops = BurnFaceEdgeLoops(afe, e1, nfedge);

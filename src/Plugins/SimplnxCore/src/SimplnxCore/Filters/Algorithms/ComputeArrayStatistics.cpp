@@ -2674,7 +2674,7 @@ public:
    * @pre executeDirect outlives this wrapper.
    */
   template <typename... ArgsT>
-  explicit ComputeArrayStatisticsDirect(const std::function<Result<>()>& executeDirect, ArgsT&&... args)
+  explicit ComputeArrayStatisticsDirect(const std::function<Result<>()>& executeDirect, ArgsT&&... /*args*/)
   : m_ExecuteDirect(executeDirect)
   {
   }
@@ -2713,7 +2713,7 @@ public:
    * @param shouldCancel Cancellation flag.
    * @pre Referenced arrays, layout, inputValues, and shouldCancel outlive this wrapper.
    */
-  ComputeArrayStatisticsScanline(const std::function<Result<>()>& executeDirect, DataStructure& dataStructure, const IDataArray& inputArray, const IDataArray* featureIdsArray,
+  ComputeArrayStatisticsScanline(const std::function<Result<>()>& /*executeDirect*/, DataStructure& dataStructure, const IDataArray& inputArray, const IDataArray* featureIdsArray,
                                  const IDataArray* maskArray, const StatisticsGroupLayout& layout, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel)
   : m_DataStructure(dataStructure)
   , m_InputArray(inputArray)

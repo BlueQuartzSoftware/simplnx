@@ -14,7 +14,7 @@ TEST_CASE("NXImageProcessing::NotImageFilter: full-overwrite preflight defers OO
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
 
   DataStructure dataStructure;
-  const DataPath inputPath = ip_test::BuildRampImage<int32>(dataStructure, /*dimension=*/8, /*start=*/0.0, /*step=*/1.0);
+  const DataPath inputPath = ip_test::BuildRampImage<int32>(dataStructure, /*dim=*/8, /*startValue=*/0.0, /*step=*/1.0);
   const DataPath geometryPath = inputPath.getParent().getParent();
   const auto requireCreateAction = [](const IFilter::PreflightResult& preflightResult) -> const CreateArrayAction& {
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
