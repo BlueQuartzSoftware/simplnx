@@ -62,7 +62,7 @@ FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
     fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, faplId);
     CloseFaplId(faplId);
   }
-  return FileIO(filepath, fileId);
+  return {filepath, fileId};
 }
 
 uint64 FileIO::GetReadOpenCount()
@@ -105,7 +105,7 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
   }
   if(fileId > 0)
   {
-    return FileIO(filepath, fileId);
+    return {filepath, fileId};
   }
   return {};
 }
@@ -118,7 +118,7 @@ FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
     std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
     fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
-  return FileIO(filepath, fileId);
+  return {filepath, fileId};
 }
 
 FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)

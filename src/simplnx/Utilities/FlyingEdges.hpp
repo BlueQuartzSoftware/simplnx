@@ -1101,23 +1101,14 @@ private:
    */
   struct GridEdge
   {
-    GridEdge()
-    : x_left(0)
-    , x_right(0)
-    , x_start(0)
-    , y_start(0)
-    , z_start(0)
-    {
-    }
-
     // Pass 1 sets row trim bounds.
-    usize x_left;
-    usize x_right;
+    usize x_left{0};
+    usize x_right{0};
 
     // Pass 2 counts cuts. Pass 3 converts counts to offsets.
-    usize x_start;
-    usize y_start;
-    usize z_start;
+    usize x_start{0};
+    usize y_start{0};
+    usize z_start{0};
   };
 
   const ImageGeom& m_Image;

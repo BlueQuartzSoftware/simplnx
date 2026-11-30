@@ -82,7 +82,7 @@ public:
     USizeVec3Type geometry_dims;
     std::optional<FloatVec3Type> geometry_origin;
     std::optional<FloatVec3Type> geometry_spacing;
-    IGeometry::LengthUnit geometry_units;
+    IGeometry::LengthUnit geometry_units = {};
   };
 
   /**

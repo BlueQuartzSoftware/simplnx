@@ -12,6 +12,7 @@ class SIMPLNX_EXPORT MutableDataParameter : public DataParameter
 public:
   ~MutableDataParameter() noexcept override = default;
 
+  MutableDataParameter() = delete;
   MutableDataParameter(const MutableDataParameter&) = delete;
   MutableDataParameter(MutableDataParameter&&) noexcept = delete;
 
@@ -34,7 +35,6 @@ public:
   virtual Result<std::any> resolve(DataStructure& dataStructure, const std::any& value) const = 0;
 
 protected:
-  MutableDataParameter() = delete;
   using DataParameter::DataParameter;
 };
 } // namespace nx::core

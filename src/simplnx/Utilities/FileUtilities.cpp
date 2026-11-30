@@ -40,7 +40,7 @@ std::string detail::PathForDiagnostic(const fs::path& path)
   try
   {
     const std::u8string utf8Path = path.u8string();
-    return std::string(utf8Path.begin(), utf8Path.end());
+    return {utf8Path.begin(), utf8Path.end()};
   } catch(const std::system_error&)
   {
     // Keep the original filesystem error if the path conversion fails.

@@ -203,7 +203,7 @@ public:
    */
   static PreflightResult MakePreflightErrorResult(int32 errorCode, const std::string& errorMessage)
   {
-    return {nonstd::make_unexpected(std::vector<Error>{Error{.code = errorCode, .message = errorMessage}})};
+    return {.output_actions = {nonstd::make_unexpected(std::vector<Error>{Error{.code = errorCode, .message = errorMessage}})}};
   }
 
   /**

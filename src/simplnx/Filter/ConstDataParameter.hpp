@@ -12,6 +12,7 @@ class SIMPLNX_EXPORT ConstDataParameter : public DataParameter
 public:
   ~ConstDataParameter() noexcept override = default;
 
+  ConstDataParameter() = delete;
   ConstDataParameter(const ConstDataParameter&) = delete;
   ConstDataParameter(ConstDataParameter&&) noexcept = delete;
 
@@ -34,7 +35,6 @@ public:
   virtual Result<std::any> resolve(const DataStructure& dataStructure, const std::any& value) const = 0;
 
 protected:
-  ConstDataParameter() = delete;
   using DataParameter::DataParameter;
 };
 } // namespace nx::core

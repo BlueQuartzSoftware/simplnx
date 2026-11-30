@@ -197,7 +197,7 @@ public:
   PreflightResult preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const MessageHandler& /*messageHandler*/, const std::atomic_bool& /*shouldCancel*/,
                                 const ExecutionContext& /*executionContext*/) const override
   {
-    return {OutputActions{}};
+    return {.output_actions = {OutputActions{}}};
   }
 
   Result<> executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,

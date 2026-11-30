@@ -110,7 +110,7 @@ protected:
     OutputActions outputActions;
     outputActions.appendAction(std::make_unique<CreateArrayAction>(DataType::int32, std::vector<usize>{10}, std::vector<usize>{1}, k_DeferredActionPath));
     outputActions.appendDeferredAction(std::make_unique<DeleteDataAction>(k_DeferredActionPath));
-    return {std::move(outputActions)};
+    return {.output_actions = {std::move(outputActions)}};
   }
 
   Result<> executeImpl(DataStructure& dataStructure, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,

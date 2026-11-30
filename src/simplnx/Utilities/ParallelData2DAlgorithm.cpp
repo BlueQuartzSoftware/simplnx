@@ -6,9 +6,6 @@ using namespace nx::core;
 ParallelData2DAlgorithm::ParallelData2DAlgorithm() = default;
 
 // -----------------------------------------------------------------------------
-ParallelData2DAlgorithm::~ParallelData2DAlgorithm() = default;
-
-// -----------------------------------------------------------------------------
 Range2D ParallelData2DAlgorithm::getRange() const
 {
   return m_Range;

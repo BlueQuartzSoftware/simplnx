@@ -4,9 +4,7 @@
 
 using namespace nx::core;
 
-PipelineNodeObserver::PipelineNodeObserver()
-{
-}
+PipelineNodeObserver::PipelineNodeObserver() = default;
 
 PipelineNodeObserver::~PipelineNodeObserver() noexcept
 {

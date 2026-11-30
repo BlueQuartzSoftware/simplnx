@@ -8,12 +8,14 @@
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
 
+#include <utility>
+
 namespace nx::core
 {
 template <class T>
-VectorParameter<T>::VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue, NamesType names)
+VectorParameter<T>::VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names)
 : VectorParameterBase(name, humanName, helpText)
-, m_DefaultValue(defaultValue)
+, m_DefaultValue(std::move(defaultValue))
 , m_Names(std::move(names))
 {
   if(m_DefaultValue.size() != m_Names.size())
@@ -238,7 +240,7 @@ Result<std::vector<T>> KeyValueConversion(const nlohmann::json& json, const std:
     return MakeErrorResult<OutputTType>(-3, fmt::format("Vec{}FilterParameter json '{}' value for key '{}' is not a number", outputVec.size(), json.dump(), key));
   }
 
-  ConversionState convState;
+  ConversionState convState = ConversionState::Clear;
 
   if(json[key].is_number_integer())
   {
@@ -287,7 +289,7 @@ Result<std::vector<T>> JsonValueConversion(const nlohmann::json& json, usize pos
     return MakeErrorResult<OutputTType>(-3, fmt::format("Vec{}FilterParameter json '{}' value is not a number", outputVec.size(), json.dump()));
   }
 
-  ConversionState convState;
+  ConversionState convState = ConversionState::Clear;
 
   if(json.is_number_integer())
   {

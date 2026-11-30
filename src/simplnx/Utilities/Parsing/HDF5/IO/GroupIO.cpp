@@ -171,7 +171,7 @@ DatasetIO GroupIO::openDataset(const std::string& name) const
     std::cout << ss << '\n';
     return {};
   }
-  return DatasetIO(getId(), name);
+  return {getId(), name};
 }
 
 usize GroupIO::getNumChildren() const
@@ -323,7 +323,7 @@ DatasetIO GroupIO::openDataset(const std::string& childName)
 
   if(isDataset(childName) || !exists(childName))
   {
-    return DatasetIO(getId(), childName);
+    return {getId(), childName};
   }
 
   std::string ss = fmt::format("Failed to open Dataset '{}' at path: ", childName, getObjectPath());
@@ -378,7 +378,7 @@ DatasetIO GroupIO::createDataset(const std::string& childName)
     return {};
   }
 
-  return DatasetIO(getId(), childName);
+  return {getId(), childName};
 }
 
 std::shared_ptr<DatasetIO> GroupIO::createDatasetPtr(const std::string& childName)

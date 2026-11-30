@@ -36,9 +36,9 @@ constexpr int32 k_MatchingTypesError = -67005;
 struct ORIENTATIONANALYSIS_EXPORT ConvertOrientationsInputValues
 {
   ArraySelectionParameter::ValueType input_orientation_array_path;
-  ebsdlib::orientations::Type input_type;
+  ebsdlib::orientations::Type input_type = {};
   DataObjectNameParameter::ValueType output_orientation_array_name;
-  ebsdlib::orientations::Type output_type;
+  ebsdlib::orientations::Type output_type = {};
 };
 
 /**

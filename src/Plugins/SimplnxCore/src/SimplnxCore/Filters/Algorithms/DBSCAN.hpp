@@ -24,7 +24,7 @@ struct SIMPLNXCORE_EXPORT DBSCANInputValues
   DataPath feature_ids_array_path;
   float32 epsilon{};
   int32 min_points{};
-  cluster_utilities::DistanceMetric distance_metric;
+  cluster_utilities::DistanceMetric distance_metric = {};
   DataPath feature_am;
   ChoicesParameter::ValueType parse_order{};
   std::mt19937_64::result_type seed{};

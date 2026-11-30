@@ -20,7 +20,7 @@ inline constexpr int32 k_UnsupportedScalarType = -1070;
 struct SIMPLNXCORE_EXPORT ReadRawBinaryInputValues
 {
   FileSystemPathParameter::ValueType input_file_value;
-  NumericType scalar_type_value;
+  NumericType scalar_type_value = {};
   ShapeType component_dims_value;
   ChoicesParameter::ValueType endian_value{};
   uint64 skip_header_bytes_value{};

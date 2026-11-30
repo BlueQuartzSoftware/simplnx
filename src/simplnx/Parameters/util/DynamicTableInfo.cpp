@@ -201,6 +201,7 @@ DynamicTableInfo::TableDataType DynamicTableInfo::createDefault() const
 {
   usize numRows = m_RowsInfo.getDefaultSize();
   usize numCols = m_ColsInfo.getDefaultSize();
+  // NOLINTNEXTLINE(modernize-return-braced-init-list) Braces could select the initializer-list constructor instead of the (count, value) constructor.
   return TableDataType(numRows, RowType(numCols));
 }
 

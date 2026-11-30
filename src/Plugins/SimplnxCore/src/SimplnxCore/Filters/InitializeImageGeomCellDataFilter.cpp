@@ -236,7 +236,7 @@ IFilter::PreflightResult InitializeImageGeomCellDataFilter::preflightImpl(const 
 
   if(!errors.empty())
   {
-    return {nonstd::make_unexpected(std::move(errors))};
+    return {.output_actions = {nonstd::make_unexpected(std::move(errors))}};
   }
 
   nx::core::Result<OutputActions> resultOutputActions;

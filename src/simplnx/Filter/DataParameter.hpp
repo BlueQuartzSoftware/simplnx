@@ -26,6 +26,7 @@ public:
 
   ~DataParameter() noexcept override = default;
 
+  DataParameter() = delete;
   DataParameter(const DataParameter&) = delete;
   DataParameter(DataParameter&&) noexcept = delete;
 
@@ -59,8 +60,6 @@ public:
   virtual Result<> validate(const DataStructure& dataStructure, const std::any& value) const = 0;
 
 protected:
-  DataParameter() = delete;
-
   /**
    * @brief Protected constructor for creating a DataParameter.
    * @param name The parameter name

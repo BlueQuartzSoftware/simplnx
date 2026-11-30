@@ -415,7 +415,7 @@ struct ScopedTempFile
  */
 fs::path GetTestOutputDir()
 {
-  return fs::path(unit_test::k_BinaryTestOutputDir.view());
+  return {unit_test::k_BinaryTestOutputDir.view()};
 }
 
 /**

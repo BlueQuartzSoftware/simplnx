@@ -336,7 +336,7 @@ public:
    * @param collection Collection to change; it must outlive this object.
    * @param replacement Manager to register. Nothing is registered when no manager has its format name.
    */
-  ScopedIOManagerReplacement(DataIOCollection& collection, std::shared_ptr<IDataIOManager> replacement)
+  ScopedIOManagerReplacement(DataIOCollection& collection, const std::shared_ptr<IDataIOManager>& replacement)
   : m_Collection(collection)
   , m_Original(collection.getManager(replacement->formatName()))
   {

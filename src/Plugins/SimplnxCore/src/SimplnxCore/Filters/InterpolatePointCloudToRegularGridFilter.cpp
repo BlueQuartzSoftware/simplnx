@@ -279,7 +279,7 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
                 MakeErrorResult<OutputActions>(-11003, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
   }
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

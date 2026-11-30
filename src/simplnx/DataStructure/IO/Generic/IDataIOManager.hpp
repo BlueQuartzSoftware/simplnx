@@ -142,7 +142,7 @@ public:
    * @return Shared factory cast to T, or null when the factory is absent or incompatible.
    */
   template <typename T>
-  std::shared_ptr<T> getFactoryAs(FactoryIdType typeName) const
+  std::shared_ptr<T> getFactoryAs(const FactoryIdType& typeName) const
   {
     return std::dynamic_pointer_cast<T>(getFactory(typeName));
   }

@@ -37,14 +37,7 @@ DataObject::DataObject(DataStructure& dataStructure, std::string name, IdType im
   }
 }
 
-DataObject::DataObject(const DataObject& rhs)
-: m_DataStructure(rhs.m_DataStructure)
-, m_ParentList(rhs.m_ParentList)
-, m_Id(rhs.m_Id)
-, m_Name(rhs.m_Name)
-, m_Metadata(rhs.m_Metadata)
-{
-}
+DataObject::DataObject(const DataObject& rhs) = default;
 
 DataObject::DataObject(DataObject&& rhs) noexcept
 : m_DataStructure(rhs.m_DataStructure)

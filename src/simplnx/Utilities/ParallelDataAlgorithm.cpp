@@ -6,9 +6,6 @@ using namespace nx::core;
 ParallelDataAlgorithm::ParallelDataAlgorithm() = default;
 
 // -----------------------------------------------------------------------------
-ParallelDataAlgorithm::~ParallelDataAlgorithm() = default;
-
-// -----------------------------------------------------------------------------
 Range ParallelDataAlgorithm::getRange() const
 {
   return m_Range;

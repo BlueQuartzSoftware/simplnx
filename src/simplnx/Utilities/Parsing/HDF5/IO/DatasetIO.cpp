@@ -1178,7 +1178,7 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
         {
           std::cout << "Error Getting Attribute dims" << '\n';
           H5Sclose(dataspaceId);
-          return std::vector<nx::core::usize>(dims.begin(), dims.end());
+          return {dims.begin(), dims.end()};
         }
         // Copy the dimensions into the dims vector
         dims.clear(); // Erase everything in the Vector
@@ -1188,7 +1188,7 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
       H5Sclose(dataspaceId);
     }
   }
-  return std::vector<nx::core::usize>(dims.begin(), dims.end());
+  return {dims.begin(), dims.end()};
 }
 
 template <typename T>

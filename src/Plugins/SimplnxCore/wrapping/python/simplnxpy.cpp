@@ -305,7 +305,7 @@ static void BindVec2(py::module_& m, const char* name)
              v[i] = x;
            })
       .def(
-          "__iter__", [](const VecType& v) { return py::make_iterator(&v[0], &v[0] + 2); }, py::keep_alive<0, 1>())
+          "__iter__", [](const VecType& v) { return py::make_iterator(v.data(), v.data() + 2); }, py::keep_alive<0, 1>())
       .def("__repr__", [](const VecType& v) { return fmt::format("Vec2({}, {})", v[0], v[1]); });
 
   py::implicitly_convertible<py::sequence, VecType>();
@@ -956,8 +956,10 @@ PYBIND11_MODULE(simplnx, mod)
   parameters.def("insert", py::overload_cast<Parameters::Separator>(&Parameters::insert));
   parameters.def("insert_linkable_parameter", &PyInsertLinkableParameter<BoolParameter>);
   parameters.def("insert_linkable_parameter", &PyInsertLinkableParameter<ChoicesParameter>);
-  parameters.def("link_parameters", [](Parameters& self, std::string groupKey, std::string childKey, BoolParameter::ValueType value) { self.linkParameters(std::move(groupKey), childKey, value); });
-  parameters.def("link_parameters", [](Parameters& self, std::string groupKey, std::string childKey, ChoicesParameter::ValueType value) { self.linkParameters(std::move(groupKey), childKey, value); });
+  parameters.def("link_parameters",
+                 [](Parameters& self, std::string groupKey, const std::string& childKey, BoolParameter::ValueType value) { self.linkParameters(std::move(groupKey), childKey, value); });
+  parameters.def("link_parameters",
+                 [](Parameters& self, std::string groupKey, const std::string& childKey, ChoicesParameter::ValueType value) { self.linkParameters(std::move(groupKey), childKey, value); });
   parameters.def("__getitem__", [](Parameters& self, std::string_view key) { return self.at(key).get(); }, py::return_value_policy::reference_internal);
 
   py::class_<IArrayThreshold, std::shared_ptr<IArrayThreshold>> iArrayThreshold(mod, "IArrayThreshold");

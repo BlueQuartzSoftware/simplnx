@@ -952,7 +952,7 @@ static Result<IDataArray*> ReadLegacyDataArray(DataStructure& dataStructure, con
   {
     return ConvertInvalidResult<IDataArray*>(std::move(dataTypeResult));
   }
-  auto dataType = std::move(dataTypeResult.value());
+  auto dataType = dataTypeResult.value();
 
   ShapeType tDims;
   ShapeType cDims;
@@ -1075,7 +1075,7 @@ static Result<> FinishImportingLegacyDataArray(DataStructure& dataStructure, con
     const auto& errors = dataTypeResult.errors();
     return MakeErrorResult(errors[0].code, errors[0].message);
   }
-  auto dataType = std::move(dataTypeResult.value());
+  auto dataType = dataTypeResult.value();
   switch(dataType)
   {
   case DataType::float32:
@@ -1150,6 +1150,7 @@ static Result<UInt64ArrayType*> ReadLegacyNodeConnectivityList(DataStructure& da
   }
   auto* valuePtr = dynamic_cast<UInt64ArrayType*>(daResult.value());
   auto voidResult = ConvertResult(std::move(daResult));
+  // NOLINTNEXTLINE(performance-move-const-arg) ConvertResultTo takes its value as an rvalue reference.
   return ConvertResultTo<UInt64ArrayType*>(std::move(voidResult), std::move(valuePtr));
 }
 
@@ -1780,7 +1781,7 @@ static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx
     return result;
   }
   AppendWarnings(childrenResult, amTypeResult.warnings());
-  amType = std::move(amTypeResult.value());
+  amType = amTypeResult.value();
   switch(amType)
   {
   case 0: {
@@ -1826,13 +1827,13 @@ static void ReadGenericGeomDims(IGeometry* geom, const nx::core::hdf5::GroupIO& 
   int32 sDims = 0;
   if(auto sDimsResult = geomGroup.readScalarAttribute<int32>("SpatialDimensionality"); sDimsResult.valid())
   {
-    sDims = std::move(sDimsResult.value());
+    sDims = sDimsResult.value();
   }
 
   int32 uDims = 0;
   if(auto uDimsResult = geomGroup.readScalarAttribute<int32>("UnitDimensionality"); uDimsResult.valid())
   {
-    uDims = std::move(uDimsResult.value());
+    uDims = uDimsResult.value();
   }
 
   geom->setSpatialDimensionality(sDims);

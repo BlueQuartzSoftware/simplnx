@@ -175,7 +175,7 @@ public:
    */
   OwnerProxy operator[](uint64 nodeId)
   {
-    return OwnerProxy(*this, nodeId);
+    return {*this, nodeId};
   }
 
   /**

@@ -24,6 +24,7 @@ class SIMPLNX_EXPORT ParallelTaskAlgorithm : public IParallelAlgorithm
 {
 public:
   ParallelTaskAlgorithm();
+  // NOLINTNEXTLINE(cppcoreguidelines-noexcept-destructor) wait() rethrows an exception from a task. A noexcept destructor would end the program instead.
   virtual ~ParallelTaskAlgorithm();
 
   /**

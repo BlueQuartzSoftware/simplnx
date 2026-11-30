@@ -159,13 +159,7 @@ public:
    * @param rhs
    * @return Ray&
    */
-  Ray& operator=(const Ray& rhs)
-  {
-    m_Origin = rhs.m_Origin;
-    m_Angle = rhs.m_Angle;
-    m_Length = rhs.m_Length;
-    return *this;
-  }
+  Ray& operator=(const Ray& rhs) = default;
 
   /**
    * @brief Move assignment operator

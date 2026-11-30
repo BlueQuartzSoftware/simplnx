@@ -594,7 +594,7 @@ std::vector<CSVType> ConvertCSVTypeStrings(const std::vector<std::string>& dataT
 
 std::vector<char> ConvertToChars(const std::string& string)
 {
-  return std::vector<char>(string.begin(), string.end());
+  return {string.begin(), string.end()};
 }
 } // namespace simpl
 } // namespace

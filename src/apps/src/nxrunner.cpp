@@ -222,7 +222,7 @@ std::string ToString(int argc, char* argv[], int index)
     return "";
   }
 
-  return std::string(argv[index]);
+  return {argv[index]};
 }
 
 /**

@@ -67,7 +67,7 @@ public:
    * When tupleShape represents nonzero tuples, an empty imported value set must
    * replace its initial store before value access. A zero-tuple array is valid.
    */
-  static StringArray* Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, CollectionType strings,
+  static StringArray* Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, const CollectionType& strings,
                              const std::optional<IdType>& parentId = {});
 
   /**

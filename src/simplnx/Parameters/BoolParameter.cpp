@@ -86,7 +86,7 @@ Result<BooleanFilterParameterConverter::ValueType> BooleanFilterParameterConvert
 
   auto value = static_cast<bool>(json.get<uint8>());
 
-  return {std::move(value)};
+  return {value};
 }
 
 Result<InvertedBooleanFilterParameterConverter::ValueType> InvertedBooleanFilterParameterConverter::Convert(const nlohmann::json& json)
@@ -98,7 +98,7 @@ Result<InvertedBooleanFilterParameterConverter::ValueType> InvertedBooleanFilter
 
   auto value = !static_cast<bool>(json.get<uint8>());
 
-  return {std::move(value)};
+  return {value};
 }
 
 Result<LinkedBooleanFilterParameterConverter::ValueType> LinkedBooleanFilterParameterConverter::Convert(const nlohmann::json& json)

@@ -138,7 +138,7 @@ IFilter::PreflightResult ComputeIPFColorsFilter::preflightImpl(const DataStructu
   OutputActions actions;
   actions.appendAction(std::move(createIpfColorsAction));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

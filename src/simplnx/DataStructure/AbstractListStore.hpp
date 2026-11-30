@@ -230,7 +230,6 @@ public:
 
     iterator()
     : m_DataStore(nullptr)
-    , m_Index(0)
     {
     }
 
@@ -251,12 +250,7 @@ public:
     {
     }
 
-    iterator& operator=(const iterator& rhs)
-    {
-      m_DataStore = rhs.m_DataStore;
-      m_Index = rhs.m_Index;
-      return *this;
-    }
+    iterator& operator=(const iterator& rhs) = default;
     iterator& operator=(iterator&& rhs) noexcept
     {
       m_DataStore = rhs.m_DataStore;
@@ -386,7 +380,6 @@ public:
 
     const_iterator()
     : m_DataStore(nullptr)
-    , m_Index(0)
     {
     }
 
@@ -408,12 +401,7 @@ public:
     {
     }
 
-    const_iterator& operator=(const const_iterator& rhs)
-    {
-      m_DataStore = rhs.m_DataStore;
-      m_Index = rhs.m_Index;
-      return *this;
-    }
+    const_iterator& operator=(const const_iterator& rhs) = default;
     const_iterator& operator=(const_iterator&& rhs) noexcept
     {
       m_DataStore = rhs.m_DataStore;

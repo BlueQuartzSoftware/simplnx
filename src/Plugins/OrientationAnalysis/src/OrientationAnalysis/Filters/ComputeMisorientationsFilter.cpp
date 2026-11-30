@@ -152,7 +152,7 @@ IFilter::PreflightResult ComputeMisorientationsFilter::preflightImpl(const DataS
   actions.appendAction(std::move(createDataAction));
 
   // Return both the resultOutputActions and the preflightUpdatedValues via std::move()
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

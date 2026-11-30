@@ -98,10 +98,8 @@ IFilter::PreflightResult CombineTransformationMatricesFilter::preflightImpl(cons
 
   // Check for unequal array types, data types, and component dimensions
   ShapeType cDims;
-  IArray::ArrayType arrayType;
   std::string arrayTypeName;
   usize numTuples = 0;
-  nx::core::DataType arrayDataType;
   for(usize i = 0; i < inputArrayPaths.size(); ++i)
   {
     const auto& inputDataArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPaths[i]);
@@ -135,9 +133,7 @@ IFilter::PreflightResult CombineTransformationMatricesFilter::preflightImpl(cons
       }
 
       cDims = inputDataArray.getComponentShape();
-      arrayType = inputDataArray.getArrayType();
       arrayTypeName = inputDataArray.getTypeName();
-      arrayDataType = inputDataArray.getDataType();
     }
 
     auto tupleShape = inputDataArray.getTupleShape();

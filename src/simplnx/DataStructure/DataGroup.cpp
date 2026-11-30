@@ -13,10 +13,7 @@ DataGroup::DataGroup(DataStructure& dataStructure, std::string name, IdType impo
 {
 }
 
-DataGroup::DataGroup(const DataGroup& other)
-: BaseGroup(other)
-{
-}
+DataGroup::DataGroup(const DataGroup& other) = default;
 
 DataGroup::DataGroup(DataGroup&& other) noexcept
 : BaseGroup(std::move(other))

@@ -336,10 +336,10 @@ struct Plane
   float d;              // Plane constant
 
   // Construct a plane from a normal and a point on the plane
-  Plane(const FloatVec3Type& normal_, const FloatVec3Type& point)
+  Plane(FloatVec3Type normal_, const FloatVec3Type& point)
+  : normal(std::move(normal_))
+  , d(-normal.dot(point))
   {
-    normal = normal_;
-    d = -normal.dot(point);
   }
 
   // Compute signed distance from a point to the plane
@@ -355,11 +355,10 @@ struct Plane
 struct PointInfo
 {
   float signed_distance;
-  uint8 location;
+  uint8 location{3}; // By default the point is on the plane
 
   explicit PointInfo(float signedDistance)
   : signed_distance(signedDistance)
-  , location(3) // Default the point is on the plane
   {
     if(signed_distance > EPSILON)
     {

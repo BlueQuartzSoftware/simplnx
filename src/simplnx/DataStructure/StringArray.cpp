@@ -24,7 +24,7 @@ StringArray* StringArray::CreateWithValues(DataStructure& dataStructure, const s
   return data.get();
 }
 
-StringArray* StringArray::Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, CollectionType strings,
+StringArray* StringArray::Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, const CollectionType& strings,
                                  const std::optional<IdType>& parentId)
 {
   auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, name.data(), tupleShape, importId, strings));
@@ -58,11 +58,7 @@ StringArray::StringArray(DataStructure& dataStructure, std::string name, const S
   m_Strings = std::make_shared<StringStore>(strings, tupleShape);
 }
 
-StringArray::StringArray(const StringArray& other)
-: IArray(other)
-, m_Strings(other.m_Strings)
-{
-}
+StringArray::StringArray(const StringArray& other) = default;
 
 /*
  * C++ initializes base subobjects before members, regardless of mem-initializer order.

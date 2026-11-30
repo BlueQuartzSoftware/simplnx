@@ -3,9 +3,7 @@
 
 using namespace nx::core;
 
-AbstractDataStructureObserver::AbstractDataStructureObserver()
-{
-}
+AbstractDataStructureObserver::AbstractDataStructureObserver() = default;
 
 AbstractDataStructureObserver::~AbstractDataStructureObserver()
 {

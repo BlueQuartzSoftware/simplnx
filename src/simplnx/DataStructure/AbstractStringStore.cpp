@@ -4,32 +4,32 @@ namespace nx::core
 {
 AbstractStringStore::iterator AbstractStringStore::begin()
 {
-  return iterator(*this, 0);
+  return {*this, 0};
 }
 
 AbstractStringStore::iterator AbstractStringStore::end()
 {
-  return iterator(*this, size());
+  return {*this, size()};
 }
 
 AbstractStringStore::const_iterator AbstractStringStore::begin() const
 {
-  return const_iterator(*this, 0);
+  return {*this, 0};
 }
 
 AbstractStringStore::const_iterator AbstractStringStore::end() const
 {
-  return const_iterator(*this, size());
+  return {*this, size()};
 }
 
 AbstractStringStore::const_iterator AbstractStringStore::cbegin() const
 {
-  return const_iterator(*this, 0);
+  return {*this, 0};
 }
 
 AbstractStringStore::const_iterator AbstractStringStore::cend() const
 {
-  return const_iterator(*this, size());
+  return {*this, size()};
 }
 
 bool AbstractStringStore::operator==(const std::vector<std::string>& values) const

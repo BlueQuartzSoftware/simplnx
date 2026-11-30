@@ -174,7 +174,7 @@ IFilter::PreflightResult CropVertexGeometryFilter::preflightImpl(const DataStruc
     actions.appendAction(std::move(createArrayAction));
   }
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

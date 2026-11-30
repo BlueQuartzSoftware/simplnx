@@ -175,7 +175,7 @@ Result<ComputeKernelAvgMisorientationsWorkingSet> CreateComputeKernelAvgMisorien
   plan.use_rolling_window = plan.rolling_bytes <= plan.cap_bytes;
   if(plan.use_rolling_window)
   {
-    return {std::move(plan)};
+    return {plan};
   }
 
   plan.block_tuples = std::max<usize>(1, std::min(k_TargetBlockTuples, totalTuples));
@@ -257,7 +257,7 @@ Result<ComputeKernelAvgMisorientationsWorkingSet> CreateComputeKernelAvgMisorien
     }
   }
 
-  return {std::move(plan)};
+  return {plan};
 }
 
 namespace

@@ -6,9 +6,6 @@ using namespace nx::core;
 ParallelData3DAlgorithm::ParallelData3DAlgorithm() = default;
 
 // -----------------------------------------------------------------------------
-ParallelData3DAlgorithm::~ParallelData3DAlgorithm() = default;
-
-// -----------------------------------------------------------------------------
 ParallelData3DAlgorithm::RangeType ParallelData3DAlgorithm::getRange() const
 {
   return m_Range;

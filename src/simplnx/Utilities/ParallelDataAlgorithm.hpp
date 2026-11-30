@@ -27,7 +27,7 @@ public:
   using RangeType = Range;
 
   ParallelDataAlgorithm();
-  ~ParallelDataAlgorithm();
+  ~ParallelDataAlgorithm() = default;
 
   ParallelDataAlgorithm(const ParallelDataAlgorithm&) = default;
   ParallelDataAlgorithm(ParallelDataAlgorithm&&) noexcept = default;

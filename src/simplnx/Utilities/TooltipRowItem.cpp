@@ -6,8 +6,7 @@ using namespace nx::core;
 
 TooltipRowItem::TooltipRowItem()
 
-{
-}
+    = default;
 
 TooltipRowItem::TooltipRowItem(std::string title)
 : m_Type(Type::Title)
@@ -22,12 +21,7 @@ TooltipRowItem::TooltipRowItem(std::string title, std::string value)
 {
 }
 
-TooltipRowItem::TooltipRowItem(const TooltipRowItem& other)
-: m_Type(other.m_Type)
-, m_Title(other.m_Title)
-, m_Value(other.m_Value)
-{
-}
+TooltipRowItem::TooltipRowItem(const TooltipRowItem& other) = default;
 
 TooltipRowItem::TooltipRowItem(TooltipRowItem&& other) noexcept
 : m_Type(other.m_Type)
@@ -53,13 +47,7 @@ std::string TooltipRowItem::getValue() const
   return m_Value;
 }
 
-TooltipRowItem& TooltipRowItem::operator=(const TooltipRowItem& rhs)
-{
-  m_Type = rhs.m_Type;
-  m_Title = rhs.m_Title;
-  m_Value = rhs.m_Value;
-  return *this;
-}
+TooltipRowItem& TooltipRowItem::operator=(const TooltipRowItem& rhs) = default;
 
 TooltipRowItem& TooltipRowItem::operator=(TooltipRowItem&& rhs) noexcept
 {

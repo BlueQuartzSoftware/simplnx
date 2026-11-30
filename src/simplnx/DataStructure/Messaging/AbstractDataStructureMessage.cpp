@@ -9,10 +9,7 @@ AbstractDataStructureMessage::AbstractDataStructureMessage(const DataStructure* 
 {
 }
 
-AbstractDataStructureMessage::AbstractDataStructureMessage(const AbstractDataStructureMessage& other)
-: m_DataStructure(other.m_DataStructure)
-{
-}
+AbstractDataStructureMessage::AbstractDataStructureMessage(const AbstractDataStructureMessage& other) = default;
 
 AbstractDataStructureMessage::AbstractDataStructureMessage(AbstractDataStructureMessage&& other) noexcept
 : m_DataStructure(other.m_DataStructure)

@@ -80,11 +80,7 @@ protected:
    * @param rhs
    * @return Array&
    */
-  Array& operator=(const Array& rhs)
-  {
-    m_Array = rhs.m_Array;
-    return *this;
-  }
+  Array& operator=(const Array& rhs) = default;
 
   /**
    * @brief Move assignment operator
@@ -195,6 +191,15 @@ public:
    * @return pointer
    */
   pointer data()
+  {
+    return m_Array.data();
+  }
+
+  /**
+   * @brief direct read-only access to the underlying array
+   * @return const pointer
+   */
+  const T* data() const
   {
     return m_Array.data();
   }

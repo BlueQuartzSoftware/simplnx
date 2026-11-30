@@ -64,7 +64,7 @@ IFilter::PreflightResult CreateDataGroupFilter::preflightImpl(const DataStructur
   OutputActions actions;
   actions.appendAction(std::move(action));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 Result<> CreateDataGroupFilter::executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,

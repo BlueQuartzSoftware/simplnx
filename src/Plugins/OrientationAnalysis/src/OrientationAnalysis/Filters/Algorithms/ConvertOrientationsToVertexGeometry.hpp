@@ -20,7 +20,7 @@ namespace nx::core
  */
 struct ORIENTATIONANALYSIS_EXPORT ConvertOrientationsToVertexGeometryInputValues
 {
-  ebsdlib::orientations::Type input_orientation_type;
+  ebsdlib::orientations::Type input_orientation_type = {};
   DataPath input_orientation_array_path;
   std::vector<DataPath> data_path_copy_sources;
   bool convert_to_fundamental_zone{};

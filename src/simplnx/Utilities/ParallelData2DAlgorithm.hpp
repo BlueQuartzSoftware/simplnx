@@ -30,7 +30,7 @@ public:
   using RangeType = Range2D;
 
   ParallelData2DAlgorithm();
-  ~ParallelData2DAlgorithm();
+  ~ParallelData2DAlgorithm() = default;
 
   ParallelData2DAlgorithm(const ParallelData2DAlgorithm&) = default;
   ParallelData2DAlgorithm(ParallelData2DAlgorithm&&) noexcept = default;
