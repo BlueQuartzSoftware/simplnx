@@ -6,6 +6,7 @@
 #include <fstream>
 #include <memory>
 #include <nonstd/span.hpp>
+#include <numbers>
 #include <vector>
 
 #include "simplnx/Core/Application.hpp"
