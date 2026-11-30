@@ -5,6 +5,11 @@ on:
     branches:
       - develop
       - master
+  # The PR check covers each changed header through one includer. This full-tree run catches findings
+  # that depend on the includer (template instantiations, plugin macros).
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -45,4 +50,8 @@ jobs:
             -DSIMPLNX_BUILD_NXIMAGEPROCESSING_BENCHMARK=ON \
             -DSIMPLNX_BUILD_PYTHON_DOCS=OFF -DSIMPLNX_DOWNLOAD_TEST_FILES_FIRST=OFF
       - name: Check changed C++ files
+        if: github.event_name == 'pull_request'
         run: python .github/scripts/clang_tidy_changed.py --database build --base HEAD^1
+      - name: Check all C++ files
+        if: github.event_name != 'pull_request'
+        run: python .github/scripts/clang_tidy_changed.py --database build --all
