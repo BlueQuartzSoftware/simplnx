@@ -854,7 +854,12 @@ Result<Pipeline> Pipeline::FromJson(const nlohmann::json& json, FilterList* filt
 
     if(filterResult.invalid())
     {
-      if(!allowPlaceholderFilters)
+      const auto repair = std::find_if(filterResult.errors().begin(), filterResult.errors().end(), [](const Error& error) { return error.code == IFilter::k_RequiresPipelineRepair; });
+      if(repair != filterResult.errors().end())
+      {
+        repair->message = fmt::format("Pipeline '{}', step {}: {}", name, pipeline.size() + 1, repair->message);
+      }
+      if(!allowPlaceholderFilters || repair != filterResult.errors().end())
       {
         Result<Pipeline> result{nonstd::make_unexpected(std::move(filterResult.errors()))};
         result.warnings() = std::move(warnings);

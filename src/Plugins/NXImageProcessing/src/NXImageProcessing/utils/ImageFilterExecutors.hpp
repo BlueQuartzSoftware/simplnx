@@ -15,6 +15,8 @@
 
 namespace nx::core::ImageProcessing
 {
+struct ThresholdMaxCCOptions;
+
 /**
  * @brief The composite grayscale-morphology operation to apply, each built from the Dilate/Erode
  *        primitives (and, for the three difference forms, a single elementwise store subtraction):
@@ -433,6 +435,21 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteBinaryThinningImageFilter(DataStructure
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteThresholdMaximumConnectedComponentsImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
                                                                                         const DataPath& outputArrayPath, uint32 minimumObjectSizeInPixels, float64 upperBoundary, uint8 insideValue,
                                                                                         uint8 outsideValue, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
+
+/**
+ * @brief Applies the chosen upper-boundary mode and writes the resulting UInt8 mask.
+ * @param dataStructure Contains the geometry, scalar input and preallocated output.
+ * @param imageGeomPath Path to the image geometry.
+ * @param inputArrayPath Path to the scalar image.
+ * @param outputArrayPath Path to the destination mask.
+ * @param options Selected mode, numeric cutoff, minimum component size and output values.
+ * @param shouldCancel Caller-owned cancellation flag.
+ * @param messageHandler Receives search progress.
+ * @return Execution diagnostics, including any empty-band warning for a numeric cutoff.
+ */
+NXIMAGEPROCESSING_EXPORT Result<> ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
+                                                                                                   const DataPath& outputArrayPath, const ThresholdMaxCCOptions& options,
+                                                                                                   const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
 
 /**
  * @brief Execute the (ITK-free, out-of-core) MorphologicalWatershedFromMarkers filter: a marker-controlled

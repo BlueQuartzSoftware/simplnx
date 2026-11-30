@@ -8,7 +8,7 @@ NXImageProcessing (Segmentation)
 
 This filter selects a lower intensity threshold with a **component-count heuristic**: it compares the numbers of connected regions at two candidate thresholds and narrows the interval. It does not guarantee a global maximum. The input is a scalar cell array in the selected image geometry. Integer and floating inputs produce the same fixed **uint8** output type, with one byte per pixel or voxel. Output values are **Inside Value** and **Outside Value**; the threshold itself is not saved as an image.
 
-A pixel is inside when its native intensity is at or above the selected lower threshold and at or below **Upper Boundary**. Both bounds are inclusive. The search uses **face connectivity**, which joins pixels through shared edges in 2-D or shared faces in 3-D. Diagonal contact alone does not join regions.
+In **Enter a cutoff** and **Use full image range**, a pixel is inside when its native intensity is at or above the selected lower threshold and at or below the upper limit for that mode. Both bounds are inclusive. The search uses **face connectivity**, which joins pixels through shared edges in 2-D or shared faces in 3-D. Diagonal contact alone does not join regions.
 
 ### Search score and stopping units
 
@@ -22,11 +22,19 @@ For floating input, native rounding can repeat the complete search state while t
 
 ### Upper Boundary
 
-Enter a finite Float64 intensity in input units. The default is 65,536. Integer inputs truncate a fractional cutoff toward zero. For unsigned input, −0.5 becomes 0. A cutoff of −1 is below the native range.
+Choose how to set the inclusive upper intensity limit.
 
-A cutoff above the input type's maximum is limited to the exact native maximum. For UInt8 the default therefore uses 255. Int64 and UInt64 limits are handled before conversion. Float32 input uses its native rounding for an in-range cutoff.
+| Mode | Effect |
+| --- | --- |
+| **Enter a cutoff** | Uses the finite **Upper Boundary** in input units. The default is 65,536. If the cutoff is still below the lowest finite pixel value after native conversion, the filter writes **Outside Value** everywhere and reports one warning. |
+| **Use full image range** | Uses the maximum finite value in the actual image. This preserves the exact native maximum of an Int64 or UInt64 array. |
+| **Select no pixels** | Writes **Outside Value** everywhere and skips the input scan and component search. This intentional selection is quiet. |
 
-If the cutoff is below the native range after truncation, or below the minimum finite input, the filter fills the output with **Outside Value** and reports one empty-band warning. Increase **Upper Boundary** if this was unexpected. A zero-length image returns an empty output.
+The numeric field is active only for **Enter a cutoff**. Switching away and back preserves a finite custom cutoff. For integer input, a numeric fraction truncates toward zero. For UInt8 input `[0, 2]`, a cutoff of −0.5 becomes 0. With the default output values, the mask is `[1, 0]` and the filter issues no warning. A high cutoff is limited to the native maximum.
+
+**Select no pixels** describes which pixels qualify for Inside. If **Outside Value** is 7, the output contains 7 everywhere. A downstream filter that treats nonzero values as foreground will count those pixels.
+
+Existing pipelines with a finite cutoff reopen in **Enter a cutoff** mode. The historical draft tokens `"+Infinity"` and `"-Infinity"` reopen as **Use full image range** and **Select no pixels**. The loader rejects an old explicit JSON null because its sign was lost. Recover the intended setting from the original pipeline or recreate that step with an explicit mode.
 
 ### Input with NaN or infinity
 
@@ -42,7 +50,7 @@ Figure 1 shows the same offset in a 12-column, 6-row integer image. **Upper Boun
 
 ## Algorithm
 
-One initial scan collects the native minimum and maximum of the finite pixels. Existing resident spans are reduced directly; other stores are read serially into bounded owned buffers, whose independent blocks can be reduced in parallel. The filter does not create a full-image finite mask or convert the integer image to Float64. Initial, left and right integer midpoint calculations retain native 64-bit distinctions and their left/right rounding rules.
+The two modes that search for components start by scanning for the native minimum and maximum of the finite pixels. **Select no pixels** writes the output directly. Existing resident spans are reduced directly; other stores are read serially into bounded owned buffers, whose independent blocks can be reduced in parallel. The filter does not create a full-image finite mask or convert the integer image to Float64. Initial, left and right integer midpoint calculations retain native 64-bit distinctions and their left/right rounding rules.
 
 Each iteration performs two connected-component scans and compares their scores. 3-D counting reads budget-derived bands with a one-plane fallback and retains current/previous run planes. True 2-D counting uses bounded row blocks; very wide rows use bounded X tiles and provisional scratch, using disk storage for out-of-core input. These are shared traversal routes for resident and disk-backed arrays, with serial store I/O and stable owned compute buffers. Final classification and all-Outside fills use bounded writes.
 

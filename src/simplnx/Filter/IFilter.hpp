@@ -309,6 +309,9 @@ public:
    */
   virtual nlohmann::json toJson(const Arguments& args) const;
 
+  /** @brief Add this error to a failed fromJson result when a pipeline containing this step must be repaired before it can be opened, even when placeholders are allowed. */
+  static constexpr int32 k_RequiresPipelineRepair = -5435;
+
   /**
    * @brief Converts JSON to arguments based on the filter's parameters.
    * @param json

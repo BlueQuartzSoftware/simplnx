@@ -275,9 +275,13 @@
           "value": 0,
           "version": 1
         },
-        "parameters_version": 1,
+        "parameters_version": 3,
         "upper_boundary": {
           "value": 255.0,
+          "version": 1
+        },
+        "upper_boundary_mode_index": {
+          "value": 0,
           "version": 1
         }
       },

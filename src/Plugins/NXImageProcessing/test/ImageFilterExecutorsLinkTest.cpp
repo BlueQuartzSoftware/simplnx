@@ -62,6 +62,8 @@ TEST_CASE("NXImageProcessing::ImageFilterExecutors: Exported functions link", "[
   REQUIRE(binaryThinningImageFilterPtr != nullptr);
   auto* volatile thresholdMaximumConnectedComponentsImageFilterPtr = &ImageProcessing::ExecuteThresholdMaximumConnectedComponentsImageFilter;
   REQUIRE(thresholdMaximumConnectedComponentsImageFilterPtr != nullptr);
+  auto* volatile thresholdWithOptionsPtr = &ImageProcessing::ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions;
+  REQUIRE(thresholdWithOptionsPtr != nullptr);
   auto* volatile morphologicalWatershedFromMarkersImageFilterPtr = &ImageProcessing::ExecuteMorphologicalWatershedFromMarkersImageFilter;
   REQUIRE(morphologicalWatershedFromMarkersImageFilterPtr != nullptr);
   auto* volatile morphologicalWatershedImageFilterPtr = &ImageProcessing::ExecuteMorphologicalWatershedImageFilter;

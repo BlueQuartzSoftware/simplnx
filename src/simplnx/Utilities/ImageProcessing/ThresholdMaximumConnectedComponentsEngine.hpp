@@ -43,6 +43,15 @@ inline constexpr int32 k_ThresholdMaxCCOutputAllocationFailed = -28634;
 inline constexpr int32 k_ThresholdMaxCCOutputTooLarge = -28635;
 inline constexpr int32 k_ThresholdMaxCCAllocationFailed = -28636;
 inline constexpr int32 k_ThresholdMaxCCBufferTooLarge = -28637;
+inline constexpr int32 k_ThresholdMaxCCInvalidUpperBoundaryMode = -28638;
+
+/** @brief Upper Boundary Mode values stored in pipelines. */
+enum class ThresholdMaxCCUpperBoundaryMode : uint64
+{
+  EnterCutoff = 0,
+  FullImageRange = 1,
+  SelectNoPixels = 2
+};
 
 /**
  * @struct ThresholdMaxCCOptions
@@ -56,6 +65,7 @@ struct ThresholdMaxCCOptions
   uint8 outside_value = 0;
   // Internal staging target for the 2D component count.
   usize count_target_2d_bytes = detail::k_ConnectedComponent2DTargetBytes;
+  ThresholdMaxCCUpperBoundaryMode upper_boundary_mode = ThresholdMaxCCUpperBoundaryMode::EnterCutoff;
 };
 
 /**
@@ -444,6 +454,7 @@ Result<> WriteThresholdMaxCC(const AbstractDataStore<T>& input, AbstractDataStor
  * Cancellation retains the valid engine-result convention.
  *
  * Finite values define the search bounds. When none contribute, every output pixel receives Outside Value.
+ * Full image range uses the native finite maximum. Select no pixels fills the output without scanning the input.
  * Counting rejects provisional label overflow. The output batch has a 65,536-value floor, capped by the image size, which can exceed a small grant.
  * Component-run tables depend on image topology.
  * Completed output is not rolled back after a late failure or cancellation.
@@ -453,9 +464,21 @@ Result<> ApplyThresholdMaximumConnectedComponents(const AbstractDataStore<T>& in
                                                   const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler = {})
 {
   Result<> status;
-  if(auto validation = ValidateThresholdMaxCCUpperBoundary(options.upper_boundary); validation.invalid())
+  switch(options.upper_boundary_mode)
   {
-    return validation;
+  case ThresholdMaxCCUpperBoundaryMode::EnterCutoff:
+    if(auto validation = ValidateThresholdMaxCCUpperBoundary(options.upper_boundary); validation.invalid())
+    {
+      return validation;
+    }
+    break;
+  case ThresholdMaxCCUpperBoundaryMode::FullImageRange:
+  case ThresholdMaxCCUpperBoundaryMode::SelectNoPixels:
+    break;
+  default:
+    return MakeErrorResult(k_ThresholdMaxCCInvalidUpperBoundaryMode,
+                           fmt::format("Threshold Maximum Connected Components received Upper Boundary Mode {}. Choose Enter a cutoff, Use full image range, or Select no pixels.",
+                                       static_cast<uint64>(options.upper_boundary_mode)));
   }
   if(input.getNumberOfComponents() != 1 || output.getNumberOfComponents() != 1 || output.getTupleShape() != input.getTupleShape() || output.getSize() != input.getSize())
   {
@@ -479,6 +502,10 @@ Result<> ApplyThresholdMaximumConnectedComponents(const AbstractDataStore<T>& in
   }
   try
   {
+    if(options.upper_boundary_mode == ThresholdMaxCCUpperBoundaryMode::SelectNoPixels)
+    {
+      return detail::WriteThresholdMaxCC(input, output, true, T{}, T{}, options, shouldCancel);
+    }
     auto summaryResult = detail::ScanThresholdMaxCC(input, shouldCancel);
     if(summaryResult.invalid())
     {
@@ -490,7 +517,8 @@ Result<> ApplyThresholdMaximumConnectedComponents(const AbstractDataStore<T>& in
     {
       return status;
     }
-    const auto cap = detail::ConvertThresholdMaxCCCap<T>(options.upper_boundary);
+    const auto cap =
+        options.upper_boundary_mode == ThresholdMaxCCUpperBoundaryMode::FullImageRange ? detail::ThresholdMaxCCCap<T>{summary.max, false} : detail::ConvertThresholdMaxCCCap<T>(options.upper_boundary);
     const bool noFinite = summary.count == 0;
     const bool emptyBand = cap.empty || (!noFinite && cap.value < summary.min);
     if(emptyBand)
