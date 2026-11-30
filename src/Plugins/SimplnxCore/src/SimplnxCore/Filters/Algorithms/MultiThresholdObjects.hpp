@@ -21,7 +21,7 @@ namespace nx::core
 struct SIMPLNXCORE_EXPORT MultiThresholdObjectsInputValues
 {
   ArrayThresholdsParameter::ValueType array_thresholds_object;
-  DataTypeParameter::ValueType created_mask_type;
+  DataTypeParameter::ValueType created_mask_type = {};
   Float64ParameterType::ValueType custom_false_value = 0.0;
   Float64ParameterType::ValueType custom_true_value = 1.0;
   DataObjectNameParameter::ValueType output_data_array_name;

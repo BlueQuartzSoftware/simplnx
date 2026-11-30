@@ -129,8 +129,8 @@ IFilter::PreflightResult NeighborListRemovalPreflightCode(const DataStructure& d
   auto result = nx::core::GetAllChildDataPaths(dataStructure, featureGroupDataPath, DataObject::Type::NeighborList);
   if(!result.has_value())
   {
-    return {nonstd::make_unexpected(std::vector<Error>{
-        Error{.code = k_FetchChildArrayError, .message = fmt::format("Errors were encountered trying to retrieve the neighbor list children of group '{}'", featureGroupDataPath.toString())}})};
+    return {.output_actions = {nonstd::make_unexpected(std::vector<Error>{Error{
+                .code = k_FetchChildArrayError, .message = fmt::format("Errors were encountered trying to retrieve the neighbor list children of group '{}'", featureGroupDataPath.toString())}})}};
   }
   std::vector<DataPath> featureNeighborListArrays = result.value();
   for(const auto& featureNeighborList : featureNeighborListArrays)

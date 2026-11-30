@@ -13,6 +13,7 @@ class SIMPLNX_EXPORT ValueParameter : public AbstractParameter
 public:
   ~ValueParameter() noexcept override = default;
 
+  ValueParameter() = delete;
   ValueParameter(const ValueParameter&) = delete;
   ValueParameter(ValueParameter&&) noexcept = delete;
 
@@ -33,7 +34,6 @@ public:
   virtual Result<> validate(const std::any& value) const = 0;
 
 protected:
-  ValueParameter() = delete;
   using AbstractParameter::AbstractParameter;
 };
 } // namespace nx::core

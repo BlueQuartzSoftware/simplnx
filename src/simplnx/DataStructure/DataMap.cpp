@@ -9,10 +9,7 @@
 using namespace nx::core;
 
 DataMap::DataMap() = default;
-DataMap::DataMap(const DataMap& other)
-: m_Map(other.m_Map)
-{
-}
+DataMap::DataMap(const DataMap& other) = default;
 
 DataMap::DataMap(DataMap&& other) noexcept
 : m_Map(std::move(other.m_Map))

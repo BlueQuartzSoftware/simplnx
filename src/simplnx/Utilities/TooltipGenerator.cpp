@@ -4,9 +4,7 @@
 
 using namespace nx::core;
 
-TooltipGenerator::TooltipGenerator()
-{
-}
+TooltipGenerator::TooltipGenerator() = default;
 
 TooltipGenerator::TooltipGenerator(const TooltipGenerator& other)
 : m_Rows(other.m_Rows)

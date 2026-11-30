@@ -447,14 +447,15 @@ ParallelChunkCodec::ParallelChunkCodec(std::filesystem::path filePath, std::stri
 , m_ComponentShape(std::move(componentShape))
 , m_ElementSize(elementSize)
 , m_DatasetId(datasetId)
+, m_NumComponents(Product(m_ComponentShape))
+, m_NominalChunkElements(Product(m_ChunkShape) * m_NumComponents)
+, m_NumChunks(GetNumberOfChunks(m_TupleShape, m_ChunkShape))
 {
 #if SIMPLNX_BUILD_TESTS
   const MetadataIdentityForTesting metadataIdentity(m_FilePath, m_DatasetPath);
 #endif
-  m_NumComponents = Product(m_ComponentShape);
-  m_NominalChunkElements = Product(m_ChunkShape) * m_NumComponents;
-  m_NumChunks = GetNumberOfChunks(m_TupleShape, m_ChunkShape);
   // Probe once for single-deflate eligibility and capture the write deflate level.
+  // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer) The probe calls HDF5 and writes m_DeflateLevel, so it runs in the body after the members are set.
   m_Eligible = ProbeSingleDeflateEligibility(m_DatasetId, m_ElementSize, memoryTypeId, &m_DeflateLevel);
   // This independent tag does not change ordinary eligibility or decoder policy.
   {
@@ -1017,7 +1018,7 @@ std::vector<std::byte> ParallelChunkCodec::compressChunkBytesImpl(uint64 flatChu
                      fmt::format("ParallelChunkCodec: zlib compress2 failed (ret={}, level={}) on chunk {} of '{}:{}'", zret, m_DeflateLevel, flatChunkIndex, m_FilePath.string(), m_DatasetPath));
     return {};
   }
-  return std::vector<std::byte>(compressed.get(), compressed.get() + static_cast<usize>(destLen));
+  return {compressed.get(), compressed.get() + static_cast<usize>(destLen)};
 }
 
 ParallelChunkCodec::PreparedChunkBytes ParallelChunkCodec::prepareChunkBytesImpl(uint64 flatChunkIndex, nonstd::span<const std::byte> nominalBytes, std::string* firstErrorOut,

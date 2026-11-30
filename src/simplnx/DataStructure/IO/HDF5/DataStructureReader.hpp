@@ -137,7 +137,7 @@ protected:
    * @param typeName The type name of the data factory to retrieve
    * @return std::shared_ptr<IDataIO> Pointer to the data factory
    */
-  std::shared_ptr<IDataIO> getDataFactory(typename IDataIOManager::FactoryIdType typeName) const;
+  std::shared_ptr<IDataIO> getDataFactory(const IDataIOManager::FactoryIdType& typeName) const;
 
 private:
   std::shared_ptr<DataIOManager> m_IOManager = nullptr;

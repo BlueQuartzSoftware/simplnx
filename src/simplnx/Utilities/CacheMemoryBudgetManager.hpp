@@ -313,12 +313,12 @@ public:
    */
   void clear();
 
+  CacheMemoryBudgetManager(const CacheMemoryBudgetManager&) = delete;
+  CacheMemoryBudgetManager& operator=(const CacheMemoryBudgetManager&) = delete;
+
 private:
   CacheMemoryBudgetManager();
   ~CacheMemoryBudgetManager() = default;
-
-  CacheMemoryBudgetManager(const CacheMemoryBudgetManager&) = delete;
-  CacheMemoryBudgetManager& operator=(const CacheMemoryBudgetManager&) = delete;
 
   /**
    * @struct Entry

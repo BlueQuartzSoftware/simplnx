@@ -174,13 +174,13 @@ const fs::path k_ComplexH5File = "new.h5";
 
 fs::path GetDataDir()
 {
-  return fs::path(unit_test::k_BinaryTestOutputDir.view());
+  return {unit_test::k_BinaryTestOutputDir.view()};
 }
 
 fs::path GetLegacyFilepath()
 {
   std::string path = fmt::format("{}/test/Data/{}", unit_test::k_SourceDir.view(), constants::k_LegacyFilepath);
-  return fs::path(path);
+  return {path};
 }
 
 fs::path GetComplexH5File()

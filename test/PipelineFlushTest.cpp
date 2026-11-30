@@ -408,11 +408,7 @@ public:
    * @brief Copies the group topology and shares only the fault control.
    * @param other Supplies identity and the shared control.
    */
-  SnapshotGroup(const SnapshotGroup& other)
-  : DataGroup(other)
-  , m_Control(other.m_Control)
-  {
-  }
+  SnapshotGroup(const SnapshotGroup& other) = default;
 
   ~SnapshotGroup() override = default;
 

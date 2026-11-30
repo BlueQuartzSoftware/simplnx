@@ -29,9 +29,9 @@ struct CreateArrayFunctor
    */
   template <typename T>
   Result<> operator()(DataStructure& dataStructure, const std::vector<usize>& tDims, const std::vector<usize>& cDims, const DataPath& path, IDataAction::Mode mode, const std::string& dataFormat,
-                      std::string fillValue, const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode)
+                      const std::string& fillValue, const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode)
   {
-    return array_creation_utilities::CreateArray<T>(dataStructure, tDims, cDims, path, mode, dataFormat, std::move(fillValue), chunkShapeHint, initializationMode);
+    return array_creation_utilities::CreateArray<T>(dataStructure, tDims, cDims, path, mode, dataFormat, fillValue, chunkShapeHint, initializationMode);
   }
 };
 } // namespace

@@ -684,7 +684,7 @@ TEST_CASE("Combine Node Geometries: Error Conditions", "[SimplnxCore][CombineNod
 {
   DataStructure dataStructure;
 
-  CombineNodeBasedGeometries::ErrorCodes errorCode;
+  CombineNodeBasedGeometries::ErrorCodes errorCode = CombineNodeBasedGeometries::ErrorCodes::FewerThanTwoPathsChosen;
   std::vector<DataPath> inputPaths;
   DataPath outputPath;
   SECTION("Fewer Than Two Paths Chosen")

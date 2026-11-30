@@ -17,7 +17,7 @@ namespace nx::core
  */
 struct SIMPLNXCORE_EXPORT ConvertDataInputValues
 {
-  DataType scalar_type;
+  DataType scalar_type = {};
   DataPath selected_array_path;
   DataPath output_array_name;
   bool rescale_values = false;

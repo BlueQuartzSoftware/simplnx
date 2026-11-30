@@ -351,6 +351,7 @@ Result<> ApplyZeroCrossing(const AbstractDataStore<T>& inStore, AbstractDataStor
   {
     return detail::ExecuteRadiusOneStencil2D<T, uint8>(
         inStore, outStore, dims, shouldCancel, target2DBytes, /*workerScratchBytes=*/0, /*maximumWorkers=*/0,
+        // NOLINTNEXTLINE(readability-non-const-parameter) The block body stores this pointer and writes the labels through it.
         [&](const T* input, uint8* output, usize inputXBegin, usize inputYBegin, usize inputWidth, usize outputXBegin, usize outputYBegin, usize outputWidth) {
           return detail::ZeroCrossing2DBlockBody<T>{.input = input,
                                                     .output = output,

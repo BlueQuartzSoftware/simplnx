@@ -288,8 +288,8 @@ std::shared_ptr<DataIOManager> DataStructureReader::getDataReader() const
   return Application::GetOrCreateInstance()->getIOManagerAs<DataIOManager>("HDF5");
 }
 
-std::shared_ptr<IDataIO> DataStructureReader::getDataFactory(typename IDataIOManager::FactoryIdType typeName) const
+std::shared_ptr<IDataIO> DataStructureReader::getDataFactory(const IDataIOManager::FactoryIdType& typeName) const
 {
-  return getDataReader()->getFactoryAs<IDataIO>(std::move(typeName));
+  return getDataReader()->getFactoryAs<IDataIO>(typeName);
 }
 } // namespace nx::core::hdf5

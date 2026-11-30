@@ -9,8 +9,7 @@ using namespace nx::core;
 
 GridTileIndex::GridTileIndex()
 
-{
-}
+    = default;
 
 GridTileIndex::GridTileIndex(const GridMontage* montage, SizeVec3Type pos)
 : AbstractTileIndex(montage)
@@ -18,11 +17,7 @@ GridTileIndex::GridTileIndex(const GridMontage* montage, SizeVec3Type pos)
 {
 }
 
-GridTileIndex::GridTileIndex(const GridTileIndex& other)
-: AbstractTileIndex(other)
-, m_Pos(other.m_Pos)
-{
-}
+GridTileIndex::GridTileIndex(const GridTileIndex& other) = default;
 
 GridTileIndex::GridTileIndex(GridTileIndex&& other) noexcept
 : AbstractTileIndex(std::move(other))

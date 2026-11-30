@@ -1147,7 +1147,7 @@ void CompareArrays(const IArray* generatedArray, const IArray* exemplarArray)
     return;
   }
 
-  DataType type;
+  DataType type = DataType::int8;
   if(arrayType == IArray::ArrayType::DataArray)
   {
     const auto* generatedDataArrayPtr = dynamic_cast<const IDataArray*>(generatedArray);

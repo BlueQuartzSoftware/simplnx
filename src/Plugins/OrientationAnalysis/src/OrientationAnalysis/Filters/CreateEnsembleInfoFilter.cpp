@@ -107,7 +107,7 @@ IFilter::PreflightResult CreateEnsembleInfoFilter::preflightImpl(const DataStruc
   outputActions.appendAction(std::move(createPhaseTypesAction));
   outputActions.appendAction(std::move(createPhaseNamesAction));
 
-  return {std::move(outputActions)};
+  return {.output_actions = {std::move(outputActions)}};
 }
 
 //------------------------------------------------------------------------------

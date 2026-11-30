@@ -604,9 +604,9 @@ struct IsSplittableArrayType<StringArray> : std::true_type
  * Each task copies one output without further cancellation checks. Outputs can complete in a different order.
  */
 template <typename ArrayType>
-typename std::enable_if<IsSplittableArrayType<ArrayType>::value, Result<>>::type SplitArraysByTupleImpl(DataStructure& dataStructure, const DataPath& inputArrayPath,
-                                                                                                        const std::vector<DataPath>& outputArrayPaths, usize splitDimension,
-                                                                                                        const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
+requires IsSplittableArrayType<ArrayType>::value
+Result<> SplitArraysByTupleImpl(DataStructure& dataStructure, const DataPath& inputArrayPath, const std::vector<DataPath>& outputArrayPaths, usize splitDimension,
+                                const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
 {
   // Independent output blocks run as separate tasks.
   // Declared before the task runner so the runner's destructor joins every worker while this holder is still alive.

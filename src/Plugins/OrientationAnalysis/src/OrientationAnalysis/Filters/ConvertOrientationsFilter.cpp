@@ -128,7 +128,7 @@ IFilter::PreflightResult ConvertOrientationsFilter::preflightImpl(const DataStru
   OutputActions actions;
   actions.appendAction(std::move(action));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

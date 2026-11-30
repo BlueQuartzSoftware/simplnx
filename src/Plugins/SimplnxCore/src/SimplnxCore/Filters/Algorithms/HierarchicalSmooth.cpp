@@ -48,10 +48,9 @@ using OrderedEdgeDictType = std::map<EdgePairType, T>;
 struct EdgeCount
 {
   EdgePairType orig_pair;
-  int count;
+  int count{1};
   EdgeCount(int x, int y)
   : orig_pair(std::make_pair(x, y))
-  , count(1)
   {
   }
 };
@@ -250,6 +249,7 @@ public:
   explicit Triangulation(TrimeshType& inTri)
   {
     auto [edges, freeBnd] = getEdges(inTri);
+    // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer) getEdges() fills other members, so it cannot run in the member initializer list.
     m_FreeBoundary = freeBnd;
     differentiateFaces();
   }

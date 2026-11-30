@@ -176,7 +176,7 @@ const FilterHandle k_ImportD3DHandle(Uuid::FromString("0dbd31c7-19e0-4077-83ef-f
  */
 fs::path GetDataDir()
 {
-  return fs::path(unit_test::k_BinaryTestOutputDir.view());
+  return {unit_test::k_BinaryTestOutputDir.view()};
 }
 
 fs::path GetTestFilePath(const fs::path& filename)

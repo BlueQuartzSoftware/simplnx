@@ -220,7 +220,7 @@ LinkedPath DataStructure::getLinkedPath(const DataPath& path) const
       parentPtr = dynamic_cast<const BaseGroup*>(dataPtr);
     }
 
-    return LinkedPath(this, pathIds);
+    return {this, pathIds};
   } catch(const std::exception& e)
   {
     return {};
@@ -476,6 +476,7 @@ const DataObject& DataStructure::getDataRef(DataObject::IdType identifier) const
   return *objectPtr;
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static) Kept a member so that every getData overload is called on a DataStructure.
 const DataObject* DataStructure::getData(const LinkedPath& path) const
 {
   return path.getData();

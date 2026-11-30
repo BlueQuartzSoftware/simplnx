@@ -186,7 +186,7 @@ public:
   /**
    * @brief Deletes all object attributes.
    */
-  void deleteAttributes();
+  void deleteAttributes() const;
 
   /**
    * @brief Reads one string attribute.
@@ -295,7 +295,7 @@ public:
    * @param value Specifies the string value.
    * @return HDF5 create/write error, or success.
    */
-  Result<> writeStringAttribute(const std::string& attributeName, const std::string& value);
+  Result<> writeStringAttribute(const std::string& attributeName, const std::string& value) const;
 
   /**
    * @brief Creates or replaces one scalar attribute.

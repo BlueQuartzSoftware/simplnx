@@ -83,15 +83,15 @@ public:
   , m_NodeTypes(nodeTypes)
   , m_SelectedTriangles(selectedTriangles)
   , m_PhaseOfInterest(phaseOfInterest)
+  , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
+  , m_Crystal(crystalStruct)
+  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
   , m_EulerCache(eulerCache)
   , m_PhasesCache(phasesCache)
   , m_FaceLabels(faceLabels)
   , m_FaceNormals(faceNormals)
   , m_FaceAreas(faceAreas)
   {
-    m_OrientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-    m_Crystal = crystalStruct;
-    m_NSym = m_OrientationOps[m_Crystal]->getNumSymOps();
   }
 
   void select(usize start, usize end) const
@@ -198,10 +198,10 @@ public:
   , m_TotalFaceArea(totalFaceArea)
   , m_NumDistinctGBs(numDistinctGBs)
   , m_BallVolume(ballVolume)
+  , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
   , m_Crystal(crystal)
+  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
   {
-    m_OrientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-    m_NSym = m_OrientationOps[crystal]->getNumSymOps();
   }
 
   void probe(usize start, usize end) const

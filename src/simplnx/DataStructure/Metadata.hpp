@@ -40,7 +40,7 @@ public:
    * @brief Move constructor.
    * @param other The Metadata to move from
    */
-  Metadata(Metadata&& other);
+  Metadata(Metadata&& other) noexcept;
 
   /**
    * @brief Copy assignment operator.

@@ -99,6 +99,7 @@ public:
   {
     // new value_type[n] leaves the buffer uninitialized. Value initialization would add a full pass before the caller overwrites these values.
     // It would also hide reads of unwritten elements behind plausible zeros.
+    // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer) getSize() reads m_NumComponents and m_NumTuples, which are declared after m_Data and so are initialized after it.
     m_Data = std::unique_ptr<value_type[]>(new value_type[this->getSize()]);
     if(initValue.has_value())
     {

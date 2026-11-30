@@ -100,7 +100,7 @@ IFilter::PreflightResult RenameDataObjectFilter::preflightImpl(const DataStructu
 
   OutputActions actions;
   actions.appendAction(std::move(action));
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

@@ -80,7 +80,7 @@ private:
   std::array<float, 3> m_VoxelSize = {1.0f, 1.0f, 1.0f};
   std::array<size_t, 3> m_NxDims = {0, 0, 0};
 
-  Cell* m_CellArray;
+  Cell* m_CellArray{nullptr};
 
   std::vector<Vertex> m_VertexArray;
   TriangleGeom::SharedVertexListType::StoreType& m_VerticesStoreRef;

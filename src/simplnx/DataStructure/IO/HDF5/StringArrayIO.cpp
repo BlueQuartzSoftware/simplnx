@@ -68,7 +68,7 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   else
   {
     std::vector<std::string> strings = datasetReader.readAsVectorOfStrings();
-    dataPtr = StringArray::Import(dataStructureReader.getDataStructure(), dataArrayName, tupleShape, importId, std::move(strings), parentId);
+    dataPtr = StringArray::Import(dataStructureReader.getDataStructure(), dataArrayName, tupleShape, importId, strings, parentId);
   }
 
   if(dataPtr == nullptr)

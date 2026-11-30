@@ -95,7 +95,7 @@ IFilter::PreflightResult ArrayCalculatorFilter::preflightImpl(const DataStructur
 
   if(parseResult.invalid())
   {
-    return {nonstd::make_unexpected(parseResult.errors())};
+    return {.output_actions = {nonstd::make_unexpected(parseResult.errors())}};
   }
 
   // If the result is a scalar (1 tuple) and the output is in an AttributeMatrix,

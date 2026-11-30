@@ -341,7 +341,7 @@ std::filesystem::path GetHomeDirectory()
   {
     homedirPtr = getpwuid(getuid())->pw_dir;
   }
-  return std::filesystem::path(homedirPtr);
+  return {homedirPtr};
 #endif
 }
 } // namespace

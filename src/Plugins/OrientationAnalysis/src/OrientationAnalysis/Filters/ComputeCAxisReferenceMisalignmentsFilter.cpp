@@ -144,7 +144,7 @@ IFilter::PreflightResult ComputeCAxisReferenceMisalignmentsFilter::preflightImpl
   const auto& quatsRef = dataStructure.getDataRefAs<Float32ArrayType>(inputValues.quats_array_path);
   OutputActions actions;
   actions.appendAction(std::make_unique<CreateArrayAction>(DataType::float32, quatsRef.getIDataStoreRef().getTupleShape(), ShapeType{1}, inputValues.output_array_path));
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

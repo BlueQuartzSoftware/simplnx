@@ -180,7 +180,7 @@ struct SIMPLNXCORE_EXPORT RpnItem
     Operator,             ///< Applies one registered operation.
     ComponentExtract,     ///< Selects one component from an operand.
     TupleComponentExtract ///< Selects one tuple and component from an operand.
-  } type;
+  } type = {};
 
   float64 scalar_value = 0.0;
 
@@ -209,8 +209,8 @@ struct SIMPLNXCORE_EXPORT ArrayCalculatorInputValues
   DataPath selected_group; ///< Restricts unquoted array-name resolution.
   std::string infix_equation;
   // This unit choice applies to trigonometric operators.
-  CalculatorParameter::AngleUnits units;
-  NumericType scalar_type;
+  CalculatorParameter::AngleUnits units = {};
+  NumericType scalar_type = {};
   DataPath calculated_array; ///< Identifies the preflight-created output array.
 };
 

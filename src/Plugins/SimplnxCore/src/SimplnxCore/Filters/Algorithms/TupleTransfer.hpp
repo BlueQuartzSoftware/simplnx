@@ -666,6 +666,17 @@ protected:
    */
   AbstractTupleTransfer() = default;
 
+  /**
+   * @brief Stores the source and destination paths for a typed subclass.
+   * @param sourceDataPath Identifies the source array.
+   * @param destinationDataPath Identifies the destination array.
+   */
+  AbstractTupleTransfer(DataPath sourceDataPath, DataPath destinationDataPath)
+  : m_SourceDataPath(std::move(sourceDataPath))
+  , m_DestinationDataPath(std::move(destinationDataPath))
+  {
+  }
+
   DataPath m_SourceDataPath;
   DataPath m_DestinationDataPath;
   size_t m_NumComps = 0;
@@ -701,12 +712,10 @@ public:
    * @pre Destination components equal two times source components for face transfers.
    */
   TransferTuple(DataStructure& dataStructure, const DataPath& selectedDataPath, const DataPath& createdArrayPath)
-  : m_CellRef(dataStructure.template getDataRefAs<DataArrayType>(selectedDataPath).getDataStoreRef())
+  : AbstractTupleTransfer(selectedDataPath, createdArrayPath)
+  , m_CellRef(dataStructure.template getDataRefAs<DataArrayType>(selectedDataPath).getDataStoreRef())
   , m_FaceRef(dataStructure.template getDataRefAs<DataArrayType>(createdArrayPath).getDataStoreRef())
   {
-    m_SourceDataPath = selectedDataPath;
-    m_DestinationDataPath = createdArrayPath;
-
     IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(m_SourceDataPath);
     m_NumComps = cellArrayPtr->getNumberOfComponents();
   }
@@ -859,13 +868,11 @@ public:
    * @pre Feature IDs are scalar. Face destination components are twice the feature components.
    */
   TransferFeatureTuple(DataStructure& dataStructure, const DataPath& selectedDataPath, const DataPath& createdArrayPath, const DataPath& featureIdsArrayPath)
-  : m_FeatureDataRef(dataStructure.template getDataRefAs<DataArrayType>(selectedDataPath).getDataStoreRef())
+  : AbstractTupleTransfer(selectedDataPath, createdArrayPath)
+  , m_FeatureDataRef(dataStructure.template getDataRefAs<DataArrayType>(selectedDataPath).getDataStoreRef())
   , m_FaceRef(dataStructure.template getDataRefAs<DataArrayType>(createdArrayPath).getDataStoreRef())
   , m_FeatureIdsRef(dataStructure.template getDataRefAs<FeatureIdsArrayType>(featureIdsArrayPath).getDataStoreRef())
   {
-    m_SourceDataPath = selectedDataPath;
-    m_DestinationDataPath = createdArrayPath;
-
     IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(m_SourceDataPath);
     m_NumComps = cellArrayPtr->getNumberOfComponents();
   }

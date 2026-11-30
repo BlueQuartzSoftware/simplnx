@@ -65,8 +65,7 @@ bool InsideNxVolume(const int32* cellIndex, const std::array<size_t, 3>& nxDims)
 
 // ----------------------------------------------------------------------------
 MMCellMap::MMCellMap(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], const float voxelSize[3])
-: m_CellArray(nullptr)
-, m_VerticesStoreRef(verticesStore)
+: m_VerticesStoreRef(verticesStore)
 , m_NxLabelsPtr(labels)
 {
   m_NxDims = {arraySize[0], arraySize[1], arraySize[2]};

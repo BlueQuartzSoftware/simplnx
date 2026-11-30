@@ -12,13 +12,7 @@ DataReparentedMessage::DataReparentedMessage(const DataStructure* dataStructure,
 {
 }
 
-DataReparentedMessage::DataReparentedMessage(const DataReparentedMessage& other)
-: AbstractDataStructureMessage(other)
-, m_TargetId(other.m_TargetId)
-, m_ParentId(other.m_ParentId)
-, m_ParentAdded(other.m_ParentAdded)
-{
-}
+DataReparentedMessage::DataReparentedMessage(const DataReparentedMessage& other) = default;
 
 DataReparentedMessage::DataReparentedMessage(DataReparentedMessage&& other) noexcept
 : AbstractDataStructureMessage(other)

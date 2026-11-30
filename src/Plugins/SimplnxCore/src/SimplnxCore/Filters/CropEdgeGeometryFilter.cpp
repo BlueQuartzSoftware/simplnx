@@ -52,14 +52,10 @@ void CreateCroppedArrayActions(const AttributeMatrix& source, const DataPath& de
 } // namespace
 
 //------------------------------------------------------------------------------
-CropEdgeGeometryFilter::CropEdgeGeometryFilter()
-{
-}
+CropEdgeGeometryFilter::CropEdgeGeometryFilter() = default;
 
 //------------------------------------------------------------------------------
-CropEdgeGeometryFilter::~CropEdgeGeometryFilter() noexcept
-{
-}
+CropEdgeGeometryFilter::~CropEdgeGeometryFilter() noexcept = default;
 
 //------------------------------------------------------------------------------
 std::string CropEdgeGeometryFilter::name() const

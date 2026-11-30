@@ -378,11 +378,11 @@ public:
    * @param maxTriangles Limits triangles in one file.
    * @param shouldCancel Stops before later triangles when true.
    */
-  MultiWriteStlFileImpl(WriteStlFile* filter, LimitBoundAtomicFile& limitBoundAtomicFile, const std::string& header, const TriStoreType& triangles, const VertexStoreType& vertices,
+  MultiWriteStlFileImpl(WriteStlFile* filter, LimitBoundAtomicFile& limitBoundAtomicFile, std::string header, const TriStoreType& triangles, const VertexStoreType& vertices,
                         const Int32AbstractDataStoreType& featureIds, const int32 featureId, const std::vector<usize>& triangleIndices, const usize maxTriangles, const std::atomic_bool& shouldCancel)
   : m_Filter(filter)
   , m_LimitBoundAtomicFile(limitBoundAtomicFile)
-  , m_Header(header)
+  , m_Header(std::move(header))
   , m_Triangles(triangles)
   , m_Vertices(vertices)
   , m_FeatureIds(featureIds)

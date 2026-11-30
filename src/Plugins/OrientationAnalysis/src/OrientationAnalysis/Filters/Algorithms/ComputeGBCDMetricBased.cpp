@@ -86,15 +86,15 @@ public:
   , m_MisResolution(misResolution)
   , m_PhaseOfInterest(phaseOfInterest)
   , m_GFixedT(gFixedT)
+  , m_OrientationOps(ebsdlib::LaueOps::GetAllOrientationOps())
+  , m_Crystal(crystalStruct)
+  , m_NSym(m_OrientationOps[m_Crystal]->getNumSymOps())
   , m_EulerCache(eulerCache)
   , m_PhasesCache(phasesCache)
   , m_FaceLabels(faceLabels)
   , m_FaceNormals(faceNormals)
   , m_FaceAreas(faceAreas)
   {
-    m_OrientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-    m_Crystal = crystalStruct;
-    m_NSym = m_OrientationOps[m_Crystal]->getNumSymOps();
   }
 
   void select(usize start, usize end) const

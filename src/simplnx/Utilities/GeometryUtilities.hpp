@@ -162,7 +162,7 @@ T ComputeTetrahedronVolume(const std::array<nx::core::FloatVec3Type, 3>& verts, 
  */
 template <class GeometryType = INodeGeometry1D>
 Result<> EliminateDuplicateNodes(GeometryType& geom, std::optional<float32> scaleFactor = std::nullopt)
-requires std::is_base_of<INodeGeometry1D, GeometryType>::value
+requires std::is_base_of_v<INodeGeometry1D, GeometryType>
 {
   usize numXBins = 100;
   usize numYBins = 100;

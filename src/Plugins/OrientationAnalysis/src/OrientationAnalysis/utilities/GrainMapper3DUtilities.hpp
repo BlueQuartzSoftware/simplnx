@@ -73,13 +73,13 @@ public:
   explicit GrainMapperReader(std::string filePath, bool readDctData, bool readAbsorptionData);
   ~GrainMapperReader();
 
-  using GrainMapperPhaseType = struct
+  struct GrainMapperPhaseType
   {
     std::string name;
-    int32_t space_group;
+    int32_t space_group{};
     std::vector<double> unit_cell; //  ABC, Alpha, Beta, Gamma
     std::string universal_hermann_mauguin;
-    int32_t phase_index;
+    int32_t phase_index{};
   };
 
   nx::core::Result<> readHeaderOnly();

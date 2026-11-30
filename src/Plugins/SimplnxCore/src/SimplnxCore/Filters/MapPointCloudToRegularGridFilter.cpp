@@ -361,7 +361,7 @@ IFilter::PreflightResult MapPointCloudToRegularGridFilter::preflightImpl(const D
   auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::uint64, vertexDataPtr->getShape(), std::vector<usize>{1}, voxelIndicesPath);
   actions.appendAction(std::move(createArrayAction));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

@@ -24,7 +24,7 @@ struct SIMPLNXCORE_EXPORT AppendImageGeometryInputValues
   bool check_resolution{};
   bool mirror_geometry{};
   bool save_as_new_geometry{};
-  copy_from_array::Direction direction;
+  copy_from_array::Direction direction = {};
 };
 
 /**

@@ -49,7 +49,6 @@ public:
 
     iterator()
     : m_DataStore(nullptr)
-    , m_Index(0)
     {
     }
 
@@ -59,23 +58,14 @@ public:
     {
     }
 
-    iterator(const iterator& other)
-    : m_DataStore(other.m_DataStore)
-    , m_Index(other.m_Index)
-    {
-    }
+    iterator(const iterator& other) = default;
     iterator(iterator&& other) noexcept
     : m_DataStore(other.m_DataStore)
     , m_Index(other.m_Index)
     {
     }
 
-    iterator& operator=(const iterator& rhs)
-    {
-      m_DataStore = rhs.m_DataStore;
-      m_Index = rhs.m_Index;
-      return *this;
-    }
+    iterator& operator=(const iterator& rhs) = default;
     iterator& operator=(iterator&& rhs) noexcept
     {
       m_DataStore = rhs.m_DataStore;
@@ -92,12 +82,12 @@ public:
 
     iterator operator+(usize offset) const
     {
-      return iterator(*m_DataStore, m_Index + offset);
+      return {*m_DataStore, m_Index + offset};
     }
 
     iterator operator-(usize offset) const
     {
-      return iterator(*m_DataStore, m_Index - offset);
+      return {*m_DataStore, m_Index - offset};
     }
 
     iterator& operator+=(usize offset)
@@ -200,11 +190,7 @@ public:
     using pointer = const value_type*;
     using reference = const value_type&;
 
-    const_iterator()
-    : m_DataStore(nullptr)
-    , m_Index(0)
-    {
-    }
+    const_iterator() = default;
 
     const_iterator(const AbstractStringStore& dataStore, usize index)
     : m_DataStore(&dataStore)
@@ -212,11 +198,7 @@ public:
     {
     }
 
-    const_iterator(const const_iterator& other)
-    : m_DataStore(other.m_DataStore)
-    , m_Index(other.m_Index)
-    {
-    }
+    const_iterator(const const_iterator& other) = default;
 
     const_iterator(const_iterator&& other) noexcept
     : m_DataStore(other.m_DataStore)
@@ -224,12 +206,7 @@ public:
     {
     }
 
-    const_iterator& operator=(const const_iterator& rhs)
-    {
-      m_DataStore = rhs.m_DataStore;
-      m_Index = rhs.m_Index;
-      return *this;
-    }
+    const_iterator& operator=(const const_iterator& rhs) = default;
     const_iterator& operator=(const_iterator&& rhs) noexcept
     {
       m_DataStore = rhs.m_DataStore;
@@ -246,12 +223,12 @@ public:
 
     const_iterator operator+(usize offset) const
     {
-      return const_iterator(*m_DataStore, m_Index + offset);
+      return {*m_DataStore, m_Index + offset};
     }
 
     const_iterator operator-(usize offset) const
     {
-      return const_iterator(*m_DataStore, m_Index - offset);
+      return {*m_DataStore, m_Index - offset};
     }
 
     const_iterator& operator+=(usize offset)

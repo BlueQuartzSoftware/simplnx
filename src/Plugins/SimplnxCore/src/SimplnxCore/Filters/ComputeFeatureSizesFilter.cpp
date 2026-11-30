@@ -151,7 +151,7 @@ IFilter::PreflightResult ComputeFeatureSizesFilter::preflightImpl(const DataStru
   actions.appendAction(std::move(createEquivalentDiametersAction));
   actions.appendAction(std::move(createNumElementsAction));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 Result<> ComputeFeatureSizesFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,

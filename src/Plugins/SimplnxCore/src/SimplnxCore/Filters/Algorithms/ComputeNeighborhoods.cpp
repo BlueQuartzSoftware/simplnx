@@ -38,10 +38,10 @@ struct BinKey
   }
 
   BinKey(const std::vector<int64>& bins, usize tupleIndex)
+  : bx(bins[3 * tupleIndex + 0])
+  , by(bins[3 * tupleIndex + 1])
+  , bz(bins[3 * tupleIndex + 2])
   {
-    bx = bins[3 * tupleIndex + 0];
-    by = bins[3 * tupleIndex + 1];
-    bz = bins[3 * tupleIndex + 2];
   }
 
   bool operator==(const BinKey& other) const noexcept

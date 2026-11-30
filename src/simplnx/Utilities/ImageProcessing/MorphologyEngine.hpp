@@ -1028,12 +1028,12 @@ class MorphGradientVectorHistogram
 {
 public:
   MorphGradientVectorHistogram()
+  : m_Max(std::numeric_limits<T>::lowest()) // running window max; walks DOWN toward lowest() as values leave
+  , m_Min(std::numeric_limits<T>::max())    // running window min; walks UP toward max() as values leave
   {
     const int64 lo = static_cast<int64>(std::numeric_limits<T>::lowest());
     const int64 hi = static_cast<int64>(std::numeric_limits<T>::max());
     m_Vector.assign(static_cast<usize>(hi - lo + 1), 0);
-    m_Max = std::numeric_limits<T>::lowest(); // running window max; walks DOWN toward lowest() as values leave
-    m_Min = std::numeric_limits<T>::max();    // running window min; walks UP toward max() as values leave
   }
   void setBoundary(T /*value*/)
   {

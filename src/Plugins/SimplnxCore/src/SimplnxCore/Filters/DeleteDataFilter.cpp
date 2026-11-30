@@ -196,7 +196,7 @@ IFilter::PreflightResult DeleteDataFilter::preflightImpl(const DataStructure& da
     //}
   }
 
-  return {std::move(deleteActions)};
+  return {.output_actions = {std::move(deleteActions)}};
 }
 
 Result<> DeleteDataFilter::executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,

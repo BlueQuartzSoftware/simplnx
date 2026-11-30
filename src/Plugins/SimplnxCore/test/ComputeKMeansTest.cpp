@@ -256,13 +256,13 @@ std::vector<float64> ReadMeansAsFloat64(const DataStructure& dataStructure, cons
   {
   case DataType::float32: {
     const auto values = ReadKMeansValues<float32>(dataStructure, path);
-    return std::vector<float64>(values.begin(), values.end());
+    return {values.begin(), values.end()};
   }
   case DataType::float64:
     return ReadKMeansValues<float64>(dataStructure, path);
   case DataType::uint8: {
     const auto values = ReadKMeansValues<uint8>(dataStructure, path);
-    return std::vector<float64>(values.begin(), values.end());
+    return {values.begin(), values.end()};
   }
   default:
     FAIL("Expected float32, float64, or uint8 means.");

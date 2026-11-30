@@ -193,7 +193,7 @@ IFilter::PreflightResult ComputeNeighborListStatisticsFilter::preflightImpl(cons
 
   dataArrayPaths.push_back(inputArrayPath);
 
-  return {CreateCompatibleArrays(dataStructure, filterArgs)};
+  return {.output_actions = {CreateCompatibleArrays(dataStructure, filterArgs)}};
 }
 
 //------------------------------------------------------------------------------

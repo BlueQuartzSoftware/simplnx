@@ -70,7 +70,7 @@ std::string WriteUniformFile(DataStructure& dataStructure, const DataPath& label
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   std::ifstream file(path, std::ios::binary);
   REQUIRE(file.is_open());
-  return std::string(std::istreambuf_iterator<char>(file), {});
+  return {std::istreambuf_iterator<char>(file), {}};
 }
 
 std::string WithoutAuthorAndDate(const std::string& content)

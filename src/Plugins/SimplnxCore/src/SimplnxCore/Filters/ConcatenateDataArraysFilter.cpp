@@ -93,7 +93,7 @@ IFilter::PreflightResult ConcatenateDataArraysFilter::preflightImpl(const DataSt
 
   // Check for unequal array types, data types, and component dimensions
   ShapeType cDims;
-  IArray::ArrayType arrayType;
+  IArray::ArrayType arrayType = IArray::ArrayType::Any;
   std::string arrayTypeName;
   usize numTuples = 0;
   for(usize i = 0; i < inputArrayPaths.size(); ++i)

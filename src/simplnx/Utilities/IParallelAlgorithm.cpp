@@ -56,11 +56,9 @@ bool CheckArraysInMemory(const nx::core::IParallelAlgorithm::AlgorithmArraysType
 namespace nx::core
 {
 // -----------------------------------------------------------------------------
-IParallelAlgorithm::IParallelAlgorithm()
-{
-  // Out-of-core stores do not support concurrent DataArray or IDataStore access.
-  // requireArraysInMemory() and requireStoresInMemory() disable parallel work for these stores.
-}
+// Out-of-core stores do not support concurrent DataArray or IDataStore access.
+// requireArraysInMemory() and requireStoresInMemory() disable parallel work for these stores.
+IParallelAlgorithm::IParallelAlgorithm() = default;
 
 // -----------------------------------------------------------------------------
 

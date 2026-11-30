@@ -13,6 +13,7 @@ class SIMPLNX_EXPORT AbstractParameter : public IParameter
 public:
   ~AbstractParameter() noexcept override = default;
 
+  AbstractParameter() = delete;
   AbstractParameter(const AbstractParameter& other) = delete;
   AbstractParameter(AbstractParameter&& other) noexcept = delete;
 
@@ -38,8 +39,6 @@ public:
   std::string helpText() const final;
 
 protected:
-  AbstractParameter() = delete;
-
   /**
    * @brief Protected constructor for creating an AbstractParameter with metadata.
    * @param name The parameter name

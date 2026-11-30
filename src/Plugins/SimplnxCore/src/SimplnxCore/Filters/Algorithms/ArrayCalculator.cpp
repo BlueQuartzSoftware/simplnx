@@ -49,7 +49,7 @@ struct ParsedItem
     Comma,                ///< Stores a function argument separator.
     ComponentExtract,     ///< Stores a component extraction.
     TupleComponentExtract ///< Stores a tuple and component extraction.
-  } kind;
+  } kind = {};
 
   float64 scalar_value = 0.0;
 
@@ -828,7 +828,7 @@ std::vector<Token> ArrayCalculatorParser::Tokenize(const std::string& equation)
       continue;
     }
 
-    TokenType opType;
+    TokenType opType = TokenType::Identifier;
     bool isOperator = true;
     switch(c)
     {

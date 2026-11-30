@@ -15,11 +15,7 @@ BaseGroup::BaseGroup(DataStructure& dataStructure, std::string name, IdType impo
 {
 }
 
-BaseGroup::BaseGroup(const BaseGroup& other)
-: DataObject(other)
-, m_DataMap(other.m_DataMap)
-{
-}
+BaseGroup::BaseGroup(const BaseGroup& other) = default;
 
 BaseGroup::BaseGroup(BaseGroup&& other) noexcept
 : DataObject(std::move(other))

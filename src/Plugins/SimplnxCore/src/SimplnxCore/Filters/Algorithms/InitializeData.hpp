@@ -91,8 +91,8 @@ void CreateRandomPreflightVals(bool standardizeSeed, InitializeType initType, co
 struct SIMPLNXCORE_EXPORT InitializeDataInputValues
 {
   DataPath input_array_path;
-  InitializeType init_type;
-  StepType step_type;
+  InitializeType init_type = {};
+  StepType step_type = {};
   std::vector<std::string> string_values;
   std::vector<std::string> start_values;
   std::vector<std::string> step_values;

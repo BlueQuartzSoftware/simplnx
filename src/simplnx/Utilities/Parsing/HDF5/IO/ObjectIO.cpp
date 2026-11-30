@@ -43,9 +43,7 @@ ObjectIO& ObjectIO::operator=(ObjectIO&& other) noexcept
   return *this;
 }
 
-ObjectIO::~ObjectIO() noexcept
-{
-}
+ObjectIO::~ObjectIO() noexcept = default;
 
 bool ObjectIO::isValid() const
 {
@@ -221,7 +219,7 @@ void ObjectIO::deleteAttribute(const std::string& name) const
   }
 }
 
-void ObjectIO::deleteAttributes()
+void ObjectIO::deleteAttributes() const
 {
   auto attributeNames = getAttributeNames();
   for(const auto& attributeName : attributeNames)
@@ -296,7 +294,7 @@ Result<std::string> ObjectIO::readStringAttribute(const std::string& attributeNa
   return returnResult;
 }
 
-Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const std::string& text)
+Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const std::string& text) const
 {
   Result<> returnError = {};
   size_t size = text.size();

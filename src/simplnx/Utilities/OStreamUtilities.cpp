@@ -419,11 +419,10 @@ public:
   : m_Name(iDataArray.getName())
   , m_DataStore(iDataArray.template getIDataStoreRefAs<AbstractDataStore<ScalarType>>())
   , m_Delimiter(delimiter)
+  , m_NumComps(m_DataStore.getNumberOfComponents())
+  , m_TuplesPerBuffer(std::max<usize>(1, k_TargetBufferBytes / (sizeof(ScalarType) * m_NumComps)))
+  , m_Values(std::make_unique<ScalarType[]>(m_TuplesPerBuffer * m_NumComps))
   {
-    m_NumComps = m_DataStore.getNumberOfComponents();
-    constexpr usize k_TargetBufferBytes = 1024 * 1024;
-    m_TuplesPerBuffer = std::max<usize>(1, k_TargetBufferBytes / (sizeof(ScalarType) * m_NumComps));
-    m_Values = std::make_unique<ScalarType[]>(m_TuplesPerBuffer * m_NumComps);
   }
   ~TupleWriter() override = default;
 
@@ -501,6 +500,8 @@ public:
   }
 
 private:
+  static constexpr usize k_TargetBufferBytes = 1024 * 1024;
+
   const std::string m_Name;
   const AbstractDataStore<ScalarType>& m_DataStore;
   const std::string& m_Delimiter = ",";

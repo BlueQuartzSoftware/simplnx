@@ -51,11 +51,12 @@ template <class DerivedT>
 class BackstopFilterBase : public IFilter
 {
 public:
-  BackstopFilterBase() = default;
   ~BackstopFilterBase() noexcept override = default;
 
+  // NOLINTBEGIN(bugprone-crtp-constructor-accessibility) clang-tidy 19 also reports deleted constructors. modernize-use-equals-delete requires them to be public.
   BackstopFilterBase(const BackstopFilterBase&) = delete;
   BackstopFilterBase(BackstopFilterBase&&) noexcept = delete;
+  // NOLINTEND(bugprone-crtp-constructor-accessibility)
   BackstopFilterBase& operator=(const BackstopFilterBase&) = delete;
   BackstopFilterBase& operator=(BackstopFilterBase&&) noexcept = delete;
 
@@ -132,6 +133,10 @@ protected:
   {
     return {};
   }
+
+private:
+  friend DerivedT;
+  BackstopFilterBase() = default;
 };
 
 /**

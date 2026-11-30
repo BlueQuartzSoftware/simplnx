@@ -100,7 +100,7 @@ IFilter::PreflightResult RobustAutomaticThresholdFilter::preflightImpl(const Dat
   OutputActions actions;
   actions.appendAction(std::move(action));
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 Result<> RobustAutomaticThresholdFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,

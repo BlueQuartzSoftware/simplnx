@@ -14,7 +14,6 @@ template <typename T>
 NeighborList<T>::NeighborList(DataStructure& dataStructure, const std::string& name, const ShapeType& tupleShape)
 : INeighborList(dataStructure, name)
 , m_Store(std::make_shared<ListStore<T>>(tupleShape))
-, m_IsAllocated(false)
 , m_InitValue(static_cast<T>(0.0))
 {
 }

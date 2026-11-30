@@ -29,7 +29,7 @@ public:
   using RangeType = Range3D;
 
   ParallelData3DAlgorithm();
-  ~ParallelData3DAlgorithm();
+  ~ParallelData3DAlgorithm() = default;
 
   ParallelData3DAlgorithm(const ParallelData3DAlgorithm&) = default;
   ParallelData3DAlgorithm(ParallelData3DAlgorithm&&) noexcept = default;

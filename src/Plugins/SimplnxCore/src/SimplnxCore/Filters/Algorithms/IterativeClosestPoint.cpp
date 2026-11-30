@@ -27,11 +27,11 @@ struct VertexGeomAdaptor
 
   explicit VertexGeomAdaptor(const Derived& obj_)
   : obj(obj_)
+  // These values never change for the lifetime of this object so cache them now.
+  , verts(derived()->getVertices()->getDataStore())
+  , num_components(verts->getNumberOfComponents())
+  , num_tuples(verts->getNumberOfTuples())
   {
-    // These values never change for the lifetime of this object so cache them now.
-    verts = derived()->getVertices()->getDataStore();
-    num_components = verts->getNumberOfComponents();
-    num_tuples = verts->getNumberOfTuples();
   }
 
   [[nodiscard]] const Derived& derived() const

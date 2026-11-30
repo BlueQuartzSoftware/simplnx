@@ -56,7 +56,7 @@ void CleanToBaseline(DataStructure& dataStructure, const std::unordered_set<Data
 std::unordered_set<DataObject::IdType> SnapshotIds(const DataStructure& dataStructure)
 {
   const std::vector<DataObject::IdType> ids = dataStructure.getAllDataObjectIds();
-  return std::unordered_set<DataObject::IdType>(ids.begin(), ids.end());
+  return {ids.begin(), ids.end()};
 }
 
 Result<DataPath> PrepareBenchmarkInput(DataStructure& dataStructure, const ip_bench::BenchmarkFilterSpec& spec, const DataPath& geometryPath, const std::string& cellAttributeMatrixName,

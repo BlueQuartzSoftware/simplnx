@@ -187,7 +187,7 @@ nx::core::Result<> GrainMapperReader::readLabDCTHeader(hid_t fileId)
   // to round off during calculations that can lead to dimensions that do not line
   // up with the actual dimensions of the HDF5 data set.
   std::vector<hsize_t> dims;
-  H5T_class_t classType;
+  H5T_class_t classType = H5T_NO_CLASS;
   size_t sizeType = 0;
   H5Lite::getDatasetInfo(labDctGid, "Data/Completeness", dims, classType, sizeType);
   // Note that we need to flip the order of dimensions from ZYX to XYZ

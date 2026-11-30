@@ -28,7 +28,7 @@ struct SIMPLNXCORE_EXPORT ScalarSegmentFeaturesInputValues
   bool use_mask{};
   bool randomize_feature_ids{};
   bool is_periodic = false;
-  SegmentFeatures::NeighborScheme neighbor_scheme;
+  SegmentFeatures::NeighborScheme neighbor_scheme = {};
   DataPath image_geometry_path;
   DataPath input_data_path;
   DataPath mask_array_path;

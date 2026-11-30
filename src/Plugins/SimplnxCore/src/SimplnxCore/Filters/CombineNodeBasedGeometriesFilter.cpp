@@ -32,7 +32,7 @@ struct GeometryArrayInfo
 {
   std::string name;
   ShapeType comp_dims;
-  IArray::ArrayType array_type;
+  IArray::ArrayType array_type = {};
   std::optional<DataType> data_type;
 };
 
@@ -960,7 +960,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
                 fmt::format("All the chosen geometries have type '{}' and this type is NOT supported by this filter.  Please contact the developers.", GeometryTypeToString(geometryType)))};
   }
 
-  return {std::move(actions)};
+  return {.output_actions = {std::move(actions)}};
 }
 
 //------------------------------------------------------------------------------

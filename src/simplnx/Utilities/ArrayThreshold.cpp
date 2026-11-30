@@ -59,8 +59,7 @@ nlohmann::json IArrayThreshold::toJson() const
 
 ArrayThreshold::ArrayThreshold()
 
-{
-}
+    = default;
 ArrayThreshold::ArrayThreshold(const ArrayThreshold& other) = default;
 
 ArrayThreshold::ArrayThreshold(ArrayThreshold&& other) noexcept
@@ -181,8 +180,7 @@ std::shared_ptr<ArrayThreshold> ArrayThreshold::FromJson(const nlohmann::json& j
 
 ArrayThresholdSet::ArrayThresholdSet()
 
-{
-}
+    = default;
 
 ArrayThresholdSet::ArrayThresholdSet(const ArrayThresholdSet& other) = default;
 

@@ -54,7 +54,7 @@ herr_t ValidateDataset(hid_t exemplarFileId, const char* datasetPath)
   }
 
   std::vector<hsize_t> dims;
-  H5T_class_t classType;
+  H5T_class_t classType = H5T_NO_CLASS;
   size_t sizeType = 0;
   herr_t err = H5Lite::getDatasetInfo(exemplarFileId, datasetPath, dims, classType, sizeType);
   size_t totalElements = std::accumulate(dims.cbegin(), dims.cend(), static_cast<size_t>(1), std::multiplies<>());

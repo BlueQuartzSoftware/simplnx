@@ -54,12 +54,12 @@ Result<> ValidateAdvancedParameters(const FloatVec3Type& cellLength, const Float
       return MakeErrorResult(k_NegativeCellLength[axis], fmt::format("Parameter 'Cell Length' {} value {} cannot be negative.", "XYZ"[axis], cellLength[axis]));
     }
   }
-  auto validation = geometry_utilities::ValidatePositiveFiniteVector(nonstd::span<const float32>(&cellLength[0], 3), "Cell Length", k_CellLengthDomain);
+  auto validation = geometry_utilities::ValidatePositiveFiniteVector(nonstd::span<const float32>(cellLength.data(), 3), "Cell Length", k_CellLengthDomain);
   if(validation.invalid())
   {
     return validation;
   }
-  return geometry_utilities::ValidateFiniteVector(nonstd::span<const float32>(&gridOrigin[0], 3), "Partition Grid Origin", k_GridOriginDomain);
+  return geometry_utilities::ValidateFiniteVector(nonstd::span<const float32>(gridOrigin.data(), 3), "Partition Grid Origin", k_GridOriginDomain);
 }
 
 const std::string k_BasicMode("Basic (0)");
