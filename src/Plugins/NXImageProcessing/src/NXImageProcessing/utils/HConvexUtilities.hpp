@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <atomic>
 #include <limits>
-#include <memory>
 #include <type_traits>
 #include <vector>
 
@@ -92,8 +91,8 @@ Result<> SubtractHConvexContrastChunked(const AbstractDataStore<T>& input, const
   static_assert(std::is_integral_v<T> && std::is_signed_v<T>);
   const usize size = input.getSize();
   chunkValues = std::max<usize>(1, chunkValues);
-  auto inputBuffer = std::make_unique<std::vector<T>>(std::min(chunkValues, size));
-  auto reconstructionBuffer = std::make_unique<std::vector<T>>(std::min(chunkValues, size));
+  std::vector<T> inputBuffer(std::min(chunkValues, size));
+  std::vector<T> reconstructionBuffer(std::min(chunkValues, size));
   Result<> accumulatedResult;
   for(usize start = 0; start < size;)
   {
@@ -102,23 +101,23 @@ Result<> SubtractHConvexContrastChunked(const AbstractDataStore<T>& input, const
       return accumulatedResult;
     }
     const usize count = std::min(chunkValues, size - start);
-    AccumulateTransferResult(accumulatedResult, input.copyIntoBuffer(start, nonstd::span<T>(inputBuffer->data(), count)));
+    AccumulateTransferResult(accumulatedResult, input.copyIntoBuffer(start, nonstd::span<T>(inputBuffer.data(), count)));
     if(accumulatedResult.invalid())
     {
       return accumulatedResult;
     }
-    AccumulateTransferResult(accumulatedResult, reconstruction.copyIntoBuffer(start, nonstd::span<T>(reconstructionBuffer->data(), count)));
+    AccumulateTransferResult(accumulatedResult, reconstruction.copyIntoBuffer(start, nonstd::span<T>(reconstructionBuffer.data(), count)));
     if(accumulatedResult.invalid())
     {
       return accumulatedResult;
     }
-    AccumulateTransferResult(accumulatedResult, SubtractHConvexContrastRange<T>(nonstd::span<const T>(inputBuffer->data(), count), nonstd::span<const T>(reconstructionBuffer->data(), count),
-                                                                                nonstd::span<T>(inputBuffer->data(), count), start, inputPath));
+    AccumulateTransferResult(accumulatedResult, SubtractHConvexContrastRange<T>(nonstd::span<const T>(inputBuffer.data(), count), nonstd::span<const T>(reconstructionBuffer.data(), count),
+                                                                                nonstd::span<T>(inputBuffer.data(), count), start, inputPath));
     if(accumulatedResult.invalid())
     {
       return accumulatedResult;
     }
-    AccumulateTransferResult(accumulatedResult, output.copyFromBuffer(start, nonstd::span<const T>(inputBuffer->data(), count)));
+    AccumulateTransferResult(accumulatedResult, output.copyFromBuffer(start, nonstd::span<const T>(inputBuffer.data(), count)));
     if(accumulatedResult.invalid())
     {
       return accumulatedResult;

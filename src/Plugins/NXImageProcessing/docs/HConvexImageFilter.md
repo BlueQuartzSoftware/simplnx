@@ -52,7 +52,7 @@ Geodesic morphology, the h-maxima transform, and the h-convex transform are desc
 
 The filter lowers the input by **Height**, reconstructs that marker under the input by dilation, and subtracts the reconstruction from the input.
 
-Arrays in memory and out-of-core arrays give the same result. The filter reads and writes out-of-core arrays in blocks, so it does not need a second complete image in memory.
+Arrays in memory and out-of-core arrays give the same result. For out-of-core input, the filter derives marker values from the input as reconstruction needs them.
 
 If the filter stops with an error or is cancelled, the output array can hold partial results.
 

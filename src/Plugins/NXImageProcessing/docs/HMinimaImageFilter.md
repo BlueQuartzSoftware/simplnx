@@ -22,7 +22,7 @@ The input array must have one component per tuple (a **scalar image**). The outp
 
 - An integer image needs a whole-number Height. A fractional value, such as *0.5* or *2.5*, fails preflight. To use a fractional Height, first convert the image to a floating-point type.
 - A floating-point image accepts a fractional Height.
-- Height *0* gives an output equal to the input.
+- With Height *0*, the output values equal the input values for integer images and for floating-point images with finite values.
 - For an integer image, `input + Height` stops at the maximum of the input type and does not wrap around.
 - Height is a float64 value, so it cannot represent every whole number above *2^53*.
 
@@ -39,7 +39,7 @@ Geodesic morphology and grayscale reconstruction are described in Chapter 6 of P
 
 The filter raises the input by **Height** and reconstructs that marker under the input by erosion.
 
-Arrays in memory and out-of-core arrays give the same result. The filter reads and writes out-of-core arrays in blocks, so it does not need a second complete image in memory.
+Arrays in memory and out-of-core arrays give the same result. For out-of-core input, the filter derives marker values from the input as reconstruction needs them.
 
 If the filter stops with an error or is cancelled, the output array can hold partial results.
 

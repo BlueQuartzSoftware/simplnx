@@ -323,6 +323,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::HConvexImageFilter: exact integer marker 
 // NOLINTEND(bugprone-chained-comparison)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
+// Preserve the legacy integer marker path until H Maxima uses exact integer offsets (simplnx #2000).
 TEST_CASE("NXImageProcessing::HConvexImageFilter: exact marker arithmetic requires explicit opt-in", "[NXImageProcessing][Issue1874][HConvexImageFilter]")
 {
   constexpr int64 k_InputValue = (int64{1} << 54) + 1;
