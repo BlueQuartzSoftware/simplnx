@@ -15,6 +15,8 @@
 
 namespace nx::core::ImageProcessing
 {
+struct ThresholdMaxCCOptions;
+
 /**
  * @brief The composite grayscale-morphology operation to apply, each built from the Dilate/Erode
  *        primitives (and, for the three difference forms, a single elementwise store subtraction):
@@ -416,16 +418,38 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteBinaryThinningImageFilter(DataStructure
                                                                    const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
 
 /**
- * @brief Execute the (ITK-free) ThresholdMaximumConnectedComponents filter: bisection-searches the threshold value
- *        that MAXIMIZES the number of connected components (size >= MinimumObjectSizeInPixels) via @ref
- *        detail::ThresholdMaxCCExecuteFn (which uses @ref CountConnectedComponents each iteration), then writes the
- *        final binary threshold [ThresholdValue, UpperBoundary] as a FIXED uint8 image (InsideValue/OutsideValue).
- *        Reproduces legacy ITK's ThresholdMaximumConnectedComponentsImageFilter output exactly (see the Parity
- *        model). The caller's preflight must have enforced a scalar input.
+ * @brief Compares component counts to choose a native lower threshold, then writes an inclusive UInt8 mask.
+ * @pre Preflight validated a scalar input and a matching UInt8 output.
+ * @param dataStructure Contains the input, geometry and preallocated output.
+ * @param imageGeomPath Path to the image geometry that supplies the search dimensions.
+ * @param inputArrayPath Path to the scalar image.
+ * @param outputArrayPath Path to the destination mask.
+ * @param minimumObjectSizeInPixels Minimum size of a nonzero region counted in the search.
+ * @param upperBoundary Finite inclusive upper cutoff in input-intensity units.
+ * @param insideValue Output value for selected finite pixels.
+ * @param outsideValue Output value for every other pixel.
+ * @param shouldCancel Caller-owned cancellation flag.
+ * @param messageHandler Receives search progress.
+ * @return Search, conversion and transfer diagnostics.
  */
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteThresholdMaximumConnectedComponentsImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
                                                                                         const DataPath& outputArrayPath, uint32 minimumObjectSizeInPixels, float64 upperBoundary, uint8 insideValue,
                                                                                         uint8 outsideValue, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
+
+/**
+ * @brief Applies the chosen upper-boundary mode and writes the resulting UInt8 mask.
+ * @param dataStructure Contains the geometry, scalar input and preallocated output.
+ * @param imageGeomPath Path to the image geometry.
+ * @param inputArrayPath Path to the scalar image.
+ * @param outputArrayPath Path to the destination mask.
+ * @param options Selected mode, numeric cutoff, minimum component size and output values.
+ * @param shouldCancel Caller-owned cancellation flag.
+ * @param messageHandler Receives search progress.
+ * @return Execution diagnostics, including any empty-band warning for a numeric cutoff.
+ */
+NXIMAGEPROCESSING_EXPORT Result<> ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
+                                                                                                   const DataPath& outputArrayPath, const ThresholdMaxCCOptions& options,
+                                                                                                   const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
 
 /**
  * @brief Execute the (ITK-free, out-of-core) MorphologicalWatershedFromMarkers filter: a marker-controlled

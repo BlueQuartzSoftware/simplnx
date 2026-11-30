@@ -9,13 +9,10 @@ namespace nx::core
 {
 /**
  * @class ThresholdMaximumConnectedComponentsImageFilter
- * @brief ITK-free, out-of-core-capable iterative auto-threshold that bisection-searches for the threshold value
- * that MAXIMIZES the number of connected components in the image (subject to a minimum object size), then outputs
- * the binary threshold at that value.
- *
- * The input may be ANY scalar type; the output is a FIXED uint8 binary image (Inside Value / Outside Value)
- * regardless of the input element type. Matches the legacy ITK Threshold Maximum Connected Components Image
- * Filter exactly (byte-identical binary output). Out-of-core capable.
+ * @brief Chooses a lower intensity threshold by comparing face-connected component counts.
+ * @details The bounded search tests two candidate bands and favors the left candidate on a tie.
+ * It stops when the native interval spans at most two input-intensity units or when rounding prevents further progress.
+ * Scalar numeric input produces a UInt8 image. Nonfinite input values receive the selected Outside Value.
  */
 class NXIMAGEPROCESSING_EXPORT ThresholdMaximumConnectedComponentsImageFilter : public IFilter
 {
@@ -33,6 +30,7 @@ public:
   static constexpr StringLiteralType k_InputImageDataPath_Key = "input_image_data_path";
   static constexpr StringLiteralType k_OutputImageArrayName_Key = "output_array_name";
   static constexpr StringLiteralType k_MinimumObjectSizeInPixels_Key = "minimum_object_size_in_pixels";
+  static constexpr StringLiteralType k_UpperBoundaryMode_Key = "upper_boundary_mode_index";
   static constexpr StringLiteralType k_UpperBoundary_Key = "upper_boundary";
   static constexpr StringLiteralType k_InsideValue_Key = "inside_value";
   static constexpr StringLiteralType k_OutsideValue_Key = "outside_value";
@@ -44,6 +42,10 @@ public:
   std::vector<std::string> defaultTags() const override;
   Parameters parameters() const override;
   VersionType parametersVersion() const override;
+  /** @brief Saves a finite Upper Boundary, preserving a finite inactive cutoff for later use. */
+  nlohmann::json toJson(const Arguments& args) const override;
+  /** @brief Migrates saved numeric cutoffs and the signed infinity tokens formerly used for Upper Boundary. */
+  Result<Arguments> fromJson(const nlohmann::json& json) const override;
   UniquePointerType clone() const override;
 
 protected:
@@ -51,6 +53,9 @@ protected:
                                 const ExecutionContext& executionContext) const override;
   Result<> executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                        const ExecutionContext& executionContext) const override;
+
+private:
+  Result<Arguments> readSavedArguments(const nlohmann::json& json) const;
 };
 } // namespace nx::core
 

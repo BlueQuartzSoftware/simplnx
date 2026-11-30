@@ -272,7 +272,8 @@
         "minimum_object_size_in_pixels": 16,
         "output_array_name": "Automatic Anomaly Mask",
         "outside_value": 0,
-        "upper_boundary": 255.0
+        "upper_boundary": 255.0,
+        "upper_boundary_mode_index": 0
       }
     },
     {
