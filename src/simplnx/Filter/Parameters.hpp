@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Filter/ILinkableParameter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/simplnx_export.hpp"
 
@@ -16,10 +17,13 @@ namespace detail
 {
 using IsActiveFuncType = bool (*)(const IParameter&, const std::any&, const std::any&);
 
-template <class ParamT>
-IsActiveFuncType CreateIsActiveFunc()
+/**
+ * @brief Returns the function that asks a linkable parameter whether a linked parameter is active.
+ * @return Function that casts the parameter to ILinkableParameter and calls checkActive().
+ */
+inline IsActiveFuncType CreateIsActiveFunc()
 {
-  return [](const IParameter& param, const std::any& value, const std::any& associatedValue) { return dynamic_cast<const ParamT&>(param).checkActive(value, associatedValue); };
+  return [](const IParameter& param, const std::any& value, const std::any& associatedValue) { return dynamic_cast<const ILinkableParameter&>(param).checkActive(value, associatedValue); };
 }
 } // namespace detail
 
@@ -113,16 +117,15 @@ public:
 
   /**
    * @brief Inserts the given parameter and makes it available as a group for other parameters.
-   * Requires the parameter to implement a member function bool checkActive(const std::any&, const std::any&) const.
-   * @tparam ParameterT
-   * @tparam Enable if ParameterT is derived from IParameter
-   * @param parameter
+   * ILinkableParameter::checkActive() decides whether a linked parameter is active.
+   * @tparam ParameterT A parameter type that derives from IParameter and ILinkableParameter
+   * @param parameter The parameter to insert
    */
   template <class ParameterT>
   void insertLinkableParameter(std::unique_ptr<ParameterT> parameter)
-  requires(std::is_base_of_v<IParameter, ParameterT>)
+  requires(std::is_base_of_v<IParameter, ParameterT> && std::is_base_of_v<ILinkableParameter, ParameterT>)
   {
-    insertLinkableParameter(std::move(parameter), detail::CreateIsActiveFunc<ParameterT>());
+    insertLinkableParameter(std::move(parameter), detail::CreateIsActiveFunc());
   }
 
   /**

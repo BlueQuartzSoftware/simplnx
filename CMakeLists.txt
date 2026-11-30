@@ -536,6 +536,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Filter/ExecutionContext.hpp
   ${SIMPLNX_SOURCE_DIR}/Filter/FilterTraits.hpp
   ${SIMPLNX_SOURCE_DIR}/Filter/IFilter.hpp
+  ${SIMPLNX_SOURCE_DIR}/Filter/ILinkableParameter.hpp
   ${SIMPLNX_SOURCE_DIR}/Filter/IParameter.hpp
   ${SIMPLNX_SOURCE_DIR}/Filter/MutableDataParameter.hpp
   ${SIMPLNX_SOURCE_DIR}/Filter/Output.hpp
@@ -790,6 +791,7 @@ set(SIMPLNX_SRCS
   ${SIMPLNX_SOURCE_DIR}/Filter/ConstDataParameter.cpp
   ${SIMPLNX_SOURCE_DIR}/Filter/DataParameter.cpp
   ${SIMPLNX_SOURCE_DIR}/Filter/IFilter.cpp
+  ${SIMPLNX_SOURCE_DIR}/Filter/ILinkableParameter.cpp
   ${SIMPLNX_SOURCE_DIR}/Filter/IParameter.cpp
   ${SIMPLNX_SOURCE_DIR}/Filter/MutableDataParameter.cpp
   ${SIMPLNX_SOURCE_DIR}/Filter/Output.cpp

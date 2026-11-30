@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Filter/ILinkableParameter.hpp"
 #include "simplnx/Filter/ParameterTraits.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
 #include "simplnx/simplnx_export.hpp"
@@ -9,7 +10,7 @@
 
 namespace nx::core
 {
-class SIMPLNX_EXPORT ChoicesParameter : public ValueParameter
+class SIMPLNX_EXPORT ChoicesParameter : public ValueParameter, public ILinkableParameter
 {
 public:
   using ChoicesType = std::vector<std::string>;
@@ -89,7 +90,7 @@ public:
    * @param associatedValue The value under which the grouped parameter is active.
    * @return
    */
-  bool checkActive(const std::any& parameterValue, const std::any& associatedValue) const;
+  bool checkActive(const std::any& parameterValue, const std::any& associatedValue) const override;
 
 protected:
   /**
