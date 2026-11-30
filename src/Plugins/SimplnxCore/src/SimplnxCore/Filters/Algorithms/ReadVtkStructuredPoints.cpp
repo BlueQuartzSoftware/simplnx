@@ -7,9 +7,9 @@
 #include "simplnx/Utilities/StringInterpretationUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <limits>
@@ -389,7 +389,7 @@ Result<> ReadString(std::istream& in, char* result, usize length)
   in.width(length);
   std::string temp;
   in >> temp;
-  std::copy(temp.begin(), temp.end(), result);
+  std::ranges::copy(temp, result);
   if(in.fail())
   {
     if(in.eof())
@@ -400,14 +400,12 @@ Result<> ReadString(std::istream& in, char* result, usize length)
     {
       return MakeErrorResult(to_underlying(ReadVtkStructuredPoints::ErrorCodes::ReadStringReadErr), "Failed to read string: Read error on input operation.");
     }
-    else if(in.fail())
+    if(in.fail())
     {
       return MakeErrorResult(to_underlying(ReadVtkStructuredPoints::ErrorCodes::ReadStringLogicalIOErr), "Failed to read string: Logical error on i/o operation.");
     }
-    else
-    {
-      return MakeErrorResult(to_underlying(ReadVtkStructuredPoints::ErrorCodes::ReadStringUnknownErr), "Failed to read string: Unknown error.");
-    }
+
+    return MakeErrorResult(to_underlying(ReadVtkStructuredPoints::ErrorCodes::ReadStringUnknownErr), "Failed to read string: Unknown error.");
   }
   return {};
 }
@@ -640,7 +638,7 @@ Result<> ReadVtkStructuredPoints::readFile()
   {
     return result;
   }
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
 
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
@@ -648,7 +646,7 @@ Result<> ReadVtkStructuredPoints::readFile()
     return result;
   }
   setComment(std::string(buf.data()));
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
 
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
@@ -670,7 +668,7 @@ Result<> ReadVtkStructuredPoints::readFile()
     return MakeErrorResult(to_underlying(ErrorCodes::FileTypeErr), ss);
   }
 
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
   {
@@ -699,7 +697,7 @@ Result<> ReadVtkStructuredPoints::readFile()
   }
   setDatasetType(dataset);
 
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
   {
@@ -751,7 +749,7 @@ Result<> ReadVtkStructuredPoints::readFile()
     cellDims[axis] = pointDims[axis] > 1 ? pointDims[axis] - 1 : 1;
   }
 
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
   {
@@ -786,7 +784,7 @@ Result<> ReadVtkStructuredPoints::readFile()
     }
   }
 
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
   {
@@ -845,7 +843,7 @@ Result<> ReadVtkStructuredPoints::readFile()
     m_OutputActions.value().appendAction(std::move(createImageGeometryAction));
   }
 
-  std::fill(buf.begin(), buf.end(), '\0');
+  std::ranges::fill(buf, '\0');
   result = ReadLine(in, buf.data(), k_BufferSize);
   if(result.invalid())
   {
@@ -1038,7 +1036,7 @@ Result<int32> ReadVtkStructuredPoints::readDataTypeSection(std::istream& in, int
       std::string line(buf.data());
       std::vector<std::string> tokens = string_utilities::Split(line, ' ');
       std::string sectionType = std::string(tokens[0]);
-      std::fill(buf.begin(), buf.end(), '\0');
+      std::ranges::fill(buf, '\0');
       ReadString(in, buf.data(), k_BufferSize);
       auto convertResultI32 = string_interpretation_utilities::Convert<int32>({buf.data()});
       return {convertResultI32.value()};
@@ -1050,7 +1048,7 @@ Result<int32> ReadVtkStructuredPoints::readDataTypeSection(std::istream& in, int
                                                 k_ScalarsKeyword, k_VectorsKeyword, k_PointDataKeyword, k_CellDataKeyword));
     }
 
-    std::fill(buf.begin(), buf.end(), '\0');
+    std::ranges::fill(buf, '\0');
   }
   return {0};
 }
@@ -1107,7 +1105,7 @@ Result<> ReadVtkStructuredPoints::readScalarData(std::istream& in, int32 numPts)
 
   //  char buffer[1024];
 
-  std::fill(line.begin(), line.end(), '\0');
+  std::ranges::fill(line, '\0');
   if(::ReadLine(in, line.data(), 256).invalid())
   {
     return MakeErrorResult(to_underlying(ErrorCodes::ReadScalarHeaderLineErr), fmt::format("Cannot read scalar header for file: {}", m_InputValues->input_file.string()));
@@ -1128,7 +1126,7 @@ Result<> ReadVtkStructuredPoints::readScalarData(std::istream& in, int32 numPts)
     numComp = static_cast<usize>(std::atoi(tokens[2].c_str()));
   }
 
-  std::fill(line.begin(), line.end(), '\0');
+  std::ranges::fill(line, '\0');
   if(::ReadLine(in, line.data(), 256).invalid())
   {
     return MakeErrorResult(to_underlying(ErrorCodes::ReadLookupTableLineErr), fmt::format("Cannot read LOOKUP_TABLE line for file: {}", m_InputValues->input_file.string()));

@@ -14,10 +14,10 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -266,8 +266,8 @@ TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Direct and Forced OOC
   constexpr uint64 k_Seed = 8421;
   const std::vector<usize> imageDims = {22000, 3, 2};
   const auto scenarios = unit_test::SelectAlgorithmTestScenariosForInMemoryStores();
-  const auto directScenario = std::find(scenarios.cbegin(), scenarios.cend(), unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore);
-  const auto forcedScenario = std::find(scenarios.cbegin(), scenarios.cend(), unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  const auto directScenario = std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore);
+  const auto forcedScenario = std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
   REQUIRE(directScenario != scenarios.cend());
   REQUIRE(forcedScenario != scenarios.cend());
 

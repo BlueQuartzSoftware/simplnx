@@ -342,7 +342,7 @@ bool ScalarSegmentFeatures::isValidVoxel(int64 point) const
     if(slot >= 0)
     {
       const usize off = static_cast<usize>(slot) * static_cast<usize>(m_BufSliceSize) + static_cast<usize>(point - iz * m_BufSliceSize);
-      return !(m_InputValues->use_mask && m_MaskBuffer[off] == 0);
+      return !m_InputValues->use_mask || m_MaskBuffer[off] != 0;
     }
     return false;
   }

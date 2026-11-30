@@ -28,6 +28,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 #include <optional>
 #include <system_error>
 
@@ -311,7 +312,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL hex correction is independent of
   CAPTURE(convertToRadians);
   // Hand calculation: only phase 1 is hexagonal, so phi2 is 60 + 30 = 90 degrees.
   // The cubic and unindexed cells keep 60 degrees. Other channels keep 30 and 45 degrees.
-  constexpr float64 k_Pi = 3.14159265358979323846;
+  constexpr float64 k_Pi = std::numbers::pi;
   const std::array<float64, 9> expectedRadians = {k_Pi / 6, k_Pi / 4, k_Pi / 2, k_Pi / 6, k_Pi / 4, k_Pi / 3, k_Pi / 6, k_Pi / 4, k_Pi / 3};
   const std::array<float64, 9> expectedDegrees = {30, 45, 90, 30, 45, 60, 30, 45, 60};
   const auto& expected = convertToRadians ? expectedRadians : expectedDegrees;

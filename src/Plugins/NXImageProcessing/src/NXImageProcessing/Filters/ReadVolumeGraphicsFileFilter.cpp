@@ -13,6 +13,7 @@
 
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <algorithm>
 #include <filesystem>
 namespace fs = std::filesystem;
 
@@ -179,7 +180,7 @@ Result<FileBlock> ParseFileBlock(std::ifstream& inputFile, usize& lineCount)
         return {MakeErrorResult<FileBlock>(k_VgiParseError, fmt::format("'Bits Per Element' integer value ({}) in vgi file is out of range for storage type int8.", tokens[2]))};
       }
     }
-    else if(std::find(tokens.begin(), tokens.end(), "=") != tokens.end())
+    else if(std::ranges::find(tokens, "=") != tokens.end())
     {
       auto result = ParseArray<usize, ParseSizeVec3Type>(tokens, lineCount);
       if(result.invalid())

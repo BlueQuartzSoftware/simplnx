@@ -12,6 +12,7 @@
 
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <algorithm>
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -146,7 +147,7 @@ IFilter::PreflightResult ReadDREAM3DFilter::preflightImpl(const DataStructure& /
         std::vector<nx::core::DataPath> finalDataPaths = allDataPaths;
         for(const auto& dataPath : expandedDataPaths)
         {
-          auto iter = std::find(finalDataPaths.begin(), finalDataPaths.end(), dataPath);
+          auto iter = std::ranges::find(finalDataPaths, dataPath);
           if(iter != finalDataPaths.end())
           {
             finalDataPaths.erase(iter);

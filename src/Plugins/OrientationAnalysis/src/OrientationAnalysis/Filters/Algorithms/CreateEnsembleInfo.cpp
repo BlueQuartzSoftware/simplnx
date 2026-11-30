@@ -7,6 +7,8 @@
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
+#include <algorithm>
+
 using namespace nx::core;
 
 namespace
@@ -15,7 +17,7 @@ namespace
 // -----------------------------------------------------------------------------
 uint32 CrystalStructureFromString(const std::string& structure)
 {
-  auto iterator = std::find(EnsembleInfoParameter::k_CrystalStructures.begin(), EnsembleInfoParameter::k_CrystalStructures.end(), structure);
+  auto iterator = std::ranges::find(EnsembleInfoParameter::k_CrystalStructures, structure);
 
   if(iterator == std::end(EnsembleInfoParameter::k_CrystalStructures))
   {
@@ -27,7 +29,7 @@ uint32 CrystalStructureFromString(const std::string& structure)
 // -----------------------------------------------------------------------------
 uint32 PhaseTypeFromString(const std::string& phaseType)
 {
-  auto iterator = std::find(EnsembleInfoParameter::k_PhaseTypes.begin(), EnsembleInfoParameter::k_PhaseTypes.end(), phaseType);
+  auto iterator = std::ranges::find(EnsembleInfoParameter::k_PhaseTypes, phaseType);
 
   if(iterator == std::end(EnsembleInfoParameter::k_PhaseTypes))
   {

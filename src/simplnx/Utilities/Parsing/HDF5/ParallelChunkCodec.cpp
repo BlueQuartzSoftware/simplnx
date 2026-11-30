@@ -380,7 +380,7 @@ ParallelChunkCodec::ChunkInfo PeekChunkInfo(hid_t datasetId, const Extent& bound
 
 usize Product(const std::vector<uint64>& shape)
 {
-  return std::accumulate(shape.begin(), shape.end(), usize{1}, std::multiplies<usize>());
+  return std::accumulate(shape.begin(), shape.end(), usize{1}, std::multiplies<>());
 }
 
 /**

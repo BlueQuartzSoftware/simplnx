@@ -1,5 +1,7 @@
 #include "AppendImageGeometryFilter.hpp"
 
+#include <algorithm>
+
 #include "SimplnxCore/Filters/Algorithms/AppendImageGeometry.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -210,12 +212,12 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
     std::vector<std::string> childNames1 = inputCellDataPtr->getDataMap().getNames();
     std::vector<std::string> childNames2 = destCellDataPtr->getDataMap().getNames();
     std::vector<std::string> combinedArrayNames;
-    std::sort(childNames1.begin(), childNames1.end());
-    std::sort(childNames2.begin(), childNames2.end());
-    std::set_union(childNames1.begin(), childNames1.end(), childNames2.begin(), childNames2.end(), back_inserter(combinedArrayNames));
+    std::ranges::sort(childNames1);
+    std::ranges::sort(childNames2);
+    std::ranges::set_union(childNames1, childNames2, back_inserter(combinedArrayNames));
     for(const auto& name : combinedArrayNames)
     {
-      if(std::find(addedArrayNames.begin(), addedArrayNames.end(), name) != addedArrayNames.end())
+      if(std::ranges::find(addedArrayNames, name) != addedArrayNames.end())
       {
         // This array has already been validated and added
         continue;

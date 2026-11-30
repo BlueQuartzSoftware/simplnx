@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "SimplnxCore/Filters/ApplyTransformationToGeometryFilter.hpp"
@@ -85,6 +86,7 @@ void CreateTestImageGeometry(DataStructure& dataStructure, const std::string& ge
   UInt32ArrayType* testArrayPtr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_CellArrayName, amDims, cDims, amPtr->getId());
 
   usize numComps = std::accumulate(cDims.begin(), cDims.end(), 1ULL, std::multiplies<>());
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::generate(testArrayPtr->begin(), testArrayPtr->end(), [n = 0, numComps]() mutable { return static_cast<uint32>(1 + (n++ / numComps)); });
 }
 

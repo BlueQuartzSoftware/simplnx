@@ -4,9 +4,9 @@
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/AdaptiveHistogramEqualizationEngine.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -265,7 +265,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
   SECTION("uint8 linear fast path")
   {
     const std::vector<uint8> input = MakeAhePattern<uint8>(k_DimX, k_DimY, 1);
-    const auto [minimum, maximum] = std::minmax_element(input.cbegin(), input.cend());
+    const auto [minimum, maximum] = std::ranges::minmax_element(input);
     const usize span = static_cast<usize>(*maximum - *minimum);
     const usize lutBytes = (2 * span + 1) * sizeof(float);
     const std::vector<uint8> expected = AdaptiveHistogramEqualizationOracle<uint8>(input, k_DimX, k_DimY, 1, k_OracleRadius, 1.0f, 0.25f);
@@ -406,7 +406,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D co
       cancellingInputStore.setValue(index, input[index]);
     }
     IFilter::MessageHandler messageHandler{};
-    const auto [minimum, maximum] = std::minmax_element(input.cbegin(), input.cend());
+    const auto [minimum, maximum] = std::ranges::minmax_element(input);
     const usize span = static_cast<usize>(*maximum - *minimum);
     const usize lutBytes = (2 * span + 1) * sizeof(float);
     Result<> applyResult = ApplyAdaptiveHistogramEqualization(cancellingInputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, 1}, k_Radius, 1.0f, 0.25f, shouldCancel, messageHandler,
@@ -757,7 +757,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: linear uint8 
   SECTION("bounded 2D")
   {
     const auto input = MakeAhePattern<uint8>(9, 7, 1);
-    const auto [minimum, maximum] = std::minmax_element(input.cbegin(), input.cend());
+    const auto [minimum, maximum] = std::ranges::minmax_element(input);
     const usize lookupBytes = (2 * static_cast<usize>(*maximum - *minimum) + 1) * sizeof(float32);
     const auto expected = RunApplyAhe(input, 9, 7, 1, {8, 6, 0}, 1.0f, 0.25f);
     const auto actual = RunBoundedAhe(input, 9, 7, {k_Huge, k_Huge, k_Huge}, 1.0f, 0.25f, 4096 + lookupBytes,

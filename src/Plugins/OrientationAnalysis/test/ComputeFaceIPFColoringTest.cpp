@@ -17,9 +17,9 @@
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -183,23 +183,26 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: Class 1 Oracle - m
   // 5 faces, 2-component (feature1, feature2)
   auto* faceLabelsArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FaceLabels", {5}, {2}, topGroupPtr->getId());
   const std::vector<int32> faceLabelValues = {1, 2, -1, 2, 1, -1, 1, 3, 2, 1};
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(faceLabelValues.begin(), faceLabelValues.end(), faceLabelsArrayPtr->begin());
 
   // 5 faces, 3-component face normals (not normalized; EbsdLib normalizes internally)
   auto* faceNormalsArrayPtr = unit_test::CreateTestDataArray<float64>(dataStructure, "FaceNormals", {5}, {3}, topGroupPtr->getId());
   const std::vector<float64> faceNormalValues = {-1.0, 0.0, 0.0, -1.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0};
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(faceNormalValues.begin(), faceNormalValues.end(), faceNormalsArrayPtr->begin());
 
   // The fixture has four features, and index zero is unused. Each real feature has a distinct orientation:
   //   feature 1 (cubic): (pi/2, 0, 0)  feature 2 (hex): (pi/3, 0, 0)  feature 3 (cubic): identity
   auto* eulerAnglesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "FeatureEulerAngles", {4}, {3}, topGroupPtr->getId());
-  std::fill(eulerAnglesPtr->begin(), eulerAnglesPtr->end(), 0.0F);
+  eulerAnglesPtr->fill(0.0F);
   (*eulerAnglesPtr)[3 * 1 + 0] = nx::core::constants::k_PiOver2F; // feature 1: phi1 = 90 degrees
   (*eulerAnglesPtr)[3 * 2 + 0] = nx::core::constants::k_PiOver3F; // feature 2: phi1 = 60 degrees (hex symmetry op)
 
   // Feature phases: feature 1 -> phase 1 (cubic), feature 2 -> phase 2 (hex), feature 3 -> phase 1 (cubic)
   auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeaturePhases", {4}, {1}, topGroupPtr->getId());
   const std::vector<int32> phaseValues = {0, 1, 2, 1};
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(phaseValues.begin(), phaseValues.end(), phasesPtr->begin());
 
   // Crystal structures per phase: phase 0 -> unknown, phase 1 -> cubic-high, phase 2 -> hex-high

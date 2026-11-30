@@ -5,14 +5,15 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <ranges>
 #include <set>
 #include <sstream>
 #include <string>
@@ -26,8 +27,8 @@ namespace
 std::string Trim(std::string value)
 {
   const auto isNotSpace = [](unsigned char character) { return std::isspace(character) == 0; };
-  value.erase(value.begin(), std::find_if(value.begin(), value.end(), isNotSpace));
-  value.erase(std::find_if(value.rbegin(), value.rend(), isNotSpace).base(), value.end());
+  value.erase(value.begin(), std::ranges::find_if(value, isNotSpace));
+  value.erase(std::ranges::find_if(std::ranges::reverse_view(value), isNotSpace).base(), value.end());
   return value;
 }
 

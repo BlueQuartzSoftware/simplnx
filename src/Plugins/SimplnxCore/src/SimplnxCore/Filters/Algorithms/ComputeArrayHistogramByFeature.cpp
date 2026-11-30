@@ -16,9 +16,9 @@
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -376,7 +376,7 @@ public:
         m_BinRangesStore.setComponent(j, k, ranges[k]);
       }
 
-      auto maxElementIt = std::max_element(histogram.begin(), histogram.end());
+      auto maxElementIt = std::ranges::max_element(histogram);
       uint64 index = std::distance(histogram.begin(), maxElementIt);
       m_MostPopulatedStore.setComponent(j, 0, index);
       m_MostPopulatedStore.setComponent(j, 1, histogram[index]);

@@ -71,7 +71,7 @@ std::shared_ptr<IDataIOManager> DataIOCollection::getManager(const std::string& 
 
 bool DataIOCollection::hasExternalSortCapability() const
 {
-  return std::any_of(m_ManagerMap.cbegin(), m_ManagerMap.cend(), [](const auto& entry) { return entry.second->supportsExternalSort(); });
+  return std::ranges::any_of(m_ManagerMap, [](const auto& entry) { return entry.second->supportsExternalSort(); });
 }
 
 Result<std::unique_ptr<IExternalSort>> DataIOCollection::createExternalSort(const ExternalSortConfig& config) const
@@ -88,7 +88,7 @@ Result<std::unique_ptr<IExternalSort>> DataIOCollection::createExternalSort(cons
 
 bool DataIOCollection::hasTemporaryRecordStoreCapability() const
 {
-  return std::any_of(m_ManagerMap.cbegin(), m_ManagerMap.cend(), [](const auto& entry) { return entry.second->supportsTemporaryRecordStore(); });
+  return std::ranges::any_of(m_ManagerMap, [](const auto& entry) { return entry.second->supportsTemporaryRecordStore(); });
 }
 
 Result<std::unique_ptr<ITemporaryRecordStore>> DataIOCollection::createTemporaryRecordStore(const TemporaryRecordStoreConfig& config) const

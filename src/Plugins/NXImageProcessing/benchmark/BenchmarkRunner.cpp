@@ -335,7 +335,7 @@ Timing RunTimed(const std::function<void()>& exec, int warmup, int repeats)
   {
     return timing;
   }
-  std::sort(samples.begin(), samples.end());
+  std::ranges::sort(samples);
   const usize n = samples.size();
   timing.median_ms = (n % 2 == 1) ? samples[n / 2] : 0.5 * (samples[n / 2 - 1] + samples[n / 2]);
   timing.min_ms = samples.front();
@@ -518,7 +518,7 @@ void PrintSummary(const std::vector<BenchmarkRow>& rows)
   {
     fmt::print("  (no OOC timings -- run with --mode ooc on a build with an out-of-core backend)\n");
   }
-  std::sort(byOoc.begin(), byOoc.end(), [](const BenchmarkRow* a, const BenchmarkRow* b) { return (*a->new_ooc_ms / *a->new_incore_ms) > (*b->new_ooc_ms / *b->new_incore_ms); });
+  std::ranges::sort(byOoc, [](const BenchmarkRow* a, const BenchmarkRow* b) { return (*a->new_ooc_ms / *a->new_incore_ms) > (*b->new_ooc_ms / *b->new_incore_ms); });
   for(const BenchmarkRow* rPtr : byOoc)
   {
     fmt::print("  {:<32} ooc/incore={:6.3f}   (ooc={:.2f} ms, incore={:.2f} ms)\n", rPtr->filter, *rPtr->new_ooc_ms / *rPtr->new_incore_ms, *rPtr->new_ooc_ms, *rPtr->new_incore_ms);

@@ -56,7 +56,7 @@ DataStructure CreateDataStructure()
   // Create an ImageGeometry
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeometryName);
   std::vector<usize> dims = {10ULL, 20ULL, 30ULL};
-  usize cellCount = std::accumulate(dims.begin(), dims.end(), static_cast<usize>(1), std::multiplies<usize>());
+  usize cellCount = std::accumulate(dims.begin(), dims.end(), static_cast<usize>(1), std::multiplies<>());
   imageGeomPtr->setDimensions(dims);
 
   // Create wrong geometry

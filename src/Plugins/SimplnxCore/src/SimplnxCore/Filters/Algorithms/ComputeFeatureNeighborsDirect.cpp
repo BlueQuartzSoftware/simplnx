@@ -1,5 +1,7 @@
 #include "ComputeFeatureNeighborsDirect.hpp"
 
+#include <algorithm>
+
 #include "ComputeFeatureNeighbors.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -346,7 +348,7 @@ Result<> ComputeFeatureNeighborsDirect::operator()()
   usize totalFeatures = numNeighbors.getNumberOfTuples();
 
   // Validate Feature ID range before indexing feature output.
-  const int32 maxFeatureId = *std::max_element(featureIds.cbegin(), featureIds.cend());
+  const int32 maxFeatureId = *std::ranges::max_element(featureIds);
   if(static_cast<usize>(maxFeatureId) >= totalFeatures)
   {
     std::stringstream out;

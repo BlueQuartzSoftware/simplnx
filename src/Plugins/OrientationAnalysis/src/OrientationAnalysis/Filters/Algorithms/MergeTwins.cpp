@@ -9,6 +9,8 @@
 #include <EbsdLib/Orientation/Quaternion.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <random>
 
 using namespace nx::core;
@@ -114,7 +116,9 @@ Result<bool> MergeTwins::determineGrouping(int32 referenceFeatureIdx, int32 neig
       ebsdlib::AxisAngleDType axisAngle = m_OrientationOps[currentLaueIndex]->calculateMisorientation(q1, q2);
       double w = axisAngle[3];
       w *= (180.0f / numbers::k_Pi);
-      double axisDiff111 = std::acos(std::fabs(axisAngle[0]) * 0.57735f + std::fabs(axisAngle[1]) * 0.57735f + fabs(axisAngle[2]) * 0.57735f);
+      // Cosine of the angle between the misorientation axis and <111>. Rounding can put it just above 1 for an exact <111> axis, where acos returns NaN.
+      const double cosAxisDiff111 = (std::fabs(axisAngle[0]) + std::fabs(axisAngle[1]) + std::fabs(axisAngle[2])) * std::numbers::inv_sqrt3;
+      double axisDiff111 = std::acos(std::min(cosAxisDiff111, 1.0));
       double angDiff60 = std::fabs(w - 60.0f);
       if(axisDiff111 < axisToleranceRad && angDiff60 < m_InputValues->angle_tolerance)
       {

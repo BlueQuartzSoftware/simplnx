@@ -803,7 +803,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Cell Mask Array requires matching tuple c
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
     const auto& errors = preflightResult.output_actions.errors();
-    const auto error = std::find_if(errors.begin(), errors.end(), [](const Error& value) { return value.code == -7588; });
+    const auto error = std::ranges::find_if(errors, [](const Error& value) { return value.code == -7588; });
     REQUIRE(error != errors.end());
     CHECK(error->message.find(inputPath.toString()) != std::string::npos);
     CHECK(error->message.find(maskPath.toString()) != std::string::npos);
@@ -842,7 +842,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Reject short StringArray mask in prefligh
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   const auto& errors = preflightResult.output_actions.errors();
-  const auto error = std::find_if(errors.begin(), errors.end(), [](const Error& value) { return value.code == -7588; });
+  const auto error = std::ranges::find_if(errors, [](const Error& value) { return value.code == -7588; });
   REQUIRE(error != errors.end());
   CHECK(error->message.find(inputPath.toString()) != std::string::npos);
   CHECK(error->message.find(maskPath.toString()) != std::string::npos);

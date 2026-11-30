@@ -11,6 +11,7 @@
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <hdf5.h>
@@ -20,7 +21,6 @@
 #include <tbb/global_control.h>
 #endif
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -67,7 +67,7 @@ hid_t CodecMemoryType()
  */
 usize Product(const std::vector<uint64>& shape)
 {
-  return std::accumulate(shape.begin(), shape.end(), usize{1}, std::multiplies<usize>());
+  return std::accumulate(shape.begin(), shape.end(), usize{1}, std::multiplies<>());
 }
 
 /**
@@ -1063,7 +1063,7 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     // This dataset exceeds the small-array threshold and uses the compressed chunk path.
     // Its dimensions produce multiple chunks and an edge chunk under the writer policy.
     const std::vector<usize> dims = {64, 999};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     std::vector<uint32> source(numElements);
     for(usize i = 0; i < numElements; ++i)
@@ -1097,7 +1097,7 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
   SECTION("eligible: bool dataset round-trips through the codec branch via the H5_BOOL_TYPE delegation")
   {
     const std::vector<usize> dims = {64, 999};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     // std::vector<bool> is bit-packed and has no contiguous bool buffer for a nonstd::span<bool>,
     // so the known source and read-back buffers are real bool[] arrays.
@@ -1237,7 +1237,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     // This 999 KiB array is above the small-array threshold and below the target chunk size.
     // BundleOuterSlabs therefore stores it in one chunk and exercises single-chunk gather and write.
     const std::vector<usize> dims = {64, 999};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     // Known source oracle (compared against directly, not via the codec).
     std::vector<uint32> source(numElements);
@@ -1279,7 +1279,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     // The final chunk has 12 rows instead of the nominal 52 rows.
     // This case exercises parallel scatter and edge-chunk padding.
     const std::vector<usize> dims = {1000, 5000};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     // Known source oracle: value == flat index (modulo 2^32). Compared against directly.
     std::vector<uint32> source(numElements);
@@ -1329,7 +1329,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     // covers both the multi-chunk write of a component-shaped dataset and the codec's
     // componentShape={} fold (writeSpan models the full dataspace dims as one flat tuple space).
     const std::vector<usize> dims = {90000, 3};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     std::vector<float32> source(numElements);
     for(usize i = 0; i < numElements; ++i)
@@ -1370,7 +1370,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
   SECTION("eligible: bool write round-trips through the H5_BOOL_TYPE deflate delegation")
   {
     const std::vector<usize> dims = {64, 999};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     // std::vector<bool> is bit-packed and has no contiguous bool buffer for a nonstd::span<bool>,
     // so the known source and read-back buffers are real bool[] arrays.
@@ -1416,7 +1416,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
   SECTION("ineligible: uncompressed write (level 0 -> contiguous) round-trips via the serial path")
   {
     const std::vector<usize> dims = {64, 999};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     std::vector<uint32> source(numElements);
     for(usize i = 0; i < numElements; ++i)
@@ -1452,7 +1452,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     // Below k_SmallArrayThresholdBytes (16 KiB): the DCPL bypasses chunking even with a
     // compression level set, so the write takes the serial contiguous path.
     const std::vector<usize> dims = {8, 8};
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     std::vector<float32> source(numElements);
     for(usize i = 0; i < numElements; ++i)
@@ -1513,7 +1513,7 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
   for(const Case& testCase : cases)
   {
     const std::vector<usize>& dims = testCase.dims;
-    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<usize>());
+    const usize numElements = std::accumulate(dims.begin(), dims.end(), usize{1}, std::multiplies<>());
 
     // Repeat a deterministic high-entropy block so the data is compressible without reducing the
     // codec workload to an all-zero fast case. The repeated block also keeps the incompressibility
@@ -1951,7 +1951,7 @@ TEMPLATE_TEST_CASE("H8 exact native codecs preserve raw scalar bytes", "[H8][Par
       value += TestType{2};
     }
     REQUIRE(codec.deflateSpanIntoChunks(nonstd::span<const std::byte>(reinterpret_cast<const std::byte*>(expected.data()), bytes.size()), chunks));
-    std::fill(bytes.begin(), bytes.end(), std::byte{0});
+    std::ranges::fill(bytes, std::byte{0});
     codec.inflateChunksIntoSpan(bytes, chunks);
     CHECK(std::memcmp(bytes.data(), expected.data(), bytes.size()) == 0);
   }
@@ -2910,7 +2910,7 @@ TEST_CASE("Bounded codec rejects a second-pass request for an unprepared decoder
   REQUIRE(result.invalid());
   REQUIRE(result.errors().front().code == bounded_read::MetadataChanged);
   REQUIRE(observation.raw_reads == 0);
-  REQUIRE(std::all_of(destination.begin(), destination.end(), [](std::byte value) { return value == std::byte{0x7B}; }));
+  REQUIRE(std::ranges::all_of(destination, [](std::byte value) { return value == std::byte{0x7B}; }));
   REQUIRE(observation.live == 0);
   REQUIRE_FALSE(observation.invalid);
 }

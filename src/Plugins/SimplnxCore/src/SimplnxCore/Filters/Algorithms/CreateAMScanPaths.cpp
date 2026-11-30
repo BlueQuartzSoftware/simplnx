@@ -117,18 +117,16 @@ bool LineSegmentHorizontalIntersect(const Eigen::Vector3f& p1, const Eigen::Vect
       intersection = p1;
       return true;
     }
-    else if(std::abs(lineYprime - p2.y()) < 1e-9f)
+    if(std::abs(lineYprime - p2.y()) < 1e-9f)
     {
       intersection = p2;
       return true;
     }
-    else
-    {
-      float t = (lineYprime - y1) / dy;
-      float x = p1.x() + t * (p2.x() - p1.x());
-      intersection = Eigen::Vector3f(x, lineYprime, p1.z());
-      return true;
-    }
+
+    float t = (lineYprime - y1) / dy;
+    float x = p1.x() + t * (p2.x() - p1.x());
+    intersection = Eigen::Vector3f(x, lineYprime, p1.z());
+    return true;
   }
   return false;
 }
@@ -202,7 +200,7 @@ std::vector<LineSegment> FillPolygonWithParallelLines(const std::vector<float>& 
       }
     }
 
-    std::sort(intersections.begin(), intersections.end(), [](const Eigen::Vector3f& a, const Eigen::Vector3f& b) { return a.x() < b.x(); });
+    std::ranges::sort(intersections, [](const Eigen::Vector3f& a, const Eigen::Vector3f& b) { return a.x() < b.x(); });
 
     for(size_t i = 0; i + 1 < intersections.size(); i++)
     {

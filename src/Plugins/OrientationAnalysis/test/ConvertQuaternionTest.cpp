@@ -4,6 +4,7 @@
 #include <fstream>
 #include <memory>
 #include <nonstd/span.hpp>
+#include <numbers>
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -125,8 +126,8 @@ TEST_CASE("OrientationAnalysis::ConvertQuaternionFilter: Float64 conversion pres
 
   const DataPath inputPath({"InputQuaternions"});
   const DataPath outputPath({"OutputQuaternions"});
-  const std::array<float64, 8> vectorScalar = {1.0000000000000002, -2.0000000000000004, 3.1415926535897931, 16777217.0, 0.10000000000000001, -0.33333333333333331, 1.0e-200, -1.0e200};
-  const std::array<float64, 8> scalarVector = {16777217.0, 1.0000000000000002, -2.0000000000000004, 3.1415926535897931, -1.0e200, 0.10000000000000001, -0.33333333333333331, 1.0e-200};
+  const std::array<float64, 8> vectorScalar = {1.0000000000000002, -2.0000000000000004, std::numbers::pi, 16777217.0, 0.10000000000000001, -0.33333333333333331, 1.0e-200, -1.0e200};
+  const std::array<float64, 8> scalarVector = {16777217.0, 1.0000000000000002, -2.0000000000000004, std::numbers::pi, -1.0e200, 0.10000000000000001, -0.33333333333333331, 1.0e-200};
   const auto& expected = conversionType == k_ToScalarVector ? scalarVector : vectorScalar;
   const auto& input = conversionType == k_ToScalarVector ? vectorScalar : scalarVector;
 

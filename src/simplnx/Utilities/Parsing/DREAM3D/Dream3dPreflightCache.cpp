@@ -1,6 +1,7 @@
 #include "Dream3dPreflightCache.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/IO/HDF5/RectGridGeomIO.hpp"
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -23,7 +24,6 @@
 
 #include <fmt/format.h>
 
-#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <system_error>
@@ -460,7 +460,7 @@ Result<NeutralMetadataHandout> Dream3dPreflightCache::fetchMetadata(const fs::pa
     entry.last_used_tick = ++m_Tick;
     while(m_Entries.size() > k_Capacity)
     {
-      auto victim = std::min_element(m_Entries.begin(), m_Entries.end(), [](const auto& a, const auto& b) { return a.second.last_used_tick < b.second.last_used_tick; });
+      auto victim = std::ranges::min_element(m_Entries, [](const auto& a, const auto& b) { return a.second.last_used_tick < b.second.last_used_tick; });
       m_Entries.erase(victim);
     }
     handout = entry.master;

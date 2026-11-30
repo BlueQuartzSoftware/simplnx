@@ -12,6 +12,7 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 namespace fs = std::filesystem;
@@ -74,10 +75,11 @@ void TestImpl(unit_test::AlgorithmTestScope& scope, const std::vector<uint64>& g
   REQUIRE(dataStructure.getDataAs<Int32ArrayType>(k_FeatureIDsPath) != nullptr);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIDsPath));
   Int32ArrayType& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIDsPath);
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::replace(featureIds.begin(), featureIds.end(), 470, 0);
 
   // Create the cell feature attribute matrix
-  usize featureIdsMaxIdx = std::distance(featureIds.begin(), std::max_element(featureIds.begin(), featureIds.end()));
+  usize featureIdsMaxIdx = std::distance(featureIds.begin(), std::ranges::max_element(featureIds));
   usize maxValue = featureIds[featureIdsMaxIdx];
   auto imageGeomId = dataStructure.getId(k_FeatureGeometryPath);
   REQUIRE(imageGeomId.has_value());

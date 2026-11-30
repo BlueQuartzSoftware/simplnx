@@ -6,6 +6,7 @@
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 
+#include <algorithm>
 #include <array>
 #include <nonstd/span.hpp>
 
@@ -188,7 +189,7 @@ Result<> TransferBoundedCellTuples(AbstractDataStore<T>& source, AbstractDataSto
     }
     if(pageIndex == k_TransferPageCount)
     {
-      pageIndex = static_cast<usize>(std::min_element(pageUse.begin(), pageUse.end()) - pageUse.begin());
+      pageIndex = static_cast<usize>(std::ranges::min_element(pageUse) - pageUse.begin());
       const usize pageTuples = std::min(tuplesPerPage, sourceTuples - pageStart);
       auto readResult = source.copyIntoBuffer(pageStart * numComps, nonstd::span<T>(pages[pageIndex].get(), pageTuples * numComps));
       if(readResult.invalid())
@@ -457,7 +458,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     }
     if(p == k_TransferPageCount)
     {
-      p = static_cast<usize>(std::min_element(idUse.begin(), idUse.end()) - idUse.begin());
+      p = static_cast<usize>(std::ranges::min_element(idUse) - idUse.begin());
       auto r = featureIds.copyIntoBuffer(start, nonstd::span<K>(idPages[p].get(), std::min(k_TransferPageValues, featureIds.getNumberOfTuples() - start)));
       if(r.invalid())
       {
@@ -481,7 +482,7 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
     }
     if(p == k_TransferPageCount)
     {
-      p = static_cast<usize>(std::min_element(valueUse.begin(), valueUse.end()) - valueUse.begin());
+      p = static_cast<usize>(std::ranges::min_element(valueUse) - valueUse.begin());
       const usize count = std::min(tuplesPerFeaturePage, featureData.getNumberOfTuples() - start);
       if(start > std::numeric_limits<usize>::max() / numComps || count > std::numeric_limits<usize>::max() / numComps)
       {
@@ -536,8 +537,12 @@ Result<> TransferBoundedFeatureTuples(AbstractDataStore<K>& featureIds, Abstract
             return ConvertResult(std::move(fid));
           }
           if constexpr(std::is_signed_v<K>)
+          {
             if(fid.value() < 0)
+            {
               return MakeErrorResult(-62076, "Feature tuple transfer encountered a negative feature id.");
+            }
+          }
           const usize feature = static_cast<usize>(fid.value());
           for(usize c = 0; c < numComps; c++)
           {

@@ -34,7 +34,7 @@ constexpr int32 k_NumericFormatResolutionError = -10601;
  */
 usize CheckedProduct(const ShapeType& shape)
 {
-  if(std::find(shape.begin(), shape.end(), 0) != shape.end())
+  if(std::ranges::find(shape, 0) != shape.end())
   {
     return 0;
   }

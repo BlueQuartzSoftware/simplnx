@@ -153,7 +153,7 @@ Result<> WriteNodesAndElementsFiles::operator()()
     arrayHeaders.insert(arrayHeaders.end(), {"X", "Y", "Z"});
 
     std::vector<std::string_view> arrayHeadersViews(arrayHeaders.size());
-    std::transform(arrayHeaders.begin(), arrayHeaders.end(), arrayHeadersViews.begin(), [](const std::string& s) { return std::string_view(s); });
+    std::ranges::transform(arrayHeaders, arrayHeadersViews.begin(), [](const std::string& s) { return std::string_view(s); });
     auto result = WriteFile(m_InputValues->node_file_path, vertices, m_InputValues->include_node_file_header, arrayHeadersViews, m_InputValues->number_nodes, false);
     if(result.invalid())
     {
@@ -176,7 +176,7 @@ Result<> WriteNodesAndElementsFiles::operator()()
     }
 
     std::vector<std::string_view> arrayHeadersViews(arrayHeaders.size());
-    std::transform(arrayHeaders.begin(), arrayHeaders.end(), arrayHeadersViews.begin(), [](const std::string& s) { return std::string_view(s); });
+    std::ranges::transform(arrayHeaders, arrayHeadersViews.begin(), [](const std::string& s) { return std::string_view(s); });
     auto result = WriteFile(m_InputValues->element_file_path, *cellsArrayPtr, m_InputValues->include_element_file_header, arrayHeadersViews, m_InputValues->number_elements, true);
     if(result.invalid())
     {

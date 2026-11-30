@@ -139,7 +139,7 @@ public:
       {
         return;
       }
-      std::fill(scratch.feature_counts.begin(), scratch.feature_counts.end(), 0.0f);
+      std::ranges::fill(scratch.feature_counts, 0.0f);
 
       for(usize zIndex = 0; zIndex < m_ZCells; zIndex++)
       {
@@ -255,7 +255,7 @@ Result<> ComputeLargestCrossSectionsDirect::operator()()
         {
           return {};
         }
-        std::fill(featureCounts.begin(), featureCounts.end(), 0.0f);
+        std::ranges::fill(featureCounts, 0.0f);
 
         const int32* planeFeatureIdsPtr = featureIdsDataPtr + (zIndex * sliceSize);
         for(usize planeIndex = 0; planeIndex < sliceSize; planeIndex++)
@@ -339,7 +339,7 @@ Result<> ComputeLargestCrossSectionsDirect::operator()()
     {
       return {};
     }
-    std::fill(featureCounts.begin(), featureCounts.end(), 0.0f);
+    std::ranges::fill(featureCounts, 0.0f);
 
     const usize planeOffset = planeIndex * planeStride;
     CountPlane(featureCounts, featureIdsStore, planeOffset, firstDimension, secondDimension, firstStride, secondStride);

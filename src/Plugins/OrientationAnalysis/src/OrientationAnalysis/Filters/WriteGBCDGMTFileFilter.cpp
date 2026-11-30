@@ -110,7 +110,7 @@ IFilter::PreflightResult WriteGBCDGMTFileFilter::preflightImpl(const DataStructu
   const auto& gbcd = dataStructure.getDataRefAs<Float64ArrayType>(pGBCDArrayPathValue);
 
   const auto componentShape = gbcd.getComponentShape();
-  if(componentShape.size() != 6 || componentShape[5] != 2 || std::any_of(componentShape.begin(), componentShape.end(), [](usize dimension) { return dimension == 0; }))
+  if(componentShape.size() != 6 || componentShape[5] != 2 || std::ranges::any_of(componentShape, [](usize dimension) { return dimension == 0; }))
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -96713, fmt::format("The DataArray '{}' selected for **GBCD** has component shape [{}]. The GBCD DataArray must have 6 component dimensions: 5 positive bin "

@@ -705,14 +705,14 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF prefligh
                            "Image/Other Feature Data\n"
                            "If one holds Feature data, its values describe the original geometry. Recompute them. Ensemble arrays retain their stored values. "
                            "Recompute any Ensemble statistics that depend on the geometry's cells or elements.");
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value.find("Image/Cell Feature Data/NumElements") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/NeighborList") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/Names") != std::string::npos);
   CHECK(it->value.find("Ensemble") == std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF preflight", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
@@ -726,9 +726,9 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF preflight", "[Simplnx
   const auto& warning = result.output_actions.warnings().front();
   CHECK(warning.code == -4041);
   CHECK(warning.message.find("\nImage/Cell Feature Data\n") != std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  CHECK(std::any_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::any_of(result.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; }));
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF ignores stored renumber", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
@@ -743,7 +743,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF ignores stored renumb
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: StrictFeatureIds preflight", "[SimplnxCore][CropImageGeometryFilter][StrictFeatureIds]")
@@ -1799,7 +1799,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Reject NaN Physical Bounds", "[
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   const auto& errors = preflightResult.output_actions.errors();
-  REQUIRE(std::any_of(errors.begin(), errors.end(), [](const auto& error) { return error.code == -50561; }));
+  REQUIRE(std::ranges::any_of(errors, [](const auto& error) { return error.code == -50561; }));
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop XY Physical Bounds", "[SimplnxCore][CropImageGeometryFilter]")
@@ -2407,8 +2407,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: Child names containing the geometry n
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {

@@ -58,6 +58,7 @@ Parameters ComputeGBCDMetricBasedFilter::parameters() const
   Parameters params;
 
   std::vector<std::string> choices;
+  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
   for(auto kResolutionChoicePtr : ComputeGBCDMetricBased::k_ResolutionChoices)
   {
     std::string misorResStr = string_utilities::Number(static_cast<int>(kResolutionChoicePtr[0])) + " degrees for Misorientations; ";

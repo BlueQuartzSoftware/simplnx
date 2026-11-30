@@ -12,11 +12,11 @@
 
 #include <EbsdLib/LaueOps/LaueOps.h>
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <fmt/ranges.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <cassert>
 #include <limits>
 #include <string_view>
@@ -107,7 +107,7 @@ Result<ComputeKernelAvgMisorientationsWorkingSet> CreateComputeKernelAvgMisorien
             "3 values (X, Y, Z), but {} values were provided: [{}].",
             imageGeometryPath.toString(), string_utilities::FormatDimensions3D(dimensions), cacheBudgetBytes, kernelSize.size(), fmt::join(kernelSize, ", ")));
   }
-  if(std::any_of(kernelSize.cbegin(), kernelSize.cend(), [](int32 radius) { return radius < 0; }))
+  if(std::ranges::any_of(kernelSize, [](int32 radius) { return radius < 0; }))
   {
     return MakeErrorResult<ComputeKernelAvgMisorientationsWorkingSet>(
         k_WorkingSetInputError,

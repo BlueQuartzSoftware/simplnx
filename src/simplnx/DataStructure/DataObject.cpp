@@ -103,7 +103,7 @@ void DataObject::checkUpdatedIds(const std::unordered_map<DataObject::IdType, Da
 {
   // Use std::transform to map IDs
   ParentCollectionType newParentList;
-  std::transform(m_ParentList.begin(), m_ParentList.end(), std::back_inserter(newParentList), [&updatedIdsMap](uint64 id) -> uint64 {
+  std::ranges::transform(m_ParentList, std::back_inserter(newParentList), [&updatedIdsMap](uint64 id) -> uint64 {
     auto it = updatedIdsMap.find(id);
     return (it != updatedIdsMap.end()) ? it->second : id;
   });
@@ -187,7 +187,7 @@ bool DataObject::canRename(const std::string& name) const
     return false;
   }
 
-  return !std::any_of(m_ParentList.cbegin(), m_ParentList.cend(), [dataStructPtr, name](IdType parentId) {
+  return !std::ranges::any_of(m_ParentList, [dataStructPtr, name](IdType parentId) {
     const auto* baseGroupPtr = dataStructPtr->getDataAs<BaseGroup>(parentId);
     if(baseGroupPtr == nullptr)
     {
@@ -231,7 +231,7 @@ const Metadata& DataObject::getMetadata() const
 bool DataObject::hasParent(const DataPath& parentPath) const
 {
   const auto dataPaths = getDataPaths();
-  const auto originalCellDataPathIt = std::find_if(dataPaths.begin(), dataPaths.end(), [parentPath](const DataPath& path) {
+  const auto originalCellDataPathIt = std::ranges::find_if(dataPaths, [parentPath](const DataPath& path) {
     DataPath pathAncestor = path.getParent();
     while(!pathAncestor.empty())
     {
@@ -288,7 +288,7 @@ std::set<std::string> DataObject::StringListFromDataObjectType(const std::set<Ty
 void DataObject::addParent(BaseGroup* parent)
 {
   IdType identifier = parent->getId();
-  if(std::find(m_ParentList.cbegin(), m_ParentList.cend(), identifier) != m_ParentList.cend())
+  if(std::ranges::find(m_ParentList, identifier) != m_ParentList.cend())
   {
     return;
   }
@@ -302,7 +302,7 @@ void DataObject::removeParent(BaseGroup* parent)
 
 void DataObject::replaceParent(BaseGroup* oldParent, BaseGroup* newParent)
 {
-  std::replace(m_ParentList.begin(), m_ParentList.end(), oldParent->getId(), newParent->getId());
+  std::ranges::replace(m_ParentList, oldParent->getId(), newParent->getId());
 }
 
 std::vector<DataPath> DataObject::getDataPaths() const

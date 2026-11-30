@@ -576,7 +576,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Cross Slice Diagonals", 
     const int32 expected = static_cast<int32>(i == target ? source + 1 : (i < target ? i + 1 : i));
     CHECK(featureIds[i] == expected);
   }
-  CHECK(*std::max_element(featureIds.begin(), featureIds.end()) == static_cast<int32>(9 * dimZ - 1));
+  CHECK(*std::ranges::max_element(featureIds) == static_cast<int32>(9 * dimZ - 1));
 
   for(const auto& controlIds : {runFilter(false, 1), runFilter(true, 0)})
   {
@@ -585,7 +585,7 @@ TEST_CASE("SimplnxCore::ScalarSegmentFeatures: Periodic Cross Slice Diagonals", 
     {
       CHECK(controlIds[i] == static_cast<int32>(i + 1));
     }
-    CHECK(*std::max_element(controlIds.begin(), controlIds.end()) == static_cast<int32>(9 * dimZ));
+    CHECK(*std::ranges::max_element(controlIds) == static_cast<int32>(9 * dimZ));
   }
 }
 

@@ -18,6 +18,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <atomic>
 
 using namespace nx::core;
@@ -336,7 +337,7 @@ struct ExecuteTemplate
         }
 
         // Reuse the mark buffer for the next destination slice.
-        std::fill(sliceBestNeighbor.begin(), sliceBestNeighbor.end(), -1);
+        std::ranges::fill(sliceBestNeighbor, -1);
         progressThrottle.updatePercent((zIdx + 1) * sliceSize);
       }
 

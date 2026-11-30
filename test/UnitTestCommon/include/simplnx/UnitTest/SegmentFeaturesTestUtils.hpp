@@ -14,6 +14,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -136,7 +137,7 @@ inline void BuildOrientationTestData(DataStructure& dataStructure, const ShapeTy
   auto* phasesArrayPtr = DataArray<int32>::Create(dataStructure, "Phases", phasesDataStore, amId);
   auto& phasesStore = phasesArrayPtr->getDataStoreRef();
 
-  constexpr float32 k_DegToRad = 3.14159265358979323846f / 180.0f;
+  constexpr float32 k_DegToRad = std::numbers::pi_v<float> / 180.0f;
 
   const usize blocksPerX = (dimX + blockSize - 1) / blockSize;
   const usize blocksPerY = (dimY + blockSize - 1) / blockSize;

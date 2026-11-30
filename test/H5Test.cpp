@@ -36,6 +36,7 @@
 
 #include "GeometryTestUtilities.hpp"
 
+#include <algorithm>
 #include <thread>
 #include <vector>
 
@@ -45,7 +46,6 @@
 
 #include <hdf5.h>
 
-#include <algorithm>
 #include <mutex>
 #include <numeric>
 #include <optional>
@@ -1647,7 +1647,7 @@ std::vector<std::string> TopLevelNamesInFile(const fs::path& filePath, DataObjec
   SIMPLNX_RESULT_REQUIRE_VALID(nextIdResult);
   nextId = nextIdResult.value();
   auto names = group.getChildNames();
-  std::sort(names.begin(), names.end());
+  std::ranges::sort(names);
   return names;
 }
 } // namespace

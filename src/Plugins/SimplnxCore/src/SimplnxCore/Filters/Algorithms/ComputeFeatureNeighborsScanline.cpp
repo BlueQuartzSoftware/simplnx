@@ -87,7 +87,7 @@ Result<> ComputeFeatureNeighborsScanline::operator()()
 
     if(boundaryCellsStorePtr != nullptr)
     {
-      std::fill(boundaryCellsSlice.begin(), boundaryCellsSlice.end(), static_cast<int8>(0));
+      std::ranges::fill(boundaryCellsSlice, static_cast<int8>(0));
     }
 
     for(int64 y = 0; y < dimY; y++)

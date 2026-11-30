@@ -488,6 +488,7 @@ Result<> ComputeShapesTriangleGeom::operator()()
         nx::core::geometry_helpers::connectivity::FindEulerCharacteristicValues(triangleGeom, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->face_labels_array_path));
 
     auto& eulerCharStoreRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->euler_characteristic_path).getDataStoreRef();
+    // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
     std::copy(eulerCharacteristics.begin(), eulerCharacteristics.end(), eulerCharStoreRef.begin());
   }
 

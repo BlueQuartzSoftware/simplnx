@@ -7,9 +7,9 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/StringInterpretationUtilities.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <limits>
@@ -527,8 +527,7 @@ void CreateIncrementalPreflightVals(const std::string& initFillValueStr, usize s
   for(usize i = 0; i < actualIterations; ++i)
   {
     ss << fmt::format("{}\n", CreateCompValsStr(initFillValues, numComps));
-    std::transform(initFillValues.begin(), initFillValues.end(), stepValues.begin(), initFillValues.begin(),
-                   [stepOperation](float64 a, float64 b) { return (stepOperation == StepType::Addition) ? (a + b) : (a - b); });
+    std::ranges::transform(initFillValues, stepValues, initFillValues.begin(), [stepOperation](float64 a, float64 b) { return (stepOperation == StepType::Addition) ? (a + b) : (a - b); });
   }
   if(numTuples > maxIterations)
   {

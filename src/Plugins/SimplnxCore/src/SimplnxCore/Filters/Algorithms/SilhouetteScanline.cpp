@@ -185,7 +185,7 @@ Result<> ExecuteScanline(DataStructure& dataStructure, const std::atomic_bool& s
       return result;
     }
 
-    std::fill(clusterDistances.begin(), clusterDistances.end(), 0.0);
+    std::ranges::fill(clusterDistances, 0.0);
     for(usize innerOffset = 0; innerOffset < tupleCount; innerOffset += k_TileTuples)
     {
       if(shouldCancel)

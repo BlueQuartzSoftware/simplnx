@@ -126,7 +126,7 @@ DataPath DataPath::replaceName(const std::string& newName) const
 DataPath DataPath::replace(std::string_view symbol, std::string_view targetName) const
 {
   std::vector<std::string> newPath = m_Path;
-  std::replace(newPath.begin(), newPath.end(), symbol, targetName);
+  std::ranges::replace(newPath, symbol, targetName);
   return {(std::move(newPath))};
 }
 

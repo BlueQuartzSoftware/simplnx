@@ -2470,8 +2470,7 @@ inline void RunAppendBoolAppend(IArray& destCellArray, ParallelTaskResult& taskR
   using DataArrayType = DataArray<bool>;
   std::vector<const DataArrayType*> castedArrays;
   castedArrays.reserve(inputTupleShapes.size());
-  std::transform(inputCellArrays.cbegin(), inputCellArrays.cend(), std::back_inserter(castedArrays),
-                 [](const IArray* elem) -> const DataArrayType* { return dynamic_cast<const DataArrayType*>(elem); });
+  std::ranges::transform(inputCellArrays, std::back_inserter(castedArrays), [](const IArray* elem) -> const DataArrayType* { return dynamic_cast<const DataArrayType*>(elem); });
   taskResult.store(AppendData<DataArrayType>(castedArrays, inputTupleShapes, *dynamic_cast<DataArrayType*>(&destCellArray), originalDestDims, newDestDims, direction, mirror, &taskResult));
 }
 
@@ -2491,8 +2490,7 @@ inline void RunCombineBoolAppend(IArray& destCellArray, ParallelTaskResult& task
   using DataArrayType = DataArray<bool>;
   std::vector<const DataArrayType*> castedArrays;
   castedArrays.reserve(inputCellArrays.size());
-  std::transform(inputCellArrays.cbegin(), inputCellArrays.cend(), std::back_inserter(castedArrays),
-                 [](const IArray* elem) -> const DataArrayType* { return dynamic_cast<const DataArrayType*>(elem); });
+  std::ranges::transform(inputCellArrays, std::back_inserter(castedArrays), [](const IArray* elem) -> const DataArrayType* { return dynamic_cast<const DataArrayType*>(elem); });
   taskResult.store(CombineData<DataArrayType>(castedArrays, inputTupleShapes, *dynamic_cast<DataArrayType*>(&destCellArray), newDestDims, direction, mirror, &taskResult));
 }
 

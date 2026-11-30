@@ -4,10 +4,10 @@
 #include "simplnx/Filter/ValueParameter.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <exception>
 #include <new>
 #include <sstream>
@@ -179,7 +179,7 @@ Result<> ValidateParameter(std::string_view name, const AnyParameterType& parame
   const auto& arg = args.at(name);
 
   IParameter::AcceptedTypesType acceptedTypes = parameter->acceptedTypes();
-  if(std::find(acceptedTypes.cbegin(), acceptedTypes.cend(), arg.type()) == acceptedTypes.cend())
+  if(std::ranges::find(acceptedTypes, arg.type()) == acceptedTypes.cend())
   {
     std::stringstream acceptedTypesStr;
     for(const auto& acceptedType : acceptedTypes)

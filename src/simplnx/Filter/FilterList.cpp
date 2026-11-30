@@ -4,6 +4,7 @@
 
 #include <fmt/core.h>
 
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 
@@ -64,7 +65,7 @@ IFilter::UniquePointerType FilterList::createFilter(const FilterHandle& handle) 
 
 IFilter::UniquePointerType FilterList::createFilter(const Uuid& uuid) const
 {
-  auto iter = std::find_if(m_PluginMap.cbegin(), m_PluginMap.cend(), [uuid](decltype(*m_PluginMap.cbegin())& item) { return item.second->getPlugin()->containsFilterId(uuid); });
+  auto iter = std::ranges::find_if(m_PluginMap, [uuid](decltype(*m_PluginMap.cbegin())& item) { return item.second->getPlugin()->containsFilterId(uuid); });
 
   if(iter == m_PluginMap.cend())
   {

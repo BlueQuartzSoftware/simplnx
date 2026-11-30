@@ -6,6 +6,7 @@
 
 #include <zlib.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <fstream>
@@ -420,7 +421,7 @@ void RequireAutomaticCreateArrayActions(const Result<OutputActions>& outputActio
   for(const auto& action : outputActions.value().actions)
   {
     const auto* createArrayPtr = dynamic_cast<const CreateArrayAction*>(action.get());
-    if(createArrayPtr == nullptr || std::find(expectedPaths.begin(), expectedPaths.end(), createArrayPtr->path()) == expectedPaths.end())
+    if(createArrayPtr == nullptr || std::ranges::find(expectedPaths, createArrayPtr->path()) == expectedPaths.end())
     {
       continue;
     }
@@ -1105,7 +1106,7 @@ void CompareAsciiFiles(std::ifstream& computedFile, std::ifstream& exemplarFile,
   REQUIRE(computedLines.size() == exemplarLines.size());
   for(usize i = 0; i < computedLines.size(); ++i)
   {
-    if(std::find(begin(lineIndicesToSkip), end(lineIndicesToSkip), i) != std::end(lineIndicesToSkip))
+    if(std::ranges::find(lineIndicesToSkip, i) != std::end(lineIndicesToSkip))
     {
       continue;
     }

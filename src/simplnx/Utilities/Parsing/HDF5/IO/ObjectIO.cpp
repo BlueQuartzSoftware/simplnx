@@ -4,6 +4,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 
+#include <algorithm>
 #include <mutex>
 #include <utility>
 
@@ -385,14 +386,14 @@ usize ObjectIO::GetNumElementsInAttribute(hid_t attribId)
         // Copy the dimensions into the dims vector
         dims.clear(); // Erase everything in the Vector
         dims.resize(rank);
-        std::copy(hdims.cbegin(), hdims.cend(), dims.begin());
+        std::ranges::copy(hdims, dims.begin());
       }
     }
     H5Sclose(dataspaceId);
     H5Tclose(attrType);
   }
 
-  hsize_t numElements = std::accumulate(dims.cbegin(), dims.cend(), static_cast<hsize_t>(1), std::multiplies<hsize_t>());
+  hsize_t numElements = std::accumulate(dims.cbegin(), dims.cend(), static_cast<hsize_t>(1), std::multiplies<>());
   return numElements;
 }
 } // namespace nx::core::hdf5

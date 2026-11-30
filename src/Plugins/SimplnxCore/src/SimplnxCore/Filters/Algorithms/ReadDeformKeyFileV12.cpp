@@ -89,7 +89,7 @@ public:
         readStoppingAndStepControls();
         continue;
       }
-      else if(tokens == k_IterationControls)
+      if(tokens == k_IterationControls)
       {
         // Skip the comment line that ends the header
         getNextLineTokens();
@@ -98,7 +98,7 @@ public:
         readIterationControls();
         continue;
       }
-      else if(tokens == k_ProcessingConditions)
+      if(tokens == k_ProcessingConditions)
       {
         // Skip the comment line that ends the header
         getNextLineTokens();
@@ -107,7 +107,7 @@ public:
         readProcessingConditions();
         continue;
       }
-      else if(tokens == k_UserDefinedVariables)
+      if(tokens == k_UserDefinedVariables)
       {
         // Skip the comment line that ends the header
         getNextLineTokens();
@@ -120,7 +120,7 @@ public:
         }
         continue;
       }
-      else if(tokens == k_InterMaterialData)
+      if(tokens == k_InterMaterialData)
       {
         // Skip the comment line that ends the header
         getNextLineTokens();
@@ -129,7 +129,7 @@ public:
         readInterMaterialData();
         continue;
       }
-      else if(tokens == k_InterObjectData)
+      if(tokens == k_InterObjectData)
       {
         // Skip the comment line that ends the header
         getNextLineTokens();
@@ -138,7 +138,7 @@ public:
         readInterObjectData();
         continue;
       }
-      else if(tokens.size() == 5)
+      if(tokens.size() == 5)
       {
         std::vector<std::string> tmp = tokens;
         tmp.erase(tmp.begin() + 1);
@@ -160,7 +160,7 @@ public:
           readPropertyDataOfMaterial();
           continue;
         }
-        else if(tmp == k_DataForObject)
+        if(tmp == k_DataForObject)
         {
           // Skip the comment line that ends the header
           getNextLineTokens();

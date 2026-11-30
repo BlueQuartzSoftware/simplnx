@@ -36,7 +36,7 @@ public:
     {
       numericText.erase(0, 1);
     }
-    std::replace(numericText.begin(), numericText.end(), ',', '.');
+    std::ranges::replace(numericText, ',', '.');
     const char* beginPtr = numericText.c_str();
     char* endPtr = nullptr;
     const float32 value = std::strtof(beginPtr, &endPtr);

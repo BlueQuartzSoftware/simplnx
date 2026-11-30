@@ -19,17 +19,18 @@
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <limits>
 #include <memory>
+#include <numbers>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -87,7 +88,7 @@ const std::string k_KAMOutName = "KernelAverageMisorientationsOut";
 
 std::array<float32, 4> QuatFromPhi1Deg(float32 phi1Deg)
 {
-  const float32 halfAngleRad = (phi1Deg * 0.5f) * 3.14159265358979323846f / 180.0f;
+  const float32 halfAngleRad = (phi1Deg * 0.5f) * std::numbers::pi_v<float> / 180.0f;
   return {0.0f, 0.0f, std::sin(halfAngleRad), std::cos(halfAngleRad)};
 }
 
@@ -1041,7 +1042,7 @@ TEST_CASE("OrientationAnalysis::ComputeKernelAvgMisorientationsFilter: Bounded C
     const auto q = analytical_fixtures::QuatFromPhi1Deg(phi1Deg[z]);
     for(usize tuple = 0; tuple < k_SliceTuples; tuple++)
     {
-      std::copy(q.begin(), q.end(), quats.begin() + tuple * 4);
+      std::ranges::copy(q, quats.begin() + tuple * 4);
     }
 
     const usize tupleOffset = z * k_SliceTuples;

@@ -18,9 +18,9 @@
 #include "simplnx/Utilities/StringInterpretationUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -905,7 +905,7 @@ Arguments CreateDelimiterArguments(const ReadCSVData& data)
 // -----------------------------------------------------------------------------
 bool HasWarningCode(const std::vector<Warning>& warnings, int32 code)
 {
-  return std::any_of(warnings.begin(), warnings.end(), [code](const Warning& warning) { return warning.code == code; });
+  return std::ranges::any_of(warnings, [code](const Warning& warning) { return warning.code == code; });
 }
 } // namespace
 

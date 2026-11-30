@@ -273,6 +273,7 @@ TEST_CASE("OrientationAnalysis::ComputeSchmidsFilter: Class 1 analytical oracle,
 
   // clang-format off
   const std::vector<OracleRow> rows = {
+      // NOLINTNEXTLINE(modernize-use-std-numbers) Independent expected value, kept as written.
       {.label="[0,0,1]", .loading={0.0F, 0.0F, 1.0F}, .m=0.4082482904638630, .slip_system=0,  .poles={0, 0, 100},  .cos_phi=0.5773502691896258, .cos_lambda=0.7071067811865476},
       {.label="[1,1,1]", .loading={1.0F, 1.0F, 1.0F}, .m=0.2721655269759087, .slip_system=4,  .poles={57, 57, 57}, .cos_phi=0.3333333333333333, .cos_lambda=0.8164965809277260},
       {.label="[0,1,1]", .loading={0.0F, 1.0F, 1.0F}, .m=0.4082482904638630, .slip_system=1,  .poles={0, 70, 70},  .cos_phi=0.8164965809277260, .cos_lambda=0.5000000000000000},

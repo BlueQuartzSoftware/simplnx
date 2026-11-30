@@ -2,6 +2,7 @@
 #include "SimplnxCore/Filters/ErodeDilateBadDataFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -17,7 +18,6 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 
@@ -307,8 +307,9 @@ void CheckFeatureIdsModified(const DataStructure& dataStructure)
  */
 void CheckOutput(const DataStructure& dataStructure, ChoicesParameter::ValueType operation, const DirectionType& directions, int32 iterations)
 {
-  const auto exemplarIterPtr = std::find_if(k_Exemplars.cbegin(), k_Exemplars.cend(),
-                                            [&](const ExemplarRecord& record) { return record.operation == operation && record.directions == directions && record.iterations == iterations; });
+  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
+  const auto exemplarIterPtr =
+      std::ranges::find_if(k_Exemplars, [&](const ExemplarRecord& record) { return record.operation == operation && record.directions == directions && record.iterations == iterations; });
   if(exemplarIterPtr == k_Exemplars.cend())
   {
     FAIL(fmt::format("No expected output is tabulated for operation {} with directions X={} Y={} Z={} and {} iteration(s)", operation, directions[0], directions[1], directions[2], iterations));
@@ -515,9 +516,9 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: Preflight Feature Data Modific
   const auto preflightResult = filter.preflight(dataStructure, args);
   REQUIRE(preflightResult.output_actions.valid());
   const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const auto& warning) { return warning.code == -14600; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const auto& warning) { return warning.code == -14600; }));
   const auto& outputValues = preflightResult.output_values;
-  REQUIRE(std::any_of(outputValues.begin(), outputValues.end(), [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
+  REQUIRE(std::ranges::any_of(outputValues, [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

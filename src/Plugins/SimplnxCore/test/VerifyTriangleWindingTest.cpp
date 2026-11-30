@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "SimplnxCore/Filters/Algorithms/VerifyTriangleWinding.hpp"
@@ -21,12 +22,12 @@
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <utility>
@@ -696,6 +697,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: resident late phase equival
     REQUIRE(normals.getDataStore() == normalsStorePtr);
     REQUIRE(normals.getTupleShape() == ShapeType{4});
     REQUIRE(normals.getComponentShape() == ShapeType{3});
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The quotient can differ from std::numbers::inv_sqrt3 by one ulp.
     const float64 diagonal = 1.0 / std::sqrt(3.0);
     const std::array<float64, 12> outwardNormals = {0, 0, -1, 0, -1, 0, -1, 0, 0, diagonal, diagonal, diagonal};
     const float64 sign = idCase == 3 ? -1.0 : 1.0;
@@ -940,7 +942,7 @@ void RequireSupportMemberships(DataStructure& dataStructure, bool neighbors)
     {
       members.push_back(supportPtr->getElementListPointer(tupleIdx)[memberIdx]);
     }
-    std::sort(members.begin(), members.end());
+    std::ranges::sort(members);
     CHECK(members == expected[tupleIdx]);
   }
 }

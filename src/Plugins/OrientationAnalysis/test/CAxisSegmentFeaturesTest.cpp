@@ -28,6 +28,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 #include <set>
 #include <vector>
 
@@ -223,7 +224,7 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeatures: FaceEdgeVertex Connectivit
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
 
-  constexpr float32 k_DegToRad = 3.14159265358979323846f / 180.0f;
+  constexpr float32 k_DegToRad = std::numbers::pi_v<float> / 180.0f;
 
   auto setupCAxis = [&](Arguments& args, DataStructure& dataStructure, const DataPath& geomPath, const DataPath& cellDataPath, ChoicesParameter::ValueType neighborScheme) {
     const ShapeType cellShape = {3, 3, 3};

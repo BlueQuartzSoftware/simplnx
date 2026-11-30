@@ -45,7 +45,7 @@ constexpr usize k_MaxDisplayPaths = 5; // (must be >= 3 to show ellipsis)
 std::vector<std::string> DataPathsToStrings(const std::vector<DataPath>& dataPaths)
 {
   std::vector<std::string> dataPathsStrs;
-  std::transform(dataPaths.cbegin(), dataPaths.cend(), std::back_inserter(dataPathsStrs), [](const DataPath& dp) { return dp.toString(); });
+  std::ranges::transform(dataPaths, std::back_inserter(dataPathsStrs), [](const DataPath& dp) { return dp.toString(); });
   return dataPathsStrs;
 }
 

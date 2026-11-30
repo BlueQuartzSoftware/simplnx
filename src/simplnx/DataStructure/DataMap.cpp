@@ -132,7 +132,7 @@ std::vector<std::string> DataMap::getNames() const
   {
     names.push_back(data->getName());
   }
-  std::sort(names.begin(), names.end());
+  std::ranges::sort(names);
   return names;
 }
 

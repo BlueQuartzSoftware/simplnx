@@ -121,34 +121,31 @@ constexpr IGeometry::Type StringToGeometryType(std::string_view geomTypeString)
   {
     return IGeometry::Type::RectGrid;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Vertex).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Vertex).view())
   {
     return IGeometry::Type::Vertex;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Edge).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Edge).view())
   {
     return IGeometry::Type::Edge;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Triangle).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Triangle).view())
   {
     return IGeometry::Type::Triangle;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Quad).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Quad).view())
   {
     return IGeometry::Type::Quad;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Tetrahedral).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Tetrahedral).view())
   {
     return IGeometry::Type::Tetrahedral;
   }
-  else if(geomTypeString == GeometryTypeToString(IGeometry::Type::Hexahedral).view())
+  if(geomTypeString == GeometryTypeToString(IGeometry::Type::Hexahedral).view())
   {
     return IGeometry::Type::Hexahedral;
   }
-  else
-  {
-    throw std::runtime_error("nx::core::StringToGeometryType: No known IGeometry::Type matches the given string value.");
-  }
+  throw std::runtime_error("nx::core::StringToGeometryType: No known IGeometry::Type matches the given string value.");
 }
 
 constexpr StringLiteralType DataObjectTypeToString(DataObject::Type dataObjType)

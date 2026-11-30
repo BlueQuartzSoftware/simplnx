@@ -12,10 +12,10 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/GeometryUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <memory>
@@ -230,7 +230,7 @@ void RequireLists(const INodeGeometry1D::ElementDynamicListType* listsPtr, const
       REQUIRE(valuesPtr != nullptr);
       actual.assign(valuesPtr, valuesPtr + count);
     }
-    std::sort(actual.begin(), actual.end());
+    std::ranges::sort(actual);
     CHECK(actual == expected[listIndex]);
   }
 }
@@ -252,7 +252,7 @@ void RequireTopology(const UInt64ArrayType* arrayPtr, const std::set<std::vector
     {
       record[componentIndex] = arrayPtr->getValue(tupleIndex * record.size() + componentIndex);
     }
-    std::sort(record.begin(), record.end());
+    std::ranges::sort(record);
     actual.insert(std::move(record));
   }
   CHECK(actual == expected);

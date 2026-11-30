@@ -15,9 +15,9 @@
 #include <EbsdLib/Orientation/Euler.hpp>
 #include <EbsdLib/Orientation/Quaternion.hpp>
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -152,7 +152,7 @@ void CheckOutput(const DataStructure& dataStructure, const std::vector<EulerType
   for(usize tupleIdx = 0; tupleIdx < eulers.size(); ++tupleIdx)
   {
     CAPTURE(tupleIdx);
-    if(std::find(excluded.begin(), excluded.end(), tupleIdx) != excluded.end())
+    if(std::ranges::find(excluded, tupleIdx) != excluded.end())
     {
       REQUIRE(std::isnan(outputValues[tupleIdx]));
     }

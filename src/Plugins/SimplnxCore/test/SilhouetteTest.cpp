@@ -6,6 +6,7 @@
 #include <fstream>
 #include <memory>
 #include <nonstd/span.hpp>
+#include <numbers>
 #include <vector>
 
 #include "simplnx/Core/Application.hpp"
@@ -169,7 +170,7 @@ TEST_CASE("SimplnxCore::Silhouette: Direct and Scanline Bool UInt8 metric parity
           analytical[0] = 0.0; // Zero vectors have cosine distance one, including self-distance.
           const float64 ownMean = (1.0 - 9.0 / std::sqrt(82.0)) / 2.0;
           analytical[3] = 1.0 - ownMean / (1.0 - 5.0 / std::sqrt(41.0));
-          analytical[4] = 1.0 - ownMean / (1.0 - 1.0 / std::sqrt(2.0));
+          analytical[4] = 1.0 - ownMean / (1.0 - 1.0 / std::numbers::sqrt2);
         }
         else
         {

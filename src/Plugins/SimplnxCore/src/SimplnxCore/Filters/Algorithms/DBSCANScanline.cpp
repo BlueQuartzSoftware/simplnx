@@ -2499,6 +2499,7 @@ public:
     }
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
     float32 sideLength = epsilon / std::sqrt(k_Dimensions);
     std::array<float32, 3> spacing = {sideLength, sideLength, sideLength};
 
@@ -2750,6 +2751,7 @@ public:
     }
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
     float32 sideLength = epsilon / std::sqrt(k_Dimensions);
     std::array<float32, 2> spacing = {sideLength, sideLength};
 
@@ -3590,10 +3592,8 @@ struct DBSCANScanlineFunctor
     {
       return RunAlgorithm<GDCF<HyperGridBitMap3D, T>, T>(inputValues, inputArray, mask, featureIds, shouldCancel);
     }
-    else
-    {
-      return MakeErrorResult(-54060, fmt::format("DBSCAN requires 2 or 3 coordinate components, but the clustering array has a component count of {}.", inputArray.getNumberOfComponents()));
-    }
+
+    return MakeErrorResult(-54060, fmt::format("DBSCAN requires 2 or 3 coordinate components, but the clustering array has a component count of {}.", inputArray.getNumberOfComponents()));
   }
 };
 } // namespace

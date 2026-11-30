@@ -174,7 +174,7 @@ using DestroyPluginFuncType = bool (*)(AbstractPlugin*);
                                                                                                                                                                                                        \
   SIMPLNX_PLUGIN_EXPORT bool destroyName(nx::core::AbstractPlugin* plugin)                                                                                                                             \
   {                                                                                                                                                                                                    \
-    auto convertedPlugin = dynamic_cast<pluginType*>(plugin);                                                                                                                                          \
+    auto convertedPlugin = dynamic_cast<pluginType*>(plugin); /* NOLINT(bugprone-macro-parentheses) pluginType names a type. */                                                                        \
     if(convertedPlugin == nullptr)                                                                                                                                                                     \
     {                                                                                                                                                                                                  \
       return false;                                                                                                                                                                                    \

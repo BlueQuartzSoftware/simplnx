@@ -5,6 +5,8 @@
 
 #include "ErodeDilateBadData.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
@@ -149,7 +151,7 @@ Result<> ErodeDilateBadData::operator()()
     // Clear all mark arrays for this iteration
     for(auto& m : marks)
     {
-      std::fill(m.begin(), m.end(), -1);
+      std::ranges::fill(m, -1);
     }
 
     // Initialize FeatureId rolling window: z=0 -> slot 1, z=1 -> slot 2

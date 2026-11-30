@@ -17,6 +17,7 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
@@ -24,7 +25,6 @@
 #include <tbb/task_arena.h>
 #endif
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -1835,7 +1835,7 @@ public:
     else if(!hasBoundary)
     {
       // ITK leaves an unreached squared distance at positive FLT_MAX when the image has no boundary voxels.
-      std::fill(work.begin(), work.end(), std::numeric_limits<float32>::max());
+      std::ranges::fill(work, std::numeric_limits<float32>::max());
     }
     return m_Out.copyFromBuffer(0, nonstd::span<const float32>(work.data(), work.size()));
   }

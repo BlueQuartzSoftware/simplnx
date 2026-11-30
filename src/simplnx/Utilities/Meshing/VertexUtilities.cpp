@@ -208,7 +208,7 @@ meshing_utilities::SortedVerticesList meshing_utilities::OrderSharedVertices(con
   const FloatVec3Type diff = bounds.sideLengths();
 
   // Inverse of to_underlying
-  const AxialAlignment axis = static_cast<AxialAlignment>(std::distance(diff.begin(), std::max_element(diff.begin(), diff.end())));
+  const AxialAlignment axis = static_cast<AxialAlignment>(std::distance(diff.begin(), std::ranges::max_element(diff)));
 
   // Getting the verts list by ref here for the validation in the ref function
   const INodeGeometry0D::SharedVertexListType::StoreType& vertexListStore = geom.getVerticesRef().getDataStoreRef();

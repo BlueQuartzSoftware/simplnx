@@ -19,6 +19,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -77,7 +78,7 @@ const std::string k_FeatStdevCAxisMisOutName = "FeatureStdevCAxisMisorientations
 // Cell-to-average c-axis misorientation is |phi_cell - phi_avg|, folded into [0, 90] degrees.
 std::array<float32, 4> QuatFromPhiDeg(float32 phiDeg)
 {
-  const float32 halfAngleRad = (phiDeg * 0.5f) * 3.14159265358979323846f / 180.0f;
+  const float32 halfAngleRad = (phiDeg * 0.5f) * std::numbers::pi_v<float> / 180.0f;
   return {std::sin(halfAngleRad), 0.0f, 0.0f, std::cos(halfAngleRad)};
 }
 
@@ -86,7 +87,7 @@ std::array<float32, 4> QuatFromPhiDeg(float32 phiDeg)
 // ComputeAvgCAxes / FindAvgCAxes.
 std::array<float32, 3> CAxisFromPhiDeg(float32 phiDeg)
 {
-  const float32 phiRad = phiDeg * 3.14159265358979323846f / 180.0f;
+  const float32 phiRad = phiDeg * std::numbers::pi_v<float> / 180.0f;
   return {0.0f, std::sin(phiRad), std::cos(phiRad)};
 }
 

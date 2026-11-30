@@ -1,5 +1,6 @@
 #include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "NXImageProcessing/Filters/ReadImageFilter.hpp"
@@ -28,7 +29,6 @@
 
 #include <tiffio.h>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <filesystem>
@@ -1492,7 +1492,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::MultiPage_FirstPagePerFile",
 
   // (c) The execute result carries the multi-page diagnostic warning (one per multi-page file).
   const auto& warnings = executeResult.result.warnings();
-  const bool hasMultiPageWarning = std::any_of(warnings.cbegin(), warnings.cend(), [](const Warning& w) { return w.message.find("reading only the first page") != std::string::npos; });
+  const bool hasMultiPageWarning = std::ranges::any_of(warnings, [](const Warning& w) { return w.message.find("reading only the first page") != std::string::npos; });
   REQUIRE(hasMultiPageWarning);
 }
 
@@ -1805,7 +1805,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_Clamped", "[
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const Warning& warning) { return warning.code == -50503; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.code == -50503; }));
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   VerifyGeometryDimensions(dataStructure, k_ImageGeomPath, 3, 2, expectedSlices);
@@ -1841,7 +1841,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_NaN", "[NXIm
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   const auto& errors = preflightResult.output_actions.errors();
-  REQUIRE(std::any_of(errors.begin(), errors.end(), [](const Error& error) { return error.code == -23526; }));
+  REQUIRE(std::ranges::any_of(errors, [](const Error& error) { return error.code == -23526; }));
 }
 
 TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_X_PreflightWarning", "[NXImageProcessing][ReadImageStackFilter][Cropping]")
@@ -1861,7 +1861,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_X_PreflightWar
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const Warning& warning) { return warning.code == -50503; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.code == -50503; }));
 }
 
 TEST_CASE("NXImageProcessing::ReadImageStackFilter: postprocessed override rescues per-slice cropping", "[NXImageProcessing][ReadImageStackFilter]")

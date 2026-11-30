@@ -27,6 +27,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -398,7 +399,7 @@ double MinMaxComputeThreshold(const GetFn& get, const std::array<double, 3>& sc,
   // itk::Math::AlmostEquals(gradient[0], PixelType{}) with PixelType==double: FloatAlmostEqual's default
   // maxAbsoluteDifference is 0.1*epsilon<double>() (~2.2e-17) and gradient[0] is O(1), so only the
   // absolute-difference branch can ever fire -- the ULP branch is unreachable at this magnitude.
-  constexpr double k_Pi = 3.14159265358979323846;
+  constexpr double k_Pi = std::numbers::pi;
   const double phi = (std::abs(gradient[0]) <= 0.1 * std::numeric_limits<double>::epsilon()) ? (k_Pi * 0.5) : std::atan(gradient[1] / gradient[0]);
 
   const double cosTheta = std::cos(theta);

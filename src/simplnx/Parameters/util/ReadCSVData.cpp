@@ -32,6 +32,8 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
+
 using namespace nx::core;
 
 namespace
@@ -87,7 +89,7 @@ nlohmann::json ReadCSVData::writeJson() const
   json[k_HeaderModeKey] = header_mode;
 
   std::vector<std::string> stringVec(delimiters.size());
-  std::transform(delimiters.begin(), delimiters.end(), stringVec.begin(), [](char c) { return std::string(1, c); });
+  std::ranges::transform(delimiters, stringVec.begin(), [](char c) { return std::string(1, c); });
   json[k_Delimiters] = stringVec;
 
   json[k_ConsecutiveDelimitersKey] = consecutive_delimiters;

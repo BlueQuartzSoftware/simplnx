@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 
 #include "AlignSectionsMutualInformation.hpp"
@@ -166,7 +167,7 @@ Result<int32> AlignSectionsMutualInformation::formFeaturesForSlice(const float32
           }
         }
       }
-      voxelList.erase(std::remove(voxelList.begin(), voxelList.end(), -1), voxelList.end());
+      std::erase(voxelList, -1);
       featureCount++;
       voxelList.assign(initialVoxelsListSize, -1);
     }
@@ -270,7 +271,7 @@ Result<> AlignSectionsMutualInformation::findShifts(std::vector<int64>& xShifts,
   }
 
   auto floodFillSlice = [&](int64 sliceIndex, std::vector<int32>& featureIds) -> Result<int32> {
-    std::fill(featureIds.begin(), featureIds.end(), 0);
+    std::ranges::fill(featureIds, 0);
 
     int64 sliceOffset = sliceIndex * sliceVoxels;
 

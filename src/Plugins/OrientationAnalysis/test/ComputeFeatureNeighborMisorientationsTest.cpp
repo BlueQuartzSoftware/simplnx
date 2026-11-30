@@ -13,15 +13,16 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -57,7 +58,7 @@ const std::string k_AvgMisorientationsOutName = "AvgMisorientationsOut";
 
 std::array<float32, 4> QuatFromPhi1Deg(float32 phi1Deg)
 {
-  const float32 halfAngleRad = (phi1Deg * 0.5f) * 3.14159265358979323846f / 180.0f;
+  const float32 halfAngleRad = (phi1Deg * 0.5f) * std::numbers::pi_v<float> / 180.0f;
   return {0.0f, 0.0f, std::sin(halfAngleRad), std::cos(halfAngleRad)};
 }
 
@@ -571,8 +572,8 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: gen
   }
   const auto lastFullChunkQuat = analytical_fixtures::QuatFromPhi1Deg(15.0F);
   const auto tailQuat = analytical_fixtures::QuatFromPhi1Deg(30.0F);
-  std::copy(lastFullChunkQuat.cbegin(), lastFullChunkQuat.cend(), avgQuatValues.begin() + k_LastFullChunkTuple * 4);
-  std::copy(tailQuat.cbegin(), tailQuat.cend(), avgQuatValues.begin() + k_TailTuple * 4);
+  std::ranges::copy(lastFullChunkQuat, avgQuatValues.begin() + k_LastFullChunkTuple * 4);
+  std::ranges::copy(tailQuat, avgQuatValues.begin() + k_TailTuple * 4);
   const std::array<uint32, 2> crystalStructureValues = {ebsdlib::CrystalStructure::UnknownCrystalStructure, ebsdlib::CrystalStructure::Cubic_High};
 
   auto featurePhasesWriteResult = featurePhasesPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const int32>(featurePhaseValues.data(), featurePhaseValues.size()));

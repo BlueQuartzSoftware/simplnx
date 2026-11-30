@@ -16,10 +16,10 @@
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -429,7 +429,7 @@ Result<> ExtractTripleLines::operator()()
     }
     progressThrottle.updatePercent(++processedEdges);
   }
-  std::sort(keptEdges.begin(), keptEdges.end());
+  std::ranges::sort(keptEdges);
 
   std::vector<uint64> compactToOriginal;
   compactToOriginal.reserve(keptEdges.size() * 2);
@@ -442,8 +442,9 @@ Result<> ExtractTripleLines::operator()()
     compactToOriginal.push_back(edgeKey >> 32);
     compactToOriginal.push_back(edgeKey & k_VertexIndexMask);
   }
-  std::sort(compactToOriginal.begin(), compactToOriginal.end());
-  compactToOriginal.erase(std::unique(compactToOriginal.begin(), compactToOriginal.end()), compactToOriginal.end());
+  std::ranges::sort(compactToOriginal);
+  const auto duplicates = std::ranges::unique(compactToOriginal);
+  compactToOriginal.erase(duplicates.begin(), duplicates.end());
   if(m_ShouldCancel)
   {
     return {};
@@ -534,7 +535,7 @@ Result<> ExtractTripleLines::operator()()
       const std::array<uint64, 2> endpoints = {edgeKey >> 32, edgeKey & k_VertexIndexMask};
       for(usize endpointIdx = 0; endpointIdx < endpoints.size(); endpointIdx++)
       {
-        destEdgesRef[edgeIdx * 2 + endpointIdx] = static_cast<uint64>(std::lower_bound(compactToOriginal.begin(), compactToOriginal.end(), endpoints[endpointIdx]) - compactToOriginal.begin());
+        destEdgesRef[edgeIdx * 2 + endpointIdx] = static_cast<uint64>(std::ranges::lower_bound(compactToOriginal, endpoints[endpointIdx]) - compactToOriginal.begin());
       }
       numFeaturesRef[edgeIdx] = static_cast<int8>(count);
       progressThrottle.updatePercent(edgeIdx + 1);

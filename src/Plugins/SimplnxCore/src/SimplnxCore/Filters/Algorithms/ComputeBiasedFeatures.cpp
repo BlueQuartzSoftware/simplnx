@@ -1,5 +1,7 @@
 #include "ComputeBiasedFeatures.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Utilities/MaskCompareUtilities.hpp"
@@ -74,7 +76,7 @@ Result<> ComputeBiasedFeatures::findBoundingBoxFeatures()
   int32 numPhases = 1;
   if(m_InputValues->calc_by_phase)
   {
-    numPhases = *std::max_element(phasesStorePtr->begin(), phasesStorePtr->end());
+    numPhases = *std::ranges::max_element(*phasesStorePtr);
   }
   for(int32 iter = 1; iter <= numPhases; iter++)
   {

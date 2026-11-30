@@ -499,6 +499,7 @@ Result<> ReconstructSweep<T, UseTemporaryWork>::runDirect(usize dimX, usize dimY
 // runResident3D + runResidentFrontier from ReconstructSweep<T, true>::runImpl. Both call sites compile into
 // libsimplnx itself, so these member-level explicit instantiations carry no export macro -- the linker resolves
 // them within the same shared library, and no other library calls these members directly.
+// NOLINTBEGIN(bugprone-macro-parentheses) T names a type in these explicit instantiations, so it cannot be parenthesized.
 #define SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS(T)                                                                                                                                        \
   template Result<> ReconstructSweep<T, false>::runDirect<true>(usize, usize, usize, usize, usize);                                                                                                    \
   template Result<> ReconstructSweep<T, false>::runDirect<false>(usize, usize, usize, usize, usize);                                                                                                   \
@@ -506,6 +507,7 @@ Result<> ReconstructSweep<T, UseTemporaryWork>::runDirect(usize dimX, usize dimY
   template Result<> ReconstructSweep<T, true>::runResident3D<false>(usize, usize, usize, usize, usize);                                                                                                \
   template bool ReconstructSweep<T, true>::runResidentFrontier<true>(T*, const T*, usize, usize, usize, usize, detail::BoundedReconstructionQueue<uint64>&);                                           \
   template bool ReconstructSweep<T, true>::runResidentFrontier<false>(T*, const T*, usize, usize, usize, usize, detail::BoundedReconstructionQueue<uint64>&)
+// NOLINTEND(bugprone-macro-parentheses)
 
 SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS(int8);
 SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_SERIAL_MEMBERS(uint8);

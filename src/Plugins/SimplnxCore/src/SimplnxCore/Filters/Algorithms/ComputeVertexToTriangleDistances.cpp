@@ -303,7 +303,7 @@ public:
         }
         else
         {
-          std::sort(candidateIds.begin(), candidateIds.end());
+          std::ranges::sort(candidateIds);
         }
         EvaluateClosestCandidate(candidateIds, sourcePoint, m_SharedTriangleList, m_TriangleVertices, m_Normals, bestSignedSquaredDistance, bestTriangleId);
 
@@ -316,7 +316,7 @@ public:
           // touches the exact query boundary.
           const float32 radius = std::sqrt(bestAbsSquaredDistance) * (1.0f + 1.0e-4f);
           std::vector<size_t> refinedCandidateIds = FindTrianglesWithinBox(m_RTree, sourcePoint, radius);
-          std::sort(refinedCandidateIds.begin(), refinedCandidateIds.end());
+          std::ranges::sort(refinedCandidateIds);
 
           bestSignedSquaredDistance = std::numeric_limits<float32>::max();
           bestTriangleId = -1;

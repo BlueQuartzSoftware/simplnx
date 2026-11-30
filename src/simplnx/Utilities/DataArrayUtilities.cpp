@@ -529,6 +529,7 @@ Result<IArray*> CreateDefaultValueArrayFromArray(DataStructure& destDataStructur
     {
       return ConvertInvalidResult<IArray*>(std::move(resizeResult));
     }
+    // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
     std::fill(newStringArrayPtr->begin(), newStringArrayPtr->end(), defaultValue);
     return {newStringArrayPtr};
   }
@@ -604,7 +605,7 @@ void CreateDataArrayActions(const DataStructure& dataStructure, const AttributeM
 // -----------------------------------------------------------------------------
 Result<usize> nx::core::ComputeDimensionProduct(nonstd::span<const usize> dimensions, const std::string& name, int32 errorCode)
 {
-  if(std::find(dimensions.begin(), dimensions.end(), usize{0}) != dimensions.end())
+  if(std::ranges::find(dimensions, usize{0}) != dimensions.end())
   {
     return {usize{0}};
   }

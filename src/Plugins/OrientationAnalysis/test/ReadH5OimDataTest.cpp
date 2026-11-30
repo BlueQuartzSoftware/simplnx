@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -19,7 +20,6 @@
 
 #include <H5Support/H5ScopedSentinel.h>
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 namespace fs = std::filesystem;
@@ -63,8 +63,8 @@ void RequireAcquisitionCoordinates(const DataStructure& dataStructure, usize sca
   REQUIRE(xPositions.getNumberOfComponents() == 1);
   REQUIRE(yPositions.getNumberOfComponents() == 1);
 
-  const auto [minX, maxX] = std::minmax_element(xPositions.cbegin(), xPositions.cend());
-  const auto [minY, maxY] = std::minmax_element(yPositions.cbegin(), yPositions.cend());
+  const auto [minX, maxX] = std::ranges::minmax_element(xPositions);
+  const auto [minY, maxY] = std::ranges::minmax_element(yPositions);
   CHECK(*minX == k_MinPosition);
   CHECK(*maxX == k_MaxXPosition);
   CHECK(*minY == k_MinPosition);

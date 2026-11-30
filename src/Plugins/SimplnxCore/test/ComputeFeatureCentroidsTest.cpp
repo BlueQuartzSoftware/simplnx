@@ -17,9 +17,9 @@
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -313,8 +313,9 @@ inline static std::vector<float32> SortedCoordinateOracle(const std::array<usize
       }
 
       std::vector<usize> occupied = weightedCoordinates;
-      std::sort(occupied.begin(), occupied.end());
-      occupied.erase(std::unique(occupied.begin(), occupied.end()), occupied.end());
+      std::ranges::sort(occupied);
+      const auto duplicates = std::ranges::unique(occupied);
+      occupied.erase(duplicates.begin(), duplicates.end());
       bool adjust = false;
       usize cut = 0;
       if(periodic && dims[axis] > 1 && occupied.front() == 0 && occupied.back() == dims[axis] - 1)

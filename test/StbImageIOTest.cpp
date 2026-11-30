@@ -130,5 +130,5 @@ TEST_CASE("StbImageIO:: direct read rejects a short buffer without mutation", "[
   REQUIRE(result.invalid());
   REQUIRE(result.errors().size() == 1);
   REQUIRE(result.errors().front().code == -20005);
-  REQUIRE(std::all_of(poison.cbegin(), poison.cend(), [](uint8 value) { return value == 0xCD; }));
+  REQUIRE(std::ranges::all_of(poison, [](uint8 value) { return value == 0xCD; }));
 }

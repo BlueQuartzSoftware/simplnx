@@ -6,9 +6,9 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -133,7 +133,7 @@ std::vector<float32> RunPlaneCascade(const std::vector<T>& field, const SizeVec3
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
   auto sink = [&](usize offset, nonstd::span<float32> plane) -> Result<> {
-    std::copy(plane.begin(), plane.end(), output.begin() + static_cast<std::ptrdiff_t>(offset));
+    std::ranges::copy(plane, output.begin() + static_cast<std::ptrdiff_t>(offset));
     return {};
   };
   const Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, first, second, shouldCancel, messageHandler, sink);

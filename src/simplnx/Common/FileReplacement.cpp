@@ -236,6 +236,7 @@ bool FileReplacementLeftDestinationUnchanged(const FileReplacementOutcome& outco
      error == std::errc::not_a_directory || error == std::errc::directory_not_empty || error == std::errc::file_exists || error == std::errc::no_such_file_or_directory ||
      error == std::errc::cross_device_link || error == std::errc::filename_too_long || error == std::errc::device_or_resource_busy || error == std::errc::text_file_busy)
   {
+    // NOLINTNEXTLINE(readability-simplify-boolean-expr) The return statement after this test differs by platform.
     return true;
   }
 #ifdef _WIN32

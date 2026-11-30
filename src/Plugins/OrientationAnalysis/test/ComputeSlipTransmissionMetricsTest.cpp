@@ -11,6 +11,7 @@
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include <array>
+#include <numbers>
 
 using namespace nx::core;
 using namespace nx::core::unit_test;
@@ -245,7 +246,7 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Cubic elig
   }
   // Identical FCC systems give m'=1. Schmid=1/sqrt(6); direction and plane alignment sums each equal 6.
   // Thus F1=sqrt(3), F1spt=6*sqrt(3), F7=3. Unsupported hexagonal pairs give zero.
-  const std::array<float32, 4> expected = {1.0F, 1.7320508075688772F, 10.392304845413264F, 3.0F};
+  const std::array<float32, 4> expected = {1.0F, std::numbers::sqrt3_v<float>, 10.392304845413264F, 3.0F};
   for(usize metric = 0; metric < names.size(); metric++)
   {
     const auto* outputPtr = dataStructure.getDataAs<Float32NeighborListType>(featuresPath.createChildPath(names[metric]));

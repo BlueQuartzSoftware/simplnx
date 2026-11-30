@@ -322,50 +322,47 @@ constexpr CSVType StringToCSVType(std::string_view csvTypeString)
   {
     return CSVType::uint8;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::int16).view())
+  if(csvTypeString == CSVTypeToString(CSVType::int16).view())
   {
     return CSVType::int16;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::uint16).view())
+  if(csvTypeString == CSVTypeToString(CSVType::uint16).view())
   {
     return CSVType::uint16;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::int32).view())
+  if(csvTypeString == CSVTypeToString(CSVType::int32).view())
   {
     return CSVType::int32;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::uint32).view())
+  if(csvTypeString == CSVTypeToString(CSVType::uint32).view())
   {
     return CSVType::uint32;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::int64).view())
+  if(csvTypeString == CSVTypeToString(CSVType::int64).view())
   {
     return CSVType::int64;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::uint64).view())
+  if(csvTypeString == CSVTypeToString(CSVType::uint64).view())
   {
     return CSVType::uint64;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::float32).view())
+  if(csvTypeString == CSVTypeToString(CSVType::float32).view())
   {
     return CSVType::float32;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::float64).view())
+  if(csvTypeString == CSVTypeToString(CSVType::float64).view())
   {
     return CSVType::float64;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::boolean).view())
+  if(csvTypeString == CSVTypeToString(CSVType::boolean).view())
   {
     return CSVType::boolean;
   }
-  else if(csvTypeString == CSVTypeToString(CSVType::string).view())
+  if(csvTypeString == CSVTypeToString(CSVType::string).view())
   {
     return CSVType::string;
   }
-  else
-  {
-    throw std::runtime_error("nx::core::StringToCSVType: No known CSVType matches the given string value.");
-  }
+  throw std::runtime_error("nx::core::StringToCSVType: No known CSVType matches the given string value.");
 }
 
 struct SIMPLNX_EXPORT ReadCSVData

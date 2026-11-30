@@ -21,6 +21,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 
 namespace fs = std::filesystem;
 
@@ -60,13 +61,13 @@ const std::vector<FixtureData> k_Fixtures = {
     // F3: wrap-around: phi1' = 0.1 - pi/2 + 2pi.
     {.name = "F3 wraparound + z90", .euler_in = {0.1F, 0.5F, 0.3F}, .axisAngle = {0.0F, 0.0F, 1.0F, 90.0F}, .expected = {4.812388980384732, 0.5, 0.3}},
     // F4: g = I, +90 about x: g' = R_active(x, 90) => om2eu = (pi, pi/2, pi) by hand.
-    {.name = "F4 identity + x90", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {1.0F, 0.0F, 0.0F, 90.0F}, .expected = {3.141592653589793, 1.570796326794897, 3.141592653589793}},
+    {.name = "F4 identity + x90", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {1.0F, 0.0F, 0.0F, 90.0F}, .expected = {std::numbers::pi, 1.570796326794897, std::numbers::pi}},
     // F5: axis (2,0,0) must normalize to (1,0,0); expected identical to F4.
-    {.name = "F5 unnormalized axis x90", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {2.0F, 0.0F, 0.0F, 90.0F}, .expected = {3.141592653589793, 1.570796326794897, 3.141592653589793}},
+    {.name = "F5 unnormalized axis x90", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {2.0F, 0.0F, 0.0F, 90.0F}, .expected = {std::numbers::pi, 1.570796326794897, std::numbers::pi}},
     // F6: w = 0 is a no-op for already-canonical inputs.
     {.name = "F6 zero angle no-op", .euler_in = {5.0F, 1.0F, 2.0F}, .axisAngle = {0.0F, 0.0F, 1.0F, 0.0F}, .expected = {5.0, 1.0, 2.0}},
     // F7: g = I, +120 about (1,1,1): R_active maps x->y->z->x; om2eu = (pi, pi/2, pi/2) by hand.
-    {.name = "F7 identity + 111 120", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {1.0F, 1.0F, 1.0F, 120.0F}, .expected = {3.141592653589793, 1.570796326794896, 1.570796326794897}},
+    {.name = "F7 identity + 111 120", .euler_in = {0.0F, 0.0F, 0.0F}, .axisAngle = {1.0F, 1.0F, 1.0F, 120.0F}, .expected = {std::numbers::pi, 1.570796326794896, 1.570796326794897}},
     // F8: general orientation, y-axis 45 deg. No closed form; value from the numpy oracle script.
     {.name = "F8 general + y45", .euler_in = {0.8F, 1.1F, 0.4F}, .axisAngle = {0.0F, 1.0F, 0.0F, 45.0F}, .expected = {0.208427151998385, 0.687549596714496, 1.288701818256954}},
 };
@@ -340,7 +341,7 @@ TEST_CASE("OrientationAnalysis::RotateEulerRefFrameFilter: Class 4 Invariants", 
   };
 
   constexpr float32 k_TwoPi = 6.2831855F;
-  constexpr float32 k_Pi = 3.1415927F;
+  constexpr float32 k_Pi = std::numbers::pi_v<float>;
 
   SECTION("Output ranges: phi1, phi2 in [0, 2pi], Phi in [0, pi]")
   {

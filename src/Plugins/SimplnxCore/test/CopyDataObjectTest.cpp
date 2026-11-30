@@ -210,9 +210,9 @@ TEST_CASE("SimplnxCore::CopyDataObject: Child names containing the geometry name
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), DataPath({"A_copy", "A child"})) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), DataPath({"A_copy", "A child", "x"})) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), DataPath({"A_copy", "A_copy child"})) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, DataPath({"A_copy", "A child"})) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, DataPath({"A_copy", "A child", "x"})) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, DataPath({"A_copy", "A_copy child"})) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -254,9 +254,9 @@ TEST_CASE("SimplnxCore::CopyDataObject: Recursive paths use the new parent", "[S
   REQUIRE(copyActionPtr->newPath() == copiedPath);
   const auto createdPaths = copyActionPtr->getAllCreatedPaths();
   REQUIRE(createdPaths.size() == 2);
-  REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedPath) != createdPaths.end());
-  REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedChildPath) != createdPaths.end());
-  REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), DataPath({"OldParent", "A_copy", "child"})) == createdPaths.end());
+  REQUIRE(std::ranges::find(createdPaths, copiedPath) != createdPaths.end());
+  REQUIRE(std::ranges::find(createdPaths, copiedChildPath) != createdPaths.end());
+  REQUIRE(std::ranges::find(createdPaths, DataPath({"OldParent", "A_copy", "child"})) == createdPaths.end());
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);

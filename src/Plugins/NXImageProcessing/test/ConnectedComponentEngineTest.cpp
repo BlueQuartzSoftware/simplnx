@@ -860,7 +860,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D blocks 
   const Result<uint32> countResult = CountConnectedComponents<int32>(countInputStore, SizeVec3Type{k_DimX, k_DimY, 1}, predicate, fullyConnected, /*minSize=*/1, shouldCancel, countTargetBytes);
   REQUIRE(countResult.valid());
   const std::vector<uint32> expected = ConnectedComponent2DOracle(mask, k_DimX, k_DimY, fullyConnected);
-  REQUIRE(countResult.value() == *std::max_element(expected.cbegin(), expected.cend()));
+  REQUIRE(countResult.value() == *std::ranges::max_element(expected));
   REQUIRE(countInputStore.maximumReadValues() <= countPlanResult.value().core_rows * k_DimX);
 }
 
@@ -920,7 +920,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D tiles p
   }
   const Result<uint32> countResult = CountConnectedComponents<int32>(countInputStore, SizeVec3Type{k_DimX, k_DimY, 1}, predicate, fullyConnected, /*minSize=*/1, shouldCancel, targetBytes);
   REQUIRE(countResult.valid());
-  REQUIRE(countResult.value() == *std::max_element(expected.cbegin(), expected.cend()));
+  REQUIRE(countResult.value() == *std::ranges::max_element(expected));
   REQUIRE(countInputStore.maximumReadValues() <= k_CoreColumns);
 }
 

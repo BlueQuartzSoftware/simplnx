@@ -335,7 +335,7 @@ Result<> ComputeFeatureClustering::operator()()
 
   // Scale the random reference to the selected phase pair count.
   const float32 normFactor = totalPptFeatures * (totalPptFeatures - 1);
-  std::transform(randomRDF.begin(), randomRDF.end(), randomRDF.begin(), [normFactor](float32 value) { return value * normFactor; });
+  std::ranges::transform(randomRDF, randomRDF.begin(), [normFactor](float32 value) { return value * normFactor; });
 
   for(usize i = 0; i < m_InputValues->number_of_bins; i++)
   {

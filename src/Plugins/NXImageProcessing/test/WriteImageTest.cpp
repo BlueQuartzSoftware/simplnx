@@ -728,8 +728,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: validates fill characters and pr
 
   const auto previewResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(previewResult.output_actions);
-  REQUIRE(std::any_of(previewResult.output_values.cbegin(), previewResult.output_values.cend(),
-                      [](const IFilter::PreflightValue& value) { return value.name == "Example Output File" && value.value.ends_with("slice_100.tif"); }));
+  REQUIRE(std::ranges::any_of(previewResult.output_values, [](const IFilter::PreflightValue& value) { return value.name == "Example Output File" && value.value.ends_with("slice_100.tif"); }));
 
   args.insertOrAssign(WriteImageFilter::k_LeadingDigitCharacter_Key, std::make_any<std::string>("/"));
   const auto invalidFillResult = filter.preflight(dataStructure, args);

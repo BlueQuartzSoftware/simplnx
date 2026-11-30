@@ -966,7 +966,7 @@ private:
           }
           const usize xBegin = tile * coreCols;
           const usize validColumns = std::min(coreCols, nx - xBegin);
-          std::fill(record.begin(), record.end(), 0.0f);
+          std::ranges::fill(record, 0.0f);
           if(Result<> result = readPrimaryValues(row * nx + xBegin, nonstd::span<float32>(record.data(), validColumns), "2D tiled scratch initialization"); result.invalid())
           {
             return result;

@@ -32,9 +32,9 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -107,17 +107,17 @@ DataStructure BuildDataStructure(int32 numCells, int32 numFeatures, const std::v
 
   {
     auto buffer = std::make_unique<int32[]>(featureIds.size());
-    std::copy(featureIds.begin(), featureIds.end(), buffer.get());
+    std::ranges::copy(featureIds, buffer.get());
     DataArray<int32>::Create(dataStructure, k_FeatureIdsName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{1}), cellDataAmPtr->getId());
   }
   {
     auto buffer = std::make_unique<int32[]>(phases.size());
-    std::copy(phases.begin(), phases.end(), buffer.get());
+    std::ranges::copy(phases, buffer.get());
     DataArray<int32>::Create(dataStructure, k_PhasesName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{1}), cellDataAmPtr->getId());
   }
   {
     auto buffer = std::make_unique<float32[]>(quats.size());
-    std::copy(quats.begin(), quats.end(), buffer.get());
+    std::ranges::copy(quats, buffer.get());
     DataArray<float32>::Create(dataStructure, k_QuatsName, std::make_shared<Float32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{4}), cellDataAmPtr->getId());
   }
 
@@ -127,7 +127,7 @@ DataStructure BuildDataStructure(int32 numCells, int32 numFeatures, const std::v
   AttributeMatrix* ensembleAmPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataName, ShapeType{crystalStructures.size()}, imageGeomPtr->getId());
   {
     auto buffer = std::make_unique<uint32[]>(crystalStructures.size());
-    std::copy(crystalStructures.begin(), crystalStructures.end(), buffer.get());
+    std::ranges::copy(crystalStructures, buffer.get());
     DataArray<uint32>::Create(dataStructure, k_CrystalStructuresName, std::make_shared<UInt32DataStoreType>(std::move(buffer), ensembleAmPtr->getShape(), ShapeType{1}), ensembleAmPtr->getId());
   }
 
@@ -1220,7 +1220,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Scanline failures and ca
 {
   unit_test::LoadPlugins();
   const auto scenarios = unit_test::SelectAlgorithmTestScenariosForInMemoryStores();
-  const auto scanlineScenario = std::find(scenarios.cbegin(), scenarios.cend(), unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  const auto scanlineScenario = std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
   if(scanlineScenario == scenarios.cend())
   {
     SUCCEED("Transfer-fault and cancellation assertions require the selected scanline scenario.");
@@ -1334,7 +1334,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: zero-cell and empty-feat
   for(const std::string& name : {k_VMFQuatsName, k_VMFEulerName, k_VMFKappaName, k_WatsonQuatsName, k_WatsonEulerName, k_WatsonKappaName})
   {
     const std::vector<float32> values = ReadFloatArray(dataStructure, k_FeatureDataPath.createChildPath(name));
-    REQUIRE(std::all_of(values.begin(), values.end(), [](float32 value) { return std::isnan(value); }));
+    REQUIRE(std::ranges::all_of(values, [](float32 value) { return std::isnan(value); }));
   }
 }
 

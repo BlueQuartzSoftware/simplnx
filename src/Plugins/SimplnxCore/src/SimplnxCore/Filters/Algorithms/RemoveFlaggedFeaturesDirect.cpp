@@ -16,6 +16,7 @@
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
 using namespace nx::core;
@@ -520,7 +521,7 @@ Result<> RemoveFlaggedFeaturesDirect::operator()()
       {
         count++;
         m_MessageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::Message::Type::Info, fmt::format("Entering iteration number {}...", count)});
-        std::fill(neighbors.begin(), neighbors.end(), -1);
+        std::ranges::fill(neighbors, -1);
         usize replacementCount = 0;
         usize unresolvedCount = 0;
         shouldLoop = IdentifyNeighbors(imageGeom, featureIds, neighbors, replacementCount, unresolvedCount, m_ShouldCancel, messageHandler);

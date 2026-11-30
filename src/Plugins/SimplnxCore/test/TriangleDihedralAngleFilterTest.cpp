@@ -14,11 +14,11 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -447,7 +447,7 @@ struct DihedralFixture
       for(usize faceIndex = 0; faceIndex < count; ++faceIndex)
       {
         const auto& face = k_DihedralFaces[DihedralFixtureRow(firstFace + faceIndex)];
-        std::copy(face.begin(), face.end(), buffer.begin() + faceIndex * 3);
+        std::ranges::copy(face, buffer.begin() + faceIndex * 3);
       }
       auto result = facesStore->copyFromBuffer(firstFace * 3, nonstd::span<const IGeometry::MeshIndexType>(buffer.data(), count * 3));
       SIMPLNX_RESULT_REQUIRE_VALID(result);

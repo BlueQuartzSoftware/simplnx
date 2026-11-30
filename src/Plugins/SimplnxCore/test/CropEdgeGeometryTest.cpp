@@ -14,9 +14,9 @@
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include <algorithm>
 #include <simplnx/Parameters/ChoicesParameter.hpp>
 
-#include <algorithm>
 #include <catch2/catch.hpp>
 
 using namespace nx::core;
@@ -631,8 +631,8 @@ TEST_CASE("SimplnxCore::CropEdgeGeometry: Child names containing the geometry na
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -748,8 +748,8 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON preflight", "[SimplnxCo
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value.find("Edge/Edge Feature Data/NumElements") != std::string::npos);
   CHECK(it->value.find("Edge/Edge Feature Data/NeighborList") != std::string::npos);
@@ -757,7 +757,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON preflight", "[SimplnxCo
   CHECK(it->value.find("Ensemble") == std::string::npos);
   CHECK(it->value.find(" Its values describe the uncropped geometry and are not copied. Recompute any of the following Data Arrays:\n") != std::string::npos);
   CHECK((it->value.find("\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the crop.") != std::string::npos) == renumber);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
 }
 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF preflight", "[SimplnxCore][CropEdgeGeometryFilter][ClearFeatureAM]")
@@ -769,12 +769,12 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF preflight", "[SimplnxC
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value == "Attribute Matrices other than the Edge and Vertex Attribute Matrices are copied to the cropped geometry unchanged. If one of them holds "
                      "Feature data, its values describe the uncropped geometry and are not valid for the cropped geometry.");
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; }));
 }
 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF ignores stored renumber", "[SimplnxCore][CropEdgeGeometryFilter][ClearFeatureAM]")
@@ -789,7 +789,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear OFF ignores stored renumbe
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
 }
 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: StrictFeatureIds preflight", "[SimplnxCore][CropEdgeGeometryFilter][ClearFeatureAM][StrictFeatureIds]")

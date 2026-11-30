@@ -10,9 +10,9 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 
@@ -143,8 +143,8 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods_SyntheticOracle", "[SimplnxCore][Co
   {
     const auto list4 = neighborList.getList(4);
     const auto list6 = neighborList.getList(6);
-    REQUIRE(std::find(list4.begin(), list4.end(), 6) != list4.end());
-    REQUIRE(std::find(list6.begin(), list6.end(), 4) != list6.end());
+    REQUIRE(std::ranges::find(list4, 6) != list4.end());
+    REQUIRE(std::ranges::find(list6, 4) != list6.end());
   }
 
   // Class 4 invariant: in microns mode every feature uses the SAME radius, so the neighbor relation is
@@ -156,7 +156,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods_SyntheticOracle", "[SimplnxCore][Co
     {
       const auto listJ = neighborList.getList(j);
       INFO(fmt::format("Symmetry: feature {} lists {}, so {} must list {}", i, j, j, i));
-      REQUIRE(std::find(listJ.begin(), listJ.end(), static_cast<int32>(i)) != listJ.end());
+      REQUIRE(std::ranges::find(listJ, static_cast<int32>(i)) != listJ.end());
     }
   }
 
@@ -233,15 +233,15 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods_MultiplesAnalyticalOracle", "[Simpl
   {
     const auto list1 = neighborList.getList(1);
     const auto list2 = neighborList.getList(2);
-    REQUIRE(std::find(list1.begin(), list1.end(), 2) != list1.end());
-    REQUIRE(std::find(list2.begin(), list2.end(), 1) == list2.end());
+    REQUIRE(std::ranges::find(list1, 2) != list1.end());
+    REQUIRE(std::ranges::find(list2, 1) == list2.end());
   }
   // Symmetric pair: f1 and f4 are within each other's radius, so each lists the other.
   {
     const auto list1 = neighborList.getList(1);
     const auto list4 = neighborList.getList(4);
-    REQUIRE(std::find(list1.begin(), list1.end(), 4) != list1.end());
-    REQUIRE(std::find(list4.begin(), list4.end(), 1) != list4.end());
+    REQUIRE(std::ranges::find(list1, 4) != list1.end());
+    REQUIRE(std::ranges::find(list4, 1) != list4.end());
   }
 
   unit_test::CheckArraysInheritTupleDims(data.data_structure);
@@ -342,7 +342,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods_SearchRadiusPreflightInfo", "[Simpl
   };
 
   auto hasGeometryInfo = [](const IFilter::PreflightResult& result) {
-    return std::any_of(result.output_values.cbegin(), result.output_values.cend(), [](const IFilter::PreflightValue& v) { return v.name == "Input Image Geometry Info"; });
+    return std::ranges::any_of(result.output_values, [](const IFilter::PreflightValue& v) { return v.name == "Input Image Geometry Info"; });
   };
 
   ComputeNeighborhoodsFilter filter;
@@ -425,7 +425,7 @@ TEST_CASE("SimplnxCore::ComputeNeighborhoods: real HDF5 list-chunk oracle", "[Si
   for(usize featureIdx = 0; featureIdx < 9; featureIdx++)
   {
     auto actual = neighbors.at(featureIdx);
-    std::sort(actual.begin(), actual.end());
+    std::ranges::sort(actual);
     REQUIRE(actual == expected[featureIdx]);
     REQUIRE(counts[featureIdx] == static_cast<int32>(expected[featureIdx].size()));
   }

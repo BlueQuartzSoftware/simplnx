@@ -796,7 +796,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: rolling top-hat pipeline pre-can
   std::vector<int32> actual(count);
   auto copyIntoBufferResult = output.copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);
-  REQUIRE(std::all_of(actual.cbegin(), actual.cend(), [k_Poison](int32 value) { return value == k_Poison; }));
+  REQUIRE(std::ranges::all_of(actual, [k_Poison](int32 value) { return value == k_Poison; }));
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: rolling composite pipeline planner has the exact Ball-r2 benchmark payload", "[NXImageProcessing][MorphologyEngine][WorkingMemory]")
@@ -2359,8 +2359,8 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logic
   const bool packedCompleted = ImageProcessing::detail::RunPrepackedBinaryMorphologyPlane<true>(wrappedView, packedOutput.data(), kBoundDims, SizeVec3Type{0, 0, 6}, boxRadiusOne, false, shouldCancel);
   REQUIRE_FALSE(rawCompleted);
   REQUIRE_FALSE(packedCompleted);
-  REQUIRE(std::all_of(rawOutput.cbegin(), rawOutput.cend(), [](uint8 value) { return value == uint8{0xA5}; }));
-  REQUIRE(std::all_of(packedOutput.cbegin(), packedOutput.cend(), [](BinaryMorphWord value) { return value == BinaryMorphWord{0xDEADBEEFDEADBEEF}; }));
+  REQUIRE(std::ranges::all_of(rawOutput, [](uint8 value) { return value == uint8{0xA5}; }));
+  REQUIRE(std::ranges::all_of(packedOutput, [](BinaryMorphWord value) { return value == BinaryMorphWord{0xDEADBEEFDEADBEEF}; }));
 
   ImageProcessing::detail::PackedBinaryRing onePlaneRing(layout, 1);
   BinaryMorphWord* plane2Ptr = onePlaneRing.appendPlane(2);
@@ -2408,7 +2408,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: pre-cancel preserves poisoned sc
   {
     auto copyIntoBufferResult = storePtr->copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);
-    REQUIRE(std::all_of(actual.cbegin(), actual.cend(), [](int32 value) { return value == k_Poison; }));
+    REQUIRE(std::ranges::all_of(actual, [](int32 value) { return value == k_Poison; }));
   }
 }
 
@@ -2465,7 +2465,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract h
   std::vector<int32> actual(k_DimX * k_DimY * k_DimZ);
   auto copyIntoBufferResult = outputStore.copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);
-  REQUIRE(std::all_of(actual.cbegin(), actual.cend(), [](int32 value) { return value == k_Poison; }));
+  REQUIRE(std::ranges::all_of(actual, [](int32 value) { return value == k_Poison; }));
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract uses registered OOC stores", "[NXImageProcessing][MorphologyEngine]")

@@ -37,7 +37,7 @@ std::vector<int32> FindEulerCharacteristicValues(const TriangleGeom& triangleGeo
 {
   const auto& triangleList = triangleGeom.getFacesRef().getDataStoreRef();
   const auto& faceLabels = faceLabelsRef.getDataStoreRef();
-  const usize numRegions = 1 + *std::max_element(faceLabels.begin(), faceLabels.end());
+  const usize numRegions = 1 + *std::ranges::max_element(faceLabels);
 
   using EdgePairType = std::pair<IGeometry::MeshIndexType, IGeometry::MeshIndexType>;
   using UniqueEdgesType = std::set<EdgePairType>;
@@ -260,7 +260,7 @@ float32 PeriodicMean1D(const std::vector<float32>& coords, float32 domainMin, fl
     }
     reduced[i] = value;
   }
-  std::sort(reduced.begin(), reduced.end());
+  std::ranges::sort(reduced);
 
   // Find the largest circular gap between consecutive sorted coordinates (the last gap wraps the ring).
   float32 maxGap = -1.0f;

@@ -1,5 +1,7 @@
 #include "AppendImageGeometry.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -81,7 +83,7 @@ Result<> AppendImageGeometry::operator()()
       auto& dataStructure = m_InputValues->save_as_new_geometry ? tmpDataStructure : m_DataStructure;
       auto dataArrayName = m_InputValues->save_as_new_geometry ? Uuid::GenerateV4().str() : newDataArrayPtr->getName();
       auto destArrayDimsVec = destGeomDims.toContainer<std::vector<usize>>();
-      std::reverse(destArrayDimsVec.begin(), destArrayDimsVec.end());
+      std::ranges::reverse(destArrayDimsVec);
       auto result = CreateDefaultValueArrayFromArray(dataStructure, newDataArrayPtr, dataArrayName, destArrayDimsVec, m_InputValues->default_value);
       if(result.invalid())
       {
@@ -97,7 +99,7 @@ Result<> AppendImageGeometry::operator()()
       inputDataArrays.push_back(destDataArrayPtr);
 
       auto tupleShape = destGeometry.getDimensions().toContainer<std::vector<usize>>();
-      std::reverse(tupleShape.begin(), tupleShape.end());
+      std::ranges::reverse(tupleShape);
       inputTupleShapes.push_back(tupleShape);
     }
 
@@ -107,7 +109,7 @@ Result<> AppendImageGeometry::operator()()
       const DataPath inputCellDataPath = inputGeometryPath.createChildPath(inputGeometry.getCellData()->getName());
 
       auto tupleShape = inputGeometry.getDimensions().toContainer<std::vector<usize>>();
-      std::reverse(tupleShape.begin(), tupleShape.end());
+      std::ranges::reverse(tupleShape);
       inputTupleShapes.push_back(tupleShape);
 
       if(m_DataStructure.getData(inputCellDataPath.createChildPath(name)) == nullptr)
@@ -140,16 +142,16 @@ Result<> AppendImageGeometry::operator()()
       m_MessageHandler.sendInfoMessage(fmt::format("Combining data into array {}", newCellDataPath.createChildPath(name).toString()));
       auto newGeometry = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->new_geometry_path);
       auto newDestGeomDimsVec = newGeometry.getDimensions().toContainer<std::vector<usize>>();
-      std::reverse(newDestGeomDimsVec.begin(), newDestGeomDimsVec.end());
+      std::ranges::reverse(newDestGeomDimsVec);
       copy_from_array::RunParallelCombine(*newDataArrayPtr, taskRunner, taskResult, inputDataArrays, inputTupleShapes, newDestGeomDimsVec, m_InputValues->direction, m_InputValues->mirror_geometry);
     }
     else
     {
       m_MessageHandler.sendInfoMessage(fmt::format("Appending data into array {}", newCellDataPath.createChildPath(name).toString()));
       auto originalDestGeomDimsVec = destGeomDims.toContainer<std::vector<usize>>();
-      std::reverse(originalDestGeomDimsVec.begin(), originalDestGeomDimsVec.end());
+      std::ranges::reverse(originalDestGeomDimsVec);
       auto newDestGeomDimsVec = destGeometry.getDimensions().toContainer<std::vector<usize>>();
-      std::reverse(newDestGeomDimsVec.begin(), newDestGeomDimsVec.end());
+      std::ranges::reverse(newDestGeomDimsVec);
       copy_from_array::RunParallelAppend(*destDataArrayPtr, taskRunner, taskResult, inputDataArrays, inputTupleShapes, originalDestGeomDimsVec, newDestGeomDimsVec, m_InputValues->direction,
                                          m_InputValues->mirror_geometry);
     }

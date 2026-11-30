@@ -10,6 +10,7 @@
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 #include "simplnx/Utilities/InMemoryTemporaryRecordStore.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <atomic>
@@ -903,7 +904,7 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: injected external floo
       }
     }
 
-    std::fill(markers.begin(), markers.end(), 0u);
+    std::ranges::fill(markers, 0u);
     REQUIRE(RunExternalFlood(gray, markers, geometry.dim_x, geometry.dim_y, geometry.dim_z, true, false) == RunFlood(gray, markers, geometry.dim_x, geometry.dim_y, geometry.dim_z, true, false));
   }
 }
