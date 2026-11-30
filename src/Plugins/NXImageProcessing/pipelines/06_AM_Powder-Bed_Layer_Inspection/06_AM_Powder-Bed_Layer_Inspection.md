@@ -175,6 +175,7 @@ Key parameters:
 - `output_array_name`: `"Automatic Anomaly Mask"`
 - `outside_value`: `0`
 - `upper_boundary`: `255.0`
+- `upper_boundary_mode_index`: `0` (**Enter a cutoff**)
 
 Resolved inputs:
 

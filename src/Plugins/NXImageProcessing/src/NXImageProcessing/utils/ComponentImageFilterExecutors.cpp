@@ -687,10 +687,7 @@ struct ThresholdMaxCCExecuteFn
   const DataPath& input_array_path;
   const DataPath& output_array_path;
   SizeVec3Type dims;
-  uint32 minimum_object_size_in_pixels;
-  float64 upper_boundary;
-  uint8 inside_value;
-  uint8 outside_value;
+  const ThresholdMaxCCOptions& options;
   const std::atomic_bool& should_cancel;
   const IFilter::MessageHandler& message_handler;
 
@@ -700,7 +697,6 @@ struct ThresholdMaxCCExecuteFn
     const auto& inStore = data_structure.getDataRefAs<DataArray<T>>(input_array_path).getDataStoreRef();
     auto& outStore = data_structure.getDataRefAs<DataArray<uint8>>(output_array_path).getDataStoreRef();
 
-    const ThresholdMaxCCOptions options{.minimum_object_size = minimum_object_size_in_pixels, .upper_boundary = upper_boundary, .inside_value = inside_value, .outside_value = outside_value};
     return ApplyThresholdMaximumConnectedComponents(inStore, outStore, dims, options, should_cancel, message_handler);
   }
 };
@@ -811,6 +807,13 @@ Result<> ExecuteThresholdMaximumConnectedComponentsImageFilter(DataStructure& da
                                                                uint32 minimumObjectSizeInPixels, float64 upperBoundary, uint8 insideValue, uint8 outsideValue, const std::atomic_bool& shouldCancel,
                                                                const IFilter::MessageHandler& messageHandler)
 {
+  const ThresholdMaxCCOptions options{.minimum_object_size = minimumObjectSizeInPixels, .upper_boundary = upperBoundary, .inside_value = insideValue, .outside_value = outsideValue};
+  return ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions(dataStructure, imageGeomPath, inputArrayPath, outputArrayPath, options, shouldCancel, messageHandler);
+}
+
+Result<> ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath,
+                                                                          const ThresholdMaxCCOptions& options, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
+{
   using TypeSetPolicyType = AllNumeric;
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
   const DataType inputType = inputArray.getDataType();
@@ -819,10 +822,7 @@ Result<> ExecuteThresholdMaximumConnectedComponentsImageFilter(DataStructure& da
                                             .input_array_path = inputArrayPath,
                                             .output_array_path = outputArrayPath,
                                             .dims = imageGeom.getDimensions(),
-                                            .minimum_object_size_in_pixels = minimumObjectSizeInPixels,
-                                            .upper_boundary = upperBoundary,
-                                            .inside_value = insideValue,
-                                            .outside_value = outsideValue,
+                                            .options = options,
                                             .should_cancel = shouldCancel,
                                             .message_handler = messageHandler};
   return TypeSetPolicyType::Dispatch(inputType, executeFn);

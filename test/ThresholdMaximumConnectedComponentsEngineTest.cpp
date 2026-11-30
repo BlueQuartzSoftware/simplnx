@@ -2,6 +2,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 
 #include <array>
 #include <atomic>
@@ -610,6 +611,82 @@ TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: rejects scalar an
     REQUIRE(vectorOutput.getValue(0) == 99);
     REQUIRE(vectorOutput.getValue(1) == 99);
   }
+  REQUIRE(output.preparations == 0);
+  REQUIRE(output.writes() == 0);
+}
+
+TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: explicit empty bypasses scans and counts and writes bounded batches", "[simplnx][ThresholdMaximumConnectedComponentsEngine]")
+{
+  using Mode = image_processing::ThresholdMaxCCUpperBoundaryMode;
+  constexpr usize count = 131073;
+  std::vector<int32> values(count, 0);
+  values.back() = 100;
+  ThresholdTransferStore<int32> input(values);
+  input.setReadFault(1, ThresholdFaultType::ReadError);
+  ThresholdTransferStore<uint8> output(std::vector<uint8>(count, 99));
+  std::atomic_bool cancel{false};
+  const image_processing::ScopedWorkingMemoryTuningOverride tuning(16);
+  image_processing::ThresholdMaxCCOptions options{.outside_value = 7, .count_target_2d_bytes = 1, .upper_boundary_mode = Mode::SelectNoPixels};
+  usize written = count;
+  bool expectError = false;
+  SECTION("complete fill")
+  {
+  }
+  SECTION("already cancelled")
+  {
+    cancel = true;
+    written = 0;
+  }
+  SECTION("cancel after first batch")
+  {
+    output.cancelOnWrite(cancel);
+    written = 65536;
+  }
+  SECTION("destination rejects first write")
+  {
+    output.failWrite();
+    expectError = true;
+    written = 0;
+  }
+  const auto result = image_processing::ApplyThresholdMaximumConnectedComponents(input, output, {count, 1, 1}, options, cancel);
+  if(expectError)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().at(0).code == -28632);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  REQUIRE(result.warnings().empty());
+  REQUIRE(input.reads() == 0);
+  REQUIRE(output.writes() == (expectError ? 1 : (written + 65535) / 65536));
+  std::vector<uint8> expected(count, 99);
+  std::fill_n(expected.begin(), written, uint8{7});
+  std::vector<uint8> actual(count);
+  const auto read = output.copyIntoBuffer(0, actual);
+  SIMPLNX_RESULT_REQUIRE_VALID(read);
+  REQUIRE(actual == expected);
+}
+
+TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: mode validation precedes all transfers", "[simplnx][ThresholdMaximumConnectedComponentsEngine]")
+{
+  using Mode = image_processing::ThresholdMaxCCUpperBoundaryMode;
+  // NOLINTNEXTLINE(modernize-use-designated-initializers) Verify the positional aggregate form used by existing callers.
+  constexpr image_processing::ThresholdMaxCCOptions oldAggregate{16, 255.0, 9, 7, 1024};
+  static_assert(oldAggregate.upper_boundary_mode == Mode::EnterCutoff && oldAggregate.count_target_2d_bytes == 1024);
+  const ThresholdTransferStore<uint8> input({4, 5});
+  ThresholdPreparedOutput output({99, 99});
+  image_processing::ThresholdMaxCCOptions options{.upper_boundary_mode = Mode::SelectNoPixels};
+  const bool invalidMode = GENERATE(false, true);
+  if(invalidMode)
+  {
+    options.upper_boundary_mode = static_cast<Mode>(3);
+  }
+  const auto result = image_processing::ApplyThresholdMaximumConnectedComponents(input, output, invalidMode ? SizeVec3Type{2, 1, 1} : SizeVec3Type{0, 1, 1}, options, std::atomic_bool{false});
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == (invalidMode ? -28638 : -8372));
+  REQUIRE(input.reads() == 0);
   REQUIRE(output.preparations == 0);
   REQUIRE(output.writes() == 0);
 }

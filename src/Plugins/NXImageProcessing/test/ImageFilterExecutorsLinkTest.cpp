@@ -65,6 +65,8 @@ TEST_CASE("NXImageProcessing::ImageFilterExecutors: Exported functions link", "[
   REQUIRE(binaryThinningImageFilterPtr != nullptr);
   auto* volatile thresholdMaximumConnectedComponentsImageFilterPtr = &image_processing::ExecuteThresholdMaximumConnectedComponentsImageFilter;
   REQUIRE(thresholdMaximumConnectedComponentsImageFilterPtr != nullptr);
+  auto* volatile thresholdWithOptionsPtr = &image_processing::ExecuteThresholdMaximumConnectedComponentsImageFilterWithOptions;
+  REQUIRE(thresholdWithOptionsPtr != nullptr);
   using MarkerExecutorType = Result<> (*)(DataStructure&, const DataPath&, const DataPath&, const DataPath&, const DataPath&, bool, bool, const std::atomic_bool&, const IFilter::MessageHandler&,
                                           image_processing::LabelConversionHandling);
   static_assert(std::is_same_v<decltype(&image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter), MarkerExecutorType>);

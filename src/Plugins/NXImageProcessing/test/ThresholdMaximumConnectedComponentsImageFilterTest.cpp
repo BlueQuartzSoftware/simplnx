@@ -22,6 +22,7 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Filter/Parameters.hpp"
+#include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
@@ -414,7 +415,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: ve
 {
   const ThresholdMaximumConnectedComponentsImageFilter filter;
   const auto defaults = filter.getDefaultArguments();
-  REQUIRE(filter.parametersVersion() == 1);
+  REQUIRE(filter.parametersVersion() == 3);
   REQUIRE(defaults.value<float64>(TmccFilterType::k_UpperBoundary_Key) == 65536.0);
   REQUIRE_FALSE(filter.parameters().contains("nonfinite_input_handling_index"));
   auto args = defaults;
@@ -425,7 +426,10 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: ve
   REQUIRE(parameter.at("version") == 1);
   REQUIRE(parameter.at("value").is_number());
   REQUIRE(parameter.at("value").get<float64>() == cutoff);
-  const auto restored = filter.fromJson(saved);
+  auto legacy = saved;
+  legacy["parameters_version"] = 1u;
+  legacy.erase("upper_boundary_mode_index");
+  const auto restored = filter.fromJson(legacy);
   SIMPLNX_RESULT_REQUIRE_VALID(restored);
   REQUIRE(restored.value().value<float64>(TmccFilterType::k_UpperBoundary_Key) == cutoff);
 }
@@ -568,4 +572,216 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: re
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
   image_integration::CheckThresholdComponents(IDataStore::StoreType::InMemory);
+}
+
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: upper boundary modes activate the cutoff and distinguish quiet and warned empty masks",
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
+{
+  const uint64 mode = GENERATE(0U, 1U, 2U);
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  const auto params = filter.parameters();
+  const auto* choicesPtr = dynamic_cast<const ChoicesParameter*>(params.at(TmccFilterType::k_UpperBoundaryMode_Key).get());
+  REQUIRE(choicesPtr != nullptr);
+  REQUIRE(choicesPtr->choices() == std::vector<std::string>{"Enter a cutoff", "Use full image range", "Select no pixels"});
+  DataStructure dataStructure;
+  const auto inputPath = rt::BuildImageFromPattern<int32>(dataStructure, 2, 1, 1, {70000, 70002});
+  auto args = ThresholdArguments(inputPath, {.outside_value = 7});
+  REQUIRE(args.value<uint64>(TmccFilterType::k_UpperBoundaryMode_Key) == 0);
+  args.insertOrAssign(TmccFilterType::k_UpperBoundaryMode_Key, mode);
+  REQUIRE(params.isParameterActive(TmccFilterType::k_UpperBoundary_Key, args) == (mode == 0));
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE(result.result.warnings().size() == (mode == 0 ? 1 : 0));
+  if(mode == 0)
+  {
+    REQUIRE(result.result.warnings().front().code == -28615);
+  }
+  RequireThresholdMask(dataStructure, inputPath, mode == 1 ? std::vector<uint8>{7, 1} : std::vector<uint8>{7, 7});
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: full range includes the exact native endpoint",
+                   "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]", int64, uint64, float64)
+{
+  const uint64 mode = GENERATE(1U, 2U);
+  const bool constant = std::is_floating_point_v<TestType>;
+  const TestType high = constant ? std::numeric_limits<TestType>::lowest() : std::numeric_limits<TestType>::max();
+  const TestType low = constant ? high : high - TestType{2};
+  DataStructure dataStructure;
+  const auto inputPath = rt::BuildImageFromPattern<TestType>(dataStructure, 2, 1, 1, {low, high});
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  auto args = ThresholdArguments(inputPath, {.upper_boundary = 0.0, .outside_value = 7});
+  args.insertOrAssign(TmccFilterType::k_UpperBoundaryMode_Key, mode);
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE(result.result.warnings().empty());
+  RequireThresholdMask(dataStructure, inputPath, mode == 2 ? std::vector<uint8>{7, 7} : std::vector<uint8>{static_cast<uint8>(constant ? 1 : 7), 1});
+}
+
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: old null and malformed cutoffs reject loading", "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
+{
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  auto saved = filter.toJson(filter.getDefaultArguments());
+  saved["parameters_version"] = 2;
+  saved.erase("upper_boundary_mode_index");
+  bool ambiguous = false;
+  SECTION("unsigned value lost in plain null")
+  {
+    saved["upper_boundary"] = nullptr;
+    ambiguous = true;
+  }
+  SECTION("unsigned value lost in wrapped null")
+  {
+    saved["upper_boundary"] = {{"value", nullptr}, {"version", 2}};
+    ambiguous = true;
+  }
+  SECTION("unrecognized token")
+  {
+    saved["upper_boundary"] = "Infinity";
+  }
+  SECTION("boolean is not a number")
+  {
+    saved["upper_boundary"] = true;
+  }
+  SECTION("unsupported wrapper version")
+  {
+    saved["upper_boundary"] = {{"value", "+Infinity"}, {"version", 0}};
+  }
+  SECTION("non-integral wrapper version")
+  {
+    saved["upper_boundary"] = {{"value", "-Infinity"}, {"version", 2.5}};
+  }
+  SECTION("missing wrapped value")
+  {
+    saved["upper_boundary"] = {{"version", 2}};
+  }
+  SECTION("current mode cannot accept historical strings")
+  {
+    saved["parameters_version"] = 3;
+    saved["upper_boundary"] = "-Infinity";
+  }
+  const auto result = filter.fromJson(nlohmann::json::parse(saved.dump()));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  if(ambiguous)
+  {
+    REQUIRE(result.errors().front().code == -28619);
+    for(const std::string text : {"Threshold Maximum Connected Components", "Upper Boundary", "Use full image range", "Select no pixels"})
+    {
+      REQUIRE(result.errors().front().message.find(text) != std::string::npos);
+    }
+  }
+}
+
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: programmatic saves cannot emit a nonfinite Upper Boundary",
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
+{
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  const uint64 mode = GENERATE(0U, 1U, 2U);
+  const float64 cutoff = GENERATE(std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity());
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(TmccFilterType::k_UpperBoundaryMode_Key, mode);
+  args.insertOrAssign(TmccFilterType::k_UpperBoundary_Key, cutoff);
+  if(mode == 0)
+  {
+    REQUIRE_THROWS_AS(filter.toJson(args), std::runtime_error);
+  }
+  else
+  {
+    const auto saved = nlohmann::json::parse(filter.toJson(args).dump());
+    REQUIRE(saved.at("upper_boundary").at("value") == 65536.0);
+    REQUIRE(saved.at("upper_boundary_mode_index").at("value") == mode);
+  }
+}
+
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: legacy saved cutoffs migrate to version three and execute with distinct warning counts",
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
+{
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  DataStructure dataStructure;
+  const auto inputPath = rt::BuildImageFromPattern<int32>(dataStructure, 2, 1, 1, {70000, 70002});
+  auto old = filter.toJson(ThresholdArguments(inputPath));
+  old.erase("upper_boundary_mode_index");
+  old["parameters_version"] = 2;
+  const bool wrapped = GENERATE(false, true);
+  uint64 mode = 0;
+  float64 cutoff = 65536.0;
+  nlohmann::json legacyValue = cutoff;
+  SECTION("missing cutoff defaults to the numeric mode")
+  {
+  }
+  SECTION("positive draft token selects the native range")
+  {
+    legacyValue = "+Infinity";
+    mode = 1;
+  }
+  SECTION("negative draft token intentionally selects no pixels")
+  {
+    legacyValue = "-Infinity";
+    mode = 2;
+  }
+  SECTION("finite legacy value remains exact")
+  {
+    cutoff = std::nextafter(70002.0, 0.0);
+    legacyValue = cutoff;
+  }
+  if(legacyValue == 65536.0)
+  {
+    old.erase("upper_boundary");
+  }
+  else
+  {
+    old["upper_boundary"] = wrapped ? nlohmann::json{{"value", legacyValue}, {"version", 2}} : legacyValue;
+  }
+  const auto restored = filter.fromJson(nlohmann::json::parse(old.dump()));
+  SIMPLNX_RESULT_REQUIRE_VALID(restored);
+  const auto saved = nlohmann::json::parse(filter.toJson(restored.value()).dump());
+  REQUIRE(saved.at("parameters_version") == 3);
+  REQUIRE(saved.at("upper_boundary_mode_index").at("value").is_number_unsigned());
+  REQUIRE(saved.at("upper_boundary_mode_index") == nlohmann::json{{"value", mode}, {"version", 1}});
+  REQUIRE(saved.at("upper_boundary") == nlohmann::json{{"value", cutoff}, {"version", 1}});
+  const auto current = filter.fromJson(saved);
+  SIMPLNX_RESULT_REQUIRE_VALID(current);
+  const auto result = filter.execute(dataStructure, current.value());
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const bool lowNumeric = mode == 0 && cutoff == 65536.0;
+  REQUIRE(result.result.warnings().size() == (lowNumeric ? 1 : 0));
+  if(lowNumeric)
+  {
+    REQUIRE(result.result.warnings().front().code == -28615);
+  }
+  std::vector<uint8> expected{0, 0};
+  if(mode == 1)
+  {
+    expected = {0, 1};
+  }
+  if(mode == 0 && !lowNumeric)
+  {
+    expected = {1, 0};
+  }
+  RequireThresholdMask(dataStructure, inputPath, expected);
+}
+
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: invalid current mode rejects preflight and execution",
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
+{
+  DataStructure dataStructure;
+  const auto inputPath = rt::BuildImageFromPattern<int32>(dataStructure, 2, 1, 1, {100, 101});
+  const ThresholdMaximumConnectedComponentsImageFilter filter;
+  auto args = ThresholdArguments(inputPath);
+  auto saved = filter.toJson(args);
+  const int invalidMode = GENERATE(-1, 3);
+  saved["upper_boundary_mode_index"]["value"] = invalidMode;
+  auto restored = filter.fromJson(nlohmann::json::parse(saved.dump()));
+  SIMPLNX_RESULT_REQUIRE_INVALID(restored);
+  REQUIRE(restored.errors().front().code == -28641);
+  REQUIRE(restored.errors().front().message.find(std::to_string(invalidMode)) != std::string::npos);
+  REQUIRE(restored.errors().back().code == IFilter::k_RequiresPipelineRepair);
+  args.insertOrAssign(TmccFilterType::k_UpperBoundaryMode_Key, static_cast<uint64>(invalidMode));
+  REQUIRE_THROWS_AS(filter.toJson(args), std::runtime_error);
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(dataStructure.getData(inputPath.replaceName("Output")) == nullptr);
 }

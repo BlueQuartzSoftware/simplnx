@@ -916,7 +916,7 @@ Guard these operations where they occur.
 - Otsu Multiple Thresholds fits the histogram using finite, mask-selected samples. Test the labels of the finite
   samples with a NaN first and with it later. The filter makes no guarantee about the label of a nonfinite input.
 - Threshold Maximum Connected Components uses finite intensities for its search bounds and assigns Outside Value to
-  nonfinite pixels. If no finite samples exist, fill with Outside Value. Upper Boundary is a finite numeric cutoff. If the cutoff is below the lowest finite pixel value after native conversion, fill with Outside Value and issue one warning.
+  nonfinite pixels. If no finite samples exist, fill with Outside Value. Use a finite Upper Boundary in numeric mode. A low numeric cutoff that excludes all pixels produces one warning. The explicit full-range mode uses native finite extrema. The explicit no-pixels mode writes Outside Value quietly.
 - Write Image preserves raw floating-point pixels. In color-table mode, finite values establish the palette range.
   Masked pixels use the mask color. Unmasked nonfinite pixels use the first palette color, including when there are
   no finite samples.
