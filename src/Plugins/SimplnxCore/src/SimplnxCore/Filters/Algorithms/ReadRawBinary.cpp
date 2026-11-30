@@ -89,10 +89,10 @@ Result<> ReadBinaryFile(IDataArray* dataArrayPtr, const std::string& filename, u
 {
   constexpr usize k_DefaultBlockSize = 1000000;
 
-  auto* dataArray = dynamic_cast<DataArray<T>*>(dataArrayPtr);
+  auto* typedArrayPtr = dynamic_cast<DataArray<T>*>(dataArrayPtr);
 
   const usize fileSize = fs::file_size(filename);
-  const usize numBytesToRead = dataArray->getSize() * sizeof(T);
+  const usize numBytesToRead = typedArrayPtr->getSize() * sizeof(T);
   const int32 err = SanityCheckFileSizeVersusAllocatedSize(numBytesToRead, fileSize, skipHeaderBytes);
 
   if(err < 0)
@@ -101,7 +101,7 @@ Result<> ReadBinaryFile(IDataArray* dataArrayPtr, const std::string& filename, u
   }
 
   const bool swapEndian = endian != static_cast<ChoicesParameter::ValueType>(nx::core::endian::native);
-  return ImportFromBinaryFile(std::filesystem::path(filename), *dataArray, skipHeaderBytes, k_DefaultBlockSize, swapEndian);
+  return ImportFromBinaryFile(std::filesystem::path(filename), *typedArrayPtr, skipHeaderBytes, k_DefaultBlockSize, swapEndian);
 }
 } // namespace
 

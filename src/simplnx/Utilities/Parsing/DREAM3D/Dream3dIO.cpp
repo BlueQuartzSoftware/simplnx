@@ -707,15 +707,15 @@ void WriteXdmf(std::ostream& out, const DataStructure& dataStructure, std::strin
 
   for(const auto& [identifier, object] : dataStructure)
   {
-    const auto* geometry = dynamic_cast<const IGeometry*>(object.get());
-    if(geometry == nullptr)
+    const auto* geometryPtr = dynamic_cast<const IGeometry*>(object.get());
+    if(geometryPtr == nullptr)
     {
       continue;
     }
 
-    std::string geomName = geometry->getName();
+    std::string geomName = geometryPtr->getName();
 
-    IGeometry::Type geomType = geometry->getGeomType();
+    IGeometry::Type geomType = geometryPtr->getGeomType();
 
     switch(geomType)
     {
@@ -2468,8 +2468,8 @@ static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, co
   case 1:
     return FinishImportingLegacyDataContainer(dataStructure, parentReader, dataPath);
   case 2: {
-    auto* geometry = dataStructure.getDataAs<IGeometry>(dataPath.getParent());
-    if(geometry != nullptr)
+    auto* geometryPtr = dataStructure.getDataAs<IGeometry>(dataPath.getParent());
+    if(geometryPtr != nullptr)
     {
       auto geometryGroup = parentReader.openGroup(dataPath[0]).openGroup(legacy::k_GeometryTag.c_str());
       auto dataset = geometryGroup.openDataset(dataPath.getTargetName());

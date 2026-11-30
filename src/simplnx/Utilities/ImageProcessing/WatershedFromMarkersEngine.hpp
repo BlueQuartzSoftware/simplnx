@@ -1058,7 +1058,7 @@ Result<> ApplyWatershedFromMarkersResident(const AbstractDataStore<TInput>& inSt
     return {};
   }
   const int64 vol = nX * nY * nZ;
-  const usize N = static_cast<usize>(vol);
+  const usize totalVoxels = static_cast<usize>(vol);
 
   // Connectivity offset set, in ITK's shaped-neighborhood-iterator activation (ascending neighborhood-index) order.
   const int effDim = (nZ > 1) ? 3 : 2;
@@ -1091,32 +1091,32 @@ Result<> ApplyWatershedFromMarkersResident(const AbstractDataStore<TInput>& inSt
   std::vector<uint32> outBuf;
   try
   {
-    inBuf.resize(N);
-    markerBuf.resize(N);
-    outBuf.assign(N, uint32{0}); // wsLabel = 0; the init pass overwrites marker pixels + re-confirms non-markers
+    inBuf.resize(totalVoxels);
+    markerBuf.resize(totalVoxels);
+    outBuf.assign(totalVoxels, uint32{0}); // wsLabel = 0; the init pass overwrites marker pixels + re-confirms non-markers
     if(markWatershedLine)
     {
-      status.assign(N, uint8{0}); // ITK's statusImage->FillBuffer(false)
+      status.assign(totalVoxels, uint8{0}); // ITK's statusImage->FillBuffer(false)
     }
   } catch(const std::bad_alloc&)
   {
     return MakeErrorResult(
         detail::k_WatershedResidentOutOfMemory,
-        fmt::format("Morphological watershed could not allocate resident working buffers for {} voxels. Input element bytes: {}; watershed line: {}.", N, sizeof(TInput), markWatershedLine));
+        fmt::format("Morphological watershed could not allocate resident working buffers for {} voxels. Input element bytes: {}; watershed line: {}.", totalVoxels, sizeof(TInput), markWatershedLine));
   }
 
   // Sequentially load inStore -> inBuf and markerStore -> markerBuf in 65536-element chunks (near-zero overhead in-core;
   // coalesced chunk reads OOC). Honor cancellation per chunk and propagate any read error.
   {
     constexpr usize k_Chunk = 65536;
-    progressThrottle.reset(N, "Loading Watershed Inputs");
-    for(usize s = 0; s < N; s += k_Chunk)
+    progressThrottle.reset(totalVoxels, "Loading Watershed Inputs");
+    for(usize s = 0; s < totalVoxels; s += k_Chunk)
     {
       if(shouldCancel)
       {
         return {};
       }
-      const usize n = std::min(k_Chunk, N - s);
+      const usize n = std::min(k_Chunk, totalVoxels - s);
       if(Result<> r = inStore.copyIntoBuffer(s, nonstd::span<TInput>(inBuf.data() + s, n)); r.invalid())
       {
         return r;
@@ -1410,10 +1410,10 @@ Result<> ApplyWatershedFromMarkersResident(const AbstractDataStore<TInput>& inSt
   {
     constexpr usize k_Chunk = 65536;
     messageHandler.sendInfoMessage("Writing Watershed Labels");
-    progressThrottle.reset(N, "Writing Watershed Labels");
-    for(usize s = 0; s < N; s += k_Chunk)
+    progressThrottle.reset(totalVoxels, "Writing Watershed Labels");
+    for(usize s = 0; s < totalVoxels; s += k_Chunk)
     {
-      const usize n = std::min(k_Chunk, N - s);
+      const usize n = std::min(k_Chunk, totalVoxels - s);
       if(Result<> r = outStore.copyFromBuffer(s, nonstd::span<const uint32>(outBuf.data() + s, n)); r.invalid())
       {
         return r;

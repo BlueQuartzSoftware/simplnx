@@ -11,9 +11,9 @@ TEST_CASE("simplnx::RenameDataAction: clone keeps every setting", "[simplnx][Ren
   CAPTURE(overwrite);
   const RenameDataAction action(sourcePath, "Renamed", overwrite);
   const auto clonePtr = action.clone();
-  const auto* clone = dynamic_cast<const RenameDataAction*>(clonePtr.get());
-  REQUIRE(clone != nullptr);
-  CHECK(clone->path() == sourcePath);
-  CHECK(clone->newName() == "Renamed");
-  CHECK(clone->overwrite() == overwrite);
+  const auto* typedClonePtr = dynamic_cast<const RenameDataAction*>(clonePtr.get());
+  REQUIRE(typedClonePtr != nullptr);
+  CHECK(typedClonePtr->path() == sourcePath);
+  CHECK(typedClonePtr->newName() == "Renamed");
+  CHECK(typedClonePtr->overwrite() == overwrite);
 }

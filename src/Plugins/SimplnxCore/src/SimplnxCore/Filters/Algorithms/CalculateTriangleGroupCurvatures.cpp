@@ -337,7 +337,7 @@ void CalculateTriangleGroupCurvatures::operator()() const
         b[m] = z; // The Z Values
       }
 
-      Eigen::Matrix2d M;
+      Eigen::Matrix2d weingarten;
 
       if(!m_UseNormalsForCurveFitting)
       {
@@ -345,7 +345,7 @@ void CalculateTriangleGroupCurvatures::operator()() const
         Vector3dType sln1 = a.colPivHouseholderQr().solve(b);
         // Now that we have the A, B, C constants we can solve the Eigen value/vector problem
         // to get the principal curvatures and principal directions.
-        M << sln1(0), sln1(1), sln1(1), sln1(2);
+        weingarten << sln1(0), sln1(1), sln1(1), sln1(2);
       }
       else
       {
@@ -353,18 +353,18 @@ void CalculateTriangleGroupCurvatures::operator()() const
         Vector7dType sln1 = a.colPivHouseholderQr().solve(b);
         // Now that we have the A, B, C, D, E, F & G constants we can solve the Eigen value/vector problem
         // to get the principal curvatures and principal directions.
-        M << sln1(0), sln1(1), sln1(1), sln1(2);
+        weingarten << sln1(0), sln1(1), sln1(1), sln1(2);
       }
 
       if(computeWeingartenMatrix)
       {
-        m_WeingartenMatrix->setComponent(triId, 0, M.coeff(0, 0));
-        m_WeingartenMatrix->setComponent(triId, 1, M.coeff(0, 1));
-        m_WeingartenMatrix->setComponent(triId, 2, M.coeff(1, 0));
-        m_WeingartenMatrix->setComponent(triId, 3, M.coeff(1, 1));
+        m_WeingartenMatrix->setComponent(triId, 0, weingarten.coeff(0, 0));
+        m_WeingartenMatrix->setComponent(triId, 1, weingarten.coeff(0, 1));
+        m_WeingartenMatrix->setComponent(triId, 2, weingarten.coeff(1, 0));
+        m_WeingartenMatrix->setComponent(triId, 3, weingarten.coeff(1, 1));
       }
 
-      Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig(M);
+      Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig(weingarten);
       Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d>::RealVectorType eValues = eig.eigenvalues();
       Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d>::MatrixType eVectors = eig.eigenvectors();
 

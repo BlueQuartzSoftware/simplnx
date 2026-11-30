@@ -879,12 +879,12 @@ PYBIND11_MODULE(simplnx, mod)
   py::class_<Uuid> uuid(mod, "Uuid");
   uuid.def(py::init<>());
   uuid.def(py::init([](std::string_view text) {
-    std::optional<Uuid> uuid_ = Uuid::FromString(text);
-    if(!uuid_.has_value())
+    std::optional<Uuid> parsedUuid = Uuid::FromString(text);
+    if(!parsedUuid.has_value())
     {
       throw std::invalid_argument(fmt::format("Invalid uuid string '{}'", text));
     }
-    return *uuid_;
+    return *parsedUuid;
   }));
   uuid.def("__str__", &Uuid::str);
   uuid.def("__repr__", [](const Uuid& self) { return fmt::format("<simplnx.Uuid('{}')>", self.str()); });
@@ -1112,10 +1112,10 @@ PYBIND11_MODULE(simplnx, mod)
       return outputPaths;
     }
 
-    auto result_ = nx::core::GetAllChildDataPaths(self, parentPath);
-    if(result_)
+    auto childPathsResult = nx::core::GetAllChildDataPaths(self, parentPath);
+    if(childPathsResult)
     {
-      return result_.value();
+      return childPathsResult.value();
     }
     return std::vector<DataPath>{};
   });
@@ -1137,10 +1137,10 @@ PYBIND11_MODULE(simplnx, mod)
       return std::vector<DataPath>{};
     }
 
-    auto result_ = nx::core::GetAllChildDataPaths(self, pathConversionResult.value());
-    if(result_)
+    auto childPathsResult = nx::core::GetAllChildDataPaths(self, pathConversionResult.value());
+    if(childPathsResult)
     {
-      return result_.value();
+      return childPathsResult.value();
     }
     return std::vector<DataPath>{};
   });
@@ -1778,28 +1778,28 @@ PYBIND11_MODULE(simplnx, mod)
   preflightResult.def(py::init<>());
   preflightResult.def(py::init<>([](std::optional<OutputActions> outputActions_, std::optional<std::vector<Error>> errors, std::optional<std::vector<Warning>> warnings,
                                     std::optional<std::vector<IFilter::PreflightValue>> preflightValues) {
-                        IFilter::PreflightResult result_{};
+                        IFilter::PreflightResult newPreflightResult{};
                         if(outputActions_.has_value() && errors.has_value())
                         {
                           throw std::invalid_argument("IFilter.PreflightResult cannot be constructed with both output_actions and errors set");
                         }
                         if(outputActions_.has_value())
                         {
-                          result_.output_actions = {std::move(*outputActions_)};
+                          newPreflightResult.output_actions = {std::move(*outputActions_)};
                         }
                         if(errors.has_value())
                         {
-                          result_.output_actions = {nonstd::make_unexpected(std::move(*errors))};
+                          newPreflightResult.output_actions = {nonstd::make_unexpected(std::move(*errors))};
                         }
                         if(warnings.has_value())
                         {
-                          result_.output_actions.warnings() = std::move(*warnings);
+                          newPreflightResult.output_actions.warnings() = std::move(*warnings);
                         }
                         if(preflightValues.has_value())
                         {
-                          result_.output_values = std::move(*preflightValues);
+                          newPreflightResult.output_values = std::move(*preflightValues);
                         }
-                        return result_;
+                        return newPreflightResult;
                       }),
                       "output_actions"_a = py::none(), "errors"_a = py::none(), "warnings"_a = py::none(), "preflight_values"_a = py::none());
   preflightResult.def("set_errors", [](IFilter::PreflightResult& self, std::vector<Error> errors) { self.output_actions.expected = nonstd::make_unexpected(std::move(errors)); });
@@ -1837,16 +1837,16 @@ PYBIND11_MODULE(simplnx, mod)
   filter.def("preflight2", [internalsPtr](const IFilter& self, DataStructure& dataStructure_, const py::kwargs& kwargs) {
     Arguments convertedArgs = ConvertDictToArgs(*internalsPtr, self.parameters(), kwargs);
     py::gil_scoped_release releaseGIL{};
-    IFilter::PreflightResult result_ = self.preflight(dataStructure_, convertedArgs, CreatePyMessageHandler());
-    return result_;
+    IFilter::PreflightResult filterPreflightResult = self.preflight(dataStructure_, convertedArgs, CreatePyMessageHandler());
+    return filterPreflightResult;
   });
   filter.def(
       "execute2",
       [internalsPtr](const IFilter& self, DataStructure& dataStructure_, const py::kwargs& kwargs) {
         Arguments convertedArgs = ConvertDictToArgs(*internalsPtr, self.parameters(), kwargs);
         py::gil_scoped_release releaseGIL{};
-        IFilter::ExecuteResult result_ = self.execute(dataStructure_, convertedArgs, nullptr, CreatePyMessageHandler());
-        return result_;
+        IFilter::ExecuteResult filterExecuteResult = self.execute(dataStructure_, convertedArgs, nullptr, CreatePyMessageHandler());
+        return filterExecuteResult;
       },
       "data_structure"_a, "Executes the filter");
 
@@ -2008,8 +2008,8 @@ PYBIND11_MODULE(simplnx, mod)
 
     for(const FilterHandle& handle : filterHandles)
     {
-      py::object filter_ = py::cast(filterListPtr->createFilter(handle.getFilterId()));
-      py::type filterType = py::type::of(filter_);
+      py::object filterObject = py::cast(filterListPtr->createFilter(handle.getFilterId()));
+      py::type filterType = py::type::of(filterObject);
       pyFilterList.push_back(filterType);
     }
 
@@ -2021,8 +2021,8 @@ PYBIND11_MODULE(simplnx, mod)
     std::vector<py::type> filterList;
     for(const auto& handle : filterHandles)
     {
-      py::object filter_ = py::cast(corePluginPtr->createFilter(handle.getFilterId()));
-      py::type filterType = py::type::of(filter_);
+      py::object filterObject = py::cast(corePluginPtr->createFilter(handle.getFilterId()));
+      py::type filterType = py::type::of(filterObject);
       filterList.push_back(filterType);
     }
     return filterList;
@@ -2070,7 +2070,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_image_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const std::vector<uint64>& dims, const std::vector<float32>& origin, const std::vector<float32>& spacing,
          const std::string& cellAttrMatrixName) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_ImageGeometry));
@@ -2081,7 +2081,7 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(cellAttrMatrixName));
 
         // Return the filter Result so Python receives geometry metadata validation errors.
-        return filter_.execute(ds, args).result;
+        return geometryFilter.execute(ds, args).result;
       },
       "data_structure"_a, "geometry_path"_a, "dimensions"_a, "origin"_a, "spacing"_a, "cell_attr_matrix_name"_a = "Cell Data");
 
@@ -2089,7 +2089,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_rect_grid_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& xBoundsPath, const DataPath& yBoundsPath, const DataPath& zBoundsPath, const std::string& cellAttrMatrixName,
          ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_RectGridGeometry));
@@ -2100,15 +2100,15 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(cellAttrMatrixName));
         args.insertOrAssign(CreateGeometryFilter::k_ArrayHandling_Key, std::make_any<ChoicesParameter::ValueType>(to_underlying(arrayHandling)));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "x_bounds_path"_a, "y_bounds_path"_a, "z_bounds_path"_a, "cell_attr_matrix_name"_a = "Cell Data", "array_handling"_a = ArrayHandlingType::Copy);
 
   mod.def(
       "create_vertex_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const std::string& vertexAttrMatrixName, ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_VertexGeometry));
@@ -2117,8 +2117,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_VertexListPath_Key, std::make_any<DataPath>(verticesPath));
         args.insertOrAssign(CreateGeometryFilter::k_VertexAttributeMatrixName_Key, std::make_any<std::string>(vertexAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "array_handling"_a = ArrayHandlingType::Copy);
 
@@ -2126,7 +2126,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_edge_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const DataPath& edgeListPath, const std::string& vertexAttrMatrixName, const std::string& edgeAttrMatrixName,
          ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_EdgeGeometry));
@@ -2137,8 +2137,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_EdgeListPath_Key, std::make_any<DataPath>(edgeListPath));
         args.insertOrAssign(CreateGeometryFilter::k_EdgeAttributeMatrixName_Key, std::make_any<std::string>(edgeAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "edge_list_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "edge_attr_matrix_name"_a = "Edge Data",
       "array_handling"_a = ArrayHandlingType::Copy);
@@ -2147,7 +2147,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_triangle_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const DataPath& triangleListPath, const std::string& vertexAttrMatrixName,
          const std::string& faceAttrMatrixName, ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_TriangleGeometry));
@@ -2158,8 +2158,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_TriangleListPath_Key, std::make_any<DataPath>(triangleListPath));
         args.insertOrAssign(CreateGeometryFilter::k_FaceAttributeMatrixName_Key, std::make_any<std::string>(faceAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "triangle_list_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "face_attr_matrix_name"_a = "Face Data",
       "array_handling"_a = ArrayHandlingType::Copy);
@@ -2168,7 +2168,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_quad_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const DataPath& quadListPath, const std::string& vertexAttrMatrixName, const std::string& faceAttrMatrixName,
          ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_QuadGeometry));
@@ -2179,8 +2179,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_QuadrilateralListPath_Key, std::make_any<DataPath>(quadListPath));
         args.insertOrAssign(CreateGeometryFilter::k_FaceAttributeMatrixName_Key, std::make_any<std::string>(faceAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "quad_list_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "face_attr_matrix_name"_a = "Quad Data",
       "array_handling"_a = ArrayHandlingType::Copy);
@@ -2189,7 +2189,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_tetrahedral_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const DataPath& tetrahedralListPath, const std::string& vertexAttrMatrixName,
          const std::string& cellAttrMatrixName, ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_TetGeometry));
@@ -2200,8 +2200,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_TetrahedralListPath_Key, std::make_any<DataPath>(tetrahedralListPath));
         args.insertOrAssign(CreateGeometryFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(cellAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "tetrahedral_list_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "cell_attr_matrix_name"_a = "Cell Data",
       "array_handling"_a = ArrayHandlingType::Copy);
@@ -2210,7 +2210,7 @@ PYBIND11_MODULE(simplnx, mod)
       "create_hexahedral_geometry",
       [](DataStructure& ds, const DataPath& geometryPath, const DataPath& verticesPath, const DataPath& hexahedralListPath, const std::string& vertexAttrMatrixName,
          const std::string& cellAttrMatrixName, ArrayHandlingType arrayHandling) {
-        CreateGeometryFilter filter_;
+        CreateGeometryFilter geometryFilter;
         Arguments args;
 
         args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, std::make_any<ChoicesParameter::ValueType>(CreateGeometryFilter::k_HexGeometry));
@@ -2221,8 +2221,8 @@ PYBIND11_MODULE(simplnx, mod)
         args.insertOrAssign(CreateGeometryFilter::k_HexahedralListPath_Key, std::make_any<DataPath>(hexahedralListPath));
         args.insertOrAssign(CreateGeometryFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(cellAttrMatrixName));
 
-        IFilter::ExecuteResult executeResult_ = filter_.execute(ds, args);
-        return executeResult_.result;
+        IFilter::ExecuteResult geometryResult = geometryFilter.execute(ds, args);
+        return geometryResult.result;
       },
       "data_structure"_a, "geometry_path"_a, "vertices_path"_a, "hexahedral_list_path"_a, "vertex_attr_matrix_name"_a = "Vertex Data", "cell_attr_matrix_name"_a = "Cell Data",
       "array_handling"_a = ArrayHandlingType::Copy);
