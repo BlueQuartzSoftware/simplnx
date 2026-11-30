@@ -8,9 +8,9 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <numbers>
@@ -2131,7 +2131,7 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
     outWriteBuf.resize(tupleCount * outputNumComps);
     if(result.is_scalar)
     {
-      std::fill(outWriteBuf.begin(), outWriteBuf.end(), result.scalar_value);
+      std::ranges::fill(outWriteBuf, result.scalar_value);
     }
     else
     {

@@ -1,4 +1,5 @@
 #include "PipelineFilter.hpp"
+#include <algorithm>
 #include <fmt/format.h>
 #include <utility>
 
@@ -10,7 +11,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <sstream>
 
@@ -367,7 +367,7 @@ bool CheckIfRename(const DataPath& path1, const DataPath& path2)
 std::vector<DataPath> GetOverlap(const std::vector<DataPath>& group1, const std::vector<DataPath>& group2)
 {
   std::vector<DataPath> overlap;
-  std::set_intersection(group1.begin(), group1.end(), group2.begin(), group2.end(), std::inserter(overlap, overlap.begin()));
+  std::ranges::set_intersection(group1, group2, std::inserter(overlap, overlap.begin()), std::less<>{});
   return overlap;
 }
 
@@ -381,8 +381,8 @@ void RemoveOverlap(std::vector<DataPath>& group1, std::vector<DataPath>& group2)
   auto overlap = GetOverlap(group1, group2);
   for(const auto& value : overlap)
   {
-    group1.erase(std::remove(group1.begin(), group1.end(), value), group1.end());
-    group2.erase(std::remove(group2.begin(), group2.end(), value), group2.end());
+    std::erase(group1, value);
+    std::erase(group2, value);
   }
 }
 
@@ -447,11 +447,11 @@ PipelineFilter::RenamedPathsType GetConfirmedRenamePaths(const PipelineFilter::R
   PipelineFilter::RenamedPathsType confirmed;
   for(const auto& renamedPair : renamedPairs)
   {
-    if(std::find(rejectedFirstPaths.begin(), rejectedFirstPaths.end(), renamedPair.first) != rejectedFirstPaths.end())
+    if(std::ranges::find(rejectedFirstPaths, renamedPair.first) != rejectedFirstPaths.end())
     {
       continue;
     }
-    if(std::find(rejectedSecondPaths.begin(), rejectedSecondPaths.end(), renamedPair.second) != rejectedSecondPaths.end())
+    if(std::ranges::find(rejectedSecondPaths, renamedPair.second) != rejectedSecondPaths.end())
     {
       continue;
     }
@@ -766,7 +766,7 @@ Result<std::unique_ptr<PipelineFilter>> PipelineFilter::FromSIMPLJson(const nloh
     for(const auto& [parameterName, parameter] : pipelineFilter->getFilter()->parameters())
     {
       IParameter::AcceptedTypesType acceptedTypes = parameter->acceptedTypes();
-      auto iter = std::find(acceptedTypes.cbegin(), acceptedTypes.cend(), std::type_index(argumentsResult.value().at(parameterName).type()));
+      auto iter = std::ranges::find(acceptedTypes, std::type_index(argumentsResult.value().at(parameterName).type()));
       if(iter == acceptedTypes.cend())
       {
         exceptionMessageStream << fmt::format("SIMPL Json conversion error.\n  Filter: '{}'\n  Parameter Key: '{}'\nThe mapping from SIMPL Parameter type to SIMPLNX Parameter type is incorrect. This "

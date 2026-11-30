@@ -12,13 +12,13 @@
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/Pipeline/PlaceholderFilter.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
 #include <exception>
 #include <new>
 
-#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
@@ -738,7 +738,7 @@ Pipeline::iterator Pipeline::find(AbstractPipelineNode* targetNode)
     return end();
   }
 
-  return std::find_if(begin(), end(), [=](const std::shared_ptr<AbstractPipelineNode>& node) { return node.get() == targetNode; });
+  return std::ranges::find_if(m_Collection, [=](const std::shared_ptr<AbstractPipelineNode>& node) { return node.get() == targetNode; });
 }
 
 Pipeline::const_iterator Pipeline::find(const AbstractPipelineNode* targetNode) const
@@ -748,7 +748,7 @@ Pipeline::const_iterator Pipeline::find(const AbstractPipelineNode* targetNode) 
     return end();
   }
 
-  return std::find_if(begin(), end(), [=](const std::shared_ptr<AbstractPipelineNode>& node) { return node.get() == targetNode; });
+  return std::ranges::find_if(m_Collection, [=](const std::shared_ptr<AbstractPipelineNode>& node) { return node.get() == targetNode; });
 }
 
 std::unique_ptr<AbstractPipelineNode> Pipeline::deepCopy() const

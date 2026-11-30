@@ -326,8 +326,8 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Masked Bulk Reads Cross Chunk Bou
   auto* maskArrayPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {k_NumTuples}, {1});
   auto& inputStore = inputArrayPtr->getDataStoreRef();
   auto& maskStore = maskArrayPtr->getDataStoreRef();
-  std::fill(inputStore.begin(), inputStore.end(), int32{0});
-  std::fill(maskStore.begin(), maskStore.end(), uint8{1});
+  inputStore.fill(int32{0});
+  maskStore.fill(uint8{1});
   inputStore[65535] = 4;
   inputStore[65536] = 8;
   inputStore[65537] = 100;

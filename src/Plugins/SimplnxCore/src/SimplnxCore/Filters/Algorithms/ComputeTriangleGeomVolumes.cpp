@@ -1,5 +1,7 @@
 #include "ComputeTriangleGeomVolumes.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
@@ -37,7 +39,7 @@ Result<> ComputeTriangleGeomVolumes::operator()()
   const SharedVertexListType& vertexCoords = triangleGeom.getVertices()->getDataStoreRef();
   const auto& faceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_array_path)->getDataStoreRef();
 
-  auto maxFaceLabel = std::max_element(faceLabels.begin(), faceLabels.end()); // Ensure the max value is set.
+  auto maxFaceLabel = std::ranges::max_element(faceLabels); // Ensure the max value is set.
 
   ShapeType tDims = {static_cast<usize>(*maxFaceLabel) + 1ULL};
   auto& featAttrMat = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_attribute_matrix_path);

@@ -232,14 +232,14 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber OFF prefligh
                                     "Image/Other Feature Data\n"
                                     "If one holds Feature data, its values describe the original geometry. Recompute them. Ensemble arrays retain their stored values. "
                                     "Recompute any Ensemble statistics that depend on the geometry's cells or elements.");
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value.find("Image/Cell Feature Data/NumElements") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/NeighborList") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/Names") != std::string::npos);
   CHECK(it->value.find("Ensemble") == std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
   CHECK(filter.parametersVersion() == 2);
   auto applyResult = result.output_actions.value().applyRegular(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
@@ -266,9 +266,9 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear OFF preflight", "[Simplnx
   const auto& warning = result.output_actions.warnings().front();
   CHECK(warning.code == -4041);
   CHECK(warning.message.find("\nImage/Cell Feature Data\n") != std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  CHECK(std::any_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::any_of(result.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; }));
 }
 
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear OFF ignores stored renumber", "[SimplnxCore][ResampleImageGeom][ResampleImageGeomFilter][ClearFeatureAM]")
@@ -290,7 +290,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear OFF ignores stored renumb
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
 }
 
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: StrictFeatureIds preflight", "[SimplnxCore][ResampleImageGeom][ResampleImageGeomFilter][StrictFeatureIds]")
@@ -407,7 +407,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber ON execute",
   ResampleImageGeomFilter filter;
   auto preflight = filter.preflight(dataStructure, MakeFeatureResampleArgs(true, true));
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  const auto info = std::find_if(preflight.output_values.begin(), preflight.output_values.end(), [](const auto& value) { return value.name == "Cleared Feature Data"; });
+  const auto info = std::ranges::find_if(preflight.output_values, [](const auto& value) { return value.name == "Cleared Feature Data"; });
   REQUIRE(info != preflight.output_values.end());
   CHECK(info->value.find("Recompute any of the following Data Arrays:\n") != std::string::npos);
   CHECK(info->value.find("\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the resample.") != std::string::npos);
@@ -538,8 +538,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Shared utility defaults preserve Feat
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(),
-                     [](const auto& value) { return value.name == "Feature Data Not Cleared" || value.name == "Cleared Feature Data" || value.name == "Invalidated NeighborLists"; }));
+  CHECK(std::ranges::none_of(result.output_values,
+                             [](const auto& value) { return value.name == "Feature Data Not Cleared" || value.name == "Cleared Feature Data" || value.name == "Invalidated NeighborLists"; }));
   auto applyResult = result.output_actions.value().applyRegular(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
   const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({"Resampled", "Cell Feature Data"}));
@@ -1163,8 +1163,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Child names containing the geometry n
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -1360,7 +1360,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: SIMPL conversion Feature option
     auto converted = ResampleImageGeomFilter::FromSIMPLJson(json);
     SIMPLNX_RESULT_REQUIRE_INVALID(converted);
     const auto& errors = converted.errors();
-    CHECK(std::any_of(errors.cbegin(), errors.cend(), [](const Error& error) { return error.code == -571 && error.message.starts_with("Key `FeatureIdsArrayPath` not found"); }));
+    CHECK(std::ranges::any_of(errors, [](const Error& error) { return error.code == -571 && error.message.starts_with("Key `FeatureIdsArrayPath` not found"); }));
   }
 
   SECTION("Malformed Feature paths report a conversion error when renumbering is off")
@@ -1393,7 +1393,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: SIMPL converted preflight", "[S
   SIMPLNX_RESULT_REQUIRE_VALID(converted);
   auto preflight = ResampleImageGeomFilter().preflight(dataStructure, converted.value());
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  const auto cleared = std::find_if(preflight.output_values.begin(), preflight.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  const auto cleared = std::ranges::find_if(preflight.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(cleared != preflight.output_values.end());
   CHECK(cleared->value.find("Image/Cell Feature Data/NumElements") != std::string::npos);
 }

@@ -441,46 +441,43 @@ constexpr DataType StringToDataType(std::string_view dataTypeString)
   {
     return DataType::uint8;
   }
-  else if(dataTypeString == DataTypeToString(DataType::int16).view())
+  if(dataTypeString == DataTypeToString(DataType::int16).view())
   {
     return DataType::int16;
   }
-  else if(dataTypeString == DataTypeToString(DataType::uint16).view())
+  if(dataTypeString == DataTypeToString(DataType::uint16).view())
   {
     return DataType::uint16;
   }
-  else if(dataTypeString == DataTypeToString(DataType::int32).view())
+  if(dataTypeString == DataTypeToString(DataType::int32).view())
   {
     return DataType::int32;
   }
-  else if(dataTypeString == DataTypeToString(DataType::uint32).view())
+  if(dataTypeString == DataTypeToString(DataType::uint32).view())
   {
     return DataType::uint32;
   }
-  else if(dataTypeString == DataTypeToString(DataType::int64).view())
+  if(dataTypeString == DataTypeToString(DataType::int64).view())
   {
     return DataType::int64;
   }
-  else if(dataTypeString == DataTypeToString(DataType::uint64).view())
+  if(dataTypeString == DataTypeToString(DataType::uint64).view())
   {
     return DataType::uint64;
   }
-  else if(dataTypeString == DataTypeToString(DataType::float32).view())
+  if(dataTypeString == DataTypeToString(DataType::float32).view())
   {
     return DataType::float32;
   }
-  else if(dataTypeString == DataTypeToString(DataType::float64).view())
+  if(dataTypeString == DataTypeToString(DataType::float64).view())
   {
     return DataType::float64;
   }
-  else if(dataTypeString == DataTypeToString(DataType::boolean).view())
+  if(dataTypeString == DataTypeToString(DataType::boolean).view())
   {
     return DataType::boolean;
   }
-  else
-  {
-    throw std::runtime_error("nx::core::StringToDataType: No known DataType matches the given string value.");
-  }
+  throw std::runtime_error("nx::core::StringToDataType: No known DataType matches the given string value.");
 }
 
 /**

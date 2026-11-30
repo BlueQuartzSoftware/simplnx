@@ -8,6 +8,7 @@
 #include <cassert>
 #include <cctype>
 #include <limits>
+#include <ranges>
 
 namespace fs = std::filesystem;
 
@@ -85,20 +86,20 @@ std::string StripCR(std::string s)
 std::string Trim(const std::string& s)
 {
   const auto notSpace = [](unsigned char c) { return std::isspace(c) == 0; };
-  auto begin = std::find_if(s.begin(), s.end(), notSpace);
-  auto end = std::find_if(s.rbegin(), s.rend(), notSpace).base();
+  auto begin = std::ranges::find_if(s, notSpace);
+  auto end = std::ranges::find_if(std::ranges::reverse_view(s), notSpace).base();
   return (begin < end) ? std::string(begin, end) : std::string{};
 }
 
 std::string ToLower(std::string s)
 {
-  std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   return s;
 }
 
 std::string ToUpper(std::string s)
 {
-  std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+  std::ranges::transform(s, s.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
   return s;
 }
 

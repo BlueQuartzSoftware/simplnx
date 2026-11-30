@@ -196,7 +196,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC normalize blocks match in
   constexpr uint64 k_GrantedBytes = 2ULL * (k_BlockValues * sizeof(float64) + sizeof(ImageProcessing::detail::NormalizeStatisticsBlock<float64>));
   DataStore<float64> inMemoryStore(ShapeType{k_ValueCount}, ShapeType{1}, 0.0);
   OocStatisticsStore<float64> oocStore(k_ValueCount);
-  constexpr std::array<float64, 8> k_Pattern = {1.0e12, 1.0, -1.0e12, 0.125, 3.141592653589793, -2.75, 1.0e-9, -1.0e-9};
+  constexpr std::array<float64, 8> k_Pattern = {1.0e12, 1.0, -1.0e12, 0.125, std::numbers::pi, -2.75, 1.0e-9, -1.0e-9};
   for(usize index = 0; index < k_ValueCount; ++index)
   {
     const float64 value = k_Pattern[index % k_Pattern.size()];
@@ -258,7 +258,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: an under-block OOC grant pres
   constexpr uint64 k_GrantedBytes = static_cast<uint64>(k_GrantedValues) * sizeof(float64);
   DataStore<float64> inMemoryStore(ShapeType{k_ValueCount}, ShapeType{1}, 0.0);
   OocStatisticsStore<float64> oocStore(k_ValueCount);
-  constexpr std::array<float64, 8> k_Pattern = {1.0e12, 1.0, -1.0e12, 0.125, 3.141592653589793, -2.75, 1.0e-9, -1.0e-9};
+  constexpr std::array<float64, 8> k_Pattern = {1.0e12, 1.0, -1.0e12, 0.125, std::numbers::pi, -2.75, 1.0e-9, -1.0e-9};
   for(usize index = 0; index < k_ValueCount; ++index)
   {
     const float64 value = k_Pattern[index % k_Pattern.size()];

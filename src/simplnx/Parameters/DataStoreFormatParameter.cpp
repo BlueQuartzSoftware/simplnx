@@ -3,6 +3,7 @@
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/Core/Application.hpp"
 
+#include <algorithm>
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
 #include <utility>
@@ -90,7 +91,7 @@ Result<> DataStoreFormatParameter::validate(const std::any& value) const
     return {};
   }
   const auto formats = AvailableValues();
-  if(std::find(formats.begin(), formats.end(), stringValue) == formats.end())
+  if(std::ranges::find(formats, stringValue) == formats.end())
   {
     std::string ss = fmt::format("DataStore format not known: '{}'", stringValue);
     return MakeErrorResult(k_BadFormatCode, ss);

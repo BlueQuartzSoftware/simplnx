@@ -3144,9 +3144,9 @@ TEST_CASE("CopyDataObjectExcludingAction: excludes every link and restores the s
   const auto* copyPtr = dynamic_cast<const CopyDataObjectExcludingAction*>(actions.actions[0].get());
   REQUIRE(copyPtr != nullptr);
   auto created = copyPtr->getAllCreatedPaths();
-  std::sort(created.begin(), created.end());
+  std::ranges::sort(created, std::less<>{}); // DataPath has only operator<, so std::ranges::less does not accept it.
   std::vector<DataPath> expected = {DataPath({"Copy", "Misc"}), DataPath({"Copy", "Misc", "Keep"}), DataPath({"Copy", "Misc", "Sub"})};
-  std::sort(expected.begin(), expected.end());
+  std::ranges::sort(expected, std::less<>{}); // DataPath has only operator<, so std::ranges::less does not accept it.
   CHECK(created == expected);
 
   const Result<> applyResult = copyPtr->apply(dataStructure, mode);
@@ -3211,7 +3211,7 @@ TEST_CASE("CopyDataObjectExcludingAction: cloned action excludes links below a r
   const auto* copyPtr = dynamic_cast<const CopyDataObjectExcludingAction*>(clonedAction.get());
   REQUIRE(copyPtr != nullptr);
   auto created = copyPtr->getAllCreatedPaths();
-  std::sort(created.begin(), created.end());
+  std::ranges::sort(created, std::less<>{}); // DataPath has only operator<, so std::ranges::less does not accept it.
   CHECK(created == std::vector<DataPath>{copyPath, copyPath.createChildPath("Keep"), copyPath.createChildPath("Sub")});
 
   OutputActions excludedCopies;

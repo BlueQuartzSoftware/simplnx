@@ -49,7 +49,7 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Bounding Box Skin", "[SimplnxCor
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
 
     // The artificial background skin is gone.
-    REQUIRE(labelPairs.count({-1, 0}) == 0);
+    REQUIRE(!labelPairs.contains({-1, 0}));
     // The cylinder's bottom cap survives -- this is the issue-2 fix.
     REQUIRE(labelPairs.count({-1, 1}) == 1);
     // The cylinder wall is untouched.
@@ -69,8 +69,8 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Bounding Box Skin", "[SimplnxCor
     // the cylinder surface remains -- which is closed on its own.
     surface_meshing_test::MeshResult meshResult = RunQuickSurfaceMesh(false, bounding_box_skin_mode::k_BackgroundBackedWallsOnly);
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
-    REQUIRE(labelPairs.count({-1, 0}) == 0);
-    REQUIRE(labelPairs.count({-1, 1}) == 0);
+    REQUIRE(!labelPairs.contains({-1, 0}));
+    REQUIRE(!labelPairs.contains({-1, 1}));
     REQUIRE(labelPairs.count({0, 1}) == 1);
 
     REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path));
@@ -144,7 +144,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Bounding Box Skin", "[SimplnxCore][Su
   {
     surface_meshing_test::MeshResult meshResult = RunSurfaceNets(true, bounding_box_skin_mode::k_BackgroundBackedWallsOnly);
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
-    REQUIRE(labelPairs.count({-1, 0}) == 0);
+    REQUIRE(!labelPairs.contains({-1, 0}));
     REQUIRE(labelPairs.count({-1, 1}) == 1);
     REQUIRE(labelPairs.count({0, 1}) == 1);
 
@@ -203,7 +203,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Bounding Box Skin", "[SimplnxCo
   {
     surface_meshing_test::MeshResult meshResult = RunM3C(true, bounding_box_skin_mode::k_BackgroundBackedWallsOnly);
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
-    REQUIRE(labelPairs.count({-1, 0}) == 0);
+    REQUIRE(!labelPairs.contains({-1, 0}));
     REQUIRE(labelPairs.count({-1, 1}) == 1);
     REQUIRE(labelPairs.count({0, 1}) == 1);
 
@@ -859,7 +859,7 @@ TEST_CASE("SimplnxCore::Bounding Box Skin: all three meshers agree on Face Label
     if(boundingBoxSkinMode == bounding_box_skin_mode::k_BackgroundBackedWallsOnly)
     {
       // The background-backed box skin must be gone.
-      CHECK(qsmLabelPairs.count({-1, 0}) == 0);
+      CHECK(!qsmLabelPairs.contains({-1, 0}));
     }
     else
     {
@@ -947,7 +947,7 @@ TEST_CASE("SimplnxCore::Bounding Box Skin: corner Feature stays watertight", "[S
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
     CHECK(labelPairs.count({-1, 1}) == 1);
     CHECK(labelPairs.count({0, 1}) == 1);
-    CHECK(labelPairs.count({-1, 0}) == 0);
+    CHECK(!labelPairs.contains({-1, 0}));
 
     REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path));
     const auto& triangleGeom = meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path);
@@ -971,7 +971,7 @@ TEST_CASE("SimplnxCore::Bounding Box Skin: corner Feature stays watertight", "[S
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
     CHECK(labelPairs.count({-1, 1}) == 1);
     CHECK(labelPairs.count({0, 1}) == 1);
-    CHECK(labelPairs.count({-1, 0}) == 0);
+    CHECK(!labelPairs.contains({-1, 0}));
 
     REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path));
     const auto& triangleGeom = meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path);
@@ -990,7 +990,7 @@ TEST_CASE("SimplnxCore::Bounding Box Skin: corner Feature stays watertight", "[S
     const auto labelPairs = surface_meshing_test::CollectLabelPairs(meshResult);
     CHECK(labelPairs.count({-1, 1}) == 1);
     CHECK(labelPairs.count({0, 1}) == 1);
-    CHECK(labelPairs.count({-1, 0}) == 0);
+    CHECK(!labelPairs.contains({-1, 0}));
 
     REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path));
     const auto& triangleGeom = meshResult.structure.getDataRefAs<TriangleGeom>(meshResult.triangle_geom_path);

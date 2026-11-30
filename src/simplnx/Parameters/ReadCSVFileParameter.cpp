@@ -30,6 +30,7 @@
 
 #include "ReadCSVFileParameter.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "simplnx/Common/TypesUtility.hpp"
@@ -173,6 +174,7 @@ Result<ReadASCIIWizardDataFilterParameterConverter::ValueType> ReadASCIIWizardDa
   value.tuple_dims = json[k_TupleDimsKey].get<std::vector<usize>>();
 
   value.skipped_array_mask.resize(dataTypeStrings.size());
+  // NOLINTNEXTLINE(modernize-use-ranges) std::ranges algorithms cannot write through std::vector<bool> iterators before C++23.
   std::transform(dataTypeStrings.begin(), dataTypeStrings.end(), value.skipped_array_mask.begin(), [](auto const& s) { return s == "Skip"; });
 
   bool headerIsCustom = json[k_HeaderIsCustomKey].get<bool>();

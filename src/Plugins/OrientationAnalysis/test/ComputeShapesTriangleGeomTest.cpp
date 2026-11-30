@@ -106,8 +106,12 @@ DataStructure MeshData(const ShapeMesh& mesh, const PointType& centroid, const F
     }
   }
   for(usize i = 0; i < mesh.faces.size(); i++)
+  {
     for(usize axis = 0; axis < 3; axis++)
+    {
       (*facesPtr)[3 * i + axis] = mesh.faces[i][axis];
+    }
+  }
   auto* faceDataPtr = AttributeMatrix::Create(data, "Face Data", {mesh.faces.size()}, geometryPtr->getId());
   auto* featureDataPtr = AttributeMatrix::Create(data, "Feature Data", {2}, geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
@@ -298,9 +302,15 @@ TEST_CASE("OrientationAnalysis::ComputeShapesTriangleGeom: Missing hits and nonc
   {
     ShapeMesh mesh;
     for(const float64 x : {-10.0, 10.0})
+    {
       for(const float64 y : {-20.0, 20.0})
+      {
         for(const float64 z : {-30.0, 30.0})
+        {
           AppendBox(mesh, PointType{x - 1, y - 2, z - 3}, PointType{x + 1, y + 2, z + 3});
+        }
+      }
+    }
     // Eight disjoint lobes have centroid zero and diagonal covariance
     // (100+1/3,400+4/3,900+3). All three coordinate rays miss every lobe.
     auto data = MeshData(mesh, PointType::Zero());

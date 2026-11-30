@@ -7,6 +7,7 @@
  * current filter parameters. Pipelines that use filters from plugins disabled in this build are skipped.
  */
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nlohmann/json.hpp>
 
@@ -16,7 +17,6 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -117,7 +117,7 @@ TEST_CASE("Prebuilt Pipelines: Parameter Keys Are Current", "[Pipeline][Prebuilt
     }
   }
 
-  std::sort(pipelinePaths.begin(), pipelinePaths.end());
+  std::ranges::sort(pipelinePaths);
 
   std::ostringstream failureReport;
   usize checkedCount = 0;

@@ -22,6 +22,7 @@
 
 #include <array>
 #include <cmath>
+#include <numbers>
 #include <set>
 
 namespace fs = std::filesystem;
@@ -64,7 +65,7 @@ const DataPath k_NewFeatureAMPath = k_ImageGeomPath.createChildPath(k_NewFeature
 // antiparallel directions into [0,90]. Quaternions use x,y,z,w order.
 std::array<float32, 4> QuatFromPhiDeg(float32 phiDeg)
 {
-  const float32 halfAngleRad = (phiDeg * 0.5f) * 3.14159265358979323846f / 180.0f;
+  const float32 halfAngleRad = (phiDeg * 0.5f) * std::numbers::pi_v<float> / 180.0f;
   return {std::sin(halfAngleRad), 0.0f, 0.0f, std::cos(halfAngleRad)};
 }
 
@@ -213,7 +214,7 @@ FixtureData BuildLargeBenchmarkFixture(usize dimension)
   for(usize z = 0; z < dimension; z++)
   {
     const int32 featureId = static_cast<int32>((z % k_RealFeatureCount) + 1);
-    std::fill(featureIdsSlice.begin(), featureIdsSlice.end(), featureId);
+    std::ranges::fill(featureIdsSlice, featureId);
     const Result<> writeResult = featureIdsStore->copyFromBuffer(z * sliceSize, nonstd::span<const int32>(featureIdsSlice.data(), featureIdsSlice.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }

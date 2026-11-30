@@ -367,11 +367,11 @@ char IsPointInTriangle(const nx::core::Vec3<T>& p0, const nx::core::Vec3<T>& p1,
     {
       return 'E';
     }
-    else if(zeroCount == 2)
+    if(zeroCount == 2)
     {
       return 'V';
     }
-    else if(zeroCount == 3)
+    if(zeroCount == 3)
     {
       return '?';
     }
@@ -526,11 +526,11 @@ char RayCrossesTriangle(const Ray<T>& ray, const Vec3<T>& p0, const Vec3<T>& p1,
     {
       return 'e';
     }
-    else if(zeroCount == 2)
+    if(zeroCount == 2)
     {
       return 'v';
     }
-    else if(zeroCount == 3)
+    if(zeroCount == 3)
     {
       return '?';
     }
@@ -572,11 +572,11 @@ char RayCrossesTriangle(const CachedRay<T>& ray, const Vec3<T>& p0, const Vec3<T
     {
       return 'e';
     }
-    else if(zeroCount == 2)
+    if(zeroCount == 2)
     {
       return 'v';
     }
-    else if(zeroCount == 3)
+    if(zeroCount == 3)
     {
       return '?';
     }
@@ -624,7 +624,7 @@ char RayIntersectsPlane(const Ray<T>& ray, const Vec3<T>& p0, const Vec3<T>& p1,
   {
     return 'q';
   }
-  else if(numerator == denominator)
+  if(numerator == denominator)
   {
     return 'r';
   }
@@ -671,7 +671,7 @@ char RayIntersectsPlane(const CachedRay<T>& ray, const Vec3<T>& p0, const Vec3<T
   {
     return 'q';
   }
-  else if(numerator == denominator)
+  if(numerator == denominator)
   {
     return 'r';
   }
@@ -706,14 +706,12 @@ char RayIntersectsTriangle(const Ray<T>& ray, const nx::core::Vec3<T>& p0, const
   {
     return IsPointInTriangle(p0, p1, p2, ray.getOrigin());
   }
-  else if(code == 'r')
+  if(code == 'r')
   {
     return IsPointInTriangle(p0, p1, p2, ray.getEndPoint());
   }
-  else
-  {
-    return code;
-  }
+
+  return code;
 }
 
 /**
@@ -743,14 +741,12 @@ char RayIntersectsTriangle(const CachedRay<T>& ray, const nx::core::Vec3<T>& p0,
   {
     return IsPointInTriangle(p0, p1, p2, ray.getOrigin());
   }
-  else if(code == 'r')
+  if(code == 'r')
   {
     return IsPointInTriangle(p0, p1, p2, ray.getEndPointRef());
   }
-  else
-  {
-    return code;
-  }
+
+  return code;
 }
 
 /**
@@ -814,11 +810,8 @@ char IsPointInPolyhedron(const nx::core::TriangleGeom& triangleGeomRef, const st
       {
         continue;
       }
-      else
-      {
-        std::array<Vec3<T>, 3> coords = detail::GetFaceCoordinates<T>(cache, faceIds[face], verts);
-        code = RayIntersectsTriangle(ray, coords[0], coords[1], coords[2]);
-      }
+      std::array<Vec3<T>, 3> coords = detail::GetFaceCoordinates<T>(cache, faceIds[face], verts);
+      code = RayIntersectsTriangle(ray, coords[0], coords[1], coords[2]);
 
       /* If ray is degenerate, then go to outer while to generate another. */
       if(code == 'p' || code == 'v' || code == 'e' || code == '?')

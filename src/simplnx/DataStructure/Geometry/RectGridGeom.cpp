@@ -6,9 +6,9 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <iterator>
@@ -782,9 +782,9 @@ std::optional<usize> RectGridGeom::getIndex(float32 xCoord, float32 yCoord, floa
     return {};
   }
 
-  int64 x = std::distance(xBnds.begin(), std::adjacent_find(xBnds.begin(), xBnds.end(), [xCoord](const float32 a, const float32 b) { return (xCoord >= a && xCoord < b); }));
-  int64 y = std::distance(yBnds.begin(), std::adjacent_find(yBnds.begin(), yBnds.end(), [yCoord](const float32 a, const float32 b) { return (yCoord >= a && yCoord < b); }));
-  int64 z = std::distance(zBnds.begin(), std::adjacent_find(zBnds.begin(), zBnds.end(), [zCoord](const float32 a, const float32 b) { return (zCoord >= a && zCoord < b); }));
+  int64 x = std::distance(xBnds.begin(), std::ranges::adjacent_find(xBnds, [xCoord](const float32 a, const float32 b) { return (xCoord >= a && xCoord < b); }));
+  int64 y = std::distance(yBnds.begin(), std::ranges::adjacent_find(yBnds, [yCoord](const float32 a, const float32 b) { return (yCoord >= a && yCoord < b); }));
+  int64 z = std::distance(zBnds.begin(), std::ranges::adjacent_find(zBnds, [zCoord](const float32 a, const float32 b) { return (zCoord >= a && zCoord < b); }));
 
   usize xSize = xBnds.getSize() - 1;
   usize ySize = yBnds.getSize() - 1;
@@ -812,9 +812,9 @@ std::optional<usize> RectGridGeom::getIndex(float64 xCoord, float64 yCoord, floa
     return {};
   }
 
-  usize x = std::distance(xBnds.begin(), std::adjacent_find(xBnds.begin(), xBnds.end(), [xCoord](const float32 a, const float32 b) { return (xCoord >= a && xCoord < b); }));
-  usize y = std::distance(yBnds.begin(), std::adjacent_find(yBnds.begin(), yBnds.end(), [yCoord](const float32 a, const float32 b) { return (yCoord >= a && yCoord < b); }));
-  usize z = std::distance(zBnds.begin(), std::adjacent_find(zBnds.begin(), zBnds.end(), [zCoord](const float32 a, const float32 b) { return (zCoord >= a && zCoord < b); }));
+  usize x = std::distance(xBnds.begin(), std::ranges::adjacent_find(xBnds, [xCoord](const float32 a, const float32 b) { return (xCoord >= a && xCoord < b); }));
+  usize y = std::distance(yBnds.begin(), std::ranges::adjacent_find(yBnds, [yCoord](const float32 a, const float32 b) { return (yCoord >= a && yCoord < b); }));
+  usize z = std::distance(zBnds.begin(), std::ranges::adjacent_find(zBnds, [zCoord](const float32 a, const float32 b) { return (zCoord >= a && zCoord < b); }));
 
   usize xSize = xBnds.getSize() - 1;
   usize ySize = yBnds.getSize() - 1;

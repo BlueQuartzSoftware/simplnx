@@ -1,5 +1,7 @@
 #include "BaseGroup.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
@@ -131,7 +133,7 @@ BaseGroup::const_iterator BaseGroup::find(const std::string& name) const
 bool BaseGroup::isParentOf(const DataObject* dataObj) const
 {
   const std::vector<DataPath> origDataPaths = getDataPaths();
-  return std::find_if(origDataPaths.begin(), origDataPaths.end(), [dataObj](const DataPath& path) { return dataObj->hasParent(path); }) != origDataPaths.end();
+  return std::ranges::find_if(origDataPaths, [dataObj](const DataPath& path) { return dataObj->hasParent(path); }) != origDataPaths.end();
 }
 
 bool BaseGroup::insert(const std::weak_ptr<DataObject>& obj)

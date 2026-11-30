@@ -253,6 +253,7 @@ private:
     {
       record.touches_exterior = 1;
     }
+    // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
     const auto ownerEndPtr = record.owners.cbegin() + record.owner_count;
     if(std::find(record.owners.cbegin(), ownerEndPtr, owner) == ownerEndPtr && record.owner_count < record.owners.size())
     {
@@ -1093,7 +1094,7 @@ Result<> QuickSurfaceMeshScanline::countActiveNodesAndTriangles(MeshIndexType& n
 
     // The next node plane becomes current. Reset the other plane for later nodes.
     std::swap(nodePlane0, nodePlane1);
-    std::fill(nodePlane1.begin(), nodePlane1.end(), k_Max);
+    std::ranges::fill(nodePlane1, k_Max);
 
     // The next Feature ID slice becomes current.
     std::swap(curSlice, nextSlice);
@@ -1739,7 +1740,7 @@ Result<> QuickSurfaceMeshScanline::createNodesAndTriangles(MeshIndexType nodeCou
 
     // The next node plane becomes current. Reset the other plane for later nodes.
     std::swap(nodePlane0, nodePlane1);
-    std::fill(nodePlane1.begin(), nodePlane1.end(), k_Max);
+    std::ranges::fill(nodePlane1, k_Max);
 
     // The next Feature ID slice becomes current.
     std::swap(curSlice, nextSlice);

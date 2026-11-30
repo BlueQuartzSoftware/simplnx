@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -19,7 +20,6 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -206,7 +206,7 @@ int32 RunExecuteError(DataStructure& dataStructure, const Arguments& args, unit_
 
 bool HasWarningCode(const std::vector<Warning>& warnings, int32 code)
 {
-  return std::any_of(warnings.begin(), warnings.end(), [code](const Warning& w) { return w.code == code; });
+  return std::ranges::any_of(warnings, [code](const Warning& w) { return w.code == code; });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1099,7 +1099,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Class 4 Invariants - Small 
         {y < dims[1] - 1, static_cast<int64>(dims[0])},
         {z < dims[2] - 1, static_cast<int64>(dims[0] * dims[1])},
     }};
-    return std::any_of(candidates.begin(), candidates.end(), [&](const auto& cand) { return cand.first && newFeatureIds[static_cast<usize>(static_cast<int64>(c) + cand.second)] == id; });
+    return std::ranges::any_of(candidates, [&](const auto& cand) { return cand.first && newFeatureIds[static_cast<usize>(static_cast<int64>(c) + cand.second)] == id; });
   };
   // One million cells: count violations and assert once per invariant so a failure stays readable.
   usize outOfRange = 0;
@@ -1377,7 +1377,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill terminates with background z
     {
       negativesAfter += idsAfter[i] < 0 ? 1 : 0;
       zerosAfter += idsAfter[i] == 0 ? 1 : 0;
-      if(std::find(filledVoxels.cbegin(), filledVoxels.cend(), i) == filledVoxels.cend())
+      if(std::ranges::find(filledVoxels, i) == filledVoxels.cend())
       {
         REQUIRE(idsAfter[i] == idsBefore[i]);
       }

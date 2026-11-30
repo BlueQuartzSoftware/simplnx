@@ -55,11 +55,11 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 #include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -1446,7 +1446,7 @@ TEST_CASE("DREAM3DFileTest::StringArray", "[ReadDREAM3DFilter][WriteDREAM3DFilte
 
   const StringArray* stringArrayPtr = importDataStructure.getDataAs<StringArray>(stringArrayPath);
   REQUIRE(stringArrayPtr != nullptr);
-  REQUIRE(std::equal(stringArrayPtr->begin(), stringArrayPtr->end(), values.begin(), values.end()));
+  REQUIRE(std::ranges::equal(*stringArrayPtr, values));
 }
 
 TEST_CASE("DREAM3DFileTest:Import/Export DREAM3D Filter Test", "[ReadDREAM3DFilter][WriteDREAM3DFilter]")
@@ -2592,7 +2592,7 @@ TEST_CASE("ReadDREAM3DFilter: uses default origin and spacing values for invalid
   CHECK(imagePtr->getSpacing() == FloatVec3Type{1.0F, 1.0F, 1.0F});
   const auto& warnings = execution.result.warnings();
   REQUIRE(std::count_if(warnings.begin(), warnings.end(), [](const Warning& warning) { return warning.code == 502693; }) == 1);
-  const auto& defaultValuesWarning = *std::find_if(warnings.begin(), warnings.end(), [](const Warning& entry) { return entry.code == 502693; });
+  const auto& defaultValuesWarning = *std::ranges::find_if(warnings, [](const Warning& entry) { return entry.code == 502693; });
   CHECK(defaultValuesWarning.message == fmt::format("File '{}' has invalid values for image geometry 'Exemplar Data'. Using default values instead: "
                                                     "Spacing X stored 0, using 1. Spacing Y stored 0, using 1. The file is not changed.",
                                                     file.string()));

@@ -163,7 +163,7 @@ SourceArrayValidator RequireUint8Values(std::vector<uint8> requiredValues, std::
     std::vector<uint8> missingValues;
     for(const uint8 requiredValue : requiredValues)
     {
-      if(std::find(sourceValues.cbegin(), sourceValues.cend(), requiredValue) == sourceValues.cend())
+      if(std::ranges::find(sourceValues, requiredValue) == sourceValues.cend())
       {
         missingValues.push_back(requiredValue);
       }
@@ -207,8 +207,8 @@ SourceArrayValidator RequireUint8ZeroAndNonzero(std::string purpose)
       return readResult;
     }
 
-    const bool containsZero = std::find(sourceValues.cbegin(), sourceValues.cend(), uint8{0}) != sourceValues.cend();
-    const bool containsNonzero = std::any_of(sourceValues.cbegin(), sourceValues.cend(), [](uint8 value) { return value != 0; });
+    const bool containsZero = std::ranges::find(sourceValues, uint8{0}) != sourceValues.cend();
+    const bool containsNonzero = std::ranges::any_of(sourceValues, [](uint8 value) { return value != 0; });
     if(!containsZero || !containsNonzero)
     {
       return MakeErrorResult(k_MissingSourceClasses,

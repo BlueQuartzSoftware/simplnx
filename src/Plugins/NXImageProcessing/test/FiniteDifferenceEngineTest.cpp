@@ -517,28 +517,52 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: planar level sets do not m
   {
     std::vector<float64> field(dx * dy * dz);
     for(usize z = 0; z < dz; ++z)
+    {
       for(usize y = 0; y < dy; ++y)
+      {
         for(usize x = 0; x < dx; ++x)
+        {
           field[at(x, y, z)] = 3.0 * static_cast<float64>(x);
+        }
+      }
+    }
     // one iteration of curvature flow; interior voxels have planar level sets -> update 0 -> value unchanged.
     const std::vector<float64> out = RunCurvatureFlow<float64>(field, dx, dy, dz, 0.1, 1);
     for(usize z = 1; z < dz - 1; ++z)
+    {
       for(usize y = 1; y < dy - 1; ++y)
+      {
         for(usize x = 1; x < dx - 1; ++x)
+        {
           REQUIRE(out[at(x, y, z)] == Approx(3.0 * static_cast<float64>(x)).margin(1e-9));
+        }
+      }
+    }
   }
   SECTION("diagonal ramp exercises the cross-derivative cancellation")
   {
     std::vector<float64> field(dx * dy * dz);
     for(usize z = 0; z < dz; ++z)
+    {
       for(usize y = 0; y < dy; ++y)
+      {
         for(usize x = 0; x < dx; ++x)
+        {
           field[at(x, y, z)] = 2.0 * static_cast<float64>(x) + 3.0 * static_cast<float64>(y);
+        }
+      }
+    }
     const std::vector<float64> out = RunCurvatureFlow<float64>(field, dx, dy, dz, 0.1, 1);
     for(usize z = 1; z < dz - 1; ++z)
+    {
       for(usize y = 1; y < dy - 1; ++y)
+      {
         for(usize x = 1; x < dx - 1; ++x)
+        {
           REQUIRE(out[at(x, y, z)] == Approx(2.0 * static_cast<float64>(x) + 3.0 * static_cast<float64>(y)).margin(1e-9));
+        }
+      }
+    }
   }
 }
 

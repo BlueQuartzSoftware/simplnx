@@ -1,5 +1,6 @@
 #include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "NXImageProcessing/Filters/ReadImageFilter.hpp"
@@ -22,7 +23,6 @@
 
 #include <tiffio.h>
 
-#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -83,7 +83,7 @@ public:
     {
       for(uint32_t tileX = 0; tileX < k_Width; tileX += k_TileWidth)
       {
-        std::fill(tile.begin(), tile.end(), uint8_t{0});
+        std::ranges::fill(tile, uint8_t{0});
         for(uint32_t localY = 0; localY < k_TileHeight; ++localY)
         {
           for(uint32_t localX = 0; localX < k_TileWidth; ++localX)
@@ -1477,7 +1477,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_MinBelowOrigi
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto& warnings = preflight.output_actions.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const auto& warning) { return warning.code == -50503; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const auto& warning) { return warning.code == -50503; }));
   auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(geomPath));
@@ -1531,7 +1531,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_NaN_Rejected"
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
   const auto& errors = preflight.output_actions.errors();
-  REQUIRE(std::any_of(errors.begin(), errors.end(), [](const auto& error) { return error.code == -50561; }));
+  REQUIRE(std::ranges::any_of(errors, [](const auto& error) { return error.code == -50561; }));
 }
 
 TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_CenterGeometry_IgnoresInputOrigin", "[NXImageProcessing][ReadImageFilter]")

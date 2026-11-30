@@ -53,11 +53,11 @@ inline Result<std::vector<std::string>> ParsePythonFilterNames(const std::string
     {
       return MakeErrorResult<std::vector<std::string>>(-105150, fmt::format("Filter Names entry '{}' is empty. Remove the extra comma.", original));
     }
-    if(std::find(k_ReservedNames.begin(), k_ReservedNames.end(), name) != k_ReservedNames.end())
+    if(std::ranges::find(k_ReservedNames, name) != k_ReservedNames.end())
     {
       return MakeErrorResult<std::vector<std::string>>(-105150, fmt::format("Filter Names entry '{}' is a reserved Python name. Choose another name.", original));
     }
-    if(!isIdentifierStart(name.front()) || !std::all_of(name.begin(), name.end(), isIdentifierChar))
+    if(!isIdentifierStart(name.front()) || !std::ranges::all_of(name, isIdentifierChar))
     {
       return MakeErrorResult<std::vector<std::string>>(
           -105150, fmt::format("Filter Names entry '{}' is not a valid Python identifier. Use an ASCII letter or '_' first, followed by ASCII letters, digits or '_'.", original));

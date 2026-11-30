@@ -24,7 +24,6 @@
 #include <tbb/task_arena.h>
 #endif
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>

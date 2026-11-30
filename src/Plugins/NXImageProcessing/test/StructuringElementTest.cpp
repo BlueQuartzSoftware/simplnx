@@ -46,9 +46,15 @@ OffsetSetType RefBox(int32 rx, int32 ry, int32 rz)
 {
   OffsetSetType s;
   for(int32 dz = -rz; dz <= rz; ++dz)
+  {
     for(int32 dy = -ry; dy <= ry; ++dy)
+    {
       for(int32 dx = -rx; dx <= rx; ++dx)
+      {
         s.emplace(dx, dy, dz);
+      }
+    }
+  }
   return s;
 }
 
@@ -57,7 +63,9 @@ OffsetSetType RefCross(int32 rx, int32 ry, int32 rz)
 {
   OffsetSetType s;
   for(int32 dz = -rz; dz <= rz; ++dz)
+  {
     for(int32 dy = -ry; dy <= ry; ++dy)
+    {
       for(int32 dx = -rx; dx <= rx; ++dx)
       {
         const int32 nonzero = (dx != 0 ? 1 : 0) + (dy != 0 ? 1 : 0) + (dz != 0 ? 1 : 0);
@@ -66,6 +74,8 @@ OffsetSetType RefCross(int32 rx, int32 ry, int32 rz)
           s.emplace(dx, dy, dz);
         }
       }
+    }
+  }
   return s;
 }
 
@@ -87,10 +97,18 @@ OffsetSetType RefBall(int32 rx, int32 ry, int32 rz)
   const double hz = rz + 0.5;
   OffsetSetType s;
   for(int32 dz = -rz; dz <= rz; ++dz)
+  {
     for(int32 dy = -ry; dy <= ry; ++dy)
+    {
       for(int32 dx = -rx; dx <= rx; ++dx)
+      {
         if(EllipsoidValue(dx, dy, dz, hx, hy, hz) <= 1.0)
+        {
           s.emplace(dx, dy, dz);
+        }
+      }
+    }
+  }
   return s;
 }
 
@@ -108,7 +126,9 @@ OffsetSetType RefAnnulus(int32 rx, int32 ry, int32 rz)
   const double innerHz = 0.5 * std::max(2 * rz + 1 - 2 * k_Thickness, 1);
   OffsetSetType s;
   for(int32 dz = -rz; dz <= rz; ++dz)
+  {
     for(int32 dy = -ry; dy <= ry; ++dy)
+    {
       for(int32 dx = -rx; dx <= rx; ++dx)
       {
         const bool outer = EllipsoidValue(dx, dy, dz, outerHx, outerHy, outerHz) <= 1.0;
@@ -118,6 +138,8 @@ OffsetSetType RefAnnulus(int32 rx, int32 ry, int32 rz)
           s.emplace(dx, dy, dz);
         }
       }
+    }
+  }
   return s;
 }
 } // namespace

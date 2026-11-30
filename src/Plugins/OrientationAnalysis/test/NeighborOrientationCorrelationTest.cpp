@@ -22,12 +22,14 @@
 
 #include "simplnx/Common/Numbers.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <numbers>
 #include <set>
 
 namespace fs = std::filesystem;
@@ -567,7 +569,7 @@ TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Phase and 
 
   SECTION("Participating Phase returns an error")
   {
-    std::fill(fixture.phases.begin(), fixture.phases.end(), 2);
+    std::ranges::fill(fixture.phases, 2);
     auto executeResult = executeFixture(fixture);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -580096);
@@ -583,7 +585,7 @@ TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Phase and 
 
   SECTION("Nonpositive neighbor Phases are ignored")
   {
-    std::fill(fixture.phases.begin(), fixture.phases.end(), 0);
+    std::ranges::fill(fixture.phases, 0);
     auto executeResult = executeFixture(fixture);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
@@ -744,9 +746,9 @@ static void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, 
 
         const usize qIdx = inSlice * 4;
         quatsBuf[qIdx] = cosHalf;
-        quatsBuf[qIdx + 1] = sinHalf * 0.577350269f; // 1/sqrt(3)
-        quatsBuf[qIdx + 2] = sinHalf * 0.577350269f;
-        quatsBuf[qIdx + 3] = sinHalf * 0.577350269f;
+        quatsBuf[qIdx + 1] = sinHalf * std::numbers::inv_sqrt3_v<float>; // 1/sqrt(3)
+        quatsBuf[qIdx + 2] = sinHalf * std::numbers::inv_sqrt3_v<float>;
+        quatsBuf[qIdx + 3] = sinHalf * std::numbers::inv_sqrt3_v<float>;
 
         bool isBoundary = (x % blockSize == 0) || (y % blockSize == 0) || (z % blockSize == 0);
         bool isNoisy = ((x * 7 + y * 13 + z * 29) % 10 == 0);

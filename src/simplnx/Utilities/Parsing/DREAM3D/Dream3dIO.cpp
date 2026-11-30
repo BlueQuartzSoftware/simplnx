@@ -41,6 +41,7 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 #include <fstream>
@@ -1354,12 +1355,10 @@ static Result<> ReadLegacyArray(DataStructure& dataStructure, const nx::core::hd
   }
   if(IsLegacyStringArray(dataArraySet))
   {
-    return ReadLegacyStringArray(dataStructure, dataArraySet, preflight);
+    return ReadLegacyStringArray(dataStructure, dataArraySet, 0, preflight);
   }
-  else
-  {
-    return ConvertResult<>(std::move(ReadLegacyDataArray(dataStructure, dataArraySet, preflight)));
-  }
+
+  return ConvertResult<>(std::move(ReadLegacyDataArray(dataStructure, dataArraySet, 0, preflight)));
 }
 
 static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const DataPath& dataPath)
@@ -1375,10 +1374,8 @@ static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const n
   {
     return FinishImportingLegacyStringArray(dataStructure, dataArraySet, dataPath);
   }
-  else
-  {
-    return FinishImportingLegacyDataArray(dataStructure, dataArraySet, dataPath);
-  }
+
+  return FinishImportingLegacyDataArray(dataStructure, dataArraySet, dataPath);
 }
 
 static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5::DatasetIO& datasetIO, DataObject::IdType parentId, bool preflight)
@@ -2379,27 +2376,27 @@ static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure,
     {
       return FinishImportingLegacyEdgeGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_HexGeom)
+    if(geomName == legacy::geometry_type::k_HexGeom)
     {
       return FinishImportingLegacyHexGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_QuadGeom)
+    if(geomName == legacy::geometry_type::k_QuadGeom)
     {
       return FinishImportingLegacyQuadGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_RectGridGeom)
+    if(geomName == legacy::geometry_type::k_RectGridGeom)
     {
       return FinishImportingLegacyRectGridGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_TetrahedralGeom)
+    if(geomName == legacy::geometry_type::k_TetrahedralGeom)
     {
       return FinishImportingLegacyTetrahedralGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_TriangleGeom)
+    if(geomName == legacy::geometry_type::k_TriangleGeom)
     {
       return FinishImportingLegacyTriangleGeom(dataStructure, geometryPtr, geomGroup);
     }
-    else if(geomName == legacy::geometry_type::k_VertexGeom)
+    if(geomName == legacy::geometry_type::k_VertexGeom)
     {
       return FinishImportingLegacyVertexGeom(dataStructure, geometryPtr, geomGroup);
     }
@@ -3003,7 +3000,7 @@ std::vector<nx::core::DataPath> dream3d::ExpandSelectedPathsToAncestors(const st
     for(size_t i = 1; i <= dataPath.getLength(); ++i)
     {
       auto dataPathPart = nx::core::DataPath(std::vector<std::string>(pathVector.begin(), pathVector.begin() + i));
-      if(std::find(finalDataPaths.begin(), finalDataPaths.end(), dataPathPart) == finalDataPaths.end())
+      if(std::ranges::find(finalDataPaths, dataPathPart) == finalDataPaths.end())
       {
         finalDataPaths.push_back(dataPathPart);
       }
@@ -3118,7 +3115,7 @@ void PruneDataStructure(DataStructure& dataStructure, const std::vector<DataPath
 {
   auto allPaths = dataStructure.getAllDataPaths();
   // Remove children before their parent groups.
-  std::sort(allPaths.begin(), allPaths.end(), [](const DataPath& a, const DataPath& b) { return a.getLength() > b.getLength(); });
+  std::ranges::sort(allPaths, [](const DataPath& a, const DataPath& b) { return a.getLength() > b.getLength(); });
 
   for(const auto& existingPath : allPaths)
   {
@@ -3373,7 +3370,7 @@ Result<DataStructure> LoadDataStructureWithHandler(const fs::path& filePath, con
 
   // Insert ancestors before their requested descendants.
   auto allPaths = dream3d::ExpandSelectedPathsToAncestors(paths);
-  std::sort(allPaths.begin(), allPaths.end(), [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
+  std::ranges::sort(allPaths, [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
 
   DataStructure dataStructure;
   // Install storage policy before any finalizer selects array stores.

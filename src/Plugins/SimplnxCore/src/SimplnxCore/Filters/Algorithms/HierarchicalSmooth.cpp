@@ -224,8 +224,9 @@ MatindexType Matunion(const MatindexType& mat1, const MatindexType& mat2)
   {
     v.push_back(mat2(i));
   }
-  std::sort(v.begin(), v.end());
-  v.erase(std::unique(v.begin(), v.end()), v.end());
+  std::ranges::sort(v);
+  const auto duplicates = std::ranges::unique(v);
+  v.erase(duplicates.begin(), duplicates.end());
   return Getindex(v);
 }
 
@@ -329,8 +330,9 @@ private:
         m_Unique.push_back(inTri(i, j));
       }
     }
-    std::sort(m_Unique.begin(), m_Unique.end());
-    m_Unique.erase(std::unique(m_Unique.begin(), m_Unique.end()), m_Unique.end());
+    std::ranges::sort(m_Unique);
+    const auto duplicates = std::ranges::unique(m_Unique);
+    m_Unique.erase(duplicates.begin(), duplicates.end());
 
     m_DiagCount = std::vector<double>(m_Unique.size(), 0.0);
     TrimeshType subTri = Ismember(inTri, m_Unique);

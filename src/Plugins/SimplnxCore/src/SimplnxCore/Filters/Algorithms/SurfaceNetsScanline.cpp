@@ -1090,7 +1090,9 @@ Result<> SurfaceNetsScanline::operator()()
     return {};
   };
   for(int32 k = 0; k < paddedZ - 1; k++)
+  {
     for(int32 j = 0; j < paddedY - 1; j++)
+    {
       for(int32 i = 0; i < paddedX - 1; i++)
       {
         if(m_ShouldCancel)
@@ -1123,6 +1125,8 @@ Result<> SurfaceNetsScanline::operator()()
           return result;
         }
       }
+    }
+  }
   auto faceFlushResult = flushFaces();
   if(faceFlushResult.invalid())
   {

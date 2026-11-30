@@ -29,6 +29,7 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
+#include <algorithm>
 #include <iterator>
 
 #include "simplnx/UnitTest/PlaceholderPlanManager.hpp"
@@ -42,7 +43,6 @@
 #include <H5Spublic.h>
 #include <H5Tpublic.h>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <chrono>
@@ -1092,7 +1092,7 @@ TEST_CASE("C8 publication faults remove exact objects and permit immediate ID re
   CHECK(removals.size() == beforeRelease + 1);
   CHECK(removals.back() == nextId);
   const auto idsAfterOrdinaryRemoval = destination.getAllDataObjectIds();
-  CHECK(std::find(idsAfterOrdinaryRemoval.begin(), idsAfterOrdinaryRemoval.end(), nextId) != idsAfterOrdinaryRemoval.end());
+  CHECK(std::ranges::find(idsAfterOrdinaryRemoval, nextId) != idsAfterOrdinaryRemoval.end());
   unit_test::CheckArraysInheritTupleDims(destination);
 }
 
@@ -1132,7 +1132,7 @@ TEST_CASE("C8 refused partial publication retains ownership and reserves identif
   CHECK_FALSE(destination.containsData(k_ImportPolicyGroup));
   CHECK(destination.getData(retained->getId()) == nullptr);
   const auto remainingIds = destination.getAllDataObjectIds();
-  CHECK(std::find(remainingIds.begin(), remainingIds.end(), retained->getId()) == remainingIds.end());
+  CHECK(std::ranges::find(remainingIds, retained->getId()) == remainingIds.end());
   CHECK(retained->getDataStructure() == nullptr);
   CHECK(destination.getData(DataPath({"AfterRefusal"})) == unrelatedPtr);
   CHECK(destination.getNextId() == advancedNextId);
@@ -1212,7 +1212,7 @@ TEST_CASE("C8 import rejects expired ID collisions and checked ID overflow befor
   REQUIRE(destination.removeData(expiredId));
   REQUIRE(destination.getData(expiredId) == nullptr);
   const auto beforeIds = destination.getAllDataObjectIds();
-  REQUIRE(std::find(beforeIds.begin(), beforeIds.end(), expiredId) != beforeIds.end());
+  REQUIRE(std::ranges::find(beforeIds, expiredId) != beforeIds.end());
   const auto requestedNext = overflow ? std::numeric_limits<DataObject::IdType>::max() - 1 : expiredId;
   destination.setNextId(requestedNext);
   const ImportH5ObjectPathsAction action(context.file.path, {k_ImportPolicyGroup, k_ImportPolicyFirst});
@@ -1330,8 +1330,8 @@ public:
     observed_leaves = paths;
     auto actual = paths;
     auto expected = expected_leaves;
-    std::sort(actual.begin(), actual.end());
-    std::sort(expected.begin(), expected.end());
+    std::ranges::sort(actual, std::less<>{});   // DataPath has only operator<, so std::ranges::less does not accept it.
+    std::ranges::sort(expected, std::less<>{}); // DataPath has only operator<, so std::ranges::less does not accept it.
     complete_empty_context = actual == expected && structure.containsData(k_ImportPolicyMarker) && !structure.containsData(k_ImportPolicyExcluded);
     for(const auto& path : ancestors)
     {
@@ -1343,7 +1343,7 @@ public:
       complete_empty_context = complete_empty_context && arrayPtr != nullptr && arrayPtr->getStoreType() == IDataStore::StoreType::Empty && arrayPtr->getDataFormat().empty() &&
                                arrayPtr->getIDataStore()->getPlannedStoreType() == IDataStore::StoreType::InMemory;
     }
-    if(std::find(paths.begin(), paths.end(), k_C8FinalizerLists) != paths.end())
+    if(std::ranges::find(paths, k_C8FinalizerLists) != paths.end())
     {
       const auto* listsPtr = structure.getDataAs<NeighborList<int32>>(k_C8FinalizerLists);
       const auto* stringsPtr = structure.getDataAs<StringArray>(k_C8FinalizerStrings);

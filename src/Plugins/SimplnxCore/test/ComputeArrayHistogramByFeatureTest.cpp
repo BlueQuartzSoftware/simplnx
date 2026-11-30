@@ -9,9 +9,9 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -34,7 +34,7 @@ constexpr StringLiteralType k_Array2Name = "array2";
 std::optional<unit_test::AlgorithmTestScenario> SelectScanlineInMemoryScenario()
 {
   const auto scenarios = unit_test::SelectAlgorithmTestScenariosForInMemoryStores();
-  const auto iter = std::find(scenarios.cbegin(), scenarios.cend(), unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  const auto iter = std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
   if(iter == scenarios.cend())
   {
     return std::nullopt;
@@ -823,7 +823,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: degenerate custom range 
     REQUIRE(counts[1] == 0);
     REQUIRE(counts.back() == 0);
     REQUIRE(ranges.size() == k_FeatureCount * 4);
-    REQUIRE(std::all_of(ranges.begin(), ranges.end(), [](int32 value) { return value == 7; }));
+    REQUIRE(std::ranges::all_of(ranges, [](int32 value) { return value == 7; }));
   }
 }
 

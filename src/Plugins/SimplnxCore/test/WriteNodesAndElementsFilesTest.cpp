@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "SimplnxCore/Filters/Algorithms/WriteNodesAndElementsFiles.hpp"
@@ -39,6 +40,7 @@ void CreateVertexGeometry(DataStructure& dataStructure)
   geomPtr->setVertexAttributeMatrix(*vertexAttrMatrixPtr);
   Float32ArrayType* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices Store", {2}, {3}, geomPtr->getId());
   std::vector<float32> verticesVec = {1, 1.5, 1.75, 2, 3, 4};
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(verticesVec.begin(), verticesVec.end(), verticesPtr->begin());
   geomPtr->setVertices(*verticesPtr);
 }
@@ -52,6 +54,7 @@ void CreateEdgeGeometry(DataStructure& dataStructure)
   geomPtr->setVertexAttributeMatrix(*vertexAttrMatrixPtr);
   Float32ArrayType* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices Store", {2}, {3}, geomPtr->getId());
   std::vector<float32> verticesVec = {1.0f, 1.5f, 1.75f, 2.0f, 3.0f, 4.0f};
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(verticesVec.begin(), verticesVec.end(), verticesPtr->begin());
   geomPtr->setVertices(*verticesPtr);
   DataArray<IGeometry::MeshIndexType>* cellsPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, "Cells Store", {1}, {2}, geomPtr->getId());

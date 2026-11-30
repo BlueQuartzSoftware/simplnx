@@ -853,7 +853,7 @@ nx::core::Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data) const
   std::vector<H5_BOOL_TYPE> data2(data.begin(), data.end());
   nonstd::span<H5_BOOL_TYPE> span2(data2.data(), data2.size());
   auto result = readIntoSpan(span2);
-  std::copy(span2.begin(), span2.end(), data.begin());
+  std::ranges::copy(span2, data.begin());
   return result;
 }
 
@@ -1012,7 +1012,7 @@ Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optio
   std::vector<H5_BOOL_TYPE> data2(data.begin(), data.end());
   nonstd::span<H5_BOOL_TYPE> span2(data2.data(), data2.size());
   auto result = readIntoSpan(span2, start, count);
-  std::copy(span2.begin(), span2.end(), data.begin());
+  std::ranges::copy(span2, data.begin());
   return result;
 }
 
@@ -1183,7 +1183,7 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
         // Copy the dimensions into the dims vector
         dims.clear(); // Erase everything in the Vector
         dims.resize(rank);
-        std::copy(hdims.cbegin(), hdims.cend(), dims.begin());
+        std::ranges::copy(hdims, dims.begin());
       }
       H5Sclose(dataspaceId);
     }
@@ -1647,7 +1647,7 @@ nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& 
 hid_t DatasetIO::CreateH5DatasetChunkProperties(const DimsType& chunkDims)
 {
   std::vector<hsize_t> hDims(chunkDims.size());
-  std::transform(chunkDims.begin(), chunkDims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
+  std::ranges::transform(chunkDims, hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
   const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
   auto cparms = H5Pcreate(H5P_DATASET_CREATE);
   auto status = H5Pset_chunk(cparms, hDims.size(), hDims.data());
@@ -1783,7 +1783,7 @@ Result<> DatasetIO::readChunk<bool>(const ChunkedDataInfo& chunkInfo, const Dims
   {
     return result;
   }
-  std::copy(h5Values.begin(), h5Values.end(), values.begin());
+  std::ranges::copy(h5Values, values.begin());
   return {};
 }
 

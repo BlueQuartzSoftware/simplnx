@@ -10,6 +10,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <random>
 
 using namespace nx::core;
@@ -274,7 +275,7 @@ private:
           m_Means[dims * j + i] /= static_cast<float64>(counts[j]);
         }
       }
-      std::fill(std::begin(counts), std::end(counts), 0);
+      std::ranges::fill(counts, 0);
     }
   }
 };

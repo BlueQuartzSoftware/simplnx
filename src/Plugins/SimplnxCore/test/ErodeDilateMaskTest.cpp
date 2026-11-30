@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <fmt/format.h>
@@ -19,7 +20,6 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -359,7 +359,7 @@ inline void CheckMask(const DataStructure& dataStructure, usize cellCount, const
   for(usize i = 0; i < cellCount; i++)
   {
     CAPTURE(i);
-    const bool expected = std::find(expectedTrueIndices.cbegin(), expectedTrueIndices.cend(), i) != expectedTrueIndices.cend();
+    const bool expected = std::ranges::find(expectedTrueIndices, i) != expectedTrueIndices.cend();
     REQUIRE(maskRef[i] == expected);
   }
 }
@@ -373,7 +373,7 @@ inline std::vector<usize> AllIndicesExcept(usize cellCount, const std::vector<us
   std::vector<usize> trueIndices;
   for(usize i = 0; i < cellCount; i++)
   {
-    if(std::find(falseIndices.cbegin(), falseIndices.cend(), i) == falseIndices.cend())
+    if(std::ranges::find(falseIndices, i) == falseIndices.cend())
     {
       trueIndices.push_back(i);
     }

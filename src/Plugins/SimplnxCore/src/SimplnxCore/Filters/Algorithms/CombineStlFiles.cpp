@@ -41,8 +41,11 @@ public:
 
   void operator()() const
   {
+    // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
     std::copy(m_InputTriangles.begin(), m_InputTriangles.end(), m_DestTriangles.begin() + m_TriTupleOffset);
+    // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
     std::copy(m_InputVertices.begin(), m_InputVertices.end(), m_DestVertices.begin() + m_VerticesTupleOffset);
+    // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
     std::copy(m_InputFaceNormals.begin(), m_InputFaceNormals.end(), m_DestFaceNormals.begin() + m_FaceNormalsTupleOffset);
   }
 
@@ -95,7 +98,7 @@ Result<> CombineStlFiles::operator()()
   }
 
   // Sort paths so file lists and geometry labels are independent of directory iteration order.
-  std::sort(paths.begin(), paths.end());
+  std::ranges::sort(paths);
 
   auto pCellFeatureAttributeMatrixPath = m_InputValues->triangle_data_container_name.createChildPath(m_InputValues->cell_feature_attribute_matrix_name);
   auto activeArrayPath = pCellFeatureAttributeMatrixPath.createChildPath(m_InputValues->active_array_name);

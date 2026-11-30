@@ -32,6 +32,7 @@
 
 #include "DataStructObserver.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 #include <fmt/ranges.h>
@@ -1975,7 +1976,7 @@ TEST_CASE("StorageFormatPlan: array creation does not retry a failed selected fa
   auto fallbackMemoryFactoryCalls = std::make_shared<usize>(0);
 
   auto& collection = Application::GetOrCreateInstance()->getIOCollection();
-  auto memoryEntry = std::find_if(collection.begin(), collection.end(), [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
+  auto memoryEntry = std::ranges::find_if(collection, [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
   REQUIRE(memoryEntry != collection.end());
   const auto savedMemoryManager = memoryEntry->second;
   auto restoreMemoryManager = MakeScopeGuard([memoryEntry, savedMemoryManager]() noexcept { memoryEntry->second = savedMemoryManager; });
@@ -2337,7 +2338,7 @@ TEST_CASE("StorageFormatPlan: ArrayCreation preflight records plans without valu
   auto fallbackMemoryFactoryCalls = std::make_shared<usize>(0);
   auto& collection = Application::GetOrCreateInstance()->getIOCollection();
 
-  auto memoryEntry = std::find_if(collection.begin(), collection.end(), [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
+  auto memoryEntry = std::ranges::find_if(collection, [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
   REQUIRE(memoryEntry != collection.end());
   const auto savedMemoryManager = memoryEntry->second;
   auto restoreMemoryManager = MakeScopeGuard([memoryEntry, savedMemoryManager]() noexcept { memoryEntry->second = savedMemoryManager; });
@@ -2382,7 +2383,7 @@ TEST_CASE("StorageFormatPlan: value helper preserves nullable factory failures",
   auto fallbackMemoryFactoryCalls = std::make_shared<usize>(0);
 
   auto& collection = Application::GetOrCreateInstance()->getIOCollection();
-  auto memoryEntry = std::find_if(collection.begin(), collection.end(), [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
+  auto memoryEntry = std::ranges::find_if(collection, [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
   REQUIRE(memoryEntry != collection.end());
   const auto savedMemoryManager = memoryEntry->second;
   auto restoreMemoryManager = MakeScopeGuard([memoryEntry, savedMemoryManager]() noexcept { memoryEntry->second = savedMemoryManager; });
@@ -2428,7 +2429,7 @@ TEST_CASE("StorageFormatPlan: canonical memory factory identity is accepted", "[
         return std::make_unique<CanonicalMemoryStore>(tuples, components, 0);
       });
   auto& collection = Application::GetOrCreateInstance()->getIOCollection();
-  auto memoryEntry = std::find_if(collection.begin(), collection.end(), [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
+  auto memoryEntry = std::ranges::find_if(collection, [](const auto& entry) { return entry.first == Preferences::k_InMemoryFormat.str(); });
   REQUIRE(memoryEntry != collection.end());
   const auto savedMemoryManager = memoryEntry->second;
   auto restoreMemoryManager = MakeScopeGuard([memoryEntry, savedMemoryManager]() noexcept { memoryEntry->second = savedMemoryManager; });

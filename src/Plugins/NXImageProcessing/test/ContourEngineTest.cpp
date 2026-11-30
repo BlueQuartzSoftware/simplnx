@@ -505,7 +505,7 @@ TEST_CASE("NXImageProcessing::ContourEngine: rolling 3D cancellation after the f
   std::vector<int32> actual(input.size());
   auto copyIntoBufferResult = outputStore.copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);
-  REQUIRE(std::all_of(actual.cbegin(), actual.cend(), [](int32 value) { return value == k_Poison; }));
+  REQUIRE(std::ranges::all_of(actual, [](int32 value) { return value == k_Poison; }));
 }
 
 TEST_CASE("NXImageProcessing::ContourEngine: rolling 3D propagates an input read failure", "[NXImageProcessing][ContourEngine]")
@@ -881,5 +881,5 @@ TEST_CASE("NXImageProcessing::RadiusOneStencil2D: cancellation before the fixed 
   std::vector<int32> actual(k_TotalValues);
   auto copyIntoBufferResult = outputStore.copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyIntoBufferResult);
-  REQUIRE(std::all_of(actual.cbegin(), actual.cend(), [](int32 value) { return value == k_Poison; }));
+  REQUIRE(std::ranges::all_of(actual, [](int32 value) { return value == k_Poison; }));
 }

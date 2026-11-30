@@ -37,9 +37,9 @@
 #include "simplnx/Utilities/Geometry/GeometryTransformation.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <cmath>
@@ -633,9 +633,9 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter:Scale: Origin_And_Sp
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
   Vec3<float32> newOrigin = {1.0f, 1.0f, 1.0f};
-  std::transform(origin.begin(), origin.end(), scaleFactor.begin(), newOrigin.begin(), std::multiplies<>());
+  std::ranges::transform(origin, scaleFactor, newOrigin.begin(), std::multiplies<>());
   Vec3<float32> newSpacing = {1.0f, 1.0f, 1.0f};
-  std::transform(spacing.begin(), spacing.end(), scaleFactor.begin(), newSpacing.begin(), std::multiplies<>());
+  std::ranges::transform(spacing, scaleFactor, newSpacing.begin(), std::multiplies<>());
   REQUIRE(geomPtr->getOrigin() == newOrigin);
   REQUIRE(geomPtr->getSpacing() == newSpacing);
 
@@ -2046,8 +2046,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter: Feature AM prefligh
     const bool clear = GENERATE(true, false);
     auto result = filter.preflight(ds, MakeTransformFeatureArgs(clear, false));
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-    const auto it =
-        std::find_if(result.output_values.begin(), result.output_values.end(), [clear](const auto& value) { return value.name == (clear ? "Cleared Feature Data" : "Feature Data Not Cleared"); });
+    const auto it = std::ranges::find_if(result.output_values, [clear](const auto& value) { return value.name == (clear ? "Cleared Feature Data" : "Feature Data Not Cleared"); });
     REQUIRE(it != result.output_values.end());
     if(clear)
     {

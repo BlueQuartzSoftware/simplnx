@@ -58,7 +58,8 @@ float DetermineSpacing(const FloatVec3Type& spacing, const Eigen::Vector3f& axis
 
   const std::array<float, 3> axes = {xAngle, yAngle, zAngle};
 
-  const auto maxElementIterPtr = std::max_element(axes.cbegin(), axes.cend());
+  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
+  const auto maxElementIterPtr = std::ranges::max_element(axes);
 
   const size_t index = std::distance(axes.cbegin(), maxElementIterPtr);
 

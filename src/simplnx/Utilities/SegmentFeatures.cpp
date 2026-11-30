@@ -420,7 +420,7 @@ Result<> RunForwardScan(SegmentFeatures& segmenter, AbstractDataStore<int32>& fe
     }
 
     // Clear invalid-voxel positions before the slice write.
-    std::fill(featureIdsSlice.begin(), featureIdsSlice.end(), 0);
+    std::ranges::fill(featureIdsSlice, 0);
 
     // Reuse the current rolling-buffer slot for this slice.
     const usize currentSliceOffset = static_cast<usize>(iz % 2) * sliceSize;

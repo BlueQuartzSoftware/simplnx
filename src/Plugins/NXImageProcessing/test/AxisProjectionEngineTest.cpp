@@ -12,9 +12,9 @@
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -344,7 +344,7 @@ public:
     {
       return MakeErrorResult(-9914, "Injected external sort finish failure");
     }
-    std::stable_sort(m_Records.begin(), m_Records.end(), [&](const std::vector<std::byte>& left, const std::vector<std::byte>& right) {
+    std::ranges::stable_sort(m_Records, [&](const std::vector<std::byte>& left, const std::vector<std::byte>& right) {
       return m_Config.compare(nonstd::span<const std::byte>(left.data(), left.size()), nonstd::span<const std::byte>(right.data(), right.size())) < 0;
     });
     m_Finished = true;
@@ -625,7 +625,7 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: Max/Mean/Median on non-cubic
       // Same convention as the Phase-2 MedianImageFilter: nth_element at size()/2 (upper-middle for
       // even counts). X=4 and Z=6 are even extents, so projDim 0 and 2 exercise that tie behavior.
       std::vector<int32> sorted = pencils[s];
-      std::sort(sorted.begin(), sorted.end());
+      std::ranges::sort(sorted);
       const int32 expected = sorted[sorted.size() / 2];
       REQUIRE(actual[s] == expected);
     }

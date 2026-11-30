@@ -159,7 +159,7 @@ Result<> ErodeDilateCoordinationNumber::operator()()
   voxelArrays.resize(uniqueStoreCount);
 
   // An ignored FeatureIds path can still change through a selected store alias.
-  const bool transfersFeatureIds = std::any_of(voxelArrays.cbegin(), voxelArrays.cend(), [&featureIds](const auto& array) { return array->getIDataStore() == featureIds.getIDataStore(); });
+  const bool transfersFeatureIds = std::ranges::any_of(voxelArrays, [&featureIds](const auto& array) { return array->getIDataStore() == featureIds.getIDataStore(); });
 
   const usize sliceSize = static_cast<usize>(dims[0]) * static_cast<usize>(dims[1]);
   const usize dimZ = static_cast<usize>(dims[2]);
@@ -247,7 +247,7 @@ Result<> ErodeDilateCoordinationNumber::operator()()
         }
       }
 
-      std::fill(sliceNeighbors.begin(), sliceNeighbors.end(), -1);
+      std::ranges::fill(sliceNeighbors, -1);
       for(int64 yIdx = 0; yIdx < dims[1]; yIdx++)
       {
         for(int64 xIdx = 0; xIdx < dims[0]; xIdx++)

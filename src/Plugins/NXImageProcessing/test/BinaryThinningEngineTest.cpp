@@ -7,6 +7,7 @@
 #include "simplnx/Utilities/ImageProcessing/SweepTemporaryStore.hpp"
 #include "simplnx/Utilities/InMemoryTemporaryRecordStore.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include <array>
@@ -337,7 +338,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: 3D slice batches match one-s
   {
     const std::vector<int32> inputSlice(input.data() + z * k_SliceValues, input.data() + (z + 1) * k_SliceValues);
     const std::vector<int32> outputSlice = RunThinning(inputSlice, k_DimX, k_DimY, 1);
-    std::copy(outputSlice.cbegin(), outputSlice.cend(), expected.data() + z * k_SliceValues);
+    std::ranges::copy(outputSlice, expected.data() + z * k_SliceValues);
   }
 
   constexpr usize k_MarkerWords = (k_SliceValues + 63) / 64;

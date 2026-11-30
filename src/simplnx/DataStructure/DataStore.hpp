@@ -9,11 +9,11 @@
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 
+#include <algorithm>
 #include <fmt/core.h>
 #include <fmt/ranges.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <cstring>
 #include <exception>
 #include <fstream>
@@ -248,7 +248,7 @@ public:
     {
       const auto multiplyOverflows = [](usize a, usize b) { return a != 0 && b > (std::numeric_limits<usize>::max)() / a; };
       // Any zero dimension makes the tuple count zero, so a partial product of the other dimensions cannot overflow it.
-      const bool hasZeroDimension = std::find(tupleShape.cbegin(), tupleShape.cend(), 0) != tupleShape.cend();
+      const bool hasZeroDimension = std::ranges::find(tupleShape, 0) != tupleShape.cend();
       usize totalTuples = hasZeroDimension ? 0 : 1;
       if(!hasZeroDimension)
       {

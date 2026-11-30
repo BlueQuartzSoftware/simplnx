@@ -1,8 +1,8 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <iostream>
@@ -490,8 +490,11 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Basic RectGrid bounds", "[Plugi
   REQUIRE(xArrayPtr != nullptr);
   REQUIRE(yArrayPtr != nullptr);
   REQUIRE(zArrayPtr != nullptr);
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(xBounds.begin(), xBounds.end(), xArrayPtr->begin());
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(yBounds.begin(), yBounds.end(), yArrayPtr->begin());
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::copy(zBounds.begin(), zBounds.end(), zArrayPtr->begin());
   const auto boundsResult = rectGeomPtr->setBounds(xArrayPtr, yArrayPtr, zArrayPtr);
   SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);

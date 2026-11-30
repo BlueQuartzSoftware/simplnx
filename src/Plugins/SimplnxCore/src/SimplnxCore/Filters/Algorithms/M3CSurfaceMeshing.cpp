@@ -2898,15 +2898,16 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
     // exactly as they were; the option no longer sweeps up orphan candidates it had no hand in creating.
     if(!droppedNodeIds.empty())
     {
-      std::sort(droppedNodeIds.begin(), droppedNodeIds.end());
-      droppedNodeIds.erase(std::unique(droppedNodeIds.begin(), droppedNodeIds.end()), droppedNodeIds.end());
+      std::ranges::sort(droppedNodeIds);
+      const auto duplicates = std::ranges::unique(droppedNodeIds);
+      droppedNodeIds.erase(duplicates.begin(), duplicates.end());
 
       std::vector<bool> referencedBySurvivor(droppedNodeIds.size(), false);
       for(const auto& triangle : triangles)
       {
         for(const SiteIdType nodeId : triangle.node_id)
         {
-          const auto it = std::lower_bound(droppedNodeIds.begin(), droppedNodeIds.end(), nodeId);
+          const auto it = std::ranges::lower_bound(droppedNodeIds, nodeId);
           if(it != droppedNodeIds.end() && *it == nodeId)
           {
             referencedBySurvivor[static_cast<usize>(it - droppedNodeIds.begin())] = true;
@@ -2933,9 +2934,8 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
   {
     if(triangle.n_spin[0] * triangle.n_spin[1] < 0)
     {
-      for(int i = 0; i < 3; i++)
+      for(long tn : triangle.node_id)
       {
-        const SiteIdType tn = triangle.node_id[i];
         if(nodeType[tn] < 10)
         {
           nodeType[tn] = static_cast<int8>(nodeType[tn] + 10);
@@ -3326,7 +3326,7 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
     }
     if(slot == sourceSlices.size())
     {
-      slot = static_cast<usize>(std::min_element(sourceSliceUse.begin(), sourceSliceUse.end()) - sourceSliceUse.begin());
+      slot = static_cast<usize>(std::ranges::min_element(sourceSliceUse) - sourceSliceUse.begin());
       try
       {
         sourceSlices[slot].resize(sourceSliceSize);
@@ -3796,7 +3796,7 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
       edgeNodeIds.push_back(nodeId);
     }
     // Ascending candidate order preserves the in-core representative and vertex ordering.
-    std::sort(edgeNodeIds.begin(), edgeNodeIds.end());
+    std::ranges::sort(edgeNodeIds);
     sharpEdges = SharpenBoundingBoxEdges(edgeTriangles, edgeCubes, edgeNodeTypes, 0, nodeCoords, dims, nonstd::span<const SiteIdType>(edgeNodeIds));
     for(const SiteIdType cube : edgeCubes)
     {

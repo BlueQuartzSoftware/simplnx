@@ -93,7 +93,7 @@ Eigen::Matrix3f DetermineRotationMatrix(const SizeVec3Type& dimensions)
   std::vector<Eigen::Matrix3f> rotationMatrices;
   SizeVec3Type reorderedDimensions = dimensions;
   SizeVec3Type sortedDimensions = dimensions;
-  std::sort(sortedDimensions.begin(), sortedDimensions.end(), std::greater<usize>());
+  std::ranges::sort(sortedDimensions, std::greater<>());
 
   if(reorderedDimensions[0] != sortedDimensions[0])
   {
@@ -375,7 +375,7 @@ Result<> WriteOnScaleTableFile::operator()()
     exportGeometryPtr = &rotatedDataStructure.getDataRefAs<ImageGeom>(k_ScratchGeometryPath);
     const SizeVec3Type reorderedDimensions = exportGeometryPtr->getDimensions();
     SizeVec3Type expectedDimensions = inputDimensions;
-    std::sort(expectedDimensions.begin(), expectedDimensions.end(), std::greater<usize>());
+    std::ranges::sort(expectedDimensions, std::greater<>());
     // Check that the rotation preserved the intended axis permutation before exporting.
     if(reorderedDimensions != expectedDimensions)
     {

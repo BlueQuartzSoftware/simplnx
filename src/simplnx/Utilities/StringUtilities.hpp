@@ -34,10 +34,10 @@
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/Types.hpp"
 
+#include <algorithm>
 #include <fmt/ranges.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <iomanip>
@@ -107,7 +107,9 @@ inline std::vector<std::string> OptimizedSplit(std::string_view str, nonstd::spa
   {
     return {};
   }
+  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
   auto endPosPtr = str.end();
+  // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
   auto startPosPtr = str.begin();
 
   std::vector<std::string> tokens;
@@ -115,7 +117,7 @@ inline std::vector<std::string> OptimizedSplit(std::string_view str, nonstd::spa
 
   if constexpr(SplitTypeOptionsV::k_AllowEmptyInital)
   {
-    if(std::find(delimiters.begin(), delimiters.end(), str[0]) != delimiters.end())
+    if(std::ranges::find(delimiters, str[0]) != delimiters.end())
     {
       tokens.emplace_back("");
       startPosPtr++;
@@ -124,7 +126,7 @@ inline std::vector<std::string> OptimizedSplit(std::string_view str, nonstd::spa
 
   if constexpr(!SplitTypeOptionsV::k_AllowEmptyFinal)
   {
-    if(std::find(delimiters.begin(), delimiters.end(), str[str.size() - 1]) != delimiters.end())
+    if(std::ranges::find(delimiters, str[str.size() - 1]) != delimiters.end())
     {
       endPosPtr--;
     }
@@ -135,7 +137,7 @@ inline std::vector<std::string> OptimizedSplit(std::string_view str, nonstd::spa
     Tokenize<false>(startPosPtr, endPosPtr, delimiters.begin(), delimiters.end(), tokens);
     if constexpr(SplitTypeOptionsV::k_AllowEmptyFinal)
     {
-      if(std::find(delimiters.begin(), delimiters.end(), str[str.size() - 1]) != delimiters.end())
+      if(std::ranges::find(delimiters, str[str.size() - 1]) != delimiters.end())
       {
         tokens.emplace_back("");
       }
@@ -145,7 +147,7 @@ inline std::vector<std::string> OptimizedSplit(std::string_view str, nonstd::spa
   {
     if constexpr(!SplitTypeOptionsV::k_AllowEmptyInital)
     {
-      if(std::find(delimiters.begin(), delimiters.end(), str[0]) != delimiters.end())
+      if(std::ranges::find(delimiters, str[0]) != delimiters.end())
       {
         startPosPtr++;
       }

@@ -124,7 +124,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Face Label conventions", "[SimplnxCor
   // The cylinder's bottom cap: box wall backed by the cylinder.
   CHECK(labelPairs.count({-1, 1}) == 1);
   // The buggy {-1,-1} pair must not appear.
-  CHECK(labelPairs.count({-1, -1}) == 0);
+  CHECK(!labelPairs.contains({-1, -1}));
 
   unit_test::CheckArraysInheritTupleDims(meshResult.structure);
 }

@@ -15,9 +15,9 @@
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <limits>
 #include <memory>
@@ -277,7 +277,7 @@ Result<bool> IdentifyAndFillNeighborsScanline(const ImageGeom& imageGeom, Int32A
     }
     progressCounter++;
 
-    std::fill(curMarks.begin(), curMarks.end(), -1);
+    std::ranges::fill(curMarks, -1);
 
     const int64 kStride = dimX * dimY * zIdx;
     for(int64 yIdx = 0; yIdx < dimY; yIdx++)

@@ -3,10 +3,10 @@
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <tiffio.h>
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -101,7 +101,7 @@ void WriteTiledUInt8(const fs::path& path, uint16_t samplesPerPixel, uint16_t ph
       const uint16_t planeCount = planarConfig == PLANARCONFIG_CONTIG ? 1 : samplesPerPixel;
       for(uint16_t plane = 0; plane < planeCount; ++plane)
       {
-        std::fill(tile.begin(), tile.end(), uint8_t{0});
+        std::ranges::fill(tile, uint8_t{0});
         for(uint32_t localY = 0; localY < k_TileHeight; ++localY)
         {
           for(uint32_t localX = 0; localX < k_TileWidth; ++localX)
@@ -430,5 +430,5 @@ TEST_CASE("TiffImageIO:: direct read rejects a short buffer without mutation", "
   REQUIRE(result.invalid());
   REQUIRE(result.errors().size() == 1);
   REQUIRE(result.errors().front().code == -20105);
-  REQUIRE(std::all_of(poison.cbegin(), poison.cend(), [](uint8_t value) { return value == 0xCD; }));
+  REQUIRE(std::ranges::all_of(poison, [](uint8_t value) { return value == 0xCD; }));
 }

@@ -73,7 +73,7 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter: Node Types follow the NodeType conven
   REQUIRE(distinctValues.count(node_type::k_SurfaceDefault) == 1);
 
   // 0 must never appear -- it means NodeType::Unused.
-  REQUIRE(distinctValues.count(0) == 0);
+  REQUIRE(!distinctValues.contains(0));
 
   unit_test::CheckArraysInheritTupleDims(meshResult.structure);
 }

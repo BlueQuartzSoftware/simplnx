@@ -466,7 +466,7 @@ std::vector<TransferEvent> GetTransferEvents(TransferLog& log, TransferEvent::Ki
 {
   std::lock_guard<std::mutex> lock(log.mutex);
   std::vector<TransferEvent> events;
-  std::copy_if(log.events.cbegin(), log.events.cend(), std::back_inserter(events), [kind](const TransferEvent& event) { return event.kind == kind; });
+  std::ranges::copy_if(log.events, std::back_inserter(events), [kind](const TransferEvent& event) { return event.kind == kind; });
   return events;
 }
 
@@ -480,7 +480,7 @@ std::vector<std::pair<usize, usize>> GetTransferRanges(const std::vector<Transfe
 {
   std::vector<std::pair<usize, usize>> ranges;
   ranges.reserve(events.size());
-  std::transform(events.cbegin(), events.cend(), std::back_inserter(ranges), [](const TransferEvent& event) { return std::pair<usize, usize>{event.start, event.count}; });
+  std::ranges::transform(events, std::back_inserter(ranges), [](const TransferEvent& event) { return std::pair<usize, usize>{event.start, event.count}; });
   return ranges;
 }
 
@@ -1742,7 +1742,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during a pre
   REQUIRE(GetTransferEvents(log, TransferEvent::Kind::WorkWrite).size() <= 2);
   REQUIRE(GetTransferEvents(log, TransferEvent::Kind::OutputExtent).empty());
   const std::vector<float32> output = ReadOutput(outputStore, pattern.size());
-  REQUIRE(std::all_of(output.cbegin(), output.cend(), [](float32 value) { return value == k_Poison; }));
+  REQUIRE(std::ranges::all_of(output, [](float32 value) { return value == k_Poison; }));
 }
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during the first output extent write", "[NXImageProcessing][MaurerDistanceMapEngine]")
@@ -1773,7 +1773,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during the f
   REQUIRE(GetTransferEvents(log, TransferEvent::Kind::OutputExtent).size() == 1);
   const std::vector<TransferEvent> workReads = GetTransferEvents(log, TransferEvent::Kind::WorkRead);
   REQUIRE(workReads.size() == 14);
-  REQUIRE(std::none_of(workReads.cbegin(), workReads.cend(), [](const TransferEvent& event) { return event.start % 30 == 20; }));
+  REQUIRE(std::ranges::none_of(workReads, [](const TransferEvent& event) { return event.start % 30 == 20; }));
 }
 
 TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: cancellation during a scratch-band read stops after the previous extent", "[NXImageProcessing][MaurerDistanceMapEngine]")
@@ -1840,7 +1840,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: input read error stops th
   REQUIRE(GetTransferEvents(log, TransferEvent::Kind::OutputExtent).empty());
   const std::vector<TransferEvent> workWrites = GetTransferEvents(log, TransferEvent::Kind::WorkWrite);
   REQUIRE(workWrites.size() <= 3);
-  REQUIRE(std::none_of(workWrites.cbegin(), workWrites.cend(), [](const TransferEvent& event) { return event.start >= 120; }));
+  REQUIRE(std::ranges::none_of(workWrites, [](const TransferEvent& event) { return event.start >= 120; }));
   const std::vector<TransferEvent> events = GetAllTransferEvents(log);
   REQUIRE(events.back().kind == TransferEvent::Kind::InputRead);
   REQUIRE(events.back().start == 120);
@@ -2209,7 +2209,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: external envelope matches
       ImageProcessing::detail::ExternalVoronoi1D(cancelledSource, cancelledInside, 0, sources.front().size(), false, false, 1.0f, 3, cancelledG, cancelledH, cancelledOutput, shouldCancel).valid());
   std::vector<float32> cancelledValues(sources.front().size());
   REQUIRE(cancelledOutput.copyIntoBuffer(0, cancelledValues).valid());
-  REQUIRE(std::all_of(cancelledValues.cbegin(), cancelledValues.cend(), [](float32 value) { return value == -123.0f; }));
+  REQUIRE(std::ranges::all_of(cancelledValues, [](float32 value) { return value == -123.0f; }));
 
   DataStore<float32> midTransferSource(ShapeType{sources[1].size()}, ShapeType{1}, 0.0f);
   DataStore<uint8> midTransferInside(ShapeType{inside.size()}, ShapeType{1}, 0);

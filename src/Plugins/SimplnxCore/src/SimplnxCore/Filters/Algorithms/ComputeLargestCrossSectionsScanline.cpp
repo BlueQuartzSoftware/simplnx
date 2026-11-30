@@ -87,7 +87,7 @@ Result<> ComputeLargestCrossSectionsScanline::operator()()
       return largestCrossSectStore.copyFromBuffer(0, nonstd::span<const float32>(largestCrossSections.data(), numFeatures));
     }
 
-    std::fill(featureCounts.begin(), featureCounts.end(), 0.0f);
+    std::ranges::fill(featureCounts, 0.0f);
 
     nonstd::span<const int32> planeFeatureIds;
     std::vector<int32> stridedPlane;

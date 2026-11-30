@@ -9,6 +9,8 @@
 
 #include <EbsdLib/LaueOps/LaueOps.h>
 
+#include <algorithm>
+
 using namespace nx::core;
 
 AlignSectionsMisorientation::AlignSectionsMisorientation(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
@@ -121,7 +123,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
       int64 newxshift = 0;
       int64 newyshift = 0;
 
-      std::fill(misorients.begin(), misorients.end(), false);
+      misorients.assign(misorients.size(), false);
 
       float32 misorientationTolerance = static_cast<float32>(m_InputValues->misorientation_tolerance * deg2Rad);
 
@@ -245,7 +247,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
       int64 newxshift = 0;
       int64 newyshift = 0;
 
-      std::fill(misorients.begin(), misorients.end(), false);
+      misorients.assign(misorients.size(), false);
 
       float32 misorientationTolerance = static_cast<float32>(m_InputValues->misorientation_tolerance * deg2Rad);
 
@@ -523,7 +525,7 @@ Result<> AlignSectionsMisorientation::findShiftsOoc(std::vector<int64>& xShifts,
     int64 newxshift = 0;
     int64 newyshift = 0;
 
-    std::fill(misorients.begin(), misorients.end(), false);
+    misorients.assign(misorients.size(), false);
 
     float32 misorientationTolerance = static_cast<float32>(m_InputValues->misorientation_tolerance * deg2Rad);
 

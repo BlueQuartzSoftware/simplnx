@@ -16,9 +16,9 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -362,7 +362,7 @@ public:
     }
     if(planeIndex < m_PrefixPlanes)
     {
-      std::copy(values.begin(), values.end(), m_ResidentPrefix.begin() + static_cast<std::ptrdiff_t>(planeIndex * m_VectorValuesPerPlane));
+      std::ranges::copy(values, m_ResidentPrefix.begin() + static_cast<std::ptrdiff_t>(planeIndex * m_VectorValuesPerPlane));
       return {};
     }
     for(usize index = 0; index < m_VectorValuesPerPlane; ++index)
@@ -547,8 +547,8 @@ inline bool Danielsson2DPeak(usize columns, usize rows, usize inputBytes, usize&
   usize core = 0;
   usize neighborRow = 0;
   usize total = 0;
-  return !(!DanielssonCheckedMultiply(columns, rows, cells) || !DanielssonCheckedMultiply(cells, 3 * sizeof(int32) + inputBytes + sizeof(float32), core) ||
-           !DanielssonCheckedMultiply(columns, 3 * sizeof(int32), neighborRow) || !DanielssonCheckedAdd(core, neighborRow, total) || !DanielssonCheckedAdd(total, k_Danielsson2DFixedStateBytes, peak));
+  return DanielssonCheckedMultiply(columns, rows, cells) && DanielssonCheckedMultiply(cells, 3 * sizeof(int32) + inputBytes + sizeof(float32), core) &&
+         DanielssonCheckedMultiply(columns, 3 * sizeof(int32), neighborRow) && DanielssonCheckedAdd(core, neighborRow, total) && DanielssonCheckedAdd(total, k_Danielsson2DFixedStateBytes, peak);
 }
 
 inline Danielsson2DBufferPlan BuildDanielsson2DBufferPlan(usize nx, usize ny, usize inputBytes, usize residentLimit = k_Danielsson2DResidentLimit)

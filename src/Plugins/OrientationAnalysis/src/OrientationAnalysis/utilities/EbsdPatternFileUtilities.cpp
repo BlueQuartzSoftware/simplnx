@@ -14,7 +14,7 @@ namespace nx::core::ebsd_pattern_file_utilities
 std::string NormalizeExtension(const std::filesystem::path& filePath)
 {
   std::string extension = filePath.extension().string();
-  std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+  std::ranges::transform(extension, extension.begin(), [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
   return extension;
 }
 

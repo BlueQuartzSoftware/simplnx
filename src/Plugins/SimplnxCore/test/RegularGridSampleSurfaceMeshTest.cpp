@@ -1,4 +1,5 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -15,7 +16,6 @@
 #include "SimplnxCore/Filters/CreateImageGeometryFilter.hpp"
 #include "SimplnxCore/Filters/RegularGridSampleSurfaceMeshFilter.hpp"
 
-#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -622,6 +622,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Use Custom Output Ty
   SECTION("Order")
   {
     const auto keys = params.getKeys();
+    // NOLINTNEXTLINE(modernize-use-ranges) StringLiteral and std::string do not satisfy std::equality_comparable_with.
     const auto customIter = std::find(keys.begin(), keys.end(), RegularGridSampleSurfaceMeshFilter::k_UseCustomOutputType_Key);
     REQUIRE(customIter != keys.end());
     REQUIRE(std::next(customIter) != keys.end());

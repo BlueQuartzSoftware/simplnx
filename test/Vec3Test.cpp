@@ -405,6 +405,7 @@ TEST_CASE("Vec3 Linear Algebra")
   {
     Vec3<float32> v(1.0f, 1.0f, 1.0f);
     auto n = v.normalize();
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The quotient can differ from std::numbers::inv_sqrt3_v<float> by one ulp.
     float32 expected = 1.0f / std::sqrt(3.0f);
     REQUIRE(n[0] == Approx(expected));
     REQUIRE(n[1] == Approx(expected));
@@ -535,6 +536,7 @@ TEST_CASE("Vec3 Iterator Support")
 
   SECTION("begin/end")
   {
+    // NOLINTNEXTLINE(readability-qualified-auto) This is an iterator. It is a pointer only with some standard libraries.
     auto itPtr = v.begin();
     REQUIRE(*itPtr == 1.0f);
     ++itPtr;

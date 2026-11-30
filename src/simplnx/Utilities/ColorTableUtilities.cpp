@@ -158,6 +158,7 @@ Result<nlohmann::json> color_table_utilities::LoadAllRGBPresets()
   }
 
   // Sort the presets by name
+  // NOLINTNEXTLINE(modernize-use-ranges) nlohmann::json iterators do not satisfy the std::ranges iterator concepts.
   std::sort(rgbPresets.begin(), rgbPresets.end(),
             [](const nlohmann::json& a, const nlohmann::json& b) { return string_utilities::ToLower(a["Name"].get<std::string>()) < string_utilities::ToLower(b["Name"].get<std::string>()); });
 
@@ -177,6 +178,7 @@ Result<nlohmann::json> color_table_utilities::LoadAllIndexedPresets()
   }
 
   // Sort the presets by name
+  // NOLINTNEXTLINE(modernize-use-ranges) nlohmann::json iterators do not satisfy the std::ranges iterator concepts.
   std::sort(indexedPresets.begin(), indexedPresets.end(),
             [](const nlohmann::json& a, const nlohmann::json& b) { return string_utilities::ToLower(a["Name"].get<std::string>()) < string_utilities::ToLower(b["Name"].get<std::string>()); });
 
@@ -195,7 +197,7 @@ Result<color_table_utilities::ColorPresetsVectorType> color_table_utilities::Cac
   }
 
   // Sort the presets by name
-  std::sort(presets.begin(), presets.end(), [](const ColorPreset& a, const ColorPreset& b) { return string_utilities::ToLower(a.name) < string_utilities::ToLower(b.name); });
+  std::ranges::sort(presets, [](const ColorPreset& a, const ColorPreset& b) { return string_utilities::ToLower(a.name) < string_utilities::ToLower(b.name); });
 
   return {presets};
 }
@@ -213,6 +215,7 @@ Result<nlohmann::json> color_table_utilities::LoadAllPresets()
   }
 
   // Sort the presets by name
+  // NOLINTNEXTLINE(modernize-use-ranges) nlohmann::json iterators do not satisfy the std::ranges iterator concepts.
   std::sort(presets.begin(), presets.end(),
             [](const nlohmann::json& a, const nlohmann::json& b) { return string_utilities::ToLower(a["Name"].get<std::string>()) < string_utilities::ToLower(b["Name"].get<std::string>()); });
 
@@ -276,7 +279,7 @@ std::vector<float32> color_table_utilities::NormalizeBinPoints(const std::vector
   if(binMax == binMin)
   {
     // Single control color or all-equal A-values: avoid a 0/0 divide and map every bin point to 0.0F.
-    std::fill(binPoints.begin(), binPoints.end(), 0.0F);
+    std::ranges::fill(binPoints, 0.0F);
     return binPoints;
   }
   for(auto& binPoint : binPoints)

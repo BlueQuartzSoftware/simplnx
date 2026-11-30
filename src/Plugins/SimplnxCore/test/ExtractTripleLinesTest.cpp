@@ -21,9 +21,9 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -917,8 +917,8 @@ TEST_CASE("SimplnxCore::ExtractTripleLines (Algorithm): Output follows sorted so
     auto orderedLabels = labels;
     if(reverseTriangles)
     {
-      std::reverse(orderedTriangles.begin(), orderedTriangles.end());
-      std::reverse(orderedLabels.begin(), orderedLabels.end());
+      std::ranges::reverse(orderedTriangles);
+      std::ranges::reverse(orderedLabels);
     }
     DataStructure dataStructure;
     CreateTriangleMesh(dataStructure, vertices, orderedTriangles, orderedLabels);

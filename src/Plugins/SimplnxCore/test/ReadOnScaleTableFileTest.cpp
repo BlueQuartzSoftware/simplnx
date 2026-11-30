@@ -398,7 +398,7 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: Matr Count Mismatch Warns", 
   const ReadOnScaleTableFileFilter filter;
   auto executeResult = filter.execute(dataStructure, CreateArguments(inputFile), nullptr, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  REQUIRE(std::none_of(messages.cbegin(), messages.cend(), [](const IFilter::Message& message) { return message.type == IFilter::Message::Type::Warning; }));
+  REQUIRE(std::ranges::none_of(messages, [](const IFilter::Message& message) { return message.type == IFilter::Message::Type::Warning; }));
   REQUIRE(executeResult.result.warnings().size() == 1);
   REQUIRE(executeResult.result.warnings().front().code == k_MaterialCountMismatchWarning);
   REQUIRE(executeResult.result.warnings().front().message.find("declares 5 values") != std::string::npos);
@@ -581,7 +581,7 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: Extra Material Values Warn O
   const ReadOnScaleTableFileFilter filter;
   auto executeResult = filter.execute(dataStructure, CreateArguments(inputFile), nullptr, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  REQUIRE(std::none_of(messages.cbegin(), messages.cend(), [](const IFilter::Message& message) { return message.type == IFilter::Message::Type::Warning; }));
+  REQUIRE(std::ranges::none_of(messages, [](const IFilter::Message& message) { return message.type == IFilter::Message::Type::Warning; }));
   REQUIRE(executeResult.result.warnings().size() == 1);
   REQUIRE(executeResult.result.warnings().front().code == k_ExtraMaterialValuesWarning);
 }

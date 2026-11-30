@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/KeepRemoveRankedFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -15,7 +16,6 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include <algorithm>
 #include <limits>
 #include <set>
 #include <tuple>
@@ -106,7 +106,7 @@ Arguments MakeArgs(uint64 operation, uint64 rankFrom, uint64 numFeatures)
  */
 bool HasWarningCode(const std::vector<Warning>& warnings, int32 code)
 {
-  return std::any_of(warnings.cbegin(), warnings.cend(), [code](const Warning& warning) { return warning.code == code; });
+  return std::ranges::any_of(warnings, [code](const Warning& warning) { return warning.code == code; });
 }
 
 std::vector<int32> ReadFeatureIds(const DataStructure& dataStructure)
@@ -923,7 +923,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Preflight validation", "
 
     // Assert both the code and that the message names the list that will actually be removed.
     const auto& warnings = preflightResult.output_actions.warnings();
-    const auto neighborListWarning = std::find_if(warnings.cbegin(), warnings.cend(), [](const Warning& warning) { return warning.code == -5558; });
+    const auto neighborListWarning = std::ranges::find_if(warnings, [](const Warning& warning) { return warning.code == -5558; });
     REQUIRE(neighborListWarning != warnings.cend());
     REQUIRE(neighborListWarning->message.find("NeighborList") != std::string::npos);
   }

@@ -12,10 +12,10 @@
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <atomic>
 #include <functional>
 #include <limits>
@@ -683,7 +683,7 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
     const T* planeDataPtr = planeBand.data() + (zu - bandFirstZ) * sliceValues;
     if(provisional != nullptr)
     {
-      std::fill(provPlane.begin(), provPlane.end(), 0u);
+      std::ranges::fill(provPlane, 0u);
     }
 
     // Each worker writes one CcLine and reads only its row from the resident band.

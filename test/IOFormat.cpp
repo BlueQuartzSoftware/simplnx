@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Common/SimplnxConfig.hpp"
@@ -12,7 +13,6 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/MemoryUtilities.hpp"
 
-#include <algorithm>
 #include <array>
 
 using namespace nx::core;
@@ -202,7 +202,7 @@ TEST_CASE("Data Format: external-sort capability is optional and storage neutral
       {
         return MakeErrorResult<uint64>(-7002, "cancelled");
       }
-      std::fill(records.begin(), records.end(), std::byte{0x5A});
+      std::ranges::fill(records, std::byte{0x5A});
       return {recordCount};
     }
 

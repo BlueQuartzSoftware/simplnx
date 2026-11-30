@@ -39,6 +39,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
 #include <set>
 #include <string>
 #include <vector>
@@ -452,7 +453,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: FaceEdgeVertex Connectivity
 
   // The fixture differentiates face, edge, and vertex connectivity at a
   // 5-degree tolerance.
-  constexpr float32 k_DegToRad = 3.14159265358979323846f / 180.0f;
+  constexpr float32 k_DegToRad = std::numbers::pi_v<float> / 180.0f;
 
   auto setupEBSD = [&](Arguments& args, DataStructure& dataStructure, const DataPath& geomPath, const DataPath& cellDataPath, ChoicesParameter::ValueType neighborScheme) {
     const ShapeType cellShape = {3, 3, 3};
@@ -1076,7 +1077,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Cross Slice 
     const int32 expected = static_cast<int32>(i == target ? source + 1 : (i < target ? i + 1 : i));
     CHECK(featureIds[i] == expected);
   }
-  CHECK(*std::max_element(featureIds.begin(), featureIds.end()) == 35);
+  CHECK(*std::ranges::max_element(featureIds) == 35);
 
   for(const auto& controlIds : {runFilter(false, 1), runFilter(true, 0)})
   {
@@ -1085,7 +1086,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Cross Slice 
     {
       CHECK(controlIds[i] == static_cast<int32>(i + 1));
     }
-    CHECK(*std::max_element(controlIds.begin(), controlIds.end()) == static_cast<int32>(36));
+    CHECK(*std::ranges::max_element(controlIds) == static_cast<int32>(36));
   }
 }
 

@@ -391,7 +391,7 @@ Result<> Write(ThrottledMessageHandler& progressThrottle, std::ostream& output, 
 Result<> ValidateFilePrefix(const std::string& prefix, int32 errorCode)
 {
   if(prefix.empty() || prefix == "." || prefix == ".." || prefix.find_first_of("/\\") != std::string::npos || std::filesystem::path(prefix).filename().string() != prefix ||
-     std::any_of(prefix.begin(), prefix.end(), [](unsigned char character) { return std::isspace(character) != 0; }))
+     std::ranges::any_of(prefix, [](unsigned char character) { return std::isspace(character) != 0; }))
   {
     return MakeErrorResult(
         errorCode,

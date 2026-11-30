@@ -12,6 +12,8 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
+
 using namespace nx::core;
 
 /**
@@ -262,6 +264,7 @@ public:
     }
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
     float32 sideLength = epsilon / std::sqrt(Dimensions);
     std::array<float32, 3> spacing = {sideLength, sideLength, sideLength};
 
@@ -484,6 +487,7 @@ public:
     }
 
     // Grid Info - DO NOT MODIFY - basis for algorithm
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The dimension count is a named constant of the grid type.
     float32 sideLength = epsilon / std::sqrt(Dimensions);
     std::array<float32, 2> spacing = {sideLength, sideLength};
 
@@ -1264,10 +1268,8 @@ struct DBSCANDirectFunctor
     {
       return RunAlgorithm<GDCF<HyperGridBitMap3D, T>, T>(inputValues, inputArray, mask, featureIds, messageHandler, shouldCancel);
     }
-    else
-    {
-      return MakeErrorResult(-54060, fmt::format("Input array has {} components but only 2 or 3 are accepted.", inputArray.getNumberOfComponents()));
-    }
+
+    return MakeErrorResult(-54060, fmt::format("Input array has {} components but only 2 or 3 are accepted.", inputArray.getNumberOfComponents()));
   }
 };
 } // namespace
@@ -1317,7 +1319,7 @@ Result<> DBSCANDirect::operator()()
 
   messageHandler.sendInfoMessage("Resizing clustering Attribute Matrix:");
   auto& featureIdsDataStore = featureIds.getDataStoreRef();
-  int32 maxCluster = *std::max_element(featureIdsDataStore.begin(), featureIdsDataStore.end());
+  int32 maxCluster = *std::ranges::max_element(featureIdsDataStore);
   Result<> resizeResult = m_DataStructure.getDataAs<AttributeMatrix>(m_InputValues->feature_am)->resizeTuples(ShapeType{static_cast<usize>(maxCluster + 1)});
   if(resizeResult.invalid())
   {

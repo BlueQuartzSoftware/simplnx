@@ -30,6 +30,7 @@
 #include <H5Ppublic.h>
 #include <H5Spublic.h>
 #include <H5Tpublic.h>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <limits>
@@ -42,7 +43,6 @@
 
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -617,7 +617,7 @@ TEST_CASE("Selective import references: excluded cell ID cannot alias an ensembl
     REQUIRE_FALSE(destination.containsData(DataPath({"Image", "CellData"})));
     REQUIRE(destination.getData(cellsPtr->getId()) == nullptr);
     const auto importedIds = destination.getAllDataObjectIds();
-    REQUIRE(std::find(importedIds.begin(), importedIds.end(), cellsPtr->getId()) == importedIds.end());
+    REQUIRE(std::ranges::find(importedIds, cellsPtr->getId()) == importedIds.end());
     const auto importedNextId = destination.getNextId();
     // Reuse the excluded cell ID explicitly so a stale reference would resolve to an unrelated ensemble.
     auto* unrelatedPtr = AttributeMatrix::Import(destination, "UnrelatedEnsemble", ShapeType{2}, cellsPtr->getId(), importedPtr->getId());
@@ -996,8 +996,8 @@ void RequireAliasParents(const DataObject& object, std::vector<DataObject::IdTyp
 {
   const auto parents = object.getParentIds();
   std::vector<DataObject::IdType> actual(parents.begin(), parents.end());
-  std::sort(actual.begin(), actual.end());
-  std::sort(expected.begin(), expected.end());
+  std::ranges::sort(actual);
+  std::ranges::sort(expected);
   REQUIRE(actual == expected);
 }
 
@@ -1071,7 +1071,7 @@ void RequireAliasPlans(const AliasPathResolver& resolver, const std::vector<std:
   }
   for(const auto& record : resolver.records)
   {
-    const auto expectedRecord = std::find_if(expected.begin(), expected.end(), [&](const auto& item) { return item.first == record.path; });
+    const auto expectedRecord = std::ranges::find_if(expected, [&](const auto& item) { return item.first == record.path; });
     REQUIRE(expectedRecord != expected.end());
     CHECK(record.type == DataType::int32);
     CHECK(record.bytes == expectedRecord->second);
@@ -1556,7 +1556,7 @@ TEST_CASE("C8 alias publication rollback removes both copies and restores identi
   CHECK(markerPtr->getIDataStore() == markerStorePtr);
   RequireAliasOutput(destination, markerPath, IDataAction::Mode::Execute, k_LaterAliasValues);
   RequireAliasPlans(*resolver, {{firstArrayPath, 16}, {secondArrayPath, 16}});
-  std::sort(removals.begin(), removals.end());
+  std::ranges::sort(removals);
   CHECK(removals == std::vector<DataObject::IdType>{originalCopyId, cloneId});
   auto retained = action.retainedOwnerForTesting();
   REQUIRE(retained != nullptr);

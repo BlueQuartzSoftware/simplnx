@@ -1,48 +1,49 @@
 #pragma once
 
+#include <numbers>
 #include <type_traits>
 
 // Based on <numbers> from C++20
 namespace nx::core::numbers
 {
 template <class T>
-inline constexpr T k_EV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(2.718281828459045);
+inline constexpr T k_EV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::e);
 
 template <class T>
-inline constexpr T k_Log2eV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(1.4426950408889634);
+inline constexpr T k_Log2eV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::log2e);
 
 template <class T>
-inline constexpr T k_Log10eV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.4342944819032518);
+inline constexpr T k_Log10eV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::log10e);
 
 template <class T>
-inline constexpr T k_PiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(3.141592653589793);
+inline constexpr T k_PiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::pi);
 
 template <class T>
-inline constexpr T k_InvPiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.3183098861837907);
+inline constexpr T k_InvPiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::inv_pi);
 
 template <class T>
-inline constexpr T k_InvSqrtpiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.5641895835477563);
+inline constexpr T k_InvSqrtpiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::inv_sqrtpi);
 
 template <class T>
-inline constexpr T k_Ln2V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.6931471805599453);
+inline constexpr T k_Ln2V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::ln2);
 
 template <class T>
-inline constexpr T k_Ln10V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(2.302585092994046);
+inline constexpr T k_Ln10V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::ln10);
 
 template <class T>
-inline constexpr T k_Sqrt2V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(1.4142135623730951);
+inline constexpr T k_Sqrt2V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::sqrt2);
 
 template <class T>
-inline constexpr T k_Sqrt3V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(1.7320508075688772);
+inline constexpr T k_Sqrt3V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::sqrt3);
 
 template <class T>
-inline constexpr T k_InvSqrt3V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.5773502691896257);
+inline constexpr T k_InvSqrt3V = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::inv_sqrt3);
 
 template <class T>
-inline constexpr T k_EgammaV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(0.5772156649015329);
+inline constexpr T k_EgammaV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::egamma);
 
 template <class T>
-inline constexpr T k_PhiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(1.618033988749895);
+inline constexpr T k_PhiV = static_cast<std::enable_if_t<std::is_floating_point_v<T>, T>>(std::numbers::phi);
 
 inline constexpr double k_E = k_EV<double>;
 inline constexpr double k_Log2e = k_Log2eV<double>;

@@ -1,4 +1,5 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -83,7 +84,7 @@ void CheckClusterInvariants(const DataStructure& dataStructure, const DataPath& 
   }
 
   // Invariant 2: IDs are contiguous — no gap between 0 and maxId
-  const int32 maxId = *std::max_element(ids.begin(), ids.end());
+  const int32 maxId = *std::ranges::max_element(ids);
   std::vector<bool> seen(static_cast<usize>(maxId + 1), false);
   for(const int32 id : ids)
   {
@@ -136,7 +137,7 @@ void LDFTestCase2D(const DataPath& targetPath, float32 epsilonVal, int32 minPtsV
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath));
   const auto& generatedIds = dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath);
-  const int32 maxVal = *std::max_element(generatedIds.begin(), generatedIds.end()) + 1;
+  const int32 maxVal = *std::ranges::max_element(generatedIds) + 1;
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath));
   REQUIRE(maxVal == dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples());
@@ -151,7 +152,7 @@ void LDFTestCase2D(const DataPath& targetPath, float32 epsilonVal, int32 minPtsV
 
 std::vector<usize> BinPoints(const Int32ArrayType& dataArray)
 {
-  const int32 maxVal = *std::max_element(dataArray.begin(), dataArray.end());
+  const int32 maxVal = *std::ranges::max_element(dataArray);
   std::vector<usize> bins(maxVal + 1, 0);
 
   for(const int32 val : dataArray)
@@ -548,7 +549,7 @@ TEST_CASE("SimplnxCore::DBSCAN: 3D Test (LowDensityFirst)", "[SimplnxCore][DBSCA
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath));
   const auto& generatedIds = dataStructure.getDataRefAs<Int32ArrayType>(generatedIdsPath);
-  int32 maxVal = *std::max_element(generatedIds.begin(), generatedIds.end()) + 1;
+  int32 maxVal = *std::ranges::max_element(generatedIds) + 1;
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath));
   REQUIRE(maxVal == dataStructure.getDataRefAs<AttributeMatrix>(generatedAMPath).getNumberOfTuples());

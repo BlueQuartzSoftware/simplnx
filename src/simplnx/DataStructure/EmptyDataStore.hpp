@@ -536,7 +536,7 @@ private:
 
   static usize CheckedPlaceholderProduct(const ShapeType& shape, const std::string& shapeName)
   {
-    if(std::find(shape.begin(), shape.end(), 0) != shape.end())
+    if(std::ranges::find(shape, 0) != shape.end())
     {
       return 0;
     }

@@ -1,4 +1,5 @@
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -22,7 +23,6 @@
 #include "SimplnxCore/Filters/RegularizeZSpacingFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
-#include <algorithm>
 #include <array>
 #include <fstream>
 
@@ -675,14 +675,14 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF preflig
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value.find("Image/Cell Feature Data/NumElements") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/NeighborList") != std::string::npos);
   CHECK(it->value.find("Image/Cell Feature Data/Names") != std::string::npos);
   CHECK(it->value.find("Ensemble") == std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
   CHECK(filter.parametersVersion() == 2);
   CHECK(filter.getDefaultArguments().value<bool>(RegularizeZSpacingFilter::k_ClearFeatureAttributeMatrix_Key));
   CHECK_FALSE(filter.getDefaultArguments().value<bool>(RegularizeZSpacingFilter::k_RenumberFeatures_Key));
@@ -709,9 +709,9 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF preflight", "[Simpln
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  CHECK(std::any_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::any_of(result.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; }));
 }
 
 TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF ignores stored renumber", "[SimplnxCore][RegularizeZSpacingFilter][ClearFeatureAM]")
@@ -733,7 +733,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear OFF ignores stored renum
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
 }
 
 TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: StrictFeatureIds preflight", "[SimplnxCore][RegularizeZSpacingFilter][StrictFeatureIds]")
@@ -926,7 +926,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute"
   RegularizeZSpacingFilter filter;
   auto preflight = filter.preflight(dataStructure, MakeFeatureRegularizeArgs(true, true));
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  const auto info = std::find_if(preflight.output_values.begin(), preflight.output_values.end(), [](const auto& value) { return value.name == "Cleared Feature Data"; });
+  const auto info = std::ranges::find_if(preflight.output_values, [](const auto& value) { return value.name == "Cleared Feature Data"; });
   REQUIRE(info != preflight.output_values.end());
   CHECK(info->value.find("Recompute any of the following Data Arrays:\n") != std::string::npos);
   CHECK(info->value.find("\n\nFeature Ids are renumbered.\nThe Attribute Matrix is resized to the number of features remaining after the resample.") != std::string::npos);

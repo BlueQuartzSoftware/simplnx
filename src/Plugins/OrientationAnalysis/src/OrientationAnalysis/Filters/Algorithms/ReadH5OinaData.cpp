@@ -202,7 +202,7 @@ Result<> ReadH5OinaData::operator()()
   std::vector<std::string> orderedScanNames(m_InputValues->selected_scan_names.scan_names.cbegin(), m_InputValues->selected_scan_names.scan_names.cend());
   if(m_InputValues->selected_scan_names.stacking_order == ref_frame_z_dir::k_HightoLow)
   {
-    std::reverse(orderedScanNames.begin(), orderedScanNames.end());
+    std::ranges::reverse(orderedScanNames);
   }
 
   const usize scanCount = orderedScanNames.size();

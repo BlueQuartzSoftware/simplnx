@@ -324,9 +324,15 @@ TEST_CASE("NXImageProcessing::DiscreteGaussianEngine: ZeroFluxNeumann boundary k
   const usize dz = 3;
   std::vector<float64> field(dx * dy * dz);
   for(usize z = 0; z < dz; ++z)
+  {
     for(usize y = 0; y < dy; ++y)
+    {
       for(usize x = 0; x < dx; ++x)
+      {
         field[FlatIndex(x, y, z, dx, dy)] = static_cast<float64>(x); // ramp along X, constant in Y/Z
+      }
+    }
+  }
   // Smooth along X only (variance 0 on Y/Z => identity there) so the boundary behavior on the X line is isolated.
   const std::vector<float64> out = RunDG<float64>(field, dx, dy, dz, {2.0, 0.0, 0.0}, 32, {0.01, 0.01, 0.01}, false, {1.0f, 1.0f, 1.0f});
   const usize yc = dy / 2;

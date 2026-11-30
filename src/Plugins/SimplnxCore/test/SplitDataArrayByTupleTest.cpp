@@ -762,7 +762,7 @@ TEST_CASE("SimplnxCore::SplitDataArrayByTupleFilter - tuple rank validation", "[
     CHECK(preflight.output_actions.errors()[0].code == to_underlying(SplitDataArrayByTuple::ErrorCodes::SplitDimOutOfRange));
     CHECK(preflight.output_actions.errors()[0].message ==
           fmt::format("The chosen Split Dimension (1) is not a dimension of the input array '{}', which has tuple shape (1). Enter a Split Dimension from 0 to 0.", k_InputArrayPath.toString()));
-    CHECK(std::any_of(preflight.output_values.cbegin(), preflight.output_values.cend(), [](const IFilter::PreflightValue& value) { return value.name == "Input Array"; }));
+    CHECK(std::ranges::any_of(preflight.output_values, [](const IFilter::PreflightValue& value) { return value.name == "Input Array"; }));
     auto execution = filter.execute(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
     REQUIRE(execution.result.errors().size() == 1);

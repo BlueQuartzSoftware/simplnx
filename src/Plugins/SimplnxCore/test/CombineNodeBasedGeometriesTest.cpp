@@ -13,6 +13,7 @@
 
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 using namespace nx::core;
@@ -96,6 +97,7 @@ static void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStruc
 {
   auto* strArrayPtr = CreateStringArray(attrMatrix, dataStructure, "StringArray");
   int counter = 1;
+  // NOLINTNEXTLINE(modernize-use-ranges) simplnx array and store iterators return a proxy that the std::ranges algorithms cannot write through.
   std::generate(strArrayPtr->begin(), strArrayPtr->end(), [&counter]() { return "Item" + std::to_string(counter++); });
 }
 

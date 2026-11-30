@@ -159,7 +159,7 @@ bool HeadersNeedReload(const ReadCSVFileFilterCache& cache, const ReadCSVData& r
 std::optional<usize> FindLineWithEmptyField(const ReadCSVData& readCsvData, const std::vector<std::string>& headers)
 {
   const auto isEmpty = [](const std::string& token) { return token.empty(); };
-  if(readCsvData.header_mode == ReadCSVData::HeaderMode::LINE && std::any_of(headers.begin(), headers.end(), isEmpty))
+  if(readCsvData.header_mode == ReadCSVData::HeaderMode::LINE && std::ranges::any_of(headers, isEmpty))
   {
     return readCsvData.headers_line;
   }
@@ -178,7 +178,7 @@ std::optional<usize> FindLineWithEmptyField(const ReadCSVData& readCsvData, cons
     return std::nullopt;
   }
   const std::vector<std::string> tokens = string_utilities::Split(line, readCsvData.delimiters, true);
-  if(std::any_of(tokens.begin(), tokens.end(), isEmpty))
+  if(std::ranges::any_of(tokens, isEmpty))
   {
     return readCsvData.start_import_row;
   }
@@ -494,7 +494,7 @@ IFilter::PreflightResult ReadCSVFileFilter::preflightImpl(const DataStructure& d
 
   // Create the arrays
   ShapeType tupleDims(readCSVData.tuple_dims.size());
-  std::transform(readCSVData.tuple_dims.begin(), readCSVData.tuple_dims.end(), tupleDims.begin(), [](usize d) { return d; });
+  std::ranges::transform(readCSVData.tuple_dims, tupleDims.begin(), [](usize d) { return d; });
   if(useExistingGroupOrAM)
   {
     const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(groupPath);

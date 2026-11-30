@@ -23,9 +23,9 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <Eigen/Dense>
+#include <algorithm>
 #include <catch2/catch.hpp>
 
-#include <algorithm>
 #include <filesystem>
 #include <limits>
 #include <string>
@@ -141,7 +141,7 @@ void RequireValueBijection(const std::vector<int32>& output, usize inputCount)
 {
   REQUIRE(output.size() == inputCount);
   std::vector<int32> sorted = output;
-  std::sort(sorted.begin(), sorted.end());
+  std::ranges::sort(sorted);
   std::vector<int32> expected(inputCount);
   for(usize i = 0; i < inputCount; i++)
   {
@@ -810,8 +810,8 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometr
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -1075,14 +1075,14 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Clear ON preflight", "[SimplnxCore
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  const auto info = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.name == "Cleared Feature Data"; });
+  const auto info = std::ranges::find_if(result.output_values, [](const auto& value) { return value.name == "Cleared Feature Data"; });
   REQUIRE(info != result.output_values.end());
   CHECK(info->value.find("Input/Cell Feature Data/NumElements") != std::string::npos);
   CHECK(info->value.find("Input/Cell Feature Data/NeighborList") != std::string::npos);
   CHECK(info->value.find("Input/Cell Feature Data/Names") != std::string::npos);
   CHECK(info->value.find("Ensemble") == std::string::npos);
   CHECK(info->value.find("renumber") == std::string::npos);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.name == "Feature Data Not Cleared"; }));
   auto applied = result.output_actions.value().applyRegular(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(applied);
   CheckClearedFeatureData(ds, k_OutputPath);
@@ -1105,8 +1105,8 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Clear OFF copies Feature AM unchan
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.warnings().size() == 1);
   CHECK(preflight.output_actions.warnings().front().code == -4041);
-  CHECK(std::any_of(preflight.output_values.begin(), preflight.output_values.end(), [](const auto& value) { return value.name == "Feature Data Not Cleared"; }));
-  CHECK(std::none_of(preflight.output_values.begin(), preflight.output_values.end(), [](const auto& value) { return value.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::any_of(preflight.output_values, [](const auto& value) { return value.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(preflight.output_values, [](const auto& value) { return value.name == "Cleared Feature Data"; }));
   auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   CheckUnchangedFeatureData(ds, k_OutputPath);

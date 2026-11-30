@@ -27,12 +27,12 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <fmt/format.h>
 
 #include <Eigen/Dense>
 
-#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -232,10 +232,10 @@ void RequireFeatureIdMultiset(const std::string& matrBlock, const std::vector<in
 {
   std::istringstream matrixStream(matrBlock);
   std::vector<int32> writtenIds{std::istream_iterator<int32>(matrixStream), std::istream_iterator<int32>()};
-  std::sort(writtenIds.begin(), writtenIds.end());
+  std::ranges::sort(writtenIds);
 
   std::vector<int32> sortedExpected = expectedFeatureIds;
-  std::sort(sortedExpected.begin(), sortedExpected.end());
+  std::ranges::sort(sortedExpected);
   REQUIRE(writtenIds == sortedExpected);
 }
 
@@ -414,7 +414,7 @@ TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: No Positive Feature Ids War
 
   const std::string contents = ReadFile(outputPath / "OnScale_NoPositive.flxtbl");
   REQUIRE(contents.find("name 0\n\nmatr 3\n0 0 0") != std::string::npos);
-  REQUIRE(std::any_of(messages.cbegin(), messages.cend(), [](const IFilter::Message& message) {
+  REQUIRE(std::ranges::any_of(messages, [](const IFilter::Message& message) {
     return message.type == IFilter::Message::Type::Warning && message.message == "No positive feature ids were found in 'Geometry/Cell Data/FeatureIds'; the name section is empty.";
   }));
 

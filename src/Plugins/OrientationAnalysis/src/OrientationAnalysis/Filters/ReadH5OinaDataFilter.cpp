@@ -159,7 +159,7 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
   }
   for(const std::string& scanName : pSelectedScanNamesValue.scan_names)
   {
-    if(std::find(availableScanNames.cbegin(), availableScanNames.cend(), scanName) == availableScanNames.cend())
+    if(std::ranges::find(availableScanNames, scanName) == availableScanNames.cend())
     {
       std::string availableList;
       for(const std::string& availableScanName : availableScanNames)

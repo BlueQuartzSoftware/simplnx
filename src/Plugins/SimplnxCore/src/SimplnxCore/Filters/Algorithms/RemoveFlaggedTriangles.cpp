@@ -1,5 +1,7 @@
 #include "RemoveFlaggedTriangles.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
@@ -40,7 +42,7 @@ public:
       usize newVertexIndices[3] = {0, 0, 0};
       for(usize vertIndex = 0; vertIndex < 3; vertIndex++)
       {
-        const auto& itr = lower_bound(m_NewVerticesIndex.cbegin(), m_NewVerticesIndex.cend(), oldVertexIndices[vertIndex]); // find first instance of value as iterator
+        const auto& itr = std::ranges::lower_bound(m_NewVerticesIndex, oldVertexIndices[vertIndex]); // find first instance of value as iterator
         usize indexOfTarget = std::distance(m_NewVerticesIndex.cbegin(), itr);
         newVertexIndices[vertIndex] = indexOfTarget;
       }
@@ -142,9 +144,9 @@ Result<> RemoveFlaggedTriangles::operator()()
   }
 
   // clear duplicate values out of vector
-  std::sort(vertexListIndices.begin(), vertexListIndices.end()); // orders ascending !!!!! Basis for later search !!!!!
-  auto dupes = std::unique(vertexListIndices.begin(), vertexListIndices.end());
-  vertexListIndices.erase(dupes, vertexListIndices.end());
+  std::ranges::sort(vertexListIndices); // orders ascending !!!!! Basis for later search !!!!!
+  auto dupes = std::ranges::unique(vertexListIndices);
+  vertexListIndices.erase(dupes.begin(), dupes.end());
 
   // define new sizing
   size = vertexListIndices.size();

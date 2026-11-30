@@ -2,6 +2,9 @@
 
 #include "simplnx/Common/Numbers.hpp"
 
+#include <numbers>
+#include <type_traits>
+
 namespace nx::core::constants
 {
 
@@ -21,7 +24,7 @@ template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
 inline constexpr T k_2Pi = static_cast<T>(6.2831853071795862);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
-inline constexpr T k_1OverPi = static_cast<T>(0.31830988618379069);
+inline constexpr T k_1OverPi = static_cast<T>(std::numbers::inv_pi);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
 inline constexpr T k_PiOver180 = static_cast<T>(0.017453292519943295);
@@ -48,10 +51,10 @@ template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
 inline constexpr T k_PiOver12 = static_cast<T>(0.26179938779914941);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
-inline constexpr T k_Sqrt2 = static_cast<T>(1.4142135623730951);
+inline constexpr T k_Sqrt2 = static_cast<T>(std::numbers::sqrt2);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
-inline constexpr T k_Sqrt3 = static_cast<T>(1.7320508075688772);
+inline constexpr T k_Sqrt3 = static_cast<T>(std::numbers::sqrt3);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
 inline constexpr T k_HalfSqrt2 = static_cast<T>(0.70710678118654757);
@@ -60,6 +63,7 @@ template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
 inline constexpr T k_1OverRoot2 = static_cast<T>(0.70710678118654746);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>
+// NOLINTNEXTLINE(modernize-use-std-numbers) This value is one ulp above std::numbers::inv_sqrt3. Replacing it would change results.
 inline constexpr T k_1OverRoot3 = static_cast<T>(0.57735026918962584);
 
 template <class T, class = std::enable_if_t<std::is_floating_point_v<T>>>

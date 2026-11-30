@@ -351,7 +351,7 @@ Result<> RemoveFlaggedFeatures(DataStructure& dataStructure, const std::vector<b
     {
       count++;
       messageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::Message::Type::Info, fmt::format("Entering iteration number {}...", count)});
-      std::fill(neighbors.begin(), neighbors.end(), -1);
+      std::ranges::fill(neighbors, -1);
       const usize unresolvedCellCount = IdentifyNeighbors(imageGeom, featureIds, neighbors, shouldCancel, messageHandler);
 
       if(shouldCancel)

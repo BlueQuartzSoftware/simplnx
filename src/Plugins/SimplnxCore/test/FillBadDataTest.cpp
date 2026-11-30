@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/FillBadDataFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
@@ -19,7 +20,6 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
-#include <algorithm>
 #include <filesystem>
 
 namespace fs = std::filesystem;
@@ -80,7 +80,7 @@ void BuildFillBadDataTestData(DataStructure& dataStructure, usize dimX, usize di
     // Add a contiguous large defect: entire z=dimZ/2 plane set to FeatureId=0
     if(addLargeDefect && z == dimZ / 2)
     {
-      std::fill(featureIdsSliceBuffer.begin(), featureIdsSliceBuffer.end(), 0);
+      std::ranges::fill(featureIdsSliceBuffer, 0);
     }
 
     auto featureIdsStoreWriteResult = featureIdsStore.copyFromBuffer(z * sliceSize, nonstd::span<const int32>(featureIdsSliceBuffer.data(), sliceSize));
@@ -532,9 +532,9 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Preflight Feature Data Modification W
   const auto preflightResult = filter.preflight(dataStructure, args);
   REQUIRE(preflightResult.output_actions.valid());
   const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const auto& warning) { return warning.code == -14600; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const auto& warning) { return warning.code == -14600; }));
   const auto& outputValues = preflightResult.output_values;
-  REQUIRE(std::any_of(outputValues.begin(), outputValues.end(), [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
+  REQUIRE(std::ranges::any_of(outputValues, [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

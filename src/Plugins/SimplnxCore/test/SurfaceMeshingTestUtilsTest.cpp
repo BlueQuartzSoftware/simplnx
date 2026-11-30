@@ -125,7 +125,7 @@ TEST_CASE("SimplnxCore::SurfaceMeshingTestUtils", "[SimplnxCore][SurfaceMeshingT
     }
 
     REQUIRE(distinctFeatures.size() == 8);
-    REQUIRE(distinctFeatures.count(0) == 0);
+    REQUIRE(!distinctFeatures.contains(0));
     REQUIRE(distinctFeatures.count(1) == 1);
     REQUIRE(distinctFeatures.count(2) == 1);
     REQUIRE(distinctFeatures.count(3) == 1);

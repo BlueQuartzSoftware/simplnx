@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/Geometry/INodeGeometry2D.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Utilities/Meshing/WindingTransferWarnings.hpp"
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -28,7 +29,6 @@
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <limits>
@@ -648,7 +648,7 @@ bool DirectedEdgesConflict(const std::array<IGeometry::MeshIndexType, 3>& triang
                            std::array{std::make_pair(neighbor[0], neighbor[1]), std::make_pair(neighbor[1], neighbor[2]), std::make_pair(neighbor[2], neighbor[0])};
   for(const auto& triangleEdge : triangleEdges)
   {
-    if(std::find(neighborEdges.begin(), neighborEdges.end(), triangleEdge) != neighborEdges.end())
+    if(std::ranges::find(neighborEdges, triangleEdge) != neighborEdges.end())
     {
       return true;
     }

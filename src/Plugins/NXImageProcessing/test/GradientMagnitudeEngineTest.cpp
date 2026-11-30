@@ -225,14 +225,26 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeEngine: UseImageSpacing scales th
   const usize dz = 6;
   std::vector<float32> field(dx * dy * dz);
   for(usize z = 0; z < dz; ++z)
+  {
     for(usize y = 0; y < dy; ++y)
+    {
       for(usize x = 0; x < dx; ++x)
+      {
         field[FlatIndex(x, y, z, dx, dy)] = static_cast<float32>(x);
+      }
+    }
+  }
   const std::vector<float32> out = RunGradMag<float32>(field, dx, dy, dz, true, {2.0f, 1.0f, 1.0f}); // spacing 2 along X
   for(usize z = 1; z < dz - 1; ++z)
+  {
     for(usize y = 1; y < dy - 1; ++y)
+    {
       for(usize x = 1; x < dx - 1; ++x)
+      {
         REQUIRE(out[FlatIndex(x, y, z, dx, dy)] == Approx(0.5f).margin(1e-4)); // slope 1 / spacing 2 = 0.5
+      }
+    }
+  }
 }
 
 TEST_CASE("NXImageProcessing::GradientMagnitudeEngine: deterministic + tall-Z streaming", "[NXImageProcessing][GradientMagnitudeEngine]")
@@ -260,13 +272,21 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeEngine: 2D X ramp — interior sl
   const usize dz = 1;
   std::vector<float32> field(dx * dy * dz);
   for(usize y = 0; y < dy; ++y)
+  {
     for(usize x = 0; x < dx; ++x)
+    {
       field[FlatIndex(x, y, 0, dx, dy)] = static_cast<float32>(3 * x); // slope 3 along X, constant in Y
+    }
+  }
   const std::vector<float32> out = RunGradMag<float32>(field, dx, dy, dz, false, {1.0f, 1.0f, 1.0f}, &algorithmTestScope);
   // Interior: gx=3, gy=0 -> magnitude 3.
   for(usize y = 1; y < dy - 1; ++y)
+  {
     for(usize x = 1; x < dx - 1; ++x)
+    {
       REQUIRE(out[FlatIndex(x, y, 0, dx, dy)] == Approx(3.0f).margin(1e-4));
+    }
+  }
   // ZeroFluxNeumann X boundaries: at x=0, gx=0.5*(f(0)-f(1))=0.5*(0-3)=-1.5 -> |.|=1.5; same at x=dx-1.
   for(usize y = 0; y < dy; ++y)
   {
@@ -282,9 +302,15 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeEngine: nZ==2 Z ramp with edge-cl
   const usize dz = 2;
   std::vector<float32> field(dx * dy * dz);
   for(usize z = 0; z < dz; ++z)
+  {
     for(usize y = 0; y < dy; ++y)
+    {
       for(usize x = 0; x < dx; ++x)
+      {
         field[FlatIndex(x, y, z, dx, dy)] = static_cast<float32>(3 * z); // slope 3 along Z, constant in X/Y
+      }
+    }
+  }
   const std::vector<float32> out = RunGradMag<float32>(field, dx, dy, dz, false, {1.0f, 1.0f, 1.0f});
   // Only 2 Z-planes: every voxel's z-neighbors clamp to {0,1}: gz=0.5*(f_z0-f_z1)=0.5*(0-3)=-1.5 -> 1.5.
   // gx=gy=0 (constant in X/Y) -> magnitude 1.5 everywhere (validates nZ==2 window init + z edge-clamp + effDim==3).

@@ -13,6 +13,7 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <mutex>
 
@@ -20,7 +21,6 @@
 
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cassert>
@@ -1179,7 +1179,7 @@ Result<> RecursiveGaussian2DYAxisToSink(const SrcStoreT& sourceStore, const Size
       }
       if(blockIndex == 0)
       {
-        std::fill(causalStates.begin(), causalStates.end(), detail::RecursiveGaussian2DCheckpoint{});
+        std::ranges::fill(causalStates, detail::RecursiveGaussian2DCheckpoint{});
       }
       else if(Result<> result = checkpointStore.copyIntoBuffer(blockIndex * plan.core_cols, nonstd::span<detail::RecursiveGaussian2DCheckpoint>(causalStates.data(), columnCount)); result.invalid())
       {

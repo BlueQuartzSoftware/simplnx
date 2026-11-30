@@ -279,7 +279,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisLocationsFilter: Not all hexagonal p
   REQUIRE(dataStructure.containsData(cAxisLocationsPath));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(cAxisLocationsPath));
   const auto& cAxisLocations = dataStructure.getDataRefAs<Float32ArrayType>(cAxisLocationsPath);
-  REQUIRE(std::all_of(cAxisLocations.cbegin(), cAxisLocations.cend(), [](float32 value) { return std::isnan(value); }));
+  REQUIRE(std::ranges::all_of(cAxisLocations, [](float32 value) { return std::isnan(value); }));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

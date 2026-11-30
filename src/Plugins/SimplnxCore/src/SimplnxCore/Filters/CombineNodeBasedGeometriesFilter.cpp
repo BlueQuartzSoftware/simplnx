@@ -21,6 +21,7 @@
 
 #include "SimplnxCore/Filters/Algorithms/CombineNodeBasedGeometries.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <ranges>
 
@@ -117,13 +118,13 @@ std::tuple<bool, bool, std::vector<GeometryArrayInfo>> FindPolyElements(const IG
 Result<bool> ValidateGeometryElementExists(const std::vector<bool>& elementsExist, const std::vector<DataPath>& inputGeometryPaths)
 {
   // Check if all elements are true
-  if(std::all_of(elementsExist.begin(), elementsExist.end(), [](bool b) { return b; }))
+  if(std::ranges::all_of(elementsExist, [](bool b) { return b; }))
   {
     return {true};
   }
 
   // Check if all elements are false
-  if(std::all_of(elementsExist.begin(), elementsExist.end(), [](bool b) { return !b; }))
+  if(std::ranges::all_of(elementsExist, [](bool b) { return !b; }))
   {
     return {false};
   }
@@ -176,6 +177,7 @@ Result<bool> DoesGeometryElementExist(const std::vector<bool>& elementsExist, co
 Result<bool> DoesGeometryElementExist(const std::vector<std::optional<GeometryArrayInfo>>& arraysInfo, const std::vector<DataPath>& inputGeometryPaths, const std::string& arrayDescription)
 {
   std::vector<bool> bools(arraysInfo.size());
+  // NOLINTNEXTLINE(modernize-use-ranges) std::ranges algorithms cannot write through std::vector<bool> iterators before C++23.
   std::transform(arraysInfo.begin(), arraysInfo.end(), bools.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> bool { return opt.has_value(); });
   return DoesGeometryElementExist(bools, inputGeometryPaths, arrayDescription);
 }
@@ -639,7 +641,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     }
 
     std::vector<GeometryArrayInfo> arrayInfos(arrayInfoOpts.size());
-    std::transform(arrayInfoOpts.begin(), arrayInfoOpts.end(), arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
+    std::ranges::transform(arrayInfoOpts, arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
 
     // Validate that the vertex data array has the same ArrayType across all geometries
     auto result = ValidateDataArrayTypes(arrayInfos);
@@ -697,7 +699,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     }
 
     std::vector<GeometryArrayInfo> arrayInfos(arrayInfoOpts.size());
-    std::transform(arrayInfoOpts.begin(), arrayInfoOpts.end(), arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
+    std::ranges::transform(arrayInfoOpts, arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
 
     // Validate that the edge data array has the same ArrayType across all geometries
     auto result = ValidateDataArrayTypes(arrayInfos);
@@ -755,7 +757,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     }
 
     std::vector<GeometryArrayInfo> arrayInfos(arrayInfoOpts.size());
-    std::transform(arrayInfoOpts.begin(), arrayInfoOpts.end(), arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
+    std::ranges::transform(arrayInfoOpts, arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
 
     // Validate that the face data array has the same ArrayType across all geometries
     auto result = ValidateDataArrayTypes(arrayInfos);
@@ -811,7 +813,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     }
 
     std::vector<GeometryArrayInfo> arrayInfos(arrayInfoOpts.size());
-    std::transform(arrayInfoOpts.begin(), arrayInfoOpts.end(), arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
+    std::ranges::transform(arrayInfoOpts, arrayInfos.begin(), [](const std::optional<GeometryArrayInfo>& opt) -> GeometryArrayInfo { return opt.value(); });
 
     // Validate that the polyhedra data array has the same ArrayType across all geometries
     auto result = ValidateDataArrayTypes(arrayInfos);

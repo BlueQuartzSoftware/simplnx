@@ -371,7 +371,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: SIMPL Backwards Compatibili
       REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "TestArray", {3}, {1}, vertexDataPtr->getId()) != nullptr);
       auto preflightResult = filterPtr->preflight(dataStructure, args);
       SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-      CHECK(std::any_of(preflightResult.output_values.begin(), preflightResult.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
+      CHECK(std::ranges::any_of(preflightResult.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
     }
   }
 }
@@ -438,8 +438,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVertices: Child names containing the geomet
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -463,8 +463,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON preflight", "[Simp
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  const auto it = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; });
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  const auto it = std::ranges::find_if(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; });
   REQUIRE(it != result.output_values.end());
   CHECK(it->value.find("Vertex/Vertex Feature Data/NumElements") != std::string::npos);
   CHECK(it->value.find("Vertex/Vertex Feature Data/NeighborList") != std::string::npos);
@@ -472,7 +472,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear ON preflight", "[Simp
   CHECK(it->value.find("Ensemble") == std::string::npos);
   CHECK((it->value.find("Feature Ids are renumbered.") != std::string::npos) == renumber);
   CHECK((it->value.find("The Attribute Matrix is resized to the number of features remaining after removing vertices.") != std::string::npos) == renumber);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Invalidated NeighborLists" || v.name == "Feature Data Not Cleared"; }));
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF preflight", "[SimplnxCore][RemoveFlaggedVerticesFilter][ClearFeatureAM]")
@@ -484,9 +484,9 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF preflight", "[Sim
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
-  CHECK(std::any_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& v) { return v.name == "Cleared Feature Data"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::any_of(result.output_values, [](const auto& v) { return v.name == "Feature Data Not Cleared"; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& v) { return v.name == "Cleared Feature Data"; }));
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF ignores stored renumber", "[SimplnxCore][RemoveFlaggedVerticesFilter][ClearFeatureAM]")
@@ -503,7 +503,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Clear OFF ignores stored re
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   REQUIRE(result.output_actions.warnings().size() == 1);
   CHECK(result.output_actions.warnings().front().code == -4041);
-  CHECK(std::none_of(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
+  CHECK(std::ranges::none_of(result.output_values, [](const auto& value) { return value.value.find("Ensemble") != std::string::npos; }));
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: StrictFeatureIds preflight", "[SimplnxCore][RemoveFlaggedVerticesFilter][ClearFeatureAM][StrictFeatureIds]")

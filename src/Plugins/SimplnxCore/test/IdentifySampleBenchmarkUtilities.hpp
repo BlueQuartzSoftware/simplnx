@@ -4,6 +4,7 @@
 #include "SimplnxCore/Filters/Algorithms/IdentifySampleCCL.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
@@ -19,7 +20,6 @@
 #include <unistd.h>
 #endif
 
-#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
@@ -48,7 +48,7 @@ using JsonType = nlohmann::json;
  */
 inline uint64 ParsePositiveDecimal(std::string_view text, std::string_view name)
 {
-  if(text.empty() || text.size() > 20 || !std::all_of(text.begin(), text.end(), [](char value) { return value >= '0' && value <= '9'; }))
+  if(text.empty() || text.size() > 20 || !std::ranges::all_of(text, [](char value) { return value >= '0' && value <= '9'; }))
   {
     throw std::invalid_argument(std::string(name) + " requires one to twenty decimal digits");
   }

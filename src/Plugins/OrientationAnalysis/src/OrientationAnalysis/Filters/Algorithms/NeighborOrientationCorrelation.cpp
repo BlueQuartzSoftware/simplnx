@@ -55,7 +55,7 @@ std::vector<std::shared_ptr<IArray>> GenerateTransferArrayList(const DataStructu
         childArrayPath = childDataPath;
       }
     }
-    if(std::find(ignoredDataPaths.cbegin(), ignoredDataPaths.cend(), childArrayPath) == ignoredDataPaths.cend())
+    if(std::ranges::find(ignoredDataPaths, childArrayPath) == ignoredDataPaths.cend())
     {
       arrays.push_back(childArray);
     }
@@ -343,7 +343,7 @@ Result<> NeighborOrientationCorrelation::operator()()
           }
         }
       }
-      std::fill(sliceBestNeighbor.begin(), sliceBestNeighbor.end(), -1);
+      std::ranges::fill(sliceBestNeighbor, -1);
     }
 
     if(m_ShouldCancel)

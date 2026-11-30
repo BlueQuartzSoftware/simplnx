@@ -40,7 +40,7 @@ struct OtsuOperation
       // count of thresholds < value, i.e. a value exactly equal to a threshold lands in the LOWER class -- which
       // is ITK's ThresholdLabeler convention ("values equal to a threshold are in the lower class"). Using
       // std::upper_bound here put a value == threshold one class too high (e.g. every voxel of a constant image).
-      const auto idx = static_cast<usize>(std::lower_bound(thresholds.begin(), thresholds.end(), static_cast<float64>(value)) - thresholds.begin());
+      const auto idx = static_cast<usize>(std::ranges::lower_bound(thresholds, static_cast<float64>(value)) - thresholds.begin());
       return static_cast<U>(offset + idx);
     };
   }

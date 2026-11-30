@@ -9,6 +9,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <nlohmann/json.hpp>
 
@@ -170,7 +171,7 @@ TEST_CASE("PlaceholderFilter")
   filterListPtr->addPlugin(std::make_shared<InMemoryPluginLoader>(std::make_shared<TestPlugin>()));
   REQUIRE(filterListPtr->containsPlugin(TestPlugin::k_ID));
   auto filterHandles = filterListPtr->getFilterHandles();
-  auto testFilterIter = std::find_if(filterHandles.cbegin(), filterHandles.cend(), [](const FilterHandle& handle) { return handle.getFilterId() == TestFilter::k_ID; });
+  auto testFilterIter = std::ranges::find_if(filterHandles, [](const FilterHandle& handle) { return handle.getFilterId() == TestFilter::k_ID; });
   REQUIRE(testFilterIter != filterHandles.cend());
 
   Pipeline pipeline;

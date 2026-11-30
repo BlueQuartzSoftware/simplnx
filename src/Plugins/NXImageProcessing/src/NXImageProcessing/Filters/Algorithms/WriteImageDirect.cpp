@@ -172,7 +172,7 @@ Result<std::vector<uint8>> ReadMaskSlice(const IDataArray* maskArray, const Exte
     }
     const std::vector<bool>& boolMask = maskResult.value();
     std::vector<uint8> mask(boolMask.size());
-    std::transform(boolMask.cbegin(), boolMask.cend(), mask.begin(), [](bool value) { return value ? uint8{1} : uint8{0}; });
+    std::ranges::transform(boolMask, mask.begin(), [](bool value) { return value ? uint8{1} : uint8{0}; });
     return {std::move(mask)};
   }
   const auto& maskStore = maskArray->getIDataStoreRefAs<AbstractDataStore<uint8>>();

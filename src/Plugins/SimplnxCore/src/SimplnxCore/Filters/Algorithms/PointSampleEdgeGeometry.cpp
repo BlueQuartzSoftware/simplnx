@@ -1,5 +1,7 @@
 #include "PointSampleEdgeGeometry.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -214,7 +216,7 @@ Result<> PointSampleEdgeGeometry::operator()()
     }
   }
 
-  usize maxEdgeId = *std::max_element(vertexEdgeIdsDataStore.begin(), vertexEdgeIdsDataStore.end());
+  usize maxEdgeId = *std::ranges::max_element(vertexEdgeIdsDataStore);
 
   m_MessageHandler.sendInfoMessage("Copying Edge Data to Vertex Geometry...");
   const DataPath vertexAttrMatPath = vertexGeom.getVertexAttributeMatrixDataPath();

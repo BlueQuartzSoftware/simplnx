@@ -15,10 +15,10 @@
 #include "simplnx/Utilities/Meshing/VertexUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
+#include <algorithm>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -88,7 +88,7 @@ public:
         dihedralAnglesVec[1] = 180.0 - (k_RadToDeg * acos(std::clamp(vecAB.dot(vecBC) / (magAB * magBC), -1.0, 1.0)));
         dihedralAnglesVec[2] = k_RadToDeg * acos(std::clamp(vecBC.dot(vecAC) / (magBC * magAC), -1.0, 1.0));
 
-        m_DihedralAngles[triangleIndex] = *std::min_element(dihedralAnglesVec.begin(), dihedralAnglesVec.end());
+        m_DihedralAngles[triangleIndex] = *std::ranges::min_element(dihedralAnglesVec);
       }
 
       if(m_ShouldCancel)

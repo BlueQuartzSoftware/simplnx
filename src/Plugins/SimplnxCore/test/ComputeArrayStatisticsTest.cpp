@@ -41,7 +41,7 @@ namespace
 std::optional<unit_test::AlgorithmTestScenario> SelectScanlineInMemoryScenario()
 {
   const auto scenarios = unit_test::SelectAlgorithmTestScenariosForInMemoryStores();
-  const auto iter = std::find(scenarios.cbegin(), scenarios.cend(), unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  const auto iter = std::ranges::find(scenarios, unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
   if(iter == scenarios.cend())
   {
     return std::nullopt;
@@ -545,7 +545,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Direct and Scanline mask g
         CHECK(actual.modes[groupIdx].empty());
         continue;
       }
-      std::sort(selected.begin(), selected.end());
+      std::ranges::sort(selected);
       float64 sum = 0.0;
       for(const int32 value : selected)
       {

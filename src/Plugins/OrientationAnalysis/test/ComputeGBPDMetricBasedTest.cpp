@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -13,7 +14,6 @@
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 #include "OrientationAnalysisTestUtils.hpp"
 
-#include <algorithm>
 #include <filesystem>
 #include <fstream>
 namespace fs = std::filesystem;
@@ -65,7 +65,7 @@ void CompareSortedArrays(const DataStructure& dataStructure, const DataPath& exe
         rows[i][c] = arr[i * numComps + c];
       }
     }
-    std::sort(rows.begin(), rows.end());
+    std::ranges::sort(rows);
     return rows;
   };
 

@@ -306,7 +306,7 @@ TEST_CASE("SimplnxCore::CreatePythonSkeletonFilter: Preserves plugin human name"
     REQUIRE_FALSE(input.bad());
     auto text = buffer.str();
     // A Windows checkout can embed the template with CRLF line endings.
-    text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+    std::erase(text, '\r');
     // Literal template context distinguishes the user-facing metadata from the machine identifier.
     CHECK(text.find("    return 'Laboratory Quality Checks'\n\n  def vendor") != std::string::npos);
     CHECK(text.find("    return 'LabChecks'\n\n  def vendor") == std::string::npos);
@@ -361,7 +361,7 @@ TEST_CASE("SimplnxCore::CreatePythonSkeletonFilter: Escapes plugin human name in
   buffer << input.rdbuf();
   REQUIRE_FALSE(input.bad());
   auto text = buffer.str();
-  text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+  std::erase(text, '\r');
   // Python reads this literal back as the exact human name.
   CHECK(text.find("    return 'O\\'Brien \\\\ Lab\\nTools\\tA\\x01'\n\n  def vendor") != std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);

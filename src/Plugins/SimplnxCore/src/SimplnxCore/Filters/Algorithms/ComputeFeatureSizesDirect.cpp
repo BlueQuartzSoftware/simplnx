@@ -14,6 +14,7 @@
 
 #include <tbb/combinable.h>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace nx::core;
@@ -148,8 +149,7 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
   }
 
   // Reduce thread-local counts after all Z ranges complete.
-  threadLocalVoxelCounts.combine_each(
-      [&](const std::vector<uint64>& localCounts) { std::transform(localCounts.cbegin(), localCounts.cend(), featureVoxelCounts.cbegin(), featureVoxelCounts.begin(), std::plus{}); });
+  threadLocalVoxelCounts.combine_each([&](const std::vector<uint64>& localCounts) { std::ranges::transform(localCounts, featureVoxelCounts, featureVoxelCounts.begin(), std::plus{}); });
 
   if(shouldCancel)
   {
@@ -372,8 +372,7 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
   }
 
   // Reduce thread-local voxel counts after all Z ranges complete.
-  threadLocalVoxelCounts.combine_each(
-      [&](const std::vector<uint64>& localCounts) { std::transform(localCounts.cbegin(), localCounts.cend(), featureVoxelCounts.cbegin(), featureVoxelCounts.begin(), std::plus{}); });
+  threadLocalVoxelCounts.combine_each([&](const std::vector<uint64>& localCounts) { std::ranges::transform(localCounts, featureVoxelCounts, featureVoxelCounts.begin(), std::plus{}); });
   // Combine thread-local volume sums with Kahan compensation.
   std::vector<float64> featureCompensators(numFeatures, 0.0);
   threadLocalVolumes.combine_each([&](const std::vector<float64>& localVolumes) {

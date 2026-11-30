@@ -1,8 +1,8 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
 #include <barrier>
@@ -618,8 +618,8 @@ TEST_CASE("CacheMemoryBudgetManager pin overhead benchmark", "[.CacheMemoryBudge
     REQUIRE(pinOperationsSucceeded);
   }
 
-  std::sort(touchNanoseconds.begin(), touchNanoseconds.end());
-  std::sort(pinNanoseconds.begin(), pinNanoseconds.end());
+  std::ranges::sort(touchNanoseconds);
+  std::ranges::sort(pinNanoseconds);
   const double medianTouchNanoseconds = touchNanoseconds[k_Repetitions / 2];
   const double medianPinNanoseconds = pinNanoseconds[k_Repetitions / 2];
   REQUIRE(medianTouchNanoseconds > 0.0);

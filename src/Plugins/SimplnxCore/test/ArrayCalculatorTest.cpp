@@ -382,10 +382,11 @@ static void SingleComponentArrayCalculatorTest1()
     RunTest("sin( abs( cos( abs(3)/4) + 7)^2)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::Success), CalculatorWarningCode::AmbiguousNameWarning, &numTuple, &value);
 
     // term1 = (12.5 * (3.14 + 2.718)) / (7 - (8 * (9 + 4)))
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The value mirrors the literal in the calculator expression under test.
     float64 term1 = (12.5 * (3.14 + 2.718)) / (7.0 - (8.0 * (9.0 + 4.0)));
 
     // term2_1 = sin(pi / (4 * (2 + 6)))
-    float64 term21 = std::sin(3.141592653589793 / (4.0 * (2.0 + 6.0)));
+    float64 term21 = std::sin(std::numbers::pi / (4.0 * (2.0 + 6.0)));
 
     // term2_2 = pow(base, 1/expArg) where
     //    base   = 5^(1+2)
@@ -575,6 +576,7 @@ static void SingleComponentArrayCalculatorTest1()
     double value = 1;
     RunTest("tan(45)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::Success), CalculatorWarningCode::None, &numTuple, &value, CalculatorParameter::Degrees);
 
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The formula mirrors the calculator expression under test.
     value = sqrt(3);
     RunTest("tan(60)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::Success), CalculatorWarningCode::None, &numTuple, &value, CalculatorParameter::Degrees);
 
@@ -719,6 +721,7 @@ static void SingleComponentArrayCalculatorTest1()
     RunTest("log(,)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::NoNumericArguments), CalculatorWarningCode::None);
 
     int numTuple = 1;
+    // NOLINTNEXTLINE(modernize-use-std-numbers) The formula mirrors the calculator expression under test.
     double value = log(5) / log(2);
     RunTest("log(2, 5)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::Success), CalculatorWarningCode::None, &numTuple, &value);
 
@@ -736,7 +739,7 @@ static void SingleComponentArrayCalculatorTest1()
     RunTest("exp(,)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::TooManyArguments), CalculatorWarningCode::None);
 
     int numTuple = 1;
-    double value = 2.7182818284590452354; // M_E
+    double value = std::numbers::e; // M_E
     RunTest("exp(1)", k_NumericArrayPath, static_cast<int32>(CalculatorErrorCode::Success), CalculatorWarningCode::None, &numTuple, &value);
 
     value = 1;

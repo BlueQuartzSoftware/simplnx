@@ -27,9 +27,9 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <cstdio>
 
-#include <algorithm>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -376,7 +376,7 @@ ImportH5ObjectPathsAction::ImportH5ObjectPathsAction(fs::path importFile, PathsT
 , m_Paths(std::move(paths))
 , m_UseDefaultGeometryValues(useDefaultGeometryValues)
 {
-  std::sort(m_Paths.begin(), m_Paths.end(), [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
+  std::ranges::sort(m_Paths, [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
 }
 
 ImportH5ObjectPathsAction::~ImportH5ObjectPathsAction() noexcept = default;
@@ -455,7 +455,7 @@ Result<> ImportH5ObjectPathsAction::apply(DataStructure& dataStructure, Mode mod
     const auto occupiedIds = dataStructure.getOccupiedObjectIds();
 
     auto sortedPaths = m_Paths;
-    std::sort(sortedPaths.begin(), sortedPaths.end(), [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
+    std::ranges::sort(sortedPaths, [](const DataPath& a, const DataPath& b) { return a.getLength() < b.getLength(); });
     std::unordered_set<const DataObject*> plannedSources;
     std::set<DataObject::IdType> assignedIds;
     auto nextCloneId = sourceNextId;

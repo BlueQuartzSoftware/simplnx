@@ -38,7 +38,7 @@ void CalculateResampledSpacing(const DataStructure& dataStructure, ResampleImage
   if(inputValues.resampling_mode == k_ScalingModeIndex)
   {
     const auto spacing = imageGeom.getSpacing();
-    std::transform(spacing.begin(), spacing.end(), inputValues.scaling.begin(), inputValues.spacing.begin(), [](float32 value, float32 scale) { return value / (scale / 100); });
+    std::ranges::transform(spacing, inputValues.scaling, inputValues.spacing.begin(), [](float32 value, float32 scale) { return value / (scale / 100); });
   }
   else if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
   {
@@ -139,7 +139,7 @@ public:
 
     // When every destination column maps to a source column the gather below overwrites the whole row,
     // so the row only needs to be zeroed when some column (or the whole row) has no source.
-    const bool anyUnmappedX = std::find(xIndices.begin(), xIndices.end(), k_InvalidAxisIndex) != xIndices.end();
+    const bool anyUnmappedX = std::ranges::find(xIndices, k_InvalidAxisIndex) != xIndices.end();
 
     bool haveCachedSrcRow = false;
     usize cachedYIndex = k_InvalidAxisIndex;
@@ -244,7 +244,7 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
 
   if(inputValues.resampling_mode == k_ScalingModeIndex)
   {
-    if(std::any_of(inputValues.scaling.begin(), inputValues.scaling.end(), [](float value) { return value <= 0.0F; }))
+    if(std::ranges::any_of(inputValues.scaling, [](float value) { return value <= 0.0F; }))
     {
       const std::string errorMessage = fmt::format("Scaling Factor has a non-positive value. {}, {}, {}", inputValues.scaling[0], inputValues.scaling[1], inputValues.scaling[2]);
       return IFilter::MakePreflightErrorResult(-11500, errorMessage);

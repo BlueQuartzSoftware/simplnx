@@ -317,7 +317,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
                                                             return MakeErrorResult(-89365, fmt::format("ReadGrainMapper3D: Destination range exceeds '{}'.", dataArrayPath.toString()));
                                                           }
                                                           std::vector<int32> converted(source.size());
-                                                          std::transform(source.begin(), source.end(), converted.begin(), [](uint8 value) { return static_cast<int32>(value); });
+                                                          std::ranges::transform(source, converted.begin(), [](uint8 value) { return static_cast<int32>(value); });
                                                           return phaseI32.copyFromBuffer(offset, nonstd::span<const int32>(converted.data(), converted.size()));
                                                         });
     if(conversionResult.invalid())
@@ -396,7 +396,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
             // The file format must keep IPF components in [0, 1]. The current
             // conversion does not clamp values before the uint8 cast.
             std::vector<uint8> converted(source.size());
-            std::transform(source.begin(), source.end(), converted.begin(), [](float32 value) { return static_cast<uint8>(value * 255.0f); });
+            std::ranges::transform(source, converted.begin(), [](float32 value) { return static_cast<uint8>(value * 255.0f); });
             return ipfUint8.copyFromBuffer(offset, nonstd::span<const uint8>(converted.data(), converted.size()));
           });
       if(conversionResult.invalid())
@@ -442,15 +442,15 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
 
     nx::core::hdf5::DatasetIO datasetReader(dataGid, dataSetName);
 
-    if(std::count(floatDataSets.begin(), floatDataSets.end(), dataSetName) > 0)
+    if(floatDataSets.contains(dataSetName))
     {
       result = FillDataArrayAnnounced<float32>(m_DataStructure, dataArrayPath, datasetReader, m_ShouldCancel, m_MessageHandler);
     }
-    else if(std::count(in32DataSets.begin(), in32DataSets.end(), dataSetName) > 0)
+    else if(in32DataSets.contains(dataSetName))
     {
       result = FillDataArrayAnnounced<int32>(m_DataStructure, dataArrayPath, datasetReader, m_ShouldCancel, m_MessageHandler);
     }
-    else if(std::count(uint8DataSets.begin(), uint8DataSets.end(), dataSetName) > 0)
+    else if(uint8DataSets.contains(dataSetName))
     {
       result = FillDataArrayAnnounced<uint8>(m_DataStructure, dataArrayPath, datasetReader, m_ShouldCancel, m_MessageHandler);
     }

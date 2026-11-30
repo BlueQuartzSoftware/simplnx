@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <catch2/catch.hpp>
 
 #include "simplnx/Core/Application.hpp"
@@ -16,7 +17,6 @@
 #include "SimplnxCore/Filters/PadImageGeometryFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -475,8 +475,8 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Child names containing the geometry na
     }
     REQUIRE(copyActionPtr != nullptr);
     const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::find(createdPaths.begin(), createdPaths.end(), renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
+    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
   }
   SECTION("Copied objects keep child names")
   {
@@ -804,7 +804,7 @@ TEST_CASE("SimplnxCore::PadImageGeometryFilter: Preflight Nonzero default paddin
   const auto& warnings = preflightResult.output_actions.warnings();
   REQUIRE(CountWarnings(warnings, -67401) == 1);
   REQUIRE(CountWarnings(warnings, -67402) == 0);
-  const auto warningIter = std::find_if(warnings.begin(), warnings.end(), [](const Warning& warning) { return warning.code == -67401; });
+  const auto warningIter = std::ranges::find_if(warnings, [](const Warning& warning) { return warning.code == -67401; });
   REQUIRE(warningIter != warnings.end());
   REQUIRE(warningIter->message.find('5') != std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);

@@ -12,6 +12,7 @@
 #include "SimplnxCore/SimplnxCoreFilterBinding.hpp"
 #include "SimplnxCore/SimplnxCorePlugin.hpp"
 
+#include <algorithm>
 #include <simplnx/DataStructure/AttributeMatrix.hpp>
 #include <simplnx/DataStructure/DataArray.hpp>
 #include <simplnx/DataStructure/DataGroup.hpp>
@@ -1323,6 +1324,7 @@ PYBIND11_MODULE(simplnx, mod)
           throw std::invalid_argument("Unable to initialize: Input list is larger than target array.");
         }
 
+        // NOLINTNEXTLINE(modernize-use-ranges) pybind11 iterators do not satisfy the std::ranges iterator concepts.
         std::transform(pyList.begin(), pyList.end(), strArr.begin(), [](const py::handle& item) {
           if(!py::isinstance<py::str>(item))
           {

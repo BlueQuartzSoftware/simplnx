@@ -448,7 +448,7 @@ TEST_CASE("BoundedRecordPageCache retains dirty data after failed eviction write
   auto cacheFlushResult = cache.flush(active);
   SIMPLNX_RESULT_REQUIRE_VALID(cacheFlushResult);
   REQUIRE(store.write_calls >= 2);
-  REQUIRE(std::all_of(store.write_offsets.begin(), store.write_offsets.end(), [](uint64 offset) { return offset == 0; }));
+  REQUIRE(std::ranges::all_of(store.write_offsets, [](uint64 offset) { return offset == 0; }));
 }
 
 TEST_CASE("ExternalEquivalence compresses a 4096-node chain without resident path state", "[TemporaryRecordStore]")

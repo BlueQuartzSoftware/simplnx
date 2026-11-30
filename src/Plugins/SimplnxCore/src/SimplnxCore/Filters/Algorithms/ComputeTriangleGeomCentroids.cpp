@@ -1,5 +1,7 @@
 #include "ComputeTriangleGeomCentroids.hpp"
 
+#include <algorithm>
+
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
@@ -41,7 +43,7 @@ Result<> ComputeTriangleGeomCentroids::operator()()
 
   // Get the faceLabels array and then get the min and max values
   const Int32AbstractDataStoreType& faceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_array_path)->getDataStoreRef();
-  auto [minFeatureId, maxFeatureId] = std::minmax_element(faceLabels.begin(), faceLabels.end());
+  auto [minFeatureId, maxFeatureId] = std::ranges::minmax_element(faceLabels);
 
   auto& featAttrMat = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->feature_attribute_matrix_path);
   if(featAttrMat.getNumberOfTuples() < *maxFeatureId + 1)

@@ -2,11 +2,12 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 
+#include <algorithm>
 #include <nonstd/span.hpp>
 
-#include <algorithm>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <vector>
 
 using namespace nx::core;
@@ -54,7 +55,7 @@ Result<> ComputeFeatureRect::operator()()
   std::vector<usize> imageDims = featureIdsStore.getTupleShape();
 
   // DataStore tuple shape uses reverse geometry dimension order. Bounds use X, Y, Z order.
-  std::reverse(imageDims.rbegin(), imageDims.rend());
+  std::ranges::reverse(std::ranges::reverse_view(imageDims));
 
   const usize xDim = imageDims[0];
   const usize yDim = imageDims[1];

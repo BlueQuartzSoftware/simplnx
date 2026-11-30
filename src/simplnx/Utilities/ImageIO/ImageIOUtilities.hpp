@@ -26,7 +26,7 @@ namespace nx::core
 inline ReadImageBackend DetermineReadImageBackend(const std::filesystem::path& filePath)
 {
   std::string ext = filePath.extension().string();
-  std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
   if(ext == ".nrrd" || ext == ".nhdr")
   {
     return ReadImageBackend::Nrrd;

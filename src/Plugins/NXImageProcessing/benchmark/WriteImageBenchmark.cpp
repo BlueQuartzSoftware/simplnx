@@ -211,7 +211,7 @@ std::vector<std::string> SplitCases(const std::string& cases)
 
 bool HasCase(const std::vector<std::string>& cases, std::string_view caseName)
 {
-  return std::find(cases.cbegin(), cases.cend(), caseName) != cases.cend();
+  return std::ranges::find(cases, caseName) != cases.cend();
 }
 
 template <typename T>
@@ -446,7 +446,7 @@ Result<TimingRow> RunCase(DataStructure& dataStructure, const Options& options, 
   }
 
   std::vector<double> sorted = samples;
-  std::sort(sorted.begin(), sorted.end());
+  std::ranges::sort(sorted);
   TimingRow row;
   row.mode = options.storage_mode == DataStorageMode::ForceOutOfCore ? "ooc" : "incore";
   row.writer = std::move(writerName);
