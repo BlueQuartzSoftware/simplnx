@@ -77,13 +77,13 @@ int64 LinesInFile(const std::string& filepath)
   while(true)
   {
     memset(buf, 0, bufferSize + 1);
-    size_t bytes_read = fread(buf, 1, bufferSize, fdPtr);
-    if(bytes_read == 0)
+    size_t chunkBytesRead = fread(buf, 1, bufferSize, fdPtr);
+    if(chunkBytesRead == 0)
     {
       break;
     }
 
-    char* endPtr = buf + bytes_read;
+    char* endPtr = buf + chunkBytesRead;
     usize buflines = 0;
 
     for(char* pPtr = buf; pPtr < endPtr; pPtr++)

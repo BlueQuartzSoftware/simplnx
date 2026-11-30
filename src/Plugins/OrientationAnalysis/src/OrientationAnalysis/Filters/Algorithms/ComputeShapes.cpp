@@ -612,21 +612,21 @@ void ComputeShapes::findAxes()
     double i1 = (15.0 * r1) * k_Multiplier;
     double i2 = (15.0 * r2) * k_Multiplier;
     double i3 = (15.0 * r3) * k_Multiplier;
-    double A = (i1 + i2 - i3) * 0.5;
-    double B = (i1 + i3 - i2) * 0.5;
-    double C = (i2 + i3 - i1) * 0.5;
-    double a = (A * A * A * A) / (B * C);
+    double axisTermA = (i1 + i2 - i3) * 0.5;
+    double axisTermB = (i1 + i3 - i2) * 0.5;
+    double axisTermC = (i2 + i3 - i1) * 0.5;
+    double a = (axisTermA * axisTermA * axisTermA * axisTermA) / (axisTermB * axisTermC);
     a = std::pow(a, 0.1);
-    double b = B / A;
+    double b = axisTermB / axisTermA;
     b = std::sqrt(b) * a;
-    double c = A / (a * a * a * b);
+    double c = axisTermA / (a * a * a * b);
 
     axisLengths[3 * featureId] = static_cast<float>(a / m_ScaleFactor);
     axisLengths[3 * featureId + 1] = static_cast<float>(b / m_ScaleFactor);
     axisLengths[3 * featureId + 2] = static_cast<float>(c / m_ScaleFactor);
     double bovera = b / a;
     double covera = c / a;
-    if(A == 0.0 || B == 0.0 || C == 0.0)
+    if(axisTermA == 0.0 || axisTermB == 0.0 || axisTermC == 0.0)
     {
       bovera = 0.0f;
       covera = 0.0f;

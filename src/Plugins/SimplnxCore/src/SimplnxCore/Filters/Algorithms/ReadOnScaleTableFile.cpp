@@ -195,19 +195,19 @@ Result<float32> ParseFloat(std::string_view token, usize lineNumber, Section sec
   // Process-locale strtof parsing is unsafe because the Qt application can select a locale that uses decimal commas.
   static const CLocale cLocale;
   const std::string tokenText(token);
-  char* end = nullptr;
+  char* endPtr = nullptr;
   errno = 0;
 #ifdef _WIN32
-  const float32 value = _strtof_l(tokenText.c_str(), &end, cLocale.get());
+  const float32 value = _strtof_l(tokenText.c_str(), &endPtr, cLocale.get());
 #else
-  const float32 value = strtof_l(tokenText.c_str(), &end, cLocale.get());
+  const float32 value = strtof_l(tokenText.c_str(), &endPtr, cLocale.get());
 #endif
   if(errno == ERANGE)
   {
     return MakeErrorResult<float32>(k_BoundValueError,
                                     fmt::format("The {} bound value '{}' at line {} in '{}' is out of range for float32.", SectionName(section).substr(0, 1), token, lineNumber, inputFile.string()));
   }
-  if(end != tokenText.c_str() + tokenText.size())
+  if(endPtr != tokenText.c_str() + tokenText.size())
   {
     return MakeErrorResult<float32>(k_BoundValueError,
                                     fmt::format("The {} bound value '{}' at line {} in '{}' is not numeric.", SectionName(section).substr(0, 1), token, lineNumber, inputFile.string()));

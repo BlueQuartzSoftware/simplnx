@@ -1518,10 +1518,10 @@ template <class K>
       }
       for(int y = 0; y < appendSrcYDim; ++y)
       {
-        const K* inputArray = inputArrays[i];
+        const K* inputArrayPtr = inputArrays[i];
         usize srcOffset = ((z * appendSrcYDim * appendXDim) + (y * appendXDim));
         usize destOffset = ((z * appendDestYDim * appendXDim) + ((y + yOffset) * appendXDim));
-        auto result = CopyData(*inputArray, destArray, destOffset, srcOffset, appendXDim);
+        auto result = CopyData(*inputArrayPtr, destArray, destOffset, srcOffset, appendXDim);
         if(result.invalid())
         {
           return result;
@@ -1627,9 +1627,9 @@ template <class K>
     {
       return {};
     }
-    const K* inputArray = inputArrays[i];
+    const K* inputArrayPtr = inputArrays[i];
     auto totalInputTuples = std::accumulate(inputTupleShapes[i].begin(), inputTupleShapes[i].end(), static_cast<usize>(1), std::multiplies<>());
-    auto result = CopyData(*inputArray, destArray, destOffset, 0, totalInputTuples);
+    auto result = CopyData(*inputArrayPtr, destArray, destOffset, 0, totalInputTuples);
     if(result.invalid())
     {
       return result;

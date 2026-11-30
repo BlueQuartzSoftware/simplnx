@@ -155,8 +155,8 @@ TEST_CASE("SimplnxCore::IdentifySampleFilter", "[SimplnxCore][IdentifySampleFilt
   /* clang-format on */
   for(const auto& testParam : allTestParams)
   {
-    std::string slice_by_slice = std::get<0>(testParam);
-    bool sliceBySlice = slice_by_slice == "sliced";
+    std::string sliceMode = std::get<0>(testParam);
+    bool sliceBySlice = sliceMode == "sliced";
 
     std::string slicePlane = std::get<1>(testParam);
 
@@ -170,12 +170,12 @@ TEST_CASE("SimplnxCore::IdentifySampleFilter", "[SimplnxCore][IdentifySampleFilt
       sliceBySlicePlane = 2;
     }
 
-    std::string fill_holes = std::get<2>(testParam);
-    bool fillHoles = fill_holes == "fill";
+    std::string fillMode = std::get<2>(testParam);
+    bool fillHoles = fillMode == "fill";
 
-    SECTION(fmt::format("{}_{}_{}", slice_by_slice, slicePlane, fill_holes))
+    SECTION(fmt::format("{}_{}_{}", sliceMode, slicePlane, fillMode))
     {
-      fs::path inputFilePath = fs::path(fmt::format("{}/identify_sample_v2/{}_{}_{}.dream3d", unit_test::k_TestFilesDir, slice_by_slice, slicePlane, fill_holes));
+      fs::path inputFilePath = fs::path(fmt::format("{}/identify_sample_v2/{}_{}_{}.dream3d", unit_test::k_TestFilesDir, sliceMode, slicePlane, fillMode));
 
       DataStructure dataStructure = LoadDataStructure(inputFilePath);
       IdentifySampleFilter filter;
