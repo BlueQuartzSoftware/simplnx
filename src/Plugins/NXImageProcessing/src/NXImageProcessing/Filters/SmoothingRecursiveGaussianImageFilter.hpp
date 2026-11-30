@@ -12,8 +12,10 @@ namespace nx::core
  * @brief ITK-free, out-of-core-capable separable recursive-Gaussian (Deriche) smoothing.
  *
  * Convolves the input with a Gaussian (per-axis sigma) using the Deriche 4th-order recursive IIR approximation.
- * The input may be any SIGNED scalar type (int8/16/32/64 or float32/64); the output has the SAME type as the input.
- * Matches the legacy ITK Smoothing Recursive Gaussian Image Filter exactly for integer/float64 inputs.
+ * The signed scalar input and output have the same type. The recurrence uses Float64 and stores each axis result in Float32.
+ * Integer output truncates the final value toward zero. Finite clipping produces one warning, and a nonfinite integer result produces an error.
+ * The filter checks spacing and coefficients on the active axes of the final image geometry. A single Z slice uses X and Y.
+ * Clipped output can change downstream thresholding or segmentation.
  */
 class NXIMAGEPROCESSING_EXPORT SmoothingRecursiveGaussianImageFilter : public IFilter
 {

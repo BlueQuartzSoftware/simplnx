@@ -134,6 +134,8 @@ set(${PLUGIN_NAME}UnitTest_SRCS
 create_simplnx_plugin_unit_test(PLUGIN_NAME ${PLUGIN_NAME}
                                 FILTER_LIST ${${PLUGIN_NAME}UnitTest_SRCS})
 
+target_sources(${PLUGIN_NAME}UnitTest PRIVATE "${simplnx_SOURCE_DIR}/test/GaussianTestUtilities.cpp")
+
 if(DREAM3D_ENABLE_OOC)
   add_test(NAME ImageProcessingOocStoreContracts
     COMMAND ${PLUGIN_NAME}UnitTest "[.OocStoreContract]" --reporter compact)

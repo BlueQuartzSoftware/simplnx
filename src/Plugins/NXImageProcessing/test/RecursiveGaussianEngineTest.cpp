@@ -1,10 +1,20 @@
-#include "simplnx/Utilities/ImageProcessing/RecursiveGaussianEngine.hpp"
+#include "GaussianTestUtilities.hpp"
+#include "ImageFilterIntegrationTestUtils.hpp"
+#include "ReconstructionFilterTestUtils.hpp"
+
+#include "NXImageProcessing/Filters/GradientMagnitudeRecursiveGaussianImageFilter.hpp"
+#include "NXImageProcessing/Filters/LaplacianRecursiveGaussianImageFilter.hpp"
+
 #include "simplnx/Utilities/ImageProcessing/GaussianTemporaryStore.hpp"
+#include "simplnx/Utilities/ImageProcessing/RecursiveGaussianEngine.hpp"
 
 #include "simplnx/Common/Array.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
@@ -13,7 +23,6 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -21,99 +30,11 @@
 
 using namespace nx::core;
 using namespace nx::core::image_processing;
+using gaussian_test::GaussianTestRecordManager;
+using gaussian_test::TestTemporaryRecordStore;
 
 namespace
 {
-class TestTemporaryRecordStore : public ITemporaryRecordStore
-{
-public:
-  TestTemporaryRecordStore(uint64 recordSize, uint64 recordCount, uint64 maxRecordsPerBatch)
-  : m_RecordSize(recordSize)
-  , m_RecordCount(recordCount)
-  , m_MaxRecordsPerBatch(maxRecordsPerBatch)
-  , m_Bytes(static_cast<usize>(recordSize * recordCount))
-  {
-  }
-
-  uint64 recordSize() const override
-  {
-    return m_RecordSize;
-  }
-  uint64 recordCount() const override
-  {
-    return m_RecordCount;
-  }
-  uint64 maxRecordsPerBatch() const override
-  {
-    return m_MaxRecordsPerBatch;
-  }
-  bool isReadOnly() const override
-  {
-    return false;
-  }
-  Result<uint64> read(uint64 recordOffset, uint64 requestedRecordCount, nonstd::span<std::byte> records, const std::atomic_bool& /*shouldCancel*/) const override
-  {
-    m_Counters.read_calls++;
-    if(m_Counters.fail_read)
-    {
-      return MakeErrorResult<uint64>(-7650, "Injected Gaussian scratch read failure");
-    }
-    const uint64 returnedRecords = m_Counters.short_read && requestedRecordCount > 0 ? requestedRecordCount - 1 : requestedRecordCount;
-    std::memcpy(records.data(), m_Bytes.data() + static_cast<usize>(recordOffset * m_RecordSize), static_cast<usize>(returnedRecords * m_RecordSize));
-    return {returnedRecords};
-  }
-  Result<> write(uint64 recordOffset, uint64 recordCount, nonstd::span<const std::byte> records, const std::atomic_bool& /*shouldCancel*/) override
-  {
-    m_Counters.write_calls++;
-    if(m_Counters.fail_write)
-    {
-      return MakeErrorResult(-7651, "Injected Gaussian scratch write failure");
-    }
-    std::memcpy(m_Bytes.data() + static_cast<usize>(recordOffset * m_RecordSize), records.data(), static_cast<usize>(recordCount * m_RecordSize));
-    return {};
-  }
-  Result<> fill(uint64 /*recordOffset*/, uint64 /*recordCount*/, nonstd::span<const std::byte> /*record*/, const std::atomic_bool& /*shouldCancel*/) override
-  {
-    return MakeErrorResult(-7652, "Unexpected Gaussian scratch fill");
-  }
-  Result<> resize(uint64 /*recordCount*/, const std::atomic_bool& /*shouldCancel*/) override
-  {
-    return MakeErrorResult(-7653, "Unexpected Gaussian scratch resize");
-  }
-
-private:
-  uint64 m_RecordSize = 0;
-  uint64 m_RecordCount = 0;
-  uint64 m_MaxRecordsPerBatch = 0;
-  std::vector<std::byte> m_Bytes;
-
-public:
-  /**
-   * @brief Switches and counters that the test sets and reads.
-   */
-  struct Counters
-  {
-    mutable usize read_calls = 0;
-    usize write_calls = 0;
-    bool fail_read = false;
-    bool fail_write = false;
-    bool short_read = false;
-  };
-
-  Counters& counters()
-  {
-    return m_Counters;
-  }
-
-  const Counters& counters() const
-  {
-    return m_Counters;
-  }
-
-private:
-  Counters m_Counters;
-};
-
 usize FlatIndex(usize x, usize y, usize z, usize dimX, usize dimY)
 {
   return (z * dimY + y) * dimX + x;
@@ -711,5 +632,66 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: forced buffered postproce
   for(usize i = 0; i < k_TotalValues; ++i)
   {
     REQUIRE(untouched.getValue(i) == 17.0f);
+  }
+}
+
+namespace
+{
+/**
+ * @class DerivativeRouteInput
+ * @brief Selects the actual disk-endpoint dispatch while retaining a resident buffer for the injected provider test.
+ */
+class DerivativeRouteInput final : public DataStore<float32>
+{
+public:
+  using DataStore<float32>::DataStore;
+  IDataStore::StoreType getStoreType() const override
+  {
+    return IDataStore::StoreType::OutOfCore;
+  }
+};
+} // namespace
+
+TEMPLATE_TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: derivative contribution writes stop between tile rows", "[NXImageProcessing][RecursiveGaussianEngine][GaussianDerivativeCancellation]",
+                   GradientMagnitudeRecursiveGaussianImageFilter, LaplacianRecursiveGaussianImageFilter)
+{
+  constexpr usize k_Width = 280000;
+  constexpr usize k_Height = 4;
+  const auto plan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(k_Width, k_Height, RecursiveGaussianPassOptions::k_Default2DResidentLimit, 24);
+  REQUIRE(plan.valid);
+  REQUIRE(plan.core_cols < k_Width);
+  REQUIRE(plan.block_rows > 1);
+
+  const bool failWrite = GENERATE(false, true);
+  const auto appPtr = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  auto& collectionRef = appPtr->getIOCollection();
+  REQUIRE(collectionRef.begin() != collectionRef.end());
+  auto& managerRef = collectionRef.begin()->second;
+  const auto originalPtr = managerRef;
+  const auto restore = MakeScopeGuard([&]() noexcept { managerRef = originalPtr; });
+  std::atomic_bool shouldCancel{false};
+  auto providerPtr = std::make_shared<GaussianTestRecordManager>();
+  providerPtr->contribution_cancel = &shouldCancel;
+  providerPtr->fail_contribution = failWrite;
+  managerRef = providerPtr;
+
+  DataStructure dataStructure;
+  const DataPath input = recon_test::BuildImageFromPattern<float32>(dataStructure, k_Width, k_Height, 1, std::vector<float32>(k_Width * k_Height, 7.0F));
+  auto inputPtr = std::make_shared<DerivativeRouteInput>(ShapeType{1, k_Height, k_Width}, ShapeType{1}, 7.0F);
+  const auto attached = dataStructure.getDataRefAs<Float32ArrayType>(input).setDataStore(inputPtr);
+  SIMPLNX_RESULT_REQUIRE_VALID(attached);
+  const TestType filter;
+  const auto args = image_integration::ImageArguments(filter, input, "Derivative");
+  const auto result = filter.execute(dataStructure, args, nullptr, IFilter::MessageHandler{}, shouldCancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(shouldCancel.load());
+  CHECK(providerPtr->contribution_writes == 1);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == (failWrite ? -23611 : -1));
+  if(failWrite)
+  {
+    CHECK(std::ranges::count(result.result.warnings(), -23698, &Warning::code) == 1);
+    CHECK(result.result.errors().front().message.find("-7651") != std::string::npos);
   }
 }
