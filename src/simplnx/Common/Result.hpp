@@ -61,13 +61,16 @@ struct ResultBase
   nonstd::expected<T, std::vector<Error>> expected;
 };
 
-struct SIMPLNX_EXPORT ResultVoid
+/**
+ * @brief Base of Result<void>, which holds no value.
+ * Result names ResultBase<T> directly as its base class. A base that is selected through std::conditional_t hides its
+ * fields from the clang-tidy check modernize-use-designated-initializers, which then reports every `return {value};`.
+ */
+template <>
+struct ResultBase<void>
 {
   nonstd::expected<void, std::vector<Error>> expected;
 };
-
-template <class T>
-using ResultBaseTType = std::conditional_t<std::is_same_v<T, void>, detail::ResultVoid, detail::ResultBase<T>>;
 } // namespace detail
 
 /**
@@ -76,7 +79,7 @@ using ResultBaseTType = std::conditional_t<std::is_same_v<T, void>, detail::Resu
  * @tparam T Contained type. May be void.
  */
 template <class T = void>
-struct Result : public detail::ResultBaseTType<T>
+struct Result : public detail::ResultBase<T>
 {
   /**
    * @brief Returns true if there are no errors, i.e. it is valid to access the contained type.
@@ -84,7 +87,7 @@ struct Result : public detail::ResultBaseTType<T>
    */
   bool valid() const
   {
-    return detail::ResultBaseTType<T>::expected.has_value();
+    return detail::ResultBase<T>::expected.has_value();
   }
 
   /**
@@ -102,7 +105,7 @@ struct Result : public detail::ResultBaseTType<T>
    */
   std::vector<Error>& errors()
   {
-    return detail::ResultBaseTType<T>::expected.error();
+    return detail::ResultBase<T>::expected.error();
   }
 
   /**
@@ -111,7 +114,7 @@ struct Result : public detail::ResultBaseTType<T>
    */
   const std::vector<Error>& errors() const
   {
-    return detail::ResultBaseTType<T>::expected.error();
+    return detail::ResultBase<T>::expected.error();
   }
 
   /**
