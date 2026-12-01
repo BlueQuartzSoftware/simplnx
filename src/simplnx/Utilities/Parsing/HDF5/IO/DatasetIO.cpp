@@ -793,6 +793,7 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
         // The codec locks metadata internally and inflates outside the lock.
         codec.inflateChunksIntoSpan(out, allChunkIndices);
         return {};
+        // NOLINTNEXTLINE(bugprone-empty-catch): A failed parallel inflate falls through to the serial read below.
       } catch(const std::exception&)
       {
         // Use the serial fallback.
