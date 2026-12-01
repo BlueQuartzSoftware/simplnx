@@ -1320,7 +1320,7 @@ Result<> ComputeAvgOrientations::computeRodriguesAverage()
   }
 
   const usize totalFeatures = avgQuatsStore.getNumberOfTuples();
-  if(totalFeatures > std::numeric_limits<usize>::max() / 4 || totalFeatures > std::numeric_limits<usize>::max() / 3)
+  if(totalFeatures > std::numeric_limits<usize>::max() / 4)
   {
     return MakeErrorResult(-54676, fmt::format("ComputeAvgOrientations: {} feature tuples cannot be addressed by the Rodrigues output component shapes.", totalFeatures));
   }

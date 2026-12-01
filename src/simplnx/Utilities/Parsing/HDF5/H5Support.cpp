@@ -54,9 +54,9 @@ hid_t nx::core::hdf5::support::GetDatasetType(hid_t locationId, const std::strin
 {
   H5SUPPORT_MUTEX_LOCK()
 
-  hid_t datasetId = -1;
   /* Open the dataset. */
-  if((datasetId = H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT)) < 0)
+  const hid_t datasetId = H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT);
+  if(datasetId < 0)
   {
     return -1;
   }

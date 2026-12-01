@@ -266,7 +266,7 @@ private:
       return {std::ref(m_Pages.front())};
     }
     const uint64 count = std::min(m_RecordsPerPage, m_Store.recordCount() - firstRecord);
-    if(count > std::numeric_limits<usize>::max() || count > std::numeric_limits<usize>::max() / sizeof(T))
+    if(count > std::numeric_limits<usize>::max() / sizeof(T))
     {
       return MakeErrorResult<std::reference_wrapper<Page>>(-6042, "Temporary record page-cache page size overflows memory limits");
     }

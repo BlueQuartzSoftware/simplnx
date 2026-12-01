@@ -16,11 +16,7 @@ AbstractMontage::AbstractMontage(DataStructure& dataStructure, std::string name,
 
 AbstractMontage::AbstractMontage(const AbstractMontage& other) = default;
 
-AbstractMontage::AbstractMontage(AbstractMontage&& other) noexcept
-: BaseGroup(std::move(other))
-, m_Collection(std::move(other.m_Collection))
-{
-}
+AbstractMontage::AbstractMontage(AbstractMontage&& other) noexcept = default;
 
 AbstractMontage::~AbstractMontage() = default;
 

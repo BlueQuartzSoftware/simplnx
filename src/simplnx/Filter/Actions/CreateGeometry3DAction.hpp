@@ -116,7 +116,7 @@ public:
       return MakeErrorResult(-5606, fmt::format("{}CreateGeometry3DAction: Could not find cells array at path '{}'", k_Prefix, m_InputCells.toString()));
     }
 
-    auto geometry3dPtr = Geometry3DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath).value());
+    auto geometry3dPtr = Geometry3DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
     DimensionType cellTupleShape = {m_NumCells};
     DimensionType vertexTupleShape = {m_NumVertices};
 

@@ -1236,8 +1236,10 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Scanline failures and ca
   const auto createOutputs = [](DataStructure& dataStructure, std::shared_ptr<Float32AbstractDataStoreType> quaternionStore, std::shared_ptr<Float32AbstractDataStoreType> eulerStore) {
     auto* featureDataPtr = dataStructure.getDataAs<AttributeMatrix>(k_FeatureDataPath);
     REQUIRE(featureDataPtr != nullptr);
-    REQUIRE(Float32ArrayType::Create(dataStructure, k_AvgQuatsName, std::move(quaternionStore), featureDataPtr->getId()) != nullptr);
-    REQUIRE(Float32ArrayType::Create(dataStructure, k_AvgEulerName, std::move(eulerStore), featureDataPtr->getId()) != nullptr);
+    const auto* avgQuatsPtr = Float32ArrayType::Create(dataStructure, k_AvgQuatsName, std::move(quaternionStore), featureDataPtr->getId());
+    REQUIRE(avgQuatsPtr != nullptr);
+    const auto* avgEulerPtr = Float32ArrayType::Create(dataStructure, k_AvgEulerName, std::move(eulerStore), featureDataPtr->getId());
+    REQUIRE(avgEulerPtr != nullptr);
   };
 
   SECTION("bulk read failure")

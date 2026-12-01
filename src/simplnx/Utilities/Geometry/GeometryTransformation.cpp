@@ -426,6 +426,8 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       transformationMatrixDesc = image_rotation_utilities::GenerateTransformationMatrixDescription(transformationMatrix);
       break;
     }
+    default: // The ChoicesParameter rejects any other index.
+      break;
     }
 
     preflightUpdatedValues.push_back({"Generated Transformation Matrix", transformationMatrixDesc});
@@ -873,6 +875,8 @@ Result<> ApplyTransformationToGeometry::operator()()
     m_TransformationMatrix = image_rotation_utilities::GenerateScaleTransformationMatrix(m_InputValues->scale);
     break;
   }
+  default: // The ChoicesParameter rejects any other index.
+    break;
   }
 
   auto* imageGeometryPtr = m_DataStructure.getDataAs<ImageGeom>(m_InputValues->selected_geometry_path);

@@ -279,7 +279,7 @@ uint64 CalculateStoreCopyBytes(const ShapeType& tupleShape, const ShapeType& com
     throw std::runtime_error("Store copy value count overflows usize");
   }
   const usize values = tuples * components;
-  if(elementSize != 0 && (values > std::numeric_limits<usize>::max() / elementSize || values > std::numeric_limits<uint64>::max() / elementSize))
+  if(elementSize != 0 && values > std::numeric_limits<usize>::max() / elementSize)
   {
     throw std::runtime_error("Store copy byte count overflows the supported size");
   }

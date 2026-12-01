@@ -510,9 +510,10 @@ std::string GetXdmfArrayType(usize numComp)
   case 9: {
     return "Tensor";
   }
+  default: {
+    return "";
   }
-
-  return "";
+  }
 }
 
 void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view /*dataContainerName*/, const IDataArray& array, std::string_view centering,
@@ -1813,6 +1814,8 @@ static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx
     }
     break;
   }
+  default: // Feature, ensemble and other legacy matrix types hold no geometry element data.
+    break;
   }
   PrependWarnings(childrenResult, leadingWarnings);
   return childrenResult;

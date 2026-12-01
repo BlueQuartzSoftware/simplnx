@@ -177,11 +177,7 @@ DatasetIO::DatasetIO(hid_t parentId, const std::string& dataName)
 #endif
 }
 
-DatasetIO::DatasetIO(DatasetIO&& other) noexcept
-: ObjectIO(std::move(other))
-, m_CompressionLevel(other.m_CompressionLevel)
-{
-}
+DatasetIO::DatasetIO(DatasetIO&& other) noexcept = default;
 
 DatasetIO::~DatasetIO() noexcept
 {
@@ -1889,8 +1885,8 @@ nx::core::Result<> DatasetIO::writeString(const std::string& text)
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 
     /* create a string data type */
-    hid_t typeId = 0;
-    if((typeId = H5Tcopy(H5T_C_S1)) >= 0)
+    const hid_t typeId = H5Tcopy(H5T_C_S1);
+    if(typeId >= 0)
     {
       size_t size = text.size() + 1;
       if(H5Tset_size(typeId, size) >= 0)
@@ -1898,8 +1894,8 @@ nx::core::Result<> DatasetIO::writeString(const std::string& text)
         if(H5Tset_strpad(typeId, H5T_STR_NULLTERM) >= 0)
         {
           /* Create the data space for the dataset. */
-          hid_t dataspaceId = 0;
-          if((dataspaceId = H5Screate(H5S_SCALAR)) >= 0)
+          const hid_t dataspaceId = H5Screate(H5S_SCALAR);
+          if(dataspaceId >= 0)
           {
             /* Create or open the dataset. */
             hid_t id = H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
@@ -1926,10 +1922,7 @@ nx::core::Result<> DatasetIO::writeString(const std::string& text)
           }
         }
       }
-      // if(H5Sclose(typeId) < 0)
-      //{
-      //   returnError = MakeErrorResult(error, "Error closing DataType");
-      // }
+      H5Tclose(typeId);
     }
   }
   return returnError;
@@ -1954,11 +1947,13 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
   std::array<hsize_t, 1> dims = {text.size()};
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    if((dataspaceID = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr)) >= 0)
+    dataspaceID = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
+    if(dataspaceID >= 0)
     {
       dims[0] = 1;
 
-      if((memSpace = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr)) >= 0)
+      memSpace = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
+      if(memSpace >= 0)
       {
         datatype = H5Tcopy(H5T_C_S1);
         H5Tset_size(datatype, H5T_VARIABLE);

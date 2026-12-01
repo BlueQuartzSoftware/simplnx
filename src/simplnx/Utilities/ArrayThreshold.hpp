@@ -29,6 +29,8 @@ public:
   IArrayThreshold();
   IArrayThreshold(const IArrayThreshold& other);
   IArrayThreshold(IArrayThreshold&& other) noexcept;
+  IArrayThreshold& operator=(const IArrayThreshold& other);
+  IArrayThreshold& operator=(IArrayThreshold&& other) noexcept;
   virtual ~IArrayThreshold();
 
   [[nodiscard]] bool isInverted() const;

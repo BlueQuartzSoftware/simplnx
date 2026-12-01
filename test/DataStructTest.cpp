@@ -677,7 +677,7 @@ TEST_CASE("DataStructure::HierarchyExportsHandleDeepTrees")
   std::optional<DataObject::IdType> parentId;
   for(usize index = 0; index < k_Depth; ++index)
   {
-    DataGroup* groupPtr = parentId.has_value() ? DataGroup::Create(dataStructure, fmt::format("Level {}", index), *parentId) : DataGroup::Create(dataStructure, fmt::format("Level {}", index));
+    DataGroup* groupPtr = DataGroup::Create(dataStructure, fmt::format("Level {}", index), parentId);
     REQUIRE(groupPtr != nullptr);
     parentId = groupPtr->getId();
   }

@@ -69,7 +69,7 @@ public:
         throw std::runtime_error("The numeric placeholder value count exceeds the supported size");
       }
       const usize valueCount = tupleCount * componentCount;
-      if(valueCount > std::numeric_limits<usize>::max() / sizeof(T) || valueCount > std::numeric_limits<uint64>::max() / sizeof(T))
+      if(valueCount > std::numeric_limits<usize>::max() / sizeof(T))
       {
         throw std::runtime_error("The numeric placeholder byte count exceeds the supported size");
       }
@@ -107,6 +107,8 @@ public:
    * @brief Moves metadata-store state.
    * @param other Source metadata store.
    */
+  // The base move moves only the base subobject, so the members of other are still valid here and below.
+  // NOLINTBEGIN(bugprone-use-after-move)
   EmptyDataStore(EmptyDataStore&& other) noexcept
   : AbstractDataStore<T>(std::move(other))
   , m_ComponentShape(std::move(other.m_ComponentShape))
@@ -121,6 +123,7 @@ public:
     other.m_NumTuples = 1;
     other.m_DataFormat.clear();
   }
+  // NOLINTEND(bugprone-use-after-move)
 
   /**
    * @brief Destroys the metadata store.
@@ -213,7 +216,7 @@ public:
         throw std::runtime_error("The numeric placeholder value count exceeds the supported size");
       }
       const usize valueCount = tupleCount * m_NumComponents;
-      if(valueCount > std::numeric_limits<usize>::max() / sizeof(T) || valueCount > std::numeric_limits<uint64>::max() / sizeof(T))
+      if(valueCount > std::numeric_limits<usize>::max() / sizeof(T))
       {
         throw std::runtime_error("The numeric placeholder byte count exceeds the supported size");
       }

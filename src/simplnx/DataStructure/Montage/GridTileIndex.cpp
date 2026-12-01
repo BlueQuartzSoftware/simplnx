@@ -19,11 +19,7 @@ GridTileIndex::GridTileIndex(const GridMontage* montage, SizeVec3Type pos)
 
 GridTileIndex::GridTileIndex(const GridTileIndex& other) = default;
 
-GridTileIndex::GridTileIndex(GridTileIndex&& other) noexcept
-: AbstractTileIndex(std::move(other))
-, m_Pos(std::move(other.m_Pos))
-{
-}
+GridTileIndex::GridTileIndex(GridTileIndex&& other) noexcept = default;
 
 GridTileIndex::~GridTileIndex() = default;
 

@@ -27,20 +27,15 @@
 #                                                   no IgnoreMacros option for it.
 #   cppcoreguidelines-avoid-do-while               : Catch2 assertion macros expand to do-while loops, and the few
 #                                                   do-while loops in algorithms are intentional.
-# nxcleanup P4 check bugprone-assignment-in-if-condition
 # nxcleanup P4 check bugprone-branch-clone
 # nxcleanup P4 check bugprone-empty-catch
 # nxcleanup P4 check bugprone-implicit-widening-of-multiplication-result
 # nxcleanup P4 check bugprone-integer-division
 # nxcleanup P4 check bugprone-narrowing-conversions
-# nxcleanup P4 check bugprone-optional-value-conversion
 # nxcleanup P4 check bugprone-signed-char-misuse
-# nxcleanup P4 check bugprone-switch-missing-default-case
 # nxcleanup P4 check bugprone-unchecked-optional-access
 # nxcleanup P4 check bugprone-unused-local-non-trivial-variable
-# nxcleanup P4 check bugprone-use-after-move
 # nxcleanup P4 check clang-analyzer-*
-# nxcleanup P4 check clang-analyzer-cplusplus.Move
 # nxcleanup P4 check clang-analyzer-deadcode.DeadStores
 # nxcleanup P4 check clang-analyzer-optin.core.EnumCastOutOfRange
 # nxcleanup P4 check clang-analyzer-security.FloatLoopCounter
@@ -55,7 +50,6 @@
 # nxcleanup P4 check cppcoreguidelines-rvalue-reference-param-not-moved
 # nxcleanup P4 check cppcoreguidelines-special-member-functions
 # nxcleanup P4 check misc-non-private-member-variables-in-classes
-# nxcleanup P4 check misc-redundant-expression
 # nxcleanup P4 check misc-use-anonymous-namespace
 # nxcleanup P4 check modernize-avoid-c-arrays
 # nxcleanup P4 check performance-inefficient-string-concatenation
@@ -82,7 +76,7 @@ Checks: -abseil-*, bugprone-*, -bugprone-easily-swappable-parameters, -boost-*, 
   -modernize-use-nodiscard, -modernize-use-auto, -mpi-*, -objc-*, -openmp-*, performance-*,
   -performance-enum-size, -portability-*, readability-*, -readability-function-cognitive-complexity,
   -readability-function-size, -readability-math-missing-parentheses, -readability-uppercase-literal-suffix,
-  -readability-magic-numbers,-bugprone-assignment-in-if-condition,-bugprone-branch-clone,-bugprone-chained-comparison,-bugprone-empty-catch,-bugprone-implicit-widening-of-multiplication-result,-bugprone-integer-division,-bugprone-narrowing-conversions,-bugprone-optional-value-conversion,-bugprone-signed-char-misuse,-bugprone-switch-missing-default-case,-bugprone-unchecked-optional-access,-bugprone-unused-local-non-trivial-variable,-bugprone-use-after-move,-clang-analyzer-*,-clang-analyzer-cplusplus.Move,-clang-analyzer-deadcode.DeadStores,-clang-analyzer-optin.core.EnumCastOutOfRange,-clang-analyzer-security.FloatLoopCounter,-cppcoreguidelines-avoid-c-arrays,-cppcoreguidelines-avoid-do-while,-cppcoreguidelines-avoid-non-const-global-variables,-cppcoreguidelines-c-copy-assignment-signature,-cppcoreguidelines-missing-std-forward,-cppcoreguidelines-narrowing-conversions,-cppcoreguidelines-no-malloc,-cppcoreguidelines-non-private-member-variables-in-classes,-cppcoreguidelines-pro-bounds-array-to-pointer-decay,-cppcoreguidelines-pro-type-const-cast,-cppcoreguidelines-pro-type-cstyle-cast,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-type-vararg,-cppcoreguidelines-rvalue-reference-param-not-moved,-cppcoreguidelines-special-member-functions,-misc-non-private-member-variables-in-classes,-misc-redundant-expression,-misc-use-anonymous-namespace,-modernize-avoid-c-arrays,-performance-inefficient-string-concatenation,-performance-move-constructor-init,-performance-no-automatic-move,-performance-noexcept-destructor,-readability-avoid-nested-conditional-operator,-readability-avoid-unconditional-preprocessor-if,-readability-identifier-length,-readability-inconsistent-declaration-parameter-name,-readability-redundant-declaration,-readability-static-accessed-through-instance,-readability-suspicious-call-argument,-readability-use-anyofallof,-misc-const-correctness,-misc-include-cleaner,clang-analyzer-core.NullDereference,clang-analyzer-cplusplus.NewDeleteLeaks,clang-analyzer-unix.Errno,clang-analyzer-cplusplus.NewDelete,clang-analyzer-core.CallAndMessage,clang-analyzer-unix.Stream,clang-analyzer-core.DivideZero,clang-analyzer-optin.cplusplus.VirtualCall
+  -readability-magic-numbers,-bugprone-branch-clone,-bugprone-chained-comparison,-bugprone-empty-catch,-bugprone-implicit-widening-of-multiplication-result,-bugprone-integer-division,-bugprone-narrowing-conversions,-bugprone-signed-char-misuse,-bugprone-unchecked-optional-access,-bugprone-unused-local-non-trivial-variable,-clang-analyzer-*,-clang-analyzer-deadcode.DeadStores,-clang-analyzer-optin.core.EnumCastOutOfRange,-clang-analyzer-security.FloatLoopCounter,-cppcoreguidelines-avoid-c-arrays,-cppcoreguidelines-avoid-do-while,-cppcoreguidelines-avoid-non-const-global-variables,-cppcoreguidelines-c-copy-assignment-signature,-cppcoreguidelines-missing-std-forward,-cppcoreguidelines-narrowing-conversions,-cppcoreguidelines-no-malloc,-cppcoreguidelines-non-private-member-variables-in-classes,-cppcoreguidelines-pro-bounds-array-to-pointer-decay,-cppcoreguidelines-pro-type-const-cast,-cppcoreguidelines-pro-type-cstyle-cast,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-type-vararg,-cppcoreguidelines-rvalue-reference-param-not-moved,-cppcoreguidelines-special-member-functions,-misc-non-private-member-variables-in-classes,-misc-use-anonymous-namespace,-modernize-avoid-c-arrays,-performance-inefficient-string-concatenation,-performance-move-constructor-init,-performance-no-automatic-move,-performance-noexcept-destructor,-readability-avoid-nested-conditional-operator,-readability-avoid-unconditional-preprocessor-if,-readability-identifier-length,-readability-inconsistent-declaration-parameter-name,-readability-redundant-declaration,-readability-static-accessed-through-instance,-readability-suspicious-call-argument,-readability-use-anyofallof,-misc-const-correctness,-misc-include-cleaner,clang-analyzer-core.NullDereference,clang-analyzer-cplusplus.NewDeleteLeaks,clang-analyzer-unix.Errno,clang-analyzer-cplusplus.NewDelete,clang-analyzer-core.CallAndMessage,clang-analyzer-unix.Stream,clang-analyzer-core.DivideZero,clang-analyzer-optin.cplusplus.VirtualCall,clang-analyzer-cplusplus.Move
 WarningsAsErrors: '*'
 HeaderFilterRegex: .*/simplnx/([^/]+/)?(src|test|wrapping|utilities/benchmark|cmake)/.*\.(h|hpp)$
 ExcludeHeaderFilterRegex: .*/3rd[Pp]arty/.*

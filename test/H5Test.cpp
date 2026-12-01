@@ -1390,7 +1390,8 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
 
       destination = std::move(source);
 
-      CHECK_FALSE(source.isValid());
+      // The test checks the moved-from dataset on purpose.
+      CHECK_FALSE(source.isValid()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
       CHECK(destination.getId() == transferredId);
       CHECK(destination.getCompressionLevel() == 6);
       CHECK_FALSE(IsHdf5IdValid(displacedId));
@@ -1408,7 +1409,8 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
 
       destination = std::move(source);
 
-      CHECK_FALSE(source.isValid());
+      // The test checks the moved-from dataset on purpose.
+      CHECK_FALSE(source.isValid()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
       CHECK(destination.getId() == transferredId);
       CHECK(IsHdf5IdValid(transferredId));
       CHECK(CountHdf5DatasetIds() == initialDatasetCount + 1);
@@ -1424,7 +1426,8 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
 
       destination = std::move(source);
 
-      CHECK_FALSE(source.isValid());
+      // The test checks the moved-from dataset on purpose.
+      CHECK_FALSE(source.isValid()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
       CHECK_FALSE(destination.isValid());
       CHECK(destination.getNamePath() == "second");
       CHECK_FALSE(IsHdf5IdValid(displacedId));
@@ -1440,7 +1443,8 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
 
       destination = std::move(source);
 
-      CHECK_FALSE(source.isValid());
+      // The test checks the moved-from dataset on purpose.
+      CHECK_FALSE(source.isValid()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
       CHECK_FALSE(destination.isValid());
       CHECK(CountHdf5DatasetIds() == initialDatasetCount);
     }

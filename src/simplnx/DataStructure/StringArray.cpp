@@ -60,17 +60,7 @@ StringArray::StringArray(DataStructure& dataStructure, std::string name, const S
 
 StringArray::StringArray(const StringArray& other) = default;
 
-/*
- * C++ initializes base subobjects before members, regardless of mem-initializer order.
- * This constructor therefore moves IArray before m_Strings.
- * Do not use other after the initializer list because both subobjects are moved.
- * The order is required even when clang-tidy reports the second move.
- */
-StringArray::StringArray(StringArray&& other) noexcept
-: IArray(std::move(other))
-, m_Strings(std::move(other.m_Strings))
-{
-}
+StringArray::StringArray(StringArray&& other) noexcept = default;
 
 StringArray::~StringArray() noexcept = default;
 

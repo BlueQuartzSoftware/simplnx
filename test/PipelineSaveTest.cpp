@@ -401,18 +401,19 @@ TEST_CASE("Pipeline persistent state: value operations", "[simplnx][PipelineCopy
   {
     destinationPtr = std::make_unique<Pipeline>(std::move(source));
   }
+  // Catch2 runs one SECTION per pass, so source is never used after a move section; the analyzer cannot see that.
   SECTION("copy assignment replaces the destination flag")
   {
     destinationPtr = std::make_unique<Pipeline>("Old destination");
     destinationPtr->setDisabled(!isDisabled);
-    *destinationPtr = source;
+    *destinationPtr = source; // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     isCopy = true;
   }
   SECTION("move assignment replaces the destination flag")
   {
     destinationPtr = std::make_unique<Pipeline>("Old destination");
     destinationPtr->setDisabled(!isDisabled);
-    *destinationPtr = std::move(source);
+    *destinationPtr = std::move(source); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
   }
 
   REQUIRE(destinationPtr != nullptr);
@@ -426,7 +427,7 @@ TEST_CASE("Pipeline persistent state: value operations", "[simplnx][PipelineCopy
   destinationPtr->setDisabled(!isDisabled);
   if(isCopy)
   {
-    REQUIRE(source.size() == 1);
+    REQUIRE(source.size() == 1); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     CHECK(source.at(0) == childPtr.get());
     CHECK(source.isDisabled() == isDisabled);
   }
