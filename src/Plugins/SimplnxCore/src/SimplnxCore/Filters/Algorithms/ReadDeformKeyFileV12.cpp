@@ -532,7 +532,6 @@ private:
 
   Result<> readVertexCoordinates(AbstractDataStore<IGeometry::SharedVertexListType::value_type>& vertex, usize numVerts)
   {
-    std::string buf;
     std::vector<std::string> tokens; /* vector to store the split data */
 
     // Read or Skip past all the vertex data
@@ -573,7 +572,6 @@ private:
 
   Result<> readQuadGeometry(AbstractDataStore<IGeometry::MeshIndexArrayType::value_type>& quads, usize numCells)
   {
-    std::string buf;
     std::vector<std::string> tokens; /* vector to store the split data */
 
     for(usize i = 0; i < numCells; i++)

@@ -583,7 +583,6 @@ static std::vector<std::string> ConvertFilterDoc(const std::filesystem::path& do
   // Extract out the first paragraph of the Filter's markdown documentation after the ## Description section marker
   std::vector<std::string> mdLines = ReadFile(docFilePath, false);
   std::vector<std::string> outputLines;
-  std::stringstream mdStream;
   bool extractLines = true;
   for(const auto& line : mdLines)
   {
@@ -902,7 +901,6 @@ static void GeneratePythonSphinxIndex()
     {
       continue;
     }
-    const std::string pluginRootDir = fmt::format("{}", s_PluginDirMap[plugName]);
 
     if(plugName == "SimplnxCore")
     {

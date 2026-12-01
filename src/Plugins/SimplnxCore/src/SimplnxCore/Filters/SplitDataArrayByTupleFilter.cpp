@@ -148,7 +148,6 @@ Result<> PreflightDataGroupOutput(SplitDataArrayByTuple::OutputContainer outputC
   splitDimensionCountsUSize.reserve(splitDimensionCounts.size());
 
   usize splitCountsTotal = 0;
-  std::string splitCountsStr;
   for(usize i = 0; i < splitDimensionCounts.size(); ++i)
   {
     const auto& row = splitDimensionCounts[i];

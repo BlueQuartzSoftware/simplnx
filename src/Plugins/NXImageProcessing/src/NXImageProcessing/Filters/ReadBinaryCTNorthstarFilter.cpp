@@ -224,8 +224,6 @@ Result<std::pair<std::vector<std::pair<fs::path, usize>>, ReadBinaryCTNorthstarF
 {
   ReadBinaryCTNorthstarFilter::ImageGeometryInfo imageGeomInfo;
 
-  std::string buffer;
-  std::string trimmedBuffer;
   std::vector<std::string> tokens;
 
   std::vector<usize> voxels = {0, 0, 0};

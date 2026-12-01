@@ -202,7 +202,6 @@ TEST_CASE("nx::core::FilterValidation::Filter Parameter Help Text", "[simplnx][F
     // Loop on each Filter
     for(const auto& filterHandle : pluginFilterHandles)
     {
-      const std::string filterClassName = filterHandle.getClassName();
       IFilter::UniquePointerType filter = filterListPtr->createFilter(filterHandle);
 
       const auto& parameters = filter->parameters();
@@ -278,7 +277,6 @@ TEST_CASE("nx::core::FilterValidation::Filter Version", "[simplnx][Filter]")
   // Loop on each Plugin
   for(const auto& plugin : pluginListPtr)
   {
-    const std::string plugName = plugin->getName();
 
     const auto& pluginFilterHandles = plugin->getFilterHandles();
 
@@ -306,7 +304,6 @@ TEST_CASE("nx::core::FilterValidation::Test Filter Clone", "[simplnx][Filter]")
   // Loop on each Plugin
   for(const auto& plugin : pluginListPtr)
   {
-    const std::string plugName = plugin->getName();
 
     const auto& pluginFilterHandles = plugin->getFilterHandles();
 

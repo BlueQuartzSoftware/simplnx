@@ -808,8 +808,6 @@ TEST_CASE("ImageGeometryIO")
 
   fs::path filePath = dataDir / "ImageGeometryIO.dream3d";
 
-  std::string filePathString = filePath.string();
-
   {
     auto fileWriter = nx::core::hdf5::FileIO::WriteFile(filePath);
     REQUIRE(fileWriter.isValid());
@@ -883,8 +881,6 @@ TEST_CASE("Node Based Geometry IO")
 
   fs::path filePath = GetDataDir() / "NodeGeometryTest.dream3d";
 
-  std::string filePathString = filePath.string();
-
   NodeBasedGeomData nodeData;
 
   // Write HDF5 file
@@ -925,8 +921,6 @@ TEST_CASE("NeighborList IO")
   }
 
   fs::path filePath = GetDataDir() / "NeighborListTest.dream3d";
-
-  std::string filePathString = filePath.string();
 
   // Write HDF5 file
   {
@@ -969,8 +963,6 @@ TEST_CASE("DataArray<bool> IO")
   }
 
   fs::path filePath = GetDataDir() / "BoolArrayTest.dream3d";
-
-  std::string filePathString = filePath.string();
 
   // Write HDF5 file
   {

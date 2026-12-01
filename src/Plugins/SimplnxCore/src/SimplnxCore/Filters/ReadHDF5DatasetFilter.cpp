@@ -93,7 +93,6 @@ IFilter::PreflightResult ReadHDF5DatasetFilter::preflightImpl(const DataStructur
   }
 
   fs::path inputFilePath(inputFile);
-  std::string ext = inputFilePath.extension().string();
 
   if(!fs::exists(inputFilePath))
   {

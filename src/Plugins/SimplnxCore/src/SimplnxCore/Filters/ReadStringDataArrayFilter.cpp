@@ -98,7 +98,6 @@ IFilter::PreflightResult ReadStringDataArrayFilter::preflightImpl(const DataStru
 
   auto useDims = filterArgs.value<bool>(k_SetTupleDimensions);
   auto tableData = filterArgs.value<DynamicTableParameter::ValueType>(k_NTuples_Key);
-  auto dataFormat = filterArgs.value<std::string>(k_DataFormat_Key);
 
   nx::core::Result<OutputActions> resultOutputActions;
 

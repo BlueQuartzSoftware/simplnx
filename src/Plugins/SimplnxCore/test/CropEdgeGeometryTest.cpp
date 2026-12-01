@@ -275,8 +275,6 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Preflight warns for unchanged At
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Filter Error", "[SimplnxCore][CropEdgeGeometryFilter]")
 {
   unit_test::LoadPlugins();
-  fs::path vertexCoordsPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "VertexCoordinates.csv";
-  fs::path edgeConnectivityPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "EdgeConnectivity.csv";
 
   CropEdgeGeometryFilter filter;
   DataStructure dataStructure = CreateDataStructure();
@@ -330,8 +328,6 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Filter Error", "[SimplnxCore][C
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Ignore Edges", "[SimplnxCore][CropEdgeGeometryFilter]")
 {
   unit_test::LoadPlugins();
-  fs::path vertexCoordsPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "VertexCoordinates.csv";
-  fs::path edgeConnectivityPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "EdgeConnectivity.csv";
 
   CropEdgeGeometryFilter filter;
   DataStructure dataStructure = CreateDataStructure();
@@ -398,8 +394,6 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Ignore Edges", "[SimplnxCore][C
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Interpolate Outside Vertices", "[SimplnxCore][CropEdgeGeometryFilter]")
 {
   unit_test::LoadPlugins();
-  fs::path vertexCoordsPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "VertexCoordinates.csv";
-  fs::path edgeConnectivityPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "EdgeConnectivity.csv";
 
   CropEdgeGeometryFilter filter;
   DataStructure dataStructure = CreateDataStructure();
@@ -483,8 +477,6 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Interpolate Outside Vertices", 
 TEST_CASE("SimplnxCore::CropEdgeGeometryFilter - Invalid Params", "[SimplnxCore][CropEdgeGeometryFilter]")
 {
   unit_test::LoadPlugins();
-  fs::path vertexCoordsPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "VertexCoordinates.csv";
-  fs::path edgeConnectivityPath = fs::path(std::string(nx::core::unit_test::k_BuildDir)) / "Data" / "Test_Data" / "EdgeConnectivity.csv";
 
   CropEdgeGeometryFilter filter;
   DataStructure dataStructure = CreateDataStructure();

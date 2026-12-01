@@ -75,7 +75,6 @@ RemoveFlaggedVertices::RemoveFlaggedVertices(DataStructure& dataStructure, const
 Result<> RemoveFlaggedVertices::operator()()
 {
   const VertexGeom& vertexGeom = m_DataStructure.getDataRefAs<VertexGeom>(m_InputValues->input_vertex_geometry_path);
-  const std::string vertexDataName = vertexGeom.getVertexAttributeMatrixDataPath().getTargetName();
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   try
