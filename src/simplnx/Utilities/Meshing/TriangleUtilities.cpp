@@ -1138,7 +1138,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
           return appendResult;
         }
       }
-      for(uint8 component = 0; component < componentCount; ++component)
+      for(usize component = 0; component < componentCount; ++component)
       {
         const int32 feature = idBuffer[static_cast<usize>(localTriangle * componentCount + component)];
         maxFeature = std::max(maxFeature, feature);
@@ -1147,7 +1147,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
           FeatureSeed seed;
           seed.feature = feature;
           seed.triangle = triangle;
-          seed.component = component;
+          seed.component = static_cast<uint8>(component);
           auto appendResult = seedAppender.append(seed);
           if(appendResult.invalid())
           {

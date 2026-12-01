@@ -68,13 +68,13 @@ Result<CropBounds> ComputeCropBounds(const nx::core::nifti::NiftiMetadata& md, c
   b.y_end = md.dimensions[1] - 1;
   b.z_end = md.dimensions[2] - 1;
 
-  using _Type = CropGeometryParameter::CropValues::TypeEnum;
-  if(opts.type == _Type::NoCropping)
+  using CropType = CropGeometryParameter::CropValues::TypeEnum;
+  if(opts.type == CropType::NoCropping)
   {
     return {b};
   }
 
-  if(opts.type == _Type::VoxelSubvolume)
+  if(opts.type == CropType::VoxelSubvolume)
   {
     if(opts.crop_x)
     {

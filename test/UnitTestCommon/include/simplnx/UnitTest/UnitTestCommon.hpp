@@ -967,6 +967,8 @@ void CompareNeighborLists(const INeighborList* exemplaryData, const INeighborLis
   {
     const auto* generatedListArrayPtr = dynamic_cast<const NeighborList<T>*>(computedData);
     const auto* exemplarListArrayPtr = dynamic_cast<const NeighborList<T>*>(exemplaryData);
+    REQUIRE(generatedListArrayPtr != nullptr);
+    REQUIRE(exemplarListArrayPtr != nullptr);
     const auto& computedList = *generatedListArrayPtr;
     const auto& exemplaryList = *exemplarListArrayPtr;
 

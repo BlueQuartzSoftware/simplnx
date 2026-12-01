@@ -17,7 +17,6 @@ class DataFactoryManager;
 
 namespace hdf5
 {
-class IDataFactory;
 class DataIOManager;
 class IDataIO;
 class ObjectIO;

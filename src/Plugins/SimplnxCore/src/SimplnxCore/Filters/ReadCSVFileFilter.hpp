@@ -6,8 +6,6 @@
 #include "simplnx/Filter/FilterTraits.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 
-class AbstractDataParser;
-
 namespace nx::core
 {
 /**

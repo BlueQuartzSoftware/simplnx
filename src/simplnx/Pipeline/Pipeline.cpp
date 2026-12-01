@@ -240,7 +240,8 @@ bool Pipeline::preflightFrom(index_type index, DataStructure& dataStructure, Ren
   bool returnValue = true;
   for(auto iter = begin() + index; iter != end(); iter++)
   {
-    auto* nodePtr = iter->get();
+    // insertAt() rejects null nodes, so the collection holds none.
+    auto* nodePtr = &**iter;
     if(auto* filterNodePtr = dynamic_cast<PipelineFilter*>(nodePtr); filterNodePtr != nullptr && allowRenaming)
     {
       filterNodePtr->renamePathArgs(renamedPaths);

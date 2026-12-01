@@ -15,7 +15,7 @@ StringArray* StringArray::Create(DataStructure& dataStructure, const std::string
 StringArray* StringArray::CreateWithValues(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, const CollectionType& strings,
                                            const std::optional<IdType>& parentId)
 {
-  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, name.data()));
+  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, std::string(name)));
   data->m_Strings = std::make_shared<StringStore>(strings, tupleShape);
   if(!AttemptToAddObject(dataStructure, data, parentId))
   {
@@ -27,7 +27,7 @@ StringArray* StringArray::CreateWithValues(DataStructure& dataStructure, const s
 StringArray* StringArray::Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, const CollectionType& strings,
                                  const std::optional<IdType>& parentId)
 {
-  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, name.data(), tupleShape, importId, strings));
+  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, std::string(name), tupleShape, importId, strings));
   if(!AttemptToAddObject(dataStructure, data, parentId))
   {
     return nullptr;

@@ -8,6 +8,7 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -53,14 +54,18 @@ int64 LinesInFile(const std::string& filepath)
   const usize bufferSize = 16384;
   usize lines = 0;
 
-  FILE* fdPtr = fopen(filepath.c_str(), "rb");
-  if(nullptr == fdPtr)
+  const std::unique_ptr<FILE, decltype(&fclose)> file(fopen(filepath.c_str(), "rb"), &fclose);
+  if(file == nullptr)
   {
     return -1;
   }
+  FILE* fdPtr = file.get();
 
   // Count a final line that has no newline terminator.
-  fseek(fdPtr, -1, SEEK_END);
+  if(fseek(fdPtr, -1, SEEK_END) != 0)
+  {
+    return -1;
+  }
   char last[1];
   usize bytesRead = fread(last, 1, 1, fdPtr);
   if(bytesRead != 1)
@@ -71,7 +76,10 @@ int64 LinesInFile(const std::string& filepath)
   {
     lines++;
   }
-  rewind(fdPtr);
+  if(fseek(fdPtr, 0, SEEK_SET) != 0)
+  {
+    return -1;
+  }
 
   char buf[bufferSize + 1];
   while(true)
@@ -92,7 +100,6 @@ int64 LinesInFile(const std::string& filepath)
     }
     lines += buflines;
   }
-  fclose(fdPtr);
   return lines;
 }
 

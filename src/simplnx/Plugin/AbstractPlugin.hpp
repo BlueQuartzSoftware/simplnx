@@ -13,11 +13,6 @@
 namespace nx::core
 {
 
-namespace h5
-{
-class IDataFactory;
-}
-
 class IDataIOManager;
 
 /**

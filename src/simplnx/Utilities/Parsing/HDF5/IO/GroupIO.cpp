@@ -30,7 +30,7 @@ thread_local std::optional<std::string> SGroupConstructionFailureName;
  * @return The unchanged name for the base constructor.
  * @throws std::bad_alloc When the calling thread selects this group name.
  */
-const std::string& CheckGroupConstructionForTesting(const std::string& groupName)
+std::string CheckGroupConstructionForTesting(const std::string& groupName)
 {
   if(SGroupConstructionFailureName.has_value() && SGroupConstructionFailureName.value() == groupName)
   {

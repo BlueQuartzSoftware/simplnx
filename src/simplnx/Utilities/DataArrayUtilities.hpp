@@ -2551,11 +2551,11 @@ void RunParallelAppend(IArray& destArray, ParallelRunnerT&& runner, ParallelTask
   DataType dataType = DataType::int32;
   if(arrayType == IArray::ArrayType::NeighborListArray)
   {
-    dataType = dynamic_cast<INeighborList*>(&destArray)->getDataType();
+    dataType = dynamic_cast<INeighborList&>(destArray).getDataType();
   }
   if(arrayType == IArray::ArrayType::DataArray)
   {
-    dataType = dynamic_cast<IDataArray*>(&destArray)->getDataType();
+    dataType = dynamic_cast<IDataArray&>(destArray).getDataType();
     if(dataType == DataType::boolean)
     {
       RunAppendBoolAppend(destArray, taskResult, std::forward<ArgsT>(args)...);
@@ -2584,11 +2584,11 @@ void RunParallelCombine(IArray& destArray, ParallelRunnerT&& runner, ParallelTas
   DataType dataType = DataType::int32;
   if(arrayType == IArray::ArrayType::NeighborListArray)
   {
-    dataType = dynamic_cast<INeighborList*>(&destArray)->getDataType();
+    dataType = dynamic_cast<INeighborList&>(destArray).getDataType();
   }
   if(arrayType == IArray::ArrayType::DataArray)
   {
-    dataType = dynamic_cast<IDataArray*>(&destArray)->getDataType();
+    dataType = dynamic_cast<IDataArray&>(destArray).getDataType();
     if(dataType == DataType::boolean)
     {
       RunCombineBoolAppend(destArray, taskResult, std::forward<ArgsT>(args)...);
@@ -2618,11 +2618,11 @@ void RunParallelCopyUsingIndexList(IArray& destArray, ParallelRunnerT&& runner, 
   DataType dataType = DataType::int32;
   if(arrayType == IArray::ArrayType::NeighborListArray)
   {
-    dataType = dynamic_cast<INeighborList*>(&destArray)->getDataType();
+    dataType = dynamic_cast<INeighborList&>(destArray).getDataType();
   }
   if(arrayType == IArray::ArrayType::DataArray)
   {
-    dataType = dynamic_cast<IDataArray*>(&destArray)->getDataType();
+    dataType = dynamic_cast<IDataArray&>(destArray).getDataType();
     if(dataType == DataType::boolean)
     {
       RunBoolCopyUsingIndexList(destArray, taskResult, std::forward<ArgsT>(args)...);
@@ -2651,11 +2651,11 @@ void RunParallelMapRectToImage(IArray& destArray, ParallelRunnerT&& runner, Para
   DataType dataType = DataType::int32;
   if(arrayType == IArray::ArrayType::NeighborListArray)
   {
-    dataType = dynamic_cast<INeighborList*>(&destArray)->getDataType();
+    dataType = dynamic_cast<INeighborList&>(destArray).getDataType();
   }
   if(arrayType == IArray::ArrayType::DataArray)
   {
-    dataType = dynamic_cast<IDataArray*>(&destArray)->getDataType();
+    dataType = dynamic_cast<IDataArray&>(destArray).getDataType();
     if(dataType == DataType::boolean)
     {
       RunBoolMapRectToImage(destArray, taskResult, std::forward<ArgsT>(args)...);

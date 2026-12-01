@@ -1135,14 +1135,7 @@ struct IdentifySampleSliceCCLFunctor
       {
         return ConvertResult(std::move(extraBytesResult));
       }
-      if constexpr(std::numeric_limits<usize>::digits > std::numeric_limits<uint64>::digits)
-      {
-        if(extraBytesResult.value() > std::numeric_limits<uint64>::max())
-        {
-          return MakeErrorResult(-45465, fmt::format("Identify Sample mask '{}': {} extra planes * {} bytes exceeds the reservation bound {} bytes.", maskName, maximumExtras, layout.plane_bytes,
-                                                     std::numeric_limits<uint64>::max()));
-        }
-      }
+      static_assert(std::numeric_limits<usize>::digits <= std::numeric_limits<uint64>::digits, "A usize byte count must fit the uint64 reservation bound.");
       if(extraBytesResult.value() > static_cast<usize>(std::numeric_limits<std::ptrdiff_t>::max()))
       {
         return MakeErrorResult(-45465, fmt::format("Identify Sample mask '{}': {} extra planes * {} bytes exceeds the allocation bound {} bytes.", maskName, maximumExtras, layout.plane_bytes,
