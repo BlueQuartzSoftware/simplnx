@@ -495,7 +495,7 @@ protected:
     {
       return H5T_NATIVE_INT8;
     }
-    else if constexpr(std::is_same_v<T, uint8>)
+    else if constexpr(std::is_same_v<T, uint8> || std::is_same_v<T, bool>)
     {
       return H5T_NATIVE_UINT8;
     }
@@ -530,15 +530,7 @@ protected:
     {
       return H5T_NATIVE_INT64;
     }
-    else if constexpr(std::is_same_v<T, uint64>)
-    {
-      return H5T_NATIVE_UINT64;
-    }
-    else if constexpr(std::is_same_v<T, bool>)
-    {
-      return H5T_NATIVE_UINT8;
-    }
-    else if constexpr(std::is_same_v<T, usize>)
+    else if constexpr(std::is_same_v<T, uint64> || std::is_same_v<T, usize>)
     {
       return H5T_NATIVE_UINT64;
     }

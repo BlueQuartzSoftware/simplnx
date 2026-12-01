@@ -494,16 +494,12 @@ std::string GetXdmfArrayType(usize numComp)
 {
   switch(numComp)
   {
-  case 1: {
-    return "Scalar";
-  }
-    // we are assuming a component of 2 is for scalars on either side of a single object (ie faceIds)
+  case 1:
+  // we are assuming a component of 2 is for scalars on either side of a single object (ie faceIds)
   case 2: {
     return "Scalar";
   }
-  case 3: {
-    return "Vector";
-  }
+  case 3:
   case 6: {
     return "Vector";
   }

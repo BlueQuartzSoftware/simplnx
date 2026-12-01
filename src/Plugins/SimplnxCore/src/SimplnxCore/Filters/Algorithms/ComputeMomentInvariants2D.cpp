@@ -44,7 +44,9 @@ ComputeMomentInvariants2D::DoubleMatrixType Binomial(usize maxOrder)
   {
     for(int j = 0; j <= i; j++)
     {
-      bn(i, j) = (Factorial(i)) / (Factorial(j)) / (Factorial(i - j));
+      // i! / j! / (i - j)! is the binomial coefficient, so each integer division is exact.
+      const int binomial = Factorial(i) / Factorial(j) / Factorial(i - j);
+      bn(i, j) = static_cast<double>(binomial);
       bn(j, i) = bn(i, j);
     }
   }

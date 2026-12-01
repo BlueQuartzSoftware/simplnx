@@ -406,6 +406,7 @@ static auto BindNeighborList(py::handle scope, const char* name)
       "get_value",
       [](const NeighborListType& self, int32 grainId, int32 index) {
         bool ok = false;
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
         int32 value = self.getValue(grainId, index, ok);
         if(!ok)
         {

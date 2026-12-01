@@ -56,20 +56,21 @@ TEST_CASE("NXImageProcessing::MeanProjectionImageFilter: Independent oracle (in-
   constexpr float64 k_Dd = static_cast<float64>(k_D);
   const float64 midOffset = (k_Dd - 1.0) / 2.0; // mean of {0,1,...,D-1}
   auto expectedForSlot = [&](usize s) -> float64 {
+    const usize outerIndex = s / k_D;
     switch(projDim)
     {
     case 0: { // collapse X: slot = z*D + y ; mean over x of (z*D^2 + y*D + x)
-      const auto z = static_cast<float64>(s / k_D);
+      const auto z = static_cast<float64>(outerIndex);
       const auto y = static_cast<float64>(s % k_D);
       return z * k_Dd * k_Dd + y * k_Dd + midOffset;
     }
     case 1: { // collapse Y: slot = z*D + x ; mean over y of (z*D^2 + y*D + x)
-      const auto z = static_cast<float64>(s / k_D);
+      const auto z = static_cast<float64>(outerIndex);
       const auto x = static_cast<float64>(s % k_D);
       return z * k_Dd * k_Dd + x + k_Dd * midOffset;
     }
     default: { // collapse Z: slot = y*D + x ; mean over z of (z*D^2 + y*D + x)
-      const auto y = static_cast<float64>(s / k_D);
+      const auto y = static_cast<float64>(outerIndex);
       const auto x = static_cast<float64>(s % k_D);
       return y * k_Dd + x + k_Dd * k_Dd * midOffset;
     }

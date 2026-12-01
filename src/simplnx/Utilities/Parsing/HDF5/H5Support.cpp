@@ -7,7 +7,6 @@ bool nx::core::hdf5::support::IsGroup(hid_t nodeId, const std::string& objectNam
 {
   H5SUPPORT_MUTEX_LOCK()
 
-  bool isGroup = true;
   herr_t error = -1;
   H5O_info2_t objectInfo{};
   error = H5Oget_info_by_name3(nodeId, objectName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
@@ -16,21 +15,7 @@ bool nx::core::hdf5::support::IsGroup(hid_t nodeId, const std::string& objectNam
     std::cout << "Error in method H5Oget_info_by_name()" << '\n';
     return false;
   }
-  switch(objectInfo.type)
-  {
-  case H5O_TYPE_GROUP:
-    isGroup = true;
-    break;
-  case H5O_TYPE_DATASET:
-    isGroup = false;
-    break;
-  case H5O_TYPE_NAMED_DATATYPE:
-    isGroup = false;
-    break;
-  default:
-    isGroup = false;
-  }
-  return isGroup;
+  return objectInfo.type == H5O_TYPE_GROUP;
 }
 
 std::string nx::core::hdf5::support::GetObjectPath(hid_t locationId)

@@ -302,11 +302,7 @@ template <typename T, typename K>
     break;
   }
   case IGeometry::Type::Triangle: // triangles
-  {
-    numSharedVerts = 2;
-    break;
-  }
-  case IGeometry::Type::Quad: // quadrilaterals
+  case IGeometry::Type::Quad:     // quadrilaterals
   {
     numSharedVerts = 2;
     break;

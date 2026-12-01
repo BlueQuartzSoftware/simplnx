@@ -440,6 +440,7 @@ struct ZSliceFunctor
           continue;
         }
       }
+      // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
       const auto value = static_cast<uint64>(label);
       minLabel = std::min(minLabel, value);
       maxLabel = std::max(maxLabel, value);

@@ -52,7 +52,7 @@ public:
   : std::ctype<char>(&m_MyTable[0], false, refs)
   {
     std::copy_n(std::ctype<char>::classic_table(), table_size, m_MyTable);
-    m_MyTable[static_cast<std::ctype<char>::mask>(delimiter)] = (std::ctype<char>::mask)space;
+    m_MyTable[static_cast<unsigned char>(delimiter)] = (std::ctype<char>::mask)space;
   }
 };
 

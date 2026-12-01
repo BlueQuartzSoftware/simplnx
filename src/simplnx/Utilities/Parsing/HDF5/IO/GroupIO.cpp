@@ -267,9 +267,7 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   case H5O_TYPE_DATASET:
     return ObjectType::Dataset;
     break;
-  case H5O_TYPE_NAMED_DATATYPE:
-    break;
-  default:
+  default: // Named datatypes and other object types are Unknown.
     break;
   }
 

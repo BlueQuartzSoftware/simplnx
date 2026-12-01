@@ -303,6 +303,7 @@ public:
         // vector<bool> yields a proxy, so CalculateBin needs a concrete Type value.
         const Type histMin = histMinPerFeature[localFeatureIndex];
         const Type value = valueBuffer[cellIdx];
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
         const auto bin = static_cast<int32>(histogram_utilities::serial::CalculateBin(value, histMin, increment));
         if((bin >= 0) && (bin < m_NumBins))
         {

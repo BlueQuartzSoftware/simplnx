@@ -272,6 +272,7 @@ Result<> StreamCroppedVoxels(gzFile gz, AbstractDataStore<OutputT>& store, const
           }
           else
           {
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
             destScanline[writeIdx++] = static_cast<OutputT>(raw);
           }
         }
