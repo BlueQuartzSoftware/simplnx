@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp" // CreateDataStoreWithFormat (fallback uint32 provisional scratch)
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
 #include "simplnx/Utilities/ImageProcessing/SweepTemporaryStore.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
@@ -24,6 +25,7 @@
 #include <new>
 #include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -31,12 +33,29 @@
 
 namespace nx::core::image_processing
 {
+/** @brief The next strict count ID would exceed the UInt32 run table's capacity. */
+inline constexpr int32 k_ProvisionalLabelOverflow = -29301;
+/** @brief Storage for connected-component counting could not be allocated. */
+inline constexpr int32 k_CountAllocationFailed = -29304;
+/** @brief A count working table exceeds its addressable size. */
+inline constexpr int32 k_CountSizeExceeded = -29306;
+
 namespace detail
 {
 using ProgressCallbackType = std::function<void(usize)>;
 using BeginProgressPhaseCallbackType = std::function<void(std::string_view, usize)>;
 
 inline constexpr usize k_ConnectedComponentResolutionBlockSize = 65'536;
+
+inline Result<> ValidateConnectedComponentInputSize(usize inputSize, const SizeVec3Type& dims, usize volumeValues)
+{
+  if(inputSize != volumeValues)
+  {
+    return MakeErrorResult(
+        -8372, fmt::format("Connected-component input store size ({}) does not match the expected image volume ({}) for dimensions {} x {} x {}.", inputSize, volumeValues, dims[0], dims[1], dims[2]));
+  }
+  return {};
+}
 
 template <class T>
 Result<> ValidateConnectedComponentVolume(const AbstractDataStore<T>& inStore, const SizeVec3Type& dims, usize& sliceValues, usize& volumeValues)
@@ -64,12 +83,7 @@ Result<> ValidateConnectedComponentVolume(const AbstractDataStore<T>& inStore, c
   {
     return MakeErrorResult(-8371, fmt::format("Connected-component image dimensions overflow the addressable value count. Dimensions: {} x {} x {}.", dims[0], dims[1], dims[2]));
   }
-  if(inStore.getSize() != volumeValues)
-  {
-    return MakeErrorResult(-8372, fmt::format("Connected-component input store size ({}) does not match the expected image volume ({}) for dimensions {} x {} x {}.", inStore.getSize(), volumeValues,
-                                              dims[0], dims[1], dims[2]));
-  }
-  return {};
+  return ValidateConnectedComponentInputSize(inStore.getSize(), dims, volumeValues);
 }
 
 // A maximal foreground run in one x-scanline: x in [start, start+length-1], provisional label.
@@ -439,15 +453,51 @@ private:
   SweepTemporaryStore<uint32>* m_FixedRecordStore = nullptr;
 };
 
+/**
+ * @brief Checks the prospective run-table index before strict counting assigns a UInt32 label.
+ * @param candidate Actual next index, including the background entry at zero.
+ * @param requireExact Selects strict counting. The labeling filter retains its existing UInt32 conversion.
+ * @return The provisional label, or an overflow error before appending to the run table.
+ */
+inline Result<uint32> ConnectedComponentProvisionalLabel(usize candidate, bool requireExact)
+{
+  if(requireExact && candidate > std::numeric_limits<uint32>::max())
+  {
+    return MakeErrorResult<uint32>(
+        k_ProvisionalLabelOverflow,
+        fmt::format("Connected-component counting cannot assign provisional run ID {} because it exceeds the UInt32 limit of 4,294,967,295. Reduce the number of foreground runs.", candidate));
+  }
+  return {{static_cast<uint32>(candidate)}};
+}
+
+/**
+ * @brief Saves successful count diagnostics in their execution order. Failed transfers retain their own diagnostics.
+ * @param transfer Completed input or scratch transfer.
+ * @param countStatusPtr Count-owned accumulator. A null pointer preserves the ordinary labeling transfer contract.
+ */
+inline Result<> RecordConnectedComponentCountTransfer(Result<> transfer, Result<>* countStatusPtr)
+{
+  if(countStatusPtr != nullptr && transfer.valid())
+  {
+    AccumulateTransferResult(*countStatusPtr, std::move(transfer));
+    return {};
+  }
+  return transfer;
+}
+
 // Union-find over provisional labels (1-based; index 0 unused). union-by-smaller-root, matching ITK ScanlineFilterCommon.
 struct CcUnionFind
 {
-  std::vector<uint32> parent{0u}; // parent[0] unused; grows as labels are created
-  uint32 makeLabel()              // create a new provisional label = its own root
+  bool require_exact_labels = false;
+  std::vector<uint32> parent{0u}; // parent[0] is background
+  Result<uint32> makeLabel()
   {
-    const uint32 l = static_cast<uint32>(parent.size());
-    parent.push_back(l);
-    return l;
+    auto label = ConnectedComponentProvisionalLabel(parent.size(), require_exact_labels);
+    if(label.valid())
+    {
+      parent.push_back(label.value());
+    }
+    return label;
   }
   uint32 find(uint32 l) const noexcept // LookupSet: follow parents to the root
   {
@@ -530,13 +580,19 @@ inline void EncodeLineGeometryInto(nonstd::span<const T> row, int64 nX, const Pr
 
 // Encode one gathered x-row and assign each run a fresh provisional label.
 template <class T, class Pred>
-inline void EncodeLineInto(nonstd::span<const T> row, int64 nX, const Pred& pred, CcUnionFind& uf, CcLineType& line)
+inline Result<> EncodeLineInto(nonstd::span<const T> row, int64 width, const Pred& pred, CcUnionFind& unionFind, CcLineType& line)
 {
-  EncodeLineGeometryInto(row, nX, pred, line);
+  EncodeLineGeometryInto(row, width, pred, line);
   for(CcRun& run : line)
   {
-    run.label = uf.makeLabel();
+    auto labelResult = unionFind.makeLabel();
+    if(labelResult.invalid())
+    {
+      return ConvertResult(std::move(labelResult));
+    }
+    run.label = labelResult.value();
   }
+  return {};
 }
 
 // CompareLines: union overlapping runs between the current line and an already-scanned neighbor line. `offset` = 0 for
@@ -603,11 +659,12 @@ inline void CompareLines(const CcLineType& current, const CcLineType& neighbor, 
  * @param uf Union-find state that receives provisional-label links.
  * @param sizeByLabel Optional per-provisional-label size totals.
  * @param reportProgress Reports completed Z slices.
+ * @param countStatusPtr Optional accumulator for warnings from counting transfers.
  * @return A valid result or an input or provisional-store transfer error.
  */
 template <class T, class Pred>
 Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedComponentProvisionalStore* provisional, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected,
-                               const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, const ProgressCallbackType& reportProgress)
+                               const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, const ProgressCallbackType& reportProgress, Result<>* countStatusPtr = nullptr)
 {
   const int64 nX = static_cast<int64>(dims[0]);
   const int64 ny = static_cast<int64>(dims[1]);
@@ -675,7 +732,8 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
       // one plane per call to planesPerBand planes per call.
       bandFirstZ = zu;
       bandLoadedPlanes = std::min(planesPerBand, nZu - zu);
-      if(Result<> r = inStore.copyIntoBuffer(bandFirstZ * sliceValues, nonstd::span<T>(planeBand.data(), bandLoadedPlanes * sliceValues)); r.invalid())
+      if(Result<> r = RecordConnectedComponentCountTransfer(inStore.copyIntoBuffer(bandFirstZ * sliceValues, nonstd::span<T>(planeBand.data(), bandLoadedPlanes * sliceValues)), countStatusPtr);
+         r.invalid() || (countStatusPtr != nullptr && shouldCancel))
       {
         return r;
       }
@@ -711,7 +769,12 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
       CcLineType& line = curPlane[static_cast<usize>(y)];
       for(CcRun& run : line)
       {
-        run.label = uf.makeLabel();
+        auto labelResult = uf.makeLabel();
+        if(labelResult.invalid())
+        {
+          return ConvertResult(std::move(labelResult));
+        }
+        run.label = labelResult.value();
       }
 
       // ---- union against already-scanned neighbor lines ----
@@ -764,7 +827,8 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
     }
     if(provisional != nullptr)
     {
-      if(Result<> r = provisional->copyFromBuffer(planeOffset, nonstd::span<const uint32>(provPlane.data(), sliceValues)); r.invalid())
+      if(Result<> r = RecordConnectedComponentCountTransfer(provisional->copyFromBuffer(planeOffset, nonstd::span<const uint32>(provPlane.data(), sliceValues)), countStatusPtr);
+         r.invalid() || (countStatusPtr != nullptr && shouldCancel))
       {
         return r;
       }
@@ -1049,7 +1113,7 @@ Result<> ReplayTwoDimensionalLabels(const AbstractDataStore<T>& inStore, Abstrac
 template <class T, class Pred>
 Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, ConnectedComponentProvisionalStore* provisional, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected,
                                    const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, const ConnectedComponent2DPlan& plan,
-                                   const ProgressCallbackType& reportProgress)
+                                   const ProgressCallbackType& reportProgress, Result<>* countStatusPtr = nullptr)
 {
   const usize dimX = dims[0];
   const usize dimY = dims[1];
@@ -1077,7 +1141,8 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
     const usize rowCount = std::min(blockRows, dimY - rowBegin);
     const usize blockValues = rowCount * dimX;
     const usize blockOffset = rowBegin * dimX;
-    if(Result<> result = inStore.copyIntoBuffer(blockOffset, nonstd::span<T>(inputBlock.data(), blockValues)); result.invalid())
+    if(Result<> result = RecordConnectedComponentCountTransfer(inStore.copyIntoBuffer(blockOffset, nonstd::span<T>(inputBlock.data(), blockValues)), countStatusPtr);
+       result.invalid() || (countStatusPtr != nullptr && shouldCancel))
     {
       return result;
     }
@@ -1089,7 +1154,11 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
     for(usize localRow = 0; localRow < rowCount; ++localRow)
     {
       const usize rowOffset = localRow * dimX;
-      EncodeLineInto<T, Pred>(nonstd::span<const T>(inputBlock.data() + rowOffset, dimX), signedDimX, pred, uf, currentLine);
+      if(auto result = EncodeLineInto<T, Pred>(nonstd::span<const T>(inputBlock.data(), blockValues).subspan(rowOffset, dimX), signedDimX, pred, uf, currentLine); result.invalid())
+      {
+        return result;
+      }
+
       if(rowBegin + localRow > 0)
       {
         CompareLines(currentLine, previousLine, lineOffset, uf);
@@ -1120,7 +1189,8 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
       {
         return {};
       }
-      if(Result<> result = provisional->copyFromBuffer(blockOffset, nonstd::span<const uint32>(provisionalBlock.data(), blockValues)); result.invalid())
+      if(Result<> result = RecordConnectedComponentCountTransfer(provisional->copyFromBuffer(blockOffset, nonstd::span<const uint32>(provisionalBlock.data(), blockValues)), countStatusPtr);
+         result.invalid() || (countStatusPtr != nullptr && shouldCancel))
       {
         return result;
       }
@@ -1137,7 +1207,7 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
 template <class T, class Pred>
 Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, ConnectedComponentProvisionalStore& provisional, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected,
                                   const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, const ConnectedComponent2DPlan& plan,
-                                  const ProgressCallbackType& reportProgress)
+                                  const ProgressCallbackType& reportProgress, Result<>* countStatusPtr = nullptr)
 {
   const usize dimX = dims[0];
   const usize dimY = dims[1];
@@ -1156,7 +1226,8 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
         return {};
       }
       const usize columnCount = std::min(plan.core_columns, dimX - xBegin);
-      if(Result<> result = inStore.copyIntoBuffer(y * dimX + xBegin, nonstd::span<T>(inputTile.data(), columnCount)); result.invalid())
+      if(Result<> result = RecordConnectedComponentCountTransfer(inStore.copyIntoBuffer(y * dimX + xBegin, nonstd::span<T>(inputTile.data(), columnCount)), countStatusPtr);
+         result.invalid() || (countStatusPtr != nullptr && shouldCancel))
       {
         return result;
       }
@@ -1169,7 +1240,9 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
         const usize coreEnd = xBegin + columnCount;
         const usize previousEnd = coreEnd < dimX ? coreEnd + 1 : dimX;
         previousCount = previousEnd - previousBegin;
-        if(Result<> result = provisional.copyIntoBuffer((y - 1) * dimX + previousBegin, nonstd::span<uint32>(previousLabels.data(), previousCount)); result.invalid())
+        if(Result<> result =
+               RecordConnectedComponentCountTransfer(provisional.copyIntoBuffer((y - 1) * dimX + previousBegin, nonstd::span<uint32>(previousLabels.data(), previousCount)), countStatusPtr);
+           result.invalid() || (countStatusPtr != nullptr && shouldCancel))
         {
           return result;
         }
@@ -1187,7 +1260,13 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
         }
         if(!runContinues)
         {
-          currentRunLabel = uf.makeLabel();
+          auto labelResult = uf.makeLabel();
+          if(labelResult.invalid())
+          {
+            return ConvertResult(std::move(labelResult));
+          }
+          currentRunLabel = labelResult.value();
+
           runContinues = true;
           if(sizeByLabel != nullptr && sizeByLabel->size() <= currentRunLabel)
           {
@@ -1219,7 +1298,8 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
       {
         return {};
       }
-      if(Result<> result = provisional.copyFromBuffer(y * dimX + xBegin, nonstd::span<const uint32>(currentLabels.data(), columnCount)); result.invalid())
+      if(Result<> result = RecordConnectedComponentCountTransfer(provisional.copyFromBuffer(y * dimX + xBegin, nonstd::span<const uint32>(currentLabels.data(), columnCount)), countStatusPtr);
+         result.invalid() || (countStatusPtr != nullptr && shouldCancel))
       {
         return result;
       }
@@ -1235,7 +1315,8 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
 
 template <class T, class Pred>
 Result<> Pass1TwoDimensional(const AbstractDataStore<T>& inStore, ConnectedComponentProvisionalStore* provisional, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected,
-                             const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, usize target2DBytes, const ProgressCallbackType& reportProgress)
+                             const std::atomic_bool& shouldCancel, CcUnionFind& uf, std::vector<uint64>* sizeByLabel, usize target2DBytes, const ProgressCallbackType& reportProgress,
+                             Result<>* countStatusPtr = nullptr)
 {
   auto planResult = CreateConnectedComponent2DPlan<T>(dims[0], dims[1], provisional != nullptr, target2DBytes);
   if(planResult.invalid())
@@ -1259,6 +1340,14 @@ Result<> Pass1TwoDimensional(const AbstractDataStore<T>& inStore, ConnectedCompo
           return ConvertResult(std::move(storeResult));
         }
         tileFixedRecords = std::move(storeResult.value());
+        if(countStatusPtr != nullptr)
+        {
+          AccumulateTransferResult(*countStatusPtr, ConvertResult(std::move(storeResult)));
+          if(shouldCancel)
+          {
+            return {};
+          }
+        }
         tileAdapter = std::make_unique<ConnectedComponentProvisionalStore>(*tileFixedRecords);
       }
       else
@@ -1275,9 +1364,9 @@ Result<> Pass1TwoDimensional(const AbstractDataStore<T>& inStore, ConnectedCompo
     {
       return MakeErrorResult(-8375, fmt::format("Connected-component true-2-D tiled count failed to create its {}-value provisional-label scratch store.", dims[0] * dims[1]));
     }
-    return Pass1TwoDimensionalTiles(inStore, *tileProvisionalPtr, dims, pred, fullyConnected, shouldCancel, uf, sizeByLabel, plan, reportProgress);
+    return Pass1TwoDimensionalTiles(inStore, *tileProvisionalPtr, dims, pred, fullyConnected, shouldCancel, uf, sizeByLabel, plan, reportProgress, countStatusPtr);
   }
-  return Pass1TwoDimensionalBlocks(inStore, provisional, dims, pred, fullyConnected, shouldCancel, uf, sizeByLabel, plan, reportProgress);
+  return Pass1TwoDimensionalBlocks(inStore, provisional, dims, pred, fullyConnected, shouldCancel, uf, sizeByLabel, plan, reportProgress, countStatusPtr);
 }
 } // namespace detail
 
@@ -1508,52 +1597,81 @@ Result<> LabelConnectedComponents(const AbstractDataStore<T>& inStore, AbstractD
 }
 
 // Count-only: number of components with size >= minSize. Pass 1 + resolve + per-root size tally, no output written.
+// Provisional capacity handling is always strict; composite consumers do not inherit legacy continuation.
 // Returns Result<uint32> (rather than a bare uint32) so a Pass1 I/O failure is distinguishable from a legitimate
 // "0 components" count.
 template <class T, class Pred>
 Result<uint32> CountConnectedComponents(const AbstractDataStore<T>& inStore, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected, uint64 minSize, const std::atomic_bool& shouldCancel,
                                         usize target2DBytes = detail::k_ConnectedComponent2DTargetBytes)
 {
-  usize sliceValues = 0;
-  usize volumeValues = 0;
-  if(Result<> validation = detail::ValidateConnectedComponentVolume(inStore, dims, sliceValues, volumeValues); validation.invalid())
+  Result<> status;
+  try
   {
-    return ConvertResultTo<uint32>(std::move(validation), uint32{0});
-  }
-  if(volumeValues == 0)
-  {
-    return Result<uint32>{0u};
-  }
-  detail::CcUnionFind uf;
-  std::vector<uint64> sizeByLabel; // sizeByLabel[provisional label] = total run length for that (pre-union) label
-  Result<> pass1Result = dims[2] == 1 ?
-                             detail::Pass1TwoDimensional<T, Pred>(inStore, nullptr, dims, pred, fullyConnected, shouldCancel, uf, &sizeByLabel, target2DBytes, detail::ProgressCallbackType{}) :
-                             detail::Pass1ThreeDimensional<T, Pred>(inStore, nullptr, dims, pred, fullyConnected, shouldCancel, uf, &sizeByLabel, detail::ProgressCallbackType{});
-  if(pass1Result.invalid())
-  {
-    return ConvertResultTo<uint32>(std::move(pass1Result), uint32{0});
-  }
-  if(shouldCancel)
-  {
-    return Result<uint32>{0u};
-  }
-
-  // Resolve per-root sizes now that the union-find is final (roots can still change during Pass1, so this can only be
-  // done AFTER Pass1 completes -- summing by raw provisional label first, as Pass1 does, is what makes that safe).
-  std::vector<uint64> rootSize(uf.parent.size(), 0u);
-  for(usize label = 1; label < sizeByLabel.size(); ++label)
-  {
-    rootSize[uf.find(static_cast<uint32>(label))] += sizeByLabel[label];
-  }
-
-  uint32 numComponents = 0;
-  for(usize i = 1; i < uf.parent.size(); ++i)
-  {
-    if(uf.parent[i] == i && rootSize[i] >= minSize) // i is a root (one entry per component)
+    usize sliceValues = 0;
+    usize volumeValues = 0;
+    if(Result<> validation = detail::ValidateConnectedComponentVolume(inStore, dims, sliceValues, volumeValues); validation.invalid())
     {
-      ++numComponents;
+      return ConvertResultTo<uint32>(std::move(validation), uint32{0});
     }
+    if(volumeValues == 0)
+    {
+      return ConvertResultTo(detail::ValidateConnectedComponentInputSize(inStore.getSize(), dims, volumeValues), uint32{0});
+    }
+    if(shouldCancel)
+    {
+      return {};
+    }
+    detail::CcUnionFind unionFind{.require_exact_labels = true};
+    std::vector<uint64> sizeByLabel; // sizeByLabel[provisional label] = total run length for that (pre-union) label
+    Result<> pass1Result =
+        dims[2] == 1 ?
+            detail::Pass1TwoDimensional<T, Pred>(inStore, nullptr, dims, pred, fullyConnected, shouldCancel, unionFind, &sizeByLabel, target2DBytes, detail::ProgressCallbackType{}, &status) :
+            detail::Pass1ThreeDimensional<T, Pred>(inStore, nullptr, dims, pred, fullyConnected, shouldCancel, unionFind, &sizeByLabel, detail::ProgressCallbackType{}, &status);
+    AccumulateTransferResult(status, std::move(pass1Result));
+    if(status.invalid() || shouldCancel)
+    {
+      return ConvertResultTo(std::move(status), uint32{0});
+    }
+
+    // Resolve per-root sizes now that the union-find is final (roots can still change during Pass1, so this can only be
+    // done AFTER Pass1 completes -- summing by raw provisional label first, as Pass1 does, is what makes that safe).
+    std::vector<uint64> rootSize(unionFind.parent.size(), 0u);
+    for(usize label = 1; label < sizeByLabel.size(); ++label)
+    {
+      if((label % detail::k_ConnectedComponentResolutionBlockSize) == 0 && shouldCancel)
+      {
+        return ConvertResultTo(std::move(status), uint32{0});
+      }
+      rootSize[unionFind.find(static_cast<uint32>(label))] += sizeByLabel[label];
+    }
+
+    uint32 numComponents = 0;
+    for(usize i = 1; i < unionFind.parent.size(); ++i)
+    {
+      if((i % detail::k_ConnectedComponentResolutionBlockSize) == 0 && shouldCancel)
+      {
+        return ConvertResultTo(std::move(status), uint32{0});
+      }
+      if(unionFind.parent[i] == i && rootSize[i] >= minSize) // i is a root (one entry per component)
+      {
+        ++numComponents;
+      }
+    }
+    // NOLINTNEXTLINE(performance-move-const-arg) ConvertResultTo's forwarding reference needs an rvalue to return Result<uint32>.
+    return ConvertResultTo(std::move(status), std::move(numComponents));
+  } catch(const std::bad_alloc&)
+  {
+    return ConvertResultTo(
+        MergeResults(std::move(status),
+                     MakeErrorResult(k_CountAllocationFailed,
+                                     "Connected-component counting could not allocate its run tables or working buffers. Reduce the number of foreground runs or provide more memory.")),
+        uint32{0});
+  } catch(const std::length_error&)
+  {
+    return ConvertResultTo(
+        MergeResults(std::move(status),
+                     MakeErrorResult(k_CountSizeExceeded, "Connected-component counting exceeded an addressable run-table or buffer size. Reduce the image dimensions or number of foreground runs.")),
+        uint32{0});
   }
-  return Result<uint32>{numComponents};
 }
 } // namespace nx::core::image_processing
