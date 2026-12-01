@@ -33,6 +33,8 @@ void DataStructObserver::onNotify(DataStructure* /*target*/, const std::shared_p
   case DataReparentedMessage::k_MsgType:
     m_ReparentedCount++;
     break;
+  default:
+    break;
   }
 }
 

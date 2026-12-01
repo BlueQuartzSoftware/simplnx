@@ -947,6 +947,7 @@ public:
                 }
                 for(usize compIndex = 0; compIndex < numComps; compIndex++)
                 {
+                  // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
                   pValues[ci * numComps + compIndex] = sourceTuple[compIndex];
                 }
               }
@@ -954,6 +955,7 @@ public:
               {
                 for(usize compIndex = 0; compIndex < numComps; compIndex++)
                 {
+                  // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
                   pValues[ci * numComps + compIndex] = readFromSlab(pIndices[0], pIndices[1], pIndices[2], compIndex);
                 }
               }

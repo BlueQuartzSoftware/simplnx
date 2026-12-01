@@ -45,7 +45,7 @@ template <class T>
 HistogramScanBuffer<T> ReserveHistogramScanBuffer(const AbstractDataStore<T>& store, usize totalValues, const HistogramScanOptions& options)
 {
   usize usefulBytes = 0;
-  if(totalValues != 0 && totalValues > std::numeric_limits<usize>::max() / sizeof(T))
+  if(totalValues > std::numeric_limits<usize>::max() / sizeof(T))
   {
     usefulBytes = std::numeric_limits<usize>::max();
   }

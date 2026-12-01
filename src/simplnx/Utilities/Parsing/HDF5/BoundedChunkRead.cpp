@@ -384,7 +384,7 @@ Status ValidateRecord(const BoundedChunkReadMetadata& metadata, const ParallelCh
                                    fmt::format("Bounded raw chunk byte length does not match nominal storage.; required={}, available={}", metadata.nominal_bytes, record.stored_size));
     return Status::Failed;
   }
-  if(record.stored_size > std::numeric_limits<usize>::max() || record.stored_size > static_cast<uint64>(std::numeric_limits<std::ptrdiff_t>::max()) ||
+  if(record.stored_size > static_cast<uint64>(std::numeric_limits<std::ptrdiff_t>::max()) ||
      (compressed && (record.stored_size > std::numeric_limits<uInt>::max() || metadata.nominal_bytes > std::numeric_limits<uInt>::max())))
   {
     diagnostic = MakeErrorResult<>(bounded_read::InvalidExtent, fmt::format("Bounded chunk exceeds the supported raw or zlib length."));

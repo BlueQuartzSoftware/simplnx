@@ -188,7 +188,7 @@ public:
     return (rhs.m_Lower != m_Lower) || (rhs.m_Upper != m_Upper);
   }
 
-protected:
+private:
   PointType m_Lower;
   PointType m_Upper;
 };

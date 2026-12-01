@@ -200,7 +200,7 @@ struct Face
   // are 32-bit mesh indexes. Face-center node IDs retain 64-bit site indexes.
   uint32 edge_id[4];
   SiteIdType f_cnode; // face-center node id, -1 if none
-  int8 n_edge;
+  uint8 n_edge;
   int8 effect; // 0 = useless square, 1 = straddles >=2 labels
 };
 /**
@@ -669,6 +669,8 @@ void GetNodes(SiteIdType cst, int ord, const int nidx[2], SiteIdType* nid, SiteI
       case 4:
         nid[ii] = 7 * (cst - 1) + 3;
         break;
+      default:
+        break;
       }
     }
     else if(ord == 1)
@@ -690,6 +692,8 @@ void GetNodes(SiteIdType cst, int ord, const int nidx[2], SiteIdType* nid, SiteI
       case 4:
         nid[ii] = 7 * (cst - 1) + 4;
         break;
+      default:
+        break;
       }
     }
     else
@@ -710,6 +714,8 @@ void GetNodes(SiteIdType cst, int ord, const int nidx[2], SiteIdType* nid, SiteI
         break;
       case 4:
         nid[ii] = 7 * (cst - 1) + 5;
+        break;
+      default:
         break;
       }
     }
@@ -747,6 +753,8 @@ void GetSpins(const int32* p1, SiteIdType cst, int ord, const int pID[2], int* p
       case 3:
         pSpin[i] = p1[cst + xDim1];
         break;
+      default:
+        break;
       }
     }
     else if(ord == 1)
@@ -765,6 +773,8 @@ void GetSpins(const int32* p1, SiteIdType cst, int ord, const int pID[2], int* p
       case 3:
         pSpin[i] = p1[cst + nsp1];
         break;
+      default:
+        break;
       }
     }
     else if(ord == 2)
@@ -782,6 +792,8 @@ void GetSpins(const int32* p1, SiteIdType cst, int ord, const int pID[2], int* p
         break;
       case 3:
         pSpin[i] = p1[cst + nsp1 + xDim1];
+        break;
+      default:
         break;
       }
     }
@@ -850,10 +862,6 @@ int64 GetNumberFEdges(Face* sq, const int32* p, const NeighborAccessor& n, SiteI
         if(numGhostCorners == 3)
         {
           numCEdge = 2;
-        }
-        else if(numGhostCorners == 2)
-        {
-          numCEdge = 3;
         }
         else if(numGhostCorners == 1)
         {
@@ -1048,23 +1056,10 @@ FaceEdgeLoops BurnFaceEdgeLoops(const SiteIdType* afe, const Segment* e1, int nf
             SiteIdType nnode1 = static_cast<SiteIdType>(e1[nedge].node_id[0]);
             SiteIdType nnode2 = static_cast<SiteIdType>(e1[nedge].node_id[1]);
             int spinFlag = (((cspin1 == nspin1) && (cspin2 == nspin2)) || ((cspin1 == nspin2) && (cspin2 == nspin1))) ? 1 : 0;
-            int nodeFlag = 0;
-            if((cnode1 == nnode1) && (cnode2 != nnode2))
-            {
-              nodeFlag = 1;
-            }
-            else if((cnode1 == nnode2) && (cnode2 != nnode1))
-            {
-              nodeFlag = 1;
-            }
-            else if((cnode2 == nnode1) && (cnode1 != nnode2))
-            {
-              nodeFlag = 1;
-            }
-            else if((cnode2 == nnode2) && (cnode1 != nnode1))
-            {
-              nodeFlag = 1;
-            }
+            // The edges share exactly one node.
+            const bool sharesOneNode =
+                ((cnode1 == nnode1) && (cnode2 != nnode2)) || ((cnode1 == nnode2) && (cnode2 != nnode1)) || ((cnode2 == nnode1) && (cnode1 != nnode2)) || ((cnode2 == nnode2) && (cnode1 != nnode1));
+            const int nodeFlag = sharesOneNode ? 1 : 0;
             if(spinFlag == 1 && nodeFlag == 1)
             {
               head = head + 1;
@@ -3296,7 +3291,7 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
   }
   const SiteIdType numSites = static_cast<SiteIdType>(fileDim[0] * fileDim[1] * fileDim[2]);
   const SiteIdType numSitesPerPlane = static_cast<SiteIdType>(fileDim[0] * fileDim[1]);
-  if(numSites > std::numeric_limits<SiteIdType>::max() / 7 || numSites > std::numeric_limits<SiteIdType>::max() / 3)
+  if(numSites > std::numeric_limits<SiteIdType>::max() / 7)
   {
     return MakeErrorResult(-90551, "M3C out-of-core square or candidate-node count overflows its site index type.");
   }
@@ -3901,7 +3896,7 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
     }
     if(node.type > 0)
     {
-      if(nodeTotal == std::numeric_limits<uint64>::max() || nodeTotal >= static_cast<uint64>(std::numeric_limits<usize>::max()))
+      if(nodeTotal >= static_cast<uint64>(std::numeric_limits<usize>::max()))
       {
         return MakeErrorResult(-90554, "M3C out-of-core compacted node count overflows its output range.");
       }

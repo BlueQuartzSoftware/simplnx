@@ -114,7 +114,7 @@ public:
       return MakeErrorResult(-6105, fmt::format("{}Could not find vertices array at path '{}'", k_Prefix, m_InputVertices.toString()));
     }
 
-    VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath).value());
+    VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
     if(vertexGeomPtr == nullptr)
     {
       return MakeErrorResult(-6108,

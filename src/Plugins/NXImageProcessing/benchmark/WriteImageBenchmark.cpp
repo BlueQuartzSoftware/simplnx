@@ -581,9 +581,14 @@ Result<> RunColorCases(const Options& options, const std::vector<std::string>& c
   }
   return {};
 }
-} // namespace
 
-int main(int argc, char** argv)
+/**
+ * @brief Runs the benchmark with the command-line arguments.
+ * @param argc Argument count.
+ * @param argv Argument values.
+ * @return Process exit code.
+ */
+int RunBenchmark(int argc, char** argv)
 {
   Result<Options> optionsResult = ParseOptions(argc, argv);
   if(optionsResult.invalid())
@@ -642,4 +647,20 @@ int main(int argc, char** argv)
   simplnx_ooc::Shutdown();
 #endif
   return 0;
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+  try
+  {
+    return RunBenchmark(argc, argv);
+  } catch(const std::exception& exception)
+  {
+    fmt::print(stderr, "Write Image benchmark failed: {}\n", exception.what());
+  } catch(...)
+  {
+    fmt::print(stderr, "Write Image benchmark failed with an unknown exception.\n");
+  }
+  return 1;
 }

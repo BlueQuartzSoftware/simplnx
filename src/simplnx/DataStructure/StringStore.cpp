@@ -90,7 +90,7 @@ std::unique_ptr<AbstractStringStore> StringStore::deepCopy(const std::string& de
   return CopyStringStore(*this, destinationFormat);
 }
 
-AbstractStringStore& StringStore::operator=(const std::vector<std::string>& values)
+StringStore& StringStore::operator=(const std::vector<std::string>& values)
 {
   m_Data = values;
   m_TupleShape = ShapeType{values.size()};

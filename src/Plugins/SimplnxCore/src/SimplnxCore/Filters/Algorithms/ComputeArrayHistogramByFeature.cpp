@@ -303,6 +303,7 @@ public:
         // vector<bool> yields a proxy, so CalculateBin needs a concrete Type value.
         const Type histMin = histMinPerFeature[localFeatureIndex];
         const Type value = valueBuffer[cellIdx];
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
         const auto bin = static_cast<int32>(histogram_utilities::serial::CalculateBin(value, histMin, increment));
         if((bin >= 0) && (bin < m_NumBins))
         {
@@ -1007,6 +1008,11 @@ Result<> GenerateScanlineHistogram(const IDataArray& inputArray, IDataArray& bin
         continue;
       }
       const usize feature = static_cast<usize>(featureId);
+      if(feature >= numFeatures)
+      {
+        return MakeErrorResult(-23806, fmt::format("ComputeArrayHistogramByFeature: FeatureId {} at tuple {} in input array '{}' exceeds the discovered feature count {}.", featureId, offset + index,
+                                                   inputArray.getName(), numFeatures));
+      }
       const float32 increment = increments[feature];
       const T& value = valueBuffer[index];
       if constexpr(!std::is_same_v<T, bool>)

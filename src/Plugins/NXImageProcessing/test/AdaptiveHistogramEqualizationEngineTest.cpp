@@ -75,7 +75,7 @@ public:
     return m_ReadCount;
   }
 
-protected:
+private:
   mutable usize m_MaxTransformReadValues = 0;
   usize m_MaxWriteValues = 0;
   usize m_WrittenValues = 0;
@@ -97,7 +97,7 @@ public:
   Result<> copyIntoBuffer(usize startIndex, nonstd::span<T> buffer) const override
   {
     Result<> result = OutOfCoreTransferCountingDataStore<T>::copyIntoBuffer(startIndex, buffer);
-    if(result.valid() && this->m_ReadCount == m_TriggerRead)
+    if(result.valid() && this->readCount() == m_TriggerRead)
     {
       m_ShouldCancel = true;
     }

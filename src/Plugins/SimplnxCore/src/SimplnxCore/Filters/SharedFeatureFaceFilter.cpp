@@ -92,8 +92,6 @@ IFilter::PreflightResult SharedFeatureFaceFilter::preflightImpl(const DataStruct
   auto pFaceLabelsArrayPathValue = filterArgs.value<DataPath>(k_FaceLabelsArrayPath_Key);
   auto featureFaceIdsArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_FeatureFaceIdsArrayName_Key);
   auto grainBoundaryAttributeMatrixName = filterArgs.value<DataObjectNameParameter::ValueType>(k_GrainBoundaryAttributeMatrixName_Key);
-  auto featureNumTrianglesArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_FeatureNumTrianglesArrayName_Key);
-  auto featureFaceLabelsArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_FeatureFaceLabelsArrayName_Key);
 
   const std::vector<size_t> tDims = {1};
 

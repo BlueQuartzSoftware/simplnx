@@ -28,22 +28,22 @@ Result<> ReadH5OimData::operator()()
 
 Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
 {
-  if(m_ShouldCancel)
+  if(getShouldCancel())
   {
     return {};
   }
-  const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
+  const auto& imageGeom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->image_geometry_path);
   const usize tuplesPerScan = imageGeom.getNumXCells() * imageGeom.getNumYCells();
   const usize sliceTupleStart = sliceIndex * tuplesPerScan;
 
   // Map nonpositive phase IDs to phase one for downstream ensemble indexing.
-  auto& phases = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::Phases));
-  auto* phasePtr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::Ang::PhaseData));
+  auto& phases = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::Phases));
+  auto* phasePtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::Ang::PhaseData));
 
-  const auto* phi1Ptr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::Ang::Phi1));
-  const auto* phiPtr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::Ang::Phi));
-  const auto* phi2Ptr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::Ang::Phi2));
-  auto& eulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::EulerAngles));
+  const auto* phi1Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi1));
+  const auto* phiPtr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi));
+  const auto* phi2Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi2));
+  auto& eulerAngles = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::EulerAngles));
 
   // EbsdLib owns one resident scan. Use bounded destination pages to avoid
   // per-value disk writes and a second scan-sized allocation.
@@ -53,7 +53,7 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
   auto eulerBuffer = std::make_unique<float32[]>(k_TuplesPerBatch * 3);
   for(usize tupleOffset = 0; tupleOffset < tuplesPerScan; tupleOffset += k_TuplesPerBatch)
   {
-    if(m_ShouldCancel)
+    if(getShouldCancel())
     {
       return {};
     }
@@ -80,7 +80,7 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
   const auto copyScalar = [this, sliceTupleStart, tuplesPerScan, k_TuplesPerBatch](auto& array, const float32* values) -> Result<> {
     for(usize tupleOffset = 0; tupleOffset < tuplesPerScan; tupleOffset += k_TuplesPerBatch)
     {
-      if(m_ShouldCancel)
+      if(getShouldCancel())
       {
         return {};
       }
@@ -94,46 +94,46 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
     return {};
   };
   const std::array<std::pair<std::string, const float32*>, 6> scalarChannels = {{
-      {ebsdlib::Ang::ImageQuality, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::ImageQuality))},
-      {ebsdlib::Ang::ConfidenceIndex, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::ConfidenceIndex))},
-      {ebsdlib::Ang::SEMSignal, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::SEMSignal))},
-      {ebsdlib::Ang::Fit, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::Fit))},
-      {ebsdlib::Ang::XPosition, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::XPosition))},
-      {ebsdlib::Ang::YPosition, static_cast<const float32*>(m_Reader->getPointerByName(ebsdlib::Ang::YPosition))},
+      {ebsdlib::Ang::ImageQuality, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::ImageQuality))},
+      {ebsdlib::Ang::ConfidenceIndex, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::ConfidenceIndex))},
+      {ebsdlib::Ang::SEMSignal, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::SEMSignal))},
+      {ebsdlib::Ang::Fit, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::Fit))},
+      {ebsdlib::Ang::XPosition, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::XPosition))},
+      {ebsdlib::Ang::YPosition, static_cast<const float32*>(getReader()->getPointerByName(ebsdlib::Ang::YPosition))},
   }};
   for(const auto& [name, values] : scalarChannels)
   {
     if(values == nullptr)
     {
-      return MakeErrorResult(
-          -34881, fmt::format("Could not read scalar channel '{}' for scan '{}' in file '{}'. Check that the scan contains this dataset.", name, m_Reader->getHDF5Path(), m_Reader->getFileName()));
+      return MakeErrorResult(-34881, fmt::format("Could not read scalar channel '{}' for scan '{}' in file '{}'. Check that the scan contains this dataset.", name, getReader()->getHDF5Path(),
+                                                 getReader()->getFileName()));
     }
-    auto& array = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(name));
+    auto& array = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(name));
     auto result = copyScalar(array, values);
     if(result.invalid())
     {
       return result;
     }
   }
-  if(m_InputValues->read_pattern_data)
+  if(getInputValues()->read_pattern_data)
   {
-    const uint8* patternDataPtr = m_Reader->getPatternData();
+    const uint8* patternDataPtr = getReader()->getPatternData();
     if(patternDataPtr == nullptr)
     {
       return MakeErrorResult(-34880, "Pattern data was requested but no pattern data was found in the data file");
     }
     std::array<int32, 2> pDims = {{0, 0}};
-    m_Reader->getPatternDims(pDims);
+    getReader()->getPatternDims(pDims);
     if(pDims[0] != 0 && pDims[1] != 0)
     {
       std::vector<usize> pDimsV(2);
       pDimsV[0] = pDims[0];
       pDimsV[1] = pDims[1];
-      auto& patternData = m_DataStructure.getDataRefAs<UInt8ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::Ang::PatternData));
+      auto& patternData = getDataStructure().getDataRefAs<UInt8ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::Ang::PatternData));
       const usize numComponents = patternData.getNumberOfComponents();
       for(usize tupleOffset = 0; tupleOffset < tuplesPerScan; tupleOffset += k_TuplesPerBatch)
       {
-        if(m_ShouldCancel)
+        if(getShouldCancel())
         {
           return {};
         }

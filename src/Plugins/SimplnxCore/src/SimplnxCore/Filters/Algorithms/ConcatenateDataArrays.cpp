@@ -26,7 +26,6 @@ const std::atomic_bool& ConcatenateDataArrays::getCancel()
 Result<> ConcatenateDataArrays::operator()()
 {
   const auto& outputDataArray = m_DataStructure.getDataRefAs<IArray>(m_InputValues->output_array_path);
-  std::string arrayTypeName = outputDataArray.getTypeName();
   switch(outputDataArray.getArrayType())
   {
   case IArray::ArrayType::DataArray: {

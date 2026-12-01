@@ -22,37 +22,37 @@ Result<> ReadH5EspritData::operator()()
 
 Result<> ReadH5EspritData::copyRawEbsdData(int index)
 {
-  const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
+  const auto& imageGeom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->image_geometry_path);
   const usize totalPoints = imageGeom.getNumXCells() * imageGeom.getNumYCells();
   const usize offset = index * totalPoints;
 
   {
     const float32 degToRad = m_EspritInputValues->degrees_to_radians ? nx::core::constants::k_PiOver180F : 1.0f;
-    const auto* phi1Ptr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::phi1));
-    const auto* phiPtr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::PHI));
-    const auto* phi2Ptr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::phi2));
-    auto& eulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::Esprit::EulerAngles));
+    const auto* phi1Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::phi1));
+    const auto* phiPtr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::PHI));
+    const auto* phi2Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::phi2));
+    auto& eulerAngles = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::Esprit::EulerAngles));
 
-    const auto* m1Ptr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::MAD));
-    auto& mad = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::MAD));
+    const auto* m1Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::MAD));
+    auto& mad = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::MAD));
 
-    const auto* nIndBandsPtr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::NIndexedBands));
-    auto& nIndexBands = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::NIndexedBands));
+    const auto* nIndBandsPtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::NIndexedBands));
+    auto& nIndexBands = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::NIndexedBands));
 
-    const auto* p1Ptr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::Phase));
-    auto& phase = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::Phase));
+    const auto* p1Ptr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::Phase));
+    auto& phase = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::Phase));
 
-    const auto* radBandCntPtr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::RadonBandCount));
-    auto& radonBandCount = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RadonBandCount));
+    const auto* radBandCntPtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::RadonBandCount));
+    auto& radonBandCount = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RadonBandCount));
 
-    const auto* radQualPtr = reinterpret_cast<float32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::RadonQuality));
-    auto& radonQuality = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RadonQuality));
+    const auto* radQualPtr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::RadonQuality));
+    auto& radonQuality = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RadonQuality));
 
-    const auto* xBmPtr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::XBEAM));
-    auto& xBeam = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::XBEAM));
+    const auto* xBmPtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::XBEAM));
+    auto& xBeam = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::XBEAM));
 
-    const auto* yBmPtr = reinterpret_cast<int32*>(m_Reader->getPointerByName(ebsdlib::H5Esprit::YBEAM));
-    auto& yBeam = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::YBEAM));
+    const auto* yBmPtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::H5Esprit::YBEAM));
+    auto& yBeam = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::YBEAM));
 
     // Interleave Euler channels and apply the unit conversion in bounded pages.
     {
@@ -106,21 +106,21 @@ Result<> ReadH5EspritData::copyRawEbsdData(int index)
     }
   }
 
-  if(m_InputValues->read_pattern_data)
+  if(getInputValues()->read_pattern_data)
   {
-    const uint8* patternDataPtr = m_Reader->getPatternData();
+    const uint8* patternDataPtr = getReader()->getPatternData();
     if(patternDataPtr == nullptr)
     {
       return MakeErrorResult(-34980, "Pattern data was requested but no pattern data was found in the data file");
     }
     std::array<int32, 2> pDims = {{0, 0}};
-    m_Reader->getPatternDims(pDims);
+    getReader()->getPatternDims(pDims);
     if(pDims[0] != 0 && pDims[1] != 0)
     {
       std::vector<usize> pDimsV(2);
       pDimsV[0] = pDims[0];
       pDimsV[1] = pDims[1];
-      auto& patternData = m_DataStructure.getDataRefAs<UInt8ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RawPatterns));
+      auto& patternData = getDataStructure().getDataRefAs<UInt8ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5Esprit::RawPatterns));
       const usize numComponents = patternData.getNumberOfComponents();
       if(Result<> ioResult = patternData.getDataStoreRef().copyFromBuffer(offset * numComponents, nonstd::span<const uint8>(patternDataPtr, totalPoints * numComponents)); ioResult.invalid())
       {

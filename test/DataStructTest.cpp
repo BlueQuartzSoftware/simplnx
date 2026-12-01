@@ -677,7 +677,7 @@ TEST_CASE("DataStructure::HierarchyExportsHandleDeepTrees")
   std::optional<DataObject::IdType> parentId;
   for(usize index = 0; index < k_Depth; ++index)
   {
-    DataGroup* groupPtr = parentId.has_value() ? DataGroup::Create(dataStructure, fmt::format("Level {}", index), *parentId) : DataGroup::Create(dataStructure, fmt::format("Level {}", index));
+    DataGroup* groupPtr = DataGroup::Create(dataStructure, fmt::format("Level {}", index), parentId);
     REQUIRE(groupPtr != nullptr);
     parentId = groupPtr->getId();
   }
@@ -828,9 +828,10 @@ TEST_CASE("DataStructure::exportHierarchyAsJson::RectGridPlannedOutOfCoreBounds"
   public:
     PlaceholderIOManager()
     {
-      addDataStoreCreationFnc(formatName(), [](DataType, const ShapeType&, const ShapeType&, const std::optional<ShapeType>&, DataStoreInitializationMode) -> std::unique_ptr<IDataStore> {
-        throw std::runtime_error("Hierarchy export must not allocate a value store");
-      });
+      addDataStoreCreationFnc(PlaceholderIOManager::formatName(),
+                              [](DataType, const ShapeType&, const ShapeType&, const std::optional<ShapeType>&, DataStoreInitializationMode) -> std::unique_ptr<IDataStore> {
+                                throw std::runtime_error("Hierarchy export must not allocate a value store");
+                              });
     }
 
     std::string formatName() const override

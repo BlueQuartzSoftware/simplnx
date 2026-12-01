@@ -197,7 +197,7 @@ std::error_code TestFileSentinel::decompress()
       {
         break; // The gzip stream reached its end.
       }
-      if(bytesRead < 0 || bytesRead != k_BlockSize)
+      if(bytesRead != k_BlockSize)
       {
         std::cout << "Failed to read tar header from: " << archivePath << '\n';
         gzclose(gzPtr);

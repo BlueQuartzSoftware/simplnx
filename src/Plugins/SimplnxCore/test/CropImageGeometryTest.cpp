@@ -94,10 +94,10 @@ public:
    */
   Result<> copyIntoBuffer(usize startIndex, nonstd::span<T> buffer) const override
   {
-    ++read_calls;
-    read_bytes.push_back(buffer.size() * sizeof(T));
-    largest_read_bytes = (std::max)(largest_read_bytes, read_bytes.back());
-    if(fail_read)
+    ++m_Counters.read_calls;
+    m_Counters.read_bytes.push_back(buffer.size() * sizeof(T));
+    m_Counters.largest_read_bytes = (std::max)(m_Counters.largest_read_bytes, m_Counters.read_bytes.back());
+    if(m_Counters.fail_read)
     {
       return MakeErrorResult(-95100, "Injected crop source read failure.");
     }
@@ -113,33 +113,53 @@ public:
    */
   Result<> copyFromBuffer(usize startIndex, nonstd::span<const T> buffer) override
   {
-    ++write_calls;
-    write_bytes.push_back(buffer.size() * sizeof(T));
-    largest_write_bytes = (std::max)(largest_write_bytes, write_bytes.back());
-    if(fail_write)
+    ++m_Counters.write_calls;
+    m_Counters.write_bytes.push_back(buffer.size() * sizeof(T));
+    m_Counters.largest_write_bytes = (std::max)(m_Counters.largest_write_bytes, m_Counters.write_bytes.back());
+    if(m_Counters.fail_write)
     {
       return MakeErrorResult(-95101, "Injected crop destination write failure.");
     }
     auto result = DataStore<T>::copyFromBuffer(startIndex, buffer);
-    if(result.valid() && cancel_after_write != nullptr)
+    if(result.valid() && m_Counters.cancel_after_write != nullptr)
     {
-      cancel_after_write->store(true);
+      m_Counters.cancel_after_write->store(true);
     }
     return result;
   }
 
-  bool fail_read = false;
-  bool fail_write = false;
-  std::atomic_bool* cancel_after_write = nullptr;
-  mutable usize read_calls = 0;
-  usize write_calls = 0;
-  mutable usize largest_read_bytes = 0;
-  usize largest_write_bytes = 0;
-  mutable std::vector<usize> read_bytes;
-  std::vector<usize> write_bytes;
-
 private:
   bool m_Resident = true;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    bool fail_read = false;
+    bool fail_write = false;
+    std::atomic_bool* cancel_after_write = nullptr;
+    mutable usize read_calls = 0;
+    usize write_calls = 0;
+    mutable usize largest_read_bytes = 0;
+    usize largest_write_bytes = 0;
+    mutable std::vector<usize> read_bytes;
+    std::vector<usize> write_bytes;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 
 /**
@@ -350,8 +370,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::CropImageGeometry: resident stores avoid slab t
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  CHECK(sourceStore->read_calls == 0);
-  CHECK(destinationStore->write_calls == 0);
+  CHECK(sourceStore->counters().read_calls == 0);
+  CHECK(destinationStore->counters().write_calls == 0);
   for(usize zIndex = 0; zIndex < 3; ++zIndex)
   {
     for(usize componentIndex = 0; componentIndex < components; ++componentIndex)
@@ -379,10 +399,10 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback bounds wide selected rows", 
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(sourceStore->read_calls >= 4);
-  REQUIRE(destinationStore->write_calls >= 4);
-  CHECK(sourceStore->largest_read_bytes <= k_CropScratchBytes);
-  CHECK(destinationStore->largest_write_bytes <= k_CropScratchBytes);
+  REQUIRE(sourceStore->counters().read_calls >= 4);
+  REQUIRE(destinationStore->counters().write_calls >= 4);
+  CHECK(sourceStore->counters().largest_read_bytes <= k_CropScratchBytes);
+  CHECK(destinationStore->counters().largest_write_bytes <= k_CropScratchBytes);
   usize mismatchIndex = destinationStore->getSize();
   for(usize destinationValueIndex = 0; destinationValueIndex < destinationStore->getSize(); ++destinationValueIndex)
   {
@@ -418,9 +438,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback aligns ordinary segments to 
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(sourceStore->read_bytes == std::vector<usize>{k_AlignedSegmentBytes, k_TailBytes});
-  REQUIRE(destinationStore->write_bytes == sourceStore->read_bytes);
-  for(const usize transferBytes : sourceStore->read_bytes)
+  REQUIRE(sourceStore->counters().read_bytes == std::vector<usize>{k_AlignedSegmentBytes, k_TailBytes});
+  REQUIRE(destinationStore->counters().write_bytes == sourceStore->counters().read_bytes);
+  for(const usize transferBytes : sourceStore->counters().read_bytes)
   {
     CHECK(transferBytes <= k_CropScratchBytes);
     CHECK(transferBytes % k_TupleBytes == 0);
@@ -455,10 +475,10 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback segments tuples wider than t
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(sourceStore->read_calls >= 4);
-  REQUIRE(destinationStore->write_calls >= 4);
-  CHECK(sourceStore->largest_read_bytes <= k_CropScratchBytes);
-  CHECK(destinationStore->largest_write_bytes <= k_CropScratchBytes);
+  REQUIRE(sourceStore->counters().read_calls >= 4);
+  REQUIRE(destinationStore->counters().write_calls >= 4);
+  CHECK(sourceStore->counters().largest_read_bytes <= k_CropScratchBytes);
+  CHECK(destinationStore->counters().largest_write_bytes <= k_CropScratchBytes);
   usize mismatchIndex = destinationStore->getSize();
   for(usize destinationValueIndex = 0; destinationValueIndex < destinationStore->getSize(); ++destinationValueIndex)
   {
@@ -489,9 +509,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback keeps a small slab transfer"
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(sourceStore->read_calls == 1);
-  REQUIRE(destinationStore->write_calls == 1);
-  CHECK(sourceStore->read_bytes.front() + destinationStore->write_bytes.front() <= k_CropScratchBytes);
+  REQUIRE(sourceStore->counters().read_calls == 1);
+  REQUIRE(destinationStore->counters().write_calls == 1);
+  CHECK(sourceStore->counters().read_bytes.front() + destinationStore->counters().write_bytes.front() <= k_CropScratchBytes);
   for(usize zIndex = 0; zIndex < 3; ++zIndex)
   {
     for(usize yIndex = 0; yIndex < 3; ++yIndex)
@@ -518,7 +538,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback propagates bulk transfer err
     auto sourceStore = std::make_shared<CropProbeStore<int32>>(ShapeType{2, 3, 4}, ShapeType{1}, false);
     auto destinationStore = std::make_shared<CropProbeStore<int32>>(ShapeType{2, 1, 2}, ShapeType{1}, false, 7);
     FillProbeStore(*sourceStore, 17);
-    sourceStore->fail_read = true;
+    sourceStore->counters().fail_read = true;
     auto dataStructure = CreateCropProbeData(sourceStore, destinationStore, SizeVec3Type{4, 3, 2}, SizeVec3Type{2, 1, 2});
     auto values = CreateCropInputValues(1, 2, 1, 1, 0, 1);
     const std::atomic_bool shouldCancel = false;
@@ -528,8 +548,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback propagates bulk transfer err
     REQUIRE(result.invalid());
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -95100);
-    CHECK(sourceStore->read_calls == 1);
-    CHECK(destinationStore->write_calls == 0);
+    CHECK(sourceStore->counters().read_calls == 1);
+    CHECK(destinationStore->counters().write_calls == 0);
     CHECK(std::all_of(destinationStore->data(), destinationStore->data() + destinationStore->getSize(), [](int32 value) { return value == -1; }));
   }
 
@@ -538,7 +558,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback propagates bulk transfer err
     auto sourceStore = std::make_shared<CropProbeStore<int32>>(ShapeType{33, 3, 4}, ShapeType{1}, false);
     auto destinationStore = std::make_shared<CropProbeStore<int32>>(ShapeType{33, 1, 2}, ShapeType{1}, false, 7);
     FillProbeStore(*sourceStore, 17);
-    destinationStore->fail_write = true;
+    destinationStore->counters().fail_write = true;
     auto dataStructure = CreateCropProbeData(sourceStore, destinationStore, SizeVec3Type{4, 3, 33}, SizeVec3Type{2, 1, 33});
     auto values = CreateCropInputValues(1, 2, 1, 1, 0, 32);
     const std::atomic_bool shouldCancel = false;
@@ -548,8 +568,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback propagates bulk transfer err
     REQUIRE(result.invalid());
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -95101);
-    CHECK(sourceStore->read_calls == 1);
-    CHECK(destinationStore->write_calls == 1);
+    CHECK(sourceStore->counters().read_calls == 1);
+    CHECK(destinationStore->counters().write_calls == 1);
     CHECK(std::all_of(destinationStore->data(), destinationStore->data() + destinationStore->getSize(), [](int32 value) { return value == -1; }));
   }
 }
@@ -567,8 +587,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: pre-cancellation preserves destinatio
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  CHECK(sourceStore->read_calls == 0);
-  CHECK(destinationStore->write_calls == 0);
+  CHECK(sourceStore->counters().read_calls == 0);
+  CHECK(destinationStore->counters().write_calls == 0);
   CHECK(std::all_of(destinationStore->data(), destinationStore->data() + destinationStore->getSize(), [](int32 value) { return value == 7; }));
 }
 
@@ -587,8 +607,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback copies a one-value tail", "[
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(sourceStore->read_bytes == std::vector<usize>{k_CropScratchBytes, sizeof(int32)});
-  REQUIRE(destinationStore->write_bytes == std::vector<usize>{k_CropScratchBytes, sizeof(int32)});
+  REQUIRE(sourceStore->counters().read_bytes == std::vector<usize>{k_CropScratchBytes, sizeof(int32)});
+  REQUIRE(destinationStore->counters().write_bytes == std::vector<usize>{k_CropScratchBytes, sizeof(int32)});
   CHECK(destinationStore->data()[k_CropX - 1] == static_cast<int32>(k_CropX % 127));
 }
 
@@ -603,14 +623,14 @@ TEST_CASE("SimplnxCore::CropImageGeometry: fallback cancellation preserves compl
   auto dataStructure = CreateCropProbeData(sourceStore, destinationStore, SizeVec3Type{k_SourceX, 1, 1}, SizeVec3Type{k_CropX, 1, 1});
   auto values = CreateCropInputValues(1, k_CropX, 0, 0, 0, 0);
   std::atomic_bool shouldCancel = false;
-  destinationStore->cancel_after_write = &shouldCancel;
+  destinationStore->counters().cancel_after_write = &shouldCancel;
 
   const auto result = RunCrop(dataStructure, values, shouldCancel);
 
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   CHECK(shouldCancel.load());
-  CHECK(sourceStore->read_calls == 1);
-  CHECK(destinationStore->write_calls == 1);
+  CHECK(sourceStore->counters().read_calls == 1);
+  CHECK(destinationStore->counters().write_calls == 1);
   CHECK(destinationStore->data()[0] == 1);
   CHECK(destinationStore->data()[(k_CropScratchBytes / sizeof(int32)) - 1] == static_cast<int32>((k_CropScratchBytes / sizeof(int32)) % 127));
   CHECK(destinationStore->data()[k_CropX - 1] == -1);
@@ -630,8 +650,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: rejects a store size that disagrees w
   REQUIRE(result.invalid());
   REQUIRE(result.errors().size() == 1);
   CHECK(result.errors().front().code == -953);
-  CHECK(sourceStore->read_calls == 0);
-  CHECK(destinationStore->write_calls == 0);
+  CHECK(sourceStore->counters().read_calls == 0);
+  CHECK(destinationStore->counters().write_calls == 0);
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometry: real OOC stores preserve cropped values", "[SimplnxCore][CropImageGeometryFilter][CropScratch][OOC]")
@@ -2500,14 +2520,14 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures scans destination Fe
 
   SECTION("Preserves the first bulk-read diagnostic")
   {
-    store->fail_read = true;
+    store->counters().fail_read = true;
     const auto result = sampling::RenumberFeatures(dataStructure, featureAmPath, featureIdsPath, featureIdsPath, {});
     REQUIRE(result.invalid());
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -95100);
     CHECK(result.errors().front().message == "Injected crop source read failure.");
-    CHECK(store->read_calls == 1);
-    CHECK(store->write_calls == 0);
+    CHECK(store->counters().read_calls == 1);
+    CHECK(store->counters().write_calls == 0);
   }
 
   SECTION("Reports the global index in the second batch")
@@ -2518,8 +2538,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures scans destination Fe
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -605);
     CHECK(result.errors().front().message == "Feature Ids values must be zero or greater. Destination Feature Ids array 'FeatureIds' has the negative value -7 at index 40002.");
-    CHECK(store->read_bytes == std::vector<usize>{k_BatchSize * sizeof(int32), (k_TotalIds - k_BatchSize) * sizeof(int32)});
-    CHECK(store->write_calls == 0);
+    CHECK(store->counters().read_bytes == std::vector<usize>{k_BatchSize * sizeof(int32), (k_TotalIds - k_BatchSize) * sizeof(int32)});
+    CHECK(store->counters().write_calls == 0);
   }
 }
 

@@ -861,6 +861,7 @@ Result<> HierarchicalSmooth::operator()()
   NodetypeType nType(numVertices);
   for(IGeometry::MeshIndexType i = 0; i < numVertices; i++)
   {
+    // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
     nType(i) = static_cast<int>(nodeTypeRef[i]);
   }
 

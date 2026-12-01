@@ -204,7 +204,8 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: NaN patch data", "[FeatureFa
     // All faces share vertex 0, so every one-ring patch is the sorted set {0,...,8}.
     // The other vertices are 1.5*c +/- (-cy,cx), giving centroid c and normal +Z.
     const float64 x = 1.0 + static_cast<float64>(t % 3);
-    const float64 y = 1.0 + static_cast<float64>((t / 3) * (t / 3));
+    const usize row = t / 3;
+    const float64 y = 1.0 + static_cast<float64>(row * row);
     verticesPtr->setComponent(2 * t + 1, 0, static_cast<float32>(1.5 * x + y));
     verticesPtr->setComponent(2 * t + 1, 1, static_cast<float32>(1.5 * y - x));
     verticesPtr->setComponent(2 * t + 2, 0, static_cast<float32>(1.5 * x - y));
@@ -584,7 +585,8 @@ Arguments CreateCurvatureFixture(DataStructure& dataStructure, bool incidence, b
   for(usize t = 0; t < 9; ++t)
   {
     const float64 x = 1.0 + static_cast<float64>(t % 3);
-    const float64 y = 1.0 + static_cast<float64>((t / 3) * (t / 3));
+    const usize row = t / 3;
+    const float64 y = 1.0 + static_cast<float64>(row * row);
     vertices.setComponent(2 * t + 1, 0, static_cast<float32>(1.5 * x + y));
     vertices.setComponent(2 * t + 1, 1, static_cast<float32>(1.5 * y - x));
     vertices.setComponent(2 * t + 2, 0, static_cast<float32>(1.5 * x - y));
@@ -672,7 +674,8 @@ void CheckCurvatureInputs(const DataStructure& dataStructure)
   for(usize t = 0; t < 9; ++t)
   {
     const float64 x = 1.0 + static_cast<float64>(t % 3);
-    const float64 y = 1.0 + static_cast<float64>((t / 3) * (t / 3));
+    const usize row = t / 3;
+    const float64 y = 1.0 + static_cast<float64>(row * row);
     const std::array<float32, 6> expectedVertices = {static_cast<float32>(1.5 * x + y), static_cast<float32>(1.5 * y - x), 0, static_cast<float32>(1.5 * x - y), static_cast<float32>(1.5 * y + x), 0};
     for(usize i = 0; i < expectedVertices.size(); ++i)
     {

@@ -25,7 +25,6 @@ Result<> ReshapeDataArray::operator()()
   auto outputArrayPath = m_InputValues->input_array_path.getParent().createChildPath(fmt::format(".{}", m_InputValues->input_array_path.getTargetName()));
   auto& outputArray = m_DataStructure.getDataRefAs<IArray>(outputArrayPath);
 
-  std::string arrayTypeName = outputArray.getTypeName();
   switch(outputArray.getArrayType())
   {
   case IArray::ArrayType::DataArray: {

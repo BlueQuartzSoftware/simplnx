@@ -113,6 +113,7 @@ void CheckSecondBlockFailure(bool writeBinary, bool existingDestination,
     {
       std::error_code ignored;
       fs::remove_all(outputRoot, ignored);
+      // NOLINTNEXTLINE(bugprone-empty-catch): Test cleanup in a noexcept guard ignores every failure.
     } catch(...)
     {
     }

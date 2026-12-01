@@ -12,13 +12,13 @@ using namespace nx::core;
 VertexGeom::VertexGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry0D(dataStructure, std::move(name))
 {
-  m_UnitDimensionality = 0;
+  setUnitDimensionality(0);
 }
 
 VertexGeom::VertexGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry0D(dataStructure, std::move(name), importId)
 {
-  m_UnitDimensionality = 0;
+  setUnitDimensionality(0);
 }
 
 VertexGeom::VertexGeom(const VertexGeom&) = default;
@@ -90,7 +90,7 @@ std::shared_ptr<DataObject> VertexGeom::deepCopy(const DataPath& copyPath)
 
 Result<> VertexGeom::findElementSizes(bool recalculate)
 {
-  auto* vertexSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* vertexSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(vertexSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -104,13 +104,13 @@ Result<> VertexGeom::findElementSizes(bool recalculate)
     vertexSizesPtr = DataArray<float32>::Create(getDataStructureRef(), k_VoxelSizes, std::move(dataStore), getId());
     if(vertexSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       // Used to be error code `-1`
       return MakeErrorResult(-2730, "VertexGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
-  m_ElementSizesId = vertexSizesPtr->getId();
+  setElementSizesId(vertexSizesPtr->getId());
 
   // Used to be error code `1`
   return {};

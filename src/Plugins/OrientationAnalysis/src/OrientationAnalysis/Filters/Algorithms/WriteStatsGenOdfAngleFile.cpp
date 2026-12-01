@@ -530,10 +530,7 @@ int WriteStatsGenOdfAngleFile::determineOutputLineCount(const Int32ArrayType& ce
   {
     countResult = DetermineOutputLineCount<uint8>(phasesStore, nullptr, totalPoints, phase);
   }
-  else if(mask == nullptr)
-  {
-    throw std::invalid_argument(k_InvalidMaskCompareMessage);
-  }
+  // A null mask fails both casts below and reaches the final else.
   else if(const auto* boolMaskPtr = dynamic_cast<const mask_compare_utilities::BoolMaskCompare*>(mask.get()); boolMaskPtr != nullptr)
   {
     countResult = DetermineOutputLineCount(phasesStore, &boolMaskPtr->m_data_store, totalPoints, phase);

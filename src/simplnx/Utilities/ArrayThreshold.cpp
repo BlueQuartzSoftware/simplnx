@@ -23,11 +23,9 @@ constexpr StringLiteralType k_CollectionType = "collection";
 IArrayThreshold::IArrayThreshold() = default;
 IArrayThreshold::IArrayThreshold(const IArrayThreshold& other) = default;
 
-IArrayThreshold::IArrayThreshold(IArrayThreshold&& other) noexcept
-: m_IsInverted(other.m_IsInverted)
-, m_UnionType(other.m_UnionType)
-{
-}
+IArrayThreshold::IArrayThreshold(IArrayThreshold&& other) noexcept = default;
+IArrayThreshold& IArrayThreshold::operator=(const IArrayThreshold& other) = default;
+IArrayThreshold& IArrayThreshold::operator=(IArrayThreshold&& other) noexcept = default;
 IArrayThreshold::~IArrayThreshold() = default;
 
 bool IArrayThreshold::isInverted() const
@@ -62,37 +60,11 @@ ArrayThreshold::ArrayThreshold()
     = default;
 ArrayThreshold::ArrayThreshold(const ArrayThreshold& other) = default;
 
-ArrayThreshold::ArrayThreshold(ArrayThreshold&& other) noexcept
-: IArrayThreshold(std::move(other))
-, m_ArrayPath(std::move(other.m_ArrayPath))
-, m_Value(other.m_Value)
-, m_Comparison(other.m_Comparison)
-{
-}
+ArrayThreshold::ArrayThreshold(ArrayThreshold&& other) noexcept = default;
 ArrayThreshold::~ArrayThreshold() = default;
 
-ArrayThreshold& ArrayThreshold::operator=(const ArrayThreshold& other)
-{
-  setInverted(other.isInverted());
-  setUnionOperator(other.getUnionOperator());
-
-  m_ArrayPath = other.m_ArrayPath;
-  m_Value = other.m_Value;
-  m_Comparison = other.m_Comparison;
-
-  return *this;
-}
-ArrayThreshold& ArrayThreshold::operator=(ArrayThreshold&& other) noexcept
-{
-  setInverted(other.isInverted());
-  setUnionOperator(other.getUnionOperator());
-
-  m_ArrayPath = std::move(other.m_ArrayPath);
-  m_Value = other.m_Value;
-  m_Comparison = other.m_Comparison;
-
-  return *this;
-}
+ArrayThreshold& ArrayThreshold::operator=(const ArrayThreshold& other) = default;
+ArrayThreshold& ArrayThreshold::operator=(ArrayThreshold&& other) noexcept = default;
 
 DataPath ArrayThreshold::getArrayPath() const
 {
@@ -184,30 +156,11 @@ ArrayThresholdSet::ArrayThresholdSet()
 
 ArrayThresholdSet::ArrayThresholdSet(const ArrayThresholdSet& other) = default;
 
-ArrayThresholdSet::ArrayThresholdSet(ArrayThresholdSet&& other) noexcept
-: IArrayThreshold(std::move(other))
-, m_Thresholds(std::move(other.m_Thresholds))
-{
-}
+ArrayThresholdSet::ArrayThresholdSet(ArrayThresholdSet&& other) noexcept = default;
 ArrayThresholdSet::~ArrayThresholdSet() = default;
 
-ArrayThresholdSet& ArrayThresholdSet::operator=(const ArrayThresholdSet& other)
-{
-  setInverted(other.isInverted());
-  setUnionOperator(other.getUnionOperator());
-
-  m_Thresholds = other.m_Thresholds;
-  return *this;
-}
-
-ArrayThresholdSet& ArrayThresholdSet::operator=(ArrayThresholdSet&& other) noexcept
-{
-  setInverted(other.isInverted());
-  setUnionOperator(other.getUnionOperator());
-
-  m_Thresholds = std::move(other.m_Thresholds);
-  return *this;
-}
+ArrayThresholdSet& ArrayThresholdSet::operator=(const ArrayThresholdSet& other) = default;
+ArrayThresholdSet& ArrayThresholdSet::operator=(ArrayThresholdSet&& other) noexcept = default;
 
 ArrayThresholdSet::CollectionType ArrayThresholdSet::getArrayThresholds() const
 {

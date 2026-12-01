@@ -44,6 +44,7 @@ public:
       try
       {
         std::cerr << "Unfinished test profile retained: " << m_Root << '\n';
+        // NOLINTNEXTLINE(bugprone-empty-catch): The destructor is noexcept; a failed diagnostic print is ignored.
       } catch(...)
       {
       }
@@ -254,6 +255,7 @@ public:
       {
         m_FinishError = std::string(exception.what()) + "; test profile retained or partially removed: " + m_Root.string();
         error = m_FinishError;
+        // NOLINTNEXTLINE(bugprone-empty-catch): When the message cannot be built, the earlier error stays.
       } catch(...)
       {
       }

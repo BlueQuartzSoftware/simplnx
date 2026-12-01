@@ -309,7 +309,7 @@ Result<> WriteGBCDGMTFile::operator()()
       gmtValues.push_back((90.0 - phi));
       gmtValues.push_back(sum / float32(count));
     }
-    progressThrottle.updateCount(static_cast<usize>(phiPtIndex + 1));
+    progressThrottle.updateCount(static_cast<usize>(phiPtIndex) + 1);
   }
 
   // The creation-check stream remains open while this C stream rewrites the same path.

@@ -573,28 +573,6 @@ namespace simpl
 {
 constexpr StringLiteralType k_AutomaticAttrMatrixKey = "Wizard_AutomaticAM";
 constexpr StringLiteralType k_SelectedPathKey = "Wizard_SelectedPath";
-
-std::vector<CSVType> ConvertCSVTypeStrings(const std::vector<std::string>& dataTypes)
-{
-  std::vector<CSVType> output;
-
-  for(const auto& dataType : dataTypes)
-  {
-    try
-    {
-      output.push_back(nx::core::StringToCSVType(dataType));
-    } catch(const std::exception& e)
-    {
-    }
-  }
-
-  return output;
-}
-
-std::vector<char> ConvertToChars(const std::string& string)
-{
-  return {string.begin(), string.end()};
-}
 } // namespace simpl
 } // namespace
 

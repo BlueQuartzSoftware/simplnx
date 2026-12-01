@@ -21,20 +21,21 @@ float64 SumExpectedForSlot(uint32 projDim, usize slot, usize dim)
 {
   const auto dd = static_cast<float64>(dim);
   const float64 sumIdx = dd * (dd - 1.0) / 2.0; // sum of {0,1,...,D-1}
+  const usize outerIndex = slot / dim;
   switch(projDim)
   {
   case 0: { // collapse X: slot = z*D + y ; sum over x of (z*D^2 + y*D + x)
-    const auto z = static_cast<float64>(slot / dim);
+    const auto z = static_cast<float64>(outerIndex);
     const auto y = static_cast<float64>(slot % dim);
     return dd * (z * dd * dd + y * dd) + sumIdx;
   }
   case 1: { // collapse Y: slot = z*D + x ; sum over y of (z*D^2 + y*D + x)
-    const auto z = static_cast<float64>(slot / dim);
+    const auto z = static_cast<float64>(outerIndex);
     const auto x = static_cast<float64>(slot % dim);
     return dd * (z * dd * dd + x) + dd * sumIdx;
   }
   default: { // collapse Z: slot = y*D + x ; sum over z of (z*D^2 + y*D + x)
-    const auto y = static_cast<float64>(slot / dim);
+    const auto y = static_cast<float64>(outerIndex);
     const auto x = static_cast<float64>(slot % dim);
     return dd * (y * dd + x) + dd * dd * sumIdx;
   }

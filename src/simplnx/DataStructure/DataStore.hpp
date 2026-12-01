@@ -147,15 +147,7 @@ public:
    * @brief Moves a data store and its values.
    * @param other Source data store.
    */
-  DataStore(DataStore&& other) noexcept
-  : ParentType(std::move(other))
-  , m_ComponentShape(std::move(other.m_ComponentShape))
-  , m_TupleShape(std::move(other.m_TupleShape))
-  , m_Data(std::move(other.m_Data))
-  , m_NumComponents(other.m_NumComponents)
-  , m_NumTuples(other.m_NumTuples)
-  {
-  }
+  DataStore(DataStore&& other) noexcept = default;
 
   DataStore& operator=(const DataStore& rhs) = delete;
 

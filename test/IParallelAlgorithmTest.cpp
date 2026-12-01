@@ -227,6 +227,7 @@ public:
     throw std::runtime_error("MockOocDataStore::byteSwap not implemented");
   }
 
+  // NOLINTNEXTLINE(bugprone-exception-escape): swaps two values of the store; it is not the std::swap customization point.
   void swap(usize /*index1*/, usize /*index2*/) override
   {
     throw std::runtime_error("MockOocDataStore::swap not implemented");

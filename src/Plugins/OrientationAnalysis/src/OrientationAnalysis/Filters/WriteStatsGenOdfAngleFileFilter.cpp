@@ -99,7 +99,6 @@ IFilter::UniquePointerType WriteStatsGenOdfAngleFileFilter::clone() const
 IFilter::PreflightResult WriteStatsGenOdfAngleFileFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                         const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  auto pOutputFileValue = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputFile_Key);
   auto pWeightValue = filterArgs.value<float32>(k_Weight_Key);
   auto pSigmaValue = filterArgs.value<int32>(k_Sigma_Key);
   auto pDelimiterValue = filterArgs.value<ChoicesParameter::ValueType>(k_Delimiter_Key);

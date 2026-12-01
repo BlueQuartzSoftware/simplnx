@@ -6,6 +6,7 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/ArrayThreshold.hpp"
 
 #include <catch2/catch.hpp>
 #include <nlohmann/json.hpp>
@@ -317,5 +318,45 @@ TEST_CASE("FileSystemPathParameter::MatchExtension")
     const ExtensionsType accepted = {".gz"};
     auto m = FileSystemPathParameter::MatchExtension("foo.gz.bak", accepted);
     REQUIRE_FALSE(m.has_value());
+  }
+}
+
+TEST_CASE("simplnx::ArrayThreshold: Copy and move keep every setting", "[simplnx][ArrayThreshold]")
+{
+  ArrayThreshold source;
+  source.setArrayPath(DataPath({"Data", "Values"}));
+  source.setComparisonValue(2.5);
+  source.setComparisonType(ArrayThreshold::ComparisonType::LessThan);
+  source.setComponentIndex(2);
+  source.setInverted(true);
+  source.setUnionOperator(IArrayThreshold::UnionOperator::Or);
+
+  const auto requireSameAsSource = [](const ArrayThreshold& threshold) {
+    CHECK(threshold.getArrayPath() == DataPath({"Data", "Values"}));
+    CHECK(threshold.getComparisonValue() == 2.5);
+    CHECK(threshold.getComparisonType() == ArrayThreshold::ComparisonType::LessThan);
+    CHECK(threshold.getComponentIndex() == 2);
+    CHECK(threshold.isInverted());
+    CHECK(threshold.getUnionOperator() == IArrayThreshold::UnionOperator::Or);
+  };
+
+  SECTION("copy assignment")
+  {
+    ArrayThreshold destination;
+    destination = source;
+    requireSameAsSource(destination);
+  }
+  SECTION("move construction")
+  {
+    ArrayThreshold copy = source;
+    const ArrayThreshold destination(std::move(copy));
+    requireSameAsSource(destination);
+  }
+  SECTION("move assignment")
+  {
+    ArrayThreshold copy = source;
+    ArrayThreshold destination;
+    destination = std::move(copy);
+    requireSameAsSource(destination);
   }
 }

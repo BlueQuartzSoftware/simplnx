@@ -39,8 +39,9 @@ std::string ConvertDelimiterIndexToString(uint64 index)
     return {"\t"};
   case nx::core::read_string_data_array::k_NewLineIndex:
     return {"\n"};
+  default:
+    return {""};
   }
-  return {""};
 }
 } // End anonymous namespace
 

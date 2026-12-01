@@ -138,7 +138,7 @@ Result<> CreateRectGridGeometryAction::apply(DataStructure& dataStructure, Mode 
     return MakeErrorResult(-5904, fmt::format("{}CreateRectGridGeometryAction: Parent Id was not available for path:'{}'", k_Prefix, parentPath.toString()));
   }
 
-  RectGridGeom* rectGridGeomPtr = RectGridGeom::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath).value());
+  RectGridGeom* rectGridGeomPtr = RectGridGeom::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
   if(rectGridGeomPtr == nullptr)
   {
     return MakeErrorResult(-5908, fmt::format("{}CreateRectGridGeometryAction: Failed to create RectGridGeometry:'{}'", k_Prefix, getCreatedPath().toString()));

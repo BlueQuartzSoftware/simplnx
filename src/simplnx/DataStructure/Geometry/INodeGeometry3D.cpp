@@ -153,8 +153,8 @@ void INodeGeometry3D::getCellCoordinates(usize hexId, nonstd::span<FloatVec3Type
 
 void INodeGeometry3D::deleteFaces()
 {
-  getDataStructureRef().removeData(m_FaceListId);
-  m_FaceListId.reset();
+  getDataStructureRef().removeData(getFaceListDataArrayId());
+  setFaceListId({});
 }
 
 const std::optional<INodeGeometry3D::IdType>& INodeGeometry3D::getUnsharedFacesId() const
@@ -283,7 +283,7 @@ void INodeGeometry3D::copyMembersInto(INodeGeometry3D& copy, const DataPath& cop
   copy.m_PolyhedronAttributeMatrixId = deepCopyOwnedChild(copyPath, getPolyhedraAttributeMatrix());
   copy.m_UnsharedFaceListId = adoptCopiedChild<MeshIndexArrayType>(copyPath, k_UnsharedFacesListName);
   // A 3D geometry owns its polyhedra; its faces are derived by findFaces() and adopted under the shared name.
-  copy.m_FaceListId = adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry3D::k_SharedFacesListName);
+  copy.setFaceListId(adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry3D::k_SharedFacesListName));
 }
 
 void INodeGeometry3D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdType, DataObject::IdType>& updatedIdsMap)

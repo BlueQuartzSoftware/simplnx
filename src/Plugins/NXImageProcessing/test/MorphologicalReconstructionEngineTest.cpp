@@ -51,19 +51,19 @@ public:
   }
   Result<uint64> read(uint64 recordOffset, uint64 requestedRecordCount, nonstd::span<std::byte> records, const std::atomic_bool& /*shouldCancel*/) const override
   {
-    ++read_calls;
-    if(fail_read)
+    ++m_Counters.read_calls;
+    if(m_Counters.fail_read)
     {
       return MakeErrorResult<uint64>(-7680, "Injected sweep scratch read failure");
     }
-    const uint64 returnedRecords = short_read && requestedRecordCount > 0 ? requestedRecordCount - 1 : requestedRecordCount;
+    const uint64 returnedRecords = m_Counters.short_read && requestedRecordCount > 0 ? requestedRecordCount - 1 : requestedRecordCount;
     std::memcpy(records.data(), m_Bytes.data() + static_cast<usize>(recordOffset * m_RecordSize), static_cast<usize>(returnedRecords * m_RecordSize));
     return {returnedRecords};
   }
   Result<> write(uint64 recordOffset, uint64 recordCount, nonstd::span<const std::byte> records, const std::atomic_bool& /*shouldCancel*/) override
   {
-    ++write_calls;
-    if(fail_write)
+    ++m_Counters.write_calls;
+    if(m_Counters.fail_write)
     {
       return MakeErrorResult(-7681, "Injected sweep scratch write failure");
     }
@@ -79,17 +79,37 @@ public:
     return MakeErrorResult(-7683, "Unexpected sweep scratch resize");
   }
 
-  mutable usize read_calls = 0;
-  usize write_calls = 0;
-  bool fail_read = false;
-  bool fail_write = false;
-  bool short_read = false;
-
 private:
   uint64 m_RecordSize = 0;
   uint64 m_RecordCount = 0;
   uint64 m_MaxRecordsPerBatch = 0;
   std::vector<std::byte> m_Bytes;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    mutable usize read_calls = 0;
+    usize write_calls = 0;
+    bool fail_read = false;
+    bool fail_write = false;
+    bool short_read = false;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 
 template <class T>
@@ -472,19 +492,19 @@ TEST_CASE("NXImageProcessing::SweepTemporaryStore: performs typed bulk I/O and r
   std::array<float32, 6> read{};
   REQUIRE(store.copyIntoBuffer(3, nonstd::span<float32>(read.data(), read.size())).valid());
   REQUIRE(read == written);
-  REQUIRE(backendPtr->write_calls == 2);
-  REQUIRE(backendPtr->read_calls == 2);
+  REQUIRE(backendPtr->counters().write_calls == 2);
+  REQUIRE(backendPtr->counters().read_calls == 2);
 
   REQUIRE(store.copyIntoBuffer(10, nonstd::span<float32>(read.data(), 3)).invalid());
-  REQUIRE(backendPtr->read_calls == 2);
+  REQUIRE(backendPtr->counters().read_calls == 2);
 
-  backendPtr->fail_write = true;
+  backendPtr->counters().fail_write = true;
   REQUIRE(store.copyFromBuffer(3, nonstd::span<const float32>(written.data(), written.size())).invalid());
-  backendPtr->fail_write = false;
-  backendPtr->fail_read = true;
+  backendPtr->counters().fail_write = false;
+  backendPtr->counters().fail_read = true;
   REQUIRE(store.copyIntoBuffer(3, nonstd::span<float32>(read.data(), read.size())).invalid());
-  backendPtr->fail_read = false;
-  backendPtr->short_read = true;
+  backendPtr->counters().fail_read = false;
+  backendPtr->counters().short_read = true;
   REQUIRE(store.copyIntoBuffer(3, nonstd::span<float32>(read.data(), read.size())).invalid());
 }
 

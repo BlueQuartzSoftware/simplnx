@@ -152,9 +152,7 @@ ObjectIO::ObjectType ObjectIO::getObjectType() const
   case H5O_TYPE_DATASET:
     return ObjectType::Dataset;
     break;
-  case H5O_TYPE_NAMED_DATATYPE:
-    break;
-  default:
+  default: // Named datatypes and other object types are Unknown.
     break;
   }
 

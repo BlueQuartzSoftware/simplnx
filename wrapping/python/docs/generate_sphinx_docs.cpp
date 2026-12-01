@@ -583,7 +583,6 @@ static std::vector<std::string> ConvertFilterDoc(const std::filesystem::path& do
   // Extract out the first paragraph of the Filter's markdown documentation after the ## Description section marker
   std::vector<std::string> mdLines = ReadFile(docFilePath, false);
   std::vector<std::string> outputLines;
-  std::stringstream mdStream;
   bool extractLines = true;
   for(const auto& line : mdLines)
   {
@@ -902,7 +901,6 @@ static void GeneratePythonSphinxIndex()
     {
       continue;
     }
-    const std::string pluginRootDir = fmt::format("{}", s_PluginDirMap[plugName]);
 
     if(plugName == "SimplnxCore")
     {
@@ -931,7 +929,7 @@ static void GeneratePythonSphinxIndex()
  */
 int main(int32_t /*argc*/, char** /*argv*/)
 {
-  // try
+  try
   {
     GenerateParameterList();
 
@@ -942,10 +940,14 @@ int main(int32_t /*argc*/, char** /*argv*/)
     GeneratePythonSphinxIndex();
 
     GenerateMarkdownFilterParameterTable();
-  }
-  // catch(const std::exception& except)
+  } catch(const std::exception& except)
   {
-    // std::cout << "RST Doc Generator threw a runtime exception which should NOT happen" << std::endl;
+    std::cout << "RST Doc Generator threw an exception: " << except.what() << '\n';
+    return 1;
+  } catch(...)
+  {
+    std::cout << "RST Doc Generator threw an unknown exception.\n";
+    return 1;
   }
   return 0;
 }

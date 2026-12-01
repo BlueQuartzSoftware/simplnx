@@ -24,7 +24,8 @@ inline constexpr int32 k_NonFiniteCoordinateError = -54093;   // An unmasked coo
  * make the cell count of a two- or three-dimensional grid overflow usize. The
  * limit also leaves room for the neighbor offsets added to a grid coordinate.
  */
-inline constexpr float64 k_MaxAxisCellSpan = static_cast<float64>(std::numeric_limits<usize>::max() / 2);
+inline constexpr usize k_MaxAxisCellCount = std::numeric_limits<usize>::max() / 2;
+inline constexpr float64 k_MaxAxisCellSpan = static_cast<float64>(k_MaxAxisCellCount);
 
 /**
  * @brief Returns the label of a coordinate axis.

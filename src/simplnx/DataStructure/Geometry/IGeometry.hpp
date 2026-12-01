@@ -293,6 +293,7 @@ protected:
    */
   void copyMembersInto(IGeometry& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_ElementSizesId;
 
   LengthUnit m_Units = LengthUnit::Meter;

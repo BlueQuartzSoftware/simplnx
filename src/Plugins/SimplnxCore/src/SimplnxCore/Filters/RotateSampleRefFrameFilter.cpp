@@ -222,6 +222,8 @@ IFilter::PreflightResult RotateSampleRefFrameFilter::preflightImpl(const DataStr
     rotationMatrix = image_rotation_utilities::GenerateManualTransformationMatrix(rotationMatrixTable);
     break;
   }
+  default: // The ChoicesParameter rejects any other index.
+    break;
   }
 
   // V&V guard: RotateSampleRefFrame is only a lossless reference-frame rotation when the rotation maps

@@ -1035,7 +1035,6 @@ Result<int32> ReadVtkStructuredPoints::readDataTypeSection(std::istream& in, int
     {
       std::string line(buf.data());
       std::vector<std::string> tokens = string_utilities::Split(line, ' ');
-      std::string sectionType = std::string(tokens[0]);
       std::ranges::fill(buf, '\0');
       ReadString(in, buf.data(), k_BufferSize);
       auto convertResultI32 = string_interpretation_utilities::Convert<int32>({buf.data()});
@@ -1142,7 +1141,6 @@ Result<> ReadVtkStructuredPoints::readScalarData(std::istream& in, int32 numPts)
   {
     return MakeErrorResult(to_underlying(ErrorCodes::ReadLookupTableKeywordErr), "Lookup table must be specified with scalar.\nUse \"LOOKUP_TABLE default\" to use default table.");
   }
-  std::string tableName = tokens[1];
 
   return readDataArray(in, numPts, name, scalarType, numComp);
 }

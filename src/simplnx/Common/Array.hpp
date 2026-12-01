@@ -93,7 +93,8 @@ protected:
     return *this;
   }
 
-  virtual ~Array() = default;
+  // Protected and non-virtual: an Array is never deleted through a base pointer, and it needs no vtable.
+  ~Array() = default;
 
   /**
    * @brief Constructor using a random access container type as the input. This will copy the data
@@ -322,7 +323,7 @@ public:
     return *this;
   }
 
-  ~Vec2() override = default;
+  ~Vec2() = default;
 
   /**
    * @brief Vec2 Default constructor initializes all values to ZERO.
@@ -614,7 +615,7 @@ public:
     return *this;
   }
 
-  ~Vec3() override = default;
+  ~Vec3() = default;
 
   /**
    * @brief Vec3 Default constructor initializes all values to ZERO.
@@ -1025,7 +1026,7 @@ public:
     return *this;
   }
 
-  ~Vec4() override = default;
+  ~Vec4() = default;
 
   /**
    * @brief Vec4 Default constructor initializes all values to ZERO.
@@ -1245,7 +1246,7 @@ public:
     return *this;
   }
 
-  ~Vec6() override = default;
+  ~Vec6() = default;
 
   /**
    * @brief Vec6 Default constructor initializes all values to ZERO.
@@ -1404,7 +1405,7 @@ public:
     return *this;
   }
 
-  ~Vec7() override = default;
+  ~Vec7() = default;
 
   /**
    * @brief Vec7 Default constructor initializes all values to ZERO.

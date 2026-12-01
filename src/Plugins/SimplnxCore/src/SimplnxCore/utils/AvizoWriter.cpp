@@ -155,6 +155,7 @@ Result<> AvizoWriter::execute()
       try
       {
         (void)closeOutput(ownedFilePtr);
+        // NOLINTNEXTLINE(bugprone-empty-catch): The guard is noexcept, and a failed close here has no caller to report to.
       } catch(...)
       {
       }

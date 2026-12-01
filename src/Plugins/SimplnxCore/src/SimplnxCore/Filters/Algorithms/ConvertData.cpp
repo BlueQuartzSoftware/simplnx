@@ -198,6 +198,7 @@ public:
         }
         else
         {
+          // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
           outputBuffer[index] = static_cast<OutputType>(inputBuffer[index]);
         }
       }

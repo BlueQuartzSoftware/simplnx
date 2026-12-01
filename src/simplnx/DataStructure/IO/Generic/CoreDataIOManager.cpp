@@ -72,7 +72,7 @@ void CoreDataIOManager::addDataStoreFnc()
     }
     return dataStore;
   };
-  addDataStoreCreationFnc(formatName(), dataStoreFnc);
+  addDataStoreCreationFnc(CoreDataIOManager::formatName(), dataStoreFnc);
 }
 
 void CoreDataIOManager::addListStoreFnc()
@@ -118,6 +118,6 @@ void CoreDataIOManager::addListStoreFnc()
     }
     return listStore;
   };
-  addListStoreCreationFnc(formatName(), listStoreFnc);
+  addListStoreCreationFnc(CoreDataIOManager::formatName(), listStoreFnc);
 }
 } // namespace nx::core::generic

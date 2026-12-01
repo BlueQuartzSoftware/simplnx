@@ -1433,22 +1433,8 @@ Result<> ArrayCalculatorParser::parse()
     else
     {
       const auto& prev = items[i - 1];
-      if(IsBinaryOp(prev))
-      {
-        isUnary = true;
-      }
-      else if(prev.kind == ParsedItem::Kind::Operator && prev.op != nullptr && prev.op->kind == OperatorDef::UnaryPrefix)
-      {
-        isUnary = true;
-      }
-      else if(prev.kind == ParsedItem::Kind::LParen)
-      {
-        isUnary = true;
-      }
-      else if(prev.kind == ParsedItem::Kind::Comma)
-      {
-        isUnary = true;
-      }
+      isUnary = IsBinaryOp(prev) || (prev.kind == ParsedItem::Kind::Operator && prev.op != nullptr && prev.op->kind == OperatorDef::UnaryPrefix) || prev.kind == ParsedItem::Kind::LParen ||
+                prev.kind == ParsedItem::Kind::Comma;
     }
 
     if(isUnary)
@@ -1598,14 +1584,8 @@ Result<> ArrayCalculatorParser::parse()
     if(i + 1 < items.size())
     {
       const auto& next = items[i + 1];
-      if(next.kind == ParsedItem::Kind::Scalar || next.kind == ParsedItem::Kind::ArrayRef || next.kind == ParsedItem::Kind::LParen)
-      {
-        hasRight = true;
-      }
-      else if(next.kind == ParsedItem::Kind::Operator && next.op != nullptr)
-      {
-        hasRight = true;
-      }
+      hasRight =
+          next.kind == ParsedItem::Kind::Scalar || next.kind == ParsedItem::Kind::ArrayRef || next.kind == ParsedItem::Kind::LParen || (next.kind == ParsedItem::Kind::Operator && next.op != nullptr);
     }
     if(!hasRight)
     {
@@ -1622,14 +1602,8 @@ Result<> ArrayCalculatorParser::parse()
       if(i + 1 < items.size())
       {
         const auto& next = items[i + 1];
-        if(next.kind == ParsedItem::Kind::Scalar || next.kind == ParsedItem::Kind::ArrayRef || next.kind == ParsedItem::Kind::LParen)
-        {
-          hasRight = true;
-        }
-        else if(next.kind == ParsedItem::Kind::Operator && next.op != nullptr)
-        {
-          hasRight = true;
-        }
+        hasRight = next.kind == ParsedItem::Kind::Scalar || next.kind == ParsedItem::Kind::ArrayRef || next.kind == ParsedItem::Kind::LParen ||
+                   (next.kind == ParsedItem::Kind::Operator && next.op != nullptr);
       }
       if(!hasRight)
       {

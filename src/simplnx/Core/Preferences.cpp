@@ -336,10 +336,11 @@ std::filesystem::path GetHomeDirectory()
 #ifdef _WIN32
   return getenv("USERPROFILE");
 #else
-  const char* homedirPtr = nullptr;
-  if((homedirPtr = getenv("HOME")) == nullptr)
+  const char* homedirPtr = getenv("HOME");
+  if(homedirPtr == nullptr)
   {
-    homedirPtr = getpwuid(getuid())->pw_dir;
+    const passwd* passwordEntryPtr = getpwuid(getuid());
+    homedirPtr = passwordEntryPtr != nullptr ? passwordEntryPtr->pw_dir : "";
   }
   return {homedirPtr};
 #endif

@@ -150,8 +150,8 @@ void INodeGeometry2D::getFaceCoordinates(usize faceId, nonstd::span<FloatVec3Typ
 
 void INodeGeometry2D::deleteEdges()
 {
-  getDataStructureRef().removeData(m_EdgeDataArrayId);
-  m_EdgeDataArrayId.reset();
+  getDataStructureRef().removeData(getEdgeListDataArrayId());
+  setEdgeListId({});
 }
 
 const std::optional<INodeGeometry2D::IdType>& INodeGeometry2D::getUnsharedEdgesId() const
@@ -273,7 +273,7 @@ void INodeGeometry2D::copyMembersInto(INodeGeometry2D& copy, const DataPath& cop
   copy.m_FaceAttributeMatrixId = deepCopyOwnedChild(copyPath, getFaceAttributeMatrix());
   copy.m_UnsharedEdgeListId = adoptCopiedChild<MeshIndexArrayType>(copyPath, k_UnsharedEdgesListName);
   // A 2D geometry owns its faces; its edges are derived by findEdges() and adopted under the shared name.
-  copy.m_EdgeDataArrayId = adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry2D::k_SharedEdgeListName);
+  copy.setEdgeListId(adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry2D::k_SharedEdgeListName));
 }
 
 void INodeGeometry2D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdType, DataObject::IdType>& updatedIdsMap)

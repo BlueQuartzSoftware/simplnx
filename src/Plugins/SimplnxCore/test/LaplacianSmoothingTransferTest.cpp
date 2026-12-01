@@ -172,7 +172,7 @@ public:
     if(m_Trace.armed)
     {
       m_Trace.calls.push_back({m_WriteOperation, startIndex, buffer.size()});
-      attempted_write.assign(buffer.begin(), buffer.end());
+      m_Counters.attempted_write.assign(buffer.begin(), buffer.end());
       if(m_Trace.failure == m_WriteOperation)
       {
         return MakeErrorResult(k_InjectedError, k_InjectedMessage);
@@ -182,12 +182,33 @@ public:
   }
 
   /** @brief Owns a copy of the last attempted write payload, including a refused write. */
-  std::vector<T> attempted_write;
 
 private:
   TransferTrace& m_Trace;
   const Transfer m_ReadOperation;
   const Transfer m_WriteOperation;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    std::vector<T> attempted_write;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 
 /**
@@ -344,8 +365,8 @@ void CheckGraph(const DataStructure& dataStructure, const InputStores& stores, c
     CAPTURE(vertexIdx);
     CHECK(nodesPtr->getValue(vertexIdx) == k_NodeTypes[vertexIdx]);
   }
-  CHECK(stores.nodes->attempted_write.empty());
-  CHECK(stores.edges->attempted_write.empty());
+  CHECK(stores.nodes->counters().attempted_write.empty());
+  CHECK(stores.edges->counters().attempted_write.empty());
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
@@ -377,11 +398,11 @@ TEST_CASE("SimplnxCore::LaplacianSmoothing: bulk failures stop at the failed tra
   CheckTransfers(trace, failure.expected_calls);
   if(failure.operation == Transfer::WriteVertices)
   {
-    CheckPayload(stores.vertices->attempted_write, k_PlainCoordinates);
+    CheckPayload(stores.vertices->counters().attempted_write, k_PlainCoordinates);
   }
   else
   {
-    CHECK(stores.vertices->attempted_write.empty());
+    CHECK(stores.vertices->counters().attempted_write.empty());
   }
   CheckGraph(dataStructure, stores, k_InputCoordinates, true);
 }
@@ -450,7 +471,7 @@ TEST_CASE("SimplnxCore::LaplacianSmoothing: cancellation publishes completed pas
     CHECK(iterations.back().starts_with("Smoothing Iterations: 1/2"));
   }
   CheckTransfers(trace, k_CompleteTransfers.size());
-  CheckPayload(stores.vertices->attempted_write, expected);
+  CheckPayload(stores.vertices->counters().attempted_write, expected);
   CheckGraph(dataStructure, stores, failWrite ? k_InputCoordinates : expected, failWrite);
 }
 
@@ -497,7 +518,7 @@ TEST_CASE("SimplnxCore::LaplacianSmoothing: zero iterations and pre-cancellation
       CHECK(call.operation != Transfer::WriteEdges);
     }
   }
-  CHECK(stores.vertices->attempted_write.empty());
+  CHECK(stores.vertices->counters().attempted_write.empty());
   CheckGraph(dataStructure, stores, k_InputCoordinates, true);
 }
 

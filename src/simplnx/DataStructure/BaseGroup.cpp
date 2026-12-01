@@ -19,9 +19,10 @@ BaseGroup::BaseGroup(DataStructure& dataStructure, std::string name, IdType impo
 
 BaseGroup::BaseGroup(const BaseGroup& other) = default;
 
+// The DataObject move moves only the base subobject, so other.m_DataMap is still valid, and the body uses only the address of other.
 BaseGroup::BaseGroup(BaseGroup&& other) noexcept
 : DataObject(std::move(other))
-, m_DataMap(std::move(other.m_DataMap))
+, m_DataMap(std::move(other.m_DataMap)) // NOLINT(bugprone-use-after-move)
 {
   auto keys = m_DataMap.getKeys();
   for(auto& key : keys)

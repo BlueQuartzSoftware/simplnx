@@ -607,6 +607,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
   usize planesPerBand = 1;
   if(bandReservation.sizeBytes() >= minimumBandBytes)
   {
+    // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): planeBytes > 0 for the non-empty volume this path handles.
     planesPerBand = std::max<usize>(1, std::min(dimZ, static_cast<usize>((bandReservation.sizeBytes() - planeBytes) / (3 * planeBytes))));
     usize grantedBandBytes = 0;
     if(detail::ContourCheckedMultiply(planeBytes, 3 * planesPerBand, grantedBandBytes))
@@ -620,7 +621,9 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     bandReservation.shrinkTo(0); // falls back to the same four-plane footprint this window always used
   }
 
-  const std::array<std::unique_ptr<T[]>, 2> bandStorage = {std::make_unique_for_overwrite<T[]>(planesPerBand * sliceValues), std::make_unique_for_overwrite<T[]>(planesPerBand * sliceValues)};
+  const auto evenBand = std::make_unique_for_overwrite<T[]>(planesPerBand * sliceValues);
+  const auto oddBand = std::make_unique_for_overwrite<T[]>(planesPerBand * sliceValues);
+  const std::array<T*, 2> bandStorage = {evenBand.get(), oddBand.get()};
   const auto outputBand = std::make_unique_for_overwrite<T[]>(planesPerBand * sliceValues);
   const auto previousPlaneCarry = std::make_unique_for_overwrite<T[]>(sliceValues);
   const auto loadBand = [&](usize bandFirstZ, usize bandPlaneCount, T* destination) -> Result<> {
@@ -630,7 +633,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
   usize bandParity = 0;
   usize bandStart = 0;
   usize bandCount = std::min(planesPerBand, dimZ);
-  if(Result<> result = loadBand(bandStart, bandCount, bandStorage[bandParity].get()); result.invalid())
+  if(Result<> result = loadBand(bandStart, bandCount, bandStorage[bandParity]); result.invalid())
   {
     return result;
   }
@@ -642,7 +645,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
 
   while(true)
   {
-    T* currentBandDataPtr = bandStorage[bandParity].get();
+    T* currentBandDataPtr = bandStorage[bandParity];
     const usize currentBandStart = bandStart;
     const usize currentBandCount = bandCount;
     const bool isLastBand = currentBandStart + currentBandCount >= dimZ;
@@ -694,7 +697,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     const usize nextBandStart = currentBandStart + currentBandCount;
     const usize nextBandCount = std::min(planesPerBand, dimZ - nextBandStart);
     const usize nextParity = 1 - bandParity;
-    if(Result<> result = loadBand(nextBandStart, nextBandCount, bandStorage[nextParity].get()); result.invalid())
+    if(Result<> result = loadBand(nextBandStart, nextBandCount, bandStorage[nextParity]); result.invalid())
     {
       return result;
     }
@@ -713,7 +716,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     parallelAlgorithm.setRange(0, sliceValues);
     parallelAlgorithm.execute(detail::ContourRollingPlaneBody<T, PredicateT>{.previous_plane = deferredPreviousPtr,
                                                                              .current_plane = currentBandDataPtr + deferredLocal * sliceValues,
-                                                                             .next_plane = bandStorage[nextParity].get(),
+                                                                             .next_plane = bandStorage[nextParity],
                                                                              .out_plane = outputBand.get(),
                                                                              .offsets = neighborOffsets.data(),
                                                                              .num_offsets = neighborOffsets.size(),

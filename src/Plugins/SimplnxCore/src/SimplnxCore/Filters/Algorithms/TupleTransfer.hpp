@@ -682,9 +682,27 @@ protected:
   {
   }
 
+  /**
+   * @brief Returns the path of the source array.
+   * @return Source array path.
+   */
+  const DataPath& getSourceDataPath() const
+  {
+    return m_SourceDataPath;
+  }
+
+  /**
+   * @brief Returns the path of the destination array.
+   * @return Destination array path.
+   */
+  const DataPath& getDestinationDataPath() const
+  {
+    return m_DestinationDataPath;
+  }
+
+private:
   DataPath m_SourceDataPath;
   DataPath m_DestinationDataPath;
-  size_t m_NumComps = 0;
 };
 
 /**
@@ -721,7 +739,7 @@ public:
   , m_CellRef(dataStructure.template getDataRefAs<DataArrayType>(selectedDataPath).getDataStoreRef())
   , m_FaceRef(dataStructure.template getDataRefAs<DataArrayType>(createdArrayPath).getDataStoreRef())
   {
-    IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(m_SourceDataPath);
+    IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(getSourceDataPath());
     m_NumComps = cellArrayPtr->getNumberOfComponents();
   }
 
@@ -830,6 +848,7 @@ public:
 private:
   DataStoreType& m_CellRef;
   DataStoreType& m_FaceRef;
+  size_t m_NumComps = 0;
 };
 
 /**
@@ -878,7 +897,7 @@ public:
   , m_FaceRef(dataStructure.template getDataRefAs<DataArrayType>(createdArrayPath).getDataStoreRef())
   , m_FeatureIdsRef(dataStructure.template getDataRefAs<FeatureIdsArrayType>(featureIdsArrayPath).getDataStoreRef())
   {
-    IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(m_SourceDataPath);
+    IDataArray* cellArrayPtr = dataStructure.template getDataAs<IDataArray>(getSourceDataPath());
     m_NumComps = cellArrayPtr->getNumberOfComponents();
   }
 
@@ -996,6 +1015,7 @@ public:
 private:
   DataStoreType& m_FeatureDataRef;
   DataStoreType& m_FaceRef;
+  size_t m_NumComps = 0;
   FeatureIdsStoreType& m_FeatureIdsRef;
 };
 

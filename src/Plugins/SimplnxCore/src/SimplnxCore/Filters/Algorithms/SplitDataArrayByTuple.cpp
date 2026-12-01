@@ -788,7 +788,6 @@ const std::atomic_bool& SplitDataArrayByTuple::getCancel()
 Result<> SplitDataArrayByTuple::operator()()
 {
   const auto& inputDataArray = m_DataStructure.getDataRefAs<IArray>(m_InputValues->input_array_path);
-  std::string arrayTypeName = inputDataArray.getTypeName();
   switch(inputDataArray.getArrayType())
   {
   case IArray::ArrayType::DataArray: {

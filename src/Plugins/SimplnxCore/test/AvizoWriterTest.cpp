@@ -178,41 +178,23 @@ public:
   FaultAvizoWriter& operator=(const FaultAvizoWriter&) = delete;
   FaultAvizoWriter& operator=(FaultAvizoWriter&&) = delete;
 
-  usize fail_write_at = 0;
-  usize fail_print_at = 0;
-  std::string_view print_format;
-  bool throw_from_print = false;
-  bool fail_flush = false;
-  bool fail_close = false;
-  bool throw_from_close = false;
-  bool reject_every_write = false;
-  usize write_calls = 0;
-  usize print_calls = 0;
-  usize matching_print_calls = 0;
-  usize flush_calls = 0;
-  usize close_calls = 0;
-  usize observed_element_size = 0;
-  usize observed_requested_elements = 0;
-  usize observed_written_elements = 0;
-  int native_close_status = EOF;
-
 private:
   static usize Write(void* context, FILE* stream, const void* data, usize writeElementSize, usize count)
   {
     auto& self = *static_cast<FaultAvizoWriter*>(context);
-    ++self.write_calls;
-    if(self.reject_every_write)
+    ++self.m_Counters.write_calls;
+    if(self.m_Counters.reject_every_write)
     {
       // The overflow fixture never transfers its deliberately rejected byte count.
       return 0;
     }
-    if(self.write_calls == self.fail_write_at)
+    if(self.m_Counters.write_calls == self.m_Counters.fail_write_at)
     {
-      self.observed_element_size = writeElementSize;
-      self.observed_requested_elements = count;
-      self.observed_written_elements = std::fwrite(data, writeElementSize, count == 0 ? 0 : count - 1, stream);
+      self.m_Counters.observed_element_size = writeElementSize;
+      self.m_Counters.observed_requested_elements = count;
+      self.m_Counters.observed_written_elements = std::fwrite(data, writeElementSize, count == 0 ? 0 : count - 1, stream);
       errno = ENOSPC;
-      return self.observed_written_elements;
+      return self.m_Counters.observed_written_elements;
     }
     return std::fwrite(data, writeElementSize, count, stream);
   }
@@ -220,13 +202,13 @@ private:
   static int Print(void* context, FILE* stream, const char* format, std::va_list args)
   {
     auto& self = *static_cast<FaultAvizoWriter*>(context);
-    ++self.print_calls;
-    if(self.print_format.empty() || self.print_format == format)
+    ++self.m_Counters.print_calls;
+    if(self.m_Counters.print_format.empty() || self.m_Counters.print_format == format)
     {
-      ++self.matching_print_calls;
-      if(self.matching_print_calls == self.fail_print_at)
+      ++self.m_Counters.matching_print_calls;
+      if(self.m_Counters.matching_print_calls == self.m_Counters.fail_print_at)
       {
-        if(self.throw_from_print)
+        if(self.m_Counters.throw_from_print)
         {
           throw std::runtime_error("Injected variadic print failure");
         }
@@ -241,8 +223,8 @@ private:
   static int Flush(void* context, FILE* stream)
   {
     auto& self = *static_cast<FaultAvizoWriter*>(context);
-    ++self.flush_calls;
-    if(self.fail_flush)
+    ++self.m_Counters.flush_calls;
+    if(self.m_Counters.fail_flush)
     {
       errno = EIO;
       return EOF;
@@ -253,27 +235,65 @@ private:
   static int Close(void* context, FILE* stream)
   {
     auto& self = *static_cast<FaultAvizoWriter*>(context);
-    ++self.close_calls;
-    if(self.close_calls != 1)
+    ++self.m_Counters.close_calls;
+    if(self.m_Counters.close_calls != 1)
     {
       // A broken owner must produce a count failure without a second access to a closed stream.
       errno = EIO;
       return EOF;
     }
-    self.native_close_status = std::fclose(stream);
-    if(self.throw_from_close)
+    self.m_Counters.native_close_status = std::fclose(stream);
+    if(self.m_Counters.throw_from_close)
     {
       throw std::runtime_error("Injected consumed-stream close failure");
     }
-    if(self.fail_close)
+    if(self.m_Counters.fail_close)
     {
       errno = EIO;
       return EOF;
     }
-    return self.native_close_status;
+    return self.m_Counters.native_close_status;
   }
 
   typename WriterType::OutputOperations m_Operations;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    usize fail_write_at = 0;
+    usize fail_print_at = 0;
+    std::string_view print_format;
+    bool throw_from_print = false;
+    bool fail_flush = false;
+    bool fail_close = false;
+    bool throw_from_close = false;
+    bool reject_every_write = false;
+    usize write_calls = 0;
+    usize print_calls = 0;
+    usize matching_print_calls = 0;
+    usize flush_calls = 0;
+    usize close_calls = 0;
+    usize observed_element_size = 0;
+    usize observed_requested_elements = 0;
+    usize observed_written_elements = 0;
+    int native_close_status = EOF;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 /**
  * @enum StageFault
@@ -383,8 +403,8 @@ protected:
 template <class WriterType>
 void CheckClosedOnce(const WriterType& writer, const AvizoFixture& fixture)
 {
-  CHECK(writer.close_calls == 1);
-  CHECK(writer.native_close_status == 0);
+  CHECK(writer.counters().close_calls == 1);
+  CHECK(writer.counters().native_close_status == 0);
   std::error_code error;
   CHECK(std::filesystem::remove(fixture.values.output_file, error));
   CHECK_FALSE(error);
@@ -403,21 +423,21 @@ void CheckBinaryWindowFailure(usize failedWindow, bool closeAlsoFails)
 {
   AvizoFixture fixture(131073, true);
   FaultAvizoWriter<AlgorithmType> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-  writer.fail_write_at = failedWindow;
-  writer.fail_close = closeAlsoFails;
+  writer.counters().fail_write_at = failedWindow;
+  writer.counters().fail_close = closeAlsoFails;
   const auto result = writer.execute();
   CheckOutputFailure(result, fixture);
   REQUIRE(result.invalid());
   REQUIRE(result.errors().size() == (closeAlsoFails ? usize{2} : usize{1}));
   const auto& message = result.errors().front().message;
-  CHECK(message.find(std::to_string(writer.observed_requested_elements)) != std::string::npos);
-  CHECK(message.find(std::to_string(writer.observed_written_elements)) != std::string::npos);
-  CHECK(message.find(std::to_string(writer.observed_element_size)) != std::string::npos);
-  CHECK(message.find(std::to_string(writer.observed_requested_elements * writer.observed_element_size)) != std::string::npos);
-  CHECK(message.find(std::to_string(writer.observed_written_elements * writer.observed_element_size)) != std::string::npos);
+  CHECK(message.find(std::to_string(writer.counters().observed_requested_elements)) != std::string::npos);
+  CHECK(message.find(std::to_string(writer.counters().observed_written_elements)) != std::string::npos);
+  CHECK(message.find(std::to_string(writer.counters().observed_element_size)) != std::string::npos);
+  CHECK(message.find(std::to_string(writer.counters().observed_requested_elements * writer.counters().observed_element_size)) != std::string::npos);
+  CHECK(message.find(std::to_string(writer.counters().observed_written_elements * writer.counters().observed_element_size)) != std::string::npos);
   CHECK(fixture.source->read_calls == failedWindow);
-  CHECK(writer.write_calls == failedWindow);
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().write_calls == failedWindow);
+  CHECK(writer.counters().flush_calls == 0);
   if(closeAlsoFails)
   {
     CHECK(result.errors().back().message.find(fixture.values.output_file.string()) != std::string::npos);
@@ -431,13 +451,13 @@ void CheckTextFailure(std::string_view format, bool binary, usize expectedReads)
 {
   AvizoFixture fixture(65537, binary);
   FaultAvizoWriter<AlgorithmType> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-  writer.print_format = format;
-  writer.fail_print_at = 1;
+  writer.counters().print_format = format;
+  writer.counters().fail_print_at = 1;
   const auto result = writer.execute();
   CheckOutputFailure(result, fixture);
-  CHECK(writer.matching_print_calls == 1);
+  CHECK(writer.counters().matching_print_calls == 1);
   CHECK(fixture.source->read_calls == expectedReads);
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().flush_calls == 0);
   CheckClosedOnce(writer, fixture);
 }
 
@@ -448,7 +468,7 @@ void CheckSourceWarnings(bool readFails, bool closeFails)
   fixture.source->fail_read_at = readFails ? 2 : 0;
   fixture.source->warn_on_read = true;
   FaultAvizoWriter<AlgorithmType> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-  writer.fail_close = closeFails;
+  writer.counters().fail_close = closeFails;
   const auto result = writer.execute();
   CHECK(result.valid() == (!readFails && !closeFails));
   if(readFails || closeFails)
@@ -468,8 +488,8 @@ void CheckSourceWarnings(bool readFails, bool closeFails)
   CHECK(result.warnings()[0].code == -92573);
   CHECK(result.warnings()[1].code == (readFails ? -92574 : -92573));
   CHECK(fixture.source->read_calls == 2);
-  CHECK(writer.write_calls == (readFails ? usize{1} : (std::is_same_v<AlgorithmType, WriteAvizoUniformCoordinate> ? usize{2} : usize{5})));
-  CHECK(writer.flush_calls == (readFails ? usize{0} : usize{1}));
+  CHECK(writer.counters().write_calls == (readFails ? usize{1} : (std::is_same_v<AlgorithmType, WriteAvizoUniformCoordinate> ? usize{2} : usize{5})));
+  CHECK(writer.counters().flush_calls == (readFails ? usize{0} : usize{1}));
   CheckClosedOnce(writer, fixture);
 }
 } // namespace
@@ -513,23 +533,23 @@ TEST_CASE("SimplnxCore::AvizoWriter: Final feature newline is checked", "[Simpln
   if(rectilinear)
   {
     FaultAvizoWriter<WriteAvizoRectilinearCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-    writer.print_format = "\n";
-    writer.fail_print_at = 2;
+    writer.counters().print_format = "\n";
+    writer.counters().fail_print_at = 2;
     const auto result = writer.execute();
     CheckOutputFailure(result, fixture);
-    CHECK(writer.write_calls == (writeBinary ? usize{1} : usize{0}));
-    CHECK(writer.matching_print_calls == 2);
+    CHECK(writer.counters().write_calls == (writeBinary ? usize{1} : usize{0}));
+    CHECK(writer.counters().matching_print_calls == 2);
     CheckClosedOnce(writer, fixture);
   }
   else
   {
     FaultAvizoWriter<WriteAvizoUniformCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-    writer.print_format = "\n";
-    writer.fail_print_at = 2;
+    writer.counters().print_format = "\n";
+    writer.counters().fail_print_at = 2;
     const auto result = writer.execute();
     CheckOutputFailure(result, fixture);
-    CHECK(writer.write_calls == (writeBinary ? usize{1} : usize{0}));
-    CHECK(writer.matching_print_calls == 2);
+    CHECK(writer.counters().write_calls == (writeBinary ? usize{1} : usize{0}));
+    CHECK(writer.counters().matching_print_calls == 2);
     CheckClosedOnce(writer, fixture);
   }
   CHECK(fixture.source->read_calls == 1);
@@ -547,12 +567,12 @@ TEST_CASE("SimplnxCore::AvizoWriter: Rectilinear coordinate failures stop later 
     const usize failedWrite = GENERATE(usize{2}, usize{3}, usize{4});
     AvizoFixture fixture(8, true);
     FaultAvizoWriter<WriteAvizoRectilinearCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-    writer.fail_write_at = failedWrite;
+    writer.counters().fail_write_at = failedWrite;
     const auto result = writer.execute();
     CheckOutputFailure(result, fixture);
-    CHECK(writer.write_calls == failedWrite);
+    CHECK(writer.counters().write_calls == failedWrite);
     CHECK(fixture.source->read_calls == 1);
-    CHECK(writer.flush_calls == 0);
+    CHECK(writer.counters().flush_calls == 0);
     CheckClosedOnce(writer, fixture);
   }
   SECTION("Axis newline")
@@ -561,12 +581,12 @@ TEST_CASE("SimplnxCore::AvizoWriter: Rectilinear coordinate failures stop later 
     const bool writeBinary = GENERATE(false, true);
     AvizoFixture fixture(8, writeBinary);
     FaultAvizoWriter<WriteAvizoRectilinearCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-    writer.print_format = "\n";
-    writer.fail_print_at = 2 + failedAxis;
+    writer.counters().print_format = "\n";
+    writer.counters().fail_print_at = 2 + failedAxis;
     const auto result = writer.execute();
     CheckOutputFailure(result, fixture);
-    CHECK(writer.write_calls == (writeBinary ? 1 + failedAxis : usize{0}));
-    CHECK(writer.matching_print_calls == 2 + failedAxis);
+    CHECK(writer.counters().write_calls == (writeBinary ? 1 + failedAxis : usize{0}));
+    CHECK(writer.counters().matching_print_calls == 2 + failedAxis);
     CheckClosedOnce(writer, fixture);
   }
   SECTION("ASCII coordinate")
@@ -582,12 +602,12 @@ TEST_CASE("SimplnxCore::AvizoWriter: Flush and consuming close failures are chec
   const bool closeFails = GENERATE(false, true);
   AvizoFixture fixture(1, true);
   FaultAvizoWriter<StageAvizoWriter> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-  writer.fail_flush = flushFails;
-  writer.fail_close = closeFails;
+  writer.counters().fail_flush = flushFails;
+  writer.counters().fail_close = closeFails;
   const auto result = writer.execute();
   CHECK(writer.header_calls == 1);
   CHECK(writer.data_calls == 1);
-  CHECK(writer.flush_calls == 1);
+  CHECK(writer.counters().flush_calls == 1);
   CHECK(result.valid() == (!flushFails && !closeFails));
   if(flushFails || closeFails)
   {
@@ -609,7 +629,7 @@ TEST_CASE("SimplnxCore::AvizoWriter: Stage Result errors precede consuming close
   AvizoFixture fixture(1, true);
   FaultAvizoWriter<StageAvizoWriter> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
   writer.fault = headerFails ? StageFault::HeaderResult : StageFault::DataResult;
-  writer.fail_close = true;
+  writer.counters().fail_close = true;
   const auto result = writer.execute();
   REQUIRE(result.invalid());
   REQUIRE(result.errors().size() == 2);
@@ -617,7 +637,7 @@ TEST_CASE("SimplnxCore::AvizoWriter: Stage Result errors precede consuming close
   CHECK(result.errors()[1].message.find(fixture.values.output_file.string()) != std::string::npos);
   CHECK(result.errors()[1].message.find("close") != std::string::npos);
   CHECK(writer.data_calls == (headerFails ? usize{0} : usize{1}));
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().flush_calls == 0);
   REQUIRE(result.warnings().size() == (headerFails ? usize{1} : usize{2}));
   CHECK(result.warnings().front().code == -92571);
   CheckClosedOnce(writer, fixture);
@@ -631,7 +651,7 @@ TEST_CASE("SimplnxCore::AvizoWriter: Stage exceptions close once", "[SimplnxCore
   AvizoFixture fixture(1, true);
   FaultAvizoWriter<StageAvizoWriter> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
   writer.fault = fault;
-  writer.fail_close = closeFails;
+  writer.counters().fail_close = closeFails;
   const auto result = writer.execute();
   CheckOutputFailure(result, fixture);
   REQUIRE(result.invalid());
@@ -639,7 +659,7 @@ TEST_CASE("SimplnxCore::AvizoWriter: Stage exceptions close once", "[SimplnxCore
   const bool dataStage = fault == StageFault::DataStandard || fault == StageFault::DataUnknown;
   CHECK(result.errors().front().message.find(dataStage ? "data" : "header") != std::string::npos);
   CHECK(writer.data_calls == (dataStage ? usize{1} : usize{0}));
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().flush_calls == 0);
   CHECK(result.warnings().size() == (dataStage ? usize{1} : usize{0}));
   CheckClosedOnce(writer, fixture);
 }
@@ -652,9 +672,9 @@ TEST_CASE("SimplnxCore::AvizoWriter: Allocation exceptions preserve their type a
   AvizoFixture fixture(1, true);
   FaultAvizoWriter<StageAvizoWriter> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
   writer.fault = fault;
-  writer.fail_close = closeFails;
+  writer.counters().fail_close = closeFails;
   CHECK_THROWS_AS(writer.execute(), std::bad_alloc);
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().flush_calls == 0);
   CheckClosedOnce(writer, fixture);
 }
 
@@ -664,9 +684,9 @@ TEST_CASE("SimplnxCore::AvizoWriter: Callback print exceptions and close excepti
   const bool printThrows = GENERATE(false, true);
   AvizoFixture fixture(1, true);
   FaultAvizoWriter<WriteAvizoUniformCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
-  writer.fail_print_at = printThrows ? 1 : 0;
-  writer.throw_from_print = printThrows;
-  writer.throw_from_close = !printThrows;
+  writer.counters().fail_print_at = printThrows ? 1 : 0;
+  writer.counters().throw_from_print = printThrows;
+  writer.counters().throw_from_close = !printThrows;
   const auto result = writer.execute();
   CheckOutputFailure(result, fixture);
   CHECK(fixture.source->read_calls == (printThrows ? usize{0} : usize{1}));
@@ -695,13 +715,13 @@ TEST_CASE("SimplnxCore::AvizoWriter: Faults remain local to one writer", "[Simpl
   AvizoFixture healthy(1, true);
   FaultAvizoWriter<WriteAvizoUniformCoordinate> first(failed.data_structure, failed.handler, failed.should_cancel, &failed.values);
   FaultAvizoWriter<WriteAvizoUniformCoordinate> second(healthy.data_structure, healthy.handler, healthy.should_cancel, &healthy.values);
-  first.fail_write_at = 1;
+  first.counters().fail_write_at = 1;
   const auto firstResult = first.execute();
   const auto secondResult = second.execute();
   REQUIRE(firstResult.invalid());
   REQUIRE(secondResult.valid());
-  CHECK(second.write_calls == 1);
-  CHECK(second.flush_calls == 1);
+  CHECK(second.counters().write_calls == 1);
+  CHECK(second.counters().flush_calls == 1);
   CheckClosedOnce(first, failed);
   CheckClosedOnce(second, healthy);
 }
@@ -717,12 +737,12 @@ TEST_CASE("SimplnxCore::AvizoWriter: Byte-count overflow stops before the transf
     std::swap(writer.element_size, writer.element_count);
   }
   // The test operation reports any call without accessing the one-byte source.
-  writer.reject_every_write = true;
+  writer.counters().reject_every_write = true;
   const auto result = writer.execute();
   CheckOutputFailure(result, fixture);
   REQUIRE(result.invalid());
   CHECK(result.errors().front().message.find(std::to_string(std::numeric_limits<usize>::max())) != std::string::npos);
-  CHECK(writer.write_calls == 0);
-  CHECK(writer.flush_calls == 0);
+  CHECK(writer.counters().write_calls == 0);
+  CHECK(writer.counters().flush_calls == 0);
   CheckClosedOnce(writer, fixture);
 }

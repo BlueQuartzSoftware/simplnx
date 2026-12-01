@@ -458,6 +458,7 @@ Result<AxisProjection2DPlan> CreateAxisProjection2DPlan(const SizeVec3Type& dims
     usize minimumRowBytes = 0;
     if(AxisProjectionCheckedAdd(fixedColumnBytes, rowInputBytes, minimumRowBytes) && minimumRowBytes <= availableBytes)
     {
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): rowInputBytes > 0, because an empty volume returned above.
       const usize rowCount = std::min(dimY, (availableBytes - fixedColumnBytes) / rowInputBytes);
       plan.route = AxisProjection2DRoute::AssociativeYRows;
       plan.block_rows = rowCount;

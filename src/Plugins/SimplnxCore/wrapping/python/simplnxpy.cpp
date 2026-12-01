@@ -406,6 +406,7 @@ static auto BindNeighborList(py::handle scope, const char* name)
       "get_value",
       [](const NeighborListType& self, int32 grainId, int32 index) {
         bool ok = false;
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
         int32 value = self.getValue(grainId, index, ok);
         if(!ok)
         {
@@ -892,8 +893,9 @@ PYBIND11_MODULE(simplnx, mod)
   uuid.def("__getitem__", [](const Uuid& self, usize i) { return static_cast<uint8>(self.data.at(i)); });
   uuid.def("__setitem__", [](Uuid& self, usize i, uint8 value) { self.data.at(i) = std::byte{value}; });
   uuid.def("__len__", [](const Uuid& self) { return self.data.size(); });
-  uuid.def(py::self == py::self);
-  uuid.def(py::self != py::self);
+  // pybind11 binds an operator by writing it on py::self placeholders.
+  uuid.def(py::self == py::self); // NOLINT(misc-redundant-expression)
+  uuid.def(py::self != py::self); // NOLINT(misc-redundant-expression)
   uuid.def(py::hash(py::self));
   uuid.def_property_readonly("bytes", [](const Uuid& self) { return py::bytes(reinterpret_cast<const char*>(self.data.data()), self.data.size()); });
 

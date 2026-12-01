@@ -12,13 +12,13 @@ using namespace nx::core;
 TriangleGeom::TriangleGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry2D(dataStructure, std::move(name))
 {
-  m_UnitDimensionality = 2;
+  setUnitDimensionality(2);
 }
 
 TriangleGeom::TriangleGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry2D(dataStructure, std::move(name), importId)
 {
-  m_UnitDimensionality = 2;
+  setUnitDimensionality(2);
 }
 
 IGeometry::Type TriangleGeom::getGeomType() const
@@ -81,10 +81,10 @@ std::shared_ptr<DataObject> TriangleGeom::deepCopy(const DataPath& copyPath)
     auto dataMapCopy = getDataMap().deepCopy(copyPath);
 
     INodeGeometry2D::copyMembersInto(*copy, copyPath);
-    copy->m_FaceListId = deepCopyOwnedChild(copyPath, getFaces());
-    copy->m_CellContainingVertDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert);
-    copy->m_CellNeighborsDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors);
-    copy->m_CellCentroidsDataArrayId = adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids);
+    copy->setFaceListId(deepCopyOwnedChild(copyPath, getFaces()));
+    copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
+    copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
+    copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
 
     return copy;
   }
@@ -103,7 +103,7 @@ usize TriangleGeom::getNumberOfVerticesPerFace() const
 
 Result<> TriangleGeom::findElementSizes(bool recalculate)
 {
-  auto* triangleSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* triangleSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(triangleSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -115,20 +115,20 @@ Result<> TriangleGeom::findElementSizes(bool recalculate)
     triangleSizesPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(triangleSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-2230, "TriangleGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
   geometry_helpers::topology::Find2DElementAreas(getFaces(), getVertices(), triangleSizesPtr);
-  m_ElementSizesId = triangleSizesPtr->getId();
+  setElementSizesId(triangleSizesPtr->getId());
 
   return {};
 }
 
 Result<> TriangleGeom::findElementsContainingVert(bool recalculate)
 {
-  auto* trianglesContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellContainingVertDataArrayId);
+  auto* trianglesContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementContainingVertId());
   if(trianglesContainingVertPtr != nullptr && !recalculate)
   {
     return {};
@@ -139,7 +139,7 @@ Result<> TriangleGeom::findElementsContainingVert(bool recalculate)
     trianglesContainingVertPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltsContainingVert, getId());
     if(trianglesContainingVertPtr == nullptr)
     {
-      m_CellContainingVertDataArrayId.reset();
+      setElementContainingVertId({});
       return MakeErrorResult(-2231, "TriangleGeom Error: Unable to find or create a valid dynamic list array.");
     }
   }
@@ -147,17 +147,17 @@ Result<> TriangleGeom::findElementsContainingVert(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindElementsContainingVert<uint16, MeshIndexType>(getFaces(), trianglesContainingVertPtr, getNumberOfVertices());
   if(findResult.invalid())
   {
-    m_CellContainingVertDataArrayId.reset();
+    setElementContainingVertId({});
     return findResult;
   }
-  m_CellContainingVertDataArrayId = trianglesContainingVertPtr->getId();
+  setElementContainingVertId(trianglesContainingVertPtr->getId());
 
   return {};
 }
 
 Result<> TriangleGeom::findElementNeighbors(bool recalculate)
 {
-  auto* triangleNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellNeighborsDataArrayId);
+  auto* triangleNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementNeighborsId());
   if(triangleNeighborsPtr != nullptr && !recalculate)
   {
     return {};
@@ -166,7 +166,7 @@ Result<> TriangleGeom::findElementNeighbors(bool recalculate)
   Result<> result = findElementsContainingVert(recalculate);
   if(result.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return result;
   }
   if(triangleNeighborsPtr == nullptr)
@@ -174,17 +174,17 @@ Result<> TriangleGeom::findElementNeighbors(bool recalculate)
     triangleNeighborsPtr = ElementDynamicListType::Create(*getDataStructure(), k_EltNeighbors, getId());
     if(triangleNeighborsPtr == nullptr)
     {
-      m_CellNeighborsDataArrayId.reset();
+      setElementNeighborsId({});
       return MakeErrorResult(-2232, "TriangleGeom Error: Unable to find or create a dynamic list array.");
     }
   }
 
-  m_CellNeighborsDataArrayId = triangleNeighborsPtr->getId();
+  setElementNeighborsId(triangleNeighborsPtr->getId());
 
   auto findResult = geometry_helpers::connectivity::FindElementNeighbors<uint16, MeshIndexType>(getFaces(), getElementsContainingVert(), triangleNeighborsPtr, Type::Triangle);
   if(findResult.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return findResult;
   }
 
@@ -193,7 +193,7 @@ Result<> TriangleGeom::findElementNeighbors(bool recalculate)
 
 Result<> TriangleGeom::findElementCentroids(bool recalculate)
 {
-  auto* triangleCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_CellCentroidsDataArrayId);
+  auto* triangleCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementCentroidsId());
   if(triangleCentroidsPtr != nullptr && !recalculate)
   {
     return {};
@@ -206,12 +206,12 @@ Result<> TriangleGeom::findElementCentroids(bool recalculate)
   }
   if(triangleCentroidsPtr == nullptr)
   {
-    m_CellCentroidsDataArrayId.reset();
+    setElementCentroidsId({});
     return MakeErrorResult(-2233, "TriangleGeom Error: Unable to find or create a valid element centroids array or data store.");
   }
 
   geometry_helpers::topology::FindElementCentroids(getFaces(), getVertices(), triangleCentroidsPtr);
-  m_CellCentroidsDataArrayId = triangleCentroidsPtr->getId();
+  setElementCentroidsId(triangleCentroidsPtr->getId());
 
   return {};
 }
@@ -236,7 +236,7 @@ void TriangleGeom::getShapeFunctions([[maybe_unused]] const Vec3<float64>& pCoor
 
 Result<> TriangleGeom::findEdges(bool recalculate)
 {
-  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<UInt64ArrayType>(m_EdgeDataArrayId);
+  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<UInt64ArrayType>(getEdgeListDataArrayId());
   if(edgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -248,7 +248,7 @@ Result<> TriangleGeom::findEdges(bool recalculate)
     edgeListPtr = DataArray<uint64>::Create(*getDataStructure(), k_SharedEdgeListName, std::move(dataStore), getId());
     if(edgeListPtr == nullptr)
     {
-      m_EdgeDataArrayId.reset();
+      setEdgeListId({});
       return MakeErrorResult(-2234, "TriangleGeom Error: Unable to find or create a valid shared edges array or data store.");
     }
   }
@@ -256,17 +256,17 @@ Result<> TriangleGeom::findEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::Find2DElementEdges(getFaces(), edgeListPtr);
   if(findResult.invalid())
   {
-    m_EdgeDataArrayId.reset();
+    setEdgeListId({});
     return findResult;
   }
-  m_EdgeDataArrayId = edgeListPtr->getId();
+  setEdgeListId(edgeListPtr->getId());
 
   return {};
 }
 
 Result<> TriangleGeom::findUnsharedEdges(bool recalculate)
 {
-  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedEdgeListId);
+  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedEdgesId());
   if(unsharedEdgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -279,17 +279,17 @@ Result<> TriangleGeom::findUnsharedEdges(bool recalculate)
   }
   if(unsharedEdgeListPtr == nullptr)
   {
-    m_UnsharedEdgeListId.reset();
+    setUnsharedEdgesId({});
     return MakeErrorResult(-2235, "TriangleGeom Error: Unable to find or create a valid unshared edges array or data store.");
   }
 
   auto findResult = geometry_helpers::connectivity::Find2DUnsharedEdges(getFaces(), unsharedEdgeListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedEdgeListId.reset();
+    setUnsharedEdgesId({});
     return findResult;
   }
-  m_UnsharedEdgeListId = unsharedEdgeListPtr->getId();
+  setUnsharedEdgesId(unsharedEdgeListPtr->getId());
 
   return {};
 }

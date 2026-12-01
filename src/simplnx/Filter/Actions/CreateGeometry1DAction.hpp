@@ -116,7 +116,7 @@ public:
       return MakeErrorResult(-5406, fmt::format("{}CreateGeometry1DAction: Could not find edges array at path '{}'", k_Prefix, m_InputEdges.toString()));
     }
 
-    auto geometry1dPtr = Geometry1DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath).value());
+    auto geometry1dPtr = Geometry1DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
     DimensionType edgeTupleShape = {m_NumEdges};
     DimensionType vertexTupleShape = {m_NumVertices};
 

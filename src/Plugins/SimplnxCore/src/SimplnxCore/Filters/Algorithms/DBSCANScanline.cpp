@@ -2384,7 +2384,14 @@ struct GridBitMapFactory
 class HyperGridBitMap
 {
 public:
-  std::vector<std::vector<usize>> grid_voxels; // Maps each occupied grid to its source tuple indices.
+  /**
+   * @brief Returns the source tuple indices of each occupied grid.
+   * @return One index list per occupied grid.
+   */
+  const std::vector<std::vector<usize>>& getGridVoxels() const
+  {
+    return m_GridVoxels;
+  }
 
   /**
    * @brief Moves the constructor-time bulk-I/O, coordinate or grid-sizing result to the caller.
@@ -2403,6 +2410,26 @@ protected:
    */
   HyperGridBitMap() = default;
 
+  /**
+   * @brief Returns the grid membership for a subclass constructor to fill.
+   * @return One index list per occupied grid.
+   */
+  std::vector<std::vector<usize>>& getGridVoxelsRef()
+  {
+    return m_GridVoxels;
+  }
+
+  /**
+   * @brief Stores the constructor-time status that takeInitializationResult() returns.
+   * @param result Coordinate or grid-sizing error, or success.
+   */
+  void setInitializationResult(Result<> result)
+  {
+    m_InitializationResult = std::move(result);
+  }
+
+private:
+  std::vector<std::vector<usize>> m_GridVoxels; // Maps each occupied grid to its source tuple indices.
   Result<> m_InitializationResult;
 };
 
@@ -2462,7 +2489,7 @@ public:
       Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
       if(readResult.invalid())
       {
-        m_InitializationResult = std::move(readResult);
+        setInitializationResult(std::move(readResult));
         return;
       }
 
@@ -2479,7 +2506,7 @@ public:
         Result<> finiteResult = dbscan_common::CheckFiniteCoordinates<3>(arrayPath, startTup + local, {xVal, yVal, zVal});
         if(finiteResult.invalid())
         {
-          m_InitializationResult = std::move(finiteResult);
+          setInitializationResult(std::move(finiteResult));
           return;
         }
 
@@ -2512,7 +2539,7 @@ public:
     Result<std::array<usize, 3>> dimsResult = dbscan_common::ComputeGridDimensions<3>(arrayPath, bounds, sideLength);
     if(dimsResult.invalid())
     {
-      m_InitializationResult = ConvertResult(std::move(dimsResult));
+      setInitializationResult(ConvertResult(std::move(dimsResult)));
       return;
     }
     const std::array<usize, 3> dims = dimsResult.value();
@@ -2533,7 +2560,7 @@ public:
           Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
           if(readResult.invalid())
           {
-            m_InitializationResult = std::move(readResult);
+            setInitializationResult(std::move(readResult));
             return;
           }
 
@@ -2573,7 +2600,7 @@ public:
           }
         }
 
-        grid_voxels = std::vector<std::vector<usize>>(activeGridCount, std::vector<usize>(0));
+        getGridVoxelsRef() = std::vector<std::vector<usize>>(activeGridCount, std::vector<usize>(0));
         for(usize startTup = 0; startTup < numTuples; startTup += k_ChunkTuples)
         {
           if(shouldCancel)
@@ -2585,7 +2612,7 @@ public:
           Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
           if(readResult.invalid())
           {
-            m_InitializationResult = std::move(readResult);
+            setInitializationResult(std::move(readResult));
             return;
           }
 
@@ -2601,13 +2628,13 @@ public:
             usize zPos = std::floor((static_cast<float32>(chunkBuf[local * numComps + 2]) - origin[2]) / spacing[2]);
 
             usize bin = (zPos * dims[1] * dims[0]) + (yPos * dims[0]) + xPos;
-            grid_voxels[gridMap[bin]].push_back(tup);
+            getGridVoxelsRef()[gridMap[bin]].push_back(tup);
           }
         }
       }
 
       // Release construction capacity before clustering retains this index.
-      for(auto& grid : grid_voxels)
+      for(auto& grid : getGridVoxelsRef())
       {
         grid.shrink_to_fit();
       }
@@ -2628,9 +2655,9 @@ public:
         return;
       }
 
-      x_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
-      y_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
-      z_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), zSet.size());
+      x_table = GridBitMapFactory::CreateGridBitMap(getGridVoxelsRef().size(), xSet.size());
+      y_table = GridBitMapFactory::CreateGridBitMap(getGridVoxelsRef().size(), ySet.size());
+      z_table = GridBitMapFactory::CreateGridBitMap(getGridVoxelsRef().size(), zSet.size());
 
       if(shouldCancel)
       {
@@ -2717,7 +2744,7 @@ public:
       Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
       if(readResult.invalid())
       {
-        m_InitializationResult = std::move(readResult);
+        setInitializationResult(std::move(readResult));
         return;
       }
 
@@ -2733,7 +2760,7 @@ public:
         Result<> finiteResult = dbscan_common::CheckFiniteCoordinates<2>(arrayPath, startTup + local, {xVal, yVal});
         if(finiteResult.invalid())
         {
-          m_InitializationResult = std::move(finiteResult);
+          setInitializationResult(std::move(finiteResult));
           return;
         }
 
@@ -2763,7 +2790,7 @@ public:
     Result<std::array<usize, 2>> dimsResult = dbscan_common::ComputeGridDimensions<2>(arrayPath, bounds, sideLength);
     if(dimsResult.invalid())
     {
-      m_InitializationResult = ConvertResult(std::move(dimsResult));
+      setInitializationResult(ConvertResult(std::move(dimsResult)));
       return;
     }
     const std::array<usize, 2> dims = dimsResult.value();
@@ -2784,7 +2811,7 @@ public:
           Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
           if(readResult.invalid())
           {
-            m_InitializationResult = std::move(readResult);
+            setInitializationResult(std::move(readResult));
             return;
           }
 
@@ -2821,7 +2848,7 @@ public:
           }
         }
 
-        grid_voxels = std::vector<std::vector<usize>>(activeGridCount, std::vector<usize>(0));
+        getGridVoxelsRef() = std::vector<std::vector<usize>>(activeGridCount, std::vector<usize>(0));
         for(usize startTup = 0; startTup < numTuples; startTup += k_ChunkTuples)
         {
           if(shouldCancel)
@@ -2833,7 +2860,7 @@ public:
           Result<> readResult = inputArray.copyIntoBuffer(startTup * numComps, nonstd::span<T>(chunkBuf.get(), count * numComps));
           if(readResult.invalid())
           {
-            m_InitializationResult = std::move(readResult);
+            setInitializationResult(std::move(readResult));
             return;
           }
 
@@ -2848,13 +2875,13 @@ public:
             usize yPos = std::floor((static_cast<float32>(chunkBuf[local * numComps + 1]) - origin[1]) / spacing[1]);
 
             usize bin = (yPos * dims[0]) + xPos;
-            grid_voxels[gridMap[bin]].push_back(tup);
+            getGridVoxelsRef()[gridMap[bin]].push_back(tup);
           }
         }
       }
 
       // Release construction capacity before clustering retains this index.
-      for(auto& grid : grid_voxels)
+      for(auto& grid : getGridVoxelsRef())
       {
         grid.shrink_to_fit();
       }
@@ -2873,8 +2900,8 @@ public:
         return;
       }
 
-      x_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
-      y_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
+      x_table = GridBitMapFactory::CreateGridBitMap(getGridVoxelsRef().size(), xSet.size());
+      y_table = GridBitMapFactory::CreateGridBitMap(getGridVoxelsRef().size(), ySet.size());
 
       if(shouldCancel)
       {
@@ -3170,9 +3197,9 @@ public:
   Result<> cluster(usize minPoints, DBSCAN::ParseOrder parseOrder, std::mt19937_64::result_type seed = std::mt19937_64::default_seed)
   {
     std::vector<usize> coreGridIds = {};
-    for(usize i = 0; i < m_HyperGridBitMap.grid_voxels.size(); i++)
+    for(usize i = 0; i < m_HyperGridBitMap.getGridVoxels().size(); i++)
     {
-      if(m_HyperGridBitMap.grid_voxels[i].size() >= minPoints)
+      if(m_HyperGridBitMap.getGridVoxels()[i].size() >= minPoints)
       {
         coreGridIds.push_back(i);
       }
@@ -3209,7 +3236,7 @@ public:
       return {};
     }
 
-    m_ClusterForest.initialize(m_HyperGridBitMap.grid_voxels.size());
+    m_ClusterForest.initialize(m_HyperGridBitMap.getGridVoxels().size());
     for(usize& coreGridId : coreGridIds)
     {
       if(m_ShouldCancel)
@@ -3235,7 +3262,7 @@ public:
         }
         if(mergeResult.value())
         {
-          if(m_HyperGridBitMap.grid_voxels[gridId].size() < minPoints && m_ClusterForest.cluster_forest_nodes[gridId].parent == gridId)
+          if(m_HyperGridBitMap.getGridVoxels()[gridId].size() < minPoints && m_ClusterForest.cluster_forest_nodes[gridId].parent == gridId)
           {
             m_ClusterForest.cluster_forest_nodes[gridId].parent = coreGridId;
           }
@@ -3254,14 +3281,14 @@ public:
     do
     {
       operations = 0;
-      for(usize i = 0; i < m_HyperGridBitMap.grid_voxels.size(); i++)
+      for(usize i = 0; i < m_HyperGridBitMap.getGridVoxels().size(); i++)
       {
         if(m_ShouldCancel)
         {
           return {};
         }
 
-        if(m_HyperGridBitMap.grid_voxels[i].size() < minPoints)
+        if(m_HyperGridBitMap.getGridVoxels()[i].size() < minPoints)
         {
           std::vector<usize> neighborGrids = NeighborGridQuery(i, m_HyperGridBitMap);
 
@@ -3283,7 +3310,7 @@ public:
               usize neighborGridParent = m_ClusterForest.findClusterRoot(gridId);
               if(activeParent == i)
               {
-                if(m_HyperGridBitMap.grid_voxels[gridId].size() < minPoints && neighborGridParent == gridId)
+                if(m_HyperGridBitMap.getGridVoxels()[gridId].size() < minPoints && neighborGridParent == gridId)
                 {
                   continue;
                 }
@@ -3291,7 +3318,7 @@ public:
               }
               else
               {
-                if(m_HyperGridBitMap.grid_voxels[gridId].size() < minPoints && neighborGridParent == gridId)
+                if(m_HyperGridBitMap.getGridVoxels()[gridId].size() < minPoints && neighborGridParent == gridId)
                 {
                   m_ClusterForest.cluster_forest_nodes[gridId].parent = activeParent;
                 }
@@ -3319,7 +3346,7 @@ public:
     {
       if(m_ClusterForest.cluster_forest_nodes[i].parent == i)
       {
-        if(m_HyperGridBitMap.grid_voxels[i].size() >= minPoints)
+        if(m_HyperGridBitMap.getGridVoxels()[i].size() >= minPoints)
         {
           clusters.push_back(i);
         }
@@ -3354,7 +3381,7 @@ public:
     }
 
     fIdsDataStore.fill(0);
-    for(usize gridIdx = 0; gridIdx < m_HyperGridBitMap.grid_voxels.size(); gridIdx++)
+    for(usize gridIdx = 0; gridIdx < m_HyperGridBitMap.getGridVoxels().size(); gridIdx++)
     {
       if(m_ShouldCancel)
       {
@@ -3362,7 +3389,7 @@ public:
       }
 
       int32 featureId = m_ClusterForest.cluster_forest_nodes[m_ClusterForest.findClusterRoot(gridIdx)].cluster_id;
-      for(usize pointIdx : m_HyperGridBitMap.grid_voxels[gridIdx])
+      for(usize pointIdx : m_HyperGridBitMap.getGridVoxels()[gridIdx])
       {
         fIdsDataStore.setValue(pointIdx, featureId);
       }
@@ -3391,7 +3418,7 @@ private:
    */
   Result<std::vector<float32>> readGridCellCoords(usize gridId) const
   {
-    const auto& indices = m_HyperGridBitMap.grid_voxels[gridId];
+    const auto& indices = m_HyperGridBitMap.getGridVoxels()[gridId];
     const usize dims = static_cast<usize>(HGBPT::k_Dimensions);
     std::vector<float32> coords(indices.size() * dims);
     auto tupleBuf = std::make_unique<T[]>(dims);
@@ -3421,19 +3448,19 @@ private:
    */
   usize processSection(std::vector<usize>& sorted, usize begin, usize end) const
   {
-    const usize threshold = m_HyperGridBitMap.grid_voxels[sorted[begin]].size();
+    const usize threshold = m_HyperGridBitMap.getGridVoxels()[sorted[begin]].size();
 
     usize front = begin;
     usize back = end;
 
     while(true)
     {
-      while(m_HyperGridBitMap.grid_voxels[sorted[front]].size() < threshold)
+      while(m_HyperGridBitMap.getGridVoxels()[sorted[front]].size() < threshold)
       {
         front++;
       }
 
-      while(m_HyperGridBitMap.grid_voxels[sorted[back]].size() > threshold)
+      while(m_HyperGridBitMap.getGridVoxels()[sorted[back]].size() > threshold)
       {
         back--;
       }
@@ -3495,13 +3522,13 @@ private:
     const std::vector<float32>& pCoords = pCoordsResult.value();
     const std::vector<float32>& qCoords = qCoordsResult.value();
 
-    for(usize p = 0; p < m_HyperGridBitMap.grid_voxels[pGridId].size(); p++)
+    for(usize p = 0; p < m_HyperGridBitMap.getGridVoxels()[pGridId].size(); p++)
     {
       if(m_ShouldCancel)
       {
         return {false};
       }
-      for(usize q = 0; q < m_HyperGridBitMap.grid_voxels[qGridId].size(); q++)
+      for(usize q = 0; q < m_HyperGridBitMap.getGridVoxels()[qGridId].size(); q++)
       {
         float64 dist = cluster_utilities::GetDistance(pCoords, dims * p, qCoords, dims * q, dims, m_DistMetric);
         if(dist < m_Epsilon)

@@ -249,6 +249,7 @@ protected:
    */
   void copyMembersInto(IGridGeometry& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_CellDataId;
 };
 } // namespace nx::core

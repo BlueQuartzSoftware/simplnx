@@ -11,13 +11,13 @@ using namespace nx::core;
 QuadGeom::QuadGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry2D(dataStructure, std::move(name))
 {
-  m_UnitDimensionality = 2;
+  setUnitDimensionality(2);
 }
 
 QuadGeom::QuadGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry2D(dataStructure, std::move(name), importId)
 {
-  m_UnitDimensionality = 2;
+  setUnitDimensionality(2);
 }
 
 IGeometry::Type QuadGeom::getGeomType() const
@@ -75,10 +75,10 @@ std::shared_ptr<DataObject> QuadGeom::deepCopy(const DataPath& copyPath)
     auto dataMapCopy = getDataMap().deepCopy(copyPath);
 
     INodeGeometry2D::copyMembersInto(*copy, copyPath);
-    copy->m_FaceListId = deepCopyOwnedChild(copyPath, getFaces());
-    copy->m_CellContainingVertDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert);
-    copy->m_CellNeighborsDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors);
-    copy->m_CellCentroidsDataArrayId = adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids);
+    copy->setFaceListId(deepCopyOwnedChild(copyPath, getFaces()));
+    copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
+    copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
+    copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
 
     return copy;
   }
@@ -102,7 +102,7 @@ usize QuadGeom::getNumberOfVerticesPerFace() const
 
 Result<> QuadGeom::findElementSizes(bool recalculate)
 {
-  auto* quadSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* quadSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(quadSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -115,20 +115,20 @@ Result<> QuadGeom::findElementSizes(bool recalculate)
 
     if(quadSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-2630, "QuadGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
   geometry_helpers::topology::Find2DElementAreas(getFaces(), getVertices(), quadSizesPtr);
-  m_ElementSizesId = quadSizesPtr->getId();
+  setElementSizesId(quadSizesPtr->getId());
 
   return {};
 }
 
 Result<> QuadGeom::findElementsContainingVert(bool recalculate)
 {
-  auto* quadsContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellContainingVertDataArrayId);
+  auto* quadsContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementContainingVertId());
   if(quadsContainingVertPtr != nullptr && !recalculate)
   {
     return {};
@@ -140,7 +140,7 @@ Result<> QuadGeom::findElementsContainingVert(bool recalculate)
 
     if(quadsContainingVertPtr == nullptr)
     {
-      m_CellContainingVertDataArrayId.reset();
+      setElementContainingVertId({});
       return MakeErrorResult(-2631, "QuadGeom Error: Unable to find or create a valid dynamic list array.");
     }
   }
@@ -148,17 +148,17 @@ Result<> QuadGeom::findElementsContainingVert(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindElementsContainingVert<uint16, MeshIndexType>(getFaces(), quadsContainingVertPtr, getNumberOfVertices());
   if(findResult.invalid())
   {
-    m_CellContainingVertDataArrayId.reset();
+    setElementContainingVertId({});
     return findResult;
   }
-  m_CellContainingVertDataArrayId = quadsContainingVertPtr->getId();
+  setElementContainingVertId(quadsContainingVertPtr->getId());
 
   return {};
 }
 
 Result<> QuadGeom::findElementNeighbors(bool recalculate)
 {
-  auto* quadNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellNeighborsDataArrayId);
+  auto* quadNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementNeighborsId());
   if(quadNeighborsPtr != nullptr && !recalculate)
   {
     return {};
@@ -167,7 +167,7 @@ Result<> QuadGeom::findElementNeighbors(bool recalculate)
   Result<> result = findElementsContainingVert(recalculate);
   if(result.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return result;
   }
 
@@ -176,17 +176,17 @@ Result<> QuadGeom::findElementNeighbors(bool recalculate)
     quadNeighborsPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltNeighbors, getId());
     if(quadNeighborsPtr == nullptr)
     {
-      m_CellNeighborsDataArrayId.reset();
+      setElementNeighborsId({});
       return MakeErrorResult(-2632, "QuadGeom Error: Unable to find or create a dynamic list array.");
     }
   }
 
-  m_CellNeighborsDataArrayId = quadNeighborsPtr->getId();
+  setElementNeighborsId(quadNeighborsPtr->getId());
 
   auto findResult = geometry_helpers::connectivity::FindElementNeighbors<uint16, MeshIndexType>(getFaces(), getElementsContainingVert(), quadNeighborsPtr, Type::Quad);
   if(findResult.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return findResult;
   }
 
@@ -195,7 +195,7 @@ Result<> QuadGeom::findElementNeighbors(bool recalculate)
 
 Result<> QuadGeom::findElementCentroids(bool recalculate)
 {
-  auto* quadCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_CellCentroidsDataArrayId);
+  auto* quadCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementCentroidsId());
   if(quadCentroidsPtr != nullptr && !recalculate)
   {
     return {};
@@ -207,13 +207,13 @@ Result<> QuadGeom::findElementCentroids(bool recalculate)
     quadCentroidsPtr = DataArray<float32>::Create(*getDataStructure(), k_EltCentroids, std::move(dataStore), getId());
     if(quadCentroidsPtr == nullptr)
     {
-      m_CellCentroidsDataArrayId.reset();
+      setElementCentroidsId({});
       return MakeErrorResult(-2633, "QuadGeom Error: Unable to find or create a valid element centroids array or data store.");
     }
   }
 
   geometry_helpers::topology::FindElementCentroids(getFaces(), getVertices(), quadCentroidsPtr);
-  m_CellCentroidsDataArrayId = quadCentroidsPtr->getId();
+  setElementCentroidsId(quadCentroidsPtr->getId());
 
   return {};
 }
@@ -240,7 +240,7 @@ void QuadGeom::getShapeFunctions(const Vec3<float64>& pCoords, float64* shape) c
 
 Result<> QuadGeom::findEdges(bool recalculate)
 {
-  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_EdgeDataArrayId);
+  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getEdgeListDataArrayId());
   if(edgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -251,7 +251,7 @@ Result<> QuadGeom::findEdges(bool recalculate)
     edgeListPtr = createSharedEdgeList(0);
     if(edgeListPtr == nullptr)
     {
-      m_EdgeDataArrayId.reset();
+      setEdgeListId({});
       return MakeErrorResult(-2634, "QuadGeom Error: Unable to find or create a valid shared edges array or data store.");
     }
   }
@@ -259,17 +259,17 @@ Result<> QuadGeom::findEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::Find2DElementEdges(getFaces(), edgeListPtr);
   if(findResult.invalid())
   {
-    m_EdgeDataArrayId.reset();
+    setEdgeListId({});
     return findResult;
   }
-  m_EdgeDataArrayId = edgeListPtr->getId();
+  setEdgeListId(edgeListPtr->getId());
 
   return {};
 }
 
 Result<> QuadGeom::findUnsharedEdges(bool recalculate)
 {
-  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedEdgeListId);
+  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedEdgesId());
   if(unsharedEdgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -282,7 +282,7 @@ Result<> QuadGeom::findUnsharedEdges(bool recalculate)
 
     if(unsharedEdgeListPtr == nullptr)
     {
-      m_UnsharedEdgeListId.reset();
+      setUnsharedEdgesId({});
       return MakeErrorResult(-2635, "QuadGeom Error: Unable to find or create a valid unshared edges array or data store.");
     }
   }
@@ -290,10 +290,10 @@ Result<> QuadGeom::findUnsharedEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::Find2DUnsharedEdges<MeshIndexType>(getFaces(), unsharedEdgeListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedEdgeListId.reset();
+    setUnsharedEdgesId({});
     return findResult;
   }
-  m_UnsharedEdgeListId = unsharedEdgeListPtr->getId();
+  setUnsharedEdgesId(unsharedEdgeListPtr->getId());
 
   return {};
 }

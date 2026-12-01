@@ -50,21 +50,37 @@ public:
    */
   Result<usize> createOverflowFile()
   {
-    const fs::path newPath =
-        fs::path(fmt::format("{}/{}_overflow_{}{}", m_InputPath.parent_path().string(), m_InputPath.stem().string(), m_atomic_files_list.size(), m_InputPath.extension().string()));
+    const fs::path newPath = fs::path(fmt::format("{}/{}_overflow_{}{}", m_InputPath.parent_path().string(), m_InputPath.stem().string(), m_AtomicFilesList.size(), m_InputPath.extension().string()));
     auto atomicFileResult = AtomicFile::Create(newPath);
     if(atomicFileResult.invalid())
     {
       return {{nonstd::make_unexpected(atomicFileResult.errors())}};
     }
-    m_atomic_files_list.emplace_back(std::move(atomicFileResult.value()));
+    m_AtomicFilesList.emplace_back(std::move(atomicFileResult.value()));
 
-    return {m_atomic_files_list.size() - 1};
+    return {m_AtomicFilesList.size() - 1};
   }
 
-  std::vector<AtomicFile> m_atomic_files_list;
+  /**
+   * @brief Returns the main output file followed by its overflow files.
+   * @return Atomic output files.
+   */
+  std::vector<AtomicFile>& getAtomicFiles()
+  {
+    return m_AtomicFilesList;
+  }
+
+  /**
+   * @brief Returns the main output file followed by its overflow files.
+   * @return Atomic output files.
+   */
+  const std::vector<AtomicFile>& getAtomicFiles() const
+  {
+    return m_AtomicFilesList;
+  }
 
 private:
+  std::vector<AtomicFile> m_AtomicFilesList;
   fs::path m_InputPath;
 
   LimitBoundAtomicFile(fs::path inputPath)
@@ -93,7 +109,7 @@ struct LimitBoundAtomicFileFactory
     {
       return {{nonstd::make_unexpected(atomicFileResult.errors())}};
     }
-    outClass.m_atomic_files_list.emplace_back(std::move(atomicFileResult.value()));
+    outClass.m_AtomicFilesList.emplace_back(std::move(atomicFileResult.value()));
 
     return {std::move(outClass)};
   }
@@ -406,7 +422,7 @@ public:
   void operator()() const
   {
     // The factory guarantees a valid first AtomicFile.
-    m_Filter->sendThreadSafeProgressMessage(write(m_LimitBoundAtomicFile.m_atomic_files_list[0].tempFilePath(), 0));
+    m_Filter->sendThreadSafeProgressMessage(write(m_LimitBoundAtomicFile.getAtomicFiles()[0].tempFilePath(), 0));
   }
 
   /**
@@ -515,7 +531,7 @@ public:
           }
           return MergeResults(std::move(result), ConvertResult(std::move(overflowFileResult)));
         }
-        return MergeResults(std::move(result), write(m_LimitBoundAtomicFile.m_atomic_files_list[overflowFileResult.value()].tempFilePath(), idx));
+        return MergeResults(std::move(result), write(m_LimitBoundAtomicFile.getAtomicFiles()[overflowFileResult.value()].tempFilePath(), idx));
       }
 
       const IGeometry::MeshIndexType triangle = m_TriangleIndices[idx];
@@ -632,12 +648,12 @@ private:
   ParallelTaskAlgorithm taskRunner;
   taskRunner.setParallelizationEnabled(true);
 
-  for(usize i = 0; i < limitedFile.m_atomic_files_list.size(); i++)
+  for(usize i = 0; i < limitedFile.getAtomicFiles().size(); i++)
   {
     const usize startValue = i * maxTriangles;
     usize endValue = (i + 1) * maxTriangles;
     endValue = std::min<usize>(endValue, nTriangles);
-    taskRunner.execute(SingleOutWrapper(filter, limitedFile.m_atomic_files_list[i].tempFilePath(), endValue, header, triangles, vertices, startValue, shouldCancel));
+    taskRunner.execute(SingleOutWrapper(filter, limitedFile.getAtomicFiles()[i].tempFilePath(), endValue, header, triangles, vertices, startValue, shouldCancel));
   }
 
   taskRunner.wait();
@@ -656,7 +672,7 @@ private:
     return MergeResults(std::move(workerResult), MakeErrorResult(-1, "Filter cancelled"));
   }
 
-  for(auto& atomicFile : limitedFile.m_atomic_files_list)
+  for(auto& atomicFile : limitedFile.getAtomicFiles())
   {
     if(shouldCancel)
     {
@@ -888,7 +904,7 @@ Result<> WriteStlFile::operator()()
   // Publish each temporary file after all workers finish successfully.
   for(auto& limitedAtomicFile : fileList)
   {
-    for(auto& atomicFile : limitedAtomicFile.m_atomic_files_list)
+    for(auto& atomicFile : limitedAtomicFile.getAtomicFiles())
     {
       if(m_ShouldCancel)
       {

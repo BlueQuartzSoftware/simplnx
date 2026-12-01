@@ -175,7 +175,6 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
                                                               const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
 
-  auto pTitleValue = filterArgs.value<StringParameter::ValueType>(k_Title_Key);
   auto pImageLayoutValue = filterArgs.value<ChoicesParameter::ValueType>(k_ImageLayout_Key);
   auto pOutputPathValue = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputPath_Key);
   auto pImagePrefixValue = filterArgs.value<StringParameter::ValueType>(k_ImagePrefix_Key);

@@ -63,6 +63,7 @@ struct WidenIntegerArrayToUInt32Fn
       }
       for(usize i = 0; i < count; ++i)
       {
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
         outBuf[i] = static_cast<uint32>(inBuf[i]);
       }
       if(Result<> r = dst.copyFromBuffer(start, nonstd::span<const uint32>(outBuf.get(), count)); r.invalid())

@@ -264,11 +264,7 @@ public:
    * @brief Moves an array and its data-store ownership.
    * @param other Source array.
    */
-  DataArray(DataArray<T>&& other) noexcept
-  : IDataArray(std::move(other))
-  , m_DataStore(std::move(other.m_DataStore))
-  {
-  }
+  DataArray(DataArray<T>&& other) noexcept = default;
 
   /**
    * @brief Destroys the array.
@@ -737,6 +733,10 @@ public:
    */
   DataArray& operator=(const DataArray& rhs)
   {
+    if(this == &rhs)
+    {
+      return *this;
+    }
     m_DataStore = rhs.m_DataStore;
     return *this;
   }

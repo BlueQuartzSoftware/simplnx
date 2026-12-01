@@ -150,7 +150,8 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   DataGroup* levelZeroGroupPtr = DataGroup::Create(dataStructure, constants::k_LevelZero);
   std::string levelZeroAMName = constants::k_LevelZero.str() + "AM";
   AttributeMatrix* levelZeroAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, levelZeroAMName, {k_Compdimprod * k_Tupledimprod});
-  std::optional<DataPath> levelZeroPath = {DataPath::FromString(constants::k_LevelZero.view()).value()};
+  const std::optional<DataPath> levelZeroPath = DataPath::FromString(constants::k_LevelZero.view());
+  REQUIRE(levelZeroPath.has_value());
 
   ReadHDF5DatasetParameter::ValueType val = {.parent = levelZeroPath, .input_file = "", .datasets = {}};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));

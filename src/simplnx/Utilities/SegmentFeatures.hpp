@@ -154,6 +154,52 @@ public:
   virtual Result<> prepareForSlice(int64 iz, int64 dimX, int64 dimY, int64 dimZ);
 
 protected:
+  /**
+   * @brief Returns the DataStructure the segmentation reads and writes.
+   * @return DataStructure reference.
+   */
+  DataStructure& getDataStructure() const
+  {
+    return m_DataStructure;
+  }
+
+  /**
+   * @brief Returns the cancel flag.
+   * @return Cancel flag reference.
+   */
+  const std::atomic_bool& getShouldCancel() const
+  {
+    return m_ShouldCancel;
+  }
+
+  /**
+   * @brief Returns the number of Features executeCCL found.
+   * @return Feature count, not counting Feature 0.
+   */
+  int32 getFoundFeatures() const
+  {
+    return m_FoundFeatures;
+  }
+
+  /**
+   * @brief Sets whether the grid wraps around its boundaries.
+   * @param isPeriodic True for periodic boundaries.
+   */
+  void setPeriodic(bool isPeriodic)
+  {
+    m_IsPeriodic = isPeriodic;
+  }
+
+  /**
+   * @brief Sets which neighbors count as connected.
+   * @param neighborScheme Face or all-connected neighbors.
+   */
+  void setNeighborScheme(NeighborScheme neighborScheme)
+  {
+    m_NeighborScheme = neighborScheme;
+  }
+
+private:
   DataStructure& m_DataStructure;
   bool m_IsPeriodic = false;
   const std::atomic_bool& m_ShouldCancel;

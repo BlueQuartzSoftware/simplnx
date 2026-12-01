@@ -56,7 +56,7 @@ Result<> CreateAttributeMatrixAction::apply(DataStructure& dataStructure, Mode /
                                               k_Prefix, createdAttributeMatrixPath.toString()));
   }
 
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, createdAttributeMatrixPath.getTargetName(), m_TupleShape, dataStructure.getId(parentPath).value());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, createdAttributeMatrixPath.getTargetName(), m_TupleShape, dataStructure.getId(parentPath));
   if(attributeMatrixPtr == nullptr)
   {
     return MakeErrorResult(-5206, fmt::format("{} Failed to create AttributeMatrix: '{}'", k_Prefix, createdAttributeMatrixPath.toString()));

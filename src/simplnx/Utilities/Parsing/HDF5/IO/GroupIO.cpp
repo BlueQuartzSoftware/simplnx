@@ -30,7 +30,7 @@ thread_local std::optional<std::string> SGroupConstructionFailureName;
  * @return The unchanged name for the base constructor.
  * @throws std::bad_alloc When the calling thread selects this group name.
  */
-const std::string& CheckGroupConstructionForTesting(const std::string& groupName)
+std::string CheckGroupConstructionForTesting(const std::string& groupName)
 {
   if(SGroupConstructionFailureName.has_value() && SGroupConstructionFailureName.value() == groupName)
   {
@@ -100,7 +100,7 @@ GroupIO::GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId)
 
 GroupIO::~GroupIO() noexcept
 {
-  close();
+  GroupIO::close();
 }
 
 hid_t GroupIO::open() const
@@ -267,9 +267,7 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   case H5O_TYPE_DATASET:
     return ObjectType::Dataset;
     break;
-  case H5O_TYPE_NAMED_DATATYPE:
-    break;
-  default:
+  default: // Named datatypes and other object types are Unknown.
     break;
   }
 

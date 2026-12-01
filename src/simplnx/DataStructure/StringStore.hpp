@@ -83,7 +83,7 @@ public:
    *
    * The implementation does not update the stored tuple count.
    */
-  AbstractStringStore& operator=(const std::vector<std::string>& values) override;
+  StringStore& operator=(const std::vector<std::string>& values) override;
 
 private:
   ShapeType m_TupleShape;

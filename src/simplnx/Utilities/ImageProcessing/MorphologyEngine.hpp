@@ -850,6 +850,7 @@ class MorphVectorHistogram
 public:
   MorphVectorHistogram()
   {
+    // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
     const int64 lo = static_cast<int64>(std::numeric_limits<T>::lowest());
     const int64 hi = static_cast<int64>(std::numeric_limits<T>::max());
     m_Vector.assign(static_cast<usize>(hi - lo + 1), 0);
@@ -1031,6 +1032,7 @@ public:
   : m_Max(std::numeric_limits<T>::lowest()) // running window max; walks DOWN toward lowest() as values leave
   , m_Min(std::numeric_limits<T>::max())    // running window min; walks UP toward max() as values leave
   {
+    // NOLINTNEXTLINE(bugprone-signed-char-misuse): int8 is numeric data here, so sign extension is intended.
     const int64 lo = static_cast<int64>(std::numeric_limits<T>::lowest());
     const int64 hi = static_cast<int64>(std::numeric_limits<T>::max());
     m_Vector.assign(static_cast<usize>(hi - lo + 1), 0);
@@ -1834,6 +1836,7 @@ public:
     if(m_Depth == m_Capacity)
     {
       slot = m_Head;
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): the constructor requires a positive capacity.
       m_Head = (m_Head + 1) % m_Capacity;
       ++m_ZLo;
     }
@@ -2462,6 +2465,7 @@ void RunMorphologySlabWindow(const T* slab, T* outSlab, usize dimX, usize dimY, 
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;
@@ -2626,6 +2630,7 @@ void RunBinaryMorphologySlabWindow(const T* slab, T* outSlab, usize dimX, usize 
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;
@@ -3102,6 +3107,7 @@ void RunMorphologyGradientSlabWindow(const T* slab, T* outSlab, usize dimX, usiz
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;

@@ -115,7 +115,8 @@ inline bool RayTriangleIntersect(const Vec3fType& rayOrigin, const Vec3fType& ra
   Vec3fType edge1 = v2 - v1;
   Vec3fType vp1 = p - v1;
   c = edge1.cross(vp1);
-  if((barycentricCoord[0] = n.dot(c)) < 0)
+  barycentricCoord[0] = n.dot(c);
+  if(barycentricCoord[0] < 0)
   {
     return false;
   } // P is on the right side
@@ -124,7 +125,8 @@ inline bool RayTriangleIntersect(const Vec3fType& rayOrigin, const Vec3fType& ra
   Vec3fType edge2 = v0 - v2;
   Vec3fType vp2 = p - v2;
   c = edge2.cross(vp2);
-  if((barycentricCoord[1] = n.dot(c)) < 0)
+  barycentricCoord[1] = n.dot(c);
+  if(barycentricCoord[1] < 0)
   {
     return false; // P is on the right side;
   }

@@ -13,7 +13,7 @@ inline void Base64Decode(char const* input, std::vector<unsigned char>& output)
   int index = 0;
   int data = 0;
   int held = 0;
-  while(int symbol = input[index++])
+  while(int symbol = static_cast<unsigned char>(input[index++]))
   {
     if(symbol == '=')
     {

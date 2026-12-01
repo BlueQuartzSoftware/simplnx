@@ -15,7 +15,7 @@ StringArray* StringArray::Create(DataStructure& dataStructure, const std::string
 StringArray* StringArray::CreateWithValues(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, const CollectionType& strings,
                                            const std::optional<IdType>& parentId)
 {
-  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, name.data()));
+  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, std::string(name)));
   data->m_Strings = std::make_shared<StringStore>(strings, tupleShape);
   if(!AttemptToAddObject(dataStructure, data, parentId))
   {
@@ -27,7 +27,7 @@ StringArray* StringArray::CreateWithValues(DataStructure& dataStructure, const s
 StringArray* StringArray::Import(DataStructure& dataStructure, const std::string_view& name, const ShapeType& tupleShape, IdType importId, const CollectionType& strings,
                                  const std::optional<IdType>& parentId)
 {
-  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, name.data(), tupleShape, importId, strings));
+  auto data = std::shared_ptr<StringArray>(new StringArray(dataStructure, std::string(name), tupleShape, importId, strings));
   if(!AttemptToAddObject(dataStructure, data, parentId))
   {
     return nullptr;
@@ -60,17 +60,7 @@ StringArray::StringArray(DataStructure& dataStructure, std::string name, const S
 
 StringArray::StringArray(const StringArray& other) = default;
 
-/*
- * C++ initializes base subobjects before members, regardless of mem-initializer order.
- * This constructor therefore moves IArray before m_Strings.
- * Do not use other after the initializer list because both subobjects are moved.
- * The order is required even when clang-tidy reports the second move.
- */
-StringArray::StringArray(StringArray&& other) noexcept
-: IArray(std::move(other))
-, m_Strings(std::move(other.m_Strings))
-{
-}
+StringArray::StringArray(StringArray&& other) noexcept = default;
 
 StringArray::~StringArray() noexcept = default;
 
@@ -182,6 +172,10 @@ StringArray::const_iterator StringArray::cend() const
 
 StringArray& StringArray::operator=(const StringArray& rhs)
 {
+  if(this == &rhs)
+  {
+    return *this;
+  }
   DataObject::operator=(rhs);
   m_Strings = rhs.m_Strings;
   return *this;

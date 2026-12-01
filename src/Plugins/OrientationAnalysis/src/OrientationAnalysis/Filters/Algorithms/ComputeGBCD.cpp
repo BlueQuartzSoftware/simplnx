@@ -303,16 +303,16 @@ SizeGBCD::SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes)
   m_gbcd_deltas[3] = binSize2;
   m_gbcd_deltas[4] = binSize;
 
-  m_gbcd_sizes[0] = int32(0.5 + (m_gbcd_limits[5] - m_gbcd_limits[0]) / m_gbcd_deltas[0]);
-  m_gbcd_sizes[1] = int32(0.5 + (m_gbcd_limits[6] - m_gbcd_limits[1]) / m_gbcd_deltas[1]);
-  m_gbcd_sizes[2] = int32(0.5 + (m_gbcd_limits[7] - m_gbcd_limits[2]) / m_gbcd_deltas[2]);
-  m_gbcd_sizes[3] = int32(0.5 + (m_gbcd_limits[8] - m_gbcd_limits[3]) / m_gbcd_deltas[3]);
-  m_gbcd_sizes[4] = int32(0.5 + (m_gbcd_limits[9] - m_gbcd_limits[4]) / m_gbcd_deltas[4]);
+  m_gbcd_sizes[0] = static_cast<int32>(std::lround((m_gbcd_limits[5] - m_gbcd_limits[0]) / m_gbcd_deltas[0]));
+  m_gbcd_sizes[1] = static_cast<int32>(std::lround((m_gbcd_limits[6] - m_gbcd_limits[1]) / m_gbcd_deltas[1]));
+  m_gbcd_sizes[2] = static_cast<int32>(std::lround((m_gbcd_limits[7] - m_gbcd_limits[2]) / m_gbcd_deltas[2]));
+  m_gbcd_sizes[3] = static_cast<int32>(std::lround((m_gbcd_limits[8] - m_gbcd_limits[3]) / m_gbcd_deltas[3]));
+  m_gbcd_sizes[4] = static_cast<int32>(std::lround((m_gbcd_limits[9] - m_gbcd_limits[4]) / m_gbcd_deltas[4]));
 
   // The square projection defines the last two GBCD dimensions.
   float32 totalNormalBins = m_gbcd_sizes[3] * m_gbcd_sizes[4];
-  m_gbcd_sizes[3] = int32(sqrtf(totalNormalBins) + 0.5f);
-  m_gbcd_sizes[4] = int32(sqrtf(totalNormalBins) + 0.5f);
+  m_gbcd_sizes[3] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
+  m_gbcd_sizes[4] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
   m_gbcd_limits[3] = -sqrtf(constants::k_PiOver2D);
   m_gbcd_limits[4] = -sqrtf(constants::k_PiOver2D);
   m_gbcd_limits[8] = sqrtf(constants::k_PiOver2D);

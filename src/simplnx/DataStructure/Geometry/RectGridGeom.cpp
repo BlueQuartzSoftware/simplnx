@@ -351,7 +351,7 @@ usize RectGridGeom::getNumberOfCells() const
 
 Result<> RectGridGeom::findElementSizes(bool recalculate)
 {
-  auto* sizeArrayPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* sizeArrayPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(sizeArrayPtr != nullptr && !recalculate)
   {
     return {};
@@ -367,7 +367,7 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
     sizeArrayPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(sizeArrayPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-1834, "RectGridGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
@@ -400,19 +400,19 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
   Result<> readResult = xBndsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(xBndsBuf.data(), xBndsBuf.size()));
   if(readResult.invalid())
   {
-    m_ElementSizesId.reset();
+    setElementSizesId({});
     return readResult;
   }
   readResult = yBndsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(yBndsBuf.data(), yBndsBuf.size()));
   if(readResult.invalid())
   {
-    m_ElementSizesId.reset();
+    setElementSizesId({});
     return readResult;
   }
   readResult = zBndsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(zBndsBuf.data(), zBndsBuf.size()));
   if(readResult.invalid())
   {
-    m_ElementSizesId.reset();
+    setElementSizesId({});
     return readResult;
   }
 
@@ -424,7 +424,7 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
     xRes[x] = xBndsBuf[x + 1] - xBndsBuf[x];
     if(xRes[x] <= 0.0f)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-1833, fmt::format("RectGridGeom Error: Found voxel with a spacing of zero or less along X.\nX-Index: {} | X-Spacing: {}", x, xRes[x]));
     }
   }
@@ -433,7 +433,7 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
     yRes[y] = yBndsBuf[y + 1] - yBndsBuf[y];
     if(yRes[y] <= 0.0f)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-1833, fmt::format("RectGridGeom Error: Found voxel with a spacing of zero or less along Y.\nY-Index: {} | Y-Spacing: {}", y, yRes[y]));
     }
   }
@@ -442,7 +442,7 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
     zRes[z] = zBndsBuf[z + 1] - zBndsBuf[z];
     if(zRes[z] <= 0.0f)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-1833, fmt::format("RectGridGeom Error: Found voxel with a spacing of zero or less along Z.\nZ-Index: {} | Z-Spacing: {}", z, zRes[z]));
     }
   }
@@ -465,12 +465,12 @@ Result<> RectGridGeom::findElementSizes(bool recalculate)
     Result<> writeResult = sizeStoreRef.copyFromBuffer(z * sliceSize, nonstd::span<const float32>(sliceBuf.data(), sliceSize));
     if(writeResult.invalid())
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return writeResult;
     }
   }
 
-  m_ElementSizesId = sizeArrayPtr->getId();
+  setElementSizesId(sizeArrayPtr->getId());
 
   return {};
 }

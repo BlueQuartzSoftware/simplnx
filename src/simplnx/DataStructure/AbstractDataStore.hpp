@@ -205,7 +205,11 @@ public:
      */
     ValueProxy& operator=(const ValueProxy& value)
     {
-      return *this = static_cast<T>(value);
+      if(this != &value)
+      {
+        *this = static_cast<T>(value);
+      }
+      return *this;
     }
 
     /**
@@ -1350,11 +1354,7 @@ protected:
    * @brief Moves base data-store state.
    * @param other Data store to move.
    */
-  AbstractDataStore(AbstractDataStore&& other) noexcept
-  : IDataStore(std::move(other))
-  , m_InitValue(std::move(other.m_InitValue))
-  {
-  }
+  AbstractDataStore(AbstractDataStore&& other) noexcept = default;
 
 private:
   std::optional<T> m_InitValue;

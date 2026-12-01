@@ -409,6 +409,7 @@ inline void PyPrintMessage(const IFilter::Message& message)
   try
   {
     py::print(fmt::format("{}", message.message));
+    // NOLINTNEXTLINE(bugprone-empty-catch): Printing fails without stdout; the filter must still run.
   } catch(const py::error_already_set& pyException)
   {
     // Can fail when called in a program without stdout (i.e. GUI on Windows)
@@ -587,8 +588,15 @@ public:
 
   ~PyFilter() noexcept override
   {
-    py::gil_scoped_acquire gil;
-    m_Object = {};
+    try
+    {
+      py::gil_scoped_acquire gil;
+      m_Object = {};
+      // NOLINTNEXTLINE(bugprone-empty-catch): A destructor must not throw; see the comment below.
+    } catch(...)
+    {
+      // A destructor must not throw. Without the GIL the Python object cannot be released safely, so it is leaked.
+    }
   }
 
   PyFilter(const PyFilter&) = delete;

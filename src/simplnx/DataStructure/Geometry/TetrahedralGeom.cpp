@@ -78,10 +78,10 @@ std::shared_ptr<DataObject> TetrahedralGeom::deepCopy(const DataPath& copyPath)
     auto dataMapCopy = getDataMap().deepCopy(copyPath);
 
     INodeGeometry3D::copyMembersInto(*copy, copyPath);
-    copy->m_PolyhedronListId = deepCopyOwnedChild(copyPath, getPolyhedra());
-    copy->m_CellContainingVertDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert);
-    copy->m_CellNeighborsDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors);
-    copy->m_CellCentroidsDataArrayId = adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids);
+    copy->setPolyhedronListId(deepCopyOwnedChild(copyPath, getPolyhedra()));
+    copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
+    copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
+    copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
 
     return copy;
   }
@@ -106,7 +106,7 @@ usize TetrahedralGeom::getNumberOfCells() const
 
 Result<> TetrahedralGeom::findElementSizes(bool recalculate)
 {
-  auto* tetSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* tetSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(tetSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -118,20 +118,20 @@ Result<> TetrahedralGeom::findElementSizes(bool recalculate)
     tetSizesPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(tetSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-2130, "TetrahedralGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
   geometry_helpers::topology::FindTetVolumes(getPolyhedra(), getVertices(), tetSizesPtr);
-  m_ElementSizesId = tetSizesPtr->getId();
+  setElementSizesId(tetSizesPtr->getId());
 
   return {};
 }
 
 Result<> TetrahedralGeom::findElementsContainingVert(bool recalculate)
 {
-  auto* tetsContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellContainingVertDataArrayId);
+  auto* tetsContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementContainingVertId());
   if(tetsContainingVertPtr != nullptr && !recalculate)
   {
     return {};
@@ -142,7 +142,7 @@ Result<> TetrahedralGeom::findElementsContainingVert(bool recalculate)
     tetsContainingVertPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltsContainingVert, getId());
     if(tetsContainingVertPtr == nullptr)
     {
-      m_CellContainingVertDataArrayId.reset();
+      setElementContainingVertId({});
       return MakeErrorResult(-2131, "TetrahedralGeom Error: Unable to find or create a valid dynamic list array.");
     }
   }
@@ -150,17 +150,17 @@ Result<> TetrahedralGeom::findElementsContainingVert(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindElementsContainingVert<uint16, MeshIndexType>(getPolyhedra(), tetsContainingVertPtr, getNumberOfVertices());
   if(findResult.invalid())
   {
-    m_CellContainingVertDataArrayId.reset();
+    setElementContainingVertId({});
     return findResult;
   }
-  m_CellContainingVertDataArrayId = tetsContainingVertPtr->getId();
+  setElementContainingVertId(tetsContainingVertPtr->getId());
 
   return {};
 }
 
 Result<> TetrahedralGeom::findElementNeighbors(bool recalculate)
 {
-  auto* tetNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellNeighborsDataArrayId);
+  auto* tetNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementNeighborsId());
   if(tetNeighborsPtr != nullptr && !recalculate)
   {
     return {};
@@ -169,7 +169,7 @@ Result<> TetrahedralGeom::findElementNeighbors(bool recalculate)
   Result<> result = findElementsContainingVert(recalculate);
   if(result.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return result;
   }
 
@@ -178,17 +178,17 @@ Result<> TetrahedralGeom::findElementNeighbors(bool recalculate)
     tetNeighborsPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltNeighbors, getId());
     if(tetNeighborsPtr == nullptr)
     {
-      m_CellNeighborsDataArrayId.reset();
+      setElementNeighborsId({});
       return MakeErrorResult(-2132, "TetrahedralGeom Error: Unable to find or create a dynamic list array.");
     }
   }
 
-  m_CellNeighborsDataArrayId = tetNeighborsPtr->getId();
+  setElementNeighborsId(tetNeighborsPtr->getId());
 
   auto findResult = geometry_helpers::connectivity::FindElementNeighbors<uint16, MeshIndexType>(getPolyhedra(), getElementsContainingVert(), tetNeighborsPtr, Type::Tetrahedral);
   if(findResult.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return findResult;
   }
 
@@ -197,7 +197,7 @@ Result<> TetrahedralGeom::findElementNeighbors(bool recalculate)
 
 Result<> TetrahedralGeom::findElementCentroids(bool recalculate)
 {
-  auto* tetCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_CellCentroidsDataArrayId);
+  auto* tetCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementCentroidsId());
   if(tetCentroidsPtr != nullptr && !recalculate)
   {
     return {};
@@ -210,13 +210,13 @@ Result<> TetrahedralGeom::findElementCentroids(bool recalculate)
 
     if(tetCentroidsPtr == nullptr)
     {
-      m_CellCentroidsDataArrayId.reset();
+      setElementCentroidsId({});
       return MakeErrorResult(-2133, "TetrahedralGeom Error: Unable to find or create a valid element centroids array or data store.");
     }
   }
 
   geometry_helpers::topology::FindElementCentroids(getPolyhedra(), getVertices(), tetCentroidsPtr);
-  m_CellCentroidsDataArrayId = tetCentroidsPtr->getId();
+  setElementCentroidsId(tetCentroidsPtr->getId());
 
   return {};
 }
@@ -249,7 +249,7 @@ void TetrahedralGeom::getShapeFunctions([[maybe_unused]] const Vec3<float64>& pC
 
 Result<> TetrahedralGeom::findEdges(bool recalculate)
 {
-  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_EdgeDataArrayId);
+  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getEdgeListDataArrayId());
   if(edgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -260,7 +260,7 @@ Result<> TetrahedralGeom::findEdges(bool recalculate)
     edgeListPtr = createSharedEdgeList(0);
     if(edgeListPtr == nullptr)
     {
-      m_EdgeDataArrayId.reset();
+      setEdgeListId({});
       return MakeErrorResult(-2134, "TetrahedralGeom Error: Unable to find or create a valid shared edges array or data store.");
     }
   }
@@ -268,17 +268,17 @@ Result<> TetrahedralGeom::findEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindTetEdges(getPolyhedra(), edgeListPtr);
   if(findResult.invalid())
   {
-    m_EdgeDataArrayId.reset();
+    setEdgeListId({});
     return findResult;
   }
-  m_EdgeDataArrayId = edgeListPtr->getId();
+  setEdgeListId(edgeListPtr->getId());
 
   return {};
 }
 
 Result<> TetrahedralGeom::findFaces(bool recalculate)
 {
-  auto* triListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_FaceListId);
+  auto* triListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getFaceListDataArrayId());
   if(triListPtr != nullptr && !recalculate)
   {
     return {};
@@ -289,7 +289,7 @@ Result<> TetrahedralGeom::findFaces(bool recalculate)
     triListPtr = createSharedTriList(0);
     if(triListPtr == nullptr)
     {
-      m_FaceListId.reset();
+      setFaceListId({});
       return MakeErrorResult(-2135, "TetrahedralGeom Error: Unable to find or create a valid shared faces array or data store.");
     }
   }
@@ -297,17 +297,17 @@ Result<> TetrahedralGeom::findFaces(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindTetFaces(getPolyhedra(), triListPtr);
   if(findResult.invalid())
   {
-    m_FaceListId.reset();
+    setFaceListId({});
     return findResult;
   }
-  m_FaceListId = triListPtr->getId();
+  setFaceListId(triListPtr->getId());
 
   return {};
 }
 
 Result<> TetrahedralGeom::findUnsharedEdges(bool recalculate)
 {
-  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedEdgeListId);
+  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedEdgesId());
   if(unsharedEdgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -319,7 +319,7 @@ Result<> TetrahedralGeom::findUnsharedEdges(bool recalculate)
     unsharedEdgeListPtr = DataArray<MeshIndexType>::Create(*getDataStructure(), k_UnsharedEdgesListName, std::move(dataStore), getId());
     if(unsharedEdgeListPtr == nullptr)
     {
-      m_UnsharedEdgeListId.reset();
+      setUnsharedEdgesId({});
       return MakeErrorResult(-2136, "TetrahedralGeom Error: Unable to find or create a valid unshared edges array or data store.");
     }
   }
@@ -327,17 +327,17 @@ Result<> TetrahedralGeom::findUnsharedEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindUnsharedTetEdges<MeshIndexType>(getPolyhedra(), unsharedEdgeListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedEdgeListId.reset();
+    setUnsharedEdgesId({});
     return findResult;
   }
-  m_UnsharedEdgeListId = unsharedEdgeListPtr->getId();
+  setUnsharedEdgesId(unsharedEdgeListPtr->getId());
 
   return {};
 }
 
 Result<> TetrahedralGeom::findUnsharedFaces(bool recalculate)
 {
-  auto* unsharedTriListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedFaceListId);
+  auto* unsharedTriListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedFacesId());
   if(unsharedTriListPtr != nullptr && !recalculate)
   {
     return {};
@@ -349,7 +349,7 @@ Result<> TetrahedralGeom::findUnsharedFaces(bool recalculate)
     unsharedTriListPtr = DataArray<MeshIndexType>::Create(*getDataStructure(), k_UnsharedFacesListName, std::move(dataStore), getId());
     if(unsharedTriListPtr == nullptr)
     {
-      m_UnsharedFaceListId.reset();
+      setUnsharedFacedId({});
       return MakeErrorResult(-2137, "TetrahedralGeom Error: Unable to find or create a valid unshared faces array or data store.");
     }
   }
@@ -357,10 +357,10 @@ Result<> TetrahedralGeom::findUnsharedFaces(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindUnsharedTetFaces<MeshIndexType>(getPolyhedra(), unsharedTriListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedFaceListId.reset();
+    setUnsharedFacedId({});
     return findResult;
   }
-  m_UnsharedFaceListId = unsharedTriListPtr->getId();
+  setUnsharedFacedId(unsharedTriListPtr->getId());
 
   return {};
 }

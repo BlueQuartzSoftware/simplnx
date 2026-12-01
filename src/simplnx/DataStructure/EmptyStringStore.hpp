@@ -115,7 +115,7 @@ public:
     throw std::runtime_error("EmptyStringStore::setValue() called on placeholder store - data not loaded yet");
   }
 
-  AbstractStringStore& operator=(const std::vector<std::string>& /*values*/) override
+  EmptyStringStore& operator=(const std::vector<std::string>& /*values*/) override
   {
     throw std::runtime_error("EmptyStringStore::operator= called on placeholder store - data not loaded yet");
   }

@@ -330,7 +330,7 @@ public:
 
   Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::FileIO& fileReader) override
   {
-    calls.push_back(paths);
+    m_Counters.calls.push_back(paths);
     return {};
   }
 
@@ -339,11 +339,31 @@ public:
     m_Finalizes = false;
   }
 
-  std::vector<std::vector<DataPath>> calls;
-
 private:
   std::string m_FormatName;
   bool m_Finalizes = true;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    std::vector<std::vector<DataPath>> calls;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 
 struct ScopedRecordingImportFinalizer
@@ -1194,11 +1214,11 @@ TEST_CASE("StorageFormatPlan: incremental import finalizes exact leaves only", "
 
   REQUIRE(dream3d::FinishImportingObject(metadataResult.value(), destination, k_GroupAPath, fileReader, false).valid());
   REQUIRE(dream3d::FinishImportingObject(metadataResult.value(), destination, k_AttrMatAPath, fileReader, false).valid());
-  CHECK(finalizerGuard.recorder->calls.empty());
+  CHECK(finalizerGuard.recorder->counters().calls.empty());
 
   REQUIRE(dream3d::FinishImportingObject(metadataResult.value(), destination, k_ArrayA1Path, fileReader, false).valid());
-  REQUIRE(finalizerGuard.recorder->calls.size() == 1);
-  CHECK(finalizerGuard.recorder->calls.front() == std::vector<DataPath>{k_ArrayA1Path});
+  REQUIRE(finalizerGuard.recorder->counters().calls.size() == 1);
+  CHECK(finalizerGuard.recorder->counters().calls.front() == std::vector<DataPath>{k_ArrayA1Path});
   REQUIRE(destination.containsData(k_ArrayA1Path));
   REQUIRE_FALSE(destination.containsData(k_ArrayA2Path));
 }

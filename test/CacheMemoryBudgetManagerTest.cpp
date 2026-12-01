@@ -669,14 +669,15 @@ TEST_CASE("CacheMemoryBudgetManager working-memory reservations release exactly 
   {
     auto original = mgr.reserveWorkingMemory(100);
     auto moved = std::move(original);
-    REQUIRE(original.sizeBytes() == 0);
+    // The test checks the moved-from reservation on purpose.
+    REQUIRE(original.sizeBytes() == 0); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     REQUIRE(moved.sizeBytes() == 100);
     REQUIRE(mgr.reservedWorkingMemoryBytes() == 100);
 
     auto replacement = mgr.reserveWorkingMemory(50);
     REQUIRE(mgr.reservedWorkingMemoryBytes() == 150);
     replacement = std::move(moved);
-    REQUIRE(moved.sizeBytes() == 0);
+    REQUIRE(moved.sizeBytes() == 0); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
     REQUIRE(replacement.sizeBytes() == 100);
     REQUIRE(mgr.reservedWorkingMemoryBytes() == 100);
   }
@@ -799,7 +800,8 @@ TEST_CASE("CacheMemoryBudgetManager exact working reservations require registere
   auto second = mgr.tryReserveWorkingMemoryWithoutEviction(150);
   REQUIRE(second.sizeBytes() == 150);
   auto moved = std::move(second);
-  CHECK(second.sizeBytes() == 0);
+  // The test checks the moved-from reservation on purpose.
+  CHECK(second.sizeBytes() == 0); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
   CHECK(moved.sizeBytes() == 150);
   moved.shrinkTo(0);
   CHECK(mgr.reservedWorkingMemoryBytes() == 100);

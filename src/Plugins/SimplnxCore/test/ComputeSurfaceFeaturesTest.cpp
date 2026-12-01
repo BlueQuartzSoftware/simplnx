@@ -83,7 +83,7 @@ void TestImpl(unit_test::AlgorithmTestScope& scope, const std::vector<uint64>& g
   usize maxValue = featureIds[featureIdsMaxIdx];
   auto imageGeomId = dataStructure.getId(k_FeatureGeometryPath);
   REQUIRE(imageGeomId.has_value());
-  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, std::vector<usize>{maxValue + 1}, imageGeomId.value());
+  AttributeMatrix::Create(dataStructure, constants::k_CellFeatureData, std::vector<usize>{maxValue + 1}, imageGeomId);
 
   rbrArgs.insertOrAssign(ReadRawBinaryFilter::k_InputFile_Key, fs::path(unit_test::k_TestFilesDir.str()).append(exemplaryFileName));
   rbrArgs.insertOrAssign(ReadRawBinaryFilter::k_ScalarType_Key, NumericType::int8);

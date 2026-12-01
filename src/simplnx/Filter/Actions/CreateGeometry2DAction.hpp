@@ -116,7 +116,7 @@ public:
       return MakeErrorResult(-5506, fmt::format("{}CreateGeometry2DAction: Could not find faces array at path '{}'", k_Prefix, m_InputFaces.toString()));
     }
 
-    auto geometry2dPtr = Geometry2DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath).value());
+    auto geometry2dPtr = Geometry2DType::Create(dataStructure, getCreatedPath().getTargetName(), dataStructure.getId(parentPath));
     DimensionType faceTupleShape = {m_NumFaces};
     DimensionType vertexTupleShape = {m_NumVertices};
 

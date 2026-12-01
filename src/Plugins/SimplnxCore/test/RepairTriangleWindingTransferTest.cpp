@@ -121,7 +121,7 @@ public:
     if(m_Trace.armed)
     {
       m_Trace.calls.push_back({m_WriteOperation, startIndex, buffer.size()});
-      attempted_write.assign(buffer.begin(), buffer.end());
+      m_Counters.attempted_write.assign(buffer.begin(), buffer.end());
       if(m_Trace.failure != nullptr && m_Trace.failure->operation == m_WriteOperation)
       {
         m_Trace.rejected_calls.push_back(m_WriteOperation);
@@ -132,12 +132,33 @@ public:
   }
 
   // The payload survives a refused write so the test can inspect the computed connectivity.
-  std::vector<T> attempted_write;
 
 private:
   TransferTrace& m_Trace;
   const Transfer m_ReadOperation;
   const Transfer m_WriteOperation;
+
+public:
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    std::vector<T> attempted_write;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
+
+private:
+  Counters m_Counters;
 };
 
 struct WindingCase
@@ -235,8 +256,8 @@ void CheckWindingCase(bool useFaceLabels, const WindingCase& windingCase)
   REQUIRE(ids.getStoreType() == IDataStore::StoreType::InMemory);
   REQUIRE(trace.calls.empty());
   REQUIRE(trace.rejected_calls.empty());
-  REQUIRE(triangles.attempted_write.empty());
-  REQUIRE(ids.attempted_write.empty());
+  REQUIRE(triangles.counters().attempted_write.empty());
+  REQUIRE(ids.counters().attempted_write.empty());
 
   std::atomic_bool shouldCancel = windingCase.pre_cancelled;
   usize cancellationWitnesses = 0;
@@ -293,18 +314,18 @@ void CheckWindingCase(bool useFaceLabels, const WindingCase& windingCase)
   }
   if(windingCase.expected_written_triangles == nullptr)
   {
-    REQUIRE(triangles.attempted_write.empty());
+    REQUIRE(triangles.counters().attempted_write.empty());
   }
   else
   {
-    REQUIRE(triangles.attempted_write.size() == windingCase.expected_written_triangles->size());
-    for(usize valueIdx = 0; valueIdx < triangles.attempted_write.size(); ++valueIdx)
+    REQUIRE(triangles.counters().attempted_write.size() == windingCase.expected_written_triangles->size());
+    for(usize valueIdx = 0; valueIdx < triangles.counters().attempted_write.size(); ++valueIdx)
     {
       CAPTURE(valueIdx);
-      REQUIRE(triangles.attempted_write[valueIdx] == (*windingCase.expected_written_triangles)[valueIdx]);
+      REQUIRE(triangles.counters().attempted_write[valueIdx] == (*windingCase.expected_written_triangles)[valueIdx]);
     }
   }
-  REQUIRE(ids.attempted_write.empty());
+  REQUIRE(ids.counters().attempted_write.empty());
   REQUIRE(ids.getSize() == inputIds.size());
   for(usize valueIdx = 0; valueIdx < inputIds.size(); ++valueIdx)
   {

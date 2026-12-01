@@ -14,23 +14,23 @@ EBSDSegmentFeatures::EBSDSegmentFeatures(DataStructure& dataStructure, const IFi
 , m_InputValues(inputValues)
 {
   m_OrientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  m_IsPeriodic = inputValues->is_periodic;
+  setPeriodic(inputValues->is_periodic);
 }
 
 EBSDSegmentFeatures::~EBSDSegmentFeatures() noexcept = default;
 
 Result<> EBSDSegmentFeatures::operator()()
 {
-  this->m_NeighborScheme = m_InputValues->neighbor_scheme;
-  auto* gridGeomPtr = m_DataStructure.getDataAs<IGridGeometry>(m_InputValues->image_geometry_path);
+  setNeighborScheme(m_InputValues->neighbor_scheme);
+  auto* gridGeomPtr = getDataStructure().getDataAs<IGridGeometry>(m_InputValues->image_geometry_path);
 
-  m_QuatsArray = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->quats_array_path);
-  m_CellPhases = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
+  m_QuatsArray = getDataStructure().getDataAs<Float32ArrayType>(m_InputValues->quats_array_path);
+  m_CellPhases = getDataStructure().getDataAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   if(m_InputValues->use_mask)
   {
     try
     {
-      m_GoodVoxelsArray = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
+      m_GoodVoxelsArray = mask_compare_utilities::InstantiateMaskCompare(getDataStructure(), m_InputValues->mask_array_path);
     } catch(const std::out_of_range& exception)
     {
       // This fallback supports callers that bypass parameter preflight.
@@ -38,7 +38,7 @@ Result<> EBSDSegmentFeatures::operator()()
       return MakeErrorResult(-485090, message);
     }
   }
-  m_CrystalStructures = m_DataStructure.getDataAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
+  m_CrystalStructures = getDataStructure().getDataAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
 
   // Validate positive, unmasked Phases with slice-sized reads before the boolean neighbor callback uses them.
   const usize numCrystalStructures = m_CrystalStructures->getNumberOfTuples();
@@ -46,7 +46,7 @@ Result<> EBSDSegmentFeatures::operator()()
   const usize scanBatchSize = std::max<usize>(1, static_cast<usize>(dimensions[0]) * static_cast<usize>(dimensions[1]));
   std::vector<int32> cellPhasesBuffer(scanBatchSize);
   std::vector<uint8> maskBuffer(scanBatchSize, 1);
-  IDataArray* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
+  IDataArray* maskArrayPtr = m_InputValues->use_mask ? getDataStructure().getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
   auto& cellPhasesStoreRef = m_CellPhases->getDataStoreRef();
   const usize numCells = cellPhasesStoreRef.getNumberOfTuples();
   for(usize offset = 0; offset < numCells; offset += scanBatchSize)
@@ -95,7 +95,7 @@ Result<> EBSDSegmentFeatures::operator()()
     }
   }
 
-  m_FeatureIdsArray = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
+  m_FeatureIdsArray = getDataStructure().getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   m_FeatureIdsArray->fill(0);
 
   SizeVec3Type udims = gridGeomPtr->getDimensions();
@@ -115,32 +115,32 @@ Result<> EBSDSegmentFeatures::operator()()
   {
     return segmentResult;
   }
-  if(m_ShouldCancel)
+  if(getShouldCancel())
   {
     return {};
   }
 
-  if(m_FoundFeatures < 1)
+  if(getFoundFeatures() < 1)
   {
     return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is either excluded by the Mask or has a Phase value of 0 (unindexed).");
   }
 
   // Feature tuple zero remains reserved for background cells.
-  ShapeType tDims = {static_cast<usize>(m_FoundFeatures + 1)};
-  auto& cellFeaturesAM = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
+  ShapeType tDims = {static_cast<usize>(getFoundFeatures() + 1)};
+  auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
   if(Result<> resizeResult = cellFeaturesAM.resizeTuples(tDims); resizeResult.invalid())
   {
     return ConvertResult(std::move(resizeResult));
   }
 
-  auto* activeArrayPtr = m_DataStructure.getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
+  auto* activeArrayPtr = getDataStructure().getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
   activeArrayPtr->getDataStore()->fill(1);
   (*activeArrayPtr)[0] = 0;
 
   // Random IDs improve visual distinction between adjacent features.
   if(m_InputValues->randomize_feature_ids)
   {
-    if(Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, m_FoundFeatures + 1); randomizeResult.invalid())
+    if(Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, getFoundFeatures() + 1); randomizeResult.invalid())
     {
       return ConvertResult(std::move(randomizeResult));
     }
@@ -365,7 +365,7 @@ Result<> EBSDSegmentFeatures::prepareForSlice(int64 iz, int64 /*dimX*/, int64 /*
 
   if(m_InputValues->use_mask && m_GoodVoxelsArray != nullptr)
   {
-    auto& maskArray = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->mask_array_path);
+    auto& maskArray = getDataStructure().getDataRefAs<IDataArray>(m_InputValues->mask_array_path);
     if(maskArray.getDataType() == DataType::uint8)
     {
       auto& typedStore = maskArray.getIDataStoreRefAs<AbstractDataStore<uint8>>();

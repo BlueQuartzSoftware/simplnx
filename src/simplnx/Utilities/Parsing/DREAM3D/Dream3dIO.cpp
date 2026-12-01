@@ -494,25 +494,22 @@ std::string GetXdmfArrayType(usize numComp)
 {
   switch(numComp)
   {
-  case 1: {
-    return "Scalar";
-  }
-    // we are assuming a component of 2 is for scalars on either side of a single object (ie faceIds)
+  case 1:
+  // we are assuming a component of 2 is for scalars on either side of a single object (ie faceIds)
   case 2: {
     return "Scalar";
   }
-  case 3: {
-    return "Vector";
-  }
+  case 3:
   case 6: {
     return "Vector";
   }
   case 9: {
     return "Tensor";
   }
+  default: {
+    return "";
   }
-
-  return "";
+  }
 }
 
 void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_view attrType, std::string_view /*dataContainerName*/, const IDataArray& array, std::string_view centering,
@@ -1813,6 +1810,8 @@ static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx
     }
     break;
   }
+  default: // Feature, ensemble and other legacy matrix types hold no geometry element data.
+    break;
   }
   PrependWarnings(childrenResult, leadingWarnings);
   return childrenResult;

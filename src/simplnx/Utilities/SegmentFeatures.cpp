@@ -503,12 +503,7 @@ Result<> RunForwardScan(SegmentFeatures& segmenter, AbstractDataStore<int32>& fe
 
               int64 dxStart = 0;
               int64 dxEnd = 0;
-              if(dz < 0)
-              {
-                dxStart = -1;
-                dxEnd = 1;
-              }
-              else if(dy < 0)
+              if(dz < 0 || dy < 0)
               {
                 dxStart = -1;
                 dxEnd = 1;
