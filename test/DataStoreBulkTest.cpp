@@ -168,7 +168,7 @@ TEST_CASE("DataStore write preparation is an optional capability on the destinat
   const auto preparation = capabilityPtr->prepareForWrite();
   SIMPLNX_RESULT_REQUIRE_VALID(preparation);
   REQUIRE(preparation.warnings().size() == 1);
-  REQUIRE(preparation.warnings().front().code == -91014);
+  REQUIRE(preparation.warnings().front().code == k_PreparationProbeWarning);
   REQUIRE(destinationRef.getTupleShape() == ShapeType{2});
   REQUIRE(destinationRef.getComponentShape() == ShapeType{2});
   const auto participatingRead = participating.copyIntoBuffer(0, nonstd::span<int32>(values));
