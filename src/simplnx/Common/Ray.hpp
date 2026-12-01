@@ -201,10 +201,6 @@ public:
   }
 
 protected:
-  PointType m_Origin;
-  ZXZEulerType m_Angle;
-  LengthType m_Length;
-
   PointType calculateEndpoint() const
   {
     const auto sin1 = std::sin(m_Angle[0]);
@@ -222,6 +218,11 @@ protected:
 
     return m_Origin + (localXRotationVec * m_Length) + (localYRotationVec * m_Length) + (localZRotationVec * m_Length);
   }
+
+private:
+  PointType m_Origin;
+  ZXZEulerType m_Angle;
+  LengthType m_Length;
 };
 
 template <typename T>
@@ -269,9 +270,7 @@ public:
    */
   CachedRay& operator=(const CachedRay& rhs)
   {
-    this->m_Origin = rhs.m_Origin;
-    this->m_Angle = rhs.m_Angle;
-    this->m_Length = rhs.m_Length;
+    Ray<T>::operator=(rhs);
     m_Endpoint = rhs.m_Endpoint;
     return *this;
   }
@@ -283,28 +282,26 @@ public:
    */
   CachedRay& operator=(CachedRay&& rhs) noexcept
   {
-    this->m_Origin = std::move(rhs.m_Origin);
-    this->m_Angle = std::move(rhs.m_Angle);
-    this->m_Length = std::move(rhs.m_Length);
     m_Endpoint = std::move(rhs.m_Endpoint);
+    Ray<T>::operator=(std::move(rhs));
     return *this;
   }
 
   void setOrigin(const typename Ray<T>::PointType& origin) override
   {
-    this->m_Origin = origin;
+    Ray<T>::setOrigin(origin);
     m_Endpoint = this->calculateEndpoint();
   }
 
   void setLength(typename Ray<T>::LengthType length) override
   {
-    this->m_Length = length;
+    Ray<T>::setLength(length);
     m_Endpoint = this->calculateEndpoint();
   }
 
   void setEuler(const typename Ray<T>::ZXZEulerType& ang) override
   {
-    this->m_Angle = ang;
+    Ray<T>::setEuler(ang);
     m_Endpoint = this->calculateEndpoint();
   }
 

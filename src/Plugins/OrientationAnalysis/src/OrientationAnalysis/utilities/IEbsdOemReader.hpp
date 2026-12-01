@@ -185,6 +185,52 @@ public:
   virtual Result<> copyRawEbsdData(int index) = 0;
 
 protected:
+  /**
+   * @brief Returns the EbsdLib reader for the file.
+   * @return Reader pointer.
+   */
+  const std::shared_ptr<T>& getReader() const
+  {
+    return m_Reader;
+  }
+
+  /**
+   * @brief Returns the DataStructure that receives the scans.
+   * @return DataStructure reference.
+   */
+  DataStructure& getDataStructure() const
+  {
+    return m_DataStructure;
+  }
+
+  /**
+   * @brief Returns the cancel flag.
+   * @return Cancel flag reference.
+   */
+  const std::atomic_bool& getShouldCancel() const
+  {
+    return m_ShouldCancel;
+  }
+
+  /**
+   * @brief Returns the message handler.
+   * @return Message handler reference.
+   */
+  const IFilter::MessageHandler& getMessageHandler() const
+  {
+    return m_MessageHandler;
+  }
+
+  /**
+   * @brief Returns the filter's input values.
+   * @return Input values pointer.
+   */
+  const ReadH5DataInputValues* getInputValues() const
+  {
+    return m_InputValues;
+  }
+
+private:
   std::shared_ptr<T> m_Reader;
   DataStructure& m_DataStructure;
   const std::atomic_bool& m_ShouldCancel;

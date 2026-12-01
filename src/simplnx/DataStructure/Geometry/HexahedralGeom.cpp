@@ -78,10 +78,10 @@ std::shared_ptr<DataObject> HexahedralGeom::deepCopy(const DataPath& copyPath)
     auto dataMapCopy = getDataMap().deepCopy(copyPath);
 
     INodeGeometry3D::copyMembersInto(*copy, copyPath);
-    copy->m_PolyhedronListId = deepCopyOwnedChild(copyPath, getPolyhedra());
-    copy->m_CellContainingVertDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert);
-    copy->m_CellNeighborsDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors);
-    copy->m_CellCentroidsDataArrayId = adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids);
+    copy->setPolyhedronListId(deepCopyOwnedChild(copyPath, getPolyhedra()));
+    copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
+    copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
+    copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
 
     return copy;
   }
@@ -106,7 +106,7 @@ usize HexahedralGeom::getNumberOfCells() const
 
 Result<> HexahedralGeom::findElementSizes(bool recalculate)
 {
-  auto* hexSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* hexSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(hexSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -118,12 +118,12 @@ Result<> HexahedralGeom::findElementSizes(bool recalculate)
     hexSizesPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(hexSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-2530, "HexahedralGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
-  m_ElementSizesId = hexSizesPtr->getId();
+  setElementSizesId(hexSizesPtr->getId());
   geometry_helpers::topology::FindHexVolumes<uint64>(getPolyhedra(), getVertices(), hexSizesPtr);
 
   return {};
@@ -131,7 +131,7 @@ Result<> HexahedralGeom::findElementSizes(bool recalculate)
 
 Result<> HexahedralGeom::findElementsContainingVert(bool recalculate)
 {
-  auto* hexasControllingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellContainingVertDataArrayId);
+  auto* hexasControllingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementContainingVertId());
   if(hexasControllingVertPtr != nullptr && !recalculate)
   {
     return {};
@@ -142,16 +142,16 @@ Result<> HexahedralGeom::findElementsContainingVert(bool recalculate)
     hexasControllingVertPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltsContainingVert, getId());
     if(hexasControllingVertPtr == nullptr)
     {
-      m_CellContainingVertDataArrayId.reset();
+      setElementContainingVertId({});
       return MakeErrorResult(-2531, "HexahedralGeom Error: Unable to find or create a valid dynamic list array.");
     }
   }
 
-  m_CellContainingVertDataArrayId = hexasControllingVertPtr->getId();
+  setElementContainingVertId(hexasControllingVertPtr->getId());
   auto findResult = geometry_helpers::connectivity::FindElementsContainingVert<uint16, MeshIndexType>(getPolyhedra(), hexasControllingVertPtr, getNumberOfVertices());
   if(findResult.invalid())
   {
-    m_CellContainingVertDataArrayId.reset();
+    setElementContainingVertId({});
     return findResult;
   }
 
@@ -160,7 +160,7 @@ Result<> HexahedralGeom::findElementsContainingVert(bool recalculate)
 
 Result<> HexahedralGeom::findElementNeighbors(bool recalculate)
 {
-  auto* hexNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellNeighborsDataArrayId);
+  auto* hexNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementNeighborsId());
   if(hexNeighborsPtr != nullptr && !recalculate)
   {
     return {};
@@ -169,7 +169,7 @@ Result<> HexahedralGeom::findElementNeighbors(bool recalculate)
   Result<> result = findElementsContainingVert(recalculate);
   if(result.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return result;
   }
   if(hexNeighborsPtr == nullptr)
@@ -177,17 +177,17 @@ Result<> HexahedralGeom::findElementNeighbors(bool recalculate)
     hexNeighborsPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltNeighbors, getId());
     if(hexNeighborsPtr == nullptr)
     {
-      m_CellNeighborsDataArrayId.reset();
+      setElementNeighborsId({});
       return MakeErrorResult(-2532, "HexahedralGeom Error: Unable to find or create a dynamic list array.");
     }
   }
 
-  m_CellNeighborsDataArrayId = hexNeighborsPtr->getId();
+  setElementNeighborsId(hexNeighborsPtr->getId());
 
   auto findResult = geometry_helpers::connectivity::FindElementNeighbors<uint16, MeshIndexType>(getPolyhedra(), getElementsContainingVert(), hexNeighborsPtr, Type::Hexahedral);
   if(findResult.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return findResult;
   }
 
@@ -196,7 +196,7 @@ Result<> HexahedralGeom::findElementNeighbors(bool recalculate)
 
 Result<> HexahedralGeom::findElementCentroids(bool recalculate)
 {
-  auto* hexCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_CellCentroidsDataArrayId);
+  auto* hexCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementCentroidsId());
   if(hexCentroidsPtr != nullptr && !recalculate)
   {
     return {};
@@ -208,12 +208,12 @@ Result<> HexahedralGeom::findElementCentroids(bool recalculate)
     hexCentroidsPtr = DataArray<float32>::Create(*getDataStructure(), k_EltCentroids, std::move(dataStore), getId());
     if(hexCentroidsPtr == nullptr)
     {
-      m_CellCentroidsDataArrayId.reset();
+      setElementCentroidsId({});
       return MakeErrorResult(-2533, "HexahedralGeom Error: Unable to find or create a valid element centroids array or data store.");
     }
   }
 
-  m_CellCentroidsDataArrayId = hexCentroidsPtr->getId();
+  setElementCentroidsId(hexCentroidsPtr->getId());
   geometry_helpers::topology::FindElementCentroids<uint64>(getPolyhedra(), getVertices(), hexCentroidsPtr);
 
   return {};
@@ -263,7 +263,7 @@ void HexahedralGeom::getShapeFunctions(const Vec3<float64>& pCoords, float64* sh
 
 Result<> HexahedralGeom::findEdges(bool recalculate)
 {
-  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_EdgeDataArrayId);
+  auto* edgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getEdgeListDataArrayId());
   if(edgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -274,7 +274,7 @@ Result<> HexahedralGeom::findEdges(bool recalculate)
     edgeListPtr = createSharedEdgeList(0);
     if(edgeListPtr == nullptr)
     {
-      m_EdgeDataArrayId.reset();
+      setEdgeListId({});
       return MakeErrorResult(-2534, "HexahedralGeom Error: Unable to find or create a valid shared edges array or data store.");
     }
   }
@@ -282,17 +282,17 @@ Result<> HexahedralGeom::findEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindHexEdges<uint64>(getPolyhedra(), edgeListPtr);
   if(findResult.invalid())
   {
-    m_EdgeDataArrayId.reset();
+    setEdgeListId({});
     return findResult;
   }
-  m_EdgeDataArrayId = edgeListPtr->getId();
+  setEdgeListId(edgeListPtr->getId());
 
   return {};
 }
 
 Result<> HexahedralGeom::findFaces(bool recalculate)
 {
-  auto* quadListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_FaceListId);
+  auto* quadListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getFaceListDataArrayId());
   if(quadListPtr != nullptr && !recalculate)
   {
     return {};
@@ -303,7 +303,7 @@ Result<> HexahedralGeom::findFaces(bool recalculate)
     quadListPtr = createSharedQuadList(0);
     if(quadListPtr == nullptr)
     {
-      m_FaceListId.reset();
+      setFaceListId({});
       return MakeErrorResult(-2535, "HexahedralGeom Error: Unable to find or create a valid shared faces array or data store.");
     }
   }
@@ -311,17 +311,17 @@ Result<> HexahedralGeom::findFaces(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindHexFaces<uint64>(getPolyhedra(), quadListPtr);
   if(findResult.invalid())
   {
-    m_FaceListId.reset();
+    setFaceListId({});
     return findResult;
   }
-  m_FaceListId = quadListPtr->getId();
+  setFaceListId(quadListPtr->getId());
 
   return {};
 }
 
 Result<> HexahedralGeom::findUnsharedEdges(bool recalculate)
 {
-  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedEdgeListId);
+  auto* unsharedEdgeListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedEdgesId());
   if(unsharedEdgeListPtr != nullptr && !recalculate)
   {
     return {};
@@ -333,7 +333,7 @@ Result<> HexahedralGeom::findUnsharedEdges(bool recalculate)
     unsharedEdgeListPtr = DataArray<MeshIndexType>::Create(*getDataStructure(), k_UnsharedEdgesListName, std::move(dataStore), getId());
     if(unsharedEdgeListPtr == nullptr)
     {
-      m_UnsharedEdgeListId.reset();
+      setUnsharedEdgesId({});
       return MakeErrorResult(-2536, "HexahedralGeom Error: Unable to find or create a valid unshared edges array or data store.");
     }
   }
@@ -341,17 +341,17 @@ Result<> HexahedralGeom::findUnsharedEdges(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindUnsharedHexEdges<uint64>(getPolyhedra(), unsharedEdgeListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedEdgeListId.reset();
+    setUnsharedEdgesId({});
     return findResult;
   }
-  m_UnsharedEdgeListId = unsharedEdgeListPtr->getId();
+  setUnsharedEdgesId(unsharedEdgeListPtr->getId());
 
   return {};
 }
 
 Result<> HexahedralGeom::findUnsharedFaces(bool recalculate)
 {
-  auto* unsharedQuadListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(m_UnsharedFaceListId);
+  auto* unsharedQuadListPtr = getDataStructureRef().getDataAsUnsafe<DataArray<MeshIndexType>>(getUnsharedFacesId());
   if(unsharedQuadListPtr != nullptr && !recalculate)
   {
     return {};
@@ -363,7 +363,7 @@ Result<> HexahedralGeom::findUnsharedFaces(bool recalculate)
     unsharedQuadListPtr = DataArray<MeshIndexType>::Create(*getDataStructure(), k_UnsharedFacesListName, std::move(dataStore), getId());
     if(unsharedQuadListPtr == nullptr)
     {
-      m_UnsharedFaceListId.reset();
+      setUnsharedFacedId({});
       return MakeErrorResult(-2537, "HexahedralGeom Error: Unable to find or create a valid unshared faces array or data store.");
     }
   }
@@ -371,10 +371,10 @@ Result<> HexahedralGeom::findUnsharedFaces(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindUnsharedHexFaces<uint64>(getPolyhedra(), unsharedQuadListPtr);
   if(findResult.invalid())
   {
-    m_UnsharedFaceListId.reset();
+    setUnsharedFacedId({});
     return findResult;
   }
-  m_UnsharedFaceListId = unsharedQuadListPtr->getId();
+  setUnsharedFacedId(unsharedQuadListPtr->getId());
 
   return {};
 }

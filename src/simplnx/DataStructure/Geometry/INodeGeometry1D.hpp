@@ -301,6 +301,7 @@ protected:
    */
   void copyMembersInto(INodeGeometry1D& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_EdgeDataArrayId;
   std::optional<IdType> m_EdgeAttributeMatrixId;
   std::optional<IdType> m_CellContainingVertDataArrayId;

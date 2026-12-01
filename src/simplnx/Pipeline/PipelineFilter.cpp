@@ -161,7 +161,7 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, const std::atomic_b
 
 bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& renamedPaths, const std::atomic_bool& shouldCancel, bool allowRenaming)
 {
-  sendFilterRunStateMessage(m_Index, RunState::Preflighting);
+  sendFilterRunStateMessage(getIndex(), RunState::Preflighting);
 
   std::vector<DataPath> oldCreatedPaths = m_CreatedPaths;
 
@@ -173,8 +173,8 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
     m_Errors.push_back(Error{.code = -10, .message = "This filter is just a placeholder! The original filter could not be found. See the filter comments for more details."});
     setHasErrors();
     setPreflightStructure(dataStructure, false);
-    sendFilterFaultMessage(m_Index, getFaultState());
-    sendFilterFaultDetailMessage(m_Index, m_Warnings, m_Errors);
+    sendFilterFaultMessage(getIndex(), getFaultState());
+    sendFilterFaultDetailMessage(getIndex(), m_Warnings, m_Errors);
     return false;
   }
 
@@ -188,8 +188,8 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
     m_Errors = std::move(result.output_actions.errors());
     setHasErrors();
     setPreflightStructure(dataStructure, false);
-    sendFilterFaultMessage(m_Index, getFaultState());
-    sendFilterFaultDetailMessage(m_Index, m_Warnings, m_Errors);
+    sendFilterFaultMessage(getIndex(), getFaultState());
+    sendFilterFaultDetailMessage(getIndex(), m_Warnings, m_Errors);
     return false;
   }
 
@@ -207,8 +207,8 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
     m_Errors = std::move(actionsResult.errors());
     setPreflightStructure(dataStructure, false);
     setHasErrors();
-    sendFilterFaultMessage(m_Index, getFaultState());
-    sendFilterFaultDetailMessage(m_Index, m_Warnings, m_Errors);
+    sendFilterFaultMessage(getIndex(), getFaultState());
+    sendFilterFaultDetailMessage(getIndex(), m_Warnings, m_Errors);
     return false;
   }
 
@@ -237,10 +237,10 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
   m_DataModifiedActions = result.output_actions.value().modified_actions;
 
   setPreflightStructure(dataStructure);
-  sendFilterFaultMessage(m_Index, getFaultState());
+  sendFilterFaultMessage(getIndex(), getFaultState());
   if(!m_Warnings.empty() || !m_Errors.empty())
   {
-    sendFilterFaultDetailMessage(m_Index, m_Warnings, m_Errors);
+    sendFilterFaultDetailMessage(getIndex(), m_Warnings, m_Errors);
   }
 
   if(allowRenaming)
@@ -249,7 +249,7 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
     notifyRenamedPaths(renamedPaths);
   }
 
-  sendFilterRunStateMessage(m_Index, RunState::Idle);
+  sendFilterRunStateMessage(getIndex(), RunState::Idle);
   return true;
 }
 
@@ -257,8 +257,8 @@ bool PipelineFilter::preflight(DataStructure& dataStructure, RenamedPathsType& r
 bool PipelineFilter::execute(DataStructure& dataStructure, const std::atomic_bool& shouldCancel)
 {
   setHasCompletionErrors(false);
-  this->sendFilterRunStateMessage(m_Index, nx::core::RunState::Executing);
-  this->sendFilterUpdateMessage(m_Index, "Begin");
+  this->sendFilterRunStateMessage(getIndex(), nx::core::RunState::Executing);
+  this->sendFilterUpdateMessage(getIndex(), "Begin");
 
   m_Warnings.clear();
   m_Errors.clear();
@@ -310,11 +310,11 @@ bool PipelineFilter::execute(DataStructure& dataStructure, const std::atomic_boo
 
   if(!m_Warnings.empty() || !m_Errors.empty())
   {
-    sendFilterFaultDetailMessage(m_Index, m_Warnings, m_Errors);
+    sendFilterFaultDetailMessage(getIndex(), m_Warnings, m_Errors);
   }
-  sendFilterFaultMessage(m_Index, getFaultState());
-  this->sendFilterRunStateMessage(m_Index, nx::core::RunState::Idle);
-  this->sendFilterUpdateMessage(m_Index, "End");
+  sendFilterFaultMessage(getIndex(), getFaultState());
+  this->sendFilterRunStateMessage(getIndex(), nx::core::RunState::Idle);
+  this->sendFilterUpdateMessage(getIndex(), "End");
 
   return succeeded;
 }
@@ -509,20 +509,20 @@ void PipelineFilter::notifyFilterMessage(const IFilter::Message& message)
   {
   case IFilter::Message::Type::Info:
   case IFilter::Message::Type::Debug:
-    sendFilterUpdateMessage(m_Index, message.message);
+    sendFilterUpdateMessage(getIndex(), message.message);
     break;
   case IFilter::Message::Type::Progress:
-    sendFilterProgressMessage(m_Index, message.progress, message.message);
+    sendFilterProgressMessage(getIndex(), message.progress, message.message);
     break;
   case IFilter::Message::Type::Warning:
     // The text is forwarded as well as the fault state, otherwise the reason for the warning is
     // lost and observers only learn that *something* went wrong.
-    sendFilterUpdateMessage(m_Index, message.message);
-    sendFilterFaultMessage(m_Index, nx::core::FaultState::Warnings);
+    sendFilterUpdateMessage(getIndex(), message.message);
+    sendFilterFaultMessage(getIndex(), nx::core::FaultState::Warnings);
     break;
   case IFilter::Message::Type::Error:
-    sendFilterUpdateMessage(m_Index, message.message);
-    sendFilterFaultMessage(m_Index, nx::core::FaultState::Errors);
+    sendFilterUpdateMessage(getIndex(), message.message);
+    sendFilterFaultMessage(getIndex(), nx::core::FaultState::Errors);
     break;
   }
 }

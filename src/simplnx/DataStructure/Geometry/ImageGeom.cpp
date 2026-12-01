@@ -186,7 +186,7 @@ usize ImageGeom::getNumberOfCells() const
 
 Result<> ImageGeom::findElementSizes(bool recalculate)
 {
-  auto* voxelSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* voxelSizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(voxelSizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -205,10 +205,10 @@ Result<> ImageGeom::findElementSizes(bool recalculate)
     voxelSizesPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(voxelSizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-1532, "ImageGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
-    m_ElementSizesId = voxelSizesPtr->getId();
+    setElementSizesId(voxelSizesPtr->getId());
   }
   voxelSizesPtr->fill(singleVoxelSize);
 

@@ -198,19 +198,19 @@ ScalarSegmentFeatures::ScalarSegmentFeatures(DataStructure& dataStructure, Scala
 : SegmentFeatures(dataStructure, shouldCancel, mesgHandler)
 , m_InputValues(inputValues)
 {
-  m_IsPeriodic = inputValues->is_periodic;
+  setPeriodic(inputValues->is_periodic);
 }
 
 ScalarSegmentFeatures::~ScalarSegmentFeatures() noexcept = default;
 
 Result<> ScalarSegmentFeatures::operator()()
 {
-  this->m_NeighborScheme = m_InputValues->neighbor_scheme;
+  setNeighborScheme(m_InputValues->neighbor_scheme);
   if(m_InputValues->use_mask)
   {
     try
     {
-      m_GoodVoxels = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
+      m_GoodVoxels = mask_compare_utilities::InstantiateMaskCompare(getDataStructure(), m_InputValues->mask_array_path);
     } catch(const std::out_of_range& exception)
     {
       // Direct algorithm callers can bypass filter path and type validation.
@@ -219,11 +219,11 @@ Result<> ScalarSegmentFeatures::operator()()
     }
   }
 
-  auto* gridGeomPtr = m_DataStructure.getDataAs<IGridGeometry>(m_InputValues->image_geometry_path);
+  auto* gridGeomPtr = getDataStructure().getDataAs<IGridGeometry>(m_InputValues->image_geometry_path);
 
-  m_FeatureIdsArray = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
+  m_FeatureIdsArray = getDataStructure().getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
 
-  auto* inputDataArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues->input_data_path);
+  auto* inputDataArrayPtr = getDataStructure().getDataAs<IDataArray>(m_InputValues->input_data_path);
   m_InputDataArray = inputDataArrayPtr;
   usize inDataPoints = inputDataArrayPtr->getNumberOfTuples();
   nx::core::DataType dataType = inputDataArrayPtr->getDataType();
@@ -286,7 +286,7 @@ Result<> ScalarSegmentFeatures::operator()()
   allocateSliceBuffers(static_cast<int64>(udims[0]), static_cast<int64>(udims[1]));
 
   auto& featureIdsStore = m_FeatureIdsArray->getDataStoreRef();
-  const auto* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
+  const auto* maskArrayPtr = m_InputValues->use_mask ? getDataStructure().getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
   const bool usesOutOfCoreInput = IsOutOfCore(*m_InputDataArray) || (maskArrayPtr != nullptr && IsOutOfCore(*maskArrayPtr));
   Result<> segmentResult = executeCCL(gridGeomPtr, featureIdsStore, usesOutOfCoreInput);
 
@@ -296,19 +296,19 @@ Result<> ScalarSegmentFeatures::operator()()
   {
     return segmentResult;
   }
-  if(m_ShouldCancel)
+  if(getShouldCancel())
   {
     return {};
   }
 
-  if(m_FoundFeatures < 1)
+  if(getFoundFeatures() < 1)
   {
     return MakeErrorResult(-87000, "No Features were detected: no Cell was eligible to seed a Feature. Every Cell is excluded by the Mask.");
   }
 
   // Final feature IDs include positive labels and the reserved zero tuple.
-  ShapeType tDims = {static_cast<usize>(m_FoundFeatures + 1)};
-  auto& cellFeaturesAM = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
+  ShapeType tDims = {static_cast<usize>(getFoundFeatures() + 1)};
+  auto& cellFeaturesAM = getDataStructure().getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
   Result<> resizeResult = cellFeaturesAM.resizeTuples(tDims);
   if(resizeResult.invalid())
   {
@@ -316,14 +316,14 @@ Result<> ScalarSegmentFeatures::operator()()
   }
 
   // Positive features start active. Feature zero remains reserved background.
-  auto* activeArrayPtr = m_DataStructure.getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
+  auto* activeArrayPtr = getDataStructure().getDataAs<UInt8ArrayType>(m_InputValues->active_array_path);
   activeArrayPtr->getDataStore()->fill(1);
   (*activeArrayPtr)[0] = 0;
 
   // A deterministic permutation improves adjacent-feature color contrast.
   if(m_InputValues->randomize_feature_ids)
   {
-    Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, m_FoundFeatures + 1);
+    Result<> randomizeResult = randomizeFeatureIds(m_FeatureIdsArray, getFoundFeatures() + 1);
     if(randomizeResult.invalid())
     {
       return randomizeResult;
@@ -498,7 +498,7 @@ Result<> ScalarSegmentFeatures::prepareForSlice(int64 iz, int64 /*dimX*/, int64 
   // Cache mask values with the scalar slice.
   if(m_InputValues->use_mask && m_GoodVoxels != nullptr)
   {
-    auto& maskArray = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->mask_array_path);
+    auto& maskArray = getDataStructure().getDataRefAs<IDataArray>(m_InputValues->mask_array_path);
     if(maskArray.getDataType() == DataType::uint8)
     {
       auto& typedStore = maskArray.getIDataStoreRefAs<AbstractDataStore<uint8>>();

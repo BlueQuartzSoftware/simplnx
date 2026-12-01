@@ -27,9 +27,9 @@ Result<> WriteAvizoUniformCoordinate::operator()()
 
 Result<> WriteAvizoUniformCoordinate::generateHeader(FILE* outputFile) const
 {
-  const auto& geom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->geometry_path);
+  const auto& geom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->geometry_path);
 
-  if(m_InputValues->write_binary_file)
+  if(getInputValues()->write_binary_file)
   {
     if constexpr(endian::big == endian::native)
     {
@@ -90,7 +90,7 @@ Result<> WriteAvizoUniformCoordinate::generateHeader(FILE* outputFile) const
   {
     return outputResult;
   }
-  if(auto outputResult = printOutput(outputFile, "         FeatureIds Path \"%s\"\n", m_InputValues->feature_ids_array_path.toString().c_str()); outputResult.invalid())
+  if(auto outputResult = printOutput(outputFile, "         FeatureIds Path \"%s\"\n", getInputValues()->feature_ids_array_path.toString().c_str()); outputResult.invalid())
   {
     return outputResult;
   }
@@ -103,7 +103,7 @@ Result<> WriteAvizoUniformCoordinate::generateHeader(FILE* outputFile) const
   {
     return outputResult;
   }
-  if(auto outputResult = printOutput(outputFile, "         Coordinates \"%s\"\n", m_InputValues->units.c_str()); outputResult.invalid())
+  if(auto outputResult = printOutput(outputFile, "         Coordinates \"%s\"\n", getInputValues()->units.c_str()); outputResult.invalid())
   {
     return outputResult;
   }
@@ -162,17 +162,17 @@ Result<> WriteAvizoUniformCoordinate::writeData(FILE* outputFile) const
     return MergeResults(std::move(result), std::move(outputResult));
   }
 
-  const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
+  const auto& featureIds = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->feature_ids_array_path);
   const usize totalPoints = featureIds.getNumberOfTuples();
 
   constexpr usize k_ChunkSize = 65536;
   std::vector<int32> buffer(k_ChunkSize);
   const auto& featureIdsStore = featureIds.getDataStoreRef();
-  if(m_InputValues->write_binary_file)
+  if(getInputValues()->write_binary_file)
   {
     for(usize offset = 0; offset < totalPoints; offset += k_ChunkSize)
     {
-      if(m_ShouldCancel)
+      if(getShouldCancel())
       {
         return result;
       }
@@ -198,7 +198,7 @@ Result<> WriteAvizoUniformCoordinate::writeData(FILE* outputFile) const
     int itemCount = 0;
     for(usize offset = 0; offset < totalPoints; offset += k_ChunkSize)
     {
-      if(m_ShouldCancel)
+      if(getShouldCancel())
       {
         return result;
       }

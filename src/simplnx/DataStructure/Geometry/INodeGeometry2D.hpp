@@ -264,6 +264,7 @@ protected:
    */
   void copyMembersInto(INodeGeometry2D& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_FaceListId;
   std::optional<IdType> m_FaceAttributeMatrixId;
   std::optional<IdType> m_UnsharedEdgeListId;

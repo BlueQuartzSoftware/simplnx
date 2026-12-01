@@ -379,52 +379,52 @@ struct LogicalCounters
       break;
     }
     case IdentifySampleSliceEventForTesting::ExtraBytesRequested:
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.m_ExtraPhase != ExtraPhase::None || counts.extra_live_bytes != 0;
-      counts.m_ExtraPhase = ExtraPhase::Requested;
-      counts.m_RequestedBytes = bytes;
-      counts.m_GrantedBytes = 0;
-      counts.m_ExtraOwnerObserved = false;
-      counts.m_BatchWidthObserved = false;
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.extra_phase != ExtraPhase::None || counts.extra_live_bytes != 0;
+      counts.extra_phase = ExtraPhase::Requested;
+      counts.admission_requested_bytes = bytes;
+      counts.admission_granted_bytes = 0;
+      counts.extra_owner_observed = false;
+      counts.batch_width_observed = false;
       counts.extra_request_count++;
       counts.addExtraTotal(counts.extra_requested_bytes, bytes);
       counts.extra_requested_max_bytes = std::max(counts.extra_requested_max_bytes, bytes);
       break;
     case IdentifySampleSliceEventForTesting::ExtraBytesGranted:
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.m_ExtraPhase != ExtraPhase::Requested || bytes > counts.m_RequestedBytes;
-      counts.m_ExtraPhase = ExtraPhase::Granted;
-      counts.m_GrantedBytes = bytes;
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.extra_phase != ExtraPhase::Requested || bytes > counts.admission_requested_bytes;
+      counts.extra_phase = ExtraPhase::Granted;
+      counts.admission_granted_bytes = bytes;
       counts.extra_grant_count++;
       counts.addExtraTotal(counts.extra_granted_bytes, bytes);
       counts.extra_granted_max_bytes = std::max(counts.extra_granted_max_bytes, bytes);
       break;
     case IdentifySampleSliceEventForTesting::ExtraBytesRetained:
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.m_ExtraPhase != ExtraPhase::Granted || bytes > counts.m_GrantedBytes;
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.extra_phase != ExtraPhase::Granted || bytes > counts.admission_granted_bytes;
       counts.invalid_extra_accounting = counts.invalid_extra_accounting || (counts.plane_live == 0 ? bytes != 0 : bytes % counts.plane_live != 0);
-      counts.m_ExtraPhase = ExtraPhase::Retained;
+      counts.extra_phase = ExtraPhase::Retained;
       counts.extra_retained_bytes = bytes;
       counts.extra_retain_count++;
       counts.extra_retained_max_bytes = std::max(counts.extra_retained_max_bytes, bytes);
       break;
     case IdentifySampleSliceEventForTesting::ExtraPlanesAllocated:
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || !success || counts.m_ExtraPhase != ExtraPhase::Retained || counts.m_ExtraOwnerObserved || counts.m_BatchWidthObserved ||
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || !success || counts.extra_phase != ExtraPhase::Retained || counts.extra_owner_observed || counts.batch_width_observed ||
                                         counts.extra_live_bytes != 0 || bytes == 0 || bytes != counts.extra_retained_bytes;
-      counts.m_ExtraOwnerObserved = true;
+      counts.extra_owner_observed = true;
       counts.extra_live_bytes = bytes;
       counts.extra_peak_bytes = std::max(counts.extra_peak_bytes, bytes);
       counts.addExtraTotal(counts.extra_allocated_bytes, bytes);
       counts.extra_allocation_count++;
       break;
     case IdentifySampleSliceEventForTesting::ExtraPlanesReleased:
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || !success || counts.m_ExtraPhase != ExtraPhase::Retained || !counts.m_ExtraOwnerObserved || bytes == 0 ||
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || !success || counts.extra_phase != ExtraPhase::Retained || !counts.extra_owner_observed || bytes == 0 ||
                                         counts.extra_live_bytes != bytes || bytes > counts.extra_retained_bytes;
       counts.extra_live_bytes = 0;
       counts.extra_release_count++;
       break;
     case IdentifySampleSliceEventForTesting::BatchWidth: {
       const uint64 expectedWidth = counts.plane_live == 0 ? 1 : 1 + counts.extra_retained_bytes / counts.plane_live;
-      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.m_ExtraPhase != ExtraPhase::Retained || counts.m_BatchWidthObserved || values < 1 ||
+      counts.invalid_extra_accounting = counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.extra_phase != ExtraPhase::Retained || counts.batch_width_observed || values < 1 ||
                                         values > 8 || values != expectedWidth || counts.extra_live_bytes != counts.extra_retained_bytes;
-      counts.m_BatchWidthObserved = true;
+      counts.batch_width_observed = true;
       counts.batch_count++;
       counts.addExtraTotal(counts.batch_planes, values);
       counts.minimum_batch_width = std::min(counts.minimum_batch_width, static_cast<uint64>(values));
@@ -434,9 +434,9 @@ struct LogicalCounters
     case IdentifySampleSliceEventForTesting::ExtraReservationReleased:
       // The token returns its grant only after the extra array releases its values.
       counts.invalid_extra_accounting =
-          counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.m_ExtraPhase != ExtraPhase::Retained || counts.extra_live_bytes != 0 || bytes != counts.extra_retained_bytes;
+          counts.invalid_extra_accounting || elementBytes != 1 || !success || counts.extra_phase != ExtraPhase::Retained || counts.extra_live_bytes != 0 || bytes != counts.extra_retained_bytes;
       counts.extra_retained_bytes = 0;
-      counts.m_ExtraPhase = ExtraPhase::None;
+      counts.extra_phase = ExtraPhase::None;
       counts.extra_reservation_release_count++;
       break;
     }
@@ -484,7 +484,8 @@ struct LogicalCounters
             {"extra_accounting_invalid", invalid_extra_accounting}};
   }
 
-private:
+  // Admission bookkeeping that Observe updates; the tests read only the counters above.
+
   /**
    * @enum ExtraPhase
    * @brief Tracks admission order separately from the manager's global reservation total.
@@ -496,11 +497,11 @@ private:
     Granted,   ///< The next event must report the whole-plane reservation.
     Retained   ///< The token remains active until all extra values are released.
   };
-  ExtraPhase m_ExtraPhase = ExtraPhase::None;
-  uint64 m_RequestedBytes = 0;
-  uint64 m_GrantedBytes = 0;
-  bool m_ExtraOwnerObserved = false;
-  bool m_BatchWidthObserved = false;
+  ExtraPhase extra_phase = ExtraPhase::None;
+  uint64 admission_requested_bytes = 0;
+  uint64 admission_granted_bytes = 0;
+  bool extra_owner_observed = false;
+  bool batch_width_observed = false;
 
   /**
    * @brief Adds an observation without allowing a wrapped total to appear valid.

@@ -258,6 +258,7 @@ protected:
    */
   void copyMembersInto(INodeGeometry3D& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_PolyhedronListId;
   std::optional<IdType> m_PolyhedronAttributeMatrixId;
   std::optional<IdType> m_UnsharedFaceListId;

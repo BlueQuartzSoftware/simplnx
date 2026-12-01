@@ -225,10 +225,10 @@ protected:
    */
   void copyMembersInto(INodeGeometry0D& copy, const DataPath& copyPath);
 
+private:
   std::optional<IdType> m_VertexDataArrayId;
   std::optional<IdType> m_VertexAttributeMatrixId;
 
-private:
   /**
    * @brief Helper function that returns whether or not this geometry is in a plane
    * Returns empty if the vertex list or data store does not exist.

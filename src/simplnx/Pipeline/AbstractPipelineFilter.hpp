@@ -54,9 +54,17 @@ protected:
    */
   AbstractPipelineFilter();
 
-  int32 m_Index = 0;
+  /**
+   * @brief Returns the index of the filter in its pipeline, or 0 before one is assigned.
+   * @return Filter index.
+   */
+  int32 getIndex() const
+  {
+    return m_Index;
+  }
 
 private:
+  int32 m_Index = 0;
   bool m_HasAssignedIndex = false;
 };
 } // namespace nx::core

@@ -189,7 +189,7 @@ ReadH5OinaData::~ReadH5OinaData() noexcept = default;
 
 Result<> ReadH5OinaData::operator()()
 {
-  auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
+  auto& imageGeom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->image_geometry_path);
   imageGeom.setUnits(IGeometry::LengthUnit::Micrometer);
 
   // The scan loop is kept here rather than in IEbsdOemReader::execute() so that the
@@ -199,8 +199,8 @@ Result<> ReadH5OinaData::operator()()
   // The stacking order chooses which end of the selection list lands in tuple slab 0:
   // Low-to-High reads the scans in the order they are listed, High-to-Low reads them in
   // the reverse of that order, so the last selected scan occupies slab 0.
-  std::vector<std::string> orderedScanNames(m_InputValues->selected_scan_names.scan_names.cbegin(), m_InputValues->selected_scan_names.scan_names.cend());
-  if(m_InputValues->selected_scan_names.stacking_order == ref_frame_z_dir::k_HightoLow)
+  std::vector<std::string> orderedScanNames(getInputValues()->selected_scan_names.scan_names.cbegin(), getInputValues()->selected_scan_names.scan_names.cend());
+  if(getInputValues()->selected_scan_names.stacking_order == ref_frame_z_dir::k_HightoLow)
   {
     std::ranges::reverse(orderedScanNames);
   }
@@ -208,10 +208,10 @@ Result<> ReadH5OinaData::operator()()
   const usize scanCount = orderedScanNames.size();
   ProgressEstimator progressEstimator;
   progressEstimator.restart();
-  m_MessageHandler.sendProgressCount("Reading Scans", 0, scanCount);
+  getMessageHandler().sendProgressCount("Reading Scans", 0, scanCount);
   for(usize scanIdx = 0; scanIdx < scanCount; scanIdx++)
   {
-    if(m_ShouldCancel)
+    if(getShouldCancel())
     {
       return {};
     }
@@ -223,7 +223,7 @@ Result<> ReadH5OinaData::operator()()
       return readResults;
     }
 
-    if(m_ShouldCancel)
+    if(getShouldCancel())
     {
       return {};
     }
@@ -233,13 +233,13 @@ Result<> ReadH5OinaData::operator()()
     {
       return copyDataResults;
     }
-    if(m_ShouldCancel)
+    if(getShouldCancel())
     {
       return {};
     }
     const std::string estimate = progressEstimator.estimate(scanIdx + 1, scanCount);
     const std::string detail = estimate.empty() ? m_CurrentScanName : fmt::format("{}, {}", m_CurrentScanName, estimate);
-    m_MessageHandler.sendProgressCount("Reading Scans", scanIdx + 1, scanCount, detail);
+    getMessageHandler().sendProgressCount("Reading Scans", scanIdx + 1, scanCount, detail);
   }
   return {};
 }
@@ -247,20 +247,20 @@ Result<> ReadH5OinaData::operator()()
 // -----------------------------------------------------------------------------
 Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
 {
-  const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
+  const auto& imageGeom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->image_geometry_path);
   const usize totalPoints = imageGeom.getNumXCells() * imageGeom.getNumYCells();
   // Scan `scanIndex` occupies the tuple slab [scanIndex * totalPoints, (scanIndex + 1) * totalPoints).
   const usize tupleOffset = static_cast<usize>(scanIndex) * totalPoints;
 
   const std::string& scanName = m_CurrentScanName;
 
-  if(Result<> extentResults = ValidateDataSetExtents(m_InputValues->selected_scan_names.input_file_path, scanName, totalPoints); extentResults.invalid())
+  if(Result<> extentResults = ValidateDataSetExtents(getInputValues()->selected_scan_names.input_file_path, scanName, totalPoints); extentResults.invalid())
   {
     return extentResults;
   }
 
   const auto copy = [this](auto typeTag, usize count, const std::string& name, usize offset) {
-    return CopyRawData<decltype(typeTag)>(m_InputValues, count, m_DataStructure, *m_Reader, name, offset, m_ShouldCancel);
+    return CopyRawData<decltype(typeTag)>(getInputValues(), count, getDataStructure(), *getReader(), name, offset, getShouldCancel());
   };
   Result<> result = copy(uint8{}, totalPoints, ebsdlib::H5OINA::BandContrast, tupleOffset);
   if(result.invalid())
@@ -299,28 +299,28 @@ Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
   // loop below and in every downstream filter, so it is range checked before it is
   // stored. The valid range is [0, phase count]: 0 is the reserved Invalid Phase slot.
   {
-    const auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::CrystalStructures));
+    const auto& crystalStructures = getDataStructure().getDataRefAs<UInt32ArrayType>(getInputValues()->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::CrystalStructures));
     const usize ensembleTupleCount = crystalStructures.getNumberOfTuples();
-    const nonstd::span<uint8> rawPhaseSpan(reinterpret_cast<uint8*>(m_Reader->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
+    const nonstd::span<uint8> rawPhaseSpan(reinterpret_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
     for(usize tupleIdx = 0; tupleIdx < totalPoints; tupleIdx++)
     {
       if(static_cast<usize>(rawPhaseSpan[tupleIdx]) >= ensembleTupleCount)
       {
         return MakeErrorResult(-34972, fmt::format("Scan point {} of scan '{}' in '{}' carries phase value {}, which is outside the valid range [0, {}] established by the file's phase definitions.",
-                                                   tupleIdx, scanName, m_InputValues->selected_scan_names.input_file_path.string(), rawPhaseSpan[tupleIdx], ensembleTupleCount - 1));
+                                                   tupleIdx, scanName, getInputValues()->selected_scan_names.input_file_path.string(), rawPhaseSpan[tupleIdx], ensembleTupleCount - 1));
       }
     }
   }
 
-  if(m_InputValues->convert_phase_to_int32)
+  if(getInputValues()->convert_phase_to_int32)
   {
-    const nonstd::span<uint8> rawDataSpan(reinterpret_cast<uint8*>(m_Reader->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
-    auto& dataRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_attribute_matrix_path.createChildPath(ebsdlib::H5OINA::Phase));
+    const nonstd::span<uint8> rawDataSpan(reinterpret_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
+    auto& dataRef = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5OINA::Phase));
     constexpr usize k_TuplesPerBatch = 65536;
     std::vector<int32> phaseBuffer(k_TuplesPerBatch);
     for(usize localOffset = 0; localOffset < totalPoints; localOffset += k_TuplesPerBatch)
     {
-      if(m_ShouldCancel)
+      if(getShouldCancel())
       {
         return {};
       }
@@ -355,20 +355,20 @@ Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
     return result;
   }
 
-  if(m_ShouldCancel)
+  if(getShouldCancel())
   {
     return {};
   }
 
-  if(m_InputValues->edax_hexagonal_alignment)
+  if(getInputValues()->edax_hexagonal_alignment)
   {
-    if(m_InputValues->convert_phase_to_int32)
+    if(getInputValues()->convert_phase_to_int32)
     {
-      result = ConvertHexEulerAngle<int32>(m_InputValues, totalPoints, tupleOffset, m_DataStructure, m_ShouldCancel);
+      result = ConvertHexEulerAngle<int32>(getInputValues(), totalPoints, tupleOffset, getDataStructure(), getShouldCancel());
     }
     else
     {
-      result = ConvertHexEulerAngle<uint8>(m_InputValues, totalPoints, tupleOffset, m_DataStructure, m_ShouldCancel);
+      result = ConvertHexEulerAngle<uint8>(getInputValues(), totalPoints, tupleOffset, getDataStructure(), getShouldCancel());
     }
     if(result.invalid())
     {

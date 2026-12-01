@@ -9,13 +9,13 @@ using namespace nx::core;
 EdgeGeom::EdgeGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry1D(dataStructure, std::move(name))
 {
-  m_UnitDimensionality = 1;
+  setUnitDimensionality(1);
 }
 
 EdgeGeom::EdgeGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry1D(dataStructure, std::move(name), importId)
 {
-  m_UnitDimensionality = 1;
+  setUnitDimensionality(1);
 }
 
 DataObject::Type EdgeGeom::getDataObjectType() const
@@ -73,10 +73,10 @@ std::shared_ptr<DataObject> EdgeGeom::deepCopy(const DataPath& copyPath)
     auto dataMapCopy = getDataMap().deepCopy(copyPath);
 
     INodeGeometry1D::copyMembersInto(*copy, copyPath);
-    copy->m_EdgeDataArrayId = deepCopyOwnedChild(copyPath, getEdges());
-    copy->m_CellContainingVertDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert);
-    copy->m_CellNeighborsDataArrayId = adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors);
-    copy->m_CellCentroidsDataArrayId = adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids);
+    copy->setEdgeListId(deepCopyOwnedChild(copyPath, getEdges()));
+    copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
+    copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
+    copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
 
     return copy;
   }
@@ -85,7 +85,7 @@ std::shared_ptr<DataObject> EdgeGeom::deepCopy(const DataPath& copyPath)
 
 Result<> EdgeGeom::findElementSizes(bool recalculate)
 {
-  auto* sizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_ElementSizesId);
+  auto* sizesPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementSizesId());
   if(sizesPtr != nullptr && !recalculate)
   {
     return {};
@@ -97,12 +97,12 @@ Result<> EdgeGeom::findElementSizes(bool recalculate)
     sizesPtr = DataArray<float32>::Create(*getDataStructure(), k_VoxelSizes, std::move(dataStore), getId());
     if(sizesPtr == nullptr)
     {
-      m_ElementSizesId.reset();
+      setElementSizesId({});
       return MakeErrorResult(-2430, "EdgeGeom Error: Unable to find or create a valid element sizes array or data store.");
     }
   }
 
-  m_ElementSizesId = sizesPtr->getId();
+  setElementSizesId(sizesPtr->getId());
 
   std::array<FloatVec3Type, 2> verts = {FloatVec3Type(0.0f, 0.0f, 0.0f), FloatVec3Type(0.0f, 0.0f, 0.0f)};
 
@@ -127,7 +127,7 @@ usize EdgeGeom::getNumberOfVerticesPerEdge() const
 
 Result<> EdgeGeom::findElementsContainingVert(bool recalculate)
 {
-  auto* edgesContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellContainingVertDataArrayId);
+  auto* edgesContainingVertPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementContainingVertId());
   if(edgesContainingVertPtr != nullptr && !recalculate)
   {
     return {};
@@ -138,7 +138,7 @@ Result<> EdgeGeom::findElementsContainingVert(bool recalculate)
     edgesContainingVertPtr = DynamicListArray<uint16, MeshIndexType>::Create(*getDataStructure(), k_EltsContainingVert, getId());
     if(edgesContainingVertPtr == nullptr)
     {
-      m_CellContainingVertDataArrayId.reset();
+      setElementContainingVertId({});
       return MakeErrorResult(-2431, "EdgeGeom Error: Unable to find or create a valid dynamic list array.");
     }
   }
@@ -146,17 +146,17 @@ Result<> EdgeGeom::findElementsContainingVert(bool recalculate)
   auto findResult = geometry_helpers::connectivity::FindElementsContainingVert<uint16, MeshIndexType>(getEdges(), edgesContainingVertPtr, getNumberOfVertices());
   if(findResult.invalid())
   {
-    m_CellContainingVertDataArrayId.reset();
+    setElementContainingVertId({});
     return findResult;
   }
-  m_CellContainingVertDataArrayId = edgesContainingVertPtr->getId();
+  setElementContainingVertId(edgesContainingVertPtr->getId());
 
   return {};
 }
 
 Result<> EdgeGeom::findElementNeighbors(bool recalculate)
 {
-  auto* edgeNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(m_CellNeighborsDataArrayId);
+  auto* edgeNeighborsPtr = getDataStructureRef().getDataAsUnsafe<ElementDynamicListType>(getElementNeighborsId());
   if(edgeNeighborsPtr != nullptr && !recalculate)
   {
     return {};
@@ -165,7 +165,7 @@ Result<> EdgeGeom::findElementNeighbors(bool recalculate)
   Result<> result = findElementsContainingVert(recalculate);
   if(result.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return result;
   }
   if(edgeNeighborsPtr == nullptr)
@@ -173,17 +173,17 @@ Result<> EdgeGeom::findElementNeighbors(bool recalculate)
     edgeNeighborsPtr = ElementDynamicListType::Create(*getDataStructure(), k_EltNeighbors, getId());
     if(edgeNeighborsPtr == nullptr)
     {
-      m_CellNeighborsDataArrayId.reset();
+      setElementNeighborsId({});
       return MakeErrorResult(-2432, "EdgeGeom Error: Unable to find or create a dynamic list array.");
     }
   }
 
-  m_CellNeighborsDataArrayId = edgeNeighborsPtr->getId();
+  setElementNeighborsId(edgeNeighborsPtr->getId());
 
   auto findResult = geometry_helpers::connectivity::FindElementNeighbors<uint16, MeshIndexType>(getEdges(), getElementsContainingVert(), edgeNeighborsPtr, Type::Edge);
   if(findResult.invalid())
   {
-    m_CellNeighborsDataArrayId.reset();
+    setElementNeighborsId({});
     return findResult;
   }
 
@@ -192,7 +192,7 @@ Result<> EdgeGeom::findElementNeighbors(bool recalculate)
 
 Result<> EdgeGeom::findElementCentroids(bool recalculate)
 {
-  auto* edgeCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(m_CellCentroidsDataArrayId);
+  auto* edgeCentroidsPtr = getDataStructureRef().getDataAsUnsafe<Float32ArrayType>(getElementCentroidsId());
   if(edgeCentroidsPtr != nullptr && !recalculate)
   {
     return {};
@@ -204,13 +204,13 @@ Result<> EdgeGeom::findElementCentroids(bool recalculate)
     edgeCentroidsPtr = DataArray<float32>::Create(*getDataStructure(), k_EltCentroids, std::move(dataStore), getId());
     if(edgeCentroidsPtr == nullptr)
     {
-      m_CellCentroidsDataArrayId.reset();
+      setElementCentroidsId({});
       return MakeErrorResult(-2433, "EdgeGeom Error: Unable to find or create a valid element centroids array or data store.");
     }
   }
 
   geometry_helpers::topology::FindElementCentroids(getEdges(), getVertices(), edgeCentroidsPtr);
-  m_CellCentroidsDataArrayId = edgeCentroidsPtr->getId();
+  setElementCentroidsId(edgeCentroidsPtr->getId());
 
   return {};
 }
