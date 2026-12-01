@@ -141,8 +141,8 @@ IFilter::PreflightResult SignedMaurerDistanceMapImageFilter::preflightImpl(const
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
-                                                                                                                                     PredictMaurerChunkHint(inputArray, imageGeom.getDimensions()));
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat32Type>(
+      dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, PredictMaurerChunkHint(inputArray, imageGeom.getDimensions()));
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};

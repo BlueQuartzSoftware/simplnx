@@ -98,7 +98,8 @@ IFilter::PreflightResult RegionalMinimaImageFilter::preflightImpl(const DataStru
   // the regional-extrema engine is defined on scalar images. The binary label output is a
   // FIXED uint32 (matching the legacy ITK RegionalMinima FilterOutputType), so AlwaysUInt32 maps every input type
   // to a uint32 output array.
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysUInt32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions =
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysUInt32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};

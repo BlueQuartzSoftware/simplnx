@@ -146,7 +146,6 @@ IFilter::PreflightResult PointSampleTriangleGeometryFilter::preflightImpl(const 
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
-
   {
     auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({pSeedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));

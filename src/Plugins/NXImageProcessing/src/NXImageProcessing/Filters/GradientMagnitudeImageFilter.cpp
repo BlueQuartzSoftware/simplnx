@@ -80,7 +80,8 @@ IFilter::PreflightResult GradientMagnitudeImageFilter::preflightImpl(const DataS
   // the legacy ITK FilterOutputType), so AlwaysFloat32 maps every input type to a float32 output array. AllNumeric
   // admits ALL scalar types INCLUDING floating point (the legacy ScalarPixelIdTypeList). Unlike the recursive-Gaussian
   // family, the central-difference gradient magnitude has no minimum-dimension requirement (no dim guard follows).
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions =
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};
