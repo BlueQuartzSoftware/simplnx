@@ -1,12 +1,13 @@
 #pragma once
 
+#include "simplnx/Filter/ILinkableParameter.hpp"
 #include "simplnx/Filter/ParameterTraits.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 namespace nx::core
 {
-class SIMPLNX_EXPORT BoolParameter : public ValueParameter
+class SIMPLNX_EXPORT BoolParameter : public ValueParameter, public ILinkableParameter
 {
 public:
   using ValueType = bool;
@@ -72,7 +73,7 @@ public:
    * @param associatedValue The value under which the grouped parameter is active.
    * @return
    */
-  static bool checkActive(const std::any& parameterValue, const std::any& associatedValue);
+  bool checkActive(const std::any& parameterValue, const std::any& associatedValue) const override;
 
 protected:
   /**

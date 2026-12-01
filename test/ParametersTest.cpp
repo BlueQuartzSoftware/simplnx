@@ -14,8 +14,10 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 using namespace nx::core;
 
@@ -145,6 +147,17 @@ TEST_CASE("simplnx::StringParameter: Legacy numeric conversion preserves binary 
     RequireLegacyBinaryBoundaries<float64>(-1000);
   }
 }
+
+namespace
+{
+template <class ParameterT>
+concept InsertableAsLinkable = requires(Parameters params, std::unique_ptr<ParameterT> parameter) { params.insertLinkableParameter(std::move(parameter)); };
+} // namespace
+
+// insertLinkableParameter() accepts only parameters that implement ILinkableParameter (issue #2055).
+static_assert(InsertableAsLinkable<BoolParameter>);
+static_assert(InsertableAsLinkable<ChoicesParameter>);
+static_assert(!InsertableAsLinkable<StringParameter>);
 
 TEST_CASE("ParametersTest")
 {
