@@ -931,7 +931,7 @@ static void GeneratePythonSphinxIndex()
  */
 int main(int32_t /*argc*/, char** /*argv*/)
 {
-  // try
+  try
   {
     GenerateParameterList();
 
@@ -942,10 +942,14 @@ int main(int32_t /*argc*/, char** /*argv*/)
     GeneratePythonSphinxIndex();
 
     GenerateMarkdownFilterParameterTable();
-  }
-  // catch(const std::exception& except)
+  } catch(const std::exception& except)
   {
-    // std::cout << "RST Doc Generator threw a runtime exception which should NOT happen" << std::endl;
+    std::cout << "RST Doc Generator threw an exception: " << except.what() << '\n';
+    return 1;
+  } catch(...)
+  {
+    std::cout << "RST Doc Generator threw an unknown exception.\n";
+    return 1;
   }
   return 0;
 }

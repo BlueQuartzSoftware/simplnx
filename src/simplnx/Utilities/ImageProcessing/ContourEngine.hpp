@@ -607,6 +607,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
   usize planesPerBand = 1;
   if(bandReservation.sizeBytes() >= minimumBandBytes)
   {
+    // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): planeBytes > 0 for the non-empty volume this path handles.
     planesPerBand = std::max<usize>(1, std::min(dimZ, static_cast<usize>((bandReservation.sizeBytes() - planeBytes) / (3 * planeBytes))));
     usize grantedBandBytes = 0;
     if(detail::ContourCheckedMultiply(planeBytes, 3 * planesPerBand, grantedBandBytes))

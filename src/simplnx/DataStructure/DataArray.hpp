@@ -737,6 +737,10 @@ public:
    */
   DataArray& operator=(const DataArray& rhs)
   {
+    if(this == &rhs)
+    {
+      return *this;
+    }
     m_DataStore = rhs.m_DataStore;
     return *this;
   }

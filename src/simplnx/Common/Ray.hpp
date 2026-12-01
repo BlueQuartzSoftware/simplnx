@@ -69,7 +69,7 @@ public:
   {
   }
 
-  ~Ray() = default;
+  virtual ~Ray() = default;
 
   /**
    * @brief Returns the origin point.
@@ -260,7 +260,7 @@ public:
   {
   }
 
-  ~CachedRay() = default;
+  ~CachedRay() override = default;
 
   /**
    * @brief Copy assignment operator

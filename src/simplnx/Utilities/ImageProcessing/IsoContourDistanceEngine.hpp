@@ -604,6 +604,7 @@ private:
       const std::lock_guard<std::mutex> guard(progressMutex);
       progressThrottle.incrementPercent(completed);
     };
+    // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): slice > 0 for the non-empty image this path handles.
     const usize planesPerGroup = std::max<usize>(1, detail::k_IsoContourDirectGroupValues / slice);
     for(usize zBegin = 0; zBegin < zCount; zBegin += planesPerGroup)
     {

@@ -253,7 +253,7 @@ Result<> BadDataNeighborOrientationCheckWorklist::operator()()
         }
       }
     }
-    m_MessageHandler.sendProgressCount("Propagating Levels", static_cast<usize>((k_StartLevel - currentLevel) + 1), levelTotal);
+    m_MessageHandler.sendProgressCount("Propagating Levels", static_cast<usize>(k_StartLevel - currentLevel) + 1, levelTotal);
   }
 
   return {};

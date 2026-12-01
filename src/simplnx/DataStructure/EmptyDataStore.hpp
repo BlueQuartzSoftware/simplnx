@@ -445,6 +445,7 @@ public:
    * @param index2 Second flat value index.
    * @throws std::runtime_error Always, because this store has no values.
    */
+  // NOLINTNEXTLINE(bugprone-exception-escape): swaps two values of the store; it is not the std::swap customization point.
   void swap(usize /*index1*/, usize /*index2*/) override
   {
     throw std::runtime_error("EmptyDataStore::swap() is not implemented");

@@ -1307,6 +1307,10 @@ void DataStructure::notify(const std::shared_ptr<AbstractDataStructureMessage>& 
 
 DataStructure& DataStructure::operator=(const DataStructure& rhs)
 {
+  if(this == &rhs)
+  {
+    return *this;
+  }
   m_DataObjects = rhs.m_DataObjects;
   m_RootGroup = rhs.m_RootGroup;
   m_IsValid = rhs.m_IsValid;

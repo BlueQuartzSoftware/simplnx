@@ -661,7 +661,7 @@ void Voronoi1D(nonstd::span<float32> line, nonstd::span<const uint8> inside, usi
     float32 d1 = std::abs(g[static_cast<usize>(l)]) + (h[static_cast<usize>(l)] - iw) * (h[static_cast<usize>(l)] - iw);
     while(l < ns)
     {
-      const float32 d2 = std::abs(g[static_cast<usize>(l + 1)]) + (h[static_cast<usize>(l + 1)] - iw) * (h[static_cast<usize>(l + 1)] - iw);
+      const float32 d2 = std::abs(g[(static_cast<usize>(l) + 1)]) + (h[(static_cast<usize>(l) + 1)] - iw) * (h[(static_cast<usize>(l) + 1)] - iw);
       if(d1 <= d2)
       {
         break;

@@ -247,8 +247,8 @@ TEST_CASE("DataIOCollection forwards datastore chunk-shape hints and CreateArray
     explicit HintRecordingManager(std::shared_ptr<RecordedHint> recordedHintRef)
     : m_RecordedHint(std::move(recordedHintRef))
     {
-      addDataStoreCreationFnc(formatName(), [recordedState = m_RecordedHint](DataType dataType, const ShapeType& tupleShape, const ShapeType& componentShape,
-                                                                             const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode) {
+      addDataStoreCreationFnc(HintRecordingManager::formatName(), [recordedState = m_RecordedHint](DataType dataType, const ShapeType& tupleShape, const ShapeType& componentShape,
+                                                                                                   const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode) {
         recordedState->value = chunkShapeHint;
         recordedState->initialization_mode = initializationMode;
         if(dataType != DataType::int32)

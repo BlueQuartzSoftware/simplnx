@@ -71,7 +71,7 @@ Result<> WriteAvizoRectilinearCoordinate::generateHeader(FILE* outputFile) const
   {
     return outputResult;
   }
-  if(auto outputResult = printOutput(outputFile, "define Coordinates %llu\n\n", static_cast<unsigned long long>(geoDim[0] + geoDim[1] + geoDim[2])); outputResult.invalid())
+  if(auto outputResult = printOutput(outputFile, "define Coordinates %llu\n\n", static_cast<unsigned long long>(geoDim[0]) + geoDim[1] + geoDim[2]); outputResult.invalid())
   {
     return outputResult;
   }

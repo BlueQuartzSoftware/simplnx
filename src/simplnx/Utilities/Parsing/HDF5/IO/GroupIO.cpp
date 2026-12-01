@@ -100,7 +100,7 @@ GroupIO::GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId)
 
 GroupIO::~GroupIO() noexcept
 {
-  close();
+  GroupIO::close();
 }
 
 hid_t GroupIO::open() const

@@ -130,7 +130,7 @@ FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)
 
 FileIO::~FileIO() noexcept
 {
-  close();
+  FileIO::close();
 }
 
 hid_t FileIO::open() const

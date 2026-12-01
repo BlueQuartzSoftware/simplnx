@@ -99,6 +99,11 @@ int64 LinesInFile(const std::string& filepath)
       buflines += static_cast<usize>(*pPtr == '\n');
     }
     lines += buflines;
+    if(chunkBytesRead < bufferSize)
+    {
+      // A short read means the end of the file or a read error.
+      break;
+    }
   }
   return lines;
 }

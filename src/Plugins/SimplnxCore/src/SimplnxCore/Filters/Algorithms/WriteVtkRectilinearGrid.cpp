@@ -8,6 +8,7 @@
 #include "SimplnxCore/utils/VtkUtilities.hpp"
 
 #include <limits>
+#include <memory>
 
 using namespace nx::core;
 
@@ -32,12 +33,12 @@ Result<> WriteVtkRectilinearGrid::operator()()
   FloatVec3Type res = imageGeom.getSpacing();
   FloatVec3Type origin = imageGeom.getOrigin();
 
-  FILE* outputFilePtr = nullptr;
-  outputFilePtr = fopen(m_InputValues->output_file.string().c_str(), "wb");
-  if(nullptr == outputFilePtr)
+  const std::unique_ptr<FILE, decltype(&fclose)> outputFile(fopen(m_InputValues->output_file.string().c_str(), "wb"), &fclose);
+  if(outputFile == nullptr)
   {
     return MakeErrorResult(-2073, fmt::format("Error opening output vtk file '{}'", m_InputValues->output_file.string()));
   }
+  FILE* outputFilePtr = outputFile.get();
 
   writeVtkHeader(outputFilePtr);
 
@@ -67,12 +68,9 @@ Result<> WriteVtkRectilinearGrid::operator()()
                                                 m_DataStructure, arrayPath, m_MessageHandler);
     if(writeArrayResult.invalid())
     {
-      fclose(outputFilePtr);
       return MergeResults(writeArrayResult, MakeErrorResult(-2091, fmt::format("Error writing data array '{}' to VTK file '{}'", arrayPath.toString(), m_InputValues->output_file.string())));
     }
   }
-
-  fclose(outputFilePtr);
 
   return {};
 }

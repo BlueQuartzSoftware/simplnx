@@ -166,6 +166,7 @@ Result<GradientMagnitude2DPlan> CreateGradientMagnitude2DPlan(const SizeVec3Type
   if(minimumRowBytes <= availableBytes)
   {
     plan.route = GradientMagnitude2DRoute::Rows;
+    // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): bytesPerOutputRow > 0, because dimX > 0 was checked above.
     plan.block_rows = std::min(dimY, (availableBytes - haloBytes) / bytesPerOutputRow);
     plan.tile_columns = dimX;
     usize inputRows = 0;

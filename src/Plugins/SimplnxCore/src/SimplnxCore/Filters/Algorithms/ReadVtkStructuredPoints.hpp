@@ -146,7 +146,7 @@ protected:
    * @param instream Is not read.
    * @warning The current implementation performs no work.
    */
-  virtual void readData(std::istream& instream);
+  void readData(std::istream& instream);
 
   /**
    * @brief parseCoordinateLine Parses a line representing coordinates

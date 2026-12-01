@@ -1834,6 +1834,7 @@ public:
     if(m_Depth == m_Capacity)
     {
       slot = m_Head;
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): the constructor requires a positive capacity.
       m_Head = (m_Head + 1) % m_Capacity;
       ++m_ZLo;
     }
@@ -2462,6 +2463,7 @@ void RunMorphologySlabWindow(const T* slab, T* outSlab, usize dimX, usize dimY, 
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;
@@ -2626,6 +2628,7 @@ void RunBinaryMorphologySlabWindow(const T* slab, T* outSlab, usize dimX, usize 
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;
@@ -3102,6 +3105,7 @@ void RunMorphologyGradientSlabWindow(const T* slab, T* outSlab, usize dimX, usiz
       {
         return;
       }
+      // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): itemCount is 0 when blockCount is 0, so this loop does not run.
       const usize localZ = item / blockCount;
       const usize blockIndex = item % blockCount;
       const usize yBegin = blockIndex * blockRows;

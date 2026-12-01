@@ -185,7 +185,7 @@ DatasetIO::DatasetIO(DatasetIO&& other) noexcept
 
 DatasetIO::~DatasetIO() noexcept
 {
-  close();
+  DatasetIO::close();
 }
 
 void DatasetIO::close()
@@ -629,10 +629,10 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     /*
      * Read the data.
      */
-    status = H5Dread(datasetId, memtype, H5S_ALL, H5S_ALL, H5P_DEFAULT, rData.data());
+    status = H5Dread(datasetId, memtype, H5S_ALL, H5S_ALL, H5P_DEFAULT, static_cast<void*>(rData.data()));
     if(status < 0)
     {
-      status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, rData.data());
+      status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
       H5Sclose(dataspaceID);
       H5Tclose(typeID);
       H5Tclose(memtype);
@@ -654,7 +654,7 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
      * Also note that we must still free the array of pointers stored
      * in rData, as H5Tvlen_reclaim only frees the data these point to.
      */
-    status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, rData.data());
+    status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
   }
 
   return strings;
@@ -1980,7 +1980,7 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
             pos++;
             H5Sselect_hyperslab(dataspaceID, H5S_SELECT_SET, elementOffset, nullptr, elementCount, nullptr);
             const char* strPtr = element.c_str();
-            error = H5Dwrite(datasetId, datatype, memSpace, dataspaceID, H5P_DEFAULT, &strPtr);
+            error = H5Dwrite(datasetId, datatype, memSpace, dataspaceID, H5P_DEFAULT, static_cast<const void*>(&strPtr));
             if(error < 0)
             {
               std::cout << "Error Writing String Data: " __FILE__ << "(" << __LINE__ << ")" << '\n';

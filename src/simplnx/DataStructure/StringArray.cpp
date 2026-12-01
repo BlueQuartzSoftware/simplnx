@@ -182,6 +182,10 @@ StringArray::const_iterator StringArray::cend() const
 
 StringArray& StringArray::operator=(const StringArray& rhs)
 {
+  if(this == &rhs)
+  {
+    return *this;
+  }
   DataObject::operator=(rhs);
   m_Strings = rhs.m_Strings;
   return *this;

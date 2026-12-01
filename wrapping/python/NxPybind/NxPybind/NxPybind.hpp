@@ -587,8 +587,14 @@ public:
 
   ~PyFilter() noexcept override
   {
-    py::gil_scoped_acquire gil;
-    m_Object = {};
+    try
+    {
+      py::gil_scoped_acquire gil;
+      m_Object = {};
+    } catch(...)
+    {
+      // A destructor must not throw. Without the GIL the Python object cannot be released safely, so it is leaked.
+    }
   }
 
   PyFilter(const PyFilter&) = delete;

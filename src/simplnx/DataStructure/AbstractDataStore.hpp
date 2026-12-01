@@ -205,7 +205,11 @@ public:
      */
     ValueProxy& operator=(const ValueProxy& value)
     {
-      return *this = static_cast<T>(value);
+      if(this != &value)
+      {
+        *this = static_cast<T>(value);
+      }
+      return *this;
     }
 
     /**

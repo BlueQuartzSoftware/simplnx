@@ -108,6 +108,10 @@ Pipeline::~Pipeline() noexcept
 
 Pipeline& Pipeline::operator=(const Pipeline& rhs) noexcept
 {
+  if(this == &rhs)
+  {
+    return *this;
+  }
   m_Name = rhs.m_Name;
   m_Collection = rhs.m_Collection;
   m_FilterList = rhs.m_FilterList;
