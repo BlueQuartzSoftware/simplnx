@@ -46,7 +46,7 @@ Parameters CurvatureFlowImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -74,7 +74,7 @@ IFilter::PreflightResult CurvatureFlowImageFilter::preflightImpl(const DataStruc
   // requireScalar=true: curvature flow is defined on scalar images. The output is SameAsInput (type-preserving); an
   // input type T produces a T-typed output array. AllNumeric admits every scalar type (integer AND floating point --
   // the legacy ScalarPixelIdTypeList), matching the legacy ITK filter, which has no minimum-dimension requirement.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
@@ -90,7 +90,7 @@ Result<> CurvatureFlowImageFilter::executeImpl(DataStructure& dataStructure, con
   auto timeStep = filterArgs.value<float64>(k_TimeStep_Key);
   auto numberOfIterations = filterArgs.value<uint32>(k_NumberOfIterations_Key);
 
-  return ImageProcessing::ExecuteFiniteDifferenceImageFilter<ImageProcessing::detail::CurvatureFlowFn, ImageProcessing::AllNumeric>(
-      dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, ImageProcessing::detail::CurvatureFlowFn{}, timeStep, numberOfIterations, shouldCancel, messageHandler);
+  return image_processing::ExecuteFiniteDifferenceImageFilter<image_processing::detail::CurvatureFlowFn, image_processing::AllNumeric>(
+      dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::detail::CurvatureFlowFn{}, timeStep, numberOfIterations, shouldCancel, messageHandler);
 }
 } // namespace nx::core

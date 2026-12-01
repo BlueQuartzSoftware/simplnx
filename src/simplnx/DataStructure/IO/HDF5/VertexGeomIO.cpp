@@ -17,7 +17,7 @@ DataObject::Type VertexGeomIO::getDataType() const
 
 std::string VertexGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> VertexGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -37,7 +37,7 @@ Result<> VertexGeomIO::finishImportingData(DataStructure& dataStructure, const D
   return INodeGeom0dIO::FinishImportingNodeGeom0dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> VertexGeomIO::writeData(DataStructureWriter& structureReader, const VertexGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> VertexGeomIO::WriteData(DataStructureWriter& structureReader, const VertexGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
   return INodeGeom0dIO::WriteNodeGeom0dData(structureReader, geometry, parentGroupWriter, importable);
 }

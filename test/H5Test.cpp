@@ -121,7 +121,7 @@ public:
    */
   herr_t close()
   {
-    std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+    std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
     const herr_t status = H5Tclose(m_Id);
     if(status >= 0)
     {
@@ -140,7 +140,7 @@ private:
  */
 int64 CountHdf5DatatypeIds()
 {
-  std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
   return static_cast<int64>(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_DATATYPE));
 }
 
@@ -150,7 +150,7 @@ int64 CountHdf5DatatypeIds()
  */
 int64 CountHdf5DatasetIds()
 {
-  std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
   return static_cast<int64>(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_DATASET));
 }
 
@@ -161,7 +161,7 @@ int64 CountHdf5DatasetIds()
  */
 bool IsHdf5IdValid(hid_t id)
 {
-  std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
   return H5Iis_valid(id) > 0;
 }
 
@@ -1346,7 +1346,7 @@ TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simpl
     REQUIRE(type.getId() >= 0);
     {
       // Getter calls lock themselves. Only direct HDF5 queries belong inside this leaf scope.
-      std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+      std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
       CHECK(H5Iis_valid(type.getId()) > 0);
       CHECK(H5Tget_class(type.getId()) == H5T_INTEGER);
       CHECK(H5Tget_size(type.getId()) == sizeof(int32));

@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 enum class ReconstructionMarkerSource
 {
@@ -118,7 +118,7 @@ void ApplyReconstructionMarkerOptions(nonstd::span<T> values, usize start, const
 template <class T, bool Dilation>
 struct ReconTraits
 {
-  static bool compare(T a, T b)
+  static bool Compare(T a, T b)
   {
     if constexpr(Dilation)
     {
@@ -1044,4 +1044,4 @@ Result<> ApplyMorphologicalReconstruction(const AbstractDataStore<T>& markerStor
   return DispatchAlgorithm<ReconstructVincent<T>, ReconstructSweepWithWorkingMemory<T>>({&maskArray, &outArray}, markerStore, maskStore, outStore, dims, op, fullyConnected, shouldCancel,
                                                                                         messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

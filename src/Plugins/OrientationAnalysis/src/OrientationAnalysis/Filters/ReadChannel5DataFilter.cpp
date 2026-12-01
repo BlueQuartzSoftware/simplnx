@@ -277,7 +277,7 @@ Result<> ReadChannel5DataFilter::executeImpl(DataStructure& dataStructure, const
                                              const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   ReadChannel5DataInputValues inputValues;
-  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).Spacing;
+  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).spacing;
 
   inputValues.input_file = filterArgs.value<FileSystemPathParameter::ValueType>(k_InputFile_Key);
   inputValues.edax_hexagonal_alignment = filterArgs.value<bool>(k_EdaxHexagonalAlignment_Key);

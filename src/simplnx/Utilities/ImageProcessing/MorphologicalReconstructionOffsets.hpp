@@ -12,7 +12,7 @@
  *        on the full reconstruction engine.
  */
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 // A signed 3D neighbor offset (dx,dy,dz); the reconstruction neighborhoods exclude the center {0,0,0}.
 struct ReconOffset
@@ -71,4 +71,4 @@ inline ReconOffsets MakeReconstructionOffsets(bool fullyConnected)
   }
   return result;
 }
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

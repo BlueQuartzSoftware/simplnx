@@ -17,7 +17,7 @@ DataObject::Type HexahedralGeomIO::getDataType() const
 
 std::string HexahedralGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> HexahedralGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -38,7 +38,7 @@ Result<> HexahedralGeomIO::finishImportingData(DataStructure& dataStructure, con
   return INodeGeom3dIO::FinishImportingNodeGeom3dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> HexahedralGeomIO::writeData(DataStructureWriter& structureReader, const HexahedralGeom& geom, GroupWriterType& parentGroup, bool importable)
+Result<> HexahedralGeomIO::WriteData(DataStructureWriter& structureReader, const HexahedralGeom& geom, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(geom.getName());
   return INodeGeom3dIO::WriteNodeGeom3dData(structureReader, geom, parentGroup, importable);

@@ -56,12 +56,12 @@ enum class BoundedCarrier : uint64
 struct BoundedIdentity
 {
   const std::filesystem::path& file;
-  const std::string& Dataset;
+  const std::string& dataset;
 
 #if SIMPLNX_BUILD_TESTS
   void observe(CodecIoEventForTesting event, uint64 bytes, BoundedCarrier carrier) const noexcept
   {
-    ObserveCodecIoForTesting(file, Dataset, event, bytes, static_cast<uint64>(carrier));
+    ObserveCodecIoForTesting(file, dataset, event, bytes, static_cast<uint64>(carrier));
   }
 #endif
 };
@@ -75,7 +75,7 @@ struct DecoderHeader
 /** @brief Bounds zlib-owned storage; this state outlives inflateEnd and every zfree. */
 struct DecoderQuota
 {
-  const BoundedIdentity* Identity = nullptr;
+  const BoundedIdentity* identity = nullptr;
   uint64 allowance = 0;
   uint64 live = 0;
   bool quota_failed = false;
@@ -100,10 +100,10 @@ struct DecoderQuota
       return nullptr;
     }
 #if SIMPLNX_BUILD_TESTS
-    quota.Identity->observe(CodecIoEventForTesting::BoundedRequested, payload, BoundedCarrier::Decoder);
+    quota.identity->observe(CodecIoEventForTesting::BoundedRequested, payload, BoundedCarrier::Decoder);
 #endif
 #if SIMPLNX_BUILD_TESTS
-    if(InjectCodecFaultForTesting(quota.Identity->file, quota.Identity->Dataset, BoundedFaultPointForTesting::DecoderAllocation))
+    if(InjectCodecFaultForTesting(quota.identity->file, quota.identity->dataset, BoundedFaultPointForTesting::DecoderAllocation))
     {
       quota.allocation_failed = true;
       return nullptr;
@@ -118,7 +118,7 @@ struct DecoderQuota
     headerPtr->bytes = payload;
     quota.live += payload;
 #if SIMPLNX_BUILD_TESTS
-    quota.Identity->observe(CodecIoEventForTesting::BoundedAcquired, payload, BoundedCarrier::Decoder);
+    quota.identity->observe(CodecIoEventForTesting::BoundedAcquired, payload, BoundedCarrier::Decoder);
 #endif
     return headerPtr + 1;
   }
@@ -140,7 +140,7 @@ struct DecoderQuota
     std::free(headerPtr);
     quota.live -= bytes;
 #if SIMPLNX_BUILD_TESTS
-    quota.Identity->observe(CodecIoEventForTesting::BoundedReleased, bytes, BoundedCarrier::Decoder);
+    quota.identity->observe(CodecIoEventForTesting::BoundedReleased, bytes, BoundedCarrier::Decoder);
 #endif
   }
 };
@@ -149,7 +149,7 @@ struct DecoderQuota
 struct BoundedBytes
 {
   explicit BoundedBytes(const BoundedIdentity& identityValue, BoundedCarrier carrierValue) noexcept
-  : Identity(identityValue)
+  : identity(identityValue)
   , carrier(carrierValue)
   {
   }
@@ -159,7 +159,7 @@ struct BoundedBytes
   BoundedBytes(BoundedBytes&&) = delete;
   BoundedBytes& operator=(BoundedBytes&&) = delete;
 
-  const BoundedIdentity& Identity;
+  const BoundedIdentity& identity;
   BoundedCarrier carrier;
   std::unique_ptr<std::byte[]> data;
   uint64 size = 0;
@@ -170,7 +170,7 @@ struct BoundedBytes
     {
       data.reset();
 #if SIMPLNX_BUILD_TESTS
-      Identity.observe(CodecIoEventForTesting::BoundedReleased, size, carrier);
+      identity.observe(CodecIoEventForTesting::BoundedReleased, size, carrier);
 #endif
     }
   }
@@ -188,7 +188,7 @@ struct BoundedBytes
       return true;
     }
 #if SIMPLNX_BUILD_TESTS
-    Identity.observe(CodecIoEventForTesting::BoundedRequested, bytes, carrier);
+    identity.observe(CodecIoEventForTesting::BoundedRequested, bytes, carrier);
 #endif
 #if SIMPLNX_BUILD_TESTS
     auto fault = BoundedFaultPointForTesting::NominalAllocation;
@@ -200,7 +200,7 @@ struct BoundedBytes
     {
       fault = BoundedFaultPointForTesting::SelectedAllocation;
     }
-    if(InjectCodecFaultForTesting(Identity.file, Identity.Dataset, fault))
+    if(InjectCodecFaultForTesting(identity.file, identity.dataset, fault))
     {
       return false;
     }
@@ -214,7 +214,7 @@ struct BoundedBytes
     }
     size = bytes;
 #if SIMPLNX_BUILD_TESTS
-    Identity.observe(CodecIoEventForTesting::BoundedAcquired, size, carrier);
+    identity.observe(CodecIoEventForTesting::BoundedAcquired, size, carrier);
 #endif
     return true;
   }
@@ -246,7 +246,7 @@ struct BoundedChunkReadMetadata
   BoundedBytes selected_output;
   std::array<hsize_t, H5S_MAX_RANK> shape{};
   std::array<hsize_t, H5S_MAX_RANK> chunks{};
-  std::array<hsize_t, H5S_MAX_RANK> Origin{};
+  std::array<hsize_t, H5S_MAX_RANK> origin{};
   std::array<hsize_t, H5S_MAX_RANK> first{};
   std::array<hsize_t, H5S_MAX_RANK> last{};
   std::array<hsize_t, H5S_MAX_RANK> counts{};
@@ -256,7 +256,7 @@ struct BoundedChunkReadMetadata
   std::array<uint64, H5S_MAX_RANK> high{};
   std::array<uint64, H5S_MAX_RANK> cursor{};
   std::array<uint64, H5S_MAX_RANK> selected{};
-  ParallelChunkCodec::ChunkInfo Record;
+  ParallelChunkCodec::ChunkInfo record;
   z_stream stream{};
   DecoderQuota quota;
   std::array<std::byte, 16> fill{};
@@ -290,7 +290,7 @@ Status QueryRecord(hid_t dataset, const hsize_t* origin, ParallelChunkCodec::Chu
     return Status::Failed;
   }
 #if SIMPLNX_BUILD_TESTS
-  if(InjectCodecFaultForTesting(identity.file, identity.Dataset, BoundedFaultPointForTesting::ContradictoryRecord))
+  if(InjectCodecFaultForTesting(identity.file, identity.dataset, BoundedFaultPointForTesting::ContradictoryRecord))
   {
     address = HADDR_UNDEF;
     bytes = 1;
@@ -318,15 +318,15 @@ bool NextChunk(BoundedChunkReadMetadata& metadata, const Extent& extent) noexcep
   for(usize reverse = metadata.rank; reverse != 0; --reverse)
   {
     const usize dimension = reverse - 1;
-    const uint64 end = metadata.Origin[dimension] + std::min(metadata.chunks[dimension], metadata.shape[dimension] - metadata.Origin[dimension]) - 1;
+    const uint64 end = metadata.origin[dimension] + std::min(metadata.chunks[dimension], metadata.shape[dimension] - metadata.origin[dimension]) - 1;
     const uint64 nextSelected = ((end - extent.min[dimension]) / extent.stride[dimension]) + 1;
     if(nextSelected < metadata.counts[dimension])
     {
       const uint64 coordinate = extent.min[dimension] + (nextSelected * extent.stride[dimension]);
-      metadata.Origin[dimension] = (coordinate / metadata.chunks[dimension]) * metadata.chunks[dimension];
+      metadata.origin[dimension] = (coordinate / metadata.chunks[dimension]) * metadata.chunks[dimension];
       return true;
     }
-    metadata.Origin[dimension] = metadata.first[dimension];
+    metadata.origin[dimension] = metadata.first[dimension];
   }
   return false;
 }
@@ -341,8 +341,8 @@ bool Intersect(BoundedChunkReadMetadata& metadata, const Extent& extent) noexcep
 {
   for(usize dimension = 0; dimension < metadata.rank; ++dimension)
   {
-    const uint64 chunkEnd = metadata.Origin[dimension] + std::min(metadata.chunks[dimension], metadata.shape[dimension] - metadata.Origin[dimension]) - 1;
-    const uint64 difference = metadata.Origin[dimension] > extent.min[dimension] ? metadata.Origin[dimension] - extent.min[dimension] : 0;
+    const uint64 chunkEnd = metadata.origin[dimension] + std::min(metadata.chunks[dimension], metadata.shape[dimension] - metadata.origin[dimension]) - 1;
+    const uint64 difference = metadata.origin[dimension] > extent.min[dimension] ? metadata.origin[dimension] - extent.min[dimension] : 0;
     metadata.low[dimension] = difference / extent.stride[dimension] + (difference % extent.stride[dimension] != 0 ? 1 : 0);
     if(chunkEnd < extent.min[dimension])
     {
@@ -444,7 +444,7 @@ void Scatter(BoundedChunkReadMetadata& metadata, const Extent& extent, usize ele
     for(control.dimension = 0; control.dimension < metadata.rank; ++control.dimension)
     {
       control.source_index +=
-          (extent.min[control.dimension] + metadata.cursor[control.dimension] * extent.stride[control.dimension] - metadata.Origin[control.dimension]) * metadata.nominal_strides[control.dimension];
+          (extent.min[control.dimension] + metadata.cursor[control.dimension] * extent.stride[control.dimension] - metadata.origin[control.dimension]) * metadata.nominal_strides[control.dimension];
       control.output_index += metadata.cursor[control.dimension] * metadata.output_strides[control.dimension];
     }
     std::memcpy(destination + (static_cast<usize>(control.output_index) * elementSize), sparse ? metadata.fill.data() : source + (static_cast<usize>(control.source_index) * elementSize),
@@ -487,7 +487,7 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
   }
   else
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t space = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
     hid_t properties = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId));
     auto closeMetadata = MakeScopeGuard([&space, &properties]() noexcept {
@@ -541,7 +541,7 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
 #if SIMPLNX_BUILD_TESTS
           ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
-          status = QueryRecord(m_DatasetId, offset.data(), info, diagnostic, BoundedIdentity{.file = m_FilePath, .Dataset = m_DatasetPath});
+          status = QueryRecord(m_DatasetId, offset.data(), info, diagnostic, BoundedIdentity{.file = m_FilePath, .dataset = m_DatasetPath});
         }
       }
     }
@@ -633,22 +633,22 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedState(const 
 bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const Extent& extent, nonstd::span<std::byte> destination, uint64 payloadBudgetBytes, Result<>& diagnostic,
                                                                          std::unique_ptr<std::byte[]>* selectedOutput) const
 {
-  const BoundedIdentity identity{.file = m_FilePath, .Dataset = m_DatasetPath};
+  const BoundedIdentity identity{.file = m_FilePath, .dataset = m_DatasetPath};
 #if SIMPLNX_BUILD_TESTS
   const MetadataIdentityForTesting metadataIdentity(m_FilePath, m_DatasetPath);
 #endif
   BoundedChunkReadMetadata metadata(identity);
-  metadata.quota.Identity = &identity;
+  metadata.quota.identity = &identity;
   hid_t properties = H5I_INVALID_HID;
   auto closeProperties = MakeScopeGuard([&properties]() noexcept {
     if(properties >= 0)
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
       H5Pclose(properties);
     }
   });
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     if(m_BoundedTypeQueryFailed)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded native type capture failed."));
@@ -813,7 +813,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     }
     metadata.first[dimension] = (extent.min[dimension] / metadata.chunks[dimension]) * metadata.chunks[dimension];
     metadata.last[dimension] = (extent.max[dimension] / metadata.chunks[dimension]) * metadata.chunks[dimension];
-    metadata.Origin[dimension] = metadata.first[dimension];
+    metadata.origin[dimension] = metadata.first[dimension];
   }
   if(!bounded_read::Multiply(nominalValues, m_ElementSize, metadata.nominal_bytes) || metadata.nominal_bytes > static_cast<uint64>(std::numeric_limits<std::ptrdiff_t>::max()))
   {
@@ -828,7 +828,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -839,21 +839,21 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         return Status::Failed;
       }
 #endif
-      const auto status = QueryRecord(m_DatasetId, metadata.Origin.data(), metadata.Record, diagnostic, identity);
+      const auto status = QueryRecord(m_DatasetId, metadata.origin.data(), metadata.record, diagnostic, identity);
       if(status != Status::Complete)
       {
         return status;
       }
     }
-    const auto recordStatus = ValidateRecord(metadata, metadata.Record, diagnostic);
+    const auto recordStatus = ValidateRecord(metadata, metadata.record, diagnostic);
     if(recordStatus != Status::Complete)
     {
       return recordStatus;
     }
-    if(metadata.Record.allocated)
+    if(metadata.record.allocated)
     {
-      metadata.maximum_stored = std::max(metadata.maximum_stored, metadata.Record.stored_size);
-      metadata.needs_decoder = metadata.needs_decoder || (metadata.has_deflate && metadata.Record.filter_mask == 0);
+      metadata.maximum_stored = std::max(metadata.maximum_stored, metadata.record.stored_size);
+      metadata.needs_decoder = metadata.needs_decoder || (metadata.has_deflate && metadata.record.filter_mask == 0);
     }
     else
     {
@@ -862,7 +862,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
   } while(NextChunk(metadata, extent));
   if(metadata.has_sparse)
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     H5D_fill_value_t fillStatus = H5D_FILL_VALUE_ERROR;
     if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pfill_value_defined(properties, &fillStatus)) < 0 || fillStatus == H5D_FILL_VALUE_ERROR)
     {
@@ -950,7 +950,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -961,7 +961,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         return Status::Failed;
       }
 #endif
-      const auto status = QueryRecord(m_DatasetId, metadata.Origin.data(), metadata.Record, diagnostic, identity);
+      const auto status = QueryRecord(m_DatasetId, metadata.origin.data(), metadata.record, diagnostic, identity);
       if(status != Status::Complete)
       {
         return status;
@@ -969,54 +969,54 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
 #if SIMPLNX_BUILD_TESTS
       if(InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::SecondPassUnpreparedDecoder))
       {
-        metadata.Record.filter_mask = 0;
+        metadata.record.filter_mask = 0;
       }
       if(InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::SecondPassLargerRecord))
       {
-        metadata.Record.stored_size = metadata.maximum_stored + 1;
+        metadata.record.stored_size = metadata.maximum_stored + 1;
       }
 #endif
-      if(metadata.Record.stored_size > metadata.maximum_stored || (metadata.Record.allocated && metadata.has_deflate && metadata.Record.filter_mask == 0 && !initialized) ||
-         (!metadata.Record.allocated && !metadata.has_sparse))
+      if(metadata.record.stored_size > metadata.maximum_stored || (metadata.record.allocated && metadata.has_deflate && metadata.record.filter_mask == 0 && !initialized) ||
+         (!metadata.record.allocated && !metadata.has_sparse))
       {
         diagnostic = MakeErrorResult<>(
             bounded_read::MetadataChanged,
             fmt::format("Bounded second-pass record requires unadmitted stored bytes or decoder/fill state.; required={}, available={}, filter mask={}, decoder prepared={}, fill prepared={}",
-                        metadata.Record.stored_size, metadata.maximum_stored, metadata.Record.filter_mask, initialized ? 1 : 0, metadata.has_sparse ? 1 : 0));
+                        metadata.record.stored_size, metadata.maximum_stored, metadata.record.filter_mask, initialized ? 1 : 0, metadata.has_sparse ? 1 : 0));
         return Status::Failed;
       }
-      const auto recordStatus = ValidateRecord(metadata, metadata.Record, diagnostic);
+      const auto recordStatus = ValidateRecord(metadata, metadata.record, diagnostic);
       if(recordStatus != Status::Complete)
       {
         return recordStatus;
       }
 #ifdef _WIN32
-      if(metadata.Record.allocated)
+      if(metadata.record.allocated)
       {
         unsigned ignoredMask = 0;
 #if SIMPLNX_BUILD_TESTS
-        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.Record.stored_size, 0);
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.record.stored_size, 0);
 #endif
         // H5Dread_chunk has no capacity argument. Query, length check, and read share this lock.
         bool injectedFailure = false;
 #if SIMPLNX_BUILD_TESTS
         injectedFailure = InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::RawRead);
 #endif
-        if(injectedFailure || H5Dread_chunk(m_DatasetId, H5P_DEFAULT, metadata.Origin.data(), &ignoredMask, stored.data.get()) < 0)
+        if(injectedFailure || H5Dread_chunk(m_DatasetId, H5P_DEFAULT, metadata.origin.data(), &ignoredMask, stored.data.get()) < 0)
         {
 #if SIMPLNX_BUILD_TESTS
-          ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, metadata.Record.stored_size, 0);
+          ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadFailed, metadata.record.stored_size, 0);
 #endif
           diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded raw HDF5 chunk read failed."));
           return Status::Failed;
         }
 #if SIMPLNX_BUILD_TESTS
-        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, metadata.Record.stored_size, 0);
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredRead, metadata.record.stored_size, 0);
 #endif
       }
 #endif
     }
-    if(!metadata.Record.allocated)
+    if(!metadata.record.allocated)
     {
       Scatter(metadata, extent, m_ElementSize, nullptr, true, outputPtr);
       continue;
@@ -1024,31 +1024,31 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
 #ifndef _WIN32
     auto readStored = [&]() {
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.Record.stored_size, 0);
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, metadata.record.stored_size, 0);
 #endif
       bool injectedFailure = false;
 #if SIMPLNX_BUILD_TESTS
       injectedFailure = InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::RawRead);
 #endif
-      const auto got = injectedFailure ? std::ptrdiff_t{-1} : detail::PositionalRead(readHandle, stored.data.get(), static_cast<usize>(metadata.Record.stored_size), metadata.Record.stored_address);
+      const auto got = injectedFailure ? std::ptrdiff_t{-1} : detail::PositionalRead(readHandle, stored.data.get(), static_cast<usize>(metadata.record.stored_size), metadata.record.stored_address);
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath,
-                               got == static_cast<std::ptrdiff_t>(metadata.Record.stored_size) ? CodecIoEventForTesting::StoredRead :
+                               got == static_cast<std::ptrdiff_t>(metadata.record.stored_size) ? CodecIoEventForTesting::StoredRead :
                                got < 0                                                         ? CodecIoEventForTesting::StoredReadFailed :
                                                                                                  CodecIoEventForTesting::StoredReadShort,
-                               got >= 0 ? static_cast<uint64>(got) : metadata.Record.stored_size, metadata.Record.stored_size);
+                               got >= 0 ? static_cast<uint64>(got) : metadata.record.stored_size, metadata.record.stored_size);
 #endif
       return got;
     };
     auto got = readStored();
-    if(got != static_cast<std::ptrdiff_t>(metadata.Record.stored_size))
+    if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
     {
       std::lock_guard<std::mutex> recoveryLock(m_PositionalReadRecoveryMutex);
       got = readStored();
-      if(got != static_cast<std::ptrdiff_t>(metadata.Record.stored_size))
+      if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
       {
         {
-          const std::lock_guard<std::mutex> lock(Support::ApiLock());
+          const std::lock_guard<std::mutex> lock(support::ApiLock());
           if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
           {
             diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded short-read recovery flush failed."));
@@ -1058,14 +1058,14 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         got = readStored();
       }
     }
-    if(got != static_cast<std::ptrdiff_t>(metadata.Record.stored_size))
+    if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
     {
       diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded positional chunk read was short or failed."));
       return Status::Failed;
     }
 #endif
     const std::byte* decodedPtr = stored.data.get();
-    if(metadata.has_deflate && metadata.Record.filter_mask == 0)
+    if(metadata.has_deflate && metadata.record.filter_mask == 0)
     {
       if(inflateReset(&metadata.stream) != Z_OK)
       {
@@ -1073,11 +1073,11 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         return Status::Failed;
       }
       metadata.stream.next_in = reinterpret_cast<Bytef*>(stored.data.get());
-      metadata.stream.avail_in = static_cast<uInt>(metadata.Record.stored_size);
+      metadata.stream.avail_in = static_cast<uInt>(metadata.record.stored_size);
       metadata.stream.next_out = reinterpret_cast<Bytef*>(nominal.data.get());
       metadata.stream.avail_out = static_cast<uInt>(metadata.nominal_bytes);
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::InflateAttempt, metadata.Record.stored_size, metadata.nominal_bytes);
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::InflateAttempt, metadata.record.stored_size, metadata.nominal_bytes);
 #endif
       int status = Z_OK;
 #if SIMPLNX_BUILD_TESTS
@@ -1097,7 +1097,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       if(status != Z_STREAM_END || metadata.stream.total_out != metadata.nominal_bytes || metadata.stream.avail_in != 0)
       {
 #if SIMPLNX_BUILD_TESTS
-        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::InflateFailed, metadata.Record.stored_size, metadata.stream.total_out);
+        ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::InflateFailed, metadata.record.stored_size, metadata.stream.total_out);
 #endif
         int32 code = bounded_read::DecodeFailure;
         if(metadata.quota.quota_failed)
@@ -1112,14 +1112,14 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
         return Status::Failed;
       }
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::Inflated, metadata.Record.stored_size, metadata.stream.total_out);
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::Inflated, metadata.record.stored_size, metadata.stream.total_out);
 #endif
       decodedPtr = nominal.data.get();
     }
     else if(metadata.has_deflate)
     {
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::SkippedDeflate, metadata.Record.stored_size, metadata.nominal_bytes);
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::SkippedDeflate, metadata.record.stored_size, metadata.nominal_bytes);
 #endif
     }
     Scatter(metadata, extent, m_ElementSize, decodedPtr, false, outputPtr);
@@ -1142,7 +1142,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     }
   }
   {
-    const std::lock_guard<std::mutex> lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> lock(support::ApiLock());
     int status = H5Pclose(properties);
     properties = H5I_INVALID_HID;
 #if SIMPLNX_BUILD_TESTS

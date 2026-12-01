@@ -3,7 +3,7 @@
 
 #include <new>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T>
 Result<> ReconstructVincent<T>::operator()()
@@ -332,7 +332,7 @@ Result<> ReconstructVincent<T>::runImpl()
                 continue;
               }
               const usize q = static_cast<usize>(static_cast<int64>(p) + nd.delta);
-              if(TraitsType::compare(v, work[q]) && TraitsType::compare(mask[q], work[q]))
+              if(TraitsType::Compare(v, work[q]) && TraitsType::Compare(mask[q], work[q]))
               {
                 seeds.push_back(static_cast<uint64>(p));
                 break;
@@ -382,7 +382,7 @@ Result<> ReconstructVincent<T>::runImpl()
               continue;
             }
             const usize q = static_cast<usize>(static_cast<int64>(p) + nd.delta);
-            if(TraitsType::compare(v, work[q]) && TraitsType::compare(mask[q], work[q]))
+            if(TraitsType::Compare(v, work[q]) && TraitsType::Compare(mask[q], work[q]))
             {
               if(!fifo->tryPush(static_cast<uint64>(p)))
               {
@@ -417,9 +417,9 @@ Result<> ReconstructVincent<T>::runImpl()
         continue;
       }
       const usize q = static_cast<usize>(static_cast<int64>(p) + nd.delta);
-      if(TraitsType::compare(v, work[q]) && work[q] != mask[q])
+      if(TraitsType::Compare(v, work[q]) && work[q] != mask[q])
       {
-        work[q] = TraitsType::compare(mask[q], v) ? v : mask[q];
+        work[q] = TraitsType::Compare(mask[q], v) ? v : mask[q];
         if(!fifo->tryPush(static_cast<uint64>(q)))
         {
           return finishWithResidentSweeps();
@@ -445,4 +445,4 @@ template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<uint64>;
 
 template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<float32>;
 template class SIMPLNX_TEMPLATE_EXPORT ReconstructVincent<float64>;
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

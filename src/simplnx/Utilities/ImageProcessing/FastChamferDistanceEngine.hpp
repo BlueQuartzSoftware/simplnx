@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1666,4 +1666,4 @@ inline Result<> ApplyFastChamferDistance(AbstractDataStore<float32>& store, cons
   FastChamferDistance engine(store, dims, maxDist, shouldCancel, messageHandler, detail::k_Chamfer2DResidentLimit, negateOutput);
   return engine();
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

@@ -25,7 +25,7 @@ template <typename T>
 class DataArrayIO : public IDataIO
 {
 public:
-  using data_type = DataArray<T>;
+  using DataObjectType = DataArray<T>;
 
   using StoreType = AbstractDataStore<T>;
 
@@ -104,7 +104,7 @@ public:
    * select the read type.
    */
   template <typename K>
-  static Result<> ImportDataStore(data_type* dataArray, const DataPath& dataPath, const nx::core::hdf5::DatasetIO& datasetReader)
+  static Result<> ImportDataStore(DataObjectType* dataArray, const DataPath& dataPath, const nx::core::hdf5::DatasetIO& datasetReader)
   {
     auto storeResult = data_store_io::ReadDataStoreIntoMemory<T>(datasetReader);
     if(storeResult.invalid())
@@ -144,7 +144,7 @@ public:
       return MakeErrorResult(-150200, fmt::format("Imported DataStructure Object at path '{}' does not exist.", dataPath.toString()));
     }
 
-    auto* dataArrayPtr = dataStructure.getDataAs<data_type>(dataPath);
+    auto* dataArrayPtr = dataStructure.getDataAs<DataObjectType>(dataPath);
     if(dataArrayPtr == nullptr)
     {
       return MakeErrorResult(-150201, fmt::format("Imported DataStructure Object at path '{}' is not of the expected type.", dataPath.toString()));
@@ -300,7 +300,7 @@ public:
    * @param importable Stored importable state.
    * @return Write warnings or errors.
    */
-  Result<> writeData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable) const
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable)
   {
     auto datasetWriter = parentGroup.createDataset(dataArray.getName());
     datasetWriter.setCompressionLevel(dataStructureWriter.getWriteOptions().compression_level);
@@ -324,7 +324,7 @@ public:
 
   std::string getTypeName() const override
   {
-    return data_type::GetTypeName();
+    return DataObjectType::GetTypeName();
   }
 
   /**

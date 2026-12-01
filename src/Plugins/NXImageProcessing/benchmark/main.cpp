@@ -252,7 +252,7 @@ int main(int argc, char** argv)
     return 1;
   }
   const DataStorageMode storeMode = (opts.mode == "ooc") ? DataStorageMode::ForceOutOfCore : DataStorageMode::ForceInCore;
-  std::optional<ImageProcessing::ScopedWorkingMemoryTuningOverride> workingMemoryOverride;
+  std::optional<image_processing::ScopedWorkingMemoryTuningOverride> workingMemoryOverride;
   if(opts.working_memory_bytes.has_value())
   {
     workingMemoryOverride.emplace(*opts.working_memory_bytes);

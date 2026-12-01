@@ -99,16 +99,16 @@ protected:
   IDataIO();
 
   template <class IOClassT>
-  static Result<> WriteDataObjectImpl(IOClassT* instance, DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter)
+  static Result<> WriteDataObjectImpl(IOClassT* /*instance*/, DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter)
   {
-    using T = typename IOClassT::data_type;
+    using T = typename IOClassT::DataObjectType;
     const auto* targetDataPtr = dynamic_cast<const T*>(dataObject);
     if(targetDataPtr == nullptr)
     {
       return MakeErrorResult(-800, "Provided DataObject could not be cast to the target type");
     }
 
-    return instance->writeData(dataStructureWriter, *targetDataPtr, parentWriter, true);
+    return IOClassT::WriteData(dataStructureWriter, *targetDataPtr, parentWriter, true);
   }
 };
 } // namespace hdf5

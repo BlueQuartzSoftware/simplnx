@@ -72,13 +72,13 @@ struct DataStructure::ImportPublicationTestState
   ImportPublicationTestState& operator=(ImportPublicationTestState&&) = delete;
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
-  ImportPublicationTestControl::Fault Fault = ImportPublicationTestControl::Fault::None;
+  ImportPublicationTestControl::Fault fault = ImportPublicationTestControl::Fault::None;
   bool consumed = false;
   bool refuse_cleanup = false;
   bool cleanup_consumed = false;
   std::shared_ptr<DataObject> retained_owner;
   std::vector<ImportPublicationRecord> retained_records;
-  DataStructure* Destination = nullptr;
+  DataStructure* destination = nullptr;
   DataObject::IdType saved_next_id = 0;
   DataObject::IdType reserved_next_id = 0;
 #endif
@@ -808,31 +808,31 @@ Result<> DataStructure::prepareImportPublicationRecords(DataStructure& prepared,
     }
     ImportPublicationRecord record;
     record.owner = MakeImportPublicationCopy(*object);
-    record.Id = object->getId();
-    record.Path = path;
-    if(record.owner == nullptr || record.Id == 0 || record.Id == k_MaximumId || !occupiedIds->insert(record.Id).second)
+    record.id = object->getId();
+    record.path = path;
+    if(record.owner == nullptr || record.id == 0 || record.id == k_MaximumId || !occupiedIds->insert(record.id).second)
     {
-      return MakeErrorResult(-6213, fmt::format("Cannot publish '{}' from '{}': identifier {} or its prepared owner is invalid.", path.toString(), sourceFile.string(), record.Id));
+      return MakeErrorResult(-6213, fmt::format("Cannot publish '{}' from '{}': identifier {} or its prepared owner is invalid.", path.toString(), sourceFile.string(), record.id));
     }
     const auto parentPath = path.getParent();
     if(!parentPath.empty())
     {
       auto parent = publicationGroups.find(parentPath);
-      record.Parent = parent == publicationGroups.end() ? std::dynamic_pointer_cast<BaseGroup>(getSharedData(parentPath)) : parent->second;
-      if(record.Parent == nullptr)
+      record.parent = parent == publicationGroups.end() ? std::dynamic_pointer_cast<BaseGroup>(getSharedData(parentPath)) : parent->second;
+      if(record.parent == nullptr)
       {
         return MakeErrorResult(-6202, fmt::format("Cannot publish '{}': destination parent '{}' is unavailable.", path.toString(), parentPath.toString()));
       }
-      record.parent_id = record.Parent->getId();
+      record.parent_id = record.parent->getId();
     }
     // Distinct paths through parent aliases can refer to the same destination child name.
-    if(!selectedPlacements[record.Parent.get()].insert(record.owner->getName()).second)
+    if(!selectedPlacements[record.parent.get()].insert(record.owner->getName()).second)
     {
       return MakeErrorResult(-6203, fmt::format("Cannot publish '{}' from '{}': its destination placement is selected more than once. Select only one object named '{}' in that parent.",
                                                 path.toString(), sourceFile.string(), record.owner->getName()));
     }
-    record.removal_message = std::make_shared<DataRemovedMessage>(this, record.Id, record.owner->getName());
-    reservedNextId = std::max(reservedNextId, record.Id + 1);
+    record.removal_message = std::make_shared<DataRemovedMessage>(this, record.id, record.owner->getName());
+    reservedNextId = std::max(reservedNextId, record.id + 1);
     if(auto group = std::dynamic_pointer_cast<BaseGroup>(record.owner); group != nullptr)
     {
       publicationGroups.emplace(path, std::move(group));
@@ -885,7 +885,7 @@ bool DataStructure::rollbackImportPublication(std::vector<ImportPublicationRecor
     if(record.cleanup == ImportCleanupStatus::Complete)
     {
       record.owner.reset();
-      record.Parent.reset();
+      record.parent.reset();
     }
   }
   // A removal observer can create unrelated objects. Preserve its advanced counter.
@@ -904,12 +904,12 @@ void DataStructure::AppendImportCleanupDiagnostics(Result<>& result, const std::
     {
       result.errors().push_back(
           {.code = -6215,
-           .message = fmt::format("Import rollback retained '{}' (identifier {}) from '{}': {}. The destination ID counter remains advanced.", record.Path.toString(), record.Id, sourceFile.string(),
+           .message = fmt::format("Import rollback retained '{}' (identifier {}) from '{}': {}. The destination ID counter remains advanced.", record.path.toString(), record.id, sourceFile.string(),
                                   record.cleanup == ImportCleanupStatus::Children ? "selected children remain attached" : "exact placement cleanup did not complete")});
     }
     if(record.notification_failed)
     {
-      result.errors().push_back({.code = -6216, .message = fmt::format("Import rollback removed '{}' (identifier {}), but a removal notification failed.", record.Path.toString(), record.Id)});
+      result.errors().push_back({.code = -6216, .message = fmt::format("Import rollback removed '{}' (identifier {}), but a removal notification failed.", record.path.toString(), record.id)});
     }
   }
 }
@@ -920,7 +920,7 @@ void DataStructure::retainImportFailure([[maybe_unused]] ImportPublicationTestSt
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
   if(testState != nullptr)
   {
-    testState->Destination = this;
+    testState->destination = this;
     testState->saved_next_id = savedNextId;
     testState->reserved_next_id = reservedNextId;
     testState->retained_records = std::move(records);
@@ -969,10 +969,10 @@ Result<> DataStructure::publishImportedObjectsImpl(DataStructure& prepared, cons
   try
   {
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
-    if(testState != nullptr && testState->Fault == PublicationFaultType::BeforePublication)
+    if(testState != nullptr && testState->fault == PublicationFaultType::BeforePublication)
     {
       testState->consumed = true;
-      testState->Fault = PublicationFaultType::None;
+      testState->fault = PublicationFaultType::None;
       throw std::runtime_error("injected import failure before publication");
     }
 #endif
@@ -984,18 +984,18 @@ Result<> DataStructure::publishImportedObjectsImpl(DataStructure& prepared, cons
       if(testState != nullptr && insertionIndex == 1)
       {
         testState->retained_owner = records[insertionIndex].owner;
-        if(testState->Fault == PublicationFaultType::AfterHierarchy)
+        if(testState->fault == PublicationFaultType::AfterHierarchy)
         {
           failAfter = ImportInsertionStage::Hierarchy;
         }
-        else if(testState->Fault == PublicationFaultType::BeforeTracking)
+        else if(testState->fault == PublicationFaultType::BeforeTracking)
         {
           failAfter = ImportInsertionStage::Parent;
         }
-        else if(testState->Fault == PublicationFaultType::ReturnFalse)
+        else if(testState->fault == PublicationFaultType::ReturnFalse)
         {
           testState->consumed = true;
-          testState->Fault = PublicationFaultType::None;
+          testState->fault = PublicationFaultType::None;
           rejectBeforeInsert = true;
         }
       }
@@ -1005,10 +1005,10 @@ Result<> DataStructure::publishImportedObjectsImpl(DataStructure& prepared, cons
         throw std::runtime_error("destination insertion rejected the prepared object");
       }
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
-      if(testState != nullptr && insertionIndex == 1 && (testState->Fault == PublicationFaultType::AfterSecondInsert || testState->Fault == PublicationFaultType::AllocationAfterSecond))
+      if(testState != nullptr && insertionIndex == 1 && (testState->fault == PublicationFaultType::AfterSecondInsert || testState->fault == PublicationFaultType::AllocationAfterSecond))
       {
-        const bool allocation = testState->Fault == PublicationFaultType::AllocationAfterSecond;
-        testState->Fault = PublicationFaultType::None;
+        const bool allocation = testState->fault == PublicationFaultType::AllocationAfterSecond;
+        testState->fault = PublicationFaultType::None;
         testState->consumed = true;
         if(allocation)
         {
@@ -1027,17 +1027,17 @@ Result<> DataStructure::publishImportedObjectsImpl(DataStructure& prepared, cons
   {
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
     if(testState != nullptr && insertionIndex < records.size() &&
-       ((testState->Fault == PublicationFaultType::AfterHierarchy && records[insertionIndex].stage == ImportInsertionStage::Hierarchy) ||
-        (testState->Fault == PublicationFaultType::BeforeTracking && records[insertionIndex].stage == ImportInsertionStage::Parent)))
+       ((testState->fault == PublicationFaultType::AfterHierarchy && records[insertionIndex].stage == ImportInsertionStage::Hierarchy) ||
+        (testState->fault == PublicationFaultType::BeforeTracking && records[insertionIndex].stage == ImportInsertionStage::Parent)))
     {
       testState->consumed = true;
-      testState->Fault = PublicationFaultType::None;
+      testState->fault = PublicationFaultType::None;
     }
 #endif
     rollbackImportPublication(records, savedNextId, reservedNextId, testState, true);
     const auto& failed = records[std::min(insertionIndex, records.size() - 1)];
     importResult = MergeResults(std::move(importResult),
-                                MakeErrorResult(-6214, fmt::format("Cannot publish '{}' (identifier {}) from '{}': {}", failed.Path.toString(), failed.Id, sourceFile.string(), error.what())));
+                                MakeErrorResult(-6214, fmt::format("Cannot publish '{}' (identifier {}) from '{}': {}", failed.path.toString(), failed.id, sourceFile.string(), error.what())));
     AppendImportCleanupDiagnostics(importResult, records, sourceFile);
     retainImportFailure(testState, records, savedNextId, reservedNextId);
     return importResult;
@@ -1059,7 +1059,7 @@ DataStructure::ImportPublicationTestControl::~ImportPublicationTestControl() noe
 void DataStructure::ImportPublicationTestControl::setFault(Fault fault, bool refuseCleanup)
 {
   m_State = std::make_unique<ImportPublicationTestState>();
-  m_State->Fault = fault;
+  m_State->fault = fault;
   m_State->refuse_cleanup = refuseCleanup;
 }
 
@@ -1086,7 +1086,7 @@ Result<> DataStructure::ImportPublicationTestControl::publish(DataStructure& des
 
 Result<> DataStructure::ImportPublicationTestControl::cleanup(DataStructure& destination)
 {
-  if(m_State == nullptr || m_State->Destination != &destination)
+  if(m_State == nullptr || m_State->destination != &destination)
   {
     return MakeErrorResult(-6215, "The selected import has no retained rollback records for this destination.");
   }
@@ -1119,16 +1119,16 @@ std::shared_ptr<DataObject> DataStructure::MakeImportPublicationCopy(DataObject&
 
 bool DataStructure::insertImportedObject(ImportPublicationRecord& record, ImportInsertionStage failAfter, bool rejectBeforeInsert)
 {
-  if(rejectBeforeInsert || record.owner == nullptr || record.owner->getId() != record.Id || m_DataObjects.contains(record.Id))
+  if(rejectBeforeInsert || record.owner == nullptr || record.owner->getId() != record.id || m_DataObjects.contains(record.id))
   {
     return false;
   }
-  if(record.Parent != nullptr && (record.Parent->getId() != record.parent_id || !record.Parent->acceptsChild(record.owner.get())))
+  if(record.parent != nullptr && (record.parent->getId() != record.parent_id || !record.parent->acceptsChild(record.owner.get())))
   {
     return false;
   }
-  auto& map = record.Parent == nullptr ? m_RootGroup : record.Parent->getDataMap();
-  if(map.find(record.Id) != map.end() || !map.insert(record.owner))
+  auto& map = record.parent == nullptr ? m_RootGroup : record.parent->getDataMap();
+  if(map.find(record.id) != map.end() || !map.insert(record.owner))
   {
     return false;
   }
@@ -1137,9 +1137,9 @@ bool DataStructure::insertImportedObject(ImportPublicationRecord& record, Import
   {
     throw std::runtime_error("injected import failure after hierarchy placement");
   }
-  if(record.Parent != nullptr)
+  if(record.parent != nullptr)
   {
-    record.owner->addParent(record.Parent.get());
+    record.owner->addParent(record.parent.get());
   }
   record.stage = ImportInsertionStage::Parent;
   if(failAfter == record.stage)
@@ -1154,24 +1154,24 @@ bool DataStructure::insertImportedObject(ImportPublicationRecord& record, Import
 DataStructure::ImportCleanupStatus DataStructure::rollbackImportedObject(ImportPublicationRecord& record) noexcept
 {
   auto& object = *record.owner;
-  if(object.getId() != record.Id || (record.Parent != nullptr && record.Parent->getId() != record.parent_id))
+  if(object.getId() != record.id || (record.parent != nullptr && record.parent->getId() != record.parent_id))
   {
     return ImportCleanupStatus::Conflict;
   }
-  auto& map = record.Parent == nullptr ? m_RootGroup : record.Parent->getDataMap();
-  const auto placement = map.find(record.Id);
+  auto& map = record.parent == nullptr ? m_RootGroup : record.parent->getDataMap();
+  const auto placement = map.find(record.id);
   if(placement != map.end() && placement->second.get() != &object)
   {
     return ImportCleanupStatus::Conflict;
   }
   for(const auto parentId : object.m_ParentList)
   {
-    if(record.Parent == nullptr || parentId != record.parent_id)
+    if(record.parent == nullptr || parentId != record.parent_id)
     {
       return ImportCleanupStatus::Conflict;
     }
   }
-  if(record.Parent != nullptr && m_RootGroup.find(record.Id) != m_RootGroup.end())
+  if(record.parent != nullptr && m_RootGroup.find(record.id) != m_RootGroup.end())
   {
     return ImportCleanupStatus::Conflict;
   }
@@ -1179,7 +1179,7 @@ DataStructure::ImportCleanupStatus DataStructure::rollbackImportedObject(ImportP
   {
     return ImportCleanupStatus::Children;
   }
-  const auto indexed = m_DataObjects.find(record.Id);
+  const auto indexed = m_DataObjects.find(record.id);
   if(indexed != m_DataObjects.end() && indexed->second.lock().get() != &object)
   {
     // A foreign weak entry must survive. A locally unowned shell must still leave scope without a stale callback.
@@ -1193,7 +1193,7 @@ DataStructure::ImportCleanupStatus DataStructure::rollbackImportedObject(ImportP
   {
     map.erase(placement);
   }
-  if(record.Parent != nullptr)
+  if(record.parent != nullptr)
   {
     object.m_ParentList.remove(record.parent_id);
   }

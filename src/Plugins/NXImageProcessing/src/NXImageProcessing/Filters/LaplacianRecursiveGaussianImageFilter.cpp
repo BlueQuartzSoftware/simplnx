@@ -50,7 +50,7 @@ Parameters LaplacianRecursiveGaussianImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -78,7 +78,7 @@ IFilter::PreflightResult LaplacianRecursiveGaussianImageFilter::preflightImpl(co
   // requireScalar=true: the recursive Gaussian is defined on scalar images. The Laplacian output is a FIXED float32
   // (matching the legacy ITK FilterOutputType), so AlwaysFloat32Type maps every input type to a float32 output array.
   // AllNumeric admits ALL scalar types INCLUDING floating point (the legacy ScalarPixelIdTypeList).
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat32Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat32Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {
@@ -86,18 +86,18 @@ IFilter::PreflightResult LaplacianRecursiveGaussianImageFilter::preflightImpl(co
   }
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
-  if(Result<> dimCheck = ImageProcessing::ValidateSeparableImageDims(imageGeom.getDimensions(), ImageProcessing::k_RecursiveGaussianTooFewPixels); dimCheck.invalid())
+  if(Result<> dimCheck = image_processing::ValidateSeparableImageDims(imageGeom.getDimensions(), image_processing::k_RecursiveGaussianTooFewPixels); dimCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(dimCheck), OutputActions{})};
   }
 
   auto sigma = filterArgs.value<float64>(k_Sigma_Key);
-  if(Result<> sigmaCheck = ImageProcessing::ValidatePositiveSigma(sigma, ImageProcessing::k_RecursiveGaussianNonPositiveSigma); sigmaCheck.invalid())
+  if(Result<> sigmaCheck = image_processing::ValidatePositiveSigma(sigma, image_processing::k_RecursiveGaussianNonPositiveSigma); sigmaCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(sigmaCheck), OutputActions{})};
   }
 
-  if(Result<> spacingCheck = ImageProcessing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), ImageProcessing::k_RecursiveGaussianNonPositiveSpacing, 1e-8);
+  if(Result<> spacingCheck = image_processing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), image_processing::k_RecursiveGaussianNonPositiveSpacing, 1e-8);
      spacingCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(spacingCheck), OutputActions{})};
@@ -116,7 +116,7 @@ Result<> LaplacianRecursiveGaussianImageFilter::executeImpl(DataStructure& dataS
   auto sigma = filterArgs.value<float64>(k_Sigma_Key);
   auto normalizeAcrossScale = filterArgs.value<bool>(k_NormalizeAcrossScale_Key);
 
-  return ImageProcessing::ExecuteLaplacianRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler);
+  return image_processing::ExecuteLaplacianRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler);
 }
 
 namespace

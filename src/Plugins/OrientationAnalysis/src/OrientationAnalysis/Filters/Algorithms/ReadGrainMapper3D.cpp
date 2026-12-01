@@ -186,7 +186,7 @@ Result<> FillDataArrayAnnounced(DataStructure& dataStructure, const DataPath& da
                                 const IFilter::MessageHandler& messageHandler)
 {
   messageHandler.sendInfoMessage(fmt::format("Importing Dataset {}", dataArrayPath.getTargetName()));
-  return nx::core::hdf5::Support::FillDataArray<T>(dataStructure, dataArrayPath, datasetReader, std::nullopt, std::nullopt, &shouldCancel);
+  return nx::core::hdf5::support::FillDataArray<T>(dataStructure, dataArrayPath, datasetReader, std::nullopt, std::nullopt, &shouldCancel);
 }
 
 } // namespace

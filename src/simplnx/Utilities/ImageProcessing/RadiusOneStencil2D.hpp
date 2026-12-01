@@ -20,7 +20,7 @@
 #include <tbb/task_arena.h>
 #endif
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 inline constexpr usize k_RadiusOneStencil2DTargetBytes = 64ULL * 1024ULL * 1024ULL;
 inline constexpr usize k_RadiusOneStencil2DFixedInputBytes = 48ULL * 1024ULL * 1024ULL;
@@ -412,4 +412,4 @@ Result<> ExecuteRadiusOneStencil2D(const AbstractDataStore<InputT>& inputStore, 
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

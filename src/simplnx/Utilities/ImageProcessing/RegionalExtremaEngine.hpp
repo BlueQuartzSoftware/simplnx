@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -472,4 +472,4 @@ Result<> ApplyValuedRegionalExtrema(const AbstractDataStore<T>& inStore, Abstrac
 {
   return DispatchAlgorithm<RegionalExtremaFlood<T>, RegionalExtremaSweepWithWorkingMemory<T>>({&inArray, &outArray}, inStore, outStore, dims, op, fullyConnected, shouldCancel, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

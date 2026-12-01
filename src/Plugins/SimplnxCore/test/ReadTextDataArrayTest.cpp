@@ -67,7 +67,7 @@ static void WriteInvalidFile(const std::string& filePath, std::vector<T> values,
   }
 }
 
-static void writeFile(const std::string& filePath, char delimiter)
+static void WriteFile(const std::string& filePath, char delimiter)
 {
   std::ofstream outfile(filePath.c_str(), std::ios_base::binary);
   int32 index = 0;
@@ -207,7 +207,7 @@ template <typename T>
 static void RunTest(char sep, int delimiter)
 {
   const std::string inputFilePath = fmt::format("{}/TestFile1.txt", unit_test::k_BinaryTestOutputDir);
-  writeFile(inputFilePath, sep);
+  WriteFile(inputFilePath, sep);
 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageDataContainer");

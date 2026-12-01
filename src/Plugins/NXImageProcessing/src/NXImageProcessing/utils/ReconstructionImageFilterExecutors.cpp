@@ -16,7 +16,7 @@
 #include <nonstd/span.hpp>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -27,7 +27,7 @@ namespace
  *        BuildReconstructionMarker) into an out-of-core-inheriting scratch store, then reconstructs it under the
  *        original input (the mask) into the output. The engine's DispatchAlgorithm keys the in-core/out-of-core
  *        path on the real input + output arrays (the scratch marker inherits the input's storage mode), so an
- *        out-of-core input drives the streamed sweep end-to-end. Output type == input type (SameAsInput).
+ *        out-of-core input drives the streamed sweep end-to-end. Output type == input type (SameAsInputType).
  */
 struct MorphologicalReconstructionExecuteFn
 {
@@ -349,4 +349,4 @@ Result<> ExecuteBinaryOpeningByReconstructionImageFilter(DataStructure& dataStru
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

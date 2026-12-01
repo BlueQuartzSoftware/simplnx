@@ -12,7 +12,7 @@
 #include <array>
 #include <limits>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 inline constexpr int32 k_MorphologyPaddedExtentError = -88005;
 inline constexpr int32 k_MorphologyCoordinateError = -88006;
@@ -99,4 +99,4 @@ inline Result<> ValidateMorphologyLayout(const SizeVec3Type& dims, const Structu
   return ValidateMorphologyLayout(dims, radius, safeBorder, elementBytes);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

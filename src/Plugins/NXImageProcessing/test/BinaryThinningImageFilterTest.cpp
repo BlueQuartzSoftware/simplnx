@@ -79,7 +79,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningImageFilter: preflight guards", "[NX
     args.insertOrAssign(BtFilterType::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("float input rejected")
   {
@@ -94,7 +94,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningImageFilter: preflight guards", "[NX
     const auto result = filter.preflight(dataStructure, args);
     REQUIRE(result.output_actions.invalid()); // float32 is not an IntegerOnly type
   }
-  SECTION("scalar integer input creates a SameAsInput output")
+  SECTION("scalar integer input creates a SameAsInputType output")
   {
     DataStructure dataStructure;
     const std::vector<uint8> field = MakeSolidRectField<uint8>(15, 15);

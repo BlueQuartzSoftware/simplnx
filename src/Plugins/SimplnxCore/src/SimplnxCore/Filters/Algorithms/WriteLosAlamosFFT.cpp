@@ -251,9 +251,9 @@ Result<> WriteDirectData(std::ofstream& file, const fs::path& outputPath, const 
  */
 struct WriterContext
 {
-  std::ofstream& File;
+  std::ofstream& file;
   const fs::path& output_path;
-  const SizeVec3Type& Dims;
+  const SizeVec3Type& dims;
   const Float32ArrayType& euler_angles;
   const Int32ArrayType& feature_ids;
   const Int32ArrayType& cell_phases;
@@ -290,10 +290,10 @@ public:
     if(eulerAnglesPtr == nullptr || featureIdsPtr == nullptr || cellPhasesPtr == nullptr)
     {
       ChunkedInput input(m_Context.euler_angles.getDataStoreRef(), m_Context.feature_ids.getDataStoreRef(), m_Context.cell_phases.getDataStoreRef());
-      return WriteChunkedData(m_Context.File, m_Context.output_path, m_Context.Dims, input, m_Context.should_cancel);
+      return WriteChunkedData(m_Context.file, m_Context.output_path, m_Context.dims, input, m_Context.should_cancel);
     }
 
-    return WriteDirectData(m_Context.File, m_Context.output_path, m_Context.Dims, *eulerAnglesPtr, *featureIdsPtr, *cellPhasesPtr, m_Context.should_cancel);
+    return WriteDirectData(m_Context.file, m_Context.output_path, m_Context.dims, *eulerAnglesPtr, *featureIdsPtr, *cellPhasesPtr, m_Context.should_cancel);
   }
 
 private:
@@ -323,7 +323,7 @@ public:
   Result<> operator()()
   {
     ChunkedInput input(m_Context.euler_angles.getDataStoreRef(), m_Context.feature_ids.getDataStoreRef(), m_Context.cell_phases.getDataStoreRef());
-    return WriteChunkedData(m_Context.File, m_Context.output_path, m_Context.Dims, input, m_Context.should_cancel);
+    return WriteChunkedData(m_Context.file, m_Context.output_path, m_Context.dims, input, m_Context.should_cancel);
   }
 
 private:
@@ -366,7 +366,7 @@ Result<> WriteLosAlamosFFT::operator()()
   const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
 
   WriterContext context{
-      .File = file, .output_path = m_InputValues->output_file, .Dims = dims, .euler_angles = cellEulerAngles, .feature_ids = featureIds, .cell_phases = cellPhases, .should_cancel = m_ShouldCancel};
+      .file = file, .output_path = m_InputValues->output_file, .dims = dims, .euler_angles = cellEulerAngles, .feature_ids = featureIds, .cell_phases = cellPhases, .should_cancel = m_ShouldCancel};
   Result<> writeResult = DispatchAlgorithm<WriteLosAlamosFFTDirect, WriteLosAlamosFFTScanline>({&cellEulerAngles, &featureIds, &cellPhases}, context);
   if(writeResult.invalid())
   {

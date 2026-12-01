@@ -22,8 +22,8 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
-namespace zero_detail = nx::core::ImageProcessing::detail;
+using namespace nx::core::image_processing;
+namespace zero_detail = nx::core::image_processing::detail;
 
 namespace
 {

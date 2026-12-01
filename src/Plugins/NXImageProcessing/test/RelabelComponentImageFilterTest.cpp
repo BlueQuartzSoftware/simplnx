@@ -221,7 +221,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: preflight guards", "[
     args.insertOrAssign(RcFilterType::k_SortByObjectSize_Key, std::make_any<bool>(true));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("float input rejected")
   {
@@ -238,7 +238,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: preflight guards", "[
     const auto result = filter.preflight(dataStructure, args);
     REQUIRE(result.output_actions.invalid()); // float32 is not an IntegerOnly type
   }
-  SECTION("scalar integer input creates a SameAsInput output")
+  SECTION("scalar integer input creates a SameAsInputType output")
   {
     DataStructure dataStructure;
     const std::vector<uint8> field = MakeLabeledField<uint8>(12, 12, 1);
@@ -292,7 +292,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: too-many-objects over
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions); // the overflow is only detectable at execute
   const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().front().code == nx::core::ImageProcessing::k_RelabelComponentTooManyObjects);
+  REQUIRE(executeResult.result.errors().front().code == nx::core::image_processing::k_RelabelComponentTooManyObjects);
 }
 
 // -----------------------------------------------------------------------------
@@ -320,7 +320,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: pre-cancel p
   outputArrayPtr->getDataStoreRef().fill(k_Poison);
 
   std::atomic_bool shouldCancel = true;
-  const Result<> result = ImageProcessing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/0, /*sortByObjectSize=*/true, shouldCancel, {});
+  const Result<> result = image_processing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/0, /*sortByObjectSize=*/true, shouldCancel, {});
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   for(const T value : outputArrayPtr->getDataStoreRef())
   {
@@ -373,7 +373,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: bounded OOC staging r
   REQUIRE(outputArrayPtr != nullptr);
 
   std::atomic_bool shouldCancel{false};
-  Result<> executeResult = ImageProcessing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
+  Result<> executeResult = image_processing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult);
 
   REQUIRE(inputStore->readValues() == 2 * input.size());
@@ -390,14 +390,14 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: bounded OOC staging r
 TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: OOC staging aligns complete output slabs", "[NXImageProcessing][RelabelComponentImageFilter]")
 {
   const ShapeType tupleShape{4, 12, 12};
-  const auto slabPlan = ImageProcessing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{1, 12, 12}, /*numValues=*/576, sizeof(int32));
+  const auto slabPlan = image_processing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{1, 12, 12}, /*numValues=*/576, sizeof(int32));
   REQUIRE(slabPlan.has_value());
   REQUIRE(slabPlan->slab_values == 144);
   REQUIRE(slabPlan->slab_bytes == 144 * sizeof(int32));
-  REQUIRE(ImageProcessing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/1024, sizeof(int32), slabPlan) == 144);
-  REQUIRE(ImageProcessing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/575, sizeof(int32), slabPlan) == 143);
-  REQUIRE_FALSE(ImageProcessing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{0, 12, 12}, /*numValues=*/576, sizeof(int32)).has_value());
-  REQUIRE_FALSE(ImageProcessing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{5, 12, 12}, /*numValues=*/576, sizeof(int32)).has_value());
+  REQUIRE(image_processing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/1024, sizeof(int32), slabPlan) == 144);
+  REQUIRE(image_processing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/575, sizeof(int32), slabPlan) == 143);
+  REQUIRE_FALSE(image_processing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{0, 12, 12}, /*numValues=*/576, sizeof(int32)).has_value());
+  REQUIRE_FALSE(image_processing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{5, 12, 12}, /*numValues=*/576, sizeof(int32)).has_value());
 }
 
 TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: resident spans avoid staging transfers", "[NXImageProcessing][RelabelComponentImageFilter]")
@@ -423,7 +423,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: resident spans avoid 
   REQUIRE(outputArrayPtr != nullptr);
 
   std::atomic_bool shouldCancel{false};
-  Result<> executeResult = ImageProcessing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
+  Result<> executeResult = image_processing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult);
 
   REQUIRE(inputStore->readValues() == 0);
@@ -477,9 +477,9 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: an undersized OOC wor
   REQUIRE(outputArrayPtr != nullptr);
 
   std::atomic_bool shouldCancel{false};
-  const Result<> result = ImageProcessing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
+  const Result<> result = image_processing::ExecuteRelabelComponentImageFilter(dataStructure, inputPath, outputPath, /*minimumObjectSize=*/2, /*sortByObjectSize=*/true, shouldCancel, {});
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE(result.errors().front().code == ImageProcessing::detail::k_RelabelComponentInsufficientWorkingMemory);
+  REQUIRE(result.errors().front().code == image_processing::detail::k_RelabelComponentInsufficientWorkingMemory);
   REQUIRE(result.errors().front().message.find(inputPath.toString()) != std::string::npos);
   REQUIRE(result.errors().front().message.find("granted bytes: 0") != std::string::npos);
   REQUIRE(outputStore->writtenValues() == 0);

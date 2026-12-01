@@ -17,7 +17,7 @@ DataObject::Type QuadGeomIO::getDataType() const
 
 std::string QuadGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> QuadGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -38,7 +38,7 @@ Result<> QuadGeomIO::finishImportingData(DataStructure& dataStructure, const Dat
   return INodeGeom2dIO::FinishImportingNodeGeom2dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> QuadGeomIO::writeData(DataStructureWriter& dataStructureWriter, const QuadGeom& geom, GroupWriterType& parentGroup, bool importable)
+Result<> QuadGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const QuadGeom& geom, GroupWriterType& parentGroup, bool importable)
 {
   return INodeGeom2dIO::WriteNodeGeom2dData(dataStructureWriter, geom, parentGroup, importable);
 }

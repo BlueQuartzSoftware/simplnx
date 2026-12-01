@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT RectGridGeomIO : public IGridGeometryIO
 {
 public:
-  using data_type = RectGridGeom;
+  using DataObjectType = RectGridGeom;
 
   /**
    * @brief Validates available rectilinear grid bounds after their arrays have been imported.
@@ -67,12 +67,12 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const RectGridGeom& geometry, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const RectGridGeom& geometry, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @brief Attempts to write the DataObject to HDF5.
    * Returns an error if the DataObject cannot be cast to a RectGridGeom.
-   * Otherwise, this method returns writeData(...)
+   * Otherwise, this method returns WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

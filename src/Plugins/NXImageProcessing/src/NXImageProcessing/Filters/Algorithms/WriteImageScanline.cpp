@@ -275,7 +275,7 @@ struct WriteDirectVolumeFunctor
     const usize sliceValueCount = sliceW * sliceH * numComponents;
     const uint64 sliceBytes = static_cast<uint64>(sliceValueCount) * sizeof(T);
     const uint64 totalBytes = static_cast<uint64>(dataStore.getSize()) * sizeof(T);
-    auto workingMemory = ImageProcessing::ReserveWorkingMemory(PreferredSliceGroupBytes(planeIndex, sliceBytes), totalBytes);
+    auto workingMemory = image_processing::ReserveWorkingMemory(PreferredSliceGroupBytes(planeIndex, sliceBytes), totalBytes);
     const usize slicesPerGroup = CalculateSlicesPerGroup(planeIndex, sliceCount, sliceBytes, workingMemory.sizeBytes());
     if(slicesPerGroup == 0)
     {
@@ -434,7 +434,7 @@ struct ColorizeVolumeFunctor
     const uint64 maskSliceBytes = maskArray == nullptr ? 0 : static_cast<uint64>(pixelCount);
     const uint64 groupSliceBytes = sourceSliceBytes + maskSliceBytes;
     const uint64 usefulGroupBytes = static_cast<uint64>(sliceCount) * groupSliceBytes;
-    auto workingMemory = ImageProcessing::ReserveWorkingMemory(PreferredSliceGroupBytes(planeIndex, groupSliceBytes), usefulGroupBytes);
+    auto workingMemory = image_processing::ReserveWorkingMemory(PreferredSliceGroupBytes(planeIndex, groupSliceBytes), usefulGroupBytes);
     const usize slicesPerGroup = CalculateSlicesPerGroup(planeIndex, sliceCount, groupSliceBytes, workingMemory.sizeBytes());
     if(slicesPerGroup == 0)
     {

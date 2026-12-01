@@ -13,7 +13,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 using ahe_test::AdaptiveHistogramEqualizationOracle;
 using ahe_test::MakeAhePattern;
 using ahe_test::RequireAheClose;
@@ -171,22 +171,22 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: resident stat
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
   const std::array<usize, 3> radius = {10, 10, 10};
 
-  auto requiredResult = ImageProcessing::detail::CalculateAdaptiveHistogramEqualizationResidentWorkingMemoryBytes<uint8>(dims, radius, /*useLinearUint8=*/true);
+  auto requiredResult = image_processing::detail::CalculateAdaptiveHistogramEqualizationResidentWorkingMemoryBytes<uint8>(dims, radius, /*useLinearUint8=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == 163 * k_MiB + 512ULL * 1024ULL);
   Result<usize> overflowDimsResult =
-      ImageProcessing::detail::CalculateAdaptiveHistogramEqualizationResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2}, radius, /*useLinearUint8=*/true);
+      image_processing::detail::CalculateAdaptiveHistogramEqualizationResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2}, radius, /*useLinearUint8=*/true);
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowDimsResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseAdaptiveHistogramEqualizationResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseAdaptiveHistogramEqualizationResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseAdaptiveHistogramEqualizationResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseAdaptiveHistogramEqualizationResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
   manager.clear();
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveAdaptiveHistogramEqualizationResidentWorkingMemory<uint8>(dims, radius, /*useLinearUint8=*/true);
+    auto allocationResult = image_processing::detail::ReserveAdaptiveHistogramEqualizationResidentWorkingMemory<uint8>(dims, radius, /*useLinearUint8=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 128 * k_MiB);
@@ -195,7 +195,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: resident stat
 
   manager.setBudgetBytes(1024 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveAdaptiveHistogramEqualizationResidentWorkingMemory<uint8>(dims, radius, /*useLinearUint8=*/true);
+    auto allocationResult = image_processing::detail::ReserveAdaptiveHistogramEqualizationResidentWorkingMemory<uint8>(dims, radius, /*useLinearUint8=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -289,8 +289,8 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
       DYNAMIC_SECTION(transferCase.label)
       {
         const usize targetBytes = transferCase.buffer_bytes + lutBytes;
-        const auto planResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), targetBytes, lutBytes,
-                                                                                                   /*useHorizontalSums=*/true);
+        const auto planResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), targetBytes, lutBytes,
+                                                                                                    /*useHorizontalSums=*/true);
         SIMPLNX_RESULT_REQUIRE_VALID(planResult);
         const auto& plan = planResult.value();
         REQUIRE(plan.full_width == transferCase.full_width);
@@ -304,19 +304,19 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
       }
     }
 
-    const auto fixedPlanResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
-                                                                                                    ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, lutBytes,
-                                                                                                    /*useHorizontalSums=*/true, /*preferFixedOutput=*/true);
+    const auto fixedPlanResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
+                                                                                                     image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, lutBytes,
+                                                                                                     /*useHorizontalSums=*/true, /*preferFixedOutput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(fixedPlanResult);
     REQUIRE(fixedPlanResult.value().fixed_output);
-    const std::vector<uint8> fixedOutputActual = RunBoundedAhe(input, k_DimX, k_DimY, k_Radius, 1.0f, 0.25f, ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes,
+    const std::vector<uint8> fixedOutputActual = RunBoundedAhe(input, k_DimX, k_DimY, k_Radius, 1.0f, 0.25f, image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes,
                                                                /*maximumReadValues=*/k_TotalValues, /*maximumWriteValues=*/k_TotalValues, /*expectedWriteCount=*/1);
     RequireAheClose<uint8>(fixedOutputActual, expected, /*atol=*/0.0, /*rtol=*/0.0, /*maxDiffFraction=*/0.005);
 
-    const usize overwideFixedScratchBytes = ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes - ImageProcessing::detail::k_AdaptiveHistogramEqualization2DFixedOutputBytes - 68;
-    const auto overwideFixedPlan = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
-                                                                                                      ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, overwideFixedScratchBytes,
-                                                                                                      /*useHorizontalSums=*/true, /*preferFixedOutput=*/true);
+    const usize overwideFixedScratchBytes = image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes - image_processing::detail::k_AdaptiveHistogramEqualization2DFixedOutputBytes - 68;
+    const auto overwideFixedPlan = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(
+        k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, overwideFixedScratchBytes,
+        /*useHorizontalSums=*/true, /*preferFixedOutput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(overwideFixedPlan);
     REQUIRE(overwideFixedPlan.value().fixed_output);
     REQUIRE_FALSE(overwideFixedPlan.value().full_width);
@@ -345,8 +345,8 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
     {
       DYNAMIC_SECTION(transferCase.label)
       {
-        const auto planResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(float32), transferCase.target_bytes,
-                                                                                                   /*fixedScratchBytes=*/0, /*useHorizontalSums=*/false);
+        const auto planResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(float32), transferCase.target_bytes,
+                                                                                                    /*fixedScratchBytes=*/0, /*useHorizontalSums=*/false);
         SIMPLNX_RESULT_REQUIRE_VALID(planResult);
         const auto& plan = planResult.value();
         REQUIRE(plan.full_width == transferCase.full_width);
@@ -360,23 +360,23 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
       }
     }
 
-    const auto fixedPlanResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(float32),
-                                                                                                    ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes,
-                                                                                                    /*fixedScratchBytes=*/0, /*useHorizontalSums=*/false,
-                                                                                                    /*preferFixedOutput=*/true);
+    const auto fixedPlanResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(float32),
+                                                                                                     image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes,
+                                                                                                     /*fixedScratchBytes=*/0, /*useHorizontalSums=*/false,
+                                                                                                     /*preferFixedOutput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(fixedPlanResult);
     REQUIRE(fixedPlanResult.value().fixed_output);
     const std::vector<float32> fixedOutputActual =
-        RunBoundedAhe(input, k_DimX, k_DimY, k_Radius, 0.3f, 0.3f, ImageProcessing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, /*maximumReadValues=*/k_TotalValues,
+        RunBoundedAhe(input, k_DimX, k_DimY, k_Radius, 0.3f, 0.3f, image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, /*maximumReadValues=*/k_TotalValues,
                       /*maximumWriteValues=*/k_TotalValues, /*expectedWriteCount=*/1);
     RequireAheClose<float32>(fixedOutputActual, expected, /*atol=*/1e-4, /*rtol=*/1e-5, /*maxDiffFraction=*/0.0);
   }
 
-  auto smallTargetPlanResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), /*targetBytes=*/1, /*fixedScratchBytes=*/0,
-                                                                                                  /*useHorizontalSums=*/true);
+  auto smallTargetPlanResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), /*targetBytes=*/1, /*fixedScratchBytes=*/0,
+                                                                                                   /*useHorizontalSums=*/true);
   SIMPLNX_RESULT_REQUIRE_INVALID(smallTargetPlanResult);
-  auto overflowDimPlanResult = ImageProcessing::detail::CreateAdaptiveHistogramEqualization2DPlan(std::numeric_limits<usize>::max(), k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
-                                                                                                  /*targetBytes=*/342, /*fixedScratchBytes=*/0, /*useHorizontalSums=*/true);
+  auto overflowDimPlanResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(std::numeric_limits<usize>::max(), k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
+                                                                                                   /*targetBytes=*/342, /*fixedScratchBytes=*/0, /*useHorizontalSums=*/true);
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowDimPlanResult);
 }
 
@@ -557,7 +557,7 @@ std::vector<float32> MakeTraversalLut(const std::vector<T>& input, float64 iscal
   {
     const int64 difference = static_cast<int64>(index) - span;
     const float64 normalizedDifference = static_cast<float64>(difference) / iscale;
-    const float32 sign = static_cast<float32>(ImageProcessing::detail::AdaptiveEqualizationSgn(static_cast<float32>(normalizedDifference)));
+    const float32 sign = static_cast<float32>(image_processing::detail::AdaptiveEqualizationSgn(static_cast<float32>(normalizedDifference)));
     const float32 absoluteDifference = static_cast<float32>(std::fabs(2.0 * normalizedDifference));
     lookupTable[index] = 0.5f * sign * std::pow(absoluteDifference, 0.37f) - (0.21f * 0.5f) * sign * absoluteDifference;
   }
@@ -589,7 +589,7 @@ void CheckPlaneTraversalIdentity()
       if constexpr(std::is_integral_v<T>)
       {
         const std::vector<float32> lookupTable = MakeTraversalLut(input, iscale);
-        ImageProcessing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T> body{
+        image_processing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T> body{
             slab.data(), actual.data(), k_DimX, k_DimY, k_DimZ, radius[0], radius[1], radius[2], zLo, z, minValue, iscale, 0.21f, lookupTable.data(), -static_cast<int64>(iscale), lookupTable.size()};
         auto referenceBody = body;
         referenceBody.out_plane = expected.data();
@@ -598,8 +598,8 @@ void CheckPlaneTraversalIdentity()
       }
       else
       {
-        ImageProcessing::detail::AdaptiveHistogramEqualizationPlaneBody<T> body{slab.data(), actual.data(), k_DimX, k_DimY,   k_DimZ, radius[0], radius[1],
-                                                                                radius[2],   zLo,           z,      minValue, iscale, 0.37f,     0.21f};
+        image_processing::detail::AdaptiveHistogramEqualizationPlaneBody<T> body{slab.data(), actual.data(), k_DimX, k_DimY,   k_DimZ, radius[0], radius[1],
+                                                                                 radius[2],   zLo,           z,      minValue, iscale, 0.37f,     0.21f};
         auto referenceBody = body;
         referenceBody.out_plane = expected.data();
         ahe_test::unclipped::AdaptiveHistogramEqualizationPlaneBody(referenceBody, Range{0, k_SliceValues});
@@ -644,25 +644,25 @@ void CheckBlockTraversalIdentity()
       if constexpr(std::is_integral_v<T>)
       {
         const std::vector<float32> lookupTable = MakeTraversalLut(input, iscale);
-        ImageProcessing::detail::AdaptiveHistogramEqualizationLut2DBlockBody<T> body{block.data(),
-                                                                                     actual.data(),
-                                                                                     k_DimX,
-                                                                                     k_DimY,
-                                                                                     radius[0],
-                                                                                     radius[1],
-                                                                                     inputXBegin,
-                                                                                     inputYBegin,
-                                                                                     inputWidth,
-                                                                                     origin[0],
-                                                                                     origin[1],
-                                                                                     k_OutputWidth,
-                                                                                     minValue,
-                                                                                     iscale,
-                                                                                     0.21f,
-                                                                                     lookupTable.data(),
-                                                                                     -static_cast<int64>(iscale),
-                                                                                     lookupTable.size(),
-                                                                                     shouldCancel};
+        image_processing::detail::AdaptiveHistogramEqualizationLut2DBlockBody<T> body{block.data(),
+                                                                                      actual.data(),
+                                                                                      k_DimX,
+                                                                                      k_DimY,
+                                                                                      radius[0],
+                                                                                      radius[1],
+                                                                                      inputXBegin,
+                                                                                      inputYBegin,
+                                                                                      inputWidth,
+                                                                                      origin[0],
+                                                                                      origin[1],
+                                                                                      k_OutputWidth,
+                                                                                      minValue,
+                                                                                      iscale,
+                                                                                      0.21f,
+                                                                                      lookupTable.data(),
+                                                                                      -static_cast<int64>(iscale),
+                                                                                      lookupTable.size(),
+                                                                                      shouldCancel};
         auto referenceBody = body;
         referenceBody.output = expected.data();
         ahe_test::unclipped::AdaptiveHistogramEqualizationLut2DBlockBody(referenceBody, Range{0, actual.size()});
@@ -670,8 +670,8 @@ void CheckBlockTraversalIdentity()
       }
       else
       {
-        ImageProcessing::detail::AdaptiveHistogramEqualization2DBlockBody<T> body{block.data(), actual.data(), k_DimX,        k_DimY,   radius[0], radius[1], inputXBegin, inputYBegin, inputWidth,
-                                                                                  origin[0],    origin[1],     k_OutputWidth, minValue, iscale,    0.37f,     0.21f,       shouldCancel};
+        image_processing::detail::AdaptiveHistogramEqualization2DBlockBody<T> body{block.data(), actual.data(), k_DimX,        k_DimY,   radius[0], radius[1], inputXBegin, inputYBegin, inputWidth,
+                                                                                   origin[0],    origin[1],     k_OutputWidth, minValue, iscale,    0.37f,     0.21f,       shouldCancel};
         auto referenceBody = body;
         referenceBody.output = expected.data();
         ahe_test::unclipped::AdaptiveHistogramEqualization2DBlockBody(referenceBody, Range{0, actual.size()});
@@ -697,13 +697,13 @@ void CheckBoundedTraversalIdentity()
   {
     const std::vector<float32> lookupTable = MakeTraversalLut(input, iscale);
     lookupBytes = lookupTable.size() * sizeof(float32);
-    const ImageProcessing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T> body{
+    const image_processing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T> body{
         input.data(), expected.data(), k_DimX, k_DimY, 1, 2, 1, 3, 0, 0, minValue, iscale, 0.21f, lookupTable.data(), -static_cast<int64>(iscale), lookupTable.size()};
     ahe_test::unclipped::AdaptiveHistogramEqualizationLutPlaneBody(body, Range{0, input.size()});
   }
   else
   {
-    const ImageProcessing::detail::AdaptiveHistogramEqualizationPlaneBody<T> body{input.data(), expected.data(), k_DimX, k_DimY, 1, 2, 1, 3, 0, 0, minValue, iscale, 0.37f, 0.21f};
+    const image_processing::detail::AdaptiveHistogramEqualizationPlaneBody<T> body{input.data(), expected.data(), k_DimX, k_DimY, 1, 2, 1, 3, 0, 0, minValue, iscale, 0.37f, 0.21f};
     ahe_test::unclipped::AdaptiveHistogramEqualizationPlaneBody(body, Range{0, input.size()});
   }
   // This test store advertises OutOfCore to select useBounded2D. It is resident, not a real disk-backed store.

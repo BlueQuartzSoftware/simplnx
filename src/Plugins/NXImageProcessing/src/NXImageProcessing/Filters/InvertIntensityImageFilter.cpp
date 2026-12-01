@@ -45,7 +45,7 @@ struct InvertIntensityMapOp
         return static_cast<U>(inverted);
       }
     }
-    return ImageProcessing::detail::SaturateCastFromDouble<U>(maximum - static_cast<float64>(value));
+    return image_processing::detail::SaturateCastFromDouble<U>(maximum - static_cast<float64>(value));
   }
 };
 
@@ -109,7 +109,7 @@ Parameters InvertIntensityImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));
@@ -131,7 +131,7 @@ IFilter::PreflightResult InvertIntensityImageFilter::preflightImpl(const DataStr
   auto outputArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_OutputImageArrayName_Key);
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> InvertIntensityImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
@@ -144,7 +144,7 @@ Result<> InvertIntensityImageFilter::executeImpl(DataStructure& dataStructure, c
   auto maximum = filterArgs.value<float64>(k_Maximum_Key);
 
   const InvertIntensityOperation operation{maximum};
-  return ImageProcessing::ExecuteImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
+  return image_processing::ExecuteImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
 }
 
 namespace

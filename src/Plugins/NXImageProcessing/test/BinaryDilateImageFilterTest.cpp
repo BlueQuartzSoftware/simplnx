@@ -62,7 +62,7 @@ TEST_CASE("NXImageProcessing::BinaryDilateImageFilter: Rejects non-binary input 
   auto executeResult = filter.execute(dataStructure, args);
   REQUIRE(executeResult.result.invalid()); // non-binary input rejected at execute
   REQUIRE_FALSE(executeResult.result.errors().empty());
-  REQUIRE(executeResult.result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+  REQUIRE(executeResult.result.errors()[0].code == image_processing::k_NonBinaryInput);
   const std::string expectedMessage =
       fmt::format("Binary morphology requires a binary image containing only the foreground ({}) or background ({}) value, but input array '{}' contains the value {} at index {}. Threshold or "
                   "relabel the input first.",
@@ -141,7 +141,7 @@ TEST_CASE("NXImageProcessing::BinaryDilateImageFilter: Computed-expected (both a
     SIMPLNX_RESULT_REQUIRE_VALID(r);
   }
   const morph_test::StructuringElement se = morph_test::MakeStructuringElement(kernelType, radius);
-  const std::vector<uint8> expected = morph_test::BinaryMorphologyFgOracle<uint8>(input, k_D, k_D, k_D, se, ImageProcessing::MorphOp::Dilate, k_Fg, k_Bg, k_B2f);
+  const std::vector<uint8> expected = morph_test::BinaryMorphologyFgOracle<uint8>(input, k_D, k_D, k_D, se, image_processing::MorphOp::Dilate, k_Fg, k_Bg, k_B2f);
 
   // Stream the output in bounded chunks and compare (avoids per-element OOC access and per-voxel assertions).
   auto buffer = std::make_unique<uint8[]>(k_ChunkValues);

@@ -60,7 +60,7 @@ Parameters BinaryOpeningByReconstructionImageFilter::parameters() const
   params.insert(std::make_unique<VectorUInt32ParameterType>(k_KernelRadius_Key, "Kernel Radius", "The radius of the kernel structuring element.", std::vector<uint32>(3, 1),
                                                             std::vector<std::string>{"X", "Y", "Z"}));
   params.insert(std::make_unique<ChoicesParameter>(k_KernelType_Key, "Kernel Type", "Set the kernel or structuring element used for the morphology.",
-                                                   static_cast<uint64>(ImageProcessing::KernelType::Ball), ChoicesParameter::ChoicesType{"Annulus", "Ball", "Box", "Cross"}));
+                                                   static_cast<uint64>(image_processing::KernelType::Ball), ChoicesParameter::ChoicesType{"Annulus", "Ball", "Box", "Cross"}));
   params.insert(std::make_unique<Float64ParameterType>(k_ForegroundValue_Key, "Foreground Value",
                                                        "The value identifying the objects to process. Only voxels equal to this value are foreground; all other values are background. For an integer "
                                                        "input image the value must be finite and within the type's range.",
@@ -77,7 +77,7 @@ Parameters BinaryOpeningByReconstructionImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The binary image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -103,15 +103,15 @@ IFilter::PreflightResult BinaryOpeningByReconstructionImageFilter::preflightImpl
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   const auto kernelRadius = filterArgs.value<VectorUInt32ParameterType::ValueType>(k_KernelRadius_Key);
-  if(auto radiusResult = ImageProcessing::ValidateKernelRadius(kernelRadius); radiusResult.invalid())
+  if(auto radiusResult = image_processing::ValidateKernelRadius(kernelRadius); radiusResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(radiusResult), OutputActions{})};
   }
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& layoutInputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(auto layoutResult = ImageProcessing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(layoutInputArray.getDataType())); layoutResult.invalid())
+  if(auto layoutResult = image_processing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(layoutInputArray.getDataType())); layoutResult.invalid())
   {
-    return {.output_actions = ConvertResultTo<OutputActions>(ImageProcessing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath), OutputActions{})};
+    return {.output_actions = ConvertResultTo<OutputActions>(image_processing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath), OutputActions{})};
   }
 
   // Foreground and background must be distinct: a binary image is defined by two different labels, and fg==bg makes
@@ -125,7 +125,7 @@ IFilter::PreflightResult BinaryOpeningByReconstructionImageFilter::preflightImpl
 
   // requireScalar=true: binary morphology + reconstruction are defined on scalar images. IntegerOnly restricts to
   // the integer element types the legacy binary filter accepts; the shared preflight also validates the geometry.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {
@@ -136,7 +136,7 @@ IFilter::PreflightResult BinaryOpeningByReconstructionImageFilter::preflightImpl
   // conversion is UNDEFINED for a non-finite or out-of-range value, so validate them here (the array is guaranteed
   // present/scalar/integer by the successful preflight above).
   const DataType inputType = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getDataType();
-  Result<> paramGuard = ImageProcessing::ValidateBinaryFgBgInRange(inputType, foregroundValue, backgroundValue, k_NonFiniteBinaryValue, k_BinaryValueOutOfRange, k_BinaryValueTruncated);
+  Result<> paramGuard = image_processing::ValidateBinaryFgBgInRange(inputType, foregroundValue, backgroundValue, k_NonFiniteBinaryValue, k_BinaryValueOutOfRange, k_BinaryValueTruncated);
   if(paramGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(paramGuard), OutputActions{})};
@@ -163,21 +163,21 @@ Result<> BinaryOpeningByReconstructionImageFilter::executeImpl(DataStructure& da
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(auto layoutResult = ImageProcessing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(inputArray.getDataType())); layoutResult.invalid())
+  if(auto layoutResult = image_processing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(inputArray.getDataType())); layoutResult.invalid())
   {
-    return ImageProcessing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath);
+    return image_processing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath);
   }
-  auto kernelResult = ImageProcessing::MakeCheckedStructuringElement(static_cast<ImageProcessing::KernelType>(kernelType), kernelRadius);
+  auto kernelResult = image_processing::MakeCheckedStructuringElement(static_cast<image_processing::KernelType>(kernelType), kernelRadius);
   if(kernelResult.invalid())
   {
     return ConvertInvalidResult<void>(std::move(kernelResult));
   }
-  const ImageProcessing::StructuringElement& se = kernelResult.value();
+  const image_processing::StructuringElement& se = kernelResult.value();
 
   // Binary opening by reconstruction == binary erode with the structuring element, then binary
   // reconstruction-by-dilation of the eroded image under the original input (retain surviving foreground objects).
-  return ImageProcessing::ExecuteBinaryOpeningByReconstructionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, se, foregroundValue, backgroundValue, fullyConnected,
-                                                                          shouldCancel, messageHandler);
+  return image_processing::ExecuteBinaryOpeningByReconstructionImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, se, foregroundValue, backgroundValue, fullyConnected,
+                                                                           shouldCancel, messageHandler);
 }
 
 namespace

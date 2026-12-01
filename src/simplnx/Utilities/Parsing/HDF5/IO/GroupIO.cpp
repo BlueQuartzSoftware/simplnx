@@ -67,12 +67,12 @@ constexpr int32 k_AttributeRemovalError = -18802;
  * @param parentId Identifies the parent object. It must remain valid.
  * @param groupName Identifies the child group.
  * @return Open group identifier, or a negative HDF5 identifier on failure.
- * @pre The caller does not hold Support::ApiLock().
+ * @pre The caller does not hold support::ApiLock().
  */
 static IdType GetGroupId(IdType parentId, const std::string& groupName)
 {
   // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 
   HDF_ERROR_HANDLER_OFF
   auto status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
@@ -114,7 +114,7 @@ hid_t GroupIO::open() const
   const std::string namePath = getNamePath();
   hid_t id = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     id = H5Gopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
   setId(id);
@@ -129,7 +129,7 @@ void GroupIO::close()
   {
     const hid_t selfId = getId();
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       H5Gclose(selfId);
     }
     setId(0);
@@ -150,7 +150,7 @@ GroupIO GroupIO::openGroup(const std::string& name) const
   GroupIO group(selfId, name, H5I_INVALID_HID);
   group.setFilePath(getFilePath());
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     group.setId(H5Gopen(selfId, name.c_str(), H5P_DEFAULT));
   }
   if(!group.isValid())
@@ -185,7 +185,7 @@ usize GroupIO::getNumChildren() const
   const hid_t selfId = getId();
   hsize_t numChildren = 0;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     H5Gget_num_objs(selfId, &numChildren);
   }
   return numChildren;
@@ -198,7 +198,7 @@ std::string GroupIO::getChildNameByIdx(hsize_t idx) const
   const size_t size = 1024;
   char buffer[size];
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     H5Gget_objname_by_idx(selfId, idx, buffer, size);
   }
   return GetNameFromBuffer(buffer);
@@ -248,7 +248,7 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   herr_t error = 1;
   H5O_info2_t objectInfo{};
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     HDF_ERROR_HANDLER_OFF
     error = H5Oget_info_by_name3(selfId, childName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
     HDF_ERROR_HANDLER_ON
@@ -292,7 +292,7 @@ GroupIO GroupIO::createGroup(const std::string& childName)
   GroupIO group(selfId, childName, H5I_INVALID_HID);
   group.setFilePath(getFilePath());
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(childIsGroup)
     {
       group.setId(H5Gopen(selfId, childName.c_str(), H5P_DEFAULT));
@@ -357,7 +357,7 @@ std::shared_ptr<GroupIO> GroupIO::openGroupPtr(const std::string& name) const
   const hid_t selfId = getId();
   hid_t groupId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     groupId = H5Gopen(selfId, name.c_str(), H5P_DEFAULT);
   }
   if(groupId <= 0)
@@ -410,7 +410,7 @@ Result<> GroupIO::createLink(const std::string& objectPath)
   const hid_t selfId = getId();
   herr_t errorCode = 0;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     errorCode = H5Lcreate_hard(parentId, objectPath.c_str(), selfId, objectName.c_str(), H5P_DEFAULT, H5P_DEFAULT);
   }
   if(errorCode < 0)
@@ -428,7 +428,7 @@ Result<> GroupIO::removeAttribute(const std::string& name)
   htri_t exists = 0;
   herr_t deleteStatus = 0;
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     exists = H5Aexists(selfId, name.c_str());
     if(exists > 0)
     {

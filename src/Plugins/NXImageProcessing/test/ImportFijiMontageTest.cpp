@@ -623,22 +623,22 @@ void WriteC02Tile(const fs::path& path, const std::vector<uint8>& pixel, bool ze
   {
     uint16 tag;
     uint16 type;
-    uint32 Count;
-    uint32 Value;
+    uint32 count;
+    uint32 value;
   };
   auto entry = [&](const TiffEntry& item) {
     u16(item.tag);
     u16(item.type);
-    u32(item.Count);
-    u32(item.Value);
+    u32(item.count);
+    u32(item.value);
   };
   out.put('I');
   out.put('I');
   u16(42);
   u32(8);
   u16(entries);
-  entry({.tag = 256, .type = 4, .Count = 1, .Value = 2});
-  entry({.tag = 257, .type = 4, .Count = 1, .Value = 2});
+  entry({.tag = 256, .type = 4, .count = 1, .value = 2});
+  entry({.tag = 257, .type = 4, .count = 1, .value = 2});
   uint32 bitsValue = bitsOffset;
   if(count == 1)
   {
@@ -648,21 +648,21 @@ void WriteC02Tile(const fs::path& path, const std::vector<uint8>& pixel, bool ze
   {
     bitsValue = 0x00080008;
   }
-  entry({.tag = 258, .type = 3, .Count = count, .Value = bitsValue});
-  entry({.tag = 259, .type = 3, .Count = 1, .Value = 1});
-  entry({.tag = 262, .type = 3, .Count = 1, .Value = count < 3 ? 1U : 2U});
-  entry({.tag = 273, .type = 4, .Count = 1, .Value = pixelsOffset});
-  entry({.tag = 277, .type = 3, .Count = 1, .Value = count});
-  entry({.tag = 278, .type = 4, .Count = 1, .Value = 2});
-  entry({.tag = 279, .type = 4, .Count = 1, .Value = 4 * count});
+  entry({.tag = 258, .type = 3, .count = count, .value = bitsValue});
+  entry({.tag = 259, .type = 3, .count = 1, .value = 1});
+  entry({.tag = 262, .type = 3, .count = 1, .value = count < 3 ? 1U : 2U});
+  entry({.tag = 273, .type = 4, .count = 1, .value = pixelsOffset});
+  entry({.tag = 277, .type = 3, .count = 1, .value = count});
+  entry({.tag = 278, .type = 4, .count = 1, .value = 2});
+  entry({.tag = 279, .type = 4, .count = 1, .value = 4 * count});
   if(zeroXResolution)
   {
-    entry({.tag = 282, .type = 5, .Count = 1, .Value = resolutionOffset});
+    entry({.tag = 282, .type = 5, .count = 1, .value = resolutionOffset});
   }
-  entry({.tag = 284, .type = 3, .Count = 1, .Value = 1});
+  entry({.tag = 284, .type = 3, .count = 1, .value = 1});
   if(extras != 0)
   {
-    entry({.tag = 338, .type = 3, .Count = extras, .Value = 2});
+    entry({.tag = 338, .type = 3, .count = extras, .value = 2});
   }
   u32(0);
   if(count > 2)

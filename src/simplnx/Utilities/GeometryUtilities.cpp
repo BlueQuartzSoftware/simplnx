@@ -289,7 +289,7 @@ Result<> geometry_utilities::ComputeTriangleNormals(const nx::core::TriangleGeom
 namespace slice_helper
 {
 // Define a small epsilon for floating-point comparisons
-const float EPSILON = 1e-6f;
+const float k_Epsilon = 1e-6f;
 // Edge Structure: Pair of points representing a line segment
 struct Edge
 {
@@ -299,7 +299,7 @@ struct Edge
   int32 region_id;
   uint8 positive_count = 0;
   uint8 negative_count = 0;
-  uint8 zeroCount = 0;
+  uint8 zero_count = 0;
 
   // Constructors
   Edge()
@@ -320,7 +320,7 @@ struct Edge
     auto diffStart = e.start - start;
     auto diffEnd = e.end - end;
 
-    return (diffStart[0] < EPSILON && diffStart[1] < EPSILON && diffStart[2] < EPSILON && diffEnd[0] < EPSILON && diffEnd[1] < EPSILON && diffEnd[2] < EPSILON);
+    return (diffStart[0] < k_Epsilon && diffStart[1] < k_Epsilon && diffStart[2] < k_Epsilon && diffEnd[0] < k_Epsilon && diffEnd[1] < k_Epsilon && diffEnd[2] < k_Epsilon);
   }
 
   bool operator<(const Edge& e) const
@@ -360,11 +360,11 @@ struct PointInfo
   explicit PointInfo(float signedDistance)
   : signed_distance(signedDistance)
   {
-    if(signed_distance > EPSILON)
+    if(signed_distance > k_Epsilon)
     {
       location = 1; // Above the plane
     }
-    else if(signed_distance < -EPSILON)
+    else if(signed_distance < -k_Epsilon)
     {
       location = 2; // Below the plane
     }
@@ -408,7 +408,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e; // Invalid edge because triangle is completely above or below the plane
   }
 
@@ -416,7 +416,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
   Edge intersectionEdge;
   intersectionEdge.positive_count = positiveCount;
   intersectionEdge.negative_count = negativeCount;
-  intersectionEdge.zeroCount = zeroCount;
+  intersectionEdge.zero_count = zeroCount;
 
   // Interpolate from the lower-z endpoint so shared edges produce identical points.
   auto computeIntersection = [](const Edge& e, float d1, float d2, float planeZ) -> FloatVec3Type {
@@ -441,7 +441,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -466,7 +466,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.start[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     e.valid = true;
     return e;
   }
@@ -479,7 +479,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
   if(p1.onPlane() && p2.onPlane() && zeroCount == 2)
@@ -489,7 +489,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
   if(p0.onPlane() && p2.onPlane() && zeroCount == 2)
@@ -499,7 +499,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -511,7 +511,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -522,7 +522,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -533,7 +533,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -541,7 +541,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
   Edge e;
   e.positive_count = positiveCount;
   e.negative_count = negativeCount;
-  e.zeroCount = zeroCount;
+  e.zero_count = zeroCount;
   return e; // Invalid edge
 }
 } // namespace slice_helper
@@ -583,10 +583,10 @@ usize geometry_utilities::DetermineBoundsAndNumSlices(float32& minDim, float32& 
 
 // ----------------------------------------------------------------------------
 //
-using TriStore = AbstractDataStore<INodeGeometry2D::SharedFaceListType::value_type>;
-using VertsStore = AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>;
+using TriStoreType = AbstractDataStore<INodeGeometry2D::SharedFaceListType::value_type>;
+using VertsStoreType = AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>;
 
-inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStore& verts, TriStore& triangleList)
+inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStoreType& verts, TriStoreType& triangleList)
 {
   usize v0Idx = triangleList[triangleId * 3];
   usize v1Idx = triangleList[triangleId * 3 + 1];
@@ -606,8 +606,8 @@ geometry_utilities::SliceTriangleReturnType geometry_utilities::SliceTriangleGeo
   }
 
   // Get the Abstract Data Store Classes
-  TriStore& triEdgeStore = triangle.getFaces()->getDataStoreRef();
-  VertsStore& triVertStore = triangle.getVertices()->getDataStoreRef();
+  TriStoreType& triEdgeStore = triangle.getFaces()->getDataStoreRef();
+  VertsStoreType& triVertStore = triangle.getVertices()->getDataStoreRef();
   usize numTris = triangle.getNumberOfFaces();
 
   // determine bounds and number of slices needed for CAD geometry

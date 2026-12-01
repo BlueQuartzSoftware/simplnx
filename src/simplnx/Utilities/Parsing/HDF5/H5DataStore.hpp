@@ -8,7 +8,7 @@
 #include <atomic>
 #include <limits>
 
-namespace nx::core::hdf5::Support
+namespace nx::core::hdf5::support
 {
 /**
  * @brief Reads an HDF5 dataset region directly into an in-memory DataStore.
@@ -259,4 +259,4 @@ Result<> FillDataArray(DataStructure& dataStructure, const DataPath& dataArrayPa
 
   return FillOocDataStore(dataArray, dataArrayPath, datasetReader, start, count, shouldCancel);
 }
-} // namespace nx::core::hdf5::Support
+} // namespace nx::core::hdf5::support

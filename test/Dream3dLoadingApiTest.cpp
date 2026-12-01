@@ -564,7 +564,7 @@ fs::path CreateOverflowCurrentArrayFile(const std::string& fileName)
 
   const hid_t groupId = dataStructureGroup.getId();
   {
-    std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+    std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
     const hsize_t zero = 0;
     const hid_t dataspaceId = H5Screate_simple(1, &zero, nullptr);
     REQUIRE(dataspaceId >= 0);

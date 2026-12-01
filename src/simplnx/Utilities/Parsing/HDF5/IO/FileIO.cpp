@@ -23,7 +23,7 @@ std::function<void(hid_t)> SFaplConfigurator;
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.
  * @return H5P_DEFAULT when no hook exists. Otherwise, returns an identifier that the caller must close.
- * @pre The caller holds Support::ApiLock(). The hook can call raw HDF5 functions, but it must not call a wrapper that acquires this non-recursive lock.
+ * @pre The caller holds support::ApiLock(). The hook can call raw HDF5 functions, but it must not call a wrapper that acquires this non-recursive lock.
  */
 hid_t MakeFaplId()
 {
@@ -39,7 +39,7 @@ hid_t MakeFaplId()
 /**
  * @brief Closes a file-access property list that MakeFaplId() created.
  * @param faplId Identifies the property list. H5P_DEFAULT does not require a close operation.
- * @pre The caller holds Support::ApiLock().
+ * @pre The caller holds support::ApiLock().
  */
 void CloseFaplId(hid_t faplId)
 {
@@ -57,7 +57,7 @@ FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t faplId = MakeFaplId();
     fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, faplId);
     CloseFaplId(faplId);
@@ -77,7 +77,7 @@ void FileIO::ResetReadOpenCount()
 
 void FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
 {
-  std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   SFaplConfigurator = std::move(configurator);
 }
 
@@ -98,7 +98,7 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
 
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t faplId = MakeFaplId();
     fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, faplId);
     CloseFaplId(faplId);
@@ -115,7 +115,7 @@ FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
   // The constructor does not call HDF5. Lock only the H5Fopen call.
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
   return {filepath, fileId};
@@ -143,7 +143,7 @@ hid_t FileIO::open() const
   const std::string pathStr = getFilePath().string();
   hid_t id = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     id = H5Fopen(pathStr.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
   setId(id);
@@ -158,7 +158,7 @@ void FileIO::close()
   {
     const hid_t selfId = getId();
     {
-      std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       H5Fclose(selfId);
     }
     setId(0);

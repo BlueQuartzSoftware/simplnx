@@ -445,7 +445,7 @@ IFilter::PreflightResult ReadVolumeGraphicsFileFilter::preflightImpl(const DataS
   auto pDensityArrayNameValue = filterArgs.value<std::string>(k_DensityArrayName_Key);
 
   const auto overrides = image_io::GeometryOverrides::FromArguments(filterArgs);
-  auto metadataResult = ReadHeaderMetaData(pVGHeaderFileValue, overrides.Spacing.has_value());
+  auto metadataResult = ReadHeaderMetaData(pVGHeaderFileValue, overrides.spacing.has_value());
   if(metadataResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(ConvertResult(std::move(metadataResult)), {})};

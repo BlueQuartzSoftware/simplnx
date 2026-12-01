@@ -627,7 +627,7 @@ public:
       usize clusterGridCount = 1;
       clusterGridIds[0] = coreGridId;
       const GridNeighborhood& neighbors = neighborsResult.value();
-      for(usize neighborIndex = 0; neighborIndex < neighbors.Count; ++neighborIndex)
+      for(usize neighborIndex = 0; neighborIndex < neighbors.count; ++neighborIndex)
       {
         const uint64 neighborGridId = neighbors.grid_ids[neighborIndex];
         Result<bool> inferResult = infer(coreGridId, neighborGridId);
@@ -715,7 +715,7 @@ public:
         {
           return {};
         }
-        for(usize neighborIndex = 0; neighborIndex < neighbors.Count; ++neighborIndex)
+        for(usize neighborIndex = 0; neighborIndex < neighbors.count; ++neighborIndex)
         {
           const uint64 neighborGridId = neighbors.grid_ids[neighborIndex];
           Result<bool> inferResult = infer(gridId, neighborGridId);
@@ -1134,8 +1134,8 @@ private:
    */
   struct AxisNeighborhood
   {
-    std::array<uint64, 5> Coordinates = {}; // Candidate coordinates in the 5-position range.
-    usize Count = 0;                        // Number of candidate coordinates.
+    std::array<uint64, 5> coordinates = {}; // Candidate coordinates in the 5-position range.
+    usize count = 0;                        // Number of candidate coordinates.
   };
 
   /**
@@ -1205,7 +1205,7 @@ private:
       {
         return ConvertInvalidResult<AxisNeighborhood>(std::move(recordResult));
       }
-      neighborhood.Coordinates[neighborhood.Count++] = recordResult.value().coordinate;
+      neighborhood.coordinates[neighborhood.count++] = recordResult.value().coordinate;
     }
     return {neighborhood};
   }
@@ -1217,7 +1217,7 @@ private:
   struct GridNeighborhood
   {
     std::array<uint64, 125> grid_ids = {}; // Grid identifiers in the 5x5x5 search range.
-    usize Count = 0;                       // Number of occupied neighboring grids.
+    usize count = 0;                       // Number of occupied neighboring grids.
   };
 
   /**
@@ -1251,25 +1251,25 @@ private:
     }
     if(m_Dimensions == 2)
     {
-      axes[2].Coordinates[0] = 0;
-      axes[2].Count = 1;
+      axes[2].coordinates[0] = 0;
+      axes[2].count = 1;
     }
 
     GridNeighborhood neighborhood;
     uint64 coordinates[3] = {};
-    for(usize zIndex = 0; zIndex < axes[2].Count; ++zIndex)
+    for(usize zIndex = 0; zIndex < axes[2].count; ++zIndex)
     {
-      coordinates[2] = axes[2].Coordinates[zIndex];
-      for(usize yIndex = 0; yIndex < axes[1].Count; ++yIndex)
+      coordinates[2] = axes[2].coordinates[zIndex];
+      for(usize yIndex = 0; yIndex < axes[1].count; ++yIndex)
       {
-        coordinates[1] = axes[1].Coordinates[yIndex];
-        for(usize xIndex = 0; xIndex < axes[0].Count; ++xIndex)
+        coordinates[1] = axes[1].coordinates[yIndex];
+        for(usize xIndex = 0; xIndex < axes[0].count; ++xIndex)
         {
           if(m_ShouldCancel)
           {
             return {neighborhood};
           }
-          coordinates[0] = axes[0].Coordinates[xIndex];
+          coordinates[0] = axes[0].coordinates[xIndex];
           Result<std::optional<uint64>> foundResult = findGrid(coordinates);
           if(foundResult.invalid())
           {
@@ -1277,16 +1277,16 @@ private:
           }
           if(foundResult.value().has_value())
           {
-            if(neighborhood.Count == neighborhood.grid_ids.size())
+            if(neighborhood.count == neighborhood.grid_ids.size())
             {
               return MakeErrorResult<GridNeighborhood>(-54079, "DBSCAN neighbor enumeration exceeded its fixed 5x5x5 capacity.");
             }
-            neighborhood.grid_ids[neighborhood.Count++] = *foundResult.value();
+            neighborhood.grid_ids[neighborhood.count++] = *foundResult.value();
           }
         }
       }
     }
-    std::sort(neighborhood.grid_ids.begin(), neighborhood.grid_ids.begin() + static_cast<std::ptrdiff_t>(neighborhood.Count));
+    std::sort(neighborhood.grid_ids.begin(), neighborhood.grid_ids.begin() + static_cast<std::ptrdiff_t>(neighborhood.count));
     return {neighborhood};
   }
 

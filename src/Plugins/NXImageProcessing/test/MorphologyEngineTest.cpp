@@ -50,8 +50,8 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
-using BinaryMorphWord = ImageProcessing::detail::BinaryMorphWordType;
+using namespace nx::core::image_processing;
+using image_processing::detail::BinaryMorphWordType;
 
 namespace
 {
@@ -189,7 +189,7 @@ void RequireDeferredMorphologyOutputAction(DataStructure& dataStructure, const D
 }
 
 template <class T>
-void RequireCropSubtractCase(const SizeVec3Type& dims, const std::array<usize, 3>& radius, ImageProcessing::detail::CropSubtractOrder order, bool aliasOutput)
+void RequireCropSubtractCase(const SizeVec3Type& dims, const std::array<usize, 3>& radius, image_processing::detail::CropSubtractOrder order, bool aliasOutput)
 {
   const usize dimX = dims[0];
   const usize dimY = dims[1];
@@ -213,11 +213,11 @@ void RequireCropSubtractCase(const SizeVec3Type& dims, const std::array<usize, 3
         const usize paddedIndex = FlatIndex(x + radius[0], y + radius[1], z + radius[2], pdimX, pdimY);
         const T originalValue = static_cast<T>(100 + (index * 13) % 47);
         const T delta = static_cast<T>((index * 5 + 3) % 11);
-        const T croppedValue = order == ImageProcessing::detail::CropSubtractOrder::OriginalMinusCropped ? static_cast<T>(originalValue - delta) : static_cast<T>(originalValue + delta);
+        const T croppedValue = order == image_processing::detail::CropSubtractOrder::OriginalMinusCropped ? static_cast<T>(originalValue - delta) : static_cast<T>(originalValue + delta);
         originalValues[index] = originalValue;
         paddedValues[paddedIndex] = croppedValue;
-        expected[index] = order == ImageProcessing::detail::CropSubtractOrder::OriginalMinusCropped ? static_cast<T>(originalValue - paddedValues[paddedIndex]) :
-                                                                                                      static_cast<T>(paddedValues[paddedIndex] - originalValue);
+        expected[index] = order == image_processing::detail::CropSubtractOrder::OriginalMinusCropped ? static_cast<T>(originalValue - paddedValues[paddedIndex]) :
+                                                                                                       static_cast<T>(paddedValues[paddedIndex] - originalValue);
       }
     }
   }
@@ -232,7 +232,7 @@ void RequireCropSubtractCase(const SizeVec3Type& dims, const std::array<usize, 3
 
   std::atomic_bool shouldCancel{false};
   AbstractDataStore<T>& destination = aliasOutput ? static_cast<AbstractDataStore<T>&>(originalStore) : static_cast<AbstractDataStore<T>&>(outputStore);
-  auto cropSubtractFromStoreResult = ImageProcessing::detail::CropSubtractFromStore<T>(paddedStore, originalStore, destination, dims, radius, order, shouldCancel);
+  auto cropSubtractFromStoreResult = image_processing::detail::CropSubtractFromStore<T>(paddedStore, originalStore, destination, dims, radius, order, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(cropSubtractFromStoreResult);
 
   std::vector<T> actual(volume);
@@ -561,8 +561,8 @@ void CheckPackedBinaryMorphologyBlock(const SizeVec3Type& boundDims, usize stage
   std::vector<uint8> actual(outputDims[0] * outputDims[1] * outputDims[2], 255);
   std::atomic_bool shouldCancel{false};
 
-  ImageProcessing::detail::RunPackedBinaryMorphologyBlock<uint8, Dilate>(stagedInput.data(), actual.data(), boundDims, stagedZLo, stagedDepth, outputDims, outputOrigin, se, k_Foreground, k_Background,
-                                                                         boundaryToForeground, shouldCancel);
+  image_processing::detail::RunPackedBinaryMorphologyBlock<uint8, Dilate>(stagedInput.data(), actual.data(), boundDims, stagedZLo, stagedDepth, outputDims, outputOrigin, se, k_Foreground,
+                                                                          k_Background, boundaryToForeground, shouldCancel);
 
   const MorphOp op = Dilate ? MorphOp::Dilate : MorphOp::Erode;
   const std::vector<uint8> expected =
@@ -791,7 +791,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: rolling top-hat pipeline pre-can
   SIMPLNX_RESULT_REQUIRE_VALID(requiredBytesResult);
   std::atomic_bool shouldCancel{true};
   auto applyMorphologyCompositePipelineResult = ApplyMorphologyCompositePipeline<int32>(
-      input, output, dims, se, MorphOp::Erode, MorphOp::Dilate, true, ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, shouldCancel, requiredBytesResult.value());
+      input, output, dims, se, MorphOp::Erode, MorphOp::Dilate, true, image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, shouldCancel, requiredBytesResult.value());
   SIMPLNX_RESULT_REQUIRE_VALID(applyMorphologyCompositePipelineResult);
   std::vector<int32> actual(count);
   auto copyIntoBufferResult = output.copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
@@ -818,12 +818,12 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: rolling composite pipel
   {
     MorphOp first_op;
     MorphOp second_op;
-    ImageProcessing::detail::MorphologyCompositeOutputMode output_mode;
+    image_processing::detail::MorphologyCompositeOutputMode output_mode;
   };
-  const std::array<Case, 4> cases = {{{MorphOp::Erode, MorphOp::Dilate, ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology},
-                                      {MorphOp::Dilate, MorphOp::Erode, ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology},
-                                      {MorphOp::Erode, MorphOp::Dilate, ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology},
-                                      {MorphOp::Dilate, MorphOp::Erode, ImageProcessing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal}}};
+  const std::array<Case, 4> cases = {{{MorphOp::Erode, MorphOp::Dilate, image_processing::detail::MorphologyCompositeOutputMode::Morphology},
+                                      {MorphOp::Dilate, MorphOp::Erode, image_processing::detail::MorphologyCompositeOutputMode::Morphology},
+                                      {MorphOp::Erode, MorphOp::Dilate, image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology},
+                                      {MorphOp::Dilate, MorphOp::Erode, image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal}}};
   for(const bool safeBorder : {false, true})
   {
     for(const Case testCase : cases)
@@ -877,14 +877,14 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: rolling composite pipel
       std::vector<T> expected(count);
       for(usize index = 0; index < count; ++index)
       {
-        if(testCase.output_mode == ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology)
+        if(testCase.output_mode == image_processing::detail::MorphologyCompositeOutputMode::Morphology)
         {
           expected[index] = expectedInput[index];
         }
         else
         {
-          expected[index] = testCase.output_mode == ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology ? static_cast<T>(values[index] - expectedInput[index]) :
-                                                                                                                                      static_cast<T>(expectedInput[index] - values[index]);
+          expected[index] = testCase.output_mode == image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology ? static_cast<T>(values[index] - expectedInput[index]) :
+                                                                                                                                       static_cast<T>(expectedInput[index] - values[index]);
         }
       }
       std::vector<T> actual(count);
@@ -911,7 +911,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: rolling top-hat pipeline handles
   SIMPLNX_RESULT_REQUIRE_VALID(requiredBytesResult);
   std::atomic_bool shouldCancel{false};
   auto applyMorphologyCompositePipelineResult = ApplyMorphologyCompositePipeline<int32>(
-      input, output, dims, se, MorphOp::Erode, MorphOp::Dilate, false, ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, shouldCancel, requiredBytesResult.value());
+      input, output, dims, se, MorphOp::Erode, MorphOp::Dilate, false, image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, shouldCancel, requiredBytesResult.value());
   SIMPLNX_RESULT_REQUIRE_VALID(applyMorphologyCompositePipelineResult);
   const std::vector<int32> morphology = Oracle(Oracle(values, dims[0], dims[1], dims[2], se, MorphOp::Erode), dims[0], dims[1], dims[2], se, MorphOp::Dilate);
   std::vector<int32> actual(count);
@@ -933,12 +933,12 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: rolling composite pipeline uses 
   {
     MorphOp first_op;
     MorphOp second_op;
-    ImageProcessing::detail::MorphologyCompositeOutputMode output_mode;
+    image_processing::detail::MorphologyCompositeOutputMode output_mode;
   };
-  const std::array<Case, 4> cases = {{{.first_op = MorphOp::Erode, .second_op = MorphOp::Dilate, .output_mode = ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology},
-                                      {.first_op = MorphOp::Dilate, .second_op = MorphOp::Erode, .output_mode = ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology},
-                                      {.first_op = MorphOp::Erode, .second_op = MorphOp::Dilate, .output_mode = ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology},
-                                      {.first_op = MorphOp::Dilate, .second_op = MorphOp::Erode, .output_mode = ImageProcessing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal}}};
+  const std::array<Case, 4> cases = {{{.first_op = MorphOp::Erode, .second_op = MorphOp::Dilate, .output_mode = image_processing::detail::MorphologyCompositeOutputMode::Morphology},
+                                      {.first_op = MorphOp::Dilate, .second_op = MorphOp::Erode, .output_mode = image_processing::detail::MorphologyCompositeOutputMode::Morphology},
+                                      {.first_op = MorphOp::Erode, .second_op = MorphOp::Dilate, .output_mode = image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology},
+                                      {.first_op = MorphOp::Dilate, .second_op = MorphOp::Erode, .output_mode = image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal}}};
   for(const bool safeBorder : {false, true})
   {
     for(const Case testCase : cases)
@@ -982,10 +982,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: rolling composite pipeline uses 
       for(usize index = 0; index < count; ++index)
       {
         int32 expected = morphology[index];
-        if(testCase.output_mode != ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology)
+        if(testCase.output_mode != image_processing::detail::MorphologyCompositeOutputMode::Morphology)
         {
-          expected = testCase.output_mode == ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology ? static_cast<int32>(values[index] - morphology[index]) :
-                                                                                                                               static_cast<int32>(morphology[index] - values[index]);
+          expected = testCase.output_mode == image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology ? static_cast<int32>(values[index] - morphology[index]) :
+                                                                                                                                static_cast<int32>(morphology[index] - values[index]);
         }
         REQUIRE(actual[index] == expected);
       }
@@ -1211,12 +1211,12 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: explicit hand-computed Box radiu
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: gradient subtraction defines full-range integer wrap", "[NXImageProcessing][MorphologyEngine]")
 {
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<int32>(std::numeric_limits<int32>::lowest(), std::numeric_limits<int32>::max()) == int32{1});
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<int32>(std::numeric_limits<int32>::max(), std::numeric_limits<int32>::lowest()) == int32{-1});
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<int64>(std::numeric_limits<int64>::lowest(), std::numeric_limits<int64>::max()) == int64{1});
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<int64>(std::numeric_limits<int64>::max(), std::numeric_limits<int64>::lowest()) == int64{-1});
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<uint32>(std::numeric_limits<uint32>::lowest(), std::numeric_limits<uint32>::max()) == uint32{1});
-  REQUIRE(ImageProcessing::detail::MorphologyGradientDifference<uint32>(std::numeric_limits<uint32>::max(), std::numeric_limits<uint32>::lowest()) == std::numeric_limits<uint32>::max());
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<int32>(std::numeric_limits<int32>::lowest(), std::numeric_limits<int32>::max()) == int32{1});
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<int32>(std::numeric_limits<int32>::max(), std::numeric_limits<int32>::lowest()) == int32{-1});
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<int64>(std::numeric_limits<int64>::lowest(), std::numeric_limits<int64>::max()) == int64{1});
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<int64>(std::numeric_limits<int64>::max(), std::numeric_limits<int64>::lowest()) == int64{-1});
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<uint32>(std::numeric_limits<uint32>::lowest(), std::numeric_limits<uint32>::max()) == uint32{1});
+  REQUIRE(image_processing::detail::MorphologyGradientDifference<uint32>(std::numeric_limits<uint32>::max(), std::numeric_limits<uint32>::lowest()) == std::numeric_limits<uint32>::max());
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: interior X range excludes incomplete neighborhoods", "[NXImageProcessing][MorphologyEngine]")
@@ -1238,7 +1238,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: interior X range excludes incomp
                                       {.bound_dim_x = 9, .output_origin_x = 2, .output_width = 4, .radius_x = 0, .expected_begin = 0, .expected_end = 4}}};
   for(const Case testCase : cases)
   {
-    const auto [begin, end] = ImageProcessing::detail::MorphologyInteriorXRange(testCase.bound_dim_x, testCase.output_origin_x, testCase.output_width, testCase.radius_x);
+    const auto [begin, end] = image_processing::detail::MorphologyInteriorXRange(testCase.bound_dim_x, testCase.output_origin_x, testCase.output_width, testCase.radius_x);
     REQUIRE(begin == testCase.expected_begin);
     REQUIRE(end == testCase.expected_end);
   }
@@ -1262,7 +1262,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: first non-binary value 
   SECTION("All values are binary")
   {
     const std::vector<T> buffer = makeBuffer(bg);
-    const auto result = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
+    const auto result = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
     REQUIRE_FALSE(result.has_value());
   }
 
@@ -1270,7 +1270,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: first non-binary value 
   {
     std::vector<T> buffer = makeBuffer(bg);
     buffer[usize{777777}] = T{7};
-    const auto result = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
+    const auto result = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
     REQUIRE(result == usize{777777});
   }
 
@@ -1280,7 +1280,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: first non-binary value 
     buffer[usize{900000}] = T{7};
     buffer[usize{123}] = T{7};
     buffer[usize{500000}] = T{7};
-    const auto result = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
+    const auto result = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
     REQUIRE(result == usize{123});
   }
 
@@ -1289,18 +1289,18 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: first non-binary value 
     std::vector<T> buffer = makeBuffer(bg);
     buffer[usize{0}] = T{7};
     buffer[k_Count - usize{1}] = T{7};
-    const auto firstResult = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
+    const auto firstResult = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, bg);
     REQUIRE(firstResult == usize{0});
 
     std::vector<T> lastBuffer = makeBuffer(bg);
     lastBuffer[k_Count - usize{1}] = T{7};
-    const auto lastResult = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(lastBuffer.data(), lastBuffer.size()), fg, bg);
+    const auto lastResult = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(lastBuffer.data(), lastBuffer.size()), fg, bg);
     REQUIRE(lastResult == k_Count - usize{1});
   }
 
   SECTION("Empty span")
   {
-    const auto result = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>{}, fg, bg);
+    const auto result = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>{}, fg, bg);
     REQUIRE_FALSE(result.has_value());
   }
 
@@ -1311,7 +1311,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: first non-binary value 
       const T negativeBg = T{-5};
       std::vector<T> buffer = makeBuffer(negativeBg);
       buffer[usize{2468}] = T{-6};
-      const auto result = ImageProcessing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, negativeBg);
+      const auto result = image_processing::detail::FindFirstNonBinaryValue(nonstd::span<const T>(buffer.data(), buffer.size()), fg, negativeBg);
       REQUIRE(result == usize{2468});
     }
   }
@@ -1341,7 +1341,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
   {
     DataStore<uint8> store = MakeStore(makeValues(21), 21, 1, 1);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
   }
 
@@ -1351,10 +1351,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     values[11] = uint8{7};
     DataStore<uint8> store = MakeStore(values, 21, 1, 1);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.invalid());
     REQUIRE_FALSE(result.errors().empty());
-    REQUIRE(result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+    REQUIRE(result.errors()[0].code == image_processing::k_NonBinaryInput);
     REQUIRE(result.errors()[0].message == expectedMessage(uint8{7}, usize{11}));
   }
 
@@ -1364,10 +1364,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     values[15] = uint8{7};
     DataStore<uint8> store = MakeStore(values, 16, 1, 1);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.invalid());
     REQUIRE_FALSE(result.errors().empty());
-    REQUIRE(result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+    REQUIRE(result.errors()[0].code == image_processing::k_NonBinaryInput);
     REQUIRE(result.errors()[0].message == expectedMessage(uint8{7}, usize{15}));
   }
 
@@ -1377,10 +1377,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     values[20] = uint8{7};
     DataStore<uint8> store = MakeStore(values, 21, 1, 1);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.invalid());
     REQUIRE_FALSE(result.errors().empty());
-    REQUIRE(result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+    REQUIRE(result.errors()[0].code == image_processing::k_NonBinaryInput);
     REQUIRE(result.errors()[0].message == expectedMessage(uint8{7}, usize{20}));
   }
 
@@ -1393,10 +1393,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     auto copyFromBufferResult = store.copyFromBuffer(0, nonstd::span<const uint8>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.invalid());
     REQUIRE_FALSE(result.errors().empty());
-    REQUIRE(result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+    REQUIRE(result.errors()[0].code == image_processing::k_NonBinaryInput);
     REQUIRE(result.errors()[0].message == expectedMessage(uint8{7}, usize{11}));
     REQUIRE(store.readValues() == usize{16});
   }
@@ -1409,7 +1409,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     auto copyFromBufferResult2 = store.copyFromBuffer(0, nonstd::span<const uint8>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult2);
     std::atomic_bool shouldCancel{true};
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(store.readValues() == usize{0});
   }
@@ -1422,10 +1422,10 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     CancelOnReadDataStore store(ShapeType{1, 1, 21}, ShapeType{1}, uint8{0}, shouldCancel);
     auto copyFromBufferResult3 = store.copyFromBuffer(0, nonstd::span<const uint8>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult3);
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.invalid());
     REQUIRE_FALSE(result.errors().empty());
-    REQUIRE(result.errors()[0].code == ImageProcessing::k_NonBinaryInput);
+    REQUIRE(result.errors()[0].code == image_processing::k_NonBinaryInput);
     REQUIRE(result.errors()[0].message == expectedMessage(uint8{7}, usize{3}));
     REQUIRE(shouldCancel.load() == true);
   }
@@ -1438,7 +1438,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: binary input scan reports global
     CancelOnReadDataStore store(ShapeType{1, 1, 21}, ShapeType{1}, uint8{0}, shouldCancel);
     auto copyFromBufferResult4 = store.copyFromBuffer(0, nonstd::span<const uint8>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult4);
-    const Result<> result = ImageProcessing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::ScanBinaryInput<uint8>(store, k_Foreground, k_Background, inputPath, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(store.readValues() == usize{8});
   }
@@ -1448,21 +1448,21 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: smaller invalid index wins regar
 {
   constexpr usize k_Size = 1'000'000;
   std::atomic<usize> largerFirst{k_Size};
-  ImageProcessing::detail::PublishSmallerIndex(largerFirst, usize{900000});
-  ImageProcessing::detail::PublishSmallerIndex(largerFirst, usize{123});
+  image_processing::detail::PublishSmallerIndex(largerFirst, usize{900000});
+  image_processing::detail::PublishSmallerIndex(largerFirst, usize{123});
   REQUIRE(largerFirst.load(std::memory_order_relaxed) == usize{123});
 
   std::atomic<usize> smallerFirst{k_Size};
-  ImageProcessing::detail::PublishSmallerIndex(smallerFirst, usize{123});
-  ImageProcessing::detail::PublishSmallerIndex(smallerFirst, usize{900000});
+  image_processing::detail::PublishSmallerIndex(smallerFirst, usize{123});
+  image_processing::detail::PublishSmallerIndex(smallerFirst, usize{900000});
   REQUIRE(smallerFirst.load(std::memory_order_relaxed) == usize{123});
 
   std::atomic<usize> equalValue{usize{123}};
-  ImageProcessing::detail::PublishSmallerIndex(equalValue, usize{123});
+  image_processing::detail::PublishSmallerIndex(equalValue, usize{123});
   REQUIRE(equalValue.load(std::memory_order_relaxed) == usize{123});
 
   std::atomic<usize> largerValue{usize{123}};
-  ImageProcessing::detail::PublishSmallerIndex(largerValue, usize{900000});
+  image_processing::detail::PublishSmallerIndex(largerValue, usize{900000});
   REQUIRE(largerValue.load(std::memory_order_relaxed) == usize{123});
 }
 
@@ -1486,16 +1486,16 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: composite plane subtraction supp
   }
 
   auto originalMinusMorphology = morphology;
-  ImageProcessing::detail::SubtractMorphologyPlaneRows(original.data(), originalMinusMorphology.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
-                                                       ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, 0, 1);
-  ImageProcessing::detail::SubtractMorphologyPlaneRows(original.data(), originalMinusMorphology.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
-                                                       ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, 1, k_OutputHeight);
+  image_processing::detail::SubtractMorphologyPlaneRows(original.data(), originalMinusMorphology.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
+                                                        image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, 0, 1);
+  image_processing::detail::SubtractMorphologyPlaneRows(original.data(), originalMinusMorphology.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
+                                                        image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology, 1, k_OutputHeight);
 
   auto morphologyMinusOriginal = morphology;
-  ImageProcessing::detail::SubtractMorphologyPlaneRows(original.data(), morphologyMinusOriginal.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
-                                                       ImageProcessing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal, 0, 2);
-  ImageProcessing::detail::SubtractMorphologyPlaneRows(original.data(), morphologyMinusOriginal.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
-                                                       ImageProcessing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal, 2, k_OutputHeight);
+  image_processing::detail::SubtractMorphologyPlaneRows(original.data(), morphologyMinusOriginal.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
+                                                        image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal, 0, 2);
+  image_processing::detail::SubtractMorphologyPlaneRows(original.data(), morphologyMinusOriginal.data(), k_OriginalStride, k_OutputWidth, k_CropX, k_CropY,
+                                                        image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal, 2, k_OutputHeight);
 
   for(usize index = 0; index < morphology.size(); ++index)
   {
@@ -1698,8 +1698,8 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: OOC scanline slab batches preser
   }
 
   const StructuringElement se = MakeStructuringElement(KernelType::Ball, {1, 1, 1});
-  ImageProcessing::detail::MorphologySlabPlan plan;
-  auto makeMorphologySlabPlanResult = ImageProcessing::detail::MakeMorphologySlabPlan(*inputStore, *morphStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_TargetBytes, plan);
+  image_processing::detail::MorphologySlabPlan plan;
+  auto makeMorphologySlabPlanResult = image_processing::detail::MakeMorphologySlabPlan(*inputStore, *morphStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_TargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult);
   REQUIRE(plan.output_batch_depth == 3);
   REQUIRE(k_DimZ % plan.output_batch_depth == 2);
@@ -1749,8 +1749,8 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: BinaryMorphScanline reads each 2
   auto copyFromBufferResult = inputStore.copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
 
-  ImageProcessing::detail::MorphologySlabPlan plan;
-  auto makeMorphologySlabPlanResult = ImageProcessing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 2, k_TargetBytes, plan);
+  image_processing::detail::MorphologySlabPlan plan;
+  auto makeMorphologySlabPlanResult = image_processing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 2, k_TargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult);
   REQUIRE(plan.output_batch_depth == 52);
   REQUIRE(k_DimZ % plan.output_batch_depth == 48);
@@ -1787,8 +1787,8 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: MorphGradientScanline reads each
   auto copyFromBufferResult = inputStore.copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
 
-  ImageProcessing::detail::MorphologySlabPlan plan;
-  auto makeMorphologySlabPlanResult = ImageProcessing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 2, k_TargetBytes, plan);
+  image_processing::detail::MorphologySlabPlan plan;
+  auto makeMorphologySlabPlanResult = image_processing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 2, k_TargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult);
   REQUIRE(plan.output_batch_depth == 52);
   REQUIRE(k_DimZ % plan.output_batch_depth == 48);
@@ -1947,7 +1947,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: bounded gradient 2D transfers ne
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: fixed-input 2D route requires one output row to fit its allowance", "[NXImageProcessing][MorphologyEngine]")
 {
-  using ImageProcessing::detail::CanUseFixedMorphologyInput2D;
+  using image_processing::detail::CanUseFixedMorphologyInput2D;
 
   REQUIRE(CanUseFixedMorphologyInput2D(/*dimX=*/16, /*totalValues=*/48, /*inputCapacityValues=*/48, /*outputCapacityValues=*/16));
   REQUIRE_FALSE(CanUseFixedMorphologyInput2D(/*dimX=*/17, /*totalValues=*/17, /*inputCapacityValues=*/48, /*outputCapacityValues=*/16));
@@ -1987,33 +1987,33 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: slab planner validates dimension
   };
 
   DataStore<int32> oneValueStore({1}, {1}, 0);
-  ImageProcessing::detail::MorphologySlabPlan plan;
+  image_processing::detail::MorphologySlabPlan plan;
 
   if constexpr(std::numeric_limits<usize>::max() > static_cast<usize>(std::numeric_limits<int64>::max()))
   {
     constexpr usize k_Int64Max = static_cast<usize>(std::numeric_limits<int64>::max());
     const Result<> signedRangeResult =
-        ImageProcessing::detail::MakeMorphologySlabPlan(oneValueStore, oneValueStore, SizeVec3Type{k_Int64Max + 1, 1, 1}, 0, ImageProcessing::detail::k_MorphologySlabTargetBytes, plan);
+        image_processing::detail::MakeMorphologySlabPlan(oneValueStore, oneValueStore, SizeVec3Type{k_Int64Max + 1, 1, 1}, 0, image_processing::detail::k_MorphologySlabTargetBytes, plan);
     requireErrorCode(signedRangeResult, -8650);
 
     const Result<> volumeOverflowResult =
-        ImageProcessing::detail::MakeMorphologySlabPlan(oneValueStore, oneValueStore, SizeVec3Type{k_Int64Max, 3, 1}, 0, ImageProcessing::detail::k_MorphologySlabTargetBytes, plan);
+        image_processing::detail::MakeMorphologySlabPlan(oneValueStore, oneValueStore, SizeVec3Type{k_Int64Max, 3, 1}, 0, image_processing::detail::k_MorphologySlabTargetBytes, plan);
     requireErrorCode(volumeOverflowResult, -8651);
 
     OversizedVolumeDataStore hugeStore(k_Int64Max);
     const Result<> planeOverflowResult =
-        ImageProcessing::detail::MakeMorphologySlabPlan(hugeStore, hugeStore, SizeVec3Type{k_Int64Max, 1, 1}, 0, ImageProcessing::detail::k_MorphologySlabTargetBytes, plan);
+        image_processing::detail::MakeMorphologySlabPlan(hugeStore, hugeStore, SizeVec3Type{k_Int64Max, 1, 1}, 0, image_processing::detail::k_MorphologySlabTargetBytes, plan);
     requireErrorCode(planeOverflowResult, -8654);
   }
 
   DataStore<int32> sevenValueStore({7}, {1}, 0);
   DataStore<int32> eightValueStore({8}, {1}, 0);
   const Result<> inputMismatchResult =
-      ImageProcessing::detail::MakeMorphologySlabPlan(sevenValueStore, eightValueStore, SizeVec3Type{2, 2, 2}, 1, ImageProcessing::detail::k_MorphologySlabTargetBytes, plan);
+      image_processing::detail::MakeMorphologySlabPlan(sevenValueStore, eightValueStore, SizeVec3Type{2, 2, 2}, 1, image_processing::detail::k_MorphologySlabTargetBytes, plan);
   requireErrorCode(inputMismatchResult, -8652);
 
   const Result<> outputMismatchResult =
-      ImageProcessing::detail::MakeMorphologySlabPlan(eightValueStore, sevenValueStore, SizeVec3Type{2, 2, 2}, 1, ImageProcessing::detail::k_MorphologySlabTargetBytes, plan);
+      image_processing::detail::MakeMorphologySlabPlan(eightValueStore, sevenValueStore, SizeVec3Type{2, 2, 2}, 1, image_processing::detail::k_MorphologySlabTargetBytes, plan);
   requireErrorCode(outputMismatchResult, -8653);
 }
 
@@ -2026,23 +2026,23 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: slab planner bounds normal batch
   constexpr usize k_PlaneBytes = k_SliceValues * sizeof(int32);
   DataStore<int32> inputStore({k_DimZ, k_DimY, k_DimX}, {1}, 0);
   DataStore<int32> outputStore({k_DimZ, k_DimY, k_DimX}, {1}, 0);
-  ImageProcessing::detail::MorphologySlabPlan plan;
+  image_processing::detail::MorphologySlabPlan plan;
 
   constexpr usize k_HappyTargetBytes = 8 * k_PlaneBytes;
-  auto makeMorphologySlabPlanResult = ImageProcessing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_HappyTargetBytes, plan);
+  auto makeMorphologySlabPlanResult = image_processing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_HappyTargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult);
   REQUIRE(plan.output_batch_depth == 3);
   REQUIRE(plan.max_input_depth == 5);
   REQUIRE((plan.output_batch_depth + plan.max_input_depth) * k_PlaneBytes <= k_HappyTargetBytes);
 
   constexpr usize k_NormalizedTargetBytes = 12 * k_PlaneBytes;
-  auto makeMorphologySlabPlanResult2 = ImageProcessing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_NormalizedTargetBytes, plan);
+  auto makeMorphologySlabPlanResult2 = image_processing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_NormalizedTargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult2);
   REQUIRE(plan.output_batch_depth == 4);
   REQUIRE(plan.max_input_depth == 6);
 
   constexpr usize k_OnePlaneTargetBytes = 2 * k_PlaneBytes;
-  auto makeMorphologySlabPlanResult3 = ImageProcessing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_OnePlaneTargetBytes, plan);
+  auto makeMorphologySlabPlanResult3 = image_processing::detail::MakeMorphologySlabPlan(inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, 1, k_OnePlaneTargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult3);
   REQUIRE(plan.output_batch_depth == 1);
 
@@ -2051,7 +2051,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: slab planner bounds normal batch
   DataStore<int32> shallowOutput({k_LargeRadiusDimZ, k_DimY, k_DimX}, {1}, 0);
   constexpr usize k_LargeRadiusTargetBytes = 3 * k_PlaneBytes;
   auto makeMorphologySlabPlanResult4 =
-      ImageProcessing::detail::MakeMorphologySlabPlan(shallowInput, shallowOutput, SizeVec3Type{k_DimX, k_DimY, k_LargeRadiusDimZ}, 10, k_LargeRadiusTargetBytes, plan);
+      image_processing::detail::MakeMorphologySlabPlan(shallowInput, shallowOutput, SizeVec3Type{k_DimX, k_DimY, k_LargeRadiusDimZ}, 10, k_LargeRadiusTargetBytes, plan);
   SIMPLNX_RESULT_REQUIRE_VALID(makeMorphologySlabPlanResult4);
   REQUIRE(plan.output_batch_depth == 1);
   REQUIRE(plan.max_input_depth == k_LargeRadiusDimZ);
@@ -2085,13 +2085,13 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: resident 8-bit plan requires com
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(dims);
+  auto requiredResult = image_processing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == 2 * k_ValueCount * sizeof(uint8));
-  auto halfResult = ImageProcessing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(SizeVec3Type{k_DimX, k_DimY, k_DimZ / 2});
+  auto halfResult = image_processing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(SizeVec3Type{k_DimX, k_DimY, k_DimZ / 2});
   SIMPLNX_RESULT_REQUIRE_VALID(halfResult);
   REQUIRE(halfResult.value() * 2 == requiredResult.value());
-  auto calculateMorphologyResidentWorkingMemoryBytesResult = ImageProcessing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 1});
+  auto calculateMorphologyResidentWorkingMemoryBytesResult = image_processing::detail::CalculateMorphologyResidentWorkingMemoryBytes<uint8>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 1});
   SIMPLNX_RESULT_REQUIRE_INVALID(calculateMorphologyResidentWorkingMemoryBytesResult);
 
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -2099,7 +2099,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: resident 8-bit plan requires com
   manager.clear();
   manager.setBudgetBytes(128 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveMorphologyResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveMorphologyResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 32 * k_MiB);
@@ -2108,7 +2108,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: resident 8-bit plan requires com
 
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveMorphologyResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveMorphologyResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -2122,9 +2122,9 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: resident flat fold is limited to
   const StructuringElement moderate = MakeStructuringElement(KernelType::Ball, {2, 2, 2});
   const StructuringElement large = MakeStructuringElement(KernelType::Ball, {3, 3, 3});
 
-  REQUIRE(ImageProcessing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 128}, moderate));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 1}, moderate));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 128}, large));
+  REQUIRE(image_processing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 128}, moderate));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 1}, moderate));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseMorphologyResidentFlatFold(SizeVec3Type{600, 450, 128}, large));
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: flat-fold blocks map staged slabs and cropped rings to independent oracles", "[NXImageProcessing][MorphologyEngine]")
@@ -2169,13 +2169,13 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: flat-fold blocks map staged slab
     std::vector<uint8> gradient(outputValues, 255);
     std::vector<uint8> binaryDilate(outputValues, 255);
     std::vector<uint8> binaryErode(outputValues, 255);
-    ImageProcessing::detail::RunMorphologyFlatFoldBlock<uint8, true>(grayscaleSlab.data(), grayscaleDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunMorphologyFlatFoldBlock<uint8, false>(grayscaleSlab.data(), grayscaleErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunMorphologyGradientFlatFoldBlock<uint8>(grayscaleSlab.data(), gradient.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, true>(binarySlab.data(), binaryDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
-                                                                           false, shouldCancel);
-    ImageProcessing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, false>(binarySlab.data(), binaryErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
+    image_processing::detail::RunMorphologyFlatFoldBlock<uint8, true>(grayscaleSlab.data(), grayscaleDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunMorphologyFlatFoldBlock<uint8, false>(grayscaleSlab.data(), grayscaleErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunMorphologyGradientFlatFoldBlock<uint8>(grayscaleSlab.data(), gradient.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, true>(binarySlab.data(), binaryDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
                                                                             false, shouldCancel);
+    image_processing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, false>(binarySlab.data(), binaryErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
+                                                                             false, shouldCancel);
 
     REQUIRE(grayscaleDilate == extractBlock(Oracle(grayscaleVolume, boundDims[0], boundDims[1], boundDims[2], se, MorphOp::Dilate), boundDims, outputOrigin, outputDims));
     REQUIRE(grayscaleErode == extractBlock(Oracle(grayscaleVolume, boundDims[0], boundDims[1], boundDims[2], se, MorphOp::Erode), boundDims, outputOrigin, outputDims));
@@ -2205,13 +2205,13 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: flat-fold blocks map staged slab
     std::vector<uint8> gradient(outputValues, 255);
     std::vector<uint8> binaryDilate(outputValues, 255);
     std::vector<uint8> binaryErode(outputValues, 255);
-    ImageProcessing::detail::RunMorphologyFlatFoldBlock<uint8, true>(grayscaleRing.data(), grayscaleDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunMorphologyFlatFoldBlock<uint8, false>(grayscaleRing.data(), grayscaleErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunMorphologyGradientFlatFoldBlock<uint8>(grayscaleRing.data(), gradient.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
-    ImageProcessing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, true>(binaryRing.data(), binaryDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
-                                                                           true, shouldCancel);
-    ImageProcessing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, false>(binaryRing.data(), binaryErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
+    image_processing::detail::RunMorphologyFlatFoldBlock<uint8, true>(grayscaleRing.data(), grayscaleDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunMorphologyFlatFoldBlock<uint8, false>(grayscaleRing.data(), grayscaleErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunMorphologyGradientFlatFoldBlock<uint8>(grayscaleRing.data(), gradient.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, shouldCancel);
+    image_processing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, true>(binaryRing.data(), binaryDilate.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
                                                                             true, shouldCancel);
+    image_processing::detail::RunBinaryMorphologyFlatFoldBlock<uint8, false>(binaryRing.data(), binaryErode.data(), boundDims, k_StagedZLo, outputDims, outputOrigin, se, k_Foreground, k_Background,
+                                                                             true, shouldCancel);
 
     REQUIRE(grayscaleDilate == extractBlock(Oracle(grayscaleVolume, boundDims[0], boundDims[1], boundDims[2], se, MorphOp::Dilate), boundDims, outputOrigin, outputDims));
     REQUIRE(grayscaleErode == extractBlock(Oracle(grayscaleVolume, boundDims[0], boundDims[1], boundDims[2], se, MorphOp::Erode), boundDims, outputOrigin, outputDims));
@@ -2289,29 +2289,29 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary blocks match compl
 TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logical planes across wrap", "[NXImageProcessing][MorphologyEngine]")
 {
   const SizeVec3Type kBoundDims{65, 2, 8};
-  constexpr BinaryMorphWord k_TailMask = (BinaryMorphWord{1} << 1) - BinaryMorphWord{1};
-  const ImageProcessing::detail::PackedBinaryPlaneLayout layout = ImageProcessing::detail::MakePackedBinaryPlaneLayout(kBoundDims);
-  ImageProcessing::detail::PackedBinaryRing ring(layout, 3);
+  constexpr BinaryMorphWordType k_TailMask = (BinaryMorphWordType{1} << 1) - BinaryMorphWordType{1};
+  const image_processing::detail::PackedBinaryPlaneLayout layout = image_processing::detail::MakePackedBinaryPlaneLayout(kBoundDims);
+  image_processing::detail::PackedBinaryRing ring(layout, 3);
 
-  BinaryMorphWord* plane4Ptr = ring.appendPlane(4);
-  plane4Ptr[0] = BinaryMorphWord{0x0123456789ABCDEF};
-  plane4Ptr[1] = BinaryMorphWord{0x13579BDF2468ACE0} & k_TailMask;
-  plane4Ptr[2] = BinaryMorphWord{0x0F0E0D0C0B0A0908};
-  plane4Ptr[3] = BinaryMorphWord{0x2468ACE013579BDF} & k_TailMask;
+  BinaryMorphWordType* plane4Ptr = ring.appendPlane(4);
+  plane4Ptr[0] = BinaryMorphWordType{0x0123456789ABCDEF};
+  plane4Ptr[1] = BinaryMorphWordType{0x13579BDF2468ACE0} & k_TailMask;
+  plane4Ptr[2] = BinaryMorphWordType{0x0F0E0D0C0B0A0908};
+  plane4Ptr[3] = BinaryMorphWordType{0x2468ACE013579BDF} & k_TailMask;
 
-  BinaryMorphWord* plane5Ptr = ring.appendPlane(5);
-  plane5Ptr[0] = BinaryMorphWord{0x89ABCDEF01234567};
-  plane5Ptr[1] = BinaryMorphWord{0xFEDCBA9876543211} & k_TailMask;
-  plane5Ptr[2] = BinaryMorphWord{0x76543210FEDCBA98};
-  plane5Ptr[3] = BinaryMorphWord{0xABCDEF0123456781} & k_TailMask;
+  BinaryMorphWordType* plane5Ptr = ring.appendPlane(5);
+  plane5Ptr[0] = BinaryMorphWordType{0x89ABCDEF01234567};
+  plane5Ptr[1] = BinaryMorphWordType{0xFEDCBA9876543211} & k_TailMask;
+  plane5Ptr[2] = BinaryMorphWordType{0x76543210FEDCBA98};
+  plane5Ptr[3] = BinaryMorphWordType{0xABCDEF0123456781} & k_TailMask;
 
-  BinaryMorphWord* plane6Ptr = ring.appendPlane(6);
-  plane6Ptr[0] = BinaryMorphWord{0x55AA55AA55AA55AA};
-  plane6Ptr[1] = BinaryMorphWord{0xAAAAAAAAAAAAAAAA} & k_TailMask;
-  plane6Ptr[2] = BinaryMorphWord{0xAA55AA55AA55AA55};
-  plane6Ptr[3] = BinaryMorphWord{0x5555555555555555} & k_TailMask;
+  BinaryMorphWordType* plane6Ptr = ring.appendPlane(6);
+  plane6Ptr[0] = BinaryMorphWordType{0x55AA55AA55AA55AA};
+  plane6Ptr[1] = BinaryMorphWordType{0xAAAAAAAAAAAAAAAA} & k_TailMask;
+  plane6Ptr[2] = BinaryMorphWordType{0xAA55AA55AA55AA55};
+  plane6Ptr[3] = BinaryMorphWordType{0x5555555555555555} & k_TailMask;
 
-  const ImageProcessing::detail::PackedBinaryPlanesView initialView = ring.view();
+  const image_processing::detail::PackedBinaryPlanesView initialView = ring.view();
   REQUIRE(initialView.z_lo == 4);
   REQUIRE(initialView.depth == 3);
   REQUIRE(initialView.capacity == 3);
@@ -2321,61 +2321,62 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logic
   REQUIRE(initialView.layout.dim_y == 2);
   REQUIRE(initialView.layout.words_per_row == 2);
   REQUIRE(initialView.layout.plane_words == 4);
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 4, false) == BinaryMorphWord{0x0123456789ABCDEF});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 4, false) == BinaryMorphWord{0x0F0E0D0C0B0A0908});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 5, false) == BinaryMorphWord{0x89ABCDEF01234567});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 5, false) == BinaryMorphWord{0x76543210FEDCBA98});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 6, false) == BinaryMorphWord{0x55AA55AA55AA55AA});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 6, false) == BinaryMorphWord{0xAA55AA55AA55AA55});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 4, false) == BinaryMorphWordType{0x0123456789ABCDEF});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 4, false) == BinaryMorphWordType{0x0F0E0D0C0B0A0908});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 5, false) == BinaryMorphWordType{0x89ABCDEF01234567});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 5, false) == BinaryMorphWordType{0x76543210FEDCBA98});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 0, 6, false) == BinaryMorphWordType{0x55AA55AA55AA55AA});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(initialView, kBoundDims, 0, 1, 6, false) == BinaryMorphWordType{0xAA55AA55AA55AA55});
 
-  BinaryMorphWord* plane7Ptr = ring.appendPlane(7);
-  plane7Ptr[0] = BinaryMorphWord{0x1111222233334444};
-  plane7Ptr[1] = BinaryMorphWord{0xFFFFFFFFFFFFFFFF} & k_TailMask;
-  plane7Ptr[2] = BinaryMorphWord{0x4444333322221111};
-  plane7Ptr[3] = BinaryMorphWord{0x0000000000000001} & k_TailMask;
+  BinaryMorphWordType* plane7Ptr = ring.appendPlane(7);
+  plane7Ptr[0] = BinaryMorphWordType{0x1111222233334444};
+  plane7Ptr[1] = BinaryMorphWordType{0xFFFFFFFFFFFFFFFF} & k_TailMask;
+  plane7Ptr[2] = BinaryMorphWordType{0x4444333322221111};
+  plane7Ptr[3] = BinaryMorphWordType{0x0000000000000001} & k_TailMask;
 
-  const ImageProcessing::detail::PackedBinaryPlanesView wrappedView = ring.view();
+  const image_processing::detail::PackedBinaryPlanesView wrappedView = ring.view();
   REQUIRE(wrappedView.z_lo == 5);
   REQUIRE(wrappedView.depth == 3);
   REQUIRE(wrappedView.capacity == 3);
   REQUIRE(wrappedView.head == 1);
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 5, false) == BinaryMorphWord{0x89ABCDEF01234567});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 5, false) == BinaryMorphWord{0x76543210FEDCBA98});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 6, false) == BinaryMorphWord{0x55AA55AA55AA55AA});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 6, false) == BinaryMorphWord{0xAA55AA55AA55AA55});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 7, false) == BinaryMorphWord{0x1111222233334444});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 7, false) == BinaryMorphWord{0x4444333322221111});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 1, 0, 5, false) ==
-          ((BinaryMorphWord{0x89ABCDEF01234567} >> 1) | ((BinaryMorphWord{0xFEDCBA9876543211} & k_TailMask) << 63)));
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, -1, false) == BinaryMorphWord{0});
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 8, true) == std::numeric_limits<BinaryMorphWord>::max());
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 5, false) == BinaryMorphWordType{0x89ABCDEF01234567});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 5, false) == BinaryMorphWordType{0x76543210FEDCBA98});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 6, false) == BinaryMorphWordType{0x55AA55AA55AA55AA});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 6, false) == BinaryMorphWordType{0xAA55AA55AA55AA55});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 7, false) == BinaryMorphWordType{0x1111222233334444});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 1, 7, false) == BinaryMorphWordType{0x4444333322221111});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 1, 0, 5, false) ==
+          ((BinaryMorphWordType{0x89ABCDEF01234567} >> 1) | ((BinaryMorphWordType{0xFEDCBA9876543211} & k_TailMask) << 63)));
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, -1, false) == BinaryMorphWordType{0});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 8, true) == std::numeric_limits<BinaryMorphWordType>::max());
 
   const StructuringElement boxRadiusOne = MakeStructuringElement(KernelType::Box, {1, 1, 1});
   std::vector<uint8> rawOutput(65 * 2, uint8{0xA5});
-  std::vector<BinaryMorphWord> packedOutput(layout.plane_words, BinaryMorphWord{0xDEADBEEFDEADBEEF});
+  std::vector<BinaryMorphWordType> packedOutput(layout.plane_words, BinaryMorphWordType{0xDEADBEEFDEADBEEF});
   std::atomic_bool shouldCancel{true};
-  const bool rawCompleted = ImageProcessing::detail::RunPrepackedBinaryMorphologyBlock<uint8, true>(wrappedView, rawOutput.data(), kBoundDims, SizeVec3Type{65, 2, 1}, SizeVec3Type{0, 0, 6},
-                                                                                                    boxRadiusOne, uint8{1}, uint8{0}, false, shouldCancel);
-  const bool packedCompleted = ImageProcessing::detail::RunPrepackedBinaryMorphologyPlane<true>(wrappedView, packedOutput.data(), kBoundDims, SizeVec3Type{0, 0, 6}, boxRadiusOne, false, shouldCancel);
+  const bool rawCompleted = image_processing::detail::RunPrepackedBinaryMorphologyBlock<uint8, true>(wrappedView, rawOutput.data(), kBoundDims, SizeVec3Type{65, 2, 1}, SizeVec3Type{0, 0, 6},
+                                                                                                     boxRadiusOne, uint8{1}, uint8{0}, false, shouldCancel);
+  const bool packedCompleted =
+      image_processing::detail::RunPrepackedBinaryMorphologyPlane<true>(wrappedView, packedOutput.data(), kBoundDims, SizeVec3Type{0, 0, 6}, boxRadiusOne, false, shouldCancel);
   REQUIRE_FALSE(rawCompleted);
   REQUIRE_FALSE(packedCompleted);
   REQUIRE(std::ranges::all_of(rawOutput, [](uint8 value) { return value == uint8{0xA5}; }));
-  REQUIRE(std::ranges::all_of(packedOutput, [](BinaryMorphWord value) { return value == BinaryMorphWord{0xDEADBEEFDEADBEEF}; }));
+  REQUIRE(std::ranges::all_of(packedOutput, [](BinaryMorphWordType value) { return value == BinaryMorphWordType{0xDEADBEEFDEADBEEF}; }));
 
-  ImageProcessing::detail::PackedBinaryRing onePlaneRing(layout, 1);
-  BinaryMorphWord* plane2Ptr = onePlaneRing.appendPlane(2);
-  plane2Ptr[0] = BinaryMorphWord{0x0000000000000001};
-  plane2Ptr[1] = BinaryMorphWord{0x0000000000000001} & k_TailMask;
-  BinaryMorphWord* plane3Ptr = onePlaneRing.appendPlane(3);
-  plane3Ptr[0] = BinaryMorphWord{0x8000000000000000};
-  plane3Ptr[1] = BinaryMorphWord{0x0000000000000000} & k_TailMask;
+  image_processing::detail::PackedBinaryRing onePlaneRing(layout, 1);
+  BinaryMorphWordType* plane2Ptr = onePlaneRing.appendPlane(2);
+  plane2Ptr[0] = BinaryMorphWordType{0x0000000000000001};
+  plane2Ptr[1] = BinaryMorphWordType{0x0000000000000001} & k_TailMask;
+  BinaryMorphWordType* plane3Ptr = onePlaneRing.appendPlane(3);
+  plane3Ptr[0] = BinaryMorphWordType{0x8000000000000000};
+  plane3Ptr[1] = BinaryMorphWordType{0x0000000000000000} & k_TailMask;
 
-  const ImageProcessing::detail::PackedBinaryPlanesView onePlaneView = onePlaneRing.view();
+  const image_processing::detail::PackedBinaryPlanesView onePlaneView = onePlaneRing.view();
   REQUIRE(onePlaneView.z_lo == 3);
   REQUIRE(onePlaneView.depth == 1);
   REQUIRE(onePlaneView.capacity == 1);
   REQUIRE(onePlaneView.head == 0);
-  REQUIRE(ImageProcessing::detail::ExtractPackedBinaryWord(onePlaneView, kBoundDims, 0, 0, 3, false) == BinaryMorphWord{0x8000000000000000});
+  REQUIRE(image_processing::detail::ExtractPackedBinaryWord(onePlaneView, kBoundDims, 0, 0, 3, false) == BinaryMorphWordType{0x8000000000000000});
 }
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: pre-cancel preserves poisoned scanline outputs", "[NXImageProcessing][MorphologyEngine]")
@@ -2414,7 +2415,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: pre-cancel preserves poisoned sc
 
 TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract matches manual oracle", "[NXImageProcessing][MorphologyEngine]", uint8, int32, float32)
 {
-  using OrderType = ImageProcessing::detail::CropSubtractOrder;
+  using OrderType = image_processing::detail::CropSubtractOrder;
 
   SECTION("asymmetric 3D, original minus cropped")
   {
@@ -2459,7 +2460,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract h
   std::atomic_bool shouldCancel{true};
 
   auto cropSubtractFromStoreResult =
-      ImageProcessing::detail::CropSubtractFromStore<int32>(paddedStore, originalStore, outputStore, kDims, k_Radius, ImageProcessing::detail::CropSubtractOrder::CroppedMinusOriginal, shouldCancel);
+      image_processing::detail::CropSubtractFromStore<int32>(paddedStore, originalStore, outputStore, kDims, k_Radius, image_processing::detail::CropSubtractOrder::CroppedMinusOriginal, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(cropSubtractFromStoreResult);
 
   std::vector<int32> actual(k_DimX * k_DimY * k_DimZ);
@@ -2523,8 +2524,8 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract u
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult2);
 
   std::atomic_bool shouldCancel{false};
-  auto cropSubtractFromStoreResult = ImageProcessing::detail::CropSubtractFromStore<int32>(*paddedStore, *originalStore, *outputStore, kDims, k_Radius,
-                                                                                           ImageProcessing::detail::CropSubtractOrder::CroppedMinusOriginal, shouldCancel);
+  auto cropSubtractFromStoreResult = image_processing::detail::CropSubtractFromStore<int32>(*paddedStore, *originalStore, *outputStore, kDims, k_Radius,
+                                                                                            image_processing::detail::CropSubtractOrder::CroppedMinusOriginal, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(cropSubtractFromStoreResult);
   std::vector<int32> actual(k_Volume);
   auto copyIntoBufferResult = outputStore->copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
@@ -2534,7 +2535,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: fused SafeBorder crop-subtract u
 
 TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius flat-fold representability", "[NXImageProcessing][MorphologyEngine]")
 {
-  using namespace ImageProcessing;
+  using namespace image_processing;
   SECTION("Delta exceeds int64")
   {
     StructuringElement se;
@@ -2543,7 +2544,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius flat-fold represen
     const std::array<uint32, 3> radius = {0, 0, 1073741823};
     auto layout = ValidateMorphologyLayout({131072, 131072, 2}, radius, false, 1);
     SIMPLNX_RESULT_REQUIRE_VALID(layout);
-    REQUIRE_FALSE(ImageProcessing::detail::ShouldUseMorphologyResidentFlatFold({131072, 131072, 2}, se));
+    REQUIRE_FALSE(image_processing::detail::ShouldUseMorphologyResidentFlatFold({131072, 131072, 2}, se));
   }
   SECTION("Delta plus volume exceeds int64")
   {
@@ -2553,7 +2554,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius flat-fold represen
     const std::array<uint32, 3> radius = {0, 0, 4};
     auto layout = ValidateMorphologyLayout({usize{1} << 30, usize{1} << 30, 4}, radius, false, 1);
     SIMPLNX_RESULT_REQUIRE_VALID(layout);
-    REQUIRE_FALSE(ImageProcessing::detail::ShouldUseMorphologyResidentFlatFold({usize{1} << 30, usize{1} << 30, 4}, se));
+    REQUIRE_FALSE(image_processing::detail::ShouldUseMorphologyResidentFlatFold({usize{1} << 30, usize{1} << 30, 4}, se));
   }
 }
 
@@ -2567,17 +2568,17 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius layout before allo
     const auto inputPath = morph_test::BuildKernelRadiusMetadata(dataStructure, {3, 3, 1024});
     const auto geomPath = inputPath.getParent().getParent();
     const auto outputPath = inputPath.replaceName("Output");
-    ImageProcessing::StructuringElement se;
+    image_processing::StructuringElement se;
     se.radius = {100000000, 100000000, 0};
     // The invalid layout returns before resolving or allocating an output or scratch store.
-    auto grayscale = ImageProcessing::ExecuteMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::MorphCompositeOp::Closing, true, cancel, handler);
+    auto grayscale = image_processing::ExecuteMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::MorphCompositeOp::Closing, true, cancel, handler);
     SIMPLNX_RESULT_REQUIRE_INVALID(grayscale);
-    REQUIRE(grayscale.errors().front().code == ImageProcessing::k_MorphologyVolumeError);
+    REQUIRE(grayscale.errors().front().code == image_processing::k_MorphologyVolumeError);
     morph_test::RequireSingleGeometryContext(grayscale.errors().front().message, geomPath);
     auto binary =
-        ImageProcessing::ExecuteBinaryMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::BinaryCompositeOp::Closing, 5, 0, true, cancel, handler);
+        image_processing::ExecuteBinaryMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::BinaryCompositeOp::Closing, 5, 0, true, cancel, handler);
     SIMPLNX_RESULT_REQUIRE_INVALID(binary);
-    REQUIRE(binary.errors().front().code == ImageProcessing::k_MorphologyVolumeError);
+    REQUIRE(binary.errors().front().code == image_processing::k_MorphologyVolumeError);
     morph_test::RequireSingleGeometryContext(binary.errors().front().message, geomPath);
     REQUIRE_FALSE(dataStructure.containsData(outputPath));
     unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2588,24 +2589,24 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius layout before allo
     const auto inputPath = morph_test::BuildKernelRadiusMetadata(dataStructure, {static_cast<usize>(std::numeric_limits<int64>::max()) - 2, 1, 1});
     const auto geomPath = inputPath.getParent().getParent();
     const auto outputPath = inputPath.replaceName("Output");
-    const auto se = ImageProcessing::MakeStructuringElement(ImageProcessing::KernelType::Box, {2, 0, 0});
+    const auto se = image_processing::MakeStructuringElement(image_processing::KernelType::Box, {2, 0, 0});
     // These checks return before dispatch, so no algorithm-path witness or value store is needed.
     std::vector<Result<>> results;
-    results.push_back(ImageProcessing::ExecuteMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::MorphOp::Dilate, cancel, handler));
-    results.push_back(ImageProcessing::ExecuteObjectMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::ObjectMorphOp::Dilate, 5, 0, cancel, handler));
-    results.push_back(ImageProcessing::ExecuteBinaryMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::MorphOp::Dilate, 5, 0, false, cancel, handler));
-    results.push_back(ImageProcessing::ExecuteMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::MorphCompositeOp::Closing, true, cancel, handler));
+    results.push_back(image_processing::ExecuteMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::MorphOp::Dilate, cancel, handler));
+    results.push_back(image_processing::ExecuteObjectMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::ObjectMorphOp::Dilate, 5, 0, cancel, handler));
+    results.push_back(image_processing::ExecuteBinaryMorphologyImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::MorphOp::Dilate, 5, 0, false, cancel, handler));
+    results.push_back(image_processing::ExecuteMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::MorphCompositeOp::Closing, true, cancel, handler));
     results.push_back(
-        ImageProcessing::ExecuteBinaryMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::BinaryCompositeOp::Closing, 5, 0, true, cancel, handler));
-    results.push_back(ImageProcessing::ExecuteReconstructionOpenCloseImageFilter(dataStructure, geomPath, inputPath, outputPath, se, ImageProcessing::MorphOp::Erode, false, false, cancel, handler));
-    results.push_back(ImageProcessing::ExecuteBinaryOpeningByReconstructionImageFilter(dataStructure, geomPath, inputPath, outputPath, se, 5, 0, false, cancel, handler));
+        image_processing::ExecuteBinaryMorphologyCompositeImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::BinaryCompositeOp::Closing, 5, 0, true, cancel, handler));
+    results.push_back(image_processing::ExecuteReconstructionOpenCloseImageFilter(dataStructure, geomPath, inputPath, outputPath, se, image_processing::MorphOp::Erode, false, false, cancel, handler));
+    results.push_back(image_processing::ExecuteBinaryOpeningByReconstructionImageFilter(dataStructure, geomPath, inputPath, outputPath, se, 5, 0, false, cancel, handler));
     for(usize i = 0; i < results.size(); ++i)
     {
       DYNAMIC_SECTION("Execution helper " << i)
       {
         const auto& result = results[i];
         SIMPLNX_RESULT_REQUIRE_INVALID(result);
-        REQUIRE(result.errors().front().code == ImageProcessing::k_MorphologyCoordinateError);
+        REQUIRE(result.errors().front().code == image_processing::k_MorphologyCoordinateError);
         morph_test::RequireSingleGeometryContext(result.errors().front().message, geomPath);
       }
     }

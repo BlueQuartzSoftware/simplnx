@@ -22,7 +22,7 @@ SIMPLNX_EXPORT bool HostIsLittleEndian();
  * @param deflateLevelOut Receives the dataset deflate level when available, or is null.
  * @return True when the raw parallel deflate paths are eligible.
  * @pre datasetId is valid and elementSize is nonzero.
- * @pre The caller does not hold Support::ApiLock().
+ * @pre The caller does not hold support::ApiLock().
  *
  * Eligibility requires positive file/memory datatype equality and a matching memory element size.
  * It requires exactly one deflate filter and matching file
@@ -31,7 +31,7 @@ SIMPLNX_EXPORT bool HostIsLittleEndian();
  * shuffle, SZIP, Fletcher32, multiple-filter, and unknown pipelines.
  *
  * The loader and writer share this probe, so their eligibility rules stay equal.
- * The function gets Support::ApiLock() for all HDF5 calls. The lock is not recursive.
+ * The function gets support::ApiLock() for all HDF5 calls. The lock is not recursive.
  * If the pipeline is not single-filter deflate, deflateLevelOut stays unchanged.
  * Eligible reads use positional raw I/O and inflate. Eligible writes use compression
  * followed by H5Dwrite_chunk.

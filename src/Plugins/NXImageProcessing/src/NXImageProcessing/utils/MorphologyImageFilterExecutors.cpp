@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -255,4 +255,4 @@ Result<> ExecuteMorphologyCompositeImageFilter(DataStructure& dataStructure, con
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

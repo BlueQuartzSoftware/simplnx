@@ -65,7 +65,7 @@ Parameters AdaptiveHistogramEqualizationImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -97,7 +97,7 @@ IFilter::PreflightResult AdaptiveHistogramEqualizationImageFilter::preflightImpl
   }
 
   return {.output_actions =
-              ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath)};
+              image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath)};
 }
 Result<> AdaptiveHistogramEqualizationImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                                                const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
@@ -113,7 +113,7 @@ Result<> AdaptiveHistogramEqualizationImageFilter::executeImpl(DataStructure& da
 
   const std::array<usize, 3> radiusArr = {static_cast<usize>(radius[0]), static_cast<usize>(radius[1]), static_cast<usize>(radius[2])};
 
-  return ImageProcessing::ExecuteAdaptiveHistogramEqualizationImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, radiusArr, alpha, beta, shouldCancel, messageHandler);
+  return image_processing::ExecuteAdaptiveHistogramEqualizationImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, radiusArr, alpha, beta, shouldCancel, messageHandler);
 }
 
 namespace

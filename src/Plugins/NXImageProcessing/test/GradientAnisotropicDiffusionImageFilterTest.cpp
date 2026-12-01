@@ -115,9 +115,9 @@ TEST_CASE("NXImageProcessing::GradientAnisotropicDiffusionImageFilter: preflight
     args.insertOrAssign(GradientAnisoFilterType::k_NumberOfIterations_Key, std::make_any<uint32>(5u));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
-  SECTION("scalar float input creates a SameAsInput output")
+  SECTION("scalar float input creates a SameAsInputType output")
   {
     DataStructure dataStructure;
     const std::vector<float32> field = MakeRamp<float32>(6, 6, 1);
@@ -145,7 +145,7 @@ TEST_CASE("NXImageProcessing::GradientAnisotropicDiffusionImageFilter: preflight
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
     REQUIRE_FALSE(result.output_actions.warnings().empty());
-    REQUIRE(result.output_actions.warnings().front().code == nx::core::ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep);
+    REQUIRE(result.output_actions.warnings().front().code == nx::core::image_processing::k_AnisotropicDiffusionUnstableTimeStep);
   }
 }
 
@@ -223,7 +223,7 @@ TEST_CASE("NXImageProcessing::GradientAnisotropicDiffusionImageFilter: over-larg
   const auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   REQUIRE_FALSE(result.output_actions.warnings().empty());
-  REQUIRE(result.output_actions.warnings().front().code == nx::core::ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep);
+  REQUIRE(result.output_actions.warnings().front().code == nx::core::image_processing::k_AnisotropicDiffusionUnstableTimeStep);
   REQUIRE(result.output_actions.warnings().front().message.find("ImageDimension=3") != std::string::npos);
 }
 

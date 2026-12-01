@@ -14,7 +14,7 @@ namespace hdf5
 class SIMPLNX_EXPORT AttributeMatrixIO : public BaseGroupIO
 {
 public:
-  using data_type = AttributeMatrix;
+  using DataObjectType = AttributeMatrix;
 
   /**
    * @brief Default constructor.
@@ -50,12 +50,12 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const data_type& dataGroup, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& dataGroup, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @param Attempts to write the AttributeMatrix to HDF5.
    * This method is returns an error if DataObject cannot be cast to an AttributeMatrix.
-   * Otherwise, this method returns the result of writeData(...)
+   * Otherwise, this method returns the result of WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

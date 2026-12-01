@@ -25,11 +25,11 @@ template <typename T>
 class NeighborListIO : public IDataIO
 {
 public:
-  using data_type = NeighborList<T>;
+  using DataObjectType = NeighborList<T>;
 
-  using StoreType = typename data_type::StoreType;
+  using StoreType = typename DataObjectType::StoreType;
 
-  using SharedVectorType = typename data_type::SharedVectorType;
+  using SharedVectorType = typename DataObjectType::SharedVectorType;
 
   NeighborListIO() = default;
 
@@ -146,7 +146,7 @@ public:
       return result;
     }
 
-    auto* dataObjectPtr = data_type::Import(dataStructureReader.getDataStructure(), objectName, importId, listStorePtr, parentId);
+    auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, importId, listStorePtr, parentId);
     if(dataObjectPtr == nullptr)
     {
       std::string ss = "Failed to import NeighborList from HDF5";
@@ -244,7 +244,7 @@ public:
    * @return Write warnings or errors.
    * @pre Each list size fits int32 and the packed value count fits usize.
    */
-  Result<> writeData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable) const
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable)
   {
     DataStructure tmp;
 
@@ -261,8 +261,7 @@ public:
       totalItems += numNeighbors;
     }
 
-    DataArrayIO<int32> dataArrayIO;
-    Result<> result = dataArrayIO.writeData(dataStructureWriter, *numNeighborsArrayPtr, parentGroupWriter, false);
+    Result<> result = DataArrayIO<int32>::WriteData(dataStructureWriter, *numNeighborsArrayPtr, parentGroupWriter, false);
     if(result.invalid())
     {
       return result;
@@ -321,7 +320,7 @@ public:
 
   std::string getTypeName() const override
   {
-    return data_type::GetTypeName();
+    return DataObjectType::GetTypeName();
   }
 
   NeighborListIO(const NeighborListIO& other) = delete;

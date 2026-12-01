@@ -52,7 +52,7 @@ Parameters SmoothingRecursiveGaussianImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetSignedScalarTypes()));
+                                                          nx::core::image_processing::GetSignedScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -80,7 +80,7 @@ IFilter::PreflightResult SmoothingRecursiveGaussianImageFilter::preflightImpl(co
   // requireScalar=true: the recursive Gaussian is defined on scalar images. The output is SameAsInput (type-preserving),
   // so an input type T produces a float32-free, T-typed output array. The SignedScalar policy admits only signed integer
   // + floating point types (the legacy SignedScalarPixelIdTypeList); unsigned types are rejected.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::SignedScalar, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::SignedScalar, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {
@@ -88,18 +88,18 @@ IFilter::PreflightResult SmoothingRecursiveGaussianImageFilter::preflightImpl(co
   }
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
-  if(Result<> dimCheck = ImageProcessing::ValidateSeparableImageDims(imageGeom.getDimensions(), ImageProcessing::k_RecursiveGaussianTooFewPixels); dimCheck.invalid())
+  if(Result<> dimCheck = image_processing::ValidateSeparableImageDims(imageGeom.getDimensions(), image_processing::k_RecursiveGaussianTooFewPixels); dimCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(dimCheck), OutputActions{})};
   }
 
   auto sigma = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_Sigma_Key);
-  if(Result<> sigmaCheck = ImageProcessing::ValidatePositiveSigma(sigma, imageGeom.getDimensions(), ImageProcessing::k_RecursiveGaussianNonPositiveSigma); sigmaCheck.invalid())
+  if(Result<> sigmaCheck = image_processing::ValidatePositiveSigma(sigma, imageGeom.getDimensions(), image_processing::k_RecursiveGaussianNonPositiveSigma); sigmaCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(sigmaCheck), OutputActions{})};
   }
 
-  if(Result<> spacingCheck = ImageProcessing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), ImageProcessing::k_RecursiveGaussianNonPositiveSpacing, 1e-8);
+  if(Result<> spacingCheck = image_processing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), image_processing::k_RecursiveGaussianNonPositiveSpacing, 1e-8);
      spacingCheck.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(spacingCheck), OutputActions{})};
@@ -118,7 +118,7 @@ Result<> SmoothingRecursiveGaussianImageFilter::executeImpl(DataStructure& dataS
   auto sigma = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_Sigma_Key);
   auto normalizeAcrossScale = filterArgs.value<bool>(k_NormalizeAcrossScale_Key);
 
-  return ImageProcessing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler);
+  return image_processing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler);
 }
 
 namespace

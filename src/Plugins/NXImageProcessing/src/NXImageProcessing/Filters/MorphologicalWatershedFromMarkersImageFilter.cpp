@@ -57,10 +57,10 @@ Parameters MorphologicalWatershedFromMarkersImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The grayscale image data that will be flooded by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insert(std::make_unique<ArraySelectionParameter>(k_MarkerImageDataPath_Key, "Marker Cell Data",
                                                           "The marker/seed label image; must be an integer scalar array with the same number of tuples as the input.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(
@@ -91,7 +91,7 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
   // integer element type) with the same number of tuples as the grayscale input (they share the image grid).
   const auto& markerArray = dataStructure.getDataRefAs<IDataArray>(markerArrayPath);
   const DataType markerType = markerArray.getDataType();
-  if(!nx::core::ImageProcessing::GetIntegerScalarTypes().contains(markerType))
+  if(!nx::core::image_processing::GetIntegerScalarTypes().contains(markerType))
   {
     return {.output_actions =
                 MakeErrorResult<OutputActions>(-8600, fmt::format("Marker array '{}' must be an integer scalar type, but is '{}'.", markerArrayPath.toString(), DataTypeToString(markerType)))};
@@ -110,8 +110,8 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
   // Validate the grayscale input (allowed type, single-component, tuple==geom cells) via the shared preflight, but
   // DISCARD its CreateArrayAction: that action would allocate the output of the INPUT (grayscale) type, whereas this
   // filter's output must be the MARKER's type. requireScalar=true because the flood is defined on scalar images.
-  Result<OutputActions> grayscaleValidation =
-      ImageProcessing::PreflightImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
+  Result<OutputActions> grayscaleValidation = image_processing::PreflightImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath,
+                                                                                                                                                      outputArrayPath, /*requireScalar=*/true);
   if(grayscaleValidation.invalid())
   {
     return {.output_actions = std::move(grayscaleValidation)};
@@ -133,8 +133,8 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
   }
   else
   {
-    memoryCheck = ImageProcessing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArray.getNumberOfTuples(), /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
-                                                                 /*warningCode=*/-79043);
+    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArray.getNumberOfTuples(), /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
+                                                                  /*warningCode=*/-79043);
   }
   if(memoryCheck.invalid())
   {
@@ -167,7 +167,7 @@ Result<> MorphologicalWatershedFromMarkersImageFilter::executeImpl(DataStructure
   auto markWatershedLine = filterArgs.value<bool>(k_MarkWatershedLine_Key);
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
 
-  return ImageProcessing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, imageGeomPath, selectedInputArray, markerArrayPath, outputArrayPath, markWatershedLine, fullyConnected,
-                                                                              shouldCancel, messageHandler);
+  return image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, imageGeomPath, selectedInputArray, markerArrayPath, outputArrayPath, markWatershedLine, fullyConnected,
+                                                                               shouldCancel, messageHandler);
 }
 } // namespace nx::core

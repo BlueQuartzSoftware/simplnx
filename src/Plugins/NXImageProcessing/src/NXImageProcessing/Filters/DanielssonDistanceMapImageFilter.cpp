@@ -55,7 +55,7 @@ Parameters DanielssonDistanceMapImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -81,7 +81,7 @@ IFilter::PreflightResult DanielssonDistanceMapImageFilter::preflightImpl(const D
   // requireScalar=true: the Danielsson distance transform is defined on scalar images. The distance output is a FIXED
   // float32 (matching the legacy ITK Danielsson FilterOutputType), so AlwaysFloat32Type maps every integer input type to a
   // float32 output array. IntegerOnly restricts the input to the integer scalar types.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::AlwaysFloat32Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::AlwaysFloat32Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
@@ -97,8 +97,8 @@ Result<> DanielssonDistanceMapImageFilter::executeImpl(DataStructure& dataStruct
   auto squaredDistance = filterArgs.value<bool>(k_SquaredDistance_Key);
   auto useImageSpacing = filterArgs.value<bool>(k_UseImageSpacing_Key);
 
-  return ImageProcessing::ExecuteDanielssonDistanceMapImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, inputIsBinary, squaredDistance, useImageSpacing, shouldCancel,
-                                                                  messageHandler);
+  return image_processing::ExecuteDanielssonDistanceMapImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, inputIsBinary, squaredDistance, useImageSpacing, shouldCancel,
+                                                                   messageHandler);
 }
 
 namespace

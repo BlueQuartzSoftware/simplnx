@@ -328,7 +328,7 @@ constexpr usize k_MaxPreparedBatchChunks = 64;
  * @param datasetId Open HDF5 dataset identifier.
  * @param offset Full-rank chunk-origin offset.
  * @return Allocation and raw-storage metadata for offset.
- * @pre Support::ApiLock() is held by the caller.
+ * @pre support::ApiLock() is held by the caller.
  *
  * allocated is false when HDF5 has no stored chunk address or the query fails.
  */
@@ -350,7 +350,7 @@ ParallelChunkCodec::ChunkInfo PeekChunkInfoAtOffsetUnlocked(hid_t datasetId, con
  * @param bounds Tuple-space chunk extent.
  * @param componentRank Number of trailing component dimensions.
  * @return Allocation and raw-storage metadata for bounds.
- * @pre Support::ApiLock() is held by the caller.
+ * @pre support::ApiLock() is held by the caller.
  */
 ParallelChunkCodec::ChunkInfo PeekChunkInfoUnlocked(hid_t datasetId, const Extent& bounds, usize componentRank)
 {
@@ -366,7 +366,7 @@ ParallelChunkCodec::ChunkInfo PeekChunkInfoUnlocked(hid_t datasetId, const Exten
 }
 
 /**
- * @brief Reads one chunk's metadata under Support::ApiLock().
+ * @brief Reads one chunk's metadata under support::ApiLock().
  * @param datasetId Open HDF5 dataset identifier.
  * @param bounds Tuple-space chunk extent.
  * @param componentRank Number of trailing component dimensions.
@@ -374,7 +374,7 @@ ParallelChunkCodec::ChunkInfo PeekChunkInfoUnlocked(hid_t datasetId, const Exten
  */
 ParallelChunkCodec::ChunkInfo PeekChunkInfo(hid_t datasetId, const Extent& bounds, usize componentRank)
 {
-  const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return PeekChunkInfoUnlocked(datasetId, bounds, componentRank);
 }
 
@@ -459,7 +459,7 @@ ParallelChunkCodec::ParallelChunkCodec(std::filesystem::path filePath, std::stri
   m_Eligible = ProbeSingleDeflateEligibility(m_DatasetId, m_ElementSize, memoryTypeId, &m_DeflateLevel);
   // This independent tag does not change ordinary eligibility or decoder policy.
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const std::array<hid_t, 10> nativeTypes = {H5T_NATIVE_INT8,   H5T_NATIVE_UINT8, H5T_NATIVE_INT16,  H5T_NATIVE_UINT16, H5T_NATIVE_INT32,
                                                H5T_NATIVE_UINT32, H5T_NATIVE_INT64, H5T_NATIVE_UINT64, H5T_NATIVE_FLOAT,  H5T_NATIVE_DOUBLE};
     for(const hid_t nativeType : nativeTypes)
@@ -531,7 +531,7 @@ std::vector<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfos(non
   chunkInfos.reserve(flatChunkIndices.size());
   const std::vector<uint64> chunksPerDimension = GetChunksPerDimension(m_TupleShape, m_ChunkShape);
   std::vector<hsize_t> offset(m_TupleShape.size() + m_ComponentShape.size(), 0);
-  const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   for(uint64 flatChunkIndex : flatChunkIndices)
   {
     uint64 remaining = flatChunkIndex;
@@ -583,7 +583,7 @@ std::vector<std::byte> ParallelChunkCodec::inflateChunkFromInfo(uint64 flatChunk
 #endif
 #ifdef _WIN32
   // Windows HDF5 owns the file range lock. Read raw bytes through HDF5, then
-  // release Support::ApiLock() before worker inflation.
+  // release support::ApiLock() before worker inflation.
   const usize fullRank = tupleDims + m_ComponentShape.size();
   std::vector<hsize_t> offset(fullRank, 0);
   for(usize dimension = 0; dimension < tupleDims; ++dimension)
@@ -592,7 +592,7 @@ std::vector<std::byte> ParallelChunkCodec::inflateChunkFromInfo(uint64 flatChunk
   }
   uint32 ignoredReadFilterMask = 0;
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
     ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::StoredReadAttempt, storedSize, 0);
 #endif
@@ -646,7 +646,7 @@ std::vector<std::byte> ParallelChunkCodec::inflateChunkFromInfo(uint64 flatChunk
     if(got != static_cast<std::ptrdiff_t>(storedSize))
     {
       {
-        const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+        const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
         if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
         {
           throw std::runtime_error(
@@ -856,7 +856,7 @@ void ParallelChunkCodec::inflateChunksIntoSpan(nonstd::span<std::byte> out, nons
 #if SIMPLNX_BUILD_TESTS
       const MetadataIdentityForTesting metadataIdentity(m_FilePath, m_DatasetPath);
 #endif
-      const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       const hid_t fileSpace = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
       const hid_t memSpace = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr));
       const hid_t dtype = SIMPLNX_OBSERVE_METADATA_CALL(MetadataTypeCall, H5Dget_type(m_DatasetId));
@@ -1053,9 +1053,9 @@ bool ParallelChunkCodec::writeCompressedChunkImpl(uint64 flatChunkIndex, nonstd:
     offset[d] = static_cast<hsize_t>(bounds.min[d]);
   }
 
-  // Bit zero marks raw storage. Support::ApiLock() guards only the leaf write.
+  // Bit zero marks raw storage. support::ApiLock() guards only the leaf write.
   {
-    const std::lock_guard<std::mutex> hdf5Lock(Support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(H5Dwrite_chunk(m_DatasetId, H5P_DEFAULT, filterMask, offset.data(), storedBytes.size(), storedBytes.data()) >= 0)
     {
 #if SIMPLNX_BUILD_TESTS

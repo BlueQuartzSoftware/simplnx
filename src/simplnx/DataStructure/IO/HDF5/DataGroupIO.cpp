@@ -17,7 +17,7 @@ DataObject::Type DataGroupIO::getDataType() const
 
 std::string DataGroupIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> DataGroupIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -27,7 +27,7 @@ Result<> DataGroupIO::readData(DataStructureReader& structureReader, const Group
   return BaseGroupIO::ReadBaseGroupData(structureReader, *dataGroupPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
-Result<> DataGroupIO::writeData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable)
+Result<> DataGroupIO::WriteData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(dataGroup.getName());
   return WriteBaseGroupData(dataStructureWriter, dataGroup, parentGroup, importable);

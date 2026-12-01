@@ -34,7 +34,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -615,8 +615,8 @@ struct GradientAnisoFn : FiniteDifferenceFnBase
   // ITK's own m_FixedAverageGradientMagnitude (a magnitude, squared internally before SetAverageGradientMagnitudeSquared).
   // The legacy simplnx wrapper never exposes this parameter (so both fields default off/0.0 below and stay
   // effectively dead code), but they are kept for ITK fidelity.
-  bool gradientMagnitudeFixed = false;
-  double fixedAvgGradMagSq = 0.0;
+  bool gradient_magnitude_fixed = false;
+  double fixed_avg_grad_mag_sq = 0.0;
 
   static constexpr bool k_NeedsGlobalGradient = true;
   // The legacy ITK bridge functor declares IntermediateType=float64 for this filter (verified), so Real stays
@@ -720,8 +720,8 @@ struct CurvatureAnisoFn : FiniteDifferenceFnBase
   double m_k = 0.0;
   double conductance = 1.0;
   uint32 interval = 1u;
-  bool gradientMagnitudeFixed = false;
-  double fixedAvgGradMagSq = 0.0;
+  bool gradient_magnitude_fixed = false;
+  double fixed_avg_grad_mag_sq = 0.0;
 
   static constexpr bool k_NeedsGlobalGradient = true;
   // Unlike CurvatureFlowFn/MinMaxCurvatureFlowFn/GradientAnisoFn, ITKCurvatureAnisotropicDiffusionImageFilter's
@@ -908,9 +908,9 @@ struct CurvatureAnisoFn : FiniteDifferenceFnBase
 template <class F, class Real, class StoreT>
 Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type& dims, const std::array<double, 3>& sc, uint32 effDim, uint32 iter, const std::atomic_bool& shouldCancel)
 {
-  if(fn.gradientMagnitudeFixed)
+  if(fn.gradient_magnitude_fixed)
   {
-    fn.template setGlobalK<Real>(fn.fixedAvgGradMagSq);
+    fn.template setGlobalK<Real>(fn.fixed_avg_grad_mag_sq);
     return {};
   }
   if(fn.interval != 0 && (iter % fn.interval) != 0)
@@ -1263,9 +1263,9 @@ template <class F, class Real, class StoreT>
 Result<> UpdateGlobalConductance2DBounded(F& fn, const StoreT& currentStore, usize nx, usize ny, const std::array<double, 3>& sc, const detail::FiniteDifference2DBufferPlan& plan,
                                           nonstd::span<Real> inputBuffer, uint32 iter, const std::atomic_bool& shouldCancel)
 {
-  if(fn.gradientMagnitudeFixed)
+  if(fn.gradient_magnitude_fixed)
   {
-    fn.template setGlobalK<Real>(fn.fixedAvgGradMagSq);
+    fn.template setGlobalK<Real>(fn.fixed_avg_grad_mag_sq);
     return {};
   }
   if(fn.interval != 0 && (iter % fn.interval) != 0)
@@ -1572,7 +1572,7 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
 
   if constexpr(F::k_NeedsGlobalGradient)
   {
-    if(!fn.gradientMagnitudeFixed)
+    if(!fn.gradient_magnitude_fixed)
     {
       if(Result<> result = detail::InitializeFiniteDifferenceWorkingStoreAndConductance<T, F, Real>(fn, inStore, firstStore, dims, sc, shouldCancel); result.invalid())
       {
@@ -1742,7 +1742,7 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
     }
     if constexpr(F::k_NeedsGlobalGradient)
     {
-      const bool initializedConductance = iter == 0 && !fn.gradientMagnitudeFixed;
+      const bool initializedConductance = iter == 0 && !fn.gradient_magnitude_fixed;
       if(!initializedConductance)
       {
         if(Result<> result = detail::UpdateGlobalConductance<F, Real>(fn, *currentStorePtr, dims, sc, 3, iter, shouldCancel); result.invalid())
@@ -2329,4 +2329,4 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

@@ -69,7 +69,7 @@ struct CliOptions
   std::optional<Command> selected_command;
   fs::path input_file;
   std::optional<fs::path> output_file;
-  OutputFormat Format = OutputFormat::Json;
+  OutputFormat format = OutputFormat::Json;
   std::optional<std::string> dump_flag;
   std::optional<std::string> output_flag;
   std::optional<std::string> format_flag;
@@ -353,7 +353,7 @@ Result<CliOptions> ParseArguments(const std::vector<std::string>& arguments)
       {
         return ConvertInvalidResult<CliOptions>(std::move(format));
       }
-      options.Format = format.value();
+      options.format = format.value();
       continue;
     }
 
@@ -496,7 +496,7 @@ int RunDumpDataStructure(const CliOptions& options, OutputStreams streams, const
       streams.error.get() << fmt::format("Error {}: Failed to open temporary output for '{}'. Check available disk space and write permissions.\n", k_OutputFailure, outputPath.string());
       return k_OutputFailure;
     }
-    const bool writeSucceeded = WriteDump(readResult.value(), options.Format, outputFileStream);
+    const bool writeSucceeded = WriteDump(readResult.value(), options.format, outputFileStream);
     outputFileStream.close();
     if(!writeSucceeded || outputFileStream.fail())
     {
@@ -514,7 +514,7 @@ int RunDumpDataStructure(const CliOptions& options, OutputStreams streams, const
     return 0;
   }
 
-  if(!WriteDump(readResult.value(), options.Format, streams.output.get()))
+  if(!WriteDump(readResult.value(), options.format, streams.output.get()))
   {
     streams.error.get() << fmt::format("Error {}: Failed to write the DataStructure hierarchy to standard output. Check that the receiving process or output destination is writable.\n",
                                        k_OutputFailure);

@@ -19,7 +19,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -125,7 +125,7 @@ std::vector<uint32> RunFlood(const std::vector<TInput>& gray, const std::vector<
 
 template <class TInput>
 std::vector<uint32> RunExternalFlood(const std::vector<TInput>& gray, const std::vector<uint32>& markers, usize dimX, usize dimY, usize dimZ, bool markWatershedLine, bool fullyConnected,
-                                     const std::shared_ptr<TemporaryRecordStoreStats>& voxelStats = {}, usize targetBytes = ImageProcessing::detail::k_WatershedExternalTargetBytes)
+                                     const std::shared_ptr<TemporaryRecordStoreStats>& voxelStats = {}, usize targetBytes = image_processing::detail::k_WatershedExternalTargetBytes)
 {
   DataStore<TInput> inputStore(ShapeType{dimZ, dimY, dimX}, ShapeType{1}, 0);
   DataStore<uint32> markerStore(ShapeType{dimZ, dimY, dimX}, ShapeType{1}, 0u);
@@ -136,7 +136,7 @@ std::vector<uint32> RunExternalFlood(const std::vector<TInput>& gray, const std:
     markerStore.setValue(index, markers[index]);
   }
 
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<TInput>(gray.size(), targetBytes, markWatershedLine);
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<TInput>(gray.size(), targetBytes, markWatershedLine);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   TemporaryRecordStoreConfig voxelConfig;
@@ -145,7 +145,7 @@ std::vector<uint32> RunExternalFlood(const std::vector<TInput>& gray, const std:
   voxelConfig.initial_record_count = gray.size();
   if(plan.use_tiled_voxel_layout)
   {
-    auto layoutResult = ImageProcessing::detail::CreateWatershedTiledRecordLayout(SizeVec3Type{dimX, dimY, dimZ}, plan.voxel_records_per_page);
+    auto layoutResult = image_processing::detail::CreateWatershedTiledRecordLayout(SizeVec3Type{dimX, dimY, dimZ}, plan.voxel_records_per_page);
     SIMPLNX_RESULT_REQUIRE_VALID(layoutResult);
     voxelConfig.initial_record_count = layoutResult.value().record_count;
   }
@@ -153,7 +153,7 @@ std::vector<uint32> RunExternalFlood(const std::vector<TInput>& gray, const std:
   SIMPLNX_RESULT_REQUIRE_VALID(voxelStoreResult);
 
   TemporaryRecordStoreConfig queueConfig;
-  queueConfig.record_size = plan.use_bucket_queue ? sizeof(ImageProcessing::detail::WatershedQueueBlock) : sizeof(ImageProcessing::detail::WatershedHeapRecord<TInput>);
+  queueConfig.record_size = plan.use_bucket_queue ? sizeof(image_processing::detail::WatershedQueueBlock) : sizeof(image_processing::detail::WatershedHeapRecord<TInput>);
   queueConfig.max_records_per_batch = plan.use_bucket_queue ? plan.bucket_blocks_per_page : plan.heap_records_per_page;
   queueConfig.initial_record_count = plan.use_bucket_queue ? plan.bucket_block_count : gray.size();
   auto queueStoreResult = InMemoryTemporaryRecordStore::Create(queueConfig);
@@ -300,7 +300,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WatershedExternalMemory: checked plan res
   using T = TestType;
   const usize targetBytes = GENERATE(32ULL * 1024ULL * 1024ULL, 64ULL * 1024ULL * 1024ULL, 256ULL * 1024ULL * 1024ULL);
   CAPTURE(targetBytes);
-  const auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<T>(33'554'432, targetBytes);
+  const auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<T>(33'554'432, targetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   REQUIRE(plan.voxel_records_per_page > 0);
@@ -310,14 +310,14 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WatershedExternalMemory: checked plan res
   REQUIRE(plan.use_bucket_queue == (std::is_integral_v<T> && sizeof(T) <= sizeof(uint16)));
   REQUIRE(plan.transfer_records > 0);
   REQUIRE(plan.resident_bytes <= targetBytes);
-  if constexpr(ImageProcessing::detail::k_UseWatershedBucketQueue<T>)
+  if constexpr(image_processing::detail::k_UseWatershedBucketQueue<T>)
   {
     REQUIRE(plan.bucket_block_count > 0);
     REQUIRE(plan.bucket_blocks_per_page > 0);
     REQUIRE(plan.bucket_cache_pages > 0);
   }
 
-  auto createWatershedExternalMemoryPlanResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<T>(0);
+  auto createWatershedExternalMemoryPlanResult = image_processing::detail::CreateWatershedExternalMemoryPlan<T>(0);
   SIMPLNX_RESULT_REQUIRE_INVALID(createWatershedExternalMemoryPlanResult);
 }
 
@@ -328,22 +328,22 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WatershedExternalMemory: larger working-m
   constexpr usize k_BaseTargetBytes = 64ULL * 1024ULL * 1024ULL;
   constexpr usize k_LargerTargetBytes = 512ULL * 1024ULL * 1024ULL;
 
-  auto baseResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, k_BaseTargetBytes);
+  auto baseResult = image_processing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, k_BaseTargetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(baseResult);
   const auto& base = baseResult.value();
 
-  auto largerResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, k_LargerTargetBytes);
+  auto largerResult = image_processing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, k_LargerTargetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(largerResult);
   const auto& larger = largerResult.value();
 
   REQUIRE(larger.heap_records_per_page == base.heap_records_per_page);
   REQUIRE(larger.voxel_cache_pages > base.voxel_cache_pages);
-  if constexpr(ImageProcessing::detail::k_UseWatershedBucketQueue<T>)
+  if constexpr(image_processing::detail::k_UseWatershedBucketQueue<T>)
   {
     REQUIRE(base.use_packed_resident_status_state);
     REQUIRE(larger.use_packed_combined_state);
-    REQUIRE(base.voxel_record_bytes == sizeof(ImageProcessing::detail::WatershedPackedResidentStatusVoxelRecordType<T>));
-    REQUIRE(larger.voxel_record_bytes == sizeof(ImageProcessing::detail::WatershedPackedVoxelRecordType<T>));
+    REQUIRE(base.voxel_record_bytes == sizeof(image_processing::detail::WatershedPackedResidentStatusVoxelRecordType<T>));
+    REQUIRE(larger.voxel_record_bytes == sizeof(image_processing::detail::WatershedPackedVoxelRecordType<T>));
     REQUIRE(base.use_tiled_voxel_layout);
     REQUIRE(larger.complete_primary_state_cache);
     REQUIRE_FALSE(larger.use_tiled_voxel_layout);
@@ -359,21 +359,21 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WatershedExternalMemory: larger working-m
   REQUIRE(larger.resident_bytes <= k_LargerTargetBytes);
   REQUIRE(larger.resident_bytes > base.resident_bytes);
 
-  auto createWatershedExternalMemoryPlanResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, /*targetBytes=*/1);
+  auto createWatershedExternalMemoryPlanResult = image_processing::detail::CreateWatershedExternalMemoryPlan<T>(k_ValueCount, /*targetBytes=*/1);
   SIMPLNX_RESULT_REQUIRE_INVALID(createWatershedExternalMemoryPlanResult);
 }
 
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed combined voxel record preserves every field", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
-  using Uint8RecordType = ImageProcessing::detail::WatershedVoxelRecord<uint8>;
-  using Uint16RecordType = ImageProcessing::detail::WatershedVoxelRecord<uint16>;
-  static_assert(sizeof(ImageProcessing::detail::WatershedPackedVoxelRecordType<uint8>) == 6);
-  static_assert(sizeof(ImageProcessing::detail::WatershedPackedVoxelRecordType<uint16>) == 7);
+  using Uint8RecordType = image_processing::detail::WatershedVoxelRecord<uint8>;
+  using Uint16RecordType = image_processing::detail::WatershedVoxelRecord<uint16>;
+  static_assert(sizeof(image_processing::detail::WatershedPackedVoxelRecordType<uint8>) == 6);
+  static_assert(sizeof(image_processing::detail::WatershedPackedVoxelRecordType<uint16>) == 7);
 
   for(const Uint8RecordType record :
       {Uint8RecordType{0, 0, std::numeric_limits<uint8>::lowest()}, Uint8RecordType{std::numeric_limits<uint32>::max(), std::numeric_limits<uint8>::max(), std::numeric_limits<uint8>::max()}})
   {
-    const auto decoded = ImageProcessing::detail::DecodeWatershedPackedVoxelRecord<uint8>(ImageProcessing::detail::EncodeWatershedPackedVoxelRecord(record));
+    const auto decoded = image_processing::detail::DecodeWatershedPackedVoxelRecord<uint8>(image_processing::detail::EncodeWatershedPackedVoxelRecord(record));
     REQUIRE(decoded.output == record.output);
     REQUIRE(decoded.status == record.status);
     REQUIRE(decoded.gray_value == record.gray_value);
@@ -381,7 +381,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed combined voxel rec
   for(const Uint16RecordType record :
       {Uint16RecordType{0, 0, std::numeric_limits<uint16>::lowest()}, Uint16RecordType{std::numeric_limits<uint32>::max(), std::numeric_limits<uint8>::max(), std::numeric_limits<uint16>::max()}})
   {
-    const auto decoded = ImageProcessing::detail::DecodeWatershedPackedVoxelRecord<uint16>(ImageProcessing::detail::EncodeWatershedPackedVoxelRecord(record));
+    const auto decoded = image_processing::detail::DecodeWatershedPackedVoxelRecord<uint16>(image_processing::detail::EncodeWatershedPackedVoxelRecord(record));
     REQUIRE(decoded.output == record.output);
     REQUIRE(decoded.status == record.status);
     REQUIRE(decoded.gray_value == record.gray_value);
@@ -390,15 +390,15 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed combined voxel rec
 
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed resident-status voxel record preserves output and gray value", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
-  using Uint8RecordType = ImageProcessing::detail::WatershedVoxelRecord<uint8>;
-  using Uint16RecordType = ImageProcessing::detail::WatershedVoxelRecord<uint16>;
-  static_assert(sizeof(ImageProcessing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>) == 5);
-  static_assert(sizeof(ImageProcessing::detail::WatershedPackedResidentStatusVoxelRecordType<uint16>) == 6);
+  using Uint8RecordType = image_processing::detail::WatershedVoxelRecord<uint8>;
+  using Uint16RecordType = image_processing::detail::WatershedVoxelRecord<uint16>;
+  static_assert(sizeof(image_processing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>) == 5);
+  static_assert(sizeof(image_processing::detail::WatershedPackedResidentStatusVoxelRecordType<uint16>) == 6);
 
   for(const Uint8RecordType record :
       {Uint8RecordType{0, 0, std::numeric_limits<uint8>::lowest()}, Uint8RecordType{std::numeric_limits<uint32>::max(), std::numeric_limits<uint8>::max(), std::numeric_limits<uint8>::max()}})
   {
-    const auto decoded = ImageProcessing::detail::DecodeWatershedPackedResidentStatusVoxelRecord<uint8>(ImageProcessing::detail::EncodeWatershedPackedResidentStatusVoxelRecord(record));
+    const auto decoded = image_processing::detail::DecodeWatershedPackedResidentStatusVoxelRecord<uint8>(image_processing::detail::EncodeWatershedPackedResidentStatusVoxelRecord(record));
     REQUIRE(decoded.output == record.output);
     REQUIRE(decoded.status == 0);
     REQUIRE(decoded.gray_value == record.gray_value);
@@ -406,7 +406,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed resident-status vo
   for(const Uint16RecordType record :
       {Uint16RecordType{0, 0, std::numeric_limits<uint16>::lowest()}, Uint16RecordType{std::numeric_limits<uint32>::max(), std::numeric_limits<uint8>::max(), std::numeric_limits<uint16>::max()}})
   {
-    const auto decoded = ImageProcessing::detail::DecodeWatershedPackedResidentStatusVoxelRecord<uint16>(ImageProcessing::detail::EncodeWatershedPackedResidentStatusVoxelRecord(record));
+    const auto decoded = image_processing::detail::DecodeWatershedPackedResidentStatusVoxelRecord<uint16>(image_processing::detail::EncodeWatershedPackedResidentStatusVoxelRecord(record));
     REQUIRE(decoded.output == record.output);
     REQUIRE(decoded.status == 0);
     REQUIRE(decoded.gray_value == record.gray_value);
@@ -417,7 +417,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed resident-status ti
 {
   constexpr usize k_ValueCount = 268'435'456;
   constexpr usize k_TargetBytes = 512ULL * 1024ULL * 1024ULL;
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes);
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   REQUIRE(plan.use_packed_resident_status_state);
@@ -433,14 +433,14 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: 16 MiB route retains pack
 {
   constexpr usize k_ValueCount = 33'554'432;
   constexpr usize k_TargetBytes = 16ULL * 1024ULL * 1024ULL;
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes, /*markWatershedLine=*/true);
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   REQUIRE(plan.use_packed_resident_status_state);
   REQUIRE(plan.use_resident_status);
   REQUIRE_FALSE(plan.complete_primary_state_cache);
   REQUIRE(plan.use_tiled_voxel_layout);
-  REQUIRE(plan.voxel_record_bytes == sizeof(ImageProcessing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>));
+  REQUIRE(plan.voxel_record_bytes == sizeof(image_processing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>));
   REQUIRE(plan.transfer_records >= plan.voxel_records_per_page);
   REQUIRE(plan.resident_bytes <= k_TargetBytes);
 }
@@ -506,14 +506,14 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: packed resident-status
   const std::vector<uint32> markers(k_ValueCount, 0);
   const auto stats = std::make_shared<TemporaryRecordStoreStats>();
 
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes, /*markWatershedLine=*/true);
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, k_TargetBytes, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   REQUIRE(plan.use_packed_resident_status_state);
   REQUIRE(plan.use_tiled_voxel_layout);
-  auto layoutResult = ImageProcessing::detail::CreateWatershedTiledRecordLayout(SizeVec3Type{k_DimX, k_DimY, 1}, plan.voxel_records_per_page);
+  auto layoutResult = image_processing::detail::CreateWatershedTiledRecordLayout(SizeVec3Type{k_DimX, k_DimY, 1}, plan.voxel_records_per_page);
   SIMPLNX_RESULT_REQUIRE_VALID(layoutResult);
-  const uint64 expectedPageBytes = static_cast<uint64>(plan.voxel_records_per_page) * sizeof(ImageProcessing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>);
+  const uint64 expectedPageBytes = static_cast<uint64>(plan.voxel_records_per_page) * sizeof(image_processing::detail::WatershedPackedResidentStatusVoxelRecordType<uint8>);
   const usize expectedPageCount = layoutResult.value().record_count / plan.voxel_records_per_page;
   const uint64 expectedPhysicalBytes = static_cast<uint64>(expectedPageCount) * expectedPageBytes;
 
@@ -528,9 +528,9 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: packed resident-status
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: useful endpoint retains complete primary state before extra queue pages", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
   constexpr usize k_ValueCount = 33'554'432;
-  auto usefulBytesResult = ImageProcessing::detail::CalculateWatershedUsefulWorkingMemoryBytes<uint8>(k_ValueCount);
+  auto usefulBytesResult = image_processing::detail::CalculateWatershedUsefulWorkingMemoryBytes<uint8>(k_ValueCount);
   SIMPLNX_RESULT_REQUIRE_VALID(usefulBytesResult);
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, usefulBytesResult.value());
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount, usefulBytesResult.value());
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
 
@@ -547,13 +547,13 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: resident status selection
 {
   constexpr usize k_TargetBytes = 512ULL * 1024ULL * 1024ULL;
   constexpr usize k_FittingValueCount = 33'554'432;
-  auto fittingResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_FittingValueCount, k_TargetBytes, /*markWatershedLine=*/true);
+  auto fittingResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_FittingValueCount, k_TargetBytes, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(fittingResult);
   const auto& fitting = fittingResult.value();
   REQUIRE_FALSE(fitting.use_split_bucket_state);
   REQUIRE(fitting.use_packed_combined_state);
   REQUIRE(fitting.use_resident_status);
-  REQUIRE(fitting.voxel_record_bytes == sizeof(ImageProcessing::detail::WatershedPackedVoxelRecordType<uint8>));
+  REQUIRE(fitting.voxel_record_bytes == sizeof(image_processing::detail::WatershedPackedVoxelRecordType<uint8>));
   REQUIRE(fitting.input_records_per_page == 0);
   REQUIRE(fitting.input_cache_pages == 0);
   REQUIRE(fitting.resident_status_word_count == (k_FittingValueCount + 63) / 64);
@@ -561,18 +561,18 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: resident status selection
   REQUIRE(fitting.resident_bytes <= k_TargetBytes);
 
   constexpr usize k_LargerCompleteValueCount = 67'108'864;
-  auto largerCompleteResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_LargerCompleteValueCount, k_TargetBytes, /*markWatershedLine=*/true);
+  auto largerCompleteResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_LargerCompleteValueCount, k_TargetBytes, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(largerCompleteResult);
   const auto& largerComplete = largerCompleteResult.value();
   REQUIRE_FALSE(largerComplete.use_split_bucket_state);
   REQUIRE(largerComplete.use_packed_combined_state);
   REQUIRE(largerComplete.use_resident_status);
-  REQUIRE(largerComplete.voxel_record_bytes == sizeof(ImageProcessing::detail::WatershedPackedVoxelRecordType<uint8>));
+  REQUIRE(largerComplete.voxel_record_bytes == sizeof(image_processing::detail::WatershedPackedVoxelRecordType<uint8>));
   REQUIRE(largerComplete.input_records_per_page == 0);
   REQUIRE(largerComplete.input_cache_pages == 0);
 
   constexpr usize k_PartialValueCount = 268'435'456;
-  auto partialResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_PartialValueCount, k_TargetBytes, /*markWatershedLine=*/true);
+  auto partialResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_PartialValueCount, k_TargetBytes, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(partialResult);
   REQUIRE_FALSE(partialResult.value().use_split_bucket_state);
   REQUIRE(partialResult.value().use_packed_resident_status_state);
@@ -582,12 +582,12 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: resident status selection
   REQUIRE(partialResult.value().bucket_cache_pages <= 2 * partialResult.value().bucket_count);
 
   constexpr usize k_TooLargeValueCount = 1'073'741'824;
-  auto fallbackResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_TooLargeValueCount, 64ULL * 1024ULL * 1024ULL, /*markWatershedLine=*/true);
+  auto fallbackResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_TooLargeValueCount, 64ULL * 1024ULL * 1024ULL, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(fallbackResult);
   REQUIRE_FALSE(fallbackResult.value().use_split_bucket_state);
   REQUIRE_FALSE(fallbackResult.value().use_resident_status);
 
-  auto noLineResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_FittingValueCount, k_TargetBytes, /*markWatershedLine=*/false);
+  auto noLineResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_FittingValueCount, k_TargetBytes, /*markWatershedLine=*/false);
   SIMPLNX_RESULT_REQUIRE_VALID(noLineResult);
   REQUIRE_FALSE(noLineResult.value().use_resident_status);
   REQUIRE_FALSE(noLineResult.value().use_packed_resident_status_state);
@@ -598,7 +598,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: tiled voxel layout is a c
 {
   const SizeVec3Type kDims = {65, 34, 9};
   constexpr usize k_RecordsPerPage = 8192;
-  auto layoutResult = ImageProcessing::detail::CreateWatershedTiledRecordLayout(kDims, k_RecordsPerPage);
+  auto layoutResult = image_processing::detail::CreateWatershedTiledRecordLayout(kDims, k_RecordsPerPage);
   SIMPLNX_RESULT_REQUIRE_VALID(layoutResult);
   const auto& layout = layoutResult.value();
   REQUIRE(layout.tile_dimensions == SizeVec3Type{32, 32, 8});
@@ -628,7 +628,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: tiled voxel layout is a c
   REQUIRE(centerResult.value() / k_RecordsPerPage == yResult.value() / k_RecordsPerPage);
   REQUIRE(centerResult.value() / k_RecordsPerPage == zResult.value() / k_RecordsPerPage);
 
-  auto createWatershedTiledRecordLayoutResult = ImageProcessing::detail::CreateWatershedTiledRecordLayout(kDims, 0);
+  auto createWatershedTiledRecordLayoutResult = image_processing::detail::CreateWatershedTiledRecordLayout(kDims, 0);
   SIMPLNX_RESULT_REQUIRE_INVALID(createWatershedTiledRecordLayoutResult);
 }
 
@@ -645,15 +645,15 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: reserved plan honors the 
   manager.setBudgetBytes(k_OneGiB);
 
   {
-    ImageProcessing::ScopedWorkingMemoryTuningOverride override(k_RequestedBytes);
-    auto allocationResult = ImageProcessing::detail::ReserveWatershedExternalMemoryPlan<uint8>(k_ValueCount);
+    image_processing::ScopedWorkingMemoryTuningOverride override(k_RequestedBytes);
+    auto allocationResult = image_processing::detail::ReserveWatershedExternalMemoryPlan<uint8>(k_ValueCount);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     const auto& allocation = allocationResult.value();
     REQUIRE(allocation.reservation.sizeBytes() == k_ExpectedGrantBytes);
     REQUIRE(manager.reservedWorkingMemoryBytes() == k_ExpectedGrantBytes);
     REQUIRE(allocation.plan.resident_bytes <= k_ExpectedGrantBytes);
 
-    auto baselineResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount);
+    auto baselineResult = image_processing::detail::CreateWatershedExternalMemoryPlan<uint8>(k_ValueCount);
     SIMPLNX_RESULT_REQUIRE_VALID(baselineResult);
     REQUIRE(allocation.plan.voxel_cache_pages > baselineResult.value().voxel_cache_pages);
   }
@@ -677,7 +677,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: production request scales
   {
     REQUIRE_FALSE(manager.setBudgetBytes(cacheBudget));
     {
-      auto allocationResult = ImageProcessing::detail::ReserveWatershedExternalMemoryPlan<uint8>(k_ValueCount);
+      auto allocationResult = image_processing::detail::ReserveWatershedExternalMemoryPlan<uint8>(k_ValueCount);
       SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
       const auto& allocation = allocationResult.value();
       REQUIRE(allocation.reservation.sizeBytes() > previousGrant);
@@ -695,20 +695,20 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: resident bucket workin
 {
   constexpr usize k_ValueCount = 4'194'304;
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
-  constexpr usize k_ExpectedBytesPerValue = sizeof(uint8) + 2 * sizeof(uint32) + sizeof(uint8) + ImageProcessing::detail::k_WatershedResidentQueueBytesPerValue;
-  constexpr usize k_ExpectedBucketBytes = (usize{1} << 8) * ImageProcessing::detail::k_WatershedResidentBucketHeadroomBytes;
+  constexpr usize k_ExpectedBytesPerValue = sizeof(uint8) + 2 * sizeof(uint32) + sizeof(uint8) + image_processing::detail::k_WatershedResidentQueueBytesPerValue;
+  constexpr usize k_ExpectedBucketBytes = (usize{1} << 8) * image_processing::detail::k_WatershedResidentBucketHeadroomBytes;
 
-  auto requiredResult = ImageProcessing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount, /*markWatershedLine=*/true);
+  auto requiredResult = image_processing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ValueCount * k_ExpectedBytesPerValue + k_ExpectedBucketBytes);
 
-  auto halfDatasetResult = ImageProcessing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount / 2, /*markWatershedLine=*/true);
+  auto halfDatasetResult = image_processing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount / 2, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_VALID(halfDatasetResult);
   REQUIRE(halfDatasetResult.value() < requiredResult.value());
-  auto noLineResult = ImageProcessing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount, /*markWatershedLine=*/false);
+  auto noLineResult = image_processing::detail::CalculateWatershedResidentWorkingMemoryBytes<uint8>(k_ValueCount, /*markWatershedLine=*/false);
   SIMPLNX_RESULT_REQUIRE_VALID(noLineResult);
   REQUIRE(noLineResult.value() < requiredResult.value());
-  auto calculateWatershedResidentWorkingMemoryBytesResult = ImageProcessing::detail::CalculateWatershedResidentWorkingMemoryBytes<float32>(k_ValueCount, /*markWatershedLine=*/true);
+  auto calculateWatershedResidentWorkingMemoryBytesResult = image_processing::detail::CalculateWatershedResidentWorkingMemoryBytes<float32>(k_ValueCount, /*markWatershedLine=*/true);
   SIMPLNX_RESULT_REQUIRE_INVALID(calculateWatershedResidentWorkingMemoryBytesResult);
 
   // Cache budgets of at most 1 GiB avoid the machine-dependent upper cap.
@@ -717,7 +717,7 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: resident bucket workin
   manager.clear();
   REQUIRE_FALSE(manager.setBudgetBytes(512 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveWatershedResidentWorkingMemory<uint8>(k_ValueCount, /*markWatershedLine=*/true);
+    auto allocationResult = image_processing::detail::ReserveWatershedResidentWorkingMemory<uint8>(k_ValueCount, /*markWatershedLine=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 128 * k_MiB);
@@ -726,7 +726,7 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: resident bucket workin
 
   REQUIRE_FALSE(manager.setBudgetBytes(1024 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveWatershedResidentWorkingMemory<uint8>(k_ValueCount, /*markWatershedLine=*/true);
+    auto allocationResult = image_processing::detail::ReserveWatershedResidentWorkingMemory<uint8>(k_ValueCount, /*markWatershedLine=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -737,9 +737,9 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: resident bucket workin
 
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: external min-heap preserves level and FIFO order", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
-  using HeapType = ImageProcessing::detail::WatershedExternalMinHeap<int32>;
+  using HeapType = image_processing::detail::WatershedExternalMinHeap<int32>;
   TemporaryRecordStoreConfig config;
-  config.record_size = sizeof(ImageProcessing::detail::WatershedHeapRecord<int32>);
+  config.record_size = sizeof(image_processing::detail::WatershedHeapRecord<int32>);
   config.max_records_per_batch = 4;
   config.initial_record_count = 8;
   auto storeResult = InMemoryTemporaryRecordStore::Create(config);
@@ -757,9 +757,9 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: external min-heap preserv
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult3);
   auto pushResult4 = heap.push(-2, 20);
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult4);
-  auto pushResult5 = heap.push(ImageProcessing::detail::WatershedEffectiveLevel<int32>(3, 5), 52);
+  auto pushResult5 = heap.push(image_processing::detail::WatershedEffectiveLevel<int32>(3, 5), 52);
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult5);
-  auto pushResult6 = heap.push(ImageProcessing::detail::WatershedEffectiveLevel<int32>(8, 5), 80);
+  auto pushResult6 = heap.push(image_processing::detail::WatershedEffectiveLevel<int32>(8, 5), 80);
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult6);
 
   const std::array<std::pair<int32, int64>, 6> expected = {{{-2, 20}, {1, 10}, {5, 50}, {5, 51}, {5, 52}, {8, 80}}};
@@ -783,11 +783,11 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: external min-heap preserv
 
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: external min-heap rejects capacity and provider metadata", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
-  using HeapType = ImageProcessing::detail::WatershedExternalMinHeap<float32>;
+  using HeapType = image_processing::detail::WatershedExternalMinHeap<float32>;
   std::atomic_bool shouldCancel{false};
 
   TemporaryRecordStoreConfig smallConfig;
-  smallConfig.record_size = sizeof(ImageProcessing::detail::WatershedHeapRecord<float32>);
+  smallConfig.record_size = sizeof(image_processing::detail::WatershedHeapRecord<float32>);
   smallConfig.max_records_per_batch = 2;
   smallConfig.initial_record_count = 2;
   auto smallStore = InMemoryTemporaryRecordStore::Create(smallConfig);
@@ -811,8 +811,8 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: external min-heap rejects
 
 TEST_CASE("NXImageProcessing::WatershedExternalMemory: fixed-level external buckets preserve numeric and FIFO order", "[NXImageProcessing][WatershedFromMarkersEngine]")
 {
-  using BlockType = ImageProcessing::detail::WatershedQueueBlock;
-  using QueueType = ImageProcessing::detail::WatershedExternalBucketQueue<int16>;
+  using BlockType = image_processing::detail::WatershedQueueBlock;
+  using QueueType = image_processing::detail::WatershedExternalBucketQueue<int16>;
   TemporaryRecordStoreConfig config;
   config.record_size = sizeof(BlockType);
   config.max_records_per_batch = 2;
@@ -836,7 +836,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: fixed-level external buck
   auto pushResult5 = queue.push(std::numeric_limits<int16>::max(), 4);
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult5);
   const int64 largeFlatIndex = static_cast<int64>(std::numeric_limits<uint32>::max()) + 7;
-  auto pushResult6 = queue.push(ImageProcessing::detail::WatershedEffectiveLevel<int16>(3, 5), largeFlatIndex);
+  auto pushResult6 = queue.push(image_processing::detail::WatershedEffectiveLevel<int16>(3, 5), largeFlatIndex);
   SIMPLNX_RESULT_REQUIRE_VALID(pushResult6);
 
   const std::array<std::pair<int16, int64>, 6> expected = {{{std::numeric_limits<int16>::lowest(), 3}, {-2, 1}, {5, 0}, {5, 2}, {5, largeFlatIndex}, {std::numeric_limits<int16>::max(), 4}}};
@@ -919,7 +919,7 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: external initializatio
   DataStore<uint32> markerStore(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, 0u);
   markerStore.setValue(0, 1u);
   DataStore<uint32> outputStore(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, k_Poison);
-  auto planResult = ImageProcessing::detail::CreateWatershedExternalMemoryPlan<int32>(k_ValueCount);
+  auto planResult = image_processing::detail::CreateWatershedExternalMemoryPlan<int32>(k_ValueCount);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
 
@@ -932,7 +932,7 @@ TEST_CASE("NXImageProcessing::WatershedFromMarkersEngine: external initializatio
   SIMPLNX_RESULT_REQUIRE_VALID(voxelStore);
 
   TemporaryRecordStoreConfig heapConfig;
-  heapConfig.record_size = sizeof(ImageProcessing::detail::WatershedHeapRecord<int32>);
+  heapConfig.record_size = sizeof(image_processing::detail::WatershedHeapRecord<int32>);
   heapConfig.max_records_per_batch = plan.heap_records_per_page;
   heapConfig.initial_record_count = k_ValueCount;
   auto heapStore = InMemoryTemporaryRecordStore::Create(heapConfig);

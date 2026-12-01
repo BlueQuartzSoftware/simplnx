@@ -17,7 +17,7 @@
  *        never call it.
  */
 
-namespace nx::core::ImageProcessing::detail
+namespace nx::core::image_processing::detail
 {
 // Block-wavefront tiling constants for the in-plane parallel sweeps (see BuildReconstructionPlaneWavefrontSchedule
 // and RunPlaneWavefront below). The edge is clamped to this range so a plane never fragments into so many tiny
@@ -286,4 +286,4 @@ bool RunReversePlaneWavefrontSeeding(const ReconstructionPlaneWavefrontSchedule&
   }
   return true;
 }
-} // namespace nx::core::ImageProcessing::detail
+} // namespace nx::core::image_processing::detail

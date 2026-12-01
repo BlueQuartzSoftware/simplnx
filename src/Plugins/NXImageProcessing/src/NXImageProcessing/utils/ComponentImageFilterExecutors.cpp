@@ -29,7 +29,7 @@
 #include <tbb/combinable.h>
 #endif
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -92,7 +92,7 @@ struct ZeroCrossingExecuteFn
  * @brief Dispatched execute body for the (ITK-free) BinaryThinning filter: per-z-slice 2D sequential thinning
  *        (Gonzalez-Woods) via the @ref ApplyBinaryThinning engine, transcribed from itkBinaryThinningImageFilter.hxx.
  *        Foreground (non-zero) voxels are thinned to a 1-pixel skeleton (values 0/1); a 3D image is thinned per-z-slice
- *        independently (ITK's neighbor offsets are 2D). Output is SameAsInput (same type as input). Input must be an
+ *        independently (ITK's neighbor offsets are 2D). Output is SameAsInputType (same type as input). Input must be an
  *        integer scalar type (the caller's preflight enforces this via the IntegerOnly policy).
  */
 struct BinaryThinningExecuteFn
@@ -220,7 +220,7 @@ struct DoubleThresholdExecuteFn
  *        ASCENDING original label -- transcribed VERBATIM from itk::RelabelComponentImageFilter::GenerateData's
  *        std::sort comparator, since std::sort is not stable and the comparator fully determines the output label
  *        VALUES), drops components smaller than @c minimumObjectSize (remapped to background), and reassigns
- *        consecutive labels 1,2,... in that order. Output is SameAsInput (same type as input). This is a
+ *        consecutive labels 1,2,... in that order. Output is SameAsInputType (same type as input). This is a
  *        self-contained streaming size-sort-relabel -- it does NOT use the ConnectedComponent union-find engine (the
  *        input is already labeled). Input must be an integer scalar type (the caller's preflight enforces this via
  *        the IntegerOnly policy).
@@ -985,4 +985,4 @@ Result<> ExecuteThresholdMaximumConnectedComponentsImageFilter(DataStructure& da
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

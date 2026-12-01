@@ -110,7 +110,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceImageFilter: preflight accepts f
 
     auto result = runPreflight(dataStructure, vecPath);
     REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
   SECTION("tuple mismatch rejected")
   {

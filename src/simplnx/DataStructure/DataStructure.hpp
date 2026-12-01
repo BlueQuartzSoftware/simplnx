@@ -825,10 +825,10 @@ private:
   struct ImportPublicationRecord
   {
     std::shared_ptr<DataObject> owner;
-    std::shared_ptr<BaseGroup> Parent;
-    DataObject::IdType Id = 0;
+    std::shared_ptr<BaseGroup> parent;
+    DataObject::IdType id = 0;
     DataObject::IdType parent_id = 0;
-    DataPath Path;
+    DataPath path;
     std::shared_ptr<AbstractDataStructureMessage> removal_message;
     ImportInsertionStage stage = ImportInsertionStage::None;
     ImportCleanupStatus cleanup = ImportCleanupStatus::Complete;

@@ -335,7 +335,7 @@ inline std::string ConvertDataTypeToVtkDataType() noexcept
   }
   else
   {
-    static_assert(dependent_false<T>, "ConvertDataTypeToVtkDataType: Unsupported type");
+    static_assert(k_DependentFalse<T>, "ConvertDataTypeToVtkDataType: Unsupported type");
   }
 }
 

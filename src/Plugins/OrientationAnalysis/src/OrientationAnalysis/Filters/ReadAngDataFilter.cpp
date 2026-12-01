@@ -231,7 +231,7 @@ Result<> ReadAngDataFilter::executeImpl(DataStructure& dataStructure, const Argu
                                         const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   ReadAngDataInputValues inputValues;
-  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).Spacing;
+  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).spacing;
 
   inputValues.input_file = filterArgs.value<FileSystemPathParameter::ValueType>(k_InputFile_Key);
   inputValues.data_container_name = filterArgs.value<DataPath>(k_CreatedImageGeometryPath_Key);

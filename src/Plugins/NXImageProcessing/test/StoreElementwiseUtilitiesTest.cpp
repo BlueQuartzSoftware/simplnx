@@ -15,7 +15,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -210,7 +210,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     SetValues<int32>(aStore, aValues);
     SetValues<int32>(bStore, bValues);
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
     REQUIRE(aStore.readValues() == k_Size);
@@ -236,7 +236,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     SetValues<int32>(aStore, aValues);
     SetValues<int32>(bStore, bValues);
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_SevenChunkValues);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_SevenChunkValues);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
     REQUIRE(aStore.reads() == expectedTransfers);
@@ -258,7 +258,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     SetValues<int32>(aStore, aValues);
     SetValues<int32>(bStore, bValues);
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, 0);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, 0);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
     REQUIRE(aStore.reads() == expectedTransfers);
@@ -277,7 +277,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     DataStore<int32> bStore = MakeStore(bValues);
     DataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{77});
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
   }
@@ -293,7 +293,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     DataStore<int32> bStore = MakeStore(bValues);
     DataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{77});
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
   }
@@ -308,7 +308,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: SubtractStores chunked path cros
     DataStore<int32> aStore = MakeStore(aValues);
     DataStore<int32> bStore = MakeStore(bValues);
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, aStore, shouldCancel, k_ChunkValues);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, aStore, shouldCancel, k_ChunkValues);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(aStore) == expected);
   }
@@ -380,7 +380,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: InvertBinaryStore chunked path u
     TransferCountingDataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{77});
     SetValues<int32>(inputStore, inputValues);
 
-    const Result<> result = ImageProcessing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 8);
+    const Result<> result = image_processing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 8);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
     REQUIRE(inputStore.reads() == expectedTransfers);
@@ -397,7 +397,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: InvertBinaryStore chunked path u
     TransferCountingDataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{77});
     SetValues<int32>(inputStore, inputValues);
 
-    const Result<> result = ImageProcessing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 0);
+    const Result<> result = image_processing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 0);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == expected);
     REQUIRE(inputStore.reads() == expectedTransfers);
@@ -451,7 +451,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StoreElementwise: InvertBinaryStore maps 
         DataStore<T> inputStore = MakeStore(inputValues);
         DataStore<T> outputStore(ShapeType{1, 1, size}, ShapeType{1}, T{77});
 
-        const Result<> result = ImageProcessing::detail::InvertBinaryStoreChunked<T>(inputStore, outputStore, shouldCancel, 8);
+        const Result<> result = image_processing::detail::InvertBinaryStoreChunked<T>(inputStore, outputStore, shouldCancel, 8);
         REQUIRE(result.valid());
         REQUIRE(ReadAll<T>(outputStore) == expected);
       }
@@ -460,7 +460,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StoreElementwise: InvertBinaryStore maps 
       {
         DataStore<T> inputStore = MakeStore(inputValues);
 
-        const Result<> result = ImageProcessing::detail::InvertBinaryStoreChunked<T>(inputStore, inputStore, shouldCancel, 8);
+        const Result<> result = image_processing::detail::InvertBinaryStoreChunked<T>(inputStore, inputStore, shouldCancel, 8);
         REQUIRE(result.valid());
         REQUIRE(ReadAll<T>(inputStore) == expected);
       }
@@ -498,7 +498,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: pre-cancelled helpers read and w
     TransferCountingDataStore<int32> bStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{5});
     TransferCountingDataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, k_Poison);
 
-    const Result<> result = ImageProcessing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, 8);
+    const Result<> result = image_processing::detail::SubtractStoresChunked<int32>(aStore, bStore, outStore, shouldCancel, 8);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == poisonValues);
     REQUIRE(aStore.readValues() == 0);
@@ -528,7 +528,7 @@ TEST_CASE("NXImageProcessing::StoreElementwise: pre-cancelled helpers read and w
     TransferCountingDataStore<int32> inputStore(ShapeType{1, 1, k_Size}, ShapeType{1}, int32{3});
     TransferCountingDataStore<int32> outStore(ShapeType{1, 1, k_Size}, ShapeType{1}, k_Poison);
 
-    const Result<> result = ImageProcessing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 8);
+    const Result<> result = image_processing::detail::InvertBinaryStoreChunked<int32>(inputStore, outStore, shouldCancel, 8);
     REQUIRE(result.valid());
     REQUIRE(ReadAll<int32>(outStore) == poisonValues);
     REQUIRE(inputStore.readValues() == 0);
@@ -561,12 +561,12 @@ TEST_CASE("NXImageProcessing::StoreElementwise: resident and chunked paths agree
   DataStore<int16> residentSubtract(ShapeType{1, 1, k_Size}, ShapeType{1}, int16{77});
   DataStore<int16> chunkedSubtract(ShapeType{1, 1, k_Size}, ShapeType{1}, int16{77});
   REQUIRE(SubtractStores<int16>(aStore, bStore, residentSubtract, shouldCancel).valid());
-  REQUIRE(ImageProcessing::detail::SubtractStoresChunked<int16>(aStore, bStore, chunkedSubtract, shouldCancel, 1000).valid());
+  REQUIRE(image_processing::detail::SubtractStoresChunked<int16>(aStore, bStore, chunkedSubtract, shouldCancel, 1000).valid());
   REQUIRE(ReadAll<int16>(chunkedSubtract) == ReadAll<int16>(residentSubtract));
 
   DataStore<int16> residentInvert(ShapeType{1, 1, k_Size}, ShapeType{1}, int16{77});
   DataStore<int16> chunkedInvert(ShapeType{1, 1, k_Size}, ShapeType{1}, int16{77});
   REQUIRE(InvertBinaryStore<int16>(aStore, residentInvert, shouldCancel).valid());
-  REQUIRE(ImageProcessing::detail::InvertBinaryStoreChunked<int16>(aStore, chunkedInvert, shouldCancel, 1000).valid());
+  REQUIRE(image_processing::detail::InvertBinaryStoreChunked<int16>(aStore, chunkedInvert, shouldCancel, 1000).valid());
   REQUIRE(ReadAll<int16>(chunkedInvert) == ReadAll<int16>(residentInvert));
 }

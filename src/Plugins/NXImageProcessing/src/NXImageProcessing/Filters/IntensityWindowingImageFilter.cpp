@@ -36,13 +36,13 @@ struct IntensityWindowingOperation
       const double d = static_cast<double>(value);
       if(d <= wMin)
       {
-        return ImageProcessing::detail::SaturateCastFromDouble<U>(oMin);
+        return image_processing::detail::SaturateCastFromDouble<U>(oMin);
       }
       if(d >= wMax)
       {
-        return ImageProcessing::detail::SaturateCastFromDouble<U>(oMax);
+        return image_processing::detail::SaturateCastFromDouble<U>(oMax);
       }
-      return ImageProcessing::detail::SaturateCastFromDouble<U>((d - wMin) * scale + oMin);
+      return image_processing::detail::SaturateCastFromDouble<U>((d - wMin) * scale + oMin);
     };
   }
 };
@@ -83,7 +83,7 @@ Parameters IntensityWindowingImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));
@@ -105,7 +105,7 @@ IFilter::PreflightResult IntensityWindowingImageFilter::preflightImpl(const Data
   auto outputArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_OutputImageArrayName_Key);
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> IntensityWindowingImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
@@ -121,7 +121,7 @@ Result<> IntensityWindowingImageFilter::executeImpl(DataStructure& dataStructure
   auto outputMaximum = filterArgs.value<float64>(k_OutputMaximum_Key);
 
   const IntensityWindowingOperation operation{.window_minimum = windowMinimum, .window_maximum = windowMaximum, .output_minimum = outputMinimum, .output_maximum = outputMaximum};
-  return ImageProcessing::ExecuteImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
+  return image_processing::ExecuteImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
 }
 
 namespace

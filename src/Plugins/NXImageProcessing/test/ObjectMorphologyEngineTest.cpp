@@ -17,7 +17,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 using object_morph_test::FlatIndex;
 using object_morph_test::MakeObjectPattern;
 using object_morph_test::ObjectMorphologyOracle;
@@ -157,7 +157,7 @@ std::vector<T> RunBoundedGather(const std::vector<T>& input, usize dimX, usize d
   REQUIRE(inputArrayPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const T>(input.data(), input.size())).valid());
 
   const StructuringElement structuringElement = MakeStructuringElement(kernelType, radius);
-  const std::vector<SEOffset> boxOffsets = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const std::vector<SEOffset> boxOffsets = image_processing::detail::MakeFullBoxNeighborOffsets();
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
   ObjectMorphGather<T> gather{inputArrayPtr->getDataStoreRef(),
@@ -254,7 +254,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: 3D Gather reads each input
   REQUIRE(inputStore.copyFromBuffer(0, nonstd::span<const int16>(input.data(), input.size())).valid());
 
   const StructuringElement structuringElement = MakeStructuringElement(KernelType::Box, k_Radius);
-  const std::vector<SEOffset> boxOffsets = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const std::vector<SEOffset> boxOffsets = image_processing::detail::MakeFullBoxNeighborOffsets();
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
   ObjectMorphGather<int16> gather{inputStore,   outputStore,   SizeVec3Type{k_DimX, k_DimY, k_DimZ}, structuringElement, boxOffsets, ObjectMorphOp::Erode, k_ObjectValue, k_BackgroundValue,
@@ -284,9 +284,9 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: adaptive 3D batches preser
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
   const std::vector<int16> input = MakeObjectPattern<int16>(k_DimX, k_DimY, k_DimZ, k_ObjectValue, int16{0});
   const StructuringElement structuringElement = MakeStructuringElement(KernelType::Ball, k_Radius);
-  const std::vector<SEOffset> boxOffsets = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const std::vector<SEOffset> boxOffsets = image_processing::detail::MakeFullBoxNeighborOffsets();
 
-  auto planResult = ImageProcessing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(k_Radius[2]), k_AdaptiveTargetBytes);
+  auto planResult = image_processing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(k_Radius[2]), k_AdaptiveTargetBytes);
   SIMPLNX_RESULT_REQUIRE_VALID(planResult);
   const auto& plan = planResult.value();
   REQUIRE(plan.output_batch_depth > 1);
@@ -324,7 +324,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: adaptive 3D batches preser
     REQUIRE(outputStore.maxWriteValues() == 5 * k_SliceValues);
   }
 
-  auto boundedPlanResult = ImageProcessing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(k_Radius[2]), /*targetBytes=*/3003);
+  auto boundedPlanResult = image_processing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(k_Radius[2]), /*targetBytes=*/3003);
   SIMPLNX_RESULT_REQUIRE_VALID(boundedPlanResult);
   REQUIRE(boundedPlanResult.value().output_batch_depth == 1);
 }
@@ -338,22 +338,22 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: resident state requires a 
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto requiredResult = ImageProcessing::detail::CalculateObjectMorphologyResidentWorkingMemoryBytes<int16>(dims);
+  auto requiredResult = image_processing::detail::CalculateObjectMorphologyResidentWorkingMemoryBytes<int16>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(requiredResult);
   REQUIRE(requiredResult.value() == k_ValueCount * 2 * sizeof(int16));
   REQUIRE(requiredResult.value() == 128 * k_MiB);
-  Result<usize> overflowDimsResult = ImageProcessing::detail::CalculateObjectMorphologyResidentWorkingMemoryBytes<int32>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  Result<usize> overflowDimsResult = image_processing::detail::CalculateObjectMorphologyResidentWorkingMemoryBytes<int32>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowDimsResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseObjectMorphologyResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseObjectMorphologyResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseObjectMorphologyResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseObjectMorphologyResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
   manager.clear();
   manager.setBudgetBytes(384 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveObjectMorphologyResidentWorkingMemory<int16>(dims);
+    auto allocationResult = image_processing::detail::ReserveObjectMorphologyResidentWorkingMemory<int16>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 96 * k_MiB);
@@ -362,7 +362,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: resident state requires a 
 
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveObjectMorphologyResidentWorkingMemory<int16>(dims);
+    auto allocationResult = image_processing::detail::ReserveObjectMorphologyResidentWorkingMemory<int16>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == requiredResult.value());
@@ -385,7 +385,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: real-OOC selector uses res
   const std::vector<int16> input = MakeObjectPattern<int16>(k_DimX, k_DimY, k_DimZ, k_ObjectValue, int16{0});
   const std::vector<int16> expected = ObjectMorphologyOracle<int16>(input, k_DimX, k_DimY, k_DimZ, KernelType::Box, radius, ObjectMorphOp::Erode, k_ObjectValue, k_BackgroundValue);
   const StructuringElement structuringElement = MakeStructuringElement(KernelType::Box, radius);
-  const std::vector<SEOffset> boxOffsets = ImageProcessing::detail::MakeFullBoxNeighborOffsets();
+  const std::vector<SEOffset> boxOffsets = image_processing::detail::MakeFullBoxNeighborOffsets();
 
   DataStructure dispatchDataStructure;
   auto* dispatchInputPtr = unit_test::CreateTestDataArray<int16>(dispatchDataStructure, "dispatch input", {k_DimZ, k_DimY, k_DimX}, {1});
@@ -420,7 +420,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: real-OOC selector uses res
   };
 
   const auto partialTransfers = run(k_PartialBudgetBytes);
-  auto partialPlanResult = ImageProcessing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(radius[2]), k_PartialBudgetBytes / 4);
+  auto partialPlanResult = image_processing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(radius[2]), k_PartialBudgetBytes / 4);
   SIMPLNX_RESULT_REQUIRE_VALID(partialPlanResult);
   const auto& partialPlan = partialPlanResult.value();
   REQUIRE(partialTransfers[0] > 1);
@@ -428,7 +428,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: real-OOC selector uses res
   REQUIRE(partialTransfers[2] == (k_DimZ + partialPlan.output_batch_depth - 1) / partialPlan.output_batch_depth);
   REQUIRE(partialTransfers[3] == (partialPlan.output_batch_depth + static_cast<usize>(radius[2])) * k_DimX * k_DimY);
 
-  auto undersizedPlanResult = ImageProcessing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(radius[2]), /*targetBytes=*/671);
+  auto undersizedPlanResult = image_processing::detail::CreateObjectMorphology3DPlan<int16>(dims, static_cast<usize>(radius[2]), /*targetBytes=*/671);
   SIMPLNX_RESULT_REQUIRE_INVALID(undersizedPlanResult);
   REQUIRE(undersizedPlanResult.errors().front().code == -8765);
   const auto undersizedTransfers = run(/*budgetBytes=*/512);
@@ -448,7 +448,7 @@ TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: real-OOC selector uses res
 
 TEST_CASE("NXImageProcessing::ObjectMorphologyEngine: bounded 2D planner accounts for input, mask, and output", "[NXImageProcessing][ObjectMorphologyEngine]")
 {
-  using ImageProcessing::detail::CreateObjectMorphology2DPlan;
+  using image_processing::detail::CreateObjectMorphology2DPlan;
 
   SECTION("full-width blocks")
   {

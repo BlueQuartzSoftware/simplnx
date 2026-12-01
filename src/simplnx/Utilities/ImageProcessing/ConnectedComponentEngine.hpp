@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1556,4 +1556,4 @@ Result<uint32> CountConnectedComponents(const AbstractDataStore<T>& inStore, con
   }
   return Result<uint32>{numComponents};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

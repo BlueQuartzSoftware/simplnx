@@ -54,7 +54,7 @@ Parameters RelabelComponentImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -82,8 +82,8 @@ IFilter::PreflightResult RelabelComponentImageFilter::preflightImpl(const DataSt
   // requireScalar=true: relabeling operates on a scalar label image. The output is SameAsInput (type-preserving).
   // IntegerOnly admits ONLY integer scalar types (the legacy IntegerScalarPixelIdTypeList); float input is rejected.
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
-                                                                                                                     /*requireScalar=*/true);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath,
+                                                                                                                            /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
 
@@ -97,7 +97,7 @@ Result<> RelabelComponentImageFilter::executeImpl(DataStructure& dataStructure, 
   auto minimumObjectSize = filterArgs.value<uint64>(k_MinimumObjectSize_Key);
   auto sortByObjectSize = filterArgs.value<bool>(k_SortByObjectSize_Key);
 
-  return ImageProcessing::ExecuteRelabelComponentImageFilter(dataStructure, selectedInputArray, outputArrayPath, minimumObjectSize, sortByObjectSize, shouldCancel, messageHandler);
+  return image_processing::ExecuteRelabelComponentImageFilter(dataStructure, selectedInputArray, outputArrayPath, minimumObjectSize, sortByObjectSize, shouldCancel, messageHandler);
 }
 
 namespace

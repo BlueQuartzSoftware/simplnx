@@ -61,8 +61,8 @@ const std::string k_CentroidsName = "Centroids";
 struct Scaffold
 {
   DataStructure ds;
-  DataPath geomPath;
-  DataPath featureIdsPath;
+  DataPath geom_path;
+  DataPath feature_ids_path;
   DataPath feature_am_path;
   DataPath centroids_path;
 };
@@ -202,9 +202,9 @@ inline static Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<floa
 
   AttributeMatrix::Create(s.ds, k_FeatureAMName, ShapeType{numFeatures}, imageGeomPtr->getId());
 
-  s.geomPath = DataPath({k_GeomName});
-  s.featureIdsPath = s.geomPath.createChildPath(k_CellAMName).createChildPath(k_FeatureIdsName);
-  s.feature_am_path = s.geomPath.createChildPath(k_FeatureAMName);
+  s.geom_path = DataPath({k_GeomName});
+  s.feature_ids_path = s.geom_path.createChildPath(k_CellAMName).createChildPath(k_FeatureIdsName);
+  s.feature_am_path = s.geom_path.createChildPath(k_FeatureAMName);
   s.centroids_path = s.feature_am_path.createChildPath(k_CentroidsName);
   return s;
 }
@@ -212,8 +212,8 @@ inline static Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<floa
 inline static Arguments MakeArguments(const Scaffold& s, bool isPeriodic)
 {
   Arguments args;
-  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(s.geomPath));
-  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(s.featureIdsPath));
+  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(s.geom_path));
+  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(s.feature_ids_path));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(s.feature_am_path));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CentroidsArrayName_Key, std::make_any<std::string>(k_CentroidsName));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_IsPeriodic_Key, std::make_any<bool>(isPeriodic));
@@ -228,8 +228,8 @@ inline static std::shared_ptr<CentroidsObservedReadStore> ObserveIds(Scaffold& s
   {
     (*observed)[index] = values[index];
   }
-  REQUIRE_NOTHROW(s.ds.getDataRefAs<Int32ArrayType>(s.featureIdsPath));
-  auto& array = s.ds.getDataRefAs<Int32ArrayType>(s.featureIdsPath);
+  REQUIRE_NOTHROW(s.ds.getDataRefAs<Int32ArrayType>(s.feature_ids_path));
+  auto& array = s.ds.getDataRefAs<Int32ArrayType>(s.feature_ids_path);
   auto result = array.setDataStore(observed);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   return observed;
@@ -252,9 +252,9 @@ inline static void PrepareSentinelOutput(Scaffold& s, usize featureCount)
 inline static Result<> RunDirect(Scaffold& s, const std::atomic_bool& cancel)
 {
   ComputeFeatureCentroidsInputValues inputs;
-  inputs.feature_ids_array_path = s.featureIdsPath;
+  inputs.feature_ids_array_path = s.feature_ids_path;
   inputs.centroids_array_path = s.centroids_path;
-  inputs.image_geometry_path = s.geomPath;
+  inputs.image_geometry_path = s.geom_path;
   inputs.feature_attribute_matrix_path = s.feature_am_path;
   inputs.is_periodic = true;
   const IFilter::MessageHandler handler{};
@@ -398,8 +398,8 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 65536-block tai
   featureIds[k_BlockTuples - 1] = 1;
   featureIds[k_BlockTuples] = 1;
   auto fixture = centroid_toy::Build(k_BlockTuples + 1, 1, 1, {2.0F, 3.0F, 4.0F}, {10.0F, -2.0F, 7.0F}, 3, featureIds);
-  REQUIRE_NOTHROW(fixture.ds.getDataRefAs<Int32ArrayType>(fixture.featureIdsPath));
-  auto& idsArray = fixture.ds.getDataRefAs<Int32ArrayType>(fixture.featureIdsPath);
+  REQUIRE_NOTHROW(fixture.ds.getDataRefAs<Int32ArrayType>(fixture.feature_ids_path));
+  auto& idsArray = fixture.ds.getDataRefAs<Int32ArrayType>(fixture.feature_ids_path);
   auto store = data_store_utilities::ConvertDataStore<int32>(idsArray.getDataStoreRef(), "HDF5-OOC");
   REQUIRE(store != nullptr);
   auto replaceResult = idsArray.setDataStore(store);
@@ -422,8 +422,8 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 wrapped weighte
   const PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
   const std::vector<int32> ids = {1, 2, 2, 1, 1, 1, 2, 2, 2, 1, 2, 2, 2, 2, 2};
   auto fixture = Build(5, 3, 1, {1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}, 3, ids);
-  REQUIRE_NOTHROW(fixture.ds.getDataRefAs<Int32ArrayType>(fixture.featureIdsPath));
-  auto& idsArray = fixture.ds.getDataRefAs<Int32ArrayType>(fixture.featureIdsPath);
+  REQUIRE_NOTHROW(fixture.ds.getDataRefAs<Int32ArrayType>(fixture.feature_ids_path));
+  auto& idsArray = fixture.ds.getDataRefAs<Int32ArrayType>(fixture.feature_ids_path);
   auto store = data_store_utilities::ConvertDataStore<int32>(idsArray.getDataStoreRef(), "HDF5-OOC");
   REQUIRE(store != nullptr);
   auto replaceResult = idsArray.setDataStore(store);
@@ -464,7 +464,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 wrapped weighte
         const PreferencesSentinel buildResident(DataStorageMode::ForceInCore, 0);
         return Build(k_DimX, k_DimY, 1, {1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}, k_DimY + 2, timingIds);
       }();
-      auto& timingIdsArray = timingFixture.ds.getDataRefAs<Int32ArrayType>(timingFixture.featureIdsPath);
+      auto& timingIdsArray = timingFixture.ds.getDataRefAs<Int32ArrayType>(timingFixture.feature_ids_path);
       REQUIRE(timingIdsArray.getDataStoreRef().getStoreType() == IDataStore::StoreType::InMemory);
       auto hdf5Store = data_store_utilities::ConvertDataStore<int32>(timingIdsArray.getDataStoreRef(), "HDF5-OOC");
       REQUIRE(hdf5Store != nullptr);
@@ -977,8 +977,8 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: checked working sizes", "
     {
       auto fixture = Build(1, 1, 1, {1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}, 2, {0});
       PrepareSentinelOutput(fixture, 2);
-      REQUIRE_NOTHROW(fixture.ds.getDataRefAs<ImageGeom>(fixture.geomPath));
-      fixture.ds.getDataRefAs<ImageGeom>(fixture.geomPath).setDimensions(dimensions);
+      REQUIRE_NOTHROW(fixture.ds.getDataRefAs<ImageGeom>(fixture.geom_path));
+      fixture.ds.getDataRefAs<ImageGeom>(fixture.geom_path).setDimensions(dimensions);
       const auto result = RunDirect(fixture, cancel);
       SIMPLNX_RESULT_REQUIRE_INVALID(result);
       REQUIRE(result.errors().front().code == -5320);
@@ -997,8 +997,8 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: Error - FeatureId exceeds
 
   ComputeFeatureCentroidsFilter filter;
   Arguments args;
-  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(s.geomPath));
-  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(s.featureIdsPath));
+  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(s.geom_path));
+  args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(s.feature_ids_path));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(s.feature_am_path));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CentroidsArrayName_Key, std::make_any<std::string>(k_CentroidsName));
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_IsPeriodic_Key, std::make_any<bool>(false));
@@ -1041,13 +1041,13 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: Bulk boundary and failure
     {
       (*failingStore)[cellIdx] = 1;
     }
-    auto setStoreResult = scaffold.ds.getDataRefAs<Int32ArrayType>(scaffold.featureIdsPath).setDataStore(failingStore);
+    auto setStoreResult = scaffold.ds.getDataRefAs<Int32ArrayType>(scaffold.feature_ids_path).setDataStore(failingStore);
     SIMPLNX_RESULT_REQUIRE_VALID(setStoreResult);
 
     ComputeFeatureCentroidsFilter filter;
     Arguments args;
-    args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(scaffold.geomPath));
-    args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(scaffold.featureIdsPath));
+    args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(scaffold.geom_path));
+    args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(scaffold.feature_ids_path));
     args.insertOrAssign(ComputeFeatureCentroidsFilter::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(scaffold.feature_am_path));
     args.insertOrAssign(ComputeFeatureCentroidsFilter::k_CentroidsArrayName_Key, std::make_any<std::string>(k_CentroidsName));
     args.insertOrAssign(ComputeFeatureCentroidsFilter::k_IsPeriodic_Key, std::make_any<bool>(false));

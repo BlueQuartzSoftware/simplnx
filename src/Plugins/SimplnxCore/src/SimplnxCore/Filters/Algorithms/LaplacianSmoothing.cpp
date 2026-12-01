@@ -46,12 +46,12 @@ using SmoothingIndexType = IGeometry::MeshIndexType;
 struct SmoothingWorkspace
 {
   CacheMemoryBudgetManager::WorkingMemoryReservation reservation;
-  std::vector<float32> Vertices;
-  std::vector<SmoothingIndexType> Edges;
+  std::vector<float32> vertices;
+  std::vector<SmoothingIndexType> edges;
   std::vector<usize> order;
   std::vector<float32> gathered;
-  std::vector<float32> Page;
-  std::unique_ptr<ITemporaryRecordStore> Temporary;
+  std::vector<float32> page;
+  std::unique_ptr<ITemporaryRecordStore> temporary;
   usize edge_capacity = 0;
   usize publication_capacity = 0;
   bool cache_vertices = false;
@@ -65,11 +65,11 @@ struct SmoothingWorkspace
  */
 void ReleaseSmoothingCompute(SmoothingWorkspace& work)
 {
-  std::vector<float32>().swap(work.Vertices);
-  std::vector<SmoothingIndexType>().swap(work.Edges);
+  std::vector<float32>().swap(work.vertices);
+  std::vector<SmoothingIndexType>().swap(work.edges);
   std::vector<usize>().swap(work.order);
   std::vector<float32>().swap(work.gathered);
-  std::vector<float32>().swap(work.Page);
+  std::vector<float32>().swap(work.page);
   work.reservation = {};
 }
 
@@ -193,12 +193,12 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
                                              requested, granted, k_GatherUnit, vertexBytes <= k_Maximum - k_EdgeUnit ? vertexBytes + k_EdgeUnit : k_Maximum));
   }
   work.publication_capacity = std::min(vertexCount, std::max(usize{1}, granted / k_VertexUnit));
-  work.Vertices.resize(work.cache_vertices ? vertexCount * 3 : 0);
-  work.Edges.resize((work.cache_edges ? edgeCount : work.edge_capacity) * 2);
+  work.vertices.resize(work.cache_vertices ? vertexCount * 3 : 0);
+  work.edges.resize((work.cache_edges ? edgeCount : work.edge_capacity) * 2);
   Result<> result;
   if(work.cache_vertices)
   {
-    result = meshing_utilities::detail::MergeTransferResult(result, vertices.copyIntoBuffer(0, {work.Vertices.data(), work.Vertices.size()}));
+    result = meshing_utilities::detail::MergeTransferResult(result, vertices.copyIntoBuffer(0, {work.vertices.data(), work.vertices.size()}));
     if(result.invalid())
     {
       return meshing_utilities::detail::WithTransferFailureContext(std::move(result), [&] { return MakeErrorResult(-561, "Error reading smoothing vertex coordinates."); });
@@ -209,7 +209,7 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
     const usize pageVertices = std::min(vertexCount, work.edge_capacity * 2);
     work.order.resize(work.edge_capacity * 2);
     work.gathered.resize(work.edge_capacity * 6);
-    work.Page.resize(pageVertices * 3);
+    work.page.resize(pageVertices * 3);
     work.publication_capacity = pageVertices;
     TemporaryRecordStoreConfig config;
     config.record_size = k_VertexUnit;
@@ -225,18 +225,18 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
     {
       return MergeResults(MergeResults(std::move(result), ConvertResult(std::move(created))), MakeErrorResult(-568, "Smoothing temporary-record provider returned a null coordinate store."));
     }
-    work.Temporary = std::move(created.value());
+    work.temporary = std::move(created.value());
     result = MergeResults(std::move(result), ConvertResult(std::move(created)));
     for(usize first = 0; first < vertexCount;)
     {
       const usize count = std::min(pageVertices, vertexCount - first);
-      result = meshing_utilities::detail::MergeTransferResult(result, vertices.copyIntoBuffer(first * 3, {work.Page.data(), count * 3}));
+      result = meshing_utilities::detail::MergeTransferResult(result, vertices.copyIntoBuffer(first * 3, {work.page.data(), count * 3}));
       if(result.invalid())
       {
         return meshing_utilities::detail::WithTransferFailureContext(
             std::move(result), [&] { return MakeErrorResult(-561, fmt::format("Error reading smoothing coordinates at vertex {} ({} vertices).", first, count)); });
       }
-      result = meshing_utilities::detail::MergeTransferResult(result, WriteTemporaryCoordinates(*work.Temporary, first, {work.Page.data(), count * 3}));
+      result = meshing_utilities::detail::MergeTransferResult(result, WriteTemporaryCoordinates(*work.temporary, first, {work.page.data(), count * 3}));
       if(result.invalid())
       {
         return meshing_utilities::detail::WithTransferFailureContext(
@@ -247,7 +247,7 @@ Result<> PrepareSmoothingWorkspace(SmoothingWorkspace& work, const Float32Abstra
   }
   if(work.cache_edges)
   {
-    result = meshing_utilities::detail::MergeTransferResult(result, edges.copyIntoBuffer(0, {work.Edges.data(), work.Edges.size()}));
+    result = meshing_utilities::detail::MergeTransferResult(result, edges.copyIntoBuffer(0, {work.edges.data(), work.edges.size()}));
     if(result.invalid())
     {
       return meshing_utilities::detail::WithTransferFailureContext(std::move(result), [&] { return MakeErrorResult(-562, "Error reading smoothing edges."); });
@@ -265,14 +265,14 @@ Result<> AccumulateSmoothingDeltas(SmoothingWorkspace& work, const AbstractDataS
     const usize count = std::min(work.edge_capacity, edgeCount - first);
     if(!work.cache_edges)
     {
-      result = meshing_utilities::detail::MergeTransferResult(result, edges.copyIntoBuffer(first * 2, {work.Edges.data(), count * 2}));
+      result = meshing_utilities::detail::MergeTransferResult(result, edges.copyIntoBuffer(first * 2, {work.edges.data(), count * 2}));
       if(result.invalid())
       {
         return meshing_utilities::detail::WithTransferFailureContext(std::move(result),
                                                                      [&] { return MakeErrorResult(-562, fmt::format("Error reading smoothing edges at edge {} ({} edges).", first, count)); });
       }
     }
-    const auto block = nonstd::span<const SmoothingIndexType>(work.Edges.data(), work.Edges.size()).subspan(work.cache_edges ? first * 2 : 0, count * 2);
+    const auto block = nonstd::span<const SmoothingIndexType>(work.edges.data(), work.edges.size()).subspan(work.cache_edges ? first * 2 : 0, count * 2);
     for(usize endpoint = 0; endpoint < count * 2; ++endpoint)
     {
       if(block[endpoint] >= vertexCount)
@@ -284,7 +284,7 @@ Result<> AccumulateSmoothingDeltas(SmoothingWorkspace& work, const AbstractDataS
     if(!work.cache_vertices)
     {
       result = meshing_utilities::detail::MergeTransferResult(
-          result, meshing_utilities::detail::GatherVertexCoordinates(*work.Temporary, block, {work.order.data(), count * 2}, {work.gathered.data(), count * 6}, {work.Page.data(), work.Page.size()}));
+          result, meshing_utilities::detail::GatherVertexCoordinates(*work.temporary, block, {work.order.data(), count * 2}, {work.gathered.data(), count * 6}, {work.page.data(), work.page.size()}));
       if(result.invalid())
       {
         return meshing_utilities::detail::WithTransferFailureContext(std::move(result),
@@ -296,7 +296,7 @@ Result<> AccumulateSmoothingDeltas(SmoothingWorkspace& work, const AbstractDataS
       const usize in1 = static_cast<usize>(block[edge * 2]);
       const usize in2 = static_cast<usize>(block[(edge * 2) + 1]);
       const nonstd::span<const float32> coordinates =
-          work.cache_vertices ? nonstd::span<const float32>(work.Vertices.data(), work.Vertices.size()) : nonstd::span<const float32>(work.gathered.data(), work.gathered.size());
+          work.cache_vertices ? nonstd::span<const float32>(work.vertices.data(), work.vertices.size()) : nonstd::span<const float32>(work.gathered.data(), work.gathered.size());
       const usize firstOffset = work.cache_vertices ? in1 * 3 : edge * 6;
       const usize secondOffset = work.cache_vertices ? in2 * 3 : (edge * 6) + 3;
       const auto firstPoint = coordinates.subspan(firstOffset, 3);
@@ -318,16 +318,16 @@ Result<> AccumulateSmoothingDeltas(SmoothingWorkspace& work, const AbstractDataS
 Result<> UpdateSmoothingCoordinates(SmoothingWorkspace& work, const std::vector<float32>& lambdas, std::vector<double>& deltas, std::vector<int32>& connections, bool negativePass, float32 muFactor)
 {
   const usize vertexCount = lambdas.size();
-  const usize capacity = work.cache_vertices ? std::max(usize{1}, vertexCount) : work.Page.size() / 3;
+  const usize capacity = work.cache_vertices ? std::max(usize{1}, vertexCount) : work.page.size() / 3;
   Result<> result;
   for(usize first = 0; first < vertexCount;)
   {
     const usize count = std::min(capacity, vertexCount - first);
-    const auto coordinates = work.cache_vertices ? nonstd::span<float32>(work.Vertices.data(), work.Vertices.size()).subspan(first * 3, count * 3) :
-                                                   nonstd::span<float32>(work.Page.data(), work.Page.size()).first(count * 3);
+    const auto coordinates = work.cache_vertices ? nonstd::span<float32>(work.vertices.data(), work.vertices.size()).subspan(first * 3, count * 3) :
+                                                   nonstd::span<float32>(work.page.data(), work.page.size()).first(count * 3);
     if(!work.cache_vertices)
     {
-      result = meshing_utilities::detail::MergeTransferResult(result, ReadTemporaryCoordinates(*work.Temporary, first, coordinates));
+      result = meshing_utilities::detail::MergeTransferResult(result, ReadTemporaryCoordinates(*work.temporary, first, coordinates));
       if(result.invalid())
       {
         return result;
@@ -348,7 +348,7 @@ Result<> UpdateSmoothingCoordinates(SmoothingWorkspace& work, const std::vector<
     }
     if(!work.cache_vertices)
     {
-      result = meshing_utilities::detail::MergeTransferResult(result, WriteTemporaryCoordinates(*work.Temporary, first, {coordinates.data(), coordinates.size()}));
+      result = meshing_utilities::detail::MergeTransferResult(result, WriteTemporaryCoordinates(*work.temporary, first, {coordinates.data(), coordinates.size()}));
       if(result.invalid())
       {
         return meshing_utilities::detail::WithTransferFailureContext(
@@ -404,11 +404,11 @@ Result<> PublishSmoothedCoordinates(SmoothingWorkspace& work, Float32AbstractDat
   if(work.cache_vertices)
   {
     auto storage = std::as_writable_bytes(std::span<double>(terminalDelta));
-    if(work.Vertices.size() != vertexCount * 3 || coordinateBytes > storage.size())
+    if(work.vertices.size() != vertexCount * 3 || coordinateBytes > storage.size())
     {
       return MakeErrorResult(-574, "Completed smoothing coordinates do not fit the existing terminal delta storage.");
     }
-    std::memcpy(storage.data(), work.Vertices.data(), coordinateBytes);
+    std::memcpy(storage.data(), work.vertices.data(), coordinateBytes);
     staged = storage.first(coordinateBytes);
   }
   const usize preferredCapacity = work.publication_capacity;
@@ -422,7 +422,7 @@ Result<> PublishSmoothedCoordinates(SmoothingWorkspace& work, Float32AbstractDat
       return MakeErrorResult(-575, fmt::format("Smoothing publication needs {} working bytes for its first XYZ tuple, but received {}.", 3 * sizeof(float32), firstReservation.sizeBytes()));
     }
     std::array<float32, 3> first{};
-    result = meshing_utilities::detail::MergeTransferResult(result, ReadPublicationCoordinates(work.Temporary.get(), staged, 0, {first.data(), first.size()}));
+    result = meshing_utilities::detail::MergeTransferResult(result, ReadPublicationCoordinates(work.temporary.get(), staged, 0, {first.data(), first.size()}));
     if(result.invalid())
     {
       return result;
@@ -449,7 +449,7 @@ Result<> PublishSmoothedCoordinates(SmoothingWorkspace& work, Float32AbstractDat
   for(usize first = 1; first < vertexCount;)
   {
     const usize count = std::min(capacity, vertexCount - first);
-    result = meshing_utilities::detail::MergeTransferResult(result, ReadPublicationCoordinates(work.Temporary.get(), staged, first, {page.data(), count * 3}));
+    result = meshing_utilities::detail::MergeTransferResult(result, ReadPublicationCoordinates(work.temporary.get(), staged, first, {page.data(), count * 3}));
     if(result.invalid())
     {
       return result;

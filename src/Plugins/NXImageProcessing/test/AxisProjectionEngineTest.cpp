@@ -27,8 +27,8 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
-namespace projection_detail = nx::core::ImageProcessing::detail;
+using namespace nx::core::image_processing;
+namespace projection_detail = nx::core::image_processing::detail;
 
 namespace
 {
@@ -662,8 +662,8 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: projection preflight defers 
     DataStructure dataStructure;
     const DataPath inputPath = buildInput(dataStructure);
     const DataPath outputPath({"Projected Same", "CellData", "Same Output"});
-    auto preflightResult = PreflightAxisProjection<ProjectionScalar, SameAsInput>(dataStructure, DataPath({"Image Geometry"}), inputPath, /*projDim=*/0,
-                                                                                  /*performInPlace=*/false, "Projected Same", "Same Output");
+    auto preflightResult = PreflightAxisProjection<ProjectionScalar, SameAsInputType>(dataStructure, DataPath({"Image Geometry"}), inputPath, /*projDim=*/0,
+                                                                                      /*performInPlace=*/false, "Projected Same", "Same Output");
     requireOutputAction(preflightResult, outputPath);
 
     const Result<> applyResult = preflightResult.value().applyAll(dataStructure, IDataAction::Mode::Execute);

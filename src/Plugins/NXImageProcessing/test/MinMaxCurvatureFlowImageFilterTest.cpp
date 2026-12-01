@@ -110,9 +110,9 @@ TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: preflight guards",
     args.insertOrAssign(MinMaxFilterType::k_StencilRadius_Key, std::make_any<int32>(2));
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == nx::core::ImageProcessing::k_NonScalarInput);
+    REQUIRE(result.output_actions.errors().front().code == nx::core::image_processing::k_NonScalarInput);
   }
-  SECTION("scalar float input creates a SameAsInput output")
+  SECTION("scalar float input creates a SameAsInputType output")
   {
     DataStructure dataStructure;
     const std::vector<float32> field = MakeRamp<float32>(6, 6, 1);

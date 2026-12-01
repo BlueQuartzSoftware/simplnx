@@ -266,7 +266,7 @@ inline DataPath BuildAheImage(DataStructure& dataStructure, usize dimX, usize di
 }
 
 /**
- * @brief Runs the public @ref nx::core::ImageProcessing::ApplyAdaptiveHistogramEqualization entry on an
+ * @brief Runs the public @ref nx::core::image_processing::ApplyAdaptiveHistogramEqualization entry on an
  *        in-memory DataStore and returns the output as a flat vector.
  */
 template <class T>
@@ -281,7 +281,7 @@ inline std::vector<T> RunApplyAhe(const std::vector<T>& input, usize dimX, usize
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
 
-  const Result<> result = ImageProcessing::ApplyAdaptiveHistogramEqualization<T>(inStore, outStore, SizeVec3Type{dimX, dimY, dimZ}, radius, alpha, beta, shouldCancel, messageHandler);
+  const Result<> result = image_processing::ApplyAdaptiveHistogramEqualization<T>(inStore, outStore, SizeVec3Type{dimX, dimY, dimZ}, radius, alpha, beta, shouldCancel, messageHandler);
   REQUIRE(result.valid());
 
   std::vector<T> out(input.size());
@@ -316,9 +316,9 @@ inline void RunAheFilter(IFilter& filter, DataStructure& dataStructure, const Da
 // comparisons, separate from the independent correctness oracle above. Do not clip these reference loops.
 namespace unclipped
 {
-using nx::core::ImageProcessing::detail::AdaptiveEqualizationSgn;
+using nx::core::image_processing::detail::AdaptiveEqualizationSgn;
 template <class T>
-void AdaptiveHistogramEqualizationPlaneBody(const nx::core::ImageProcessing::detail::AdaptiveHistogramEqualizationPlaneBody<T>& body, const Range& range)
+void AdaptiveHistogramEqualizationPlaneBody(const nx::core::image_processing::detail::AdaptiveHistogramEqualizationPlaneBody<T>& body, const Range& range)
 {
   const auto& [slab, outPlane, dimX, dimY, dimZ, rx, ry, rz, zLo, z, minValue, iscale, alpha, beta] = body;
   const usize sliceValues = dimX * dimY;
@@ -383,7 +383,7 @@ void AdaptiveHistogramEqualizationPlaneBody(const nx::core::ImageProcessing::det
 }
 
 template <class T>
-void AdaptiveHistogramEqualizationLutPlaneBody(const nx::core::ImageProcessing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T>& body, const Range& range)
+void AdaptiveHistogramEqualizationLutPlaneBody(const nx::core::image_processing::detail::AdaptiveHistogramEqualizationLutPlaneBody<T>& body, const Range& range)
 {
   const auto& [slab, outPlane, dimX, dimY, dimZ, rx, ry, rz, zLo, z, minValue, iscale, beta, gLut, dMin, lutSize] = body;
   const usize sliceValues = dimX * dimY;
@@ -450,7 +450,7 @@ void AdaptiveHistogramEqualizationLutPlaneBody(const nx::core::ImageProcessing::
 }
 
 template <class T>
-void AdaptiveHistogramEqualization2DBlockBody(const nx::core::ImageProcessing::detail::AdaptiveHistogramEqualization2DBlockBody<T>& body, const Range& range)
+void AdaptiveHistogramEqualization2DBlockBody(const nx::core::image_processing::detail::AdaptiveHistogramEqualization2DBlockBody<T>& body, const Range& range)
 {
   const auto& [input, output, dimX, dimY, radiusX, radiusY, inputXBegin, inputYBegin, inputWidth, outputXBegin, outputYBegin, outputWidth, minValue, iscale, alpha, beta, shouldCancel] = body;
   const int64 dimXi = static_cast<int64>(dimX);
@@ -502,7 +502,7 @@ void AdaptiveHistogramEqualization2DBlockBody(const nx::core::ImageProcessing::d
 }
 
 template <class T>
-void AdaptiveHistogramEqualizationLut2DBlockBody(const nx::core::ImageProcessing::detail::AdaptiveHistogramEqualizationLut2DBlockBody<T>& body, const Range& range)
+void AdaptiveHistogramEqualizationLut2DBlockBody(const nx::core::image_processing::detail::AdaptiveHistogramEqualizationLut2DBlockBody<T>& body, const Range& range)
 {
   const auto& [input, output, dimX, dimY, radiusX, radiusY, inputXBegin, inputYBegin, inputWidth, outputXBegin, outputYBegin, outputWidth, minValue, iscale, beta, lookupTable, differenceMinimum,
                lookupTableSize, shouldCancel] = body;

@@ -100,8 +100,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: l
 TEST_CASE("NXImageProcessing::StandardDeviationProjectionImageFilter: large-offset staged and bounded deviation", "[NXImageProcessing][StandardDeviationProjectionImageFilter][StdDevStability]")
 {
   unit_test::LoadPlugins();
-  namespace projection_detail = nx::core::ImageProcessing::detail;
-  using nx::core::ImageProcessing::StdDevReduce;
+  namespace projection_detail = nx::core::image_processing::detail;
+  using nx::core::image_processing::StdDevReduce;
   const usize projDim = GENERATE(0, 1, 2);
   CAPTURE(projDim);
   SizeVec3Type dims = {1, 1, 1};

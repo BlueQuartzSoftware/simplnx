@@ -11,7 +11,7 @@ namespace hdf5
 class SIMPLNX_EXPORT VertexGeomIO : public INodeGeom0dIO
 {
 public:
-  using data_type = VertexGeom;
+  using DataObjectType = VertexGeom;
 
   /**
    * @brief Default constructor.
@@ -50,12 +50,12 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const VertexGeom& geometry, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const VertexGeom& geometry, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @brief Attempts to write the DataObject to HDF5.
    * Returns an error if the DataObject cannot be cast to a VertexGeom.
-   * Otherwise, this method returns writeData(...)
+   * Otherwise, this method returns WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

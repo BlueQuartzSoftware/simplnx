@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -83,7 +83,7 @@ std::vector<T> RunCurvatureFlow(const std::vector<T>& field, usize dx, usize dy,
   DataStore<T> outStore(ShapeType{dz, dy, dx}, ShapeType{1}, static_cast<T>(0));
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const nx::core::ImageProcessing::detail::CurvatureFlowFn fn{};
+  const nx::core::image_processing::detail::CurvatureFlowFn fn{};
   const Result<> r = ApplyFiniteDifference<T>(inStore, outStore, SizeVec3Type{dx, dy, dz}, std::move(spacing), fn, timeStep, nIter, shouldCancel, messageHandler);
   REQUIRE(r.valid());
   std::vector<T> out(field.size());
@@ -103,18 +103,18 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: resident state requires a 
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto float64WorkResult = ImageProcessing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float32, float64>(dims);
+  auto float64WorkResult = image_processing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float32, float64>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(float64WorkResult);
   REQUIRE(float64WorkResult.value() == 198 * k_MiB);
-  auto float32WorkResult = ImageProcessing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float32, float32>(dims);
+  auto float32WorkResult = image_processing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float32, float32>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(float32WorkResult);
   REQUIRE(float32WorkResult.value() == 131 * k_MiB);
-  auto overflowResult = ImageProcessing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float64, float64>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  auto overflowResult = image_processing::detail::CalculateFiniteDifferenceResidentWorkingMemoryBytes<float64, float64>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(overflowResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseFiniteDifferenceResidentState(dims, 1));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseFiniteDifferenceResidentState(SizeVec3Type{k_DimX, k_DimY, 1}, 1));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseFiniteDifferenceResidentState(dims, 0));
+  REQUIRE(image_processing::detail::ShouldUseFiniteDifferenceResidentState(dims, 1));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseFiniteDifferenceResidentState(SizeVec3Type{k_DimX, k_DimY, 1}, 1));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseFiniteDifferenceResidentState(dims, 0));
 
   // Cache budgets of at most 1 GiB avoid the machine-dependent upper cap.
   auto& manager = CacheMemoryBudgetManager::Instance();
@@ -122,7 +122,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: resident state requires a 
   manager.clear();
   REQUIRE_FALSE(manager.setBudgetBytes(768 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveFiniteDifferenceResidentWorkingMemory<float32, float64>(dims);
+    auto allocationResult = image_processing::detail::ReserveFiniteDifferenceResidentWorkingMemory<float32, float64>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 192 * k_MiB);
@@ -131,7 +131,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: resident state requires a 
 
   REQUIRE_FALSE(manager.setBudgetBytes(1024 * k_MiB));
   {
-    auto allocationResult = ImageProcessing::detail::ReserveFiniteDifferenceResidentWorkingMemory<float32, float64>(dims);
+    auto allocationResult = image_processing::detail::ReserveFiniteDifferenceResidentWorkingMemory<float32, float64>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == float64WorkResult.value());
@@ -170,7 +170,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: real-OOC selector uses res
 
     std::atomic_bool shouldCancel{false};
     IFilter::MessageHandler messageHandler{};
-    const ImageProcessing::detail::CurvatureFlowFn function{};
+    const image_processing::detail::CurvatureFlowFn function{};
     auto applyFiniteDifferenceResult = ApplyFiniteDifference(inputStore, outputStore, dims, FloatVec3Type{1.0f, 1.0f, 1.0f}, function, 0.05, 2, shouldCancel, messageHandler);
     SIMPLNX_RESULT_REQUIRE_VALID(applyFiniteDifferenceResult);
     for(usize index = 0; index < expected.size(); ++index)
@@ -212,10 +212,10 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: final 3D iteration writes 
   OutOfCoreTransferCountingDataStore<float64> secondStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0);
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const ImageProcessing::detail::CurvatureFlowFn function{};
+  const image_processing::detail::CurvatureFlowFn function{};
   const std::array<double, 3> scales{1.0, 1.0, 1.0};
-  const Result<> result = ImageProcessing::ApplyFiniteDifference3DPingPong<float32, ImageProcessing::detail::CurvatureFlowFn, float64>(inputStore, outputStore, firstStore, secondStore, dims, scales,
-                                                                                                                                       function, 0.05, 1, shouldCancel, messageHandler);
+  const Result<> result = image_processing::ApplyFiniteDifference3DPingPong<float32, image_processing::detail::CurvatureFlowFn, float64>(inputStore, outputStore, firstStore, secondStore, dims, scales,
+                                                                                                                                         function, 0.05, 1, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 
   std::vector<float32> actual(field.size());
@@ -245,8 +245,8 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: first anisotropic conducta
 
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const ImageProcessing::detail::GradientAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
-  const Result<> firstIterationResult = ImageProcessing::ApplyFiniteDifference3DPingPong<float32, ImageProcessing::detail::GradientAnisoFn, float64>(
+  const image_processing::detail::GradientAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
+  const Result<> firstIterationResult = image_processing::ApplyFiniteDifference3DPingPong<float32, image_processing::detail::GradientAnisoFn, float64>(
       inputStore, outputStore, firstStore, secondStore, dims, {1.0, 1.0, 1.0}, function, 0.05, /*numberOfIterations=*/1, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(firstIterationResult);
 
@@ -275,8 +275,8 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: later anisotropic conducta
 
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const ImageProcessing::detail::GradientAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
-  const Result<> secondIterationResult = ImageProcessing::ApplyFiniteDifference3DPingPong<float32, ImageProcessing::detail::GradientAnisoFn, float64>(
+  const image_processing::detail::GradientAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
+  const Result<> secondIterationResult = image_processing::ApplyFiniteDifference3DPingPong<float32, image_processing::detail::GradientAnisoFn, float64>(
       inputStore, outputStore, firstStore, secondStore, dims, {1.0, 1.0, 1.0}, function, 0.05, /*numberOfIterations=*/2, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(secondIterationResult);
 
@@ -290,14 +290,14 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: later anisotropic conducta
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: interior range excludes exactly the clamped stencil edge", "[NXImageProcessing][FiniteDifferenceEngine]")
 {
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, 1).begin == 1);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, 1).end == 4);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(6, 2).begin == 2);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(6, 2).end == 4);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, 3).begin == 0);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, 3).end == 0);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, -1).begin == 0);
-  REQUIRE(ImageProcessing::detail::CreateFiniteDifferenceInteriorRange(5, -1).end == 0);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, 1).begin == 1);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, 1).end == 4);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(6, 2).begin == 2);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(6, 2).end == 4);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, 3).begin == 0);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, 3).end == 0);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, -1).begin == 0);
+  REQUIRE(image_processing::detail::CreateFiniteDifferenceInteriorRange(5, -1).end == 0);
 }
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: direct interior neighbors remain bit-exact with clamped edges", "[NXImageProcessing][FiniteDifferenceEngine]")
@@ -318,9 +318,9 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: direct interior neighbors 
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const ImageProcessing::detail::CurvatureAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
+  const image_processing::detail::CurvatureAnisoFn function{/*m_K=*/.m_k = 0.0, /*conductance=*/.conductance = 3.0, /*interval=*/.interval = 1u};
   const Result<> residentResult =
-      ImageProcessing::ApplyFiniteDifference(residentInput, residentOutput, dims, FloatVec3Type{1.0f, 1.0f, 1.0f}, function, 0.05, /*numberOfIterations=*/2, shouldCancel, messageHandler);
+      image_processing::ApplyFiniteDifference(residentInput, residentOutput, dims, FloatVec3Type{1.0f, 1.0f, 1.0f}, function, 0.05, /*numberOfIterations=*/2, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(residentResult);
 
   OutOfCoreTransferCountingDataStore<float32> oocInput(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
@@ -329,7 +329,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: direct interior neighbors 
   OutOfCoreTransferCountingDataStore<float32> secondStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
   auto copyFromBufferResult2 = oocInput.copyFromBuffer(0, nonstd::span<const float32>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult2);
-  const Result<> oocResult = ImageProcessing::ApplyFiniteDifference3DPingPong<float32, ImageProcessing::detail::CurvatureAnisoFn, float32>(
+  const Result<> oocResult = image_processing::ApplyFiniteDifference3DPingPong<float32, image_processing::detail::CurvatureAnisoFn, float32>(
       oocInput, oocOutput, firstStore, secondStore, dims, {1.0, 1.0, 1.0}, function, 0.05, /*numberOfIterations=*/2, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(oocResult);
 
@@ -360,9 +360,9 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: radius-two direct interior
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
   std::atomic_bool shouldCancel{false};
   IFilter::MessageHandler messageHandler{};
-  const ImageProcessing::detail::MinMaxCurvatureFlowFn function{/*radius=*/2};
+  const image_processing::detail::MinMaxCurvatureFlowFn function{/*radius=*/2};
   const Result<> residentResult =
-      ImageProcessing::ApplyFiniteDifference(residentInput, residentOutput, dims, FloatVec3Type{1.0f, 1.0f, 1.0f}, function, 0.05, /*numberOfIterations=*/1, shouldCancel, messageHandler);
+      image_processing::ApplyFiniteDifference(residentInput, residentOutput, dims, FloatVec3Type{1.0f, 1.0f, 1.0f}, function, 0.05, /*numberOfIterations=*/1, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(residentResult);
 
   OutOfCoreTransferCountingDataStore<float32> oocInput(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
@@ -371,7 +371,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: radius-two direct interior
   OutOfCoreTransferCountingDataStore<float64> secondStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0.0);
   auto copyFromBufferResult2 = oocInput.copyFromBuffer(0, nonstd::span<const float32>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult2);
-  const Result<> oocResult = ImageProcessing::ApplyFiniteDifference3DPingPong<float32, ImageProcessing::detail::MinMaxCurvatureFlowFn, float64>(
+  const Result<> oocResult = image_processing::ApplyFiniteDifference3DPingPong<float32, image_processing::detail::MinMaxCurvatureFlowFn, float64>(
       oocInput, oocOutput, firstStore, secondStore, dims, {1.0, 1.0, 1.0}, function, 0.05, /*numberOfIterations=*/1, shouldCancel, messageHandler);
   SIMPLNX_RESULT_REQUIRE_VALID(oocResult);
 
@@ -388,7 +388,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: MinMax stencil offsets are
 {
   for(const int64 radius : {int64{1}, int64{2}, int64{3}})
   {
-    const ImageProcessing::detail::MinMaxCurvatureFlowFn function{radius};
+    const image_processing::detail::MinMaxCurvatureFlowFn function{radius};
     for(const uint32 effectiveDimensions : {uint32{2}, uint32{3}})
     {
       std::vector<std::array<int64, 3>> expected;
@@ -415,7 +415,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: MinMax stencil offsets are
     }
   }
 
-  const ImageProcessing::detail::MinMaxCurvatureFlowFn boundedFunction{ImageProcessing::detail::k_MaxPrecomputedMinMaxStencilRadius + 1};
+  const image_processing::detail::MinMaxCurvatureFlowFn boundedFunction{image_processing::detail::k_MaxPrecomputedMinMaxStencilRadius + 1};
   REQUIRE(boundedFunction.stencilOffsets(2).empty());
   REQUIRE(boundedFunction.stencilOffsets(3).empty());
 }
@@ -423,12 +423,12 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: MinMax stencil offsets are
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: interior selector respects radius and effective dimensions", "[NXImageProcessing][FiniteDifferenceEngine]")
 {
   const SizeVec3Type dims{8, 9, 10};
-  REQUIRE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 2, dims, 2, 3));
-  REQUIRE_FALSE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(1, 2, 2, dims, 2, 3));
-  REQUIRE_FALSE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 7, 2, dims, 2, 3));
-  REQUIRE_FALSE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 8, dims, 2, 3));
-  REQUIRE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 0, dims, 2, 2));
-  REQUIRE_FALSE(ImageProcessing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 0, dims, -1, 2));
+  REQUIRE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 2, dims, 2, 3));
+  REQUIRE_FALSE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(1, 2, 2, dims, 2, 3));
+  REQUIRE_FALSE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 7, 2, dims, 2, 3));
+  REQUIRE_FALSE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 8, dims, 2, 3));
+  REQUIRE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 0, dims, 2, 2));
+  REQUIRE_FALSE(image_processing::detail::FiniteDifferenceNeighborhoodIsInterior(2, 2, 0, dims, -1, 2));
 }
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: anisotropic updates reuse the 19-value radius-one neighborhood", "[NXImageProcessing][FiniteDifferenceEngine]")
@@ -437,7 +437,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: anisotropic updates reuse 
 
   SECTION("gradient diffusion")
   {
-    ImageProcessing::detail::GradientAnisoFn function{};
+    image_processing::detail::GradientAnisoFn function{};
     function.template setGlobalK<float64>(2.0);
     usize readCount = 0;
     auto get = [&](int64 x, int64 y, int64 z) {
@@ -450,7 +450,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: anisotropic updates reuse 
 
   SECTION("curvature diffusion")
   {
-    ImageProcessing::detail::CurvatureAnisoFn function{};
+    image_processing::detail::CurvatureAnisoFn function{};
     function.template setGlobalK<float32>(2.0);
     usize readCount = 0;
     auto get = [&](int64 x, int64 y, int64 z) {
@@ -568,7 +568,7 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: planar level sets do not m
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: validates stores and cancellation", "[NXImageProcessing][FiniteDifferenceEngine]")
 {
-  const nx::core::ImageProcessing::detail::CurvatureFlowFn fn{};
+  const nx::core::image_processing::detail::CurvatureFlowFn fn{};
   std::atomic_bool shouldCancel{false};
 
   SECTION("rejects mismatched stores")
@@ -606,22 +606,22 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: mixed storage selects an O
 
   SECTION("resident input and resident output preserve the input format")
   {
-    const auto selectedFormat = nx::core::ImageProcessing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore,
-                                                                                                           IDataStore::StoreType::InMemory, "Alternate-DataStore");
+    const auto selectedFormat = nx::core::image_processing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore,
+                                                                                                            IDataStore::StoreType::InMemory, "Alternate-DataStore");
     REQUIRE(selectedFormat == DataStore<float32>::k_DataStore);
   }
 
   SECTION("resident input and OOC output select the output format")
   {
-    const auto selectedFormat = nx::core::ImageProcessing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore,
-                                                                                                           IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+    const auto selectedFormat = nx::core::image_processing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore,
+                                                                                                            IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(selectedFormat == k_OutputOocFormat);
   }
 
   SECTION("OOC input and resident output select the input format")
   {
-    const auto selectedFormat = nx::core::ImageProcessing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory,
-                                                                                                           DataStore<float32>::k_DataStore);
+    const auto selectedFormat = nx::core::image_processing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory,
+                                                                                                            DataStore<float32>::k_DataStore);
     REQUIRE(selectedFormat == k_InputOocFormat);
   }
 
@@ -629,68 +629,68 @@ TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: mixed storage selects an O
   {
     // The endpoint suffixes make the precedence observable without registering either backend in this helper-level test.
     const auto selectedFormat =
-        nx::core::ImageProcessing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+        nx::core::image_processing::detail::SelectFiniteDifferenceWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(selectedFormat == k_InputOocFormat);
   }
 }
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: 2D planner bounds row blocks and overwide tiles", "[NXImageProcessing][FiniteDifferenceEngine]")
 {
-  const auto benchmark = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(5888, 5888, 1, sizeof(float64));
+  const auto benchmark = image_processing::detail::BuildFiniteDifference2DBufferPlan(5888, 5888, 1, sizeof(float64));
   REQUIRE(benchmark.valid);
   REQUIRE(benchmark.core_cols == 5888);
   REQUIRE(benchmark.core_rows > 1);
-  REQUIRE(benchmark.resident_bytes <= ImageProcessing::detail::k_FiniteDifference2DResidentLimit);
+  REQUIRE(benchmark.resident_bytes <= image_processing::detail::k_FiniteDifference2DResidentLimit);
 
   for(const usize radius : {usize{1}, usize{2}, usize{3}})
   {
-    const auto stress = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(16385, 1025, radius, sizeof(float64));
+    const auto stress = image_processing::detail::BuildFiniteDifference2DBufferPlan(16385, 1025, radius, sizeof(float64));
     CAPTURE(radius);
     REQUIRE(stress.valid);
     REQUIRE(stress.core_cols == 16385);
     REQUIRE(stress.core_rows > 0);
-    REQUIRE(stress.resident_bytes <= ImageProcessing::detail::k_FiniteDifference2DResidentLimit);
+    REQUIRE(stress.resident_bytes <= image_processing::detail::k_FiniteDifference2DResidentLimit);
   }
 
   for(const auto dimensions : {std::array<usize, 2>{1, 16385}, std::array<usize, 2>{16385, 1}})
   {
-    const auto oneDimensional = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(dimensions[0], dimensions[1], 2, sizeof(float64));
+    const auto oneDimensional = image_processing::detail::BuildFiniteDifference2DBufferPlan(dimensions[0], dimensions[1], 2, sizeof(float64));
     CAPTURE(dimensions[0], dimensions[1]);
     REQUIRE(oneDimensional.valid);
-    REQUIRE(oneDimensional.resident_bytes <= ImageProcessing::detail::k_FiniteDifference2DResidentLimit);
+    REQUIRE(oneDimensional.resident_bytes <= image_processing::detail::k_FiniteDifference2DResidentLimit);
   }
 
-  const auto overwide = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(100000000, 2, 2, sizeof(float64));
+  const auto overwide = image_processing::detail::BuildFiniteDifference2DBufferPlan(100000000, 2, 2, sizeof(float64));
   REQUIRE(overwide.valid);
   REQUIRE(overwide.core_cols < 100000000);
   REQUIRE(overwide.core_rows == 1);
-  REQUIRE(overwide.resident_bytes <= ImageProcessing::detail::k_FiniteDifference2DResidentLimit);
+  REQUIRE(overwide.resident_bytes <= image_processing::detail::k_FiniteDifference2DResidentLimit);
 
   constexpr usize k_SmallLimit = 5000;
-  const auto forcedTiled = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(100, 8, 2, sizeof(float64), k_SmallLimit);
+  const auto forcedTiled = image_processing::detail::BuildFiniteDifference2DBufferPlan(100, 8, 2, sizeof(float64), k_SmallLimit);
   REQUIRE(forcedTiled.valid);
   REQUIRE(forcedTiled.core_cols < 100);
   REQUIRE(forcedTiled.core_rows == 1);
   REQUIRE(forcedTiled.resident_bytes <= k_SmallLimit);
 
-  constexpr usize k_OneColumnTileLimit = ImageProcessing::detail::k_FiniteDifference2DFixedStateBytes + ((1 + 2 * 2) * (1 + 2 * 2) + 1) * sizeof(float64);
-  const auto oneColumnTiles = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(9, 7, 2, sizeof(float64), k_OneColumnTileLimit);
+  constexpr usize k_OneColumnTileLimit = image_processing::detail::k_FiniteDifference2DFixedStateBytes + ((1 + 2 * 2) * (1 + 2 * 2) + 1) * sizeof(float64);
+  const auto oneColumnTiles = image_processing::detail::BuildFiniteDifference2DBufferPlan(9, 7, 2, sizeof(float64), k_OneColumnTileLimit);
   REQUIRE(oneColumnTiles.valid);
   REQUIRE(oneColumnTiles.core_cols == 1);
   REQUIRE(oneColumnTiles.resident_bytes == k_OneColumnTileLimit);
 
-  const auto oneCell = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(1, 1, 0, sizeof(float32));
+  const auto oneCell = image_processing::detail::BuildFiniteDifference2DBufferPlan(1, 1, 0, sizeof(float32));
   REQUIRE(oneCell.valid);
-  REQUIRE(oneCell.resident_bytes <= ImageProcessing::detail::k_FiniteDifference2DResidentLimit);
+  REQUIRE(oneCell.resident_bytes <= image_processing::detail::k_FiniteDifference2DResidentLimit);
 }
 
 TEST_CASE("NXImageProcessing::FiniteDifferenceEngine: 2D planner rejects invalid and overflow inputs", "[NXImageProcessing][FiniteDifferenceEngine]")
 {
-  const auto overflow = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), 1, sizeof(float64));
-  const auto radiusOverflow = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(1, 1, std::numeric_limits<usize>::max(), sizeof(float64));
-  const auto zeroX = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(0, 1, 1, sizeof(float64));
-  const auto zeroY = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(1, 0, 1, sizeof(float64));
-  const auto zeroBytes = ImageProcessing::detail::BuildFiniteDifference2DBufferPlan(1, 1, 1, 0);
+  const auto overflow = image_processing::detail::BuildFiniteDifference2DBufferPlan(std::numeric_limits<usize>::max(), std::numeric_limits<usize>::max(), 1, sizeof(float64));
+  const auto radiusOverflow = image_processing::detail::BuildFiniteDifference2DBufferPlan(1, 1, std::numeric_limits<usize>::max(), sizeof(float64));
+  const auto zeroX = image_processing::detail::BuildFiniteDifference2DBufferPlan(0, 1, 1, sizeof(float64));
+  const auto zeroY = image_processing::detail::BuildFiniteDifference2DBufferPlan(1, 0, 1, sizeof(float64));
+  const auto zeroBytes = image_processing::detail::BuildFiniteDifference2DBufferPlan(1, 1, 1, 0);
   REQUIRE_FALSE(overflow.valid);
   REQUIRE(overflow.overflow);
   REQUIRE_FALSE(radiusOverflow.valid);

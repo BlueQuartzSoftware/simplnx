@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -1022,4 +1022,4 @@ Result<> ApplyIsoContourDistance(const AbstractDataStore<T>& inStore, AbstractDa
   IsoContourDistance<T> engine(inStore, outStore, dims, levelSetValue, farValue, std::move(spacing), shouldCancel, messageHandler);
   return engine();
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

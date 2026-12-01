@@ -51,7 +51,7 @@ Parameters GradientAnisotropicDiffusionImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetFloatingScalarTypes()));
+                                                          nx::core::image_processing::GetFloatingScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -80,7 +80,7 @@ IFilter::PreflightResult GradientAnisotropicDiffusionImageFilter::preflightImpl(
   // requireScalar=true: the Perona-Malik conductance term is defined on scalar images. The output is SameAsInput
   // (type-preserving). FloatingScalar admits only float32/float64 (the legacy FloatingScalarPixelIdTypeList) --
   // the exp()-based conductance term requires a signed, unbounded-precision pixel type (integer input is rejected).
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::FloatingScalar, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::FloatingScalar, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
 
   // ITK's AnisotropicDiffusionImageFilter::InitializeIteration WARNS (never throws) when TimeStep exceeds the CFL
@@ -89,7 +89,7 @@ IFilter::PreflightResult GradientAnisotropicDiffusionImageFilter::preflightImpl(
   if(resultOutputActions.valid())
   {
     const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
-    ImageProcessing::AppendUnstableTimeStepWarning(resultOutputActions, timeStep, imageGeom.getSpacing(), imageGeom.getDimensions(), ImageProcessing::k_AnisotropicDiffusionUnstableTimeStep);
+    image_processing::AppendUnstableTimeStepWarning(resultOutputActions, timeStep, imageGeom.getSpacing(), imageGeom.getDimensions(), image_processing::k_AnisotropicDiffusionUnstableTimeStep);
   }
 
   return {.output_actions = std::move(resultOutputActions)};
@@ -112,11 +112,11 @@ Result<> GradientAnisotropicDiffusionImageFilter::executeImpl(DataStructure& dat
   // fixedAvgGradMagSq): m_K starts at 0 (the driver's very first UpdateGlobalConductance call -- iter==0 -- always
   // recomputes it before it is ever read by computeUpdate); gradientMagnitudeFixed/fixedAvgGradMagSq keep their
   // ITK-fidelity defaults (false/0.0) since this filter (matching the legacy wrapper) never exposes them.
-  return ImageProcessing::ExecuteFiniteDifferenceImageFilter<ImageProcessing::detail::GradientAnisoFn, ImageProcessing::FloatingScalar>(
+  return image_processing::ExecuteFiniteDifferenceImageFilter<image_processing::detail::GradientAnisoFn, image_processing::FloatingScalar>(
       dataStructure, imageGeomPath, selectedInputArray, outputArrayPath,
-      ImageProcessing::detail::GradientAnisoFn{/*m_K=*/.m_k = 0.0,
-                                               /*conductance=*/.conductance = conductanceParameter,
-                                               /*interval=*/.interval = conductanceScalingUpdateInterval},
+      image_processing::detail::GradientAnisoFn{/*m_K=*/.m_k = 0.0,
+                                                /*conductance=*/.conductance = conductanceParameter,
+                                                /*interval=*/.interval = conductanceScalingUpdateInterval},
       timeStep, numberOfIterations, shouldCancel, messageHandler);
 }
 } // namespace nx::core

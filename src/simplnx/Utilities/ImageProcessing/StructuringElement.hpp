@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @brief Shape of a flat structuring element (kernel) used by the grayscale morphology engine.
@@ -285,4 +285,4 @@ inline Result<StructuringElement> MakeCheckedStructuringElement(KernelType type,
     return MakeStructuringElement(shape, {static_cast<int32>(values[0]), static_cast<int32>(values[1]), static_cast<int32>(values[2])});
   });
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

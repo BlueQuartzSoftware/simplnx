@@ -159,7 +159,7 @@ public:
 
     if constexpr(std::is_same_v<DataStoreType, EmptyDataStore<T>>)
     {
-      static_assert(dependent_false<DataStoreType>, "CreateWithStore<EmptyDataStore<T>> is not supported. Use CreatePlanned or ImportPlanned with a destination policy.");
+      static_assert(k_DependentFalse<DataStoreType>, "CreateWithStore<EmptyDataStore<T>> is not supported. Use CreatePlanned or ImportPlanned with a destination policy.");
       return nullptr;
     }
     else
@@ -800,7 +800,7 @@ public:
     }
     else
     {
-      static_assert(dependent_false<T>, "Unsupported type T in DataArray");
+      static_assert(k_DependentFalse<T>, "Unsupported type T in DataArray");
     }
   }
 

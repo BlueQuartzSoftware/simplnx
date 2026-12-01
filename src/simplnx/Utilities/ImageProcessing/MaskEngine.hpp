@@ -16,7 +16,7 @@
 #include <limits>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 inline constexpr int32 k_MaskWrongType = -8100;
 
@@ -183,4 +183,4 @@ Result<> ApplyMask(const AbstractDataStore<T>& inputStore, AbstractDataStore<T>&
                            fmt::format("Mask array '{}' must be uint8, uint16, or uint32, but its data type is '{}'.", maskArray.getName(), DataTypeToString(maskArray.getDataType())));
   }
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

@@ -1,6 +1,6 @@
 #include "simplnx/Utilities/ImageProcessing/RegionalExtremaEngine.hpp"
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T>
 Result<> RegionalExtremaFlood<T>::operator()()
@@ -124,4 +124,4 @@ template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaFlood<uint64>;
 
 template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaFlood<float32>;
 template class SIMPLNX_TEMPLATE_EXPORT RegionalExtremaFlood<float64>;
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

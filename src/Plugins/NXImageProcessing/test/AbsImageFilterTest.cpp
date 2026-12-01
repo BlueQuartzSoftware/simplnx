@@ -174,5 +174,5 @@ TEST_CASE("NXImageProcessing::AbsImageFilter: Preflight rejects an array whose t
 
   const auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::ImageProcessing::k_GeometryMismatch);
+  REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_GeometryMismatch);
 }

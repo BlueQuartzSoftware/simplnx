@@ -11,18 +11,18 @@ namespace
 struct NormalizeOperation
 {
   template <class T>
-  Result<ImageProcessing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
+  Result<image_processing::ArrayStatistics<T>> computeStatistics(const AbstractDataStore<T>& inputStore, const std::atomic_bool& shouldCancel) const
   {
-    return ImageProcessing::ComputeNormalizeStatistics(inputStore, shouldCancel);
+    return image_processing::ComputeNormalizeStatistics(inputStore, shouldCancel);
   }
 
   template <class T>
-  Result<> validate(const ImageProcessing::ArrayStatistics<T>& /*stats*/) const
+  Result<> validate(const image_processing::ArrayStatistics<T>& /*stats*/) const
   {
     return {};
   }
   template <class T, class U>
-  auto makeMapOp(const ImageProcessing::ArrayStatistics<T>& stats) const
+  auto makeMapOp(const image_processing::ArrayStatistics<T>& stats) const
   {
     const float64 mean = stats.mean;
     const float64 sigma = stats.sigma;
@@ -46,6 +46,6 @@ NormalizeImage::NormalizeImage(DataStructure& dataStructure, const IFilter::Mess
 Result<> NormalizeImage::operator()()
 {
   const NormalizeOperation operation{};
-  return ImageProcessing::ExecuteTwoPassImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysFloat64Type>(m_DataStructure, m_InputValues->input_array_path, m_InputValues->output_array_path,
-                                                                                                                     operation, m_ShouldCancel, m_MessageHandler);
+  return image_processing::ExecuteTwoPassImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(m_DataStructure, m_InputValues->input_array_path,
+                                                                                                                        m_InputValues->output_array_path, operation, m_ShouldCancel, m_MessageHandler);
 }

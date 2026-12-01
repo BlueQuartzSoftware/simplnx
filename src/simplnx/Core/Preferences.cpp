@@ -84,7 +84,7 @@ struct OocSizeKeys
  * @brief Returns the byte and GB keys of both out-of-core size thresholds, Large Data Size first.
  * @return Key pairs in the order that load warnings use.
  */
-std::array<OocSizeKeys, 2> oocSizeKeys()
+std::array<OocSizeKeys, 2> GetOocSizeKeys()
 {
   return {OocSizeKeys{.bytes_key = std::string(Preferences::k_LargeDataSize_Key), .gb_key = std::string(Preferences::k_LargeDataSizeGB_Key)},
           OocSizeKeys{.bytes_key = std::string(Preferences::k_LargeDataStructureSize_Key), .gb_key = std::string(Preferences::k_LargeDataStructureSizeGB_Key)}};
@@ -538,7 +538,7 @@ Result<> Preferences::saveToFile(const std::filesystem::path& filepath) const
 
   // The file stores the out-of-core size thresholds in GB. Memory keeps them in bytes.
   nlohmann::json document = m_Values;
-  for(const auto& keys : oocSizeKeys())
+  for(const auto& keys : GetOocSizeKeys())
   {
     if(!document.contains(keys.bytes_key))
     {
@@ -578,7 +578,7 @@ Result<> Preferences::loadFromFile(const std::filesystem::path& filepath)
   }
 
   Result<> result;
-  for(const auto& keys : oocSizeKeys())
+  for(const auto& keys : GetOocSizeKeys())
   {
     if(!parsedResult.contains(keys.gb_key) && !parsedResult.contains(keys.bytes_key))
     {

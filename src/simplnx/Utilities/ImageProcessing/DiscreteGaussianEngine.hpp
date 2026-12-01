@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 struct DiscreteGaussianPassOptions
 {
@@ -902,4 +902,4 @@ Result<> ApplyDiscreteGaussian(const AbstractDataStore<T>& in, AbstractDataStore
   }
   return {};
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

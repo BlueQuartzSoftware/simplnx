@@ -41,7 +41,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -2687,4 +2687,4 @@ Result<> ApplySignedMaurerDistanceMap(const AbstractDataStore<T>& inStore, Abstr
   return DispatchAlgorithm<MaurerDistanceInCore<T>, MaurerDistanceWorkingMemory<T>>({&inArray, &outArray}, inStore, outStore, dims, backgroundValue, insideIsPositive, squaredDistance, useSpacing,
                                                                                     spacing, shouldCancel, messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

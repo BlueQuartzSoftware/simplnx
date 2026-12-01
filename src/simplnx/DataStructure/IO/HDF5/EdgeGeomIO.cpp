@@ -19,7 +19,7 @@ DataObject::Type EdgeGeomIO::getDataType() const
 
 std::string EdgeGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> EdgeGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -54,7 +54,7 @@ Result<> EdgeGeomIO::finishImportingData(DataStructure& dataStructure, const Dat
   return {};
 }
 
-Result<> EdgeGeomIO::writeData(DataStructureWriter& dataStructureWriter, const EdgeGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> EdgeGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const EdgeGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
   auto groupWriter = parentGroupWriter.createGroup(geometry.getName());
   auto result = INodeGeom1dIO::WriteNodeGeom1dData(dataStructureWriter, geometry, parentGroupWriter, importable);

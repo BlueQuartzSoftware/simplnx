@@ -16,7 +16,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -308,25 +308,25 @@ TEST_CASE("NXImageProcessing::ContourEngine: resident state requires a complete 
   constexpr uint64 k_MiB = 1024ULL * 1024ULL;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};
 
-  auto uint8Result = ImageProcessing::detail::CalculateContourResidentWorkingMemoryBytes<uint8>(dims);
+  auto uint8Result = image_processing::detail::CalculateContourResidentWorkingMemoryBytes<uint8>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(uint8Result);
   REQUIRE(uint8Result.value() == k_ValueCount * 2 * sizeof(uint8));
   REQUIRE(uint8Result.value() == 64 * k_MiB);
-  auto int32Result = ImageProcessing::detail::CalculateContourResidentWorkingMemoryBytes<int32>(dims);
+  auto int32Result = image_processing::detail::CalculateContourResidentWorkingMemoryBytes<int32>(dims);
   SIMPLNX_RESULT_REQUIRE_VALID(int32Result);
   REQUIRE(int32Result.value() == k_ValueCount * 2 * sizeof(int32));
-  auto calculateContourResidentWorkingMemoryBytesResult = ImageProcessing::detail::CalculateContourResidentWorkingMemoryBytes<int32>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
+  auto calculateContourResidentWorkingMemoryBytesResult = image_processing::detail::CalculateContourResidentWorkingMemoryBytes<int32>(SizeVec3Type{std::numeric_limits<usize>::max(), 2, 2});
   SIMPLNX_RESULT_REQUIRE_INVALID(calculateContourResidentWorkingMemoryBytesResult);
 
-  REQUIRE(ImageProcessing::detail::ShouldUseContourResidentState(dims));
-  REQUIRE_FALSE(ImageProcessing::detail::ShouldUseContourResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
+  REQUIRE(image_processing::detail::ShouldUseContourResidentState(dims));
+  REQUIRE_FALSE(image_processing::detail::ShouldUseContourResidentState(SizeVec3Type{k_DimX, k_DimY, 1}));
 
   auto& manager = CacheMemoryBudgetManager::Instance();
   const uint64 previousBudget = manager.budgetBytes();
   manager.clear();
   manager.setBudgetBytes(128 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveContourResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveContourResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE_FALSE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == 32 * k_MiB);
@@ -335,7 +335,7 @@ TEST_CASE("NXImageProcessing::ContourEngine: resident state requires a complete 
 
   manager.setBudgetBytes(512 * k_MiB);
   {
-    auto allocationResult = ImageProcessing::detail::ReserveContourResidentWorkingMemory<uint8>(dims);
+    auto allocationResult = image_processing::detail::ReserveContourResidentWorkingMemory<uint8>(dims);
     SIMPLNX_RESULT_REQUIRE_VALID(allocationResult);
     REQUIRE(allocationResult.value().holdsCompleteState());
     REQUIRE(allocationResult.value().reservation.sizeBytes() == uint8Result.value());
@@ -409,31 +409,31 @@ TEST_CASE("NXImageProcessing::ContourEngine: rolling 3D body omits unavailable b
   const std::vector<int32> expected = contour_test::ContourGatherOracle<int32>(input, k_DimX, k_DimY, k_DimZ, offsets, predicate);
 
   std::vector<int32> firstOutput(k_SliceValues, std::numeric_limits<int32>::lowest());
-  nx::core::ImageProcessing::detail::ContourRollingPlaneBody<int32, LabelContourPredicate<int32>>{.previous_plane = nullptr,
-                                                                                                  .current_plane = input.data(),
-                                                                                                  .next_plane = input.data() + k_SliceValues,
-                                                                                                  .out_plane = firstOutput.data(),
-                                                                                                  .offsets = offsets.data(),
-                                                                                                  .num_offsets = offsets.size(),
-                                                                                                  .dim_x = k_DimX,
-                                                                                                  .dim_y = k_DimY,
-                                                                                                  .has_previous = false,
-                                                                                                  .has_next = true,
-                                                                                                  .predicate = predicate}(Range{0, k_SliceValues});
+  nx::core::image_processing::detail::ContourRollingPlaneBody<int32, LabelContourPredicate<int32>>{.previous_plane = nullptr,
+                                                                                                   .current_plane = input.data(),
+                                                                                                   .next_plane = input.data() + k_SliceValues,
+                                                                                                   .out_plane = firstOutput.data(),
+                                                                                                   .offsets = offsets.data(),
+                                                                                                   .num_offsets = offsets.size(),
+                                                                                                   .dim_x = k_DimX,
+                                                                                                   .dim_y = k_DimY,
+                                                                                                   .has_previous = false,
+                                                                                                   .has_next = true,
+                                                                                                   .predicate = predicate}(Range{0, k_SliceValues});
   REQUIRE(std::equal(firstOutput.cbegin(), firstOutput.cend(), expected.cbegin()));
 
   std::vector<int32> lastOutput(k_SliceValues, std::numeric_limits<int32>::lowest());
-  nx::core::ImageProcessing::detail::ContourRollingPlaneBody<int32, LabelContourPredicate<int32>>{.previous_plane = input.data() + k_SliceValues,
-                                                                                                  .current_plane = input.data() + 2 * k_SliceValues,
-                                                                                                  .next_plane = nullptr,
-                                                                                                  .out_plane = lastOutput.data(),
-                                                                                                  .offsets = offsets.data(),
-                                                                                                  .num_offsets = offsets.size(),
-                                                                                                  .dim_x = k_DimX,
-                                                                                                  .dim_y = k_DimY,
-                                                                                                  .has_previous = true,
-                                                                                                  .has_next = false,
-                                                                                                  .predicate = predicate}(Range{0, k_SliceValues});
+  nx::core::image_processing::detail::ContourRollingPlaneBody<int32, LabelContourPredicate<int32>>{.previous_plane = input.data() + k_SliceValues,
+                                                                                                   .current_plane = input.data() + 2 * k_SliceValues,
+                                                                                                   .next_plane = nullptr,
+                                                                                                   .out_plane = lastOutput.data(),
+                                                                                                   .offsets = offsets.data(),
+                                                                                                   .num_offsets = offsets.size(),
+                                                                                                   .dim_x = k_DimX,
+                                                                                                   .dim_y = k_DimY,
+                                                                                                   .has_previous = true,
+                                                                                                   .has_next = false,
+                                                                                                   .predicate = predicate}(Range{0, k_SliceValues});
   REQUIRE(std::equal(lastOutput.cbegin(), lastOutput.cend(), expected.cbegin() + 2 * k_SliceValues));
 }
 
@@ -667,7 +667,7 @@ TEST_CASE("NXImageProcessing::ContourEngine: LabelContour hand-computed (backgro
 
 TEST_CASE("NXImageProcessing::RadiusOneStencil2D: planner bounds full-width and overwide typed buffers", "[NXImageProcessing][ContourEngine]")
 {
-  using ImageProcessing::detail::CreateRadiusOneStencil2DPlan;
+  using image_processing::detail::CreateRadiusOneStencil2DPlan;
 
   SECTION("full-width row blocks")
   {
@@ -700,26 +700,26 @@ TEST_CASE("NXImageProcessing::RadiusOneStencil2D: planner bounds full-width and 
   SECTION("fixed input capacity")
   {
     const auto result =
-        CreateRadiusOneStencil2DPlan(/*dimX=*/9, /*dimY=*/7, /*inputValueBytes=*/4, /*outputValueBytes=*/4, ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes, /*preferFixedInput=*/true);
+        CreateRadiusOneStencil2DPlan(/*dimX=*/9, /*dimY=*/7, /*inputValueBytes=*/4, /*outputValueBytes=*/4, image_processing::detail::k_RadiusOneStencil2DTargetBytes, /*preferFixedInput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     const auto& plan = result.value();
     REQUIRE(plan.full_width);
     REQUIRE(plan.fixed_input);
-    REQUIRE(plan.input_buffer_values == ImageProcessing::detail::k_RadiusOneStencil2DFixedInputBytes / sizeof(int32));
-    REQUIRE(plan.resident_bytes <= ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes);
+    REQUIRE(plan.input_buffer_values == image_processing::detail::k_RadiusOneStencil2DFixedInputBytes / sizeof(int32));
+    REQUIRE(plan.resident_bytes <= image_processing::detail::k_RadiusOneStencil2DTargetBytes);
   }
 
   SECTION("fixed output plane")
   {
-    const auto result = CreateRadiusOneStencil2DPlan(/*dimX=*/9, /*dimY=*/7, /*inputValueBytes=*/4, /*outputValueBytes=*/4, ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes,
+    const auto result = CreateRadiusOneStencil2DPlan(/*dimX=*/9, /*dimY=*/7, /*inputValueBytes=*/4, /*outputValueBytes=*/4, image_processing::detail::k_RadiusOneStencil2DTargetBytes,
                                                      /*preferFixedInput=*/false, /*preferFixedOutput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     const auto& plan = result.value();
     REQUIRE(plan.full_width);
     REQUIRE_FALSE(plan.fixed_input);
     REQUIRE(plan.fixed_output);
-    REQUIRE(plan.output_buffer_values == ImageProcessing::detail::k_RadiusOneStencil2DFixedPlaneBytes / sizeof(int32));
-    REQUIRE(plan.resident_bytes <= ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes);
+    REQUIRE(plan.output_buffer_values == image_processing::detail::k_RadiusOneStencil2DFixedPlaneBytes / sizeof(int32));
+    REQUIRE(plan.resident_bytes <= image_processing::detail::k_RadiusOneStencil2DTargetBytes);
   }
 
   SECTION("invalid and overflowing layouts")
@@ -758,8 +758,8 @@ TEST_CASE("NXImageProcessing::ContourEngine: bounded 2D blocks and tiles preserv
 
   for(const TransferCase& transferCase : transferCases)
   {
-    const usize workerCount = ImageProcessing::detail::Contour2DWorkerCount();
-    const usize targetBytes = transferCase.target_bytes + ImageProcessing::detail::Contour2DWorkerScratchBytes<int32>(workerCount);
+    const usize workerCount = image_processing::detail::Contour2DWorkerCount();
+    const usize targetBytes = transferCase.target_bytes + image_processing::detail::Contour2DWorkerScratchBytes<int32>(workerCount);
     DYNAMIC_SECTION(transferCase.label << " binary")
     {
       RequireBoundedContour(binary, expectedBinary, offsets, binaryPredicate, targetBytes, transferCase.maximum_read_values, transferCase.maximum_write_values);
@@ -801,30 +801,31 @@ TEST_CASE("NXImageProcessing::RadiusOneStencil2D: fixed output preserves block o
       auto copyFromBufferResult = inputStore.copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
       SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
 
-      const usize workerScratchBytes = ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes - ImageProcessing::detail::k_RadiusOneStencil2DFixedPlaneBytes - fixedOutputCase.input_allowance_bytes;
-      const auto planResult = ImageProcessing::detail::CreateRadiusOneStencil2DPlan(k_DimX, k_DimY, sizeof(int32), sizeof(int32), ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes,
-                                                                                    /*preferFixedInput=*/false, /*preferFixedOutput=*/true, workerScratchBytes);
+      const usize workerScratchBytes =
+          image_processing::detail::k_RadiusOneStencil2DTargetBytes - image_processing::detail::k_RadiusOneStencil2DFixedPlaneBytes - fixedOutputCase.input_allowance_bytes;
+      const auto planResult = image_processing::detail::CreateRadiusOneStencil2DPlan(k_DimX, k_DimY, sizeof(int32), sizeof(int32), image_processing::detail::k_RadiusOneStencil2DTargetBytes,
+                                                                                     /*preferFixedInput=*/false, /*preferFixedOutput=*/true, workerScratchBytes);
       SIMPLNX_RESULT_REQUIRE_VALID(planResult);
       REQUIRE(planResult.value().fixed_output);
       REQUIRE(planResult.value().full_width == fixedOutputCase.full_width);
 
       std::atomic_bool shouldCancel{false};
-      const Result<> executionResult = ImageProcessing::detail::ExecuteRadiusOneStencil2D<int32, int32>(
-          inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, shouldCancel, ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes, workerScratchBytes, /*maximumWorkers=*/1,
+      const Result<> executionResult = image_processing::detail::ExecuteRadiusOneStencil2D<int32, int32>(
+          inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, shouldCancel, image_processing::detail::k_RadiusOneStencil2DTargetBytes, workerScratchBytes, /*maximumWorkers=*/1,
           [&](const int32* blockInput, int32* blockOutput, usize inputXBegin, usize inputYBegin, usize inputWidth, usize outputXBegin, usize outputYBegin, usize outputWidth) {
-            return ImageProcessing::detail::Contour2DBlockBody<int32, LabelContourPredicate<int32>>{.input = blockInput,
-                                                                                                    .output = blockOutput,
-                                                                                                    .offsets = offsets.data(),
-                                                                                                    .num_offsets = offsets.size(),
-                                                                                                    .dim_x = k_DimX,
-                                                                                                    .dim_y = k_DimY,
-                                                                                                    .input_x_begin = inputXBegin,
-                                                                                                    .input_y_begin = inputYBegin,
-                                                                                                    .input_width = inputWidth,
-                                                                                                    .output_x_begin = outputXBegin,
-                                                                                                    .output_y_begin = outputYBegin,
-                                                                                                    .output_width = outputWidth,
-                                                                                                    .predicate = predicate};
+            return image_processing::detail::Contour2DBlockBody<int32, LabelContourPredicate<int32>>{.input = blockInput,
+                                                                                                     .output = blockOutput,
+                                                                                                     .offsets = offsets.data(),
+                                                                                                     .num_offsets = offsets.size(),
+                                                                                                     .dim_x = k_DimX,
+                                                                                                     .dim_y = k_DimY,
+                                                                                                     .input_x_begin = inputXBegin,
+                                                                                                     .input_y_begin = inputYBegin,
+                                                                                                     .input_width = inputWidth,
+                                                                                                     .output_x_begin = outputXBegin,
+                                                                                                     .output_y_begin = outputYBegin,
+                                                                                                     .output_width = outputWidth,
+                                                                                                     .predicate = predicate};
           });
       SIMPLNX_RESULT_REQUIRE_VALID(executionResult);
 
@@ -857,23 +858,23 @@ TEST_CASE("NXImageProcessing::RadiusOneStencil2D: cancellation before the fixed 
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
 
   constexpr usize k_InputAllowanceBytes = 216;
-  constexpr usize k_WorkerScratchBytes = ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes - ImageProcessing::detail::k_RadiusOneStencil2DFixedPlaneBytes - k_InputAllowanceBytes;
-  const Result<> executionResult = ImageProcessing::detail::ExecuteRadiusOneStencil2D<int32, int32>(
-      inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, shouldCancel, ImageProcessing::detail::k_RadiusOneStencil2DTargetBytes, k_WorkerScratchBytes, /*maximumWorkers=*/1,
+  constexpr usize k_WorkerScratchBytes = image_processing::detail::k_RadiusOneStencil2DTargetBytes - image_processing::detail::k_RadiusOneStencil2DFixedPlaneBytes - k_InputAllowanceBytes;
+  const Result<> executionResult = image_processing::detail::ExecuteRadiusOneStencil2D<int32, int32>(
+      inputStore, outputStore, SizeVec3Type{k_DimX, k_DimY, k_DimZ}, shouldCancel, image_processing::detail::k_RadiusOneStencil2DTargetBytes, k_WorkerScratchBytes, /*maximumWorkers=*/1,
       [&](const int32* blockInput, int32* blockOutput, usize inputXBegin, usize inputYBegin, usize inputWidth, usize outputXBegin, usize outputYBegin, usize outputWidth) {
-        return ImageProcessing::detail::Contour2DBlockBody<int32, LabelContourPredicate<int32>>{.input = blockInput,
-                                                                                                .output = blockOutput,
-                                                                                                .offsets = offsets.data(),
-                                                                                                .num_offsets = offsets.size(),
-                                                                                                .dim_x = k_DimX,
-                                                                                                .dim_y = k_DimY,
-                                                                                                .input_x_begin = inputXBegin,
-                                                                                                .input_y_begin = inputYBegin,
-                                                                                                .input_width = inputWidth,
-                                                                                                .output_x_begin = outputXBegin,
-                                                                                                .output_y_begin = outputYBegin,
-                                                                                                .output_width = outputWidth,
-                                                                                                .predicate = predicate};
+        return image_processing::detail::Contour2DBlockBody<int32, LabelContourPredicate<int32>>{.input = blockInput,
+                                                                                                 .output = blockOutput,
+                                                                                                 .offsets = offsets.data(),
+                                                                                                 .num_offsets = offsets.size(),
+                                                                                                 .dim_x = k_DimX,
+                                                                                                 .dim_y = k_DimY,
+                                                                                                 .input_x_begin = inputXBegin,
+                                                                                                 .input_y_begin = inputYBegin,
+                                                                                                 .input_width = inputWidth,
+                                                                                                 .output_x_begin = outputXBegin,
+                                                                                                 .output_y_begin = outputYBegin,
+                                                                                                 .output_width = outputWidth,
+                                                                                                 .predicate = predicate};
       });
   SIMPLNX_RESULT_REQUIRE_VALID(executionResult);
   REQUIRE(shouldCancel);

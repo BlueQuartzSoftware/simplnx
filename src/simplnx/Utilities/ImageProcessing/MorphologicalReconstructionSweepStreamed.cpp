@@ -5,7 +5,7 @@
 
 #include <new>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 template <class T, bool UseTemporaryWork>
 template <bool Dilation>
@@ -1862,4 +1862,4 @@ SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_RUN_IMPL(float32);
 SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_RUN_IMPL(float64);
 
 #undef SIMPLNX_INSTANTIATE_RECONSTRUCT_SWEEP_RUN_IMPL
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

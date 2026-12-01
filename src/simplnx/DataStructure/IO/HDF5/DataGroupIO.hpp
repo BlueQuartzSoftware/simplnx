@@ -14,7 +14,7 @@ namespace hdf5
 class SIMPLNX_EXPORT DataGroupIO : public BaseGroupIO
 {
 public:
-  using data_type = DataGroup;
+  using DataObjectType = DataGroup;
 
   /**
    * @brief Default constructor.
@@ -50,12 +50,12 @@ public:
    * @param importable
    * @return Result<>
    */
-  static Result<> writeData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @brief Attempts to write the target DataObject to HDF5.
    * Returns an error if the DataObject cannot be cast to a DataGroup.
-   * Otherwise, this method returns the result of writeData(...)
+   * Otherwise, this method returns the result of WriteData(...)
    * @param dataStructureWriter
    * @param dataObject
    * @param parentWriter

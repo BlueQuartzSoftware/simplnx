@@ -7,7 +7,7 @@
 
 #include <cmath>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 /**
  * @file ProjectionReducers.hpp
@@ -275,4 +275,4 @@ struct BinaryReduce
     return state.seen_foreground ? static_cast<TOut>(foreground_value) : static_cast<TOut>(background_value);
   }
 };
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

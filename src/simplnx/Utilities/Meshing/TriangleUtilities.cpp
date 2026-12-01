@@ -93,7 +93,7 @@ inline constexpr usize k_WindingCachePages = 8;
 struct VertexOccurrence
 {
   IGeometry::MeshIndexType vertex = 0;
-  uint64 Triangle = 0;
+  uint64 triangle = 0;
   uint8 ordinal = 0;
 };
 
@@ -126,7 +126,7 @@ struct WindingNeighbor
 struct FeatureSeed
 {
   int32 feature = 0;
-  uint64 Triangle = 0;
+  uint64 triangle = 0;
   uint8 component = 0;
 };
 
@@ -137,7 +137,7 @@ struct FeatureSeed
 struct NeighborIndex
 {
   uint64 first = 0;
-  uint64 Count = 0;
+  uint64 count = 0;
 };
 
 /**
@@ -206,7 +206,7 @@ int32 CompareVertexOccurrences(nonstd::span<const std::byte> leftBytes, nonstd::
   {
     return vertexComparison;
   }
-  if(const int32 triangleComparison = CompareWindingValue(left.Triangle, right.Triangle); triangleComparison != 0)
+  if(const int32 triangleComparison = CompareWindingValue(left.triangle, right.triangle); triangleComparison != 0)
   {
     return triangleComparison;
   }
@@ -269,7 +269,7 @@ int32 CompareFeatureSeeds(nonstd::span<const std::byte> leftBytes, nonstd::span<
   {
     return featureComparison;
   }
-  if(const int32 triangleComparison = CompareWindingValue(left.Triangle, right.Triangle); triangleComparison != 0)
+  if(const int32 triangleComparison = CompareWindingValue(left.triangle, right.triangle); triangleComparison != 0)
   {
     return triangleComparison;
   }
@@ -1130,7 +1130,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
       {
         VertexOccurrence occurrence;
         occurrence.vertex = faceBuffer[static_cast<usize>(localTriangle * 3 + ordinal)];
-        occurrence.Triangle = triangle;
+        occurrence.triangle = triangle;
         occurrence.ordinal = ordinal;
         auto appendResult = occurrenceAppender.append(occurrence);
         if(appendResult.invalid())
@@ -1146,7 +1146,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
         {
           FeatureSeed seed;
           seed.feature = feature;
-          seed.Triangle = triangle;
+          seed.triangle = triangle;
           seed.component = component;
           auto appendResult = seedAppender.append(seed);
           if(appendResult.invalid())
@@ -1224,13 +1224,13 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
           return ConvertResult(std::move(candidateResult));
         }
         const VertexOccurrence candidate = candidateResult.value();
-        if(candidate.Triangle == source.Triangle)
+        if(candidate.triangle == source.triangle)
         {
           continue;
         }
         NeighborContribution contribution;
-        contribution.source = source.Triangle;
-        contribution.candidate = candidate.Triangle;
+        contribution.source = source.triangle;
+        contribution.candidate = candidate.triangle;
         contribution.source_ordinal = source.ordinal;
         auto appendResult = contributionAppender.append(contribution);
         if(appendResult.invalid())
@@ -1377,7 +1377,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
       }
       ++groupEnd;
     }
-    auto writeResult = indexCache.write(source, NeighborIndex{.first = neighborOffset, .Count = groupEnd - neighborOffset}, shouldCancel);
+    auto writeResult = indexCache.write(source, NeighborIndex{.first = neighborOffset, .count = groupEnd - neighborOffset}, shouldCancel);
     if(writeResult.invalid())
     {
       return writeResult;
@@ -1464,7 +1464,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
         return ConvertResult(std::move(indexResult));
       }
       const NeighborIndex index = indexResult.value();
-      for(uint64 localNeighbor = 0; localNeighbor < index.Count; ++localNeighbor)
+      for(uint64 localNeighbor = 0; localNeighbor < index.count; ++localNeighbor)
       {
         auto neighborRecordResult = neighborReader.read(index.first + localNeighbor);
         if(neighborRecordResult.invalid())
@@ -1493,19 +1493,19 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
       return {};
     };
 
-    auto seedEnqueueResult = enqueueCompatibleNeighbors(seed.Triangle);
+    auto seedEnqueueResult = enqueueCompatibleNeighbors(seed.triangle);
     if(seedEnqueueResult.invalid())
     {
       return seedEnqueueResult;
     }
-    auto seedStateResult = stateCache.read(seed.Triangle, shouldCancel);
+    auto seedStateResult = stateCache.read(seed.triangle, shouldCancel);
     if(seedStateResult.invalid())
     {
       return ConvertResult(std::move(seedStateResult));
     }
     TriangleWindingState seedState = seedStateResult.value();
     seedState.visited = 1;
-    auto seedStateWriteResult = stateCache.write(seed.Triangle, seedState, shouldCancel);
+    auto seedStateWriteResult = stateCache.write(seed.triangle, seedState, shouldCancel);
     if(seedStateWriteResult.invalid())
     {
       return seedStateWriteResult;
@@ -1560,7 +1560,7 @@ Result<> RepairTriangleWindingExternalImpl(INodeGeometry2D::SharedFaceListType::
         return ConvertResult(std::move(indexResult));
       }
       const NeighborIndex index = indexResult.value();
-      for(uint64 localNeighbor = 0; localNeighbor < index.Count && !conflict; ++localNeighbor)
+      for(uint64 localNeighbor = 0; localNeighbor < index.count && !conflict; ++localNeighbor)
       {
         auto neighborRecordResult = neighborReader.read(index.first + localNeighbor);
         if(neighborRecordResult.invalid())

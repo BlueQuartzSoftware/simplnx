@@ -23,7 +23,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -346,4 +346,4 @@ Result<> ApplyPointwise(const AbstractDataStore<T>& inputStore, AbstractDataStor
 {
   return detail::ApplyPointwiseImpl(inputStore, outputStore, mapOp, shouldCancel, messageHandler, {});
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

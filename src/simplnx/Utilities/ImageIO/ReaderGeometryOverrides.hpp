@@ -84,8 +84,8 @@ inline void InsertGeometryOverrideParameters(Parameters& params)
 
 struct GeometryOverrides
 {
-  std::optional<FloatVec3Type> Origin;
-  std::optional<FloatVec3Type> Spacing;
+  std::optional<FloatVec3Type> origin;
+  std::optional<FloatVec3Type> spacing;
 
   /**
    * @brief Gets the enabled origin and spacing overrides.
@@ -97,11 +97,11 @@ struct GeometryOverrides
     GeometryOverrides overrides;
     if(args.value<bool>(k_ChangeOrigin))
     {
-      overrides.Origin = FloatVec3Type(args.value<VectorFloat32ParameterType::ValueType>(k_Origin));
+      overrides.origin = FloatVec3Type(args.value<VectorFloat32ParameterType::ValueType>(k_Origin));
     }
     if(args.value<bool>(k_ChangeSpacing))
     {
-      overrides.Spacing = FloatVec3Type(args.value<VectorFloat32ParameterType::ValueType>(k_Spacing));
+      overrides.spacing = FloatVec3Type(args.value<VectorFloat32ParameterType::ValueType>(k_Spacing));
     }
     return overrides;
   }
@@ -111,27 +111,27 @@ struct GeometryOverrides
    * @tparam OriginType Writable origin vector with three components.
    * @tparam SpacingType Writable spacing vector with three components.
    * @param path Path to the input file.
-   * @param origin Stored origin on input and effective origin on success.
-   * @param spacing Stored spacing on input and effective spacing on success.
+   * @param storedOrigin Stored origin on input and effective origin on success.
+   * @param storedSpacing Stored spacing on input and effective spacing on success.
    * @return Success, -1556 for invalid spacing, or -1557 for invalid origin. Both output vectors are unchanged on error.
    */
   template <class OriginType, class SpacingType>
-  [[nodiscard]] Result<> apply(const std::filesystem::path& path, OriginType& origin, SpacingType& spacing) const
+  [[nodiscard]] Result<> apply(const std::filesystem::path& path, OriginType& storedOrigin, SpacingType& storedSpacing) const
   {
-    const auto effectiveOrigin = Origin.value_or(FloatVec3Type{origin[0], origin[1], origin[2]});
-    const auto effectiveSpacing = Spacing.value_or(FloatVec3Type{spacing[0], spacing[1], spacing[2]});
-    if(auto result = ValidateReaderValue(path, effectiveOrigin, false, Origin.has_value()); result.invalid())
+    const auto effectiveOrigin = origin.value_or(FloatVec3Type{storedOrigin[0], storedOrigin[1], storedOrigin[2]});
+    const auto effectiveSpacing = spacing.value_or(FloatVec3Type{storedSpacing[0], storedSpacing[1], storedSpacing[2]});
+    if(auto result = ValidateReaderValue(path, effectiveOrigin, false, origin.has_value()); result.invalid())
     {
       return result;
     }
-    if(auto result = ValidateReaderValue(path, effectiveSpacing, true, Spacing.has_value()); result.invalid())
+    if(auto result = ValidateReaderValue(path, effectiveSpacing, true, spacing.has_value()); result.invalid())
     {
       return result;
     }
     for(usize index = 0; index < 3; ++index)
     {
-      origin[index] = effectiveOrigin[index];
-      spacing[index] = effectiveSpacing[index];
+      storedOrigin[index] = effectiveOrigin[index];
+      storedSpacing[index] = effectiveSpacing[index];
     }
     return {};
   }
@@ -158,18 +158,18 @@ struct GeometryOverrides
   {
     if(ImageGeom::ValidateOrigin(origin).valid())
     {
-      cropOverrides.Origin.reset();
+      cropOverrides.origin.reset();
     }
     if(ImageGeom::ValidateSpacing(spacing).valid())
     {
-      cropOverrides.Spacing.reset();
+      cropOverrides.spacing.reset();
     }
   }
   if(auto result = cropOverrides.apply(path, origin, spacing); result.invalid())
   {
     return result;
   }
-  if(processing == OriginSpacingProcessing::Preprocessed && centerOrigin && cropOverrides.Origin.has_value())
+  if(processing == OriginSpacingProcessing::Preprocessed && centerOrigin && cropOverrides.origin.has_value())
   {
     for(usize i = 0; i < 3; ++i)
     {
@@ -198,7 +198,7 @@ struct GeometryOverrides
   {
     return result;
   }
-  if(centerOrigin && overrides.Origin.has_value())
+  if(centerOrigin && overrides.origin.has_value())
   {
     for(usize i = 0; i < 3; ++i)
     {

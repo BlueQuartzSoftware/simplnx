@@ -6,7 +6,7 @@
 #include <string>
 
 using namespace nx::core;
-using LengthUnit = IGeometry::LengthUnit;
+using LengthUnitType = IGeometry::LengthUnit;
 
 TEST_CASE("Simplnx::ScaleBarRenderer: ComputeNiceBarLength", "[Simplnx][ScaleBarRenderer]")
 {
@@ -28,21 +28,21 @@ TEST_CASE("Simplnx::ScaleBarRenderer: ComputeNiceBarLength", "[Simplnx][ScaleBar
 TEST_CASE("Simplnx::ScaleBarRenderer: FormatLengthLabel", "[Simplnx][ScaleBarRenderer]")
 {
   // Metric units rescale to the most readable engineering prefix (mantissa in [1, 1000))
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnit::Micrometer) == "100 µm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(0.0001, LengthUnit::Meter) == "100 µm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(2.0, LengthUnit::Millimeter) == "2 mm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(500.0, LengthUnit::Nanometer) == "500 nm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(0.05, LengthUnit::Micrometer) == "50 nm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(1000.0, LengthUnit::Micrometer) == "1 mm");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(1.0, LengthUnit::Meter) == "1 m");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(5.0, LengthUnit::Kilometer) == "5 km");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnitType::Micrometer) == "100 µm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(0.0001, LengthUnitType::Meter) == "100 µm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(2.0, LengthUnitType::Millimeter) == "2 mm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(500.0, LengthUnitType::Nanometer) == "500 nm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(0.05, LengthUnitType::Micrometer) == "50 nm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(1000.0, LengthUnitType::Micrometer) == "1 mm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(1.0, LengthUnitType::Meter) == "1 m");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(5.0, LengthUnitType::Kilometer) == "5 km");
   // Angstrom converts like a metric unit (1 A = 1e-10 m)
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnit::Angstrom) == "10 nm");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnitType::Angstrom) == "10 nm");
   // Non-metric units are labeled as-is with the unit name, no rescaling
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(2.0, LengthUnit::Inch) == "2 " + IGeometry::LengthUnitToString(LengthUnit::Inch));
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(2.0, LengthUnitType::Inch) == "2 " + IGeometry::LengthUnitToString(LengthUnitType::Inch));
   // Unspecified / Unknown units omit the suffix entirely
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnit::Unspecified) == "100");
-  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnit::Unknown) == "100");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnitType::Unspecified) == "100");
+  REQUIRE(scale_bar_renderer::FormatLengthLabel(100.0, LengthUnitType::Unknown) == "100");
 }
 
 TEST_CASE("Simplnx::ScaleBarRenderer: ComputeBandHeight", "[Simplnx][ScaleBarRenderer]")

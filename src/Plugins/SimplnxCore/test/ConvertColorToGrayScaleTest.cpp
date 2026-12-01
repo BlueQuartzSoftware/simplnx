@@ -34,7 +34,7 @@ namespace fs = std::filesystem;
 const std::string k_MGeomName = "VertexGeom";
 const std::string k_MDataArrayName = "DataArray";
 const std::string k_MOutputArrayPrefix = "grayTestImage";
-const size_t numTuples = 16;
+const size_t k_NumTuples = 16;
 const std::vector<std::vector<uint8_t>> k_TestColors{
     {0, 0, 0},       // black
     {0, 0, 128},     // navy
@@ -262,7 +262,7 @@ static VertexGeom* CreateVertexGeometry(DataStructure& dataStructure, const std:
   auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Vertices", tDims, cDims, vertexGeoPtr->getId());
   vertexGeoPtr->setVertices(*vertexArrayPtr);
   auto& vertices = vertexArrayPtr->getDataStoreRef();
-  for(usize i = 0; i < numTuples; ++i)
+  for(usize i = 0; i < k_NumTuples; ++i)
   {
     vertices[i * 3 + 0] = i;
     vertices[i * 3 + 1] = i;
@@ -294,7 +294,7 @@ static void CompareResults(const uint8& algoMapIndex, const DataStructure& dataS
 static void RunTest(const uint8& algoMapIndex, const ConvertColorToGrayScale::ConversionType& algorithm, const std::vector<float32>& colorWeights, const int32& colorChannel, bool shouldFail)
 {
   DataStructure dataStruct;
-  const std::vector<size_t> tDims{numTuples};
+  const std::vector<size_t> tDims{k_NumTuples};
   const std::vector<size_t> cDims{3};
 
   // NOTE: This filter has no geometry requirements
@@ -534,7 +534,7 @@ TEST_CASE("SimplnxCore::PreflightColorToGrayScale: rejects invalid component rel
 {
   struct RejectionCase
   {
-    ChoicesParameter::ValueType Algorithm;
+    ChoicesParameter::ValueType algorithm;
     usize components;
     int32 channel;
     int32 error;
@@ -555,7 +555,7 @@ TEST_CASE("SimplnxCore::PreflightColorToGrayScale: rejects invalid component rel
   auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Input", {2}, {testCase.components});
   REQUIRE(inputPtr != nullptr);
   ConvertColorToGrayScaleInputValues values{};
-  values.conversion_algorithm = testCase.Algorithm;
+  values.conversion_algorithm = testCase.algorithm;
   values.color_weights = {0.25f, 0.5f, 0.25f};
   values.color_channel = testCase.channel;
   values.input_data_array_paths = {DataPath({"Input"})};

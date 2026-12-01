@@ -164,7 +164,7 @@ void CreateLargeMetadataFile(const fs::path& filePath)
   SIMPLNX_RESULT_REQUIRE_VALID(dataStructureGroupNextIdWriteResult);
 
   {
-    std::lock_guard<std::mutex> hdf5Lock(hdf5::Support::ApiLock());
+    std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     const std::array<hsize_t, 1> dimensions{static_cast<hsize_t>(k_LogicalBytes)};
     const std::array<hsize_t, 1> chunkDimensions{1024 * 1024};
     const hid_t dataspaceId = H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr);
@@ -566,7 +566,7 @@ template <usize Count>
 void CheckImportPolicyFileArray(const hdf5::FileIO& fileReader, const DataPath& path, const std::array<int32, Count>& expected)
 {
   const auto fileId = fileReader.getId();
-  const std::lock_guard<std::mutex> lock(hdf5::Support::ApiLock());
+  const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
   const std::string datasetPath = "/DataStructure/" + path.toString();
   const hid_t datasetId = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
   REQUIRE(datasetId >= 0);
@@ -1467,7 +1467,7 @@ void WriteC8LegacyPlanWarningFile(const fs::path& path)
     const auto reader = hdf5::FileIO::ReadFile(path);
     REQUIRE(reader.isValid());
     const auto fileId = reader.getId();
-    const std::lock_guard lock(hdf5::Support::ApiLock());
+    const std::lock_guard lock(hdf5::support::ApiLock());
     for(const std::string name : {"First", "Second"})
     {
       const std::string datasetPath = "/DataContainers/PlanContainer/CellData/" + name;

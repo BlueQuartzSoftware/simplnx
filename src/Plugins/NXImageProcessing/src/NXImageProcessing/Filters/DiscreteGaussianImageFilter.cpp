@@ -65,7 +65,7 @@ Parameters DiscreteGaussianImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -94,7 +94,7 @@ IFilter::PreflightResult DiscreteGaussianImageFilter::preflightImpl(const DataSt
   // so an input type T produces a T-typed output array. AllNumeric admits ALL scalar types INCLUDING floating point
   // (the legacy ScalarPixelIdTypeList). The FIR convolution handles any dimension size via edge clamping, so this
   // preflight has no minimum-dimension guard following it.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   return {.output_actions = std::move(resultOutputActions)};
 }
@@ -112,8 +112,8 @@ Result<> DiscreteGaussianImageFilter::executeImpl(DataStructure& dataStructure, 
   auto maximumError = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_MaximumError_Key);
   auto useImageSpacing = filterArgs.value<bool>(k_UseImageSpacing_Key);
 
-  return ImageProcessing::ExecuteDiscreteGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, variance, maximumKernelWidth, maximumError, useImageSpacing,
-                                                             shouldCancel, messageHandler);
+  return image_processing::ExecuteDiscreteGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, variance, maximumKernelWidth, maximumError, useImageSpacing,
+                                                              shouldCancel, messageHandler);
 }
 
 namespace

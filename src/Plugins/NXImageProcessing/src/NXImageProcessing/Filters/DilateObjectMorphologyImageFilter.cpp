@@ -61,7 +61,7 @@ Parameters DilateObjectMorphologyImageFilter::parameters() const
   params.insert(std::make_unique<VectorParameter<uint32>>(k_KernelRadius_Key, "Kernel Radius", "The radius of the kernel structuring element.", std::vector<uint32>(3, 1),
                                                           std::vector<std::string>{"X", "Y", "Z"}));
   params.insert(std::make_unique<ChoicesParameter>(k_KernelType_Key, "Kernel Type", "Set the kernel or structuring element used for the morphology.",
-                                                   static_cast<uint64>(ImageProcessing::KernelType::Ball), ChoicesParameter::ChoicesType{"Annulus", "Ball", "Box", "Cross"}));
+                                                   static_cast<uint64>(image_processing::KernelType::Ball), ChoicesParameter::ChoicesType{"Annulus", "Ball", "Box", "Cross"}));
   params.insert(
       std::make_unique<Float64ParameterType>(k_ObjectValue_Key, "Object Value",
                                              "The pixel value of the 'Object' to be dilated. Voxels equal to this value are the object; every other value is background. For an integer input "
@@ -72,7 +72,7 @@ Parameters DilateObjectMorphologyImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -97,15 +97,15 @@ IFilter::PreflightResult DilateObjectMorphologyImageFilter::preflightImpl(const 
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   const auto kernelRadius = filterArgs.value<VectorUInt32ParameterType::ValueType>(k_KernelRadius_Key);
-  if(auto radiusResult = ImageProcessing::ValidateKernelRadius(kernelRadius); radiusResult.invalid())
+  if(auto radiusResult = image_processing::ValidateKernelRadius(kernelRadius); radiusResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(radiusResult), OutputActions{})};
   }
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& layoutInputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(auto layoutResult = ImageProcessing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(layoutInputArray.getDataType())); layoutResult.invalid())
+  if(auto layoutResult = image_processing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(layoutInputArray.getDataType())); layoutResult.invalid())
   {
-    return {.output_actions = ConvertResultTo<OutputActions>(ImageProcessing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath), OutputActions{})};
+    return {.output_actions = ConvertResultTo<OutputActions>(image_processing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath), OutputActions{})};
   }
 
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
@@ -116,7 +116,7 @@ IFilter::PreflightResult DilateObjectMorphologyImageFilter::preflightImpl(const 
   }
 
   Result<OutputActions> resultOutputActions =
-      ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::SameAsInput>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::SameAsInputType>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   if(resultOutputActions.invalid())
   {
     return {.output_actions = std::move(resultOutputActions)};
@@ -127,7 +127,7 @@ IFilter::PreflightResult DilateObjectMorphologyImageFilter::preflightImpl(const 
   // would break the exact-equality object test on any type), so validate it here (the array is guaranteed
   // present/scalar by the checks above).
   const DataType inputType = inputArray.getDataType();
-  Result<> paramGuard = ImageProcessing::ValidateScalarValueForType(inputType, objectValue, "Object Value", k_NonFiniteObjectValue, k_ObjectValueOutOfRange, k_ObjectValueTruncated);
+  Result<> paramGuard = image_processing::ValidateScalarValueForType(inputType, objectValue, "Object Value", k_NonFiniteObjectValue, k_ObjectValueOutOfRange, k_ObjectValueTruncated);
   if(paramGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(paramGuard), OutputActions{})};
@@ -152,19 +152,19 @@ Result<> DilateObjectMorphologyImageFilter::executeImpl(DataStructure& dataStruc
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(auto layoutResult = ImageProcessing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(inputArray.getDataType())); layoutResult.invalid())
+  if(auto layoutResult = image_processing::ValidateMorphologyLayout(imageGeom.getDimensions(), kernelRadius, false, GetDataTypeSize(inputArray.getDataType())); layoutResult.invalid())
   {
-    return ImageProcessing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath);
+    return image_processing::AddMorphologyLayoutGeometryContext(std::move(layoutResult), imageGeomPath);
   }
-  auto kernelResult = ImageProcessing::MakeCheckedStructuringElement(static_cast<ImageProcessing::KernelType>(kernelType), kernelRadius);
+  auto kernelResult = image_processing::MakeCheckedStructuringElement(static_cast<image_processing::KernelType>(kernelType), kernelRadius);
   if(kernelResult.invalid())
   {
     return ConvertInvalidResult<void>(std::move(kernelResult));
   }
-  const ImageProcessing::StructuringElement& se = kernelResult.value();
+  const image_processing::StructuringElement& se = kernelResult.value();
 
-  return ImageProcessing::ExecuteObjectMorphologyImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, se, ImageProcessing::ObjectMorphOp::Dilate, objectValue,
-                                                             /*backgroundValue=*/0.0, shouldCancel, messageHandler);
+  return image_processing::ExecuteObjectMorphologyImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, se, image_processing::ObjectMorphOp::Dilate, objectValue,
+                                                              /*backgroundValue=*/0.0, shouldCancel, messageHandler);
 }
 
 namespace

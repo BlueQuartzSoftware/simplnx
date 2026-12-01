@@ -1884,7 +1884,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: groups YZ slices into caller-own
   args.insertOrAssign(WriteImageFilter::k_FileName_Key, std::make_any<fs::path>(tempDir.path() / "slice.tif"));
   args.insertOrAssign(WriteImageFilter::k_Plane_Key, std::make_any<ChoicesParameter::ValueType>(k_YZPlane));
 
-  ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(48);
+  image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(48);
   auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
@@ -1954,7 +1954,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: groups color and mask YZ slices 
   args.insertOrAssign(WriteImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
   args.insertOrAssign(WriteImageFilter::k_InvalidColorValue_Key, std::make_any<std::vector<uint8>>(std::vector<uint8>{10, 20, 30}));
 
-  ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(240);
+  image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(240);
   auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
@@ -2017,7 +2017,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: reads direct XY slices into sepa
   args.insertOrAssign(WriteImageFilter::k_FileName_Key, std::make_any<fs::path>(tempDir.path() / "slice.tif"));
   args.insertOrAssign(WriteImageFilter::k_Plane_Key, std::make_any<ChoicesParameter::ValueType>(k_XYPlane));
 
-  ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_DimX * k_DimY * k_DimZ);
+  image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_DimX * k_DimY * k_DimZ);
   auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
@@ -2071,7 +2071,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: reads color and mask XY slices i
   args.insertOrAssign(WriteImageFilter::k_UseMask_Key, std::make_any<bool>(true));
   args.insertOrAssign(WriteImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
 
-  ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_DimX * k_DimY * k_DimZ * (sizeof(float32) + sizeof(uint8)));
+  image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_DimX * k_DimY * k_DimZ * (sizeof(float32) + sizeof(uint8)));
   auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
@@ -2120,7 +2120,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: rejects a source-group grant sma
   args.insertOrAssign(WriteImageFilter::k_FileName_Key, std::make_any<fs::path>(tempDir.path() / "slice.tif"));
   args.insertOrAssign(WriteImageFilter::k_Plane_Key, std::make_any<ChoicesParameter::ValueType>(k_YZPlane));
 
-  ImageProcessing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(1);
+  image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(1);
   auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);
   if(scenario == unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore)
   {

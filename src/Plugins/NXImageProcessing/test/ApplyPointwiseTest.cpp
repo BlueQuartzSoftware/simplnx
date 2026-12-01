@@ -66,9 +66,9 @@ private:
   std::vector<usize> m_WriteCounts;
 };
 
-ImageProcessing::detail::PointwiseBatchPlan RequirePlan(usize totalValues, usize targetValues, std::initializer_list<ImageProcessing::detail::PointwiseEndpointLayout> endpoints)
+image_processing::detail::PointwiseBatchPlan RequirePlan(usize totalValues, usize targetValues, std::initializer_list<image_processing::detail::PointwiseEndpointLayout> endpoints)
 {
-  const Result<ImageProcessing::detail::PointwiseBatchPlan> result = ImageProcessing::detail::MakePointwiseBatchPlan(totalValues, targetValues, endpoints);
+  const Result<image_processing::detail::PointwiseBatchPlan> result = image_processing::detail::MakePointwiseBatchPlan(totalValues, targetValues, endpoints);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   return result.value();
 }
@@ -76,7 +76,7 @@ ImageProcessing::detail::PointwiseBatchPlan RequirePlan(usize totalValues, usize
 
 TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[NXImageProcessing][ApplyPointwise]")
 {
-  constexpr usize k_DefaultScratchBytes = ImageProcessing::detail::k_PointwiseTargetScratchBytes;
+  constexpr usize k_DefaultScratchBytes = image_processing::detail::k_PointwiseTargetScratchBytes;
 
   SECTION("Not 600 by 450 by 128 rounds to 124 complete planes")
   {
@@ -90,7 +90,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
                                     .tuple_shape = tupleShape,
                                     .num_components = 1,
                                     .name = "output",
-                                    .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+                                    .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(plan.batch_values == 33'480'000);
     REQUIRE(plan.total_batches == 2);
     REQUIRE(plan.alignment_values == k_PlaneValues);
@@ -122,7 +122,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
                                     .tuple_shape = tupleShape,
                                     .num_components = 1,
                                     .name = "output",
-                                    .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+                                    .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(k_TargetValues == 22'369'621);
     REQUIRE(plan.batch_values == 22'140'000);
     REQUIRE(plan.batch_values == 82 * k_PlaneValues);
@@ -152,7 +152,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
     const auto plan = RequirePlan(
         60, 31,
         {{.store_type = IDataStore::StoreType::InMemory, .tuple_shape = inMemoryShape, .num_components = 1, .name = "input"},
-         {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = oocShape, .num_components = 1, .name = "output", .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+         {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = oocShape, .num_components = 1, .name = "output", .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(plan.batch_values == 30);
     REQUIRE(plan.total_batches == 2);
   }
@@ -167,7 +167,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
                                     .tuple_shape = outputShape,
                                     .num_components = 1,
                                     .name = "output",
-                                    .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+                                    .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(plan.batch_values == 60);
     REQUIRE(plan.total_batches == 1);
     REQUIRE(plan.alignment_values == 60);
@@ -187,7 +187,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
                                     .tuple_shape = outputShape,
                                     .num_components = 1,
                                     .name = "output",
-                                    .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+                                    .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(plan.used_mismatched_layout_fallback);
     REQUIRE(plan.alignment_values == k_OutputSlabValues);
     REQUIRE(plan.batch_values == k_OutputSlabValues);
@@ -224,7 +224,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
 TEST_CASE("NXImageProcessing::ApplyPointwise rejects malformed OOC batch layouts", "[NXImageProcessing][ApplyPointwise]")
 {
   auto requireError = [](usize totalValues, const ShapeType& tupleShape, usize numComponents, int32 expectedCode) {
-    const Result<ImageProcessing::detail::PointwiseBatchPlan> result = ImageProcessing::detail::MakePointwiseBatchPlan(
+    const Result<image_processing::detail::PointwiseBatchPlan> result = image_processing::detail::MakePointwiseBatchPlan(
         totalValues, 100, {{.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = numComponents, .name = "input"}});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == expectedCode);
@@ -287,7 +287,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise doubles every value", "[NXImageProc
 
   const auto doubler = [](int32 v) -> int32 { return static_cast<int32>(v * 2); };
   Result<> result =
-      ImageProcessing::ApplyPointwise<int32, int32>(inArrayPtr->getDataStoreRef(), outArrayPtr->getDataStoreRef(), doubler, /*shouldCancel=*/std::atomic_bool(false), IFilter::MessageHandler{});
+      image_processing::ApplyPointwise<int32, int32>(inArrayPtr->getDataStoreRef(), outArrayPtr->getDataStoreRef(), doubler, /*shouldCancel=*/std::atomic_bool(false), IFilter::MessageHandler{});
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 
   auto& outRef = outArrayPtr->getDataStoreRef();
@@ -306,7 +306,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise validates stores and cancellation",
     DataStore<int32> inputStore(ShapeType{16}, ShapeType{1}, 1);
     DataStore<int32> outputStore(ShapeType{15}, ShapeType{1}, 0);
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::ApplyPointwise<int32, int32>(inputStore, outputStore, doubler, shouldCancel, {});
+    const Result<> result = image_processing::ApplyPointwise<int32, int32>(inputStore, outputStore, doubler, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == -8355);
   }
@@ -317,7 +317,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise validates stores and cancellation",
     DataStore<int32> inputStore(ShapeType{1000}, ShapeType{1}, 1);
     DataStore<int32> outputStore(ShapeType{1000}, ShapeType{1}, k_Poison);
     std::atomic_bool shouldCancel{true};
-    const Result<> result = ImageProcessing::ApplyPointwise<int32, int32>(inputStore, outputStore, doubler, shouldCancel, {});
+    const Result<> result = image_processing::ApplyPointwise<int32, int32>(inputStore, outputStore, doubler, shouldCancel, {});
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     for(const int32 value : outputStore)
     {
@@ -332,7 +332,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise forced buffered execution is exact 
   constexpr usize k_ValueCount = 23;
   constexpr usize k_TargetValues = 5;
   constexpr usize k_TargetScratchBytes = k_TargetValues * sizeof(int32);
-  const ImageProcessing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = true};
+  const image_processing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = true};
 
   SECTION("short tail preserves exact output")
   {
@@ -344,7 +344,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise forced buffered execution is exact 
     }
 
     std::atomic_bool shouldCancel{false};
-    const Result<> result = ImageProcessing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
+    const Result<> result = image_processing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
 
     REQUIRE(inputStore.readStarts() == std::vector<usize>{0, 5, 10, 15, 20});
@@ -363,7 +363,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise forced buffered execution is exact 
     CountingDataStore<int32> inputStore({k_ValueCount}, {1}, 1);
     CountingDataStore<int32> outputStore({k_ValueCount}, {1}, k_Poison);
     std::atomic_bool shouldCancel{true};
-    const Result<> result = ImageProcessing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
+    const Result<> result = image_processing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE(inputStore.readCounts().empty());
     REQUIRE(outputStore.writeCounts().empty());
@@ -386,9 +386,9 @@ TEST_CASE("NXImageProcessing::ApplyPointwise same-type buffered transfer reuses 
   }
 
   const auto doubler = [](int32 value) -> int32 { return value * 2; };
-  const ImageProcessing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = true};
+  const image_processing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = true};
   std::atomic_bool shouldCancel{false};
-  const Result<> result = ImageProcessing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
+  const Result<> result = image_processing::detail::ApplyPointwiseImpl(inputStore, outputStore, doubler, shouldCancel, {}, options);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 
   REQUIRE(inputStore.readStarts() == std::vector<usize>{0});
@@ -412,9 +412,9 @@ TEST_CASE("NXImageProcessing::ApplyPointwise different-type buffered transfer re
     inputStore.setValue(index, static_cast<int32>(index) - 3);
   }
   const auto cast = [](int32 value) -> float64 { return static_cast<float64>(value) + 0.5; };
-  const ImageProcessing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetValues * (sizeof(int32) + sizeof(float64)), .force_buffered = true};
+  const image_processing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetValues * (sizeof(int32) + sizeof(float64)), .force_buffered = true};
   std::atomic_bool shouldCancel{false};
-  Result<> applyPointwiseResult = ImageProcessing::detail::ApplyPointwiseImpl(inputStore, outputStore, cast, shouldCancel, {}, options);
+  Result<> applyPointwiseResult = image_processing::detail::ApplyPointwiseImpl(inputStore, outputStore, cast, shouldCancel, {}, options);
   SIMPLNX_RESULT_REQUIRE_VALID(applyPointwiseResult);
   REQUIRE(inputStore.readStarts() == std::vector<usize>{0, 3, 6, 9});
   REQUIRE(inputStore.readCounts() == std::vector<usize>{3, 3, 3, 1});
@@ -435,7 +435,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise same-type buffered execution suppor
   }
   const auto doubler = [](int32 value) -> int32 { return value * 2; };
   std::atomic_bool shouldCancel{false};
-  Result<> applyPointwiseResult = ImageProcessing::detail::ApplyPointwiseImpl(store, store, doubler, shouldCancel, {}, {.target_scratch_bytes = 2 * sizeof(int32), .force_buffered = true});
+  Result<> applyPointwiseResult = image_processing::detail::ApplyPointwiseImpl(store, store, doubler, shouldCancel, {}, {.target_scratch_bytes = 2 * sizeof(int32), .force_buffered = true});
   SIMPLNX_RESULT_REQUIRE_VALID(applyPointwiseResult);
   REQUIRE(store.readStarts() == std::vector<usize>{0, 2});
   REQUIRE(store.readCounts() == std::vector<usize>{2, 2});
@@ -453,7 +453,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise buffered target smaller than one va
   CountingDataStore<int32> outputStore({3}, {1}, -1);
   const auto increment = [](int32 value) -> int32 { return value + 1; };
   std::atomic_bool shouldCancel{false};
-  Result<> applyPointwiseResult = ImageProcessing::detail::ApplyPointwiseImpl(inputStore, outputStore, increment, shouldCancel, {}, {.target_scratch_bytes = 1, .force_buffered = true});
+  Result<> applyPointwiseResult = image_processing::detail::ApplyPointwiseImpl(inputStore, outputStore, increment, shouldCancel, {}, {.target_scratch_bytes = 1, .force_buffered = true});
   SIMPLNX_RESULT_REQUIRE_VALID(applyPointwiseResult);
   REQUIRE(inputStore.readStarts() == std::vector<usize>{0, 1, 2});
   REQUIRE(inputStore.readCounts() == std::vector<usize>{1, 1, 1});
@@ -511,8 +511,8 @@ TEST_CASE("NXImageProcessing::ApplyPointwise preserves bytes on non-power-of-two
 
   const auto logicalNot = [](uint8 value) -> uint8 { return value == 0 ? uint8{1} : uint8{0}; };
   std::atomic_bool shouldCancel{false};
-  const ImageProcessing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = false};
-  const Result<> result = ImageProcessing::detail::ApplyPointwiseImpl(inputArrayPtr->getDataStoreRef(), outputArrayPtr->getDataStoreRef(), logicalNot, shouldCancel, {}, options);
+  const image_processing::detail::PointwiseExecutionOptions options{.target_scratch_bytes = k_TargetScratchBytes, .force_buffered = false};
+  const Result<> result = image_processing::detail::ApplyPointwiseImpl(inputArrayPtr->getDataStoreRef(), outputArrayPtr->getDataStoreRef(), logicalNot, shouldCancel, {}, options);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 
   std::vector<uint8> actual(k_TotalValues);

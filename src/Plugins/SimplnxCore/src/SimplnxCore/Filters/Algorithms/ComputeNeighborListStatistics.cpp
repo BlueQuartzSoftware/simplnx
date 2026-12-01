@@ -115,7 +115,7 @@ public:
       }
       if(m_StdDeviation)
       {
-        float val = statistics_calculations::findStdDeviation(tmpList);
+        float val = statistics_calculations::FindStdDeviation(tmpList);
         array5Ptr->setValue(i, val);
       }
       if(m_Summation)

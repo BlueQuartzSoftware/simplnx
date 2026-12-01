@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::ImageProcessing
+namespace nx::core::image_processing
 {
 namespace detail
 {
@@ -2156,4 +2156,4 @@ Result<> ApplyDanielssonDistanceMap(const AbstractDataStore<T>& inStore, Abstrac
   return DispatchAlgorithm<DanielssonDistanceInCore<T>, DanielssonDistanceWorkingMemory<T>>({&inArray, &outArray}, inStore, outStore, dims, squaredDistance, useSpacing, spacing, shouldCancel,
                                                                                             messageHandler);
 }
-} // namespace nx::core::ImageProcessing
+} // namespace nx::core::image_processing

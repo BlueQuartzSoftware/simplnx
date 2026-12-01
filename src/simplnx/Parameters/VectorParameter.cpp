@@ -90,7 +90,7 @@ Result<std::any> VectorParameter<T>::fromJsonImpl(const nlohmann::json& json, Ve
     }
     else
     {
-      static_assert(dependent_false<T>, "Attempting to convert value for which std::is_arithmetic_v<T>==false. Please check the JSON to ensure the value is numeric.");
+      static_assert(k_DependentFalse<T>, "Attempting to convert value for which std::is_arithmetic_v<T>==false. Please check the JSON to ensure the value is numeric.");
     }
     vec.push_back(element.get<T>());
   }

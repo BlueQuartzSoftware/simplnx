@@ -24,7 +24,7 @@ DataObject::Type RectGridGeomIO::getDataType() const
 
 std::string RectGridGeomIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> RectGridGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -145,7 +145,7 @@ Result<> RectGridGeomIO::ValidateImportedBounds(const DataStructure& dataStructu
   return {};
 }
 
-Result<> RectGridGeomIO::writeData(DataStructureWriter& dataStructureWriter, const RectGridGeom& geometry, GroupWriterType& parentGroup, bool importable)
+Result<> RectGridGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const RectGridGeom& geometry, GroupWriterType& parentGroup, bool importable)
 {
   auto validation = RectGridGeom::ValidateBounds(geometry.getXBounds(), geometry.getYBounds(), geometry.getZBounds());
   if(validation.invalid())

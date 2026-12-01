@@ -239,7 +239,7 @@ std::vector<T> FindModes(const C<T, Ts...>& source)
 
 // -----------------------------------------------------------------------------
 template <template <typename, typename...> class C, typename T, typename... Ts>
-float findStdDeviation(const C<T, Ts...>& source)
+float FindStdDeviation(const C<T, Ts...>& source)
 {
   if(source.empty())
   {
@@ -256,7 +256,7 @@ float findStdDeviation(const C<T, Ts...>& source)
 
 // -----------------------------------------------------------------------------
 template <template <typename, typename...> class C, typename... Ts>
-bool findStdDeviation(const C<bool, Ts...>& source)
+bool FindStdDeviation(const C<bool, Ts...>& source)
 {
   if(source.empty())
   {

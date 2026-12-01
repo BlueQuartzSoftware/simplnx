@@ -69,7 +69,7 @@ Parameters RegionalMaximaImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetScalarNumericTypes()));
+                                                          nx::core::image_processing::GetScalarNumericTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -97,7 +97,7 @@ IFilter::PreflightResult RegionalMaximaImageFilter::preflightImpl(const DataStru
   // requireScalar=true: the regional-extrema engine is defined on scalar images. The binary label output is a
   // FIXED uint32 (matching the legacy ITK RegionalMaxima FilterOutputType), so AlwaysUInt32Type maps every input type
   // to a uint32 output array.
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::AllNumeric, ImageProcessing::AlwaysUInt32Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysUInt32Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true);
   if(resultOutputActions.invalid())
   {
@@ -106,12 +106,12 @@ IFilter::PreflightResult RegionalMaximaImageFilter::preflightImpl(const DataStru
 
   // The Float64 foreground/background are written into the uint32 output; that narrowing is UNDEFINED for a
   // non-finite or out-of-uint32-range value, so validate them against the uint32 output type.
-  Result<> fgGuard = ImageProcessing::ValidateScalarValueForType(DataType::uint32, foregroundValue, "Foreground Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  Result<> fgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, foregroundValue, "Foreground Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
   if(fgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(fgGuard), OutputActions{})};
   }
-  Result<> bgGuard = ImageProcessing::ValidateScalarValueForType(DataType::uint32, backgroundValue, "Background Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  Result<> bgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, backgroundValue, "Background Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
   if(bgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(bgGuard), OutputActions{})};
@@ -139,8 +139,8 @@ Result<> RegionalMaximaImageFilter::executeImpl(DataStructure& dataStructure, co
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
   auto flatIsMaxima = filterArgs.value<bool>(k_FlatIsMaxima_Key);
 
-  return ImageProcessing::ExecuteRegionalExtremaImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, ImageProcessing::RegionalExtremaOp::Maxima, fullyConnected,
-                                                            foregroundValue, backgroundValue, flatIsMaxima, shouldCancel, messageHandler);
+  return image_processing::ExecuteRegionalExtremaImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, image_processing::RegionalExtremaOp::Maxima, fullyConnected,
+                                                             foregroundValue, backgroundValue, flatIsMaxima, shouldCancel, messageHandler);
 }
 
 namespace

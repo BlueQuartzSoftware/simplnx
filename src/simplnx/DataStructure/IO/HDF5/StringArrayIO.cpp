@@ -25,7 +25,7 @@ DataObject::Type StringArrayIO::getDataType() const
 
 std::string StringArrayIO::getTypeName() const
 {
-  return data_type::k_TypeName;
+  return DataObjectType::k_TypeName;
 }
 
 Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
@@ -79,12 +79,12 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   return {};
 }
 
-Result<> StringArrayIO::writeData(DataStructureWriter& dataStructureWriter, const data_type& stringArray, GroupWriterType& parentGroup, bool importable)
+Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable)
 {
   auto datasetWriter = parentGroup.createDataset(stringArray.getName());
 
   // writeVectorOfStrings can modify its argument, so write a copy of the values.
-  data_type::CollectionType strings = stringArray.values();
+  DataObjectType::CollectionType strings = stringArray.values();
   auto result = datasetWriter.writeVectorOfStrings(strings);
   if(result.invalid())
   {
@@ -110,7 +110,7 @@ Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const 
     return MakeErrorResult(-151200, fmt::format("Imported DataStructure Object at path '{}' does not exist.", dataPath.toString()));
   }
 
-  auto* stringArrayPtr = dataStructure.getDataAs<data_type>(dataPath);
+  auto* stringArrayPtr = dataStructure.getDataAs<DataObjectType>(dataPath);
   if(stringArrayPtr == nullptr)
   {
     return MakeErrorResult(-151201, fmt::format("Imported DataStructure Object at path '{}' is not of the expected type.", dataPath.toString()));

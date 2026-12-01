@@ -769,7 +769,7 @@ Result<> ReadVtkStructuredPoints::readFile()
   }
 
   CreateImageGeometryAction::SpacingType spacing(3, 0.0f);
-  if(!m_InputValues->geometry_overrides.Spacing.has_value())
+  if(!m_InputValues->geometry_overrides.spacing.has_value())
   {
     for(usize axis = 0; axis < 3; ++axis)
     {
@@ -804,7 +804,7 @@ Result<> ReadVtkStructuredPoints::readFile()
   }
 
   CreateImageGeometryAction::OriginType origin(3, 0.0f);
-  if(!m_InputValues->geometry_overrides.Origin.has_value())
+  if(!m_InputValues->geometry_overrides.origin.has_value())
   {
     for(usize axis = 0; axis < 3; ++axis)
     {

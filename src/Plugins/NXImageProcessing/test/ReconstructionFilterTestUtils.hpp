@@ -361,7 +361,7 @@ inline void RequireExactFloat32(const IDataArray& left, const IDataArray& right)
 
 /**
  * @brief Exact element-wise comparison for ANY floating-point element type T (float32 OR float64) -- the same NO-
- *        tolerance contract as @ref RequireExactFloat32, generalized so a SameAsInput floating-point filter (e.g.
+ *        tolerance contract as @ref RequireExactFloat32, generalized so a SameAsInputType floating-point filter (e.g.
  *        MinMaxCurvatureFlow, which accepts both float32 and float64) can gate BOTH widths bit-exactly with one
  *        helper. @ref RequireExactFloat32 stays as-is (its float32-only call sites are unaffected).
  */

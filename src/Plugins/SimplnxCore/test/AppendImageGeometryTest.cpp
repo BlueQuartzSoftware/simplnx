@@ -227,8 +227,6 @@ void AppendGeometries(DataStructure& dataStructure, const DataPath& destinationP
 
 } // namespace
 
-static usize num = 1;
-
 TEST_CASE("SimplnxCore::AppendImageGeometryFilter: Valid Filter Execution", "[SimplnxCore][AppendImageGeometryFilter]")
 {
   unit_test::LoadPlugins();

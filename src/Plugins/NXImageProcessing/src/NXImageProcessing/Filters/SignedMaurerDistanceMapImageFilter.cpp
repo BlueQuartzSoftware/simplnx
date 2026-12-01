@@ -36,7 +36,7 @@ std::optional<ShapeType> PredictMaurerChunkHint(const SizeVec3Type& dims)
   {
     return std::nullopt;
   }
-  auto requiredResult = ImageProcessing::detail::CalculateMaurerResidentWorkingMemoryBytes<T>(dims);
+  auto requiredResult = image_processing::detail::CalculateMaurerResidentWorkingMemoryBytes<T>(dims);
   if(requiredResult.invalid())
   {
     return std::nullopt;
@@ -45,9 +45,9 @@ std::optional<ShapeType> PredictMaurerChunkHint(const SizeVec3Type& dims)
   const uint64 maximumBytes = budgetManager.maximumWorkingMemoryBytes();
   const uint64 reservedBytes = budgetManager.reservedWorkingMemoryBytes();
   const uint64 availableBytes = maximumBytes > reservedBytes ? maximumBytes - reservedBytes : 0;
-  const uint64 preferredBytes = ImageProcessing::ResolvePreferredWorkingMemoryBytes(requiredResult.value());
+  const uint64 preferredBytes = image_processing::ResolvePreferredWorkingMemoryBytes(requiredResult.value());
   const uint64 grantBytes = std::min({static_cast<uint64>(requiredResult.value()), preferredBytes, availableBytes});
-  auto hintResult = ImageProcessing::detail::CreateMaurer3DChunkHint<T>(dims, static_cast<usize>(grantBytes));
+  auto hintResult = image_processing::detail::CreateMaurer3DChunkHint<T>(dims, static_cast<usize>(grantBytes));
   return hintResult.valid() ? std::optional<ShapeType>{std::move(hintResult.value())} : std::nullopt;
 }
 
@@ -116,7 +116,7 @@ Parameters SignedMaurerDistanceMapImageFilter::parameters() const
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
-                                                          nx::core::ImageProcessing::GetIntegerScalarTypes()));
+                                                          nx::core::image_processing::GetIntegerScalarTypes()));
 
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -144,7 +144,7 @@ IFilter::PreflightResult SignedMaurerDistanceMapImageFilter::preflightImpl(const
   // input type to a float32 output array. IntegerOnly restricts the input to the integer scalar types.
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  Result<OutputActions> resultOutputActions = ImageProcessing::PreflightFullOverwriteImageFilter<ImageProcessing::IntegerOnly, ImageProcessing::AlwaysFloat32Type>(
+  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerOnly, image_processing::AlwaysFloat32Type>(
       dataStructure, selectedInputArray, imageGeomPath, outputArrayPath, /*requireScalar=*/true, PredictMaurerChunkHint(inputArray, imageGeom.getDimensions()));
   if(resultOutputActions.invalid())
   {
@@ -156,7 +156,7 @@ IFilter::PreflightResult SignedMaurerDistanceMapImageFilter::preflightImpl(const
   // guaranteed present/scalar/integer by the successful preflight above.
   const auto backgroundValue = filterArgs.value<float64>(k_BackgroundValue_Key);
   const DataType inputType = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getDataType();
-  Result<> backgroundGuard = ImageProcessing::ValidateBackgroundInRange(inputType, backgroundValue, k_NonFiniteBackgroundValue, k_BackgroundValueOutOfRange, k_BackgroundValueTruncated);
+  Result<> backgroundGuard = image_processing::ValidateBackgroundInRange(inputType, backgroundValue, k_NonFiniteBackgroundValue, k_BackgroundValueOutOfRange, k_BackgroundValueTruncated);
   if(backgroundGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(backgroundGuard), OutputActions{})};
@@ -180,8 +180,8 @@ Result<> SignedMaurerDistanceMapImageFilter::executeImpl(DataStructure& dataStru
   auto useImageSpacing = filterArgs.value<bool>(k_UseImageSpacing_Key);
   auto backgroundValue = filterArgs.value<float64>(k_BackgroundValue_Key);
 
-  return ImageProcessing::ExecuteSignedMaurerDistanceMapImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, insideIsPositive, squaredDistance, useImageSpacing,
-                                                                    backgroundValue, shouldCancel, messageHandler);
+  return image_processing::ExecuteSignedMaurerDistanceMapImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, insideIsPositive, squaredDistance, useImageSpacing,
+                                                                     backgroundValue, shouldCancel, messageHandler);
 }
 
 namespace

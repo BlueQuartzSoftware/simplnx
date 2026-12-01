@@ -20,7 +20,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::ImageProcessing;
+using namespace nx::core::image_processing;
 
 namespace
 {
@@ -249,16 +249,16 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: batched Z streaming match
 TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: Z planner scales the supplied budget and keeps a one-row minimum", "[NXImageProcessing][RecursiveGaussianEngine]")
 {
   const SizeVec3Type benchmarkDims{512, 512, 128};
-  REQUIRE(ImageProcessing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, RecursiveGaussianPassOptions::k_FallbackStagingBytes) == 128);
-  REQUIRE(ImageProcessing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, RecursiveGaussianPassOptions::k_FallbackStagingBytes * 2) == 256);
-  REQUIRE(ImageProcessing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, 0) == 1);
-  REQUIRE(ImageProcessing::detail::ComputeRecursiveGaussianZBatchRowCount<float64>(SizeVec3Type{7, 11, 13}, 1000) == 1); // One row pair requires 7 * 13 * (8 + 4) = 1092 bytes.
+  REQUIRE(image_processing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, RecursiveGaussianPassOptions::k_FallbackStagingBytes) == 128);
+  REQUIRE(image_processing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, RecursiveGaussianPassOptions::k_FallbackStagingBytes * 2) == 256);
+  REQUIRE(image_processing::detail::ComputeRecursiveGaussianZBatchRowCount<float32>(benchmarkDims, 0) == 1);
+  REQUIRE(image_processing::detail::ComputeRecursiveGaussianZBatchRowCount<float64>(SizeVec3Type{7, 11, 13}, 1000) == 1); // One row pair requires 7 * 13 * (8 + 4) = 1092 bytes.
 }
 
 TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: true 2D planner bounds row blocks and overwide column tiles", "[NXImageProcessing][RecursiveGaussianEngine]")
 {
   constexpr usize k_ResidentLimit = 64ULL * 1024ULL * 1024ULL;
-  const auto benchmarkPlan = ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(5824, 5824, k_ResidentLimit);
+  const auto benchmarkPlan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(5824, 5824, k_ResidentLimit);
   REQUIRE(benchmarkPlan.valid);
   REQUIRE_FALSE(benchmarkPlan.overflow);
   REQUIRE(benchmarkPlan.core_cols == 5824);
@@ -267,7 +267,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: true 2D planner bounds ro
   REQUIRE(benchmarkPlan.block_count > 1);
   REQUIRE(benchmarkPlan.resident_bytes <= k_ResidentLimit);
 
-  const auto tiledPlan = ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(16385, 17, 65536);
+  const auto tiledPlan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(16385, 17, 65536);
   REQUIRE(tiledPlan.valid);
   REQUIRE_FALSE(tiledPlan.overflow);
   REQUIRE(tiledPlan.core_cols > 0);
@@ -275,8 +275,8 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: true 2D planner bounds ro
   REQUIRE(tiledPlan.block_rows >= 4);
   REQUIRE(tiledPlan.resident_bytes <= 65536);
 
-  REQUIRE_FALSE(ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(16385, 17, 4096).valid);
-  const auto overflowPlan = ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(std::numeric_limits<usize>::max(), 17, k_ResidentLimit);
+  REQUIRE_FALSE(image_processing::detail::BuildRecursiveGaussian2DBufferPlan(16385, 17, 4096).valid);
+  const auto overflowPlan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(std::numeric_limits<usize>::max(), 17, k_ResidentLimit);
   REQUIRE_FALSE(overflowPlan.valid);
   REQUIRE(overflowPlan.overflow);
 }
@@ -295,13 +295,13 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: checkpointed true 2D Y pa
 
   DataStore<float32> source(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
   REQUIRE(source.copyFromBuffer(0, field).valid());
-  const auto plan = ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(k_DimX, k_DimY, 128ULL * 1024ULL, 1024);
+  const auto plan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(k_DimX, k_DimY, 128ULL * 1024ULL, 1024);
   REQUIRE(plan.valid);
   REQUIRE(plan.block_count > 1);
-  using CheckpointType = ImageProcessing::detail::RecursiveGaussian2DCheckpoint;
+  using CheckpointType = image_processing::detail::RecursiveGaussian2DCheckpoint;
   auto checkpointBackend = std::make_unique<TestTemporaryRecordStore>(sizeof(CheckpointType), plan.block_count * plan.core_cols, plan.core_cols);
   std::atomic_bool shouldCancel{false};
-  ImageProcessing::detail::GaussianTemporaryStore<CheckpointType> checkpoints(std::move(checkpointBackend), shouldCancel);
+  image_processing::detail::GaussianTemporaryStore<CheckpointType> checkpoints(std::move(checkpointBackend), shouldCancel);
   std::vector<float32> actual(field.size(), 0.0f);
   const RecursiveGaussianPlaneAxis pass{.axis = 1, .sigma = 2.25, .spacing = 0.75, .order = 1, .normalize_across_scale = true};
   auto sink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> values) -> Result<> {
@@ -311,7 +311,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: checkpointed true 2D Y pa
     }
     return {};
   };
-  REQUIRE(ImageProcessing::RecursiveGaussian2DYAxisToSink<float32>(source, dims, pass, plan, checkpoints, shouldCancel, {}, sink).valid());
+  REQUIRE(image_processing::RecursiveGaussian2DYAxisToSink<float32>(source, dims, pass, plan, checkpoints, shouldCancel, {}, sink).valid());
   REQUIRE(actual == expected);
 }
 
@@ -327,10 +327,10 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: overwide true 2D XY and Y
   }
   DataStore<float32> source(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
   REQUIRE(source.copyFromBuffer(0, field).valid());
-  const auto plan = ImageProcessing::detail::BuildRecursiveGaussian2DBufferPlan(k_DimX, k_DimY, 5000);
+  const auto plan = image_processing::detail::BuildRecursiveGaussian2DBufferPlan(k_DimX, k_DimY, 5000);
   REQUIRE(plan.valid);
   REQUIRE(plan.core_cols == 1);
-  const usize checkpointCount = std::max(plan.block_count * plan.core_cols, ImageProcessing::detail::RecursiveGaussian2DXBlockCount(k_DimX, plan.core_cols));
+  const usize checkpointCount = std::max(plan.block_count * plan.core_cols, image_processing::detail::RecursiveGaussian2DXBlockCount(k_DimX, plan.core_cols));
 
   SECTION("X then Y")
   {
@@ -338,9 +338,9 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: overwide true 2D XY and Y
     const RecursiveGaussianPlaneAxis second{.axis = 1, .sigma = 2.25, .spacing = 1.2, .order = 0, .normalize_across_scale = false};
     const std::vector<float32> expected = RunPlaneCascade(field, dims, first, second);
     DataStore<float32> work(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
-    auto checkpointBackend = std::make_unique<TestTemporaryRecordStore>(sizeof(ImageProcessing::detail::RecursiveGaussian2DCheckpoint), checkpointCount, plan.core_cols);
+    auto checkpointBackend = std::make_unique<TestTemporaryRecordStore>(sizeof(image_processing::detail::RecursiveGaussian2DCheckpoint), checkpointCount, plan.core_cols);
     std::atomic_bool shouldCancel{false};
-    ImageProcessing::detail::GaussianTemporaryStore<ImageProcessing::detail::RecursiveGaussian2DCheckpoint> checkpoints(std::move(checkpointBackend), shouldCancel);
+    image_processing::detail::GaussianTemporaryStore<image_processing::detail::RecursiveGaussian2DCheckpoint> checkpoints(std::move(checkpointBackend), shouldCancel);
     std::vector<float32> actual(field.size(), 0.0f);
     auto sink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> values) -> Result<> {
       for(usize row = 0; row < rowCount; ++row)
@@ -349,7 +349,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: overwide true 2D XY and Y
       }
       return {};
     };
-    REQUIRE(ImageProcessing::RecursiveGaussian2DXYCascadeToSink<float32>(source, work, checkpoints, dims, first, second, plan, shouldCancel, {}, sink).valid());
+    REQUIRE(image_processing::RecursiveGaussian2DXYCascadeToSink<float32>(source, work, checkpoints, dims, first, second, plan, shouldCancel, {}, sink).valid());
     REQUIRE(actual == expected);
   }
 
@@ -359,9 +359,9 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: overwide true 2D XY and Y
     const RecursiveGaussianPlaneAxis second{.axis = 0, .sigma = 2.25, .spacing = 1.2, .order = 0, .normalize_across_scale = false};
     const std::vector<float32> expected = RunPlaneCascade(field, dims, first, second);
     DataStore<float32> work(ShapeType{1, k_DimY, k_DimX}, ShapeType{1}, 0.0f);
-    auto checkpointBackend = std::make_unique<TestTemporaryRecordStore>(sizeof(ImageProcessing::detail::RecursiveGaussian2DCheckpoint), checkpointCount, plan.core_cols);
+    auto checkpointBackend = std::make_unique<TestTemporaryRecordStore>(sizeof(image_processing::detail::RecursiveGaussian2DCheckpoint), checkpointCount, plan.core_cols);
     std::atomic_bool shouldCancel{false};
-    ImageProcessing::detail::GaussianTemporaryStore<ImageProcessing::detail::RecursiveGaussian2DCheckpoint> checkpoints(std::move(checkpointBackend), shouldCancel);
+    image_processing::detail::GaussianTemporaryStore<image_processing::detail::RecursiveGaussian2DCheckpoint> checkpoints(std::move(checkpointBackend), shouldCancel);
     std::vector<float32> actual(field.size(), 0.0f);
     auto sink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> values, nonstd::span<float32>) -> Result<> {
       for(usize row = 0; row < rowCount; ++row)
@@ -370,7 +370,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: overwide true 2D XY and Y
       }
       return {};
     };
-    REQUIRE(ImageProcessing::RecursiveGaussian2DYXCascadeToSink<float32>(source, work, checkpoints, dims, first, second, plan, shouldCancel, {}, sink).valid());
+    REQUIRE(image_processing::RecursiveGaussian2DYXCascadeToSink<float32>(source, work, checkpoints, dims, first, second, plan, shouldCancel, {}, sink).valid());
     REQUIRE(actual == expected);
   }
 }
@@ -383,21 +383,21 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: working storage selection
   // stores directly or use adaptive output placement outside those facades.
   constexpr const char* k_InputOocFormat = "Input-OOC";
   constexpr const char* k_OutputOocFormat = "Output-OOC";
-  REQUIRE_FALSE(ImageProcessing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore")
+  REQUIRE_FALSE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore")
                     .use_temporary_record_store);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat)
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat)
               .use_temporary_record_store);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore)
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore)
               .use_temporary_record_store);
   REQUIRE(
-      ImageProcessing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat).use_temporary_record_store);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore") ==
-          DataStore<float32>::k_DataStore);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
+      image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat).use_temporary_record_store);
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory,
+                                                                             "Alternate-DataStore") == DataStore<float32>::k_DataStore);
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
           k_OutputOocFormat);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore) ==
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore) ==
           k_InputOocFormat);
-  REQUIRE(ImageProcessing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
           k_InputOocFormat);
 }
 
@@ -406,7 +406,7 @@ TEST_CASE("NXImageProcessing::GaussianTemporaryStore: performs typed bulk I/O an
   std::atomic_bool shouldCancel{false};
   auto backend = std::make_unique<TestTemporaryRecordStore>(sizeof(float32), 12, 4);
   auto* backendPtr = backend.get();
-  ImageProcessing::detail::GaussianTemporaryStore<float32> store(std::move(backend), shouldCancel);
+  image_processing::detail::GaussianTemporaryStore<float32> store(std::move(backend), shouldCancel);
   REQUIRE(store.getSize() == 12);
 
   const std::array<float32, 6> written = {1.25f, -2.5f, 3.75f, 9.0f, -11.0f, 13.5f};
@@ -523,8 +523,8 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: XY plane cascade material
   const RecursiveGaussianPlaneAxis second{.axis = 1, .sigma = 2.11, .spacing = 1.3, .order = 0, .normalize_across_scale = false};
   const std::vector<float32> materialized = RunPlaneCascade(field, dims, first, second);
 
-  const auto firstCoefficients = ImageProcessing::detail::ComputeRecursiveGaussianCoefficients(first.sigma, first.spacing, first.order, first.normalize_across_scale);
-  const auto secondCoefficients = ImageProcessing::detail::ComputeRecursiveGaussianCoefficients(second.sigma, second.spacing, second.order, second.normalize_across_scale);
+  const auto firstCoefficients = image_processing::detail::ComputeRecursiveGaussianCoefficients(first.sigma, first.spacing, first.order, first.normalize_across_scale);
+  const auto secondCoefficients = image_processing::detail::ComputeRecursiveGaussianCoefficients(second.sigma, second.spacing, second.order, second.normalize_across_scale);
   std::vector<double> firstDouble(field.size());
   std::vector<double> secondDouble(field.size());
   std::vector<double> lineData(std::max(dims[0], dims[1]));
@@ -534,7 +534,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: XY plane cascade material
   {
     const usize offset = y * dims[0];
     std::copy_n(field.data() + offset, dims[0], lineData.data());
-    ImageProcessing::detail::FilterDataArray(lineOutput.data(), lineData.data(), dims[0], firstCoefficients);
+    image_processing::detail::FilterDataArray(lineOutput.data(), lineData.data(), dims[0], firstCoefficients);
     std::copy_n(lineOutput.data(), dims[0], firstDouble.data() + offset);
   }
   for(usize x = 0; x < dims[0]; ++x)
@@ -543,7 +543,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: XY plane cascade material
     {
       lineData[y] = firstDouble[y * dims[0] + x];
     }
-    ImageProcessing::detail::FilterDataArray(lineOutput.data(), lineData.data(), dims[1], secondCoefficients);
+    image_processing::detail::FilterDataArray(lineOutput.data(), lineData.data(), dims[1], secondCoefficients);
     for(usize y = 0; y < dims[1]; ++y)
     {
       secondDouble[y * dims[0] + x] = lineOutput[y];
@@ -586,14 +586,14 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: postprocessing planner al
 
   SECTION("one float32 buffer")
   {
-    const Result<ImageProcessing::detail::PointwiseBatchPlan> result =
-        ImageProcessing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32), ImageProcessing::detail::k_PointwiseTargetScratchBytes,
-                                                                         {{.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "input"},
-                                                                          {.store_type = IDataStore::StoreType::OutOfCore,
-                                                                           .tuple_shape = tupleShape,
-                                                                           .num_components = 1,
-                                                                           .name = "output",
-                                                                           .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write}});
+    const Result<image_processing::detail::PointwiseBatchPlan> result =
+        image_processing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32), image_processing::detail::k_PointwiseTargetScratchBytes,
+                                                                          {{.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "input"},
+                                                                           {.store_type = IDataStore::StoreType::OutOfCore,
+                                                                            .tuple_shape = tupleShape,
+                                                                            .num_components = 1,
+                                                                            .name = "output",
+                                                                            .access = image_processing::detail::PointwiseEndpointLayout::Access::Write}});
     REQUIRE(result.valid());
     REQUIRE(result.value().alignment_values == k_PlaneValues);
     REQUIRE(result.value().batch_values == 62 * k_PlaneValues);
@@ -603,14 +603,14 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: postprocessing planner al
 
   SECTION("two float32 buffers")
   {
-    const Result<ImageProcessing::detail::PointwiseBatchPlan> result =
-        ImageProcessing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32) * 2, ImageProcessing::detail::k_PointwiseTargetScratchBytes,
-                                                                         {{.store_type = IDataStore::StoreType::OutOfCore,
-                                                                           .tuple_shape = tupleShape,
-                                                                           .num_components = 1,
-                                                                           .name = "accumulator",
-                                                                           .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write},
-                                                                          {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "derivative"}});
+    const Result<image_processing::detail::PointwiseBatchPlan> result =
+        image_processing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32) * 2, image_processing::detail::k_PointwiseTargetScratchBytes,
+                                                                          {{.store_type = IDataStore::StoreType::OutOfCore,
+                                                                            .tuple_shape = tupleShape,
+                                                                            .num_components = 1,
+                                                                            .name = "accumulator",
+                                                                            .access = image_processing::detail::PointwiseEndpointLayout::Access::Write},
+                                                                           {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "derivative"}});
     REQUIRE(result.valid());
     REQUIRE(result.value().alignment_values == k_PlaneValues);
     REQUIRE(result.value().batch_values == 31 * k_PlaneValues);
@@ -620,14 +620,14 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: postprocessing planner al
 
   SECTION("one complete slab is the minimum")
   {
-    const Result<ImageProcessing::detail::PointwiseBatchPlan> result =
-        ImageProcessing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32) * 2, 0,
-                                                                         {{.store_type = IDataStore::StoreType::OutOfCore,
-                                                                           .tuple_shape = tupleShape,
-                                                                           .num_components = 1,
-                                                                           .name = "accumulator",
-                                                                           .access = ImageProcessing::detail::PointwiseEndpointLayout::Access::Write},
-                                                                          {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "derivative"}});
+    const Result<image_processing::detail::PointwiseBatchPlan> result =
+        image_processing::detail::MakeRecursiveGaussianPostprocessingPlan(k_TotalValues, sizeof(float32) * 2, 0,
+                                                                          {{.store_type = IDataStore::StoreType::OutOfCore,
+                                                                            .tuple_shape = tupleShape,
+                                                                            .num_components = 1,
+                                                                            .name = "accumulator",
+                                                                            .access = image_processing::detail::PointwiseEndpointLayout::Access::Write},
+                                                                           {.store_type = IDataStore::StoreType::OutOfCore, .tuple_shape = tupleShape, .num_components = 1, .name = "derivative"}});
     REQUIRE(result.valid());
     REQUIRE(result.value().alignment_values == k_PlaneValues);
     REQUIRE(result.value().batch_values == k_PlaneValues);
@@ -645,7 +645,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: forced buffered postproce
     source.setValue(i, static_cast<float32>(i % 17) - 8.0f);
   }
   std::atomic_bool shouldCancel{false};
-  ImageProcessing::detail::PointwiseExecutionOptions options;
+  image_processing::detail::PointwiseExecutionOptions options;
   options.force_buffered = true;
   options.target_scratch_bytes = 53;
 

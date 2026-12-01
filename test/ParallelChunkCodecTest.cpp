@@ -56,8 +56,8 @@ const std::string k_DatasetName = "data";
 template <typename T>
 hid_t CodecMemoryType()
 {
-  std::lock_guard lock(Support::ApiLock());
-  return Support::HdfTypeForPrimitive<T>();
+  std::lock_guard lock(support::ApiLock());
+  return support::HdfTypeForPrimitive<T>();
 }
 
 /**
@@ -1758,7 +1758,7 @@ struct H8NativeHandle
   {
     if(id >= 0)
     {
-      std::lock_guard lock(Support::ApiLock());
+      std::lock_guard lock(support::ApiLock());
       close(id);
     }
   }
@@ -1796,8 +1796,8 @@ void H8CreateDataset(const fs::path& path, bool oppositeOrder)
   H8NativeHandle space{.id = H5I_INVALID_HID, .close = H5Sclose};
   H8NativeHandle property{.id = H5I_INVALID_HID, .close = H5Pclose};
   H8NativeHandle dataset{.id = H5I_INVALID_HID, .close = H5Dclose};
-  std::lock_guard lock(Support::ApiLock());
-  const hid_t nativeType = Support::HdfTypeForPrimitive<FileT>();
+  std::lock_guard lock(support::ApiLock());
+  const hid_t nativeType = support::HdfTypeForPrimitive<FileT>();
   type.id = H5Tcopy(nativeType);
   REQUIRE(type.id >= 0);
   if(oppositeOrder)
@@ -1838,13 +1838,13 @@ std::vector<MemoryT> H8ReadNative(const fs::path& path, bool oppositeOrder)
   H8NativeHandle type{.id = H5I_INVALID_HID, .close = H5Tclose};
   H8NativeHandle expectedType{.id = H5I_INVALID_HID, .close = H5Tclose};
   H8NativeHandle space{.id = H5I_INVALID_HID, .close = H5Sclose};
-  std::lock_guard lock(Support::ApiLock());
+  std::lock_guard lock(support::ApiLock());
   file.id = H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
   REQUIRE(file.id >= 0);
   dataset.id = H5Dopen2(file.id, "data", H5P_DEFAULT);
   REQUIRE(dataset.id >= 0);
   type.id = H5Dget_type(dataset.id);
-  expectedType.id = H5Tcopy(Support::HdfTypeForPrimitive<FileT>());
+  expectedType.id = H5Tcopy(support::HdfTypeForPrimitive<FileT>());
   space.id = H5Dget_space(dataset.id);
   REQUIRE(type.id >= 0);
   REQUIRE(expectedType.id >= 0);
@@ -1858,7 +1858,7 @@ std::vector<MemoryT> H8ReadNative(const fs::path& path, bool oppositeOrder)
   REQUIRE(H5Sget_simple_extent_ndims(space.id) == 2);
   REQUIRE(H5Sget_simple_extent_npoints(space.id) == 35);
   std::vector<MemoryT> values(35);
-  REQUIRE(H5Dread(dataset.id, Support::HdfTypeForPrimitive<MemoryT>(), H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+  REQUIRE(H5Dread(dataset.id, support::HdfTypeForPrimitive<MemoryT>(), H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
   return values;
 }
 } // namespace
@@ -2054,8 +2054,8 @@ TEST_CASE("H8 codecs reject reduced precision and same-size structured file type
   H8NativeHandle dataset{.id = H5I_INVALID_HID, .close = H5Dclose};
   hid_t memoryType = H5I_INVALID_HID;
   {
-    std::lock_guard lock(Support::ApiLock());
-    memoryType = Support::HdfTypeForPrimitive<int32>();
+    std::lock_guard lock(support::ApiLock());
+    memoryType = support::HdfTypeForPrimitive<int32>();
     if(kind == 0)
     {
       fileType.id = H5Tcopy(memoryType);
@@ -2491,7 +2491,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   hid_t dataset = H5I_INVALID_HID;
   hid_t copiedType = H5I_INVALID_HID;
   {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hid_t space = H5Screate_simple(3, shape.data(), nullptr);
@@ -2513,13 +2513,13 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
     H5Sclose(space);
   }
   auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     H5Dclose(dataset);
     H5Fclose(file);
   });
   ParallelChunkCodec codec(path, "data", {3, 5}, {2, 4}, {3}, sizeof(uint16), dataset, copiedType);
   {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     H5Tclose(copiedType);
   }
   // The bounded path uses the actual three-dimensional physical chunk shape.
@@ -2639,7 +2639,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
   hid_t dataset = H5I_INVALID_HID;
   uint64 maximumStored = 0;
   {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const hsize_t dimension = 12;
@@ -2667,7 +2667,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
     REQUIRE(H5Sclose(space) >= 0);
   }
   auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     H5Dclose(dataset);
     H5Fclose(file);
   });
@@ -2776,7 +2776,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
   {
     if(compressed)
     {
-      std::lock_guard lock(Support::ApiLock());
+      std::lock_guard lock(support::ApiLock());
       const hsize_t origin = 4;
       hsize_t stored = 0;
       REQUIRE(H5Dget_chunk_storage_size(dataset, &origin, &stored) >= 0);
@@ -2826,7 +2826,7 @@ TEST_CASE("Bounded codec distinguishes sparse fill from metadata failure", "[Par
   hid_t file = H5I_INVALID_HID;
   hid_t dataset = H5I_INVALID_HID;
   {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
     REQUIRE(file >= 0);
     const std::array<hsize_t, 3> dimensions{2, 3, 1};
@@ -2847,7 +2847,7 @@ TEST_CASE("Bounded codec distinguishes sparse fill from metadata failure", "[Par
     H5Sclose(space);
   }
   auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     H5Dclose(dataset);
     H5Fclose(file);
   });
@@ -2887,14 +2887,14 @@ TEST_CASE("Bounded codec rejects a second-pass request for an unprepared decoder
   hid_t dataset = H5I_INVALID_HID;
   std::array<std::byte, 64> raw{};
   {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     CreateEmptyChunkedDeflateDataset(path, {64}, {1}, {64}, H5T_NATIVE_UINT8, file, dataset, 1);
     const std::array<hsize_t, 2> origin{0, 0};
     REQUIRE(H5Dwrite_chunk(dataset, H5P_DEFAULT, 1, origin.data(), raw.size(), raw.data()) >= 0);
     REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
   }
   auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(Support::ApiLock());
+    std::lock_guard lock(support::ApiLock());
     H5Dclose(dataset);
     H5Fclose(file);
   });
@@ -3005,7 +3005,7 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
       hid_t space = H5I_INVALID_HID;
       hid_t properties = H5I_INVALID_HID;
       auto cleanup = MakeScopeGuard([&]() noexcept {
-        std::lock_guard lock(Support::ApiLock());
+        std::lock_guard lock(support::ApiLock());
         if(dataset >= 0)
         {
           H5Dclose(dataset);
@@ -3024,7 +3024,7 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
         }
       });
       {
-        std::lock_guard lock(Support::ApiLock());
+        std::lock_guard lock(support::ApiLock());
         file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
         REQUIRE(file >= 0);
         space = H5Screate_simple(static_cast<int>(shape.size()), shape.data(), nullptr);
