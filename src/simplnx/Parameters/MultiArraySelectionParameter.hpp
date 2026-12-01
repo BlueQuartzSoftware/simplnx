@@ -85,7 +85,8 @@ public:
   DataTypeSetType allowedDataTypes() const;
 
   /**
-   * @brief Returns the accepted component shapes. An empty set allows any shape.
+   * @brief Returns the accepted component shapes. An array matches one when it has the same number of components.
+   * An empty set allows any shape.
    * @return
    */
   AllowedComponentShapesType requiredComponentShapes() const;

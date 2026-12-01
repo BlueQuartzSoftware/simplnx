@@ -570,6 +570,7 @@ set(SIMPLNX_HDRS
 
   ${SIMPLNX_SOURCE_DIR}/Parameters/ArraySelectionDataTypes.hpp
   ${SIMPLNX_SOURCE_DIR}/Parameters/ArraySelectionValidation.hpp
+  ${SIMPLNX_SOURCE_DIR}/Parameters/ComponentShapeCompatibility.hpp
   ${SIMPLNX_SOURCE_DIR}/Parameters/util/DynamicTableInfo.hpp
   ${SIMPLNX_SOURCE_DIR}/Parameters/util/ReadCSVData.hpp
 

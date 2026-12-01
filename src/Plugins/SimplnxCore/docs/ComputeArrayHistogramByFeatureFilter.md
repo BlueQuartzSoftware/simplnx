@@ -2,9 +2,7 @@
 
 ## Description
 
-This **Filter** accepts one or more **DataArray** inputs and computes per-**Feature** histograms. A **Feature** is a connected region of **Cells** that share the same **Feature Id** (the integer label assigned by a segmentation filter). For each selected array, the per-Cell values are grouped according to their owning **Feature Id**, then divided into equal-width bins—using either automatically derived or user-defined minimum/maximum bounds—and counted per bin.
-
-When **Calculate Modal Bin Ranges** is enabled, select integer or floating-point inputs. Boolean arrays require this option to be disabled.
+This **Filter** accepts one or more numeric **DataArray** inputs and computes per-**Feature** histograms. A **Feature** is a connected region of **Cells** that share the same **Feature Id** (the integer label assigned by a segmentation filter). For each selected array, the per-Cell values are grouped according to their owning **Feature Id**, then divided into equal-width bins—using either automatically derived or user-defined minimum/maximum bounds—and counted per bin.
 
 Optionally, a mask **DataArray** can be provided to include only specific elements in the histogram computation.
 

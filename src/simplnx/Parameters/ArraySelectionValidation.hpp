@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/DataStructure/INeighborList.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 
 #include <fmt/format.h>
 #include <fmt/ranges.h>
@@ -50,20 +51,11 @@ inline std::optional<Error> ValidateArraySelection(const IArray& array, const Da
                              DataTypeToString(*elementType).view(), fmt::join(allowedTypes, ", "))};
   }
 
-  if(!requiredShapes.empty())
+  const ShapeType componentShape = array.getComponentShape();
+  if(!IsComponentShapeCompatible(componentShape, requiredShapes))
   {
-    const ShapeType componentShape = array.getComponentShape();
-    if(std::ranges::find(requiredShapes, componentShape) == requiredShapes.end())
-    {
-      std::vector<std::string> shapeStrings;
-      shapeStrings.reserve(requiredShapes.size());
-      for(const auto& shape : requiredShapes)
-      {
-        shapeStrings.push_back(fmt::format("{}", fmt::join(shape, " x ")));
-      }
-      return Error{filter_parameter::constants::k_ValidateTupleShapeValue, fmt::format("{}Array at path '{}' has component shape [{}]. Required component shape: {}.", prefix, path.toString(),
-                                                                                       fmt::join(componentShape, " x "), fmt::join(shapeStrings, " or "))};
-    }
+    return Error{filter_parameter::constants::k_ValidateTupleShapeValue, fmt::format("{}Array at path '{}' has component shape {}. Required component shape: {}. {}", prefix, path.toString(),
+                                                                                     FormatComponentShape(componentShape), FormatComponentShapes(requiredShapes), k_ComponentShapeCompatibilityNote)};
   }
 
   return std::nullopt;

@@ -101,16 +101,16 @@ IFilter::PreflightResult ConvertOrientationsFilter::preflightImpl(const DataStru
 
   auto pInputArrayPath = filterArgs.value<DataPath>(k_InputOrientationArrayPath_Key);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(pInputArrayPath);
-  const ShapeType inputCompShape = inputArray.getComponentShape();
+  const usize inputComponentCount = inputArray.getNumberOfComponents();
   using OrientationConverterType = ebsdlib::OrientationConverter<EbsdDataArray<float>, float>;
   auto representationNames = OrientationConverterType::GetOrientationTypeStrings<std::vector<std::string>>();
   auto representationElementCount = OrientationConverterType::GetComponentCounts<std::vector<size_t>>();
 
-  if(inputCompShape[0] != representationElementCount[static_cast<size_t>(inputType)])
+  if(inputComponentCount != representationElementCount[static_cast<size_t>(inputType)])
   {
     std::stringstream message;
     message << "Number of components for input array is not correct for input representation type. " << representationNames[static_cast<size_t>(inputType)] << " should have "
-            << representationElementCount[static_cast<size_t>(inputType)] << " components but the selected input array has " << inputCompShape[0];
+            << representationElementCount[static_cast<size_t>(inputType)] << " components but the selected input array has " << inputComponentCount;
     return {.output_actions = MakeErrorResult<OutputActions>(convert_orientations_constants::k_InputComponentCountError, message.str())};
   }
   auto pOutputArrayPath = pInputArrayPath.replaceName(filterArgs.value<std::string>(k_OutputOrientationArrayName_Key));

@@ -4,6 +4,7 @@
 #include "simplnx/Filter/FilterHandle.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/DataObjectUtilities.hpp"
@@ -201,14 +202,10 @@ static bool CheckArraySelectionParameter(std::ostream& rstStream, const nx::core
       }
       rstStream << ". Allowed Element Types: " << fmt::format("{}", fmt::join(elementTypes, ", "));
     }
-    auto compShapes = paramPtr->requiredComponentShapes();
+    const auto compShapes = paramPtr->requiredComponentShapes();
     if(!compShapes.empty())
     {
-      rstStream << " Comp. Shape: ";
-    }
-    for(const auto& compShape : compShapes)
-    {
-      rstStream << fmt::format("{}", fmt::join(compShape, ","));
+      rstStream << ". Comp. Shape: " << nx::core::FormatComponentShapes(compShapes) << ". " << nx::core::k_ComponentShapeCompatibilityNote;
     }
     rstStream << " | " << paramValue->helpText() << " |\n";
     return true;

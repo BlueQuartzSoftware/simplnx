@@ -104,7 +104,7 @@ General Parameters
       - **Type**: Set of `DataType`
 
    - ``required_comps`` : List[List[int]]
-      - **Description**: Accepted component shapes. String arrays and neighbor lists have shape ``[1]``. An empty list allows any shape.
+      - **Description**: Accepted component shapes. An array matches a shape when it has the same number of components, so ``[[3]]`` also accepts ``[3, 1]`` and ``[1, 3]``. String arrays and neighbor lists have shape ``[1]``. An empty list allows any shape.
       - **Type**: List of lists of integers
 
    - ``location`` : ArraySelectionParameter.DataLocation
@@ -1655,7 +1655,7 @@ General Parameters
       - **Type**: Set of `DataType`
 
    - ``required_comps`` : List[List[int]]
-      - **Description**: The exact component shapes accepted for each selected array. An empty list allows any shape. StringArray and NeighborListArray have shape ``[1]``.
+      - **Description**: The component shapes accepted for each selected array. An array matches a shape when it has the same number of components, so ``[[3]]`` also accepts ``[3, 1]`` and ``[1, 3]``. An empty list allows any shape. StringArray and NeighborListArray have shape ``[1]``.
       - **Type**: List of lists of integers
 
    Usage

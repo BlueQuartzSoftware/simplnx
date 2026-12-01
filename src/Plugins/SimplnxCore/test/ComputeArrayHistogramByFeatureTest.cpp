@@ -556,7 +556,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects invalid output s
   }
 }
 
-TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Boolean arrays require modal ranges disabled", "[SimplnxCore][ComputeArrayHistogram]")
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects Boolean input arrays", "[SimplnxCore][ComputeArrayHistogram]")
 {
   const bool modalRanges = GENERATE(false, true);
   CAPTURE(modalRanges);
@@ -576,18 +576,13 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Boolean arrays require m
   args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CalculateModalBinRanges_Key, modalRanges);
   const auto result = filter.preflight(dataStructure, args);
 
-  if(modalRanges)
-  {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    const auto& error = result.output_actions.errors().front();
-    CHECK(error.code == -57213);
-    CHECK(error.message.find(arrayPath.toString()) != std::string::npos);
-  }
-  else
-  {
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
+  // The histogram bounds are stored in the input type, so a Boolean upper bound (max + 1) would be wrong.
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  const auto& error = result.output_actions.errors().front();
+  CHECK(error.code == filter_parameter::constants::k_ValidateAllowedTypeError);
+  CHECK(error.message.find(arrayPath.toString()) != std::string::npos);
+  CHECK(error.message.find("has element type 'boolean'") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Numeric-type sparse full and custom range parity", "[SimplnxCore][ComputeArrayHistogram]")

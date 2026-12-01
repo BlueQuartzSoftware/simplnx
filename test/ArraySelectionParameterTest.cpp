@@ -5,6 +5,8 @@
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/Parameters/ArrayThresholdsParameter.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -236,7 +238,7 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
 
   SECTION("Component shape requirements apply to strings and neighbor lists")
   {
-    const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, GetAllArrayTypes(), {DataType::int32}, {{2}, {1, 1}});
+    const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, GetAllArrayTypes(), {DataType::int32}, {{2}, {3}});
     for(const auto& path : {stringsPath, neighborsPath})
     {
       const auto result = parameter.validatePath(dataStructure, path);
@@ -339,4 +341,72 @@ TEST_CASE("MultiArraySelectionParameter requires element types for numeric array
 TEST_CASE("MultiArraySelectionParameter requires at least one array kind", "[simplnx][Parameters]")
 {
   REQUIRE_THROWS_AS(MultiArraySelectionParameter("values", "Values", "Select values.", {}, {}, {DataType::int32}), std::runtime_error);
+}
+
+TEST_CASE("Component shapes are compatible when they describe the same number of components", "[simplnx][Parameters][ComponentShape]")
+{
+  CHECK(ComponentCount({}) == 1);
+  CHECK(ComponentCount({4, 4}) == 16);
+  CHECK(IsComponentShapeCompatible({1, 2}, {}));
+  CHECK(IsComponentShapeCompatible({1, 2}, {{1}, {2}}));
+  CHECK(IsComponentShapeCompatible({1, 1}, {{1}}));
+  CHECK(IsComponentShapeCompatible({3, 1}, {{3}}));
+  CHECK(IsComponentShapeCompatible({1, 16}, {{4, 4}}));
+  CHECK(IsComponentShapeCompatible({2, 2}, {{4}}));
+  CHECK_FALSE(IsComponentShapeCompatible({3}, {{1}, {2}}));
+  CHECK_FALSE(IsComponentShapeCompatible({3, 3}, {{3}}));
+  CHECK(FormatComponentShapes({{1}, {4, 4}}) == "1 (1 component) or 4 x 4 (16 components)");
+}
+
+TEST_CASE("Array selection parameters accept equivalent component shapes", "[simplnx][Parameters][ComponentShape]")
+{
+  using namespace filter_parameter::constants;
+  DataStructure dataStructure;
+  const DataPath labelsPath({"Labels"});
+  const DataPath maskPath({"Mask"});
+  const DataPath vectorsPath({"Vectors"});
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, labelsPath.getTargetName(), {2}, {1, 2}) != nullptr);
+  REQUIRE(UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, maskPath.getTargetName(), {2}, {1, 1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, vectorsPath.getTargetName(), {2}, {3, 1}) != nullptr);
+
+  SECTION("ArraySelectionParameter")
+  {
+    const ArraySelectionParameter labelsParameter("labels", "Labels", "Select labels.", {}, GetDataArrayOnlyTypes(), {DataType::int32}, {{1}, {2}});
+    const auto validResult1 = labelsParameter.validatePath(dataStructure, labelsPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(validResult1);
+    const ArraySelectionParameter maskParameter("mask", "Mask", "Select a mask.", {}, GetDataArrayOnlyTypes(), {DataType::uint8}, {{1}});
+    const auto validResult2 = maskParameter.validatePath(dataStructure, maskPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(validResult2);
+    const ArraySelectionParameter vectorsParameter("vectors", "Vectors", "Select vectors.", {}, GetDataArrayOnlyTypes(), {DataType::int32}, {{3}});
+    const auto validResult3 = vectorsParameter.validatePath(dataStructure, vectorsPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(validResult3);
+
+    const auto result = labelsParameter.validatePath(dataStructure, vectorsPath);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == k_ValidateTupleShapeValue);
+    CHECK(result.errors().front().message.find("has component shape 3 x 1 (3 components). Required component shape: 1 (1 component) or 2 (2 components).") != std::string::npos);
+  }
+
+  SECTION("MultiArraySelectionParameter")
+  {
+    const MultiArraySelectionParameter parameter("values", "Values", "Select values.", {}, GetDataArrayOnlyTypes(), {DataType::int32}, {{2}});
+    const auto validResult4 = parameter.validatePaths(dataStructure, {labelsPath});
+    SIMPLNX_RESULT_REQUIRE_VALID(validResult4);
+    const auto result = parameter.validatePaths(dataStructure, {labelsPath, vectorsPath});
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == k_ValidateTupleShapeValue);
+  }
+
+  SECTION("ArrayThresholdsParameter")
+  {
+    const ArrayThresholdsParameter parameter("thresholds", "Thresholds", "Select thresholds.", {}, {{1}});
+    const auto validResult5 = parameter.validatePath(dataStructure, maskPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(validResult5);
+    const auto result = parameter.validatePath(dataStructure, labelsPath);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == k_ValidateTupleShapeValue);
+  }
 }

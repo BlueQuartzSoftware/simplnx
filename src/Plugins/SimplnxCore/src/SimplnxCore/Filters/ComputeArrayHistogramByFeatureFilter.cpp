@@ -73,7 +73,7 @@ Parameters ComputeArrayHistogramByFeatureFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Data"});
   params.insert(std::make_unique<MultiArraySelectionParameter>(k_SelectedArrayPaths_Key, "Input Data Arrays", "The list of arrays to calculate histogram(s) for",
                                                                MultiArraySelectionParameter::ValueType{}, MultiArraySelectionParameter::AllowedArrayTypes{IArray::ArrayType::DataArray},
-                                                               nx::core::GetAllDataTypes()));
+                                                               nx::core::GetAllNumericTypes()));
   params.insert(std::make_unique<ArraySelectionParameter>(k_CellFeatureIdsArrayPath_Key, "Cell Feature Ids", "Specifies to which feature each cell belongs.", DataPath({"Cell Data", "FeatureIds"}),
                                                           GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypes{DataType::int32},
                                                           ArraySelectionParameter::AllowedComponentShapesType{{1}}));
@@ -170,11 +170,6 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(pCalculateModalBinRanges && dataArrayPtr->getDataType() == DataType::boolean)
-    {
-      return MakePreflightErrorResult(
-          -57213, fmt::format("Boolean input array '{}' does not support modal bin ranges. Turn off 'Calculate Modal Bin Ranges' or select a numeric array.", selectedArrayPath.toString()));
-    }
     if(featureIdsArray.getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
     {
       return {.output_actions = MakeErrorResult<OutputActions>(

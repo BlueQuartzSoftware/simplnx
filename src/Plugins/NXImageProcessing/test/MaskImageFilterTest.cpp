@@ -267,7 +267,7 @@ namespace
 // 0 / nonzeroValue) under one geometry, for the integer-mask-type execute coverage below. The filter supports
 // uint8/uint16/uint32 masks; only uint8 was exercised elsewhere, so this covers the uint16 and uint32 paths.
 template <class MaskT>
-void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzeroValue)
+void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzeroValue, const ShapeType& maskComponentShape = {1})
 {
   const ShapeType cellShape = {dim, dim, dim};
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
@@ -285,7 +285,7 @@ void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzero
   {
     inRef.setValue(i, static_cast<float32>(i + 1));
   }
-  auto maskStore = data_store_utilities::CreateDataStore<MaskT>(dataStructure, DataPath({"Image Geometry", "CellData", "Mask"}), cellShape, {1});
+  auto maskStore = data_store_utilities::CreateDataStore<MaskT>(dataStructure, DataPath({"Image Geometry", "CellData", "Mask"}), cellShape, maskComponentShape);
   auto* maskArrayPtr = DataArray<MaskT>::Create(dataStructure, "Mask", maskStore, cellAmPtr->getId());
   auto& maskRef = maskArrayPtr->getDataStoreRef();
   for(usize t = 0; t < numTuples; ++t)
@@ -297,7 +297,7 @@ void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzero
 // Runs MaskImageFilter with a mask of element type MaskT and asserts the keep/discard semantics directly
 // (mask != 0 -> keep the input value; mask == 0 -> the Outside Value), the same rule the engine applies.
 template <class MaskT>
-void RunMaskTypeKeepDiscard(MaskT nonzeroValue)
+void RunMaskTypeKeepDiscard(MaskT nonzeroValue, const ShapeType& maskComponentShape = {1})
 {
   unit_test::LoadPlugins();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -305,7 +305,7 @@ void RunMaskTypeKeepDiscard(MaskT nonzeroValue)
   const float64 outsideValue = -7.0;
 
   DataStructure dataStructure;
-  BuildTypedMaskInputs<MaskT>(dataStructure, k_Dim, nonzeroValue);
+  BuildTypedMaskInputs<MaskT>(dataStructure, k_Dim, nonzeroValue, maskComponentShape);
 
   MaskImageFilter filter;
   Arguments args;
@@ -335,6 +335,12 @@ void RunMaskTypeKeepDiscard(MaskT nonzeroValue)
 TEST_CASE("NXImageProcessing::MaskImageFilter: uint16 mask keep/discard", "[NXImageProcessing][MaskImageFilter]")
 {
   RunMaskTypeKeepDiscard<uint16>(uint16{40000}); // nonzero beyond the uint8 range, exercising the uint16 mask path
+}
+
+TEST_CASE("NXImageProcessing::MaskImageFilter: scalar mask with component shape {1, 1}", "[NXImageProcessing][MaskImageFilter]")
+{
+  // A one-component mask read from a file can carry the shape {1, 1}; it is the same scalar mask as {1}.
+  RunMaskTypeKeepDiscard<uint8>(uint8{1}, ShapeType{1, 1});
 }
 
 TEST_CASE("NXImageProcessing::MaskImageFilter: uint32 mask keep/discard", "[NXImageProcessing][MaskImageFilter]")

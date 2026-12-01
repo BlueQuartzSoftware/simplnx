@@ -15,7 +15,8 @@ namespace nx::core
  * @brief Selects an array by DataPath and validates its kind, element type, component shape, and storage location.
  *
  * String arrays and neighbor lists have a single component. Element types apply to data arrays and
- * neighbor lists, and storage location applies only to data arrays.
+ * neighbor lists, and storage location applies only to data arrays. A required component shape matches
+ * any array with the same number of components (see IsComponentShapeCompatible()).
  */
 class SIMPLNX_EXPORT ArraySelectionParameter : public MutableDataParameter
 {
@@ -100,7 +101,8 @@ public:
   DataTypeSetType allowedDataTypes() const;
 
   /**
-   * @brief Returns the required number of components. If return value is empty, then no component requirements.
+   * @brief Returns the declared component shapes. An array matches one when it has the same number of components.
+   * If the return value is empty, then there is no component requirement.
    * @return
    */
   AllowedComponentShapesType requiredComponentShapes() const;

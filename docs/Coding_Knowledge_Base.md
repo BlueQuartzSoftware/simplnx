@@ -202,8 +202,12 @@ value-dependent checks in the algorithm.
 ### Declare the component shape the algorithm reads
 
 **Rule:** when an algorithm assumes a component count for an input `DataArray`, the parameter that selects that array
-declares it with `AllowedComponentShapes`. The match is exact: `{{1}}` rejects `{1, 1}`, and `{{3}}` rejects `{1, 3}`.
-When a change adds a shape or type constraint to an existing parameter, its pull request lists the shapes and types that
+declares it with `AllowedComponentShapesType`. The declared shape describes the data the algorithm expects, for example
+`{{4, 4}}` for a 4x4 matrix. An array matches when it has the same number of components: `{{1}}` accepts `{1, 1}`,
+`{{3}}` accepts `{1, 3}` and `{3, 1}`, and `{{4, 4}}` accepts `{16}`. Data read from files often carries such an
+equivalent shape. `IsComponentShapeCompatible()` in `ComponentShapeCompatibility.hpp` is the one implementation of this
+rule; a filter or algorithm that checks a component shape itself calls it instead of comparing shapes with `==`. The
+order of the values in memory is not checked. When a change adds a shape or type constraint to an existing parameter, its pull request lists the shapes and types that
 saved pipelines can no longer use. When the code means "number of tuples", call `getNumberOfTuples()`; `getSize()`
 returns tuples times components.
 
@@ -223,7 +227,7 @@ algorithm reads it with the wrong stride: wrong output, or a read past the end.
 ```cpp
 params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsPath_Key, "Cell Feature Ids", "...", DataPath{},
                                                         GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypes{DataType::int32},
-                                                        ArraySelectionParameter::AllowedComponentShapes{{1}}));
+                                                        ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 ```
 
 ### Support every type and value that a parameter accepts
@@ -422,7 +426,7 @@ the application. In preflight:
 - Use `getDataRefAs<T>()` only when a selection parameter or an earlier check guarantees the object and its type.
   Otherwise use `getDataAs<T>()` and check for `nullptr`. Active `ArraySelectionParameter` and
   `MultiArraySelectionParameter` selections validate the path, array kind, declared element types for data arrays
-  and neighbor lists, and declared component shapes. Declare `GetDataArrayOnlyTypes()` for a selection read as
+  and neighbor lists, and declared component shapes (by component count). Declare `GetDataArrayOnlyTypes()` for a selection read as
   `IDataArray`. Declare the accepted element types when the selection allows data arrays or neighbor lists. Use
   `AllowedDataTypes::StringOnly()` when the only allowed kind is `StringArray`. An empty brace initializer for
   `AllowedDataTypes` fails to compile. A check that needs only the tuple count reads the selection as `IArray`.

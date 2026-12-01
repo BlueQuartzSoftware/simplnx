@@ -122,16 +122,16 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
 
   const auto& inputOrientationsArray = dataStructure.getDataRefAs<Float32ArrayType>(inputOrientationsArrayPath);
 
-  std::vector<usize> inputCompShape = inputOrientationsArray.getComponentShape();
+  const usize inputComponentCount = inputOrientationsArray.getNumberOfComponents();
 
   using OrientationConverterType = ebsdlib::OrientationConverter<EbsdDataArray<float32>, float32>;
   auto representationNames = OrientationConverterType::GetOrientationTypeStrings<std::vector<std::string>>();
   auto representationElementCount = OrientationConverterType::GetComponentCounts<std::vector<usize>>();
-  if(inputCompShape[0] != representationElementCount[static_cast<usize>(inputRepType)])
+  if(inputComponentCount != representationElementCount[static_cast<usize>(inputRepType)])
   {
     std::stringstream message;
     message << "Number of components for input array is not correct for input representation type. " << representationNames[static_cast<usize>(inputRepType)] << " should have "
-            << representationElementCount[static_cast<usize>(inputRepType)] << " components but the selected input array has " << inputCompShape[0];
+            << representationElementCount[static_cast<usize>(inputRepType)] << " components but the selected input array has " << inputComponentCount;
     return {.output_actions = MakeErrorResult<OutputActions>(-1003, message.str())};
   }
 
