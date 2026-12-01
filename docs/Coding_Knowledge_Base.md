@@ -1276,17 +1276,19 @@ buffers before a reopened destination has completed first-write setup. Both oper
 [PR #1888 review](https://github.com/BlueQuartzSoftware/simplnx/pull/1888#pullrequestreview-6046899942) · [issue
 #1874](https://github.com/BlueQuartzSoftware/simplnx/issues/1874)
 
-**Why:** a writer can consume the memory that its own destination needs to become writable. The first transfer then
-fails even though setup and writing each fit separately.
+**Why:** a reopened out-of-core destination can need a temporary memory grant to create a writable copy. A writer can
+consume that same shared budget before the first transfer. The transfer then fails even though setup and writing each
+fit separately.
 
 **What to look for:** a loop holds a working-memory reservation across its first `copyFromBuffer` or extent write. A
 preflight placeholder or a completed read-only scan cannot establish that the execution destination is ready.
 
-**Pattern to use:** check cancellation, then cross-cast the destination store to `IDataStoreWritePreparation*`. If the
-capability is present, call `prepareForWrite()` once. Check its failure status and preserve that status when combining
-it with earlier diagnostics. An invalid result can contain zero error records. Return on failure. Check cancellation
-again before reserving write buffers or changing output values. Keep warnings from completed transfers and preparation.
-A store without the capability follows its ordinary write path and can still reject a transfer.
+**Pattern to use:** check cancellation, then call `PrepareStoreForWrite()` on the execution destination. A store without
+the optional capability succeeds without preparation. Check the preparation result directly before combining its
+diagnostics with earlier diagnostics. Return on failure and preserve that status even when there are zero error
+records. `MergeResults` can lose that status until [issue #2042](https://github.com/BlueQuartzSoftware/simplnx/issues/2042)
+is fixed. Keep warnings from completed transfers and preparation. Check cancellation again before reserving buffers
+or writing output values. Check each transfer result as usual.
 
 Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives
 during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful

@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -33,20 +34,34 @@ constexpr int32 k_DestinationWriteFailure = -91012;
 constexpr int32 k_ExtentWarningCode = -91013;
 
 constexpr int32 k_PreparationProbeWarning = -91014;
+constexpr int32 k_PreparationProbeError = -91015;
 
 /**
  * @class WritePreparationProbe
- * @brief Returns a known warning so a caller can verify dispatch through the optional store interface.
+ * @brief Supplies a known preparation result to verify helper dispatch and diagnostic forwarding.
  */
 class WritePreparationProbe final : public DataStore<int32>, public IDataStoreWritePreparation
 {
 public:
-  using DataStore<int32>::DataStore;
+  explicit WritePreparationProbe(Result<> preparationResult)
+  : DataStore<int32>(ShapeType{1}, ShapeType{1}, 0)
+  , m_PreparationResult(std::move(preparationResult))
+  {
+  }
+
+  ~WritePreparationProbe() noexcept override = default;
+  WritePreparationProbe(const WritePreparationProbe&) = delete;
+  WritePreparationProbe(WritePreparationProbe&&) = delete;
+  WritePreparationProbe& operator=(const WritePreparationProbe&) = delete;
+  WritePreparationProbe& operator=(WritePreparationProbe&&) = delete;
 
   Result<> prepareForWrite() override
   {
-    return MakeWarningVoidResult(k_PreparationProbeWarning, "Preparation probe called.");
+    return m_PreparationResult;
   }
+
+private:
+  const Result<> m_PreparationResult;
 };
 
 class TrackingDataStore final : public DataStore<int32>
@@ -150,30 +165,33 @@ void FillTupleValues(DataStore<int32>& store)
 
 TEST_CASE("DataStore write preparation is an optional capability on the destination", "[simplnx][DataStore][StoreWritePreparation]")
 {
-  DataStore<int32> ordinary(ShapeType{2}, ShapeType{2}, 7);
-  IDataStore& ordinaryStoreRef = ordinary;
-  REQUIRE(dynamic_cast<IDataStoreWritePreparation*>(&ordinaryStoreRef) == nullptr);
-  const std::array<int32, 2> replacement = {13, 17};
-  const auto write = ordinary.copyFromBuffer(1, nonstd::span<const int32>(replacement));
-  SIMPLNX_RESULT_REQUIRE_VALID(write);
-  std::array<int32, 4> values{};
-  const auto ordinaryRead = ordinary.copyIntoBuffer(0, nonstd::span<int32>(values));
-  SIMPLNX_RESULT_REQUIRE_VALID(ordinaryRead);
-  REQUIRE(values == std::array<int32, 4>{7, 13, 17, 7});
+  SECTION("A store without preparation succeeds")
+  {
+    DataStore<int32> ordinary(ShapeType{1}, ShapeType{1}, 0);
+    const auto result = PrepareStoreForWrite(ordinary);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(result.warnings().empty());
+  }
 
-  WritePreparationProbe participating(ShapeType{2}, ShapeType{2}, 7);
-  IDataStore& destinationRef = participating;
-  auto* capabilityPtr = dynamic_cast<IDataStoreWritePreparation*>(&destinationRef);
-  REQUIRE(capabilityPtr != nullptr);
-  const auto preparation = capabilityPtr->prepareForWrite();
-  SIMPLNX_RESULT_REQUIRE_VALID(preparation);
-  REQUIRE(preparation.warnings().size() == 1);
-  REQUIRE(preparation.warnings().front().code == k_PreparationProbeWarning);
-  REQUIRE(destinationRef.getTupleShape() == ShapeType{2});
-  REQUIRE(destinationRef.getComponentShape() == ShapeType{2});
-  const auto participatingRead = participating.copyIntoBuffer(0, nonstd::span<int32>(values));
-  SIMPLNX_RESULT_REQUIRE_VALID(participatingRead);
-  REQUIRE(values == std::array<int32, 4>{7, 7, 7, 7});
+  SECTION("A participating store forwards a successful warning")
+  {
+    WritePreparationProbe participating(MakeWarningVoidResult(k_PreparationProbeWarning, "Preparation probe called."));
+    const auto result = PrepareStoreForWrite(participating);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(result.warnings().size() == 1);
+    REQUIRE(result.warnings().front().code == k_PreparationProbeWarning);
+  }
+
+  SECTION("A participating store forwards failure and its warning")
+  {
+    auto failure = MakeErrorResult(k_PreparationProbeError, "Preparation probe failed.");
+    failure.warnings().push_back(Warning{.code = k_PreparationProbeWarning, .message = "Preparation probe called."});
+    WritePreparationProbe participating(std::move(failure));
+    const auto result = PrepareStoreForWrite(participating);
+    RequireErrorCode(result, k_PreparationProbeError);
+    REQUIRE(result.warnings().size() == 1);
+    REQUIRE(result.warnings().front().code == k_PreparationProbeWarning);
+  }
 }
 
 TEMPLATE_TEST_CASE("DataStore bulk transfers validate ranges for resident scalar and boolean stores", "[simplnx][DataStore][DataStoreBulk]", int32, bool)
