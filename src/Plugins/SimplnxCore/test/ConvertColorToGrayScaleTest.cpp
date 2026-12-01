@@ -534,7 +534,7 @@ TEST_CASE("SimplnxCore::PreflightColorToGrayScale: rejects invalid component rel
 {
   struct RejectionCase
   {
-    ChoicesParameter::ValueType Algorithm;
+    ChoicesParameter::ValueType algorithm;
     usize components;
     int32 channel;
     int32 error;
@@ -555,7 +555,7 @@ TEST_CASE("SimplnxCore::PreflightColorToGrayScale: rejects invalid component rel
   auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Input", {2}, {testCase.components});
   REQUIRE(inputPtr != nullptr);
   ConvertColorToGrayScaleInputValues values{};
-  values.conversion_algorithm = testCase.Algorithm;
+  values.conversion_algorithm = testCase.algorithm;
   values.color_weights = {0.25f, 0.5f, 0.25f};
   values.color_channel = testCase.channel;
   values.input_data_array_paths = {DataPath({"Input"})};

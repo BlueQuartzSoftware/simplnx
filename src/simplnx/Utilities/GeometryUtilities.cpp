@@ -299,7 +299,7 @@ struct Edge
   int32 region_id;
   uint8 positive_count = 0;
   uint8 negative_count = 0;
-  uint8 zeroCount = 0;
+  uint8 zero_count = 0;
 
   // Constructors
   Edge()
@@ -408,7 +408,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e; // Invalid edge because triangle is completely above or below the plane
   }
 
@@ -416,7 +416,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
   Edge intersectionEdge;
   intersectionEdge.positive_count = positiveCount;
   intersectionEdge.negative_count = negativeCount;
-  intersectionEdge.zeroCount = zeroCount;
+  intersectionEdge.zero_count = zeroCount;
 
   // Interpolate from the lower-z endpoint so shared edges produce identical points.
   auto computeIntersection = [](const Edge& e, float d1, float d2, float planeZ) -> FloatVec3Type {
@@ -441,7 +441,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -466,7 +466,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.start[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     e.valid = true;
     return e;
   }
@@ -479,7 +479,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
   if(p1.onPlane() && p2.onPlane() && zeroCount == 2)
@@ -489,7 +489,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
   if(p0.onPlane() && p2.onPlane() && zeroCount == 2)
@@ -499,7 +499,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     e.end[2] = zPlane;
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -511,7 +511,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -522,7 +522,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -533,7 +533,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
     Edge e{intersectionPoint0, intersectionPoint1};
     e.positive_count = positiveCount;
     e.negative_count = negativeCount;
-    e.zeroCount = zeroCount;
+    e.zero_count = zeroCount;
     return e;
   }
 
@@ -541,7 +541,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
   Edge e;
   e.positive_count = positiveCount;
   e.negative_count = negativeCount;
-  e.zeroCount = zeroCount;
+  e.zero_count = zeroCount;
   return e; // Invalid edge
 }
 } // namespace slice_helper

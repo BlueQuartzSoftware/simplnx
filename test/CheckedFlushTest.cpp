@@ -84,10 +84,10 @@ public:
   void flush() const override
   {
     ++flush_calls;
-    ThrowFlushFailure(Failure);
+    ThrowFlushFailure(failure);
   }
 
-  FlushFailure Failure = FlushFailure::None;
+  FlushFailure failure = FlushFailure::None;
   mutable usize flush_calls = 0;
 };
 
@@ -199,10 +199,10 @@ public:
   void flush() const override
   {
     ++flush_calls;
-    ThrowFlushFailure(Failure);
+    ThrowFlushFailure(failure);
   }
 
-  FlushFailure Failure = FlushFailure::None;
+  FlushFailure failure = FlushFailure::None;
   mutable usize flush_calls = 0;
 };
 
@@ -236,11 +236,11 @@ public:
   [[nodiscard]] Result<> flushChecked() const override
   {
     ++checked_calls;
-    ThrowFlushFailure(Failure);
+    ThrowFlushFailure(failure);
     return flush_result;
   }
 
-  FlushFailure Failure = FlushFailure::None;
+  FlushFailure failure = FlushFailure::None;
   Result<> flush_result;
   mutable usize checked_calls = 0;
 };
@@ -289,7 +289,7 @@ TEST_CASE("CheckedFlush adapts legacy numeric exceptions", "[simplnx][CheckedFlu
   DYNAMIC_SECTION("Exception category " << static_cast<int>(failure))
   {
     LegacyFlushStore store;
-    store.Failure = failure;
+    store.failure = failure;
     const AbstractDataStore<int32>& abstractStore = store;
     Result<> result;
     REQUIRE_NOTHROW(result = abstractStore.flushChecked());
@@ -318,7 +318,7 @@ TEST_CASE("CheckedFlush adapts legacy object exceptions", "[simplnx][CheckedFlus
     DataStructure dataStructure;
     auto object = std::make_shared<LegacyFlushGroup>(dataStructure, "LegacyObject");
     REQUIRE(dataStructure.insert(object, DataPath{}));
-    object->Failure = failure;
+    object->failure = failure;
     const DataObject& abstractObject = *object;
     Result<> result;
     REQUIRE_NOTHROW(result = abstractObject.flushChecked());
@@ -549,7 +549,7 @@ TEST_CASE("CheckedFlush stops at the first failed object before custom checked e
     REQUIRE(firstArrayPtr != nullptr);
     auto throwingObject = std::make_shared<ThrowingCheckedFlushGroup>(dataStructure, "ThrowingObject");
     REQUIRE(dataStructure.insert(throwingObject, DataPath{}));
-    throwingObject->Failure = failure;
+    throwingObject->failure = failure;
     auto laterStore = std::make_shared<ReportingFlushStore>();
     laterStore->flush_result = MakeErrorResult(-19302, "later ordinary failure");
     laterStore->flush_result.warnings().push_back({19302, "later warning"});
@@ -650,7 +650,7 @@ TEST_CASE("CheckedFlush preserves legacy void failure behavior", "[simplnx][Chec
   {
     DataStructure dataStructure;
     auto firstStore = std::make_shared<LegacyFlushStore>();
-    firstStore->Failure = failure;
+    firstStore->failure = failure;
     auto laterStore = std::make_shared<ReportingFlushStore>();
     REQUIRE(DataArray<int32>::Create(dataStructure, "First", firstStore) != nullptr);
     REQUIRE(DataArray<int32>::Create(dataStructure, "Later", laterStore) != nullptr);

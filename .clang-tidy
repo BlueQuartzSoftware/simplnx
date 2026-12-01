@@ -90,7 +90,6 @@
 # nxcleanup P4 check readability-static-accessed-through-instance
 # nxcleanup P4 check readability-suspicious-call-argument
 # nxcleanup P4 check readability-use-anyofallof
-# nxcleanup P4 naming-kind PublicMember
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
 # nxcleanup disabled-by-decision misc-include-cleaner: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Include removal can break other platforms or build configurations.
 
@@ -123,11 +122,8 @@ CheckOptions:
   readability-identifier-naming.ClassIgnoredRegexp: ^(const_)?iterator$
   readability-identifier-naming.StructCase: CamelCase
   readability-identifier-naming.ClassMethodCase: CamelCase
-  # Called by name: fmt::formatter parse/format, pybind11 type_caster cast, Catch2 StringMaker convert, and the checkActive
-  # contract that the linked-parameter helper in Parameters.hpp calls on every parameter type, and the radius() contract that
-  # FiniteDifferenceEngine calls on each functor (MinMaxCurvatureFlowFn computes it from its stencil). The orientation
-  # providers in ComputeMisorientations.cpp share a prepareChunk() contract the same way.
-  readability-identifier-naming.ClassMethodIgnoredRegexp: '^(parse|format|cast|convert|checkActive|prepareChunk|radius)$'
+  # Called by name: fmt::formatter parse/format, pybind11 type_caster cast and Catch2 StringMaker convert.
+  readability-identifier-naming.ClassMethodIgnoredRegexp: '^(parse|format|cast|convert)$'
   readability-identifier-naming.MethodCase: camelBack
   readability-identifier-naming.MethodIgnoredRegexp: ^(at|back|begin|capacity|cbegin|cend|c_str|c_view|clear|compare|contains|copy|crbegin|crend|data|emplace|emplace_back|emplace_front|empty|end|ends_with|erase|find|find_first_not_of|find_first_of|find_last_not_of|find_last_of|front|get_allocator|insert|insert_or_assign|length|lower_bound|max_size|merge|npos|pop_back|pop_front|push_back|push_front|rbegin|rend|replace|reserve|resize|rfind|shrink_to_fit|size|starts_with|str|substr|swap|try_emplace|upper_bound|view|kdtree_get_point_count|kdtree_get_pt|kdtree_get_bbox|kdtree_distance)$
   readability-identifier-naming.FunctionCase: CamelCase
@@ -139,8 +135,6 @@ CheckOptions:
   readability-identifier-naming.ProtectedMemberPrefix: m_
   readability-identifier-naming.ProtectedMemberCase: CamelCase
   readability-identifier-naming.PublicMemberCase: lower_case
-  # Enable PublicMember in P4 after its findings are resolved.
-  readability-identifier-naming.PublicMemberIgnoredRegexp: .*
   readability-identifier-naming.VariableCase: camelBack
   readability-identifier-naming.LocalPointerCase: camelBack
   readability-identifier-naming.LocalPointerSuffix: Ptr

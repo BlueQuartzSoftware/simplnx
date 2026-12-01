@@ -237,8 +237,8 @@ Result<std::pair<std::vector<std::pair<fs::path, usize>>, ReadBinaryCTNorthstarF
   usize lineCount = 0;
 
   // The minimum defines both origin and spacing. The maximum affects only spacing.
-  const bool readMax = !overrides.Spacing.has_value();
-  const bool readMin = !overrides.Origin.has_value() || readMax;
+  const bool readMax = !overrides.spacing.has_value();
+  const bool readMin = !overrides.origin.has_value() || readMax;
   std::vector<std::pair<fs::path, usize>> dataFiles;
   while(!inHeaderStream.eof())
   {

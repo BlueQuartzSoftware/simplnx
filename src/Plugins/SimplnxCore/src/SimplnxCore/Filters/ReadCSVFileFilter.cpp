@@ -36,9 +36,9 @@ struct ReadCSVFileFilterCache
   std::string file_path;
   usize total_lines = 0;
   usize headers_line = 0;
-  std::vector<char> Delimiters;
+  std::vector<char> delimiters;
   bool consecutive_delimiters = false;
-  std::vector<std::string> Headers;
+  std::vector<std::string> headers;
   fs::file_time_type last_modified_time;
 };
 
@@ -98,7 +98,7 @@ IFilter::PreflightResult ReadHeaders(const std::string& inputFilePath, usize hea
   }
 
   // Read the headers line
-  headerCache.Headers = result.value();
+  headerCache.headers = result.value();
   headerCache.headers_line = headersLineNum;
   return {};
 }
@@ -121,9 +121,9 @@ Result<> CacheHeaders(int32 instanceId, const ReadCSVData& readCsvData)
     if(currentLine == readCsvData.headers_line)
     {
       auto headers = string_utilities::Split(line, readCsvData.delimiters, !readCsvData.consecutive_delimiters);
-      SHeaderCache[instanceId].Headers = headers;
+      SHeaderCache[instanceId].headers = headers;
       SHeaderCache[instanceId].headers_line = readCsvData.headers_line;
-      SHeaderCache[instanceId].Delimiters = readCsvData.delimiters;
+      SHeaderCache[instanceId].delimiters = readCsvData.delimiters;
       SHeaderCache[instanceId].consecutive_delimiters = readCsvData.consecutive_delimiters;
       break;
     }
@@ -141,7 +141,7 @@ Result<> CacheHeaders(int32 instanceId, const ReadCSVData& readCsvData)
  */
 bool HeadersNeedReload(const ReadCSVFileFilterCache& cache, const ReadCSVData& readCsvData)
 {
-  return readCsvData.headers_line != cache.headers_line || readCsvData.delimiters != cache.Delimiters || readCsvData.consecutive_delimiters != cache.consecutive_delimiters;
+  return readCsvData.headers_line != cache.headers_line || readCsvData.delimiters != cache.delimiters || readCsvData.consecutive_delimiters != cache.consecutive_delimiters;
 }
 
 // -----------------------------------------------------------------------------
@@ -348,7 +348,7 @@ IFilter::PreflightResult ReadCSVFileFilter::preflightImpl(const DataStructure& d
     }
   }
 
-  headers = (headerMode == ReadCSVData::HeaderMode::LINE) ? SHeaderCache[m_InstanceId].Headers : readCSVData.custom_headers;
+  headers = (headerMode == ReadCSVData::HeaderMode::LINE) ? SHeaderCache[m_InstanceId].headers : readCSVData.custom_headers;
   usize totalLines = SHeaderCache[m_InstanceId].total_lines;
 
   // Check that we have a valid start import row
@@ -544,7 +544,7 @@ Result<> ReadCSVFileFilter::executeImpl(DataStructure& dataStructure, const Argu
   auto selectedDataGroupOrAM = filterArgs.value<DataPath>(k_SelectedAttributeMatrixPath_Key);
   auto createdDataGroup = filterArgs.value<DataPath>(k_CreatedDataGroup_Key);
 
-  std::vector<std::string> headers = SHeaderCache[m_InstanceId].Headers;
+  std::vector<std::string> headers = SHeaderCache[m_InstanceId].headers;
 
   if(readCSVData.header_mode == ReadCSVData::HeaderMode::CUSTOM)
   {

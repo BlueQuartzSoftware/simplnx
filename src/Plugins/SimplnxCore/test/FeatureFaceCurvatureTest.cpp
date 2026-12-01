@@ -412,8 +412,8 @@ struct SupportSnapshot
   std::optional<DataObject::IdType> id;
   std::optional<DataObject::IdType> association;
   const SupportListType* object = nullptr;
-  std::vector<DataPath> Paths;
-  std::vector<std::vector<SupportIndexType>> Lists;
+  std::vector<DataPath> paths;
+  std::vector<std::vector<SupportIndexType>> lists;
 };
 
 DataPath SupportDataPath(bool neighbors)
@@ -431,7 +431,7 @@ SupportSnapshot CaptureSupportSnapshot(const DataStructure& dataStructure, bool 
   if(snapshot.object != nullptr)
   {
     snapshot.id = snapshot.object->getId();
-    snapshot.Paths = snapshot.object->getDataPaths();
+    snapshot.paths = snapshot.object->getDataPaths();
     for(usize i = 0; i < snapshot.object->size(); ++i)
     {
       std::vector<SupportIndexType> list;
@@ -440,7 +440,7 @@ SupportSnapshot CaptureSupportSnapshot(const DataStructure& dataStructure, bool 
       {
         list.push_back(snapshot.object->getElementListPointer(i)[j]);
       }
-      snapshot.Lists.push_back(std::move(list));
+      snapshot.lists.push_back(std::move(list));
     }
   }
   return snapshot;
@@ -452,8 +452,8 @@ void RequireSupportSnapshot(const DataStructure& dataStructure, bool neighbors, 
   CHECK(actual.association == expected.association);
   REQUIRE(actual.id == expected.id);
   CHECK(actual.object == expected.object);
-  CHECK(actual.Paths == expected.Paths);
-  CHECK(actual.Lists == expected.Lists);
+  CHECK(actual.paths == expected.paths);
+  CHECK(actual.lists == expected.lists);
 }
 
 void CreateSupportData(DataStructure& dataStructure, bool neighbors, const std::vector<std::vector<SupportIndexType>>& lists, bool associate = true)
@@ -482,7 +482,7 @@ void CreateSupportData(DataStructure& dataStructure, bool neighbors, const std::
       geometry.setElementContainingVertId(supportPtr->getId());
     }
   }
-  REQUIRE(CaptureSupportSnapshot(dataStructure, neighbors).Lists == lists);
+  REQUIRE(CaptureSupportSnapshot(dataStructure, neighbors).lists == lists);
 }
 
 template <typename T>
@@ -531,15 +531,15 @@ public:
   explicit SupportSaveFiles(const std::string& label)
   {
     const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
-    for(usize i = 0; i < Paths.size(); ++i)
+    for(usize i = 0; i < paths.size(); ++i)
     {
-      Paths[i] = fs::temp_directory_path() / fmt::format("support-ownership-{}-{}-{}.dream3d", label, nonce, i);
-      REQUIRE_FALSE(fs::exists(Paths[i]));
+      paths[i] = fs::temp_directory_path() / fmt::format("support-ownership-{}-{}-{}.dream3d", label, nonce, i);
+      REQUIRE_FALSE(fs::exists(paths[i]));
     }
   }
   ~SupportSaveFiles() noexcept
   {
-    for(const auto& path : Paths)
+    for(const auto& path : paths)
     {
       std::error_code error;
       fs::remove(path, error);
@@ -549,7 +549,7 @@ public:
   SupportSaveFiles(SupportSaveFiles&&) = delete;
   SupportSaveFiles& operator=(const SupportSaveFiles&) = delete;
   SupportSaveFiles& operator=(SupportSaveFiles&&) = delete;
-  std::array<fs::path, 1> Paths;
+  std::array<fs::path, 1> paths;
 };
 
 } // namespace
@@ -729,12 +729,12 @@ void CheckCurvatureSave(DataStructure& dataStructure, const SupportSnapshot& inc
   SupportSaveFiles files("curvature");
   const auto outputs = CheckCurvatureOutputs(dataStructure, false);
   // The writer omits supplied connectivity and leaves the caller's objects in place.
-  const auto save = hdf5::DataStructureWriter::WriteFile(dataStructure, files.Paths[0]);
+  const auto save = hdf5::DataStructureWriter::WriteFile(dataStructure, files.paths[0]);
   SIMPLNX_RESULT_REQUIRE_VALID(save);
   RequireSupportSnapshot(dataStructure, false, incidence);
   CheckCurvatureInputs(dataStructure);
   CHECK(CheckCurvatureOutputs(dataStructure, false) == outputs);
-  const auto read = hdf5::DataStructureReader::ReadFile(files.Paths[0]);
+  const auto read = hdf5::DataStructureReader::ReadFile(files.paths[0]);
   SIMPLNX_RESULT_REQUIRE_VALID(read);
   CheckCurvatureInputs(read.value());
   CHECK(CheckCurvatureOutputs(read.value(), false) == outputs);

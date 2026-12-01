@@ -193,8 +193,8 @@ class HyperGridBitMap3D : public HyperGridBitMap
 public:
   static constexpr float32 k_Dimensions = 3; // Number of coordinate components.
 
-  GridBitMap xTable;  // Occupied-grid incidence by X position.
-  GridBitMap yTable;  // Occupied-grid incidence by Y position.
+  GridBitMap x_table; // Occupied-grid incidence by X position.
+  GridBitMap y_table; // Occupied-grid incidence by Y position.
   GridBitMap z_table; // Occupied-grid incidence by Z position.
 
   HyperGridBitMap3D() = delete;
@@ -374,8 +374,8 @@ public:
         return;
       }
 
-      xTable = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
-      yTable = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
+      x_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
+      y_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
       z_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), zSet.size());
 
       if(shouldCancel)
@@ -388,19 +388,19 @@ public:
         usize relativeGridBytePos = gridId / 8;
         uint8 bitGridOffset = gridId % 8;
 
-        usize xPos = std::distance(xSet.begin(), xSet.find(positions[gridId][0])) * xTable.row_length;
-        usize yPos = std::distance(ySet.begin(), ySet.find(positions[gridId][1])) * yTable.row_length;
+        usize xPos = std::distance(xSet.begin(), xSet.find(positions[gridId][0])) * x_table.row_length;
+        usize yPos = std::distance(ySet.begin(), ySet.find(positions[gridId][1])) * y_table.row_length;
         usize zPos = std::distance(zSet.begin(), zSet.find(positions[gridId][2])) * z_table.row_length;
 
         usize xBytePos = xPos + relativeGridBytePos;
         uint8 xMask = 1;
         xMask <<= bitGridOffset;
-        xTable.grid_table[xBytePos] = xMask | xTable.grid_table[xBytePos];
+        x_table.grid_table[xBytePos] = xMask | x_table.grid_table[xBytePos];
 
         usize yBytePos = yPos + relativeGridBytePos;
         uint8 yMask = 1;
         yMask <<= bitGridOffset;
-        yTable.grid_table[yBytePos] = yMask | yTable.grid_table[yBytePos];
+        y_table.grid_table[yBytePos] = yMask | y_table.grid_table[yBytePos];
 
         usize zBytePos = zPos + relativeGridBytePos;
         uint8 zMask = 1;
@@ -420,8 +420,8 @@ class HyperGridBitMap2D : public HyperGridBitMap
 public:
   static constexpr float32 k_Dimensions = 2; // Number of coordinate components.
 
-  GridBitMap xTable; // Occupied-grid incidence by X position.
-  GridBitMap yTable; // Occupied-grid incidence by Y position.
+  GridBitMap x_table; // Occupied-grid incidence by X position.
+  GridBitMap y_table; // Occupied-grid incidence by Y position.
 
   HyperGridBitMap2D() = delete;
 
@@ -590,8 +590,8 @@ public:
         return;
       }
 
-      xTable = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
-      yTable = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
+      x_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), xSet.size());
+      y_table = GridBitMapFactory::CreateGridBitMap(grid_voxels.size(), ySet.size());
 
       if(shouldCancel)
       {
@@ -603,18 +603,18 @@ public:
         usize relativeGridBytePos = gridId / 8;
         uint8 bitGridOffset = gridId % 8;
 
-        usize xPos = std::distance(xSet.begin(), xSet.find(positions[gridId][0])) * xTable.row_length;
-        usize yPos = std::distance(ySet.begin(), ySet.find(positions[gridId][1])) * yTable.row_length;
+        usize xPos = std::distance(xSet.begin(), xSet.find(positions[gridId][0])) * x_table.row_length;
+        usize yPos = std::distance(ySet.begin(), ySet.find(positions[gridId][1])) * y_table.row_length;
 
         usize xBytePos = xPos + relativeGridBytePos;
         uint8 xMask = 1;
         xMask <<= bitGridOffset;
-        xTable.grid_table[xBytePos] = xMask | xTable.grid_table[xBytePos];
+        x_table.grid_table[xBytePos] = xMask | x_table.grid_table[xBytePos];
 
         usize yBytePos = yPos + relativeGridBytePos;
         uint8 yMask = 1;
         yMask <<= bitGridOffset;
-        yTable.grid_table[yBytePos] = yMask | yTable.grid_table[yBytePos];
+        y_table.grid_table[yBytePos] = yMask | y_table.grid_table[yBytePos];
       }
     }
   }
@@ -673,40 +673,40 @@ std::vector<usize> NeighborGridQuery(usize targetGridId, const HGBPT& hyperGridB
 
   std::vector<usize> neighborGridIds = {};
 
-  std::vector<uint8> finalGridMask(hyperGridBitMap.xTable.row_length, std::numeric_limits<uint8>::max());
+  std::vector<uint8> finalGridMask(hyperGridBitMap.x_table.row_length, std::numeric_limits<uint8>::max());
 
   usize relativeGridBytePos = targetGridId / 8;
   uint8 bitGridOffset = targetGridId % 8;
 
   usize xPos = 0;
-  for(usize i = 0; i < hyperGridBitMap.xTable.num_positions; i++)
+  for(usize i = 0; i < hyperGridBitMap.x_table.num_positions; i++)
   {
-    usize gridPos = (i * hyperGridBitMap.xTable.row_length) + relativeGridBytePos;
+    usize gridPos = (i * hyperGridBitMap.x_table.row_length) + relativeGridBytePos;
     uint8 mask = 1;
     mask <<= bitGridOffset;
-    uint8 result = hyperGridBitMap.xTable.grid_table[gridPos] & mask;
+    uint8 result = hyperGridBitMap.x_table.grid_table[gridPos] & mask;
     if(result > 0)
     {
       xPos = i;
       break;
     }
   }
-  SearchTablePositions(finalGridMask, searchSpace, xPos, hyperGridBitMap.xTable);
+  SearchTablePositions(finalGridMask, searchSpace, xPos, hyperGridBitMap.x_table);
 
   usize yPos = 0;
-  for(usize i = 0; i < hyperGridBitMap.yTable.num_positions; i++)
+  for(usize i = 0; i < hyperGridBitMap.y_table.num_positions; i++)
   {
-    usize gridPos = (i * hyperGridBitMap.yTable.row_length) + relativeGridBytePos;
+    usize gridPos = (i * hyperGridBitMap.y_table.row_length) + relativeGridBytePos;
     uint8 mask = 1;
     mask <<= bitGridOffset;
-    uint8 result = hyperGridBitMap.yTable.grid_table[gridPos] & mask;
+    uint8 result = hyperGridBitMap.y_table.grid_table[gridPos] & mask;
     if(result > 0)
     {
       yPos = i;
       break;
     }
   }
-  SearchTablePositions(finalGridMask, searchSpace, yPos, hyperGridBitMap.yTable);
+  SearchTablePositions(finalGridMask, searchSpace, yPos, hyperGridBitMap.y_table);
 
   if constexpr(HGBPT::k_Dimensions == 3)
   {

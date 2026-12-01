@@ -244,7 +244,7 @@ Result<> ReadCtfDataFilter::executeImpl(DataStructure& dataStructure, const Argu
                                         const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   ReadCtfDataInputValues inputValues;
-  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).Spacing;
+  inputValues.spacing_override = image_io::GeometryOverrides::FromArguments(filterArgs).spacing;
 
   inputValues.input_file = filterArgs.value<FileSystemPathParameter::ValueType>(k_InputFile_Key);
   inputValues.degrees_to_radians = filterArgs.value<bool>(k_DegreesToRadians_Key);
