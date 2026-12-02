@@ -2,6 +2,8 @@
 
 #include "NXImageProcessing/utils/ImageFilterTemplateExecutors.hpp"
 
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Filter/Output.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -78,7 +80,8 @@ IFilter::PreflightResult AcosImageFilter::preflightImpl(const DataStructure& dat
   auto outputArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_OutputImageArrayName_Key);
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
-  Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+  Result<OutputActions> resultOutputActions =
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::IntegerToFloat32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> AcosImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
@@ -89,7 +92,8 @@ Result<> AcosImageFilter::executeImpl(DataStructure& dataStructure, const Argume
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   const AcosOperation operation{};
-  return image_processing::ExecuteImageFilter(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel, messageHandler);
+  return image_processing::ExecuteImageFilter<image_processing::AllNumeric, image_processing::IntegerToFloat32Type>(dataStructure, selectedInputArray, outputArrayPath, operation, shouldCancel,
+                                                                                                                    messageHandler);
 }
 
 namespace
