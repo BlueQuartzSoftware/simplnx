@@ -425,12 +425,12 @@ Result<> PartitionGeometryDirect::partitionCellBasedGeometry(const IGridGeometry
   ParallelData3DAlgorithm dataAlg;
   dataAlg.setRange(dims[0], dims[1], dims[2]);
   IParallelAlgorithm::AlgorithmStoresType algStores = {&partitionIdsStore};
-  const auto* rectGrid = dynamic_cast<const RectGridGeom*>(&inputGeometry);
-  if(rectGrid != nullptr)
+  const auto* rectGridPtr = dynamic_cast<const RectGridGeom*>(&inputGeometry);
+  if(rectGridPtr != nullptr)
   {
-    algStores.push_back(&rectGrid->getXBoundsRef().getDataStoreRef());
-    algStores.push_back(&rectGrid->getYBoundsRef().getDataStoreRef());
-    algStores.push_back(&rectGrid->getZBoundsRef().getDataStoreRef());
+    algStores.push_back(&rectGridPtr->getXBoundsRef().getDataStoreRef());
+    algStores.push_back(&rectGridPtr->getYBoundsRef().getDataStoreRef());
+    algStores.push_back(&rectGridPtr->getZBoundsRef().getDataStoreRef());
   }
   dataAlg.requireStoresInMemory(algStores);
 

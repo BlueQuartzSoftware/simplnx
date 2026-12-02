@@ -11,10 +11,10 @@ class NumberParameter : public ValueParameter
 {
 public:
   using ValueType = T;
-  using Bounds = NumberBounds<T>;
+  using BoundsType = NumberBounds<T>;
 
   NumberParameter() = delete;
-  NumberParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, std::optional<Bounds> bounds = std::nullopt);
+  NumberParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, std::optional<BoundsType> bounds = std::nullopt);
   ~NumberParameter() override = default;
 
   NumberParameter(const NumberParameter&) = delete;
@@ -78,7 +78,7 @@ public:
   /**
    * @brief Returns the declared limits. Floating-point values must be finite by default.
    */
-  const std::optional<Bounds>& bounds() const;
+  const std::optional<BoundsType>& bounds() const;
 
 protected:
   /**
@@ -95,7 +95,7 @@ protected:
 
 private:
   ValueType m_DefaultValue = {};
-  std::optional<Bounds> m_Bounds;
+  std::optional<BoundsType> m_Bounds;
 };
 
 extern template class NumberParameter<int8>;

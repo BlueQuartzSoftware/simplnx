@@ -1552,9 +1552,9 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
     {
       // Apply Transformation keeps the input spacing in preflight, so the scaled spacing overflows float32 there.
       REQUIRE(pipeline.preflight(ds, false));
-      const auto* node = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
-      REQUIRE(node != nullptr);
-      const auto warnings = node->getWarnings();
+      const auto* nodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
+      REQUIRE(nodePtr != nullptr);
+      const auto warnings = nodePtr->getWarnings();
       CHECK(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.code == -86129; }));
       REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Resampled"})));
       CHECK(ds.getDataRefAs<ImageGeom>(DataPath({"Resampled"})).getDimensions() == SizeVec3Type{1, 1, 1});

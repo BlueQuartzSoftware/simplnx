@@ -9,7 +9,7 @@
 namespace nx::core
 {
 template <class T>
-NumberParameter<T>::NumberParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, std::optional<Bounds> bounds)
+NumberParameter<T>::NumberParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, std::optional<BoundsType> bounds)
 : ValueParameter(name, humanName, helpText)
 , m_DefaultValue(defaultValue)
 , m_Bounds(std::move(bounds))
@@ -87,7 +87,7 @@ Result<> NumberParameter<T>::validateNumber(ValueType value) const
 }
 
 template <class T>
-const std::optional<typename NumberParameter<T>::Bounds>& NumberParameter<T>::bounds() const
+const std::optional<typename NumberParameter<T>::BoundsType>& NumberParameter<T>::bounds() const
 {
   return m_Bounds;
 }

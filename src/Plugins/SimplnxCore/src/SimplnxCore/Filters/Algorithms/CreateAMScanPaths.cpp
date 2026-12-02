@@ -209,7 +209,7 @@ Result<std::vector<LineSegment>> FillPolygonWithParallelLines(const std::vector<
   // Count the rounded positions before finding intersections. Rounding can move
   // the actual count to either side of the limit.
   usize numLines = 0;
-  auto start = CreateAMScanPathsDetail::CheckedHatchY(runStartY, true, inputPath);
+  auto start = create_am_scan_paths_detail::CheckedHatchY(runStartY, true, inputPath);
   if(start.invalid())
   {
     return ConvertInvalidResult<std::vector<LineSegment>>(std::move(start));
@@ -249,7 +249,7 @@ Result<std::vector<LineSegment>> FillPolygonWithParallelLines(const std::vector<
     }
     // Start a new indexed run when float32 rounding changes the increment.
     // Each run uses the positions of the rounded recurrence.
-    auto position = CreateAMScanPathsDetail::CheckedHatchY(runStartY + static_cast<float64>(lineIndex - runStartIndex) * spacing, false, inputPath);
+    auto position = create_am_scan_paths_detail::CheckedHatchY(runStartY + static_cast<float64>(lineIndex - runStartIndex) * spacing, false, inputPath);
     if(position.invalid())
     {
       return ConvertInvalidResult<std::vector<LineSegment>>(std::move(position));
@@ -278,7 +278,7 @@ Result<std::vector<LineSegment>> FillPolygonWithParallelLines(const std::vector<
       }
     }
 
-    std::ranges::sort(intersections, [](const Eigen::Vector3f& a, const Eigen::Vector3f& b) { return CreateAMScanPathsDetail::IntersectionXLess(a.x(), b.x()); });
+    std::ranges::sort(intersections, [](const Eigen::Vector3f& a, const Eigen::Vector3f& b) { return create_am_scan_paths_detail::IntersectionXLess(a.x(), b.x()); });
 
     for(size_t i = 0; i + 1 < intersections.size(); i++)
     {
@@ -404,7 +404,7 @@ void PrintRegionSliceFiles(int32 regionId, int32 sliceId, const std::vector<Line
 
 } // namespace
 
-Result<float32> CreateAMScanPathsDetail::CheckedHatchY(float64 position, bool isStart, const DataPath& inputPath)
+Result<float32> create_am_scan_paths_detail::CheckedHatchY(float64 position, bool isStart, const DataPath& inputPath)
 {
   constexpr float64 k_MaxCoordinate = std::numeric_limits<float32>::max();
   if(!std::isfinite(position) || position < -k_MaxCoordinate || position > k_MaxCoordinate)
@@ -417,7 +417,7 @@ Result<float32> CreateAMScanPathsDetail::CheckedHatchY(float64 position, bool is
   return {static_cast<float32>(position)};
 }
 
-bool CreateAMScanPathsDetail::IntersectionXLess(float32 left, float32 right)
+bool create_am_scan_paths_detail::IntersectionXLess(float32 left, float32 right)
 {
   return left < right || (!std::isnan(left) && std::isnan(right));
 }

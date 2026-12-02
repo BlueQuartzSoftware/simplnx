@@ -89,7 +89,7 @@ Parameters RegularGridSampleSurfaceMeshFilter::parameters() const
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of the created Image geometry", std::vector<float32>{0.0F, 0.0F, 0.0F},
                                                              std::vector<std::string>{"x", "y", "z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The spacing of the created Image geometry", std::vector<float32>{1.0F, 1.0F, 1.0F},
-                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::Bounds::Positive()));
+                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::BoundsType::Positive()));
   params.insert(std::make_unique<ChoicesParameter>(k_LengthUnit_Key, "Length Units (For Description Only)", "The units to be displayed below", to_underlying(IGeometry::LengthUnit::Micrometer),
                                                    IGeometry::GetAllLengthUnitStrings()));
 

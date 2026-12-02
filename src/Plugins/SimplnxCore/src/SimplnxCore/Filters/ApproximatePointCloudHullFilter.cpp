@@ -50,8 +50,9 @@ Parameters ApproximatePointCloudHullFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_GridResolution_Key, "Grid Resolution", "Geometry resolution", std::vector<float32>{1.0F, 1.0F, 1.0F},
-                                                             std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::Bounds::Positive()));
-  params.insert(std::make_unique<UInt64ParameterType>(k_MinEmptyNeighbors_Key, "Minimum Number of Empty Neighbors", "Minimum number of empty neighbors", 0, UInt64ParameterType::Bounds::AtMost(26)));
+                                                             std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::BoundsType::Positive()));
+  params.insert(
+      std::make_unique<UInt64ParameterType>(k_MinEmptyNeighbors_Key, "Minimum Number of Empty Neighbors", "Minimum number of empty neighbors", 0, UInt64ParameterType::BoundsType::AtMost(26)));
 
   params.insertSeparator(Parameters::Separator{"Input Vertex Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_VertexGeomPath_Key, "Vertex Geometry", "Path to the target Vertex geometry", DataPath(),

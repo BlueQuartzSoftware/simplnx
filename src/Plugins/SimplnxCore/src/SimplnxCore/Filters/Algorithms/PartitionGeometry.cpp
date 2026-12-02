@@ -135,7 +135,7 @@ Result<> PartitionGeometry::operator()()
   {
     // No input element can map to an empty grid. Fill the IDs without reading coordinates.
     auto& store = partitionIds.getDataStoreRef();
-    std::array<int32, 4096> buffer;
+    std::array<int32, 4096> buffer = {};
     buffer.fill(m_InputValues->out_of_bounds_feature_id);
     for(usize offset = 0; offset < store.getSize() && !m_ShouldCancel;)
     {

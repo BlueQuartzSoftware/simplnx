@@ -23,11 +23,11 @@ using namespace nx::core;
 TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx][ImageGeometryResample]")
 {
   DataStructure ds;
-  auto* source = ImageGeom::Create(ds, "Source");
-  REQUIRE(source != nullptr);
-  source->setDimensions({4, 3, 2});
-  REQUIRE(source->setSpacing({2, 3, 4}).valid());
-  REQUIRE(source->setOrigin({-1, 0, 1}).valid());
+  auto* sourcePtr = ImageGeom::Create(ds, "Source");
+  REQUIRE(sourcePtr != nullptr);
+  sourcePtr->setDimensions({4, 3, 2});
+  REQUIRE(sourcePtr->setSpacing({2, 3, 4}).valid());
+  REQUIRE(sourcePtr->setOrigin({-1, 0, 1}).valid());
   ResampleImageGeomInputValues input{};
   input.selected_image_geometry_path = DataPath({"Source"});
   int32 expectedCode = 0;
@@ -58,16 +58,16 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   }
   SECTION("Large representable")
   {
-    source->setDimensions({1, 1, 1});
-    REQUIRE(source->setSpacing({1, 1, 1}).valid());
+    sourcePtr->setDimensions({1, 1, 1});
+    REQUIRE(sourcePtr->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -32), 1, 1};
     expectedDimensions = {usize{1} << 32, 1, 1};
     expectedSpacing = {input.spacing[0], 1, 1};
   }
   SECTION("Spacing overflow")
   {
-    source->setDimensions({2, 1, 1});
-    REQUIRE(source->setSpacing({3e38F, 1, 1}).valid());
+    sourcePtr->setDimensions({2, 1, 1});
+    REQUIRE(sourcePtr->setSpacing({3e38F, 1, 1}).valid());
     input.resampling_mode = 2;
     input.exact_dimensions = {1, 1, 1};
     expectedCode = -86126;
@@ -75,8 +75,8 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   }
   SECTION("Spacing underflow")
   {
-    source->setDimensions({1, 1, 1});
-    REQUIRE(source->setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1}).valid());
+    sourcePtr->setDimensions({1, 1, 1});
+    REQUIRE(sourcePtr->setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1}).valid());
     input.resampling_mode = 1;
     input.scaling = {200, 100, 100};
     expectedCode = -86126;
@@ -84,24 +84,24 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   }
   SECTION("Dimension exclusive bound")
   {
-    source->setDimensions({1, 1, 1});
-    REQUIRE(source->setSpacing({1, 1, 1}).valid());
+    sourcePtr->setDimensions({1, 1, 1});
+    REQUIRE(sourcePtr->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -64), 1, 1};
     expectedCode = -86127;
     context = "calculated cell count on the X axis";
   }
   SECTION("Tuple product")
   {
-    source->setDimensions({1, 1, 1});
-    REQUIRE(source->setSpacing({1, 1, 1}).valid());
+    sourcePtr->setDimensions({1, 1, 1});
+    REQUIRE(sourcePtr->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -32), std::ldexp(1.0F, -32), 1};
     expectedCode = -86128;
     context = "too many cells";
   }
-  const auto originalDimensions = source->getDimensions();
-  const auto originalSpacing = source->getSpacing();
-  const auto originalOrigin = source->getOrigin();
-  auto result = ComputeResampledImageLayout(*source, input);
+  const auto originalDimensions = sourcePtr->getDimensions();
+  const auto originalSpacing = sourcePtr->getSpacing();
+  const auto originalOrigin = sourcePtr->getOrigin();
+  auto result = ComputeResampledImageLayout(*sourcePtr, input);
   if(expectedCode == 0)
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -128,9 +128,9 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
       CHECK(message.find("Exact Dimensions (pixels)") == std::string::npos);
     }
   }
-  CHECK(source->getDimensions() == originalDimensions);
-  CHECK(source->getSpacing() == originalSpacing);
-  CHECK(source->getOrigin() == originalOrigin);
+  CHECK(sourcePtr->getDimensions() == originalDimensions);
+  CHECK(sourcePtr->getSpacing() == originalSpacing);
+  CHECK(sourcePtr->getOrigin() == originalOrigin);
 }
 
 namespace
@@ -243,9 +243,9 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   {
     auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {16}, DataPath({"Destination", "Cell Data", "Extra"})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
-    const auto* extra = ds.getDataAs<Int32ArrayType>(DataPath({"Destination", "Cell Data", "Extra"}));
-    REQUIRE(extra != nullptr);
-    REQUIRE(extra->getNumberOfComponents() == 16);
+    const auto* extraPtr = ds.getDataAs<Int32ArrayType>(DataPath({"Destination", "Cell Data", "Extra"}));
+    REQUIRE(extraPtr != nullptr);
+    REQUIRE(extraPtr->getNumberOfComponents() == 16);
     destination.setDimensions({usize{1} << 60, 1, 1});
     expectedCode = -86232;
   }

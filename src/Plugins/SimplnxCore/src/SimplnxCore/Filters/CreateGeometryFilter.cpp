@@ -83,11 +83,11 @@ Parameters CreateGeometryFilter::parameters() const
                                                    to_underlying(ArrayHandlingType::Move), ChoicesParameter::ChoicesType{"Copy Attribute Arrays", "Move Attribute Arrays" /*, "Reference Array"*/}));
 
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_Dimensions_Key, "Dimensions", "The number of cells in each of the X, Y, Z directions", std::vector<uint64_t>{20ULL, 60ULL, 200ULL},
-                                                            std::vector<std::string>{"X"s, "Y"s, "Z"s}, VectorUInt64ParameterType::Bounds::AtLeast(1)));
+                                                            std::vector<std::string>{"X"s, "Y"s, "Z"s}, VectorUInt64ParameterType::BoundsType::AtLeast(1)));
   params.insert(
       std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Origin", "The origin of each of the axes in X, Y, Z order", std::vector<float32>(3), std::vector<std::string>{"X"s, "Y"s, "Z"s}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing", "The length scale of each voxel/pixel", std::vector<float32>{1.0F, 1.0F, 1.0F},
-                                                             std::vector<std::string>{"X"s, "Y"s, "Z"s}, VectorFloat32ParameterType::Bounds::Positive()));
+                                                             std::vector<std::string>{"X"s, "Y"s, "Z"s}, VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.insert(std::make_unique<ArraySelectionParameter>(k_XBoundsPath_Key, "X Bounds", "The spatial locations of the planes along the x direction", DataPath{},
                                                           ArraySelectionParameter::AllowedTypeSetType{DataType::float32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
@@ -215,7 +215,7 @@ IFilter::PreflightResult CreateGeometryFilter::preflightImpl(const DataStructure
     auto dimensionValidation = geometry_utilities::ValidateImageDimensionProduct(pDimensionsValue, "Dimensions", k_DimensionsProduct);
     if(dimensionValidation.invalid())
     {
-      return {ConvertInvalidResult<OutputActions>(std::move(dimensionValidation))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensionValidation))};
     }
     std::stringstream ss;
     ss << "Extents:\n"

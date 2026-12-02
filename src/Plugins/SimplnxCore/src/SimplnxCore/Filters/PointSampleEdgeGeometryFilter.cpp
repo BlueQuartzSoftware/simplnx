@@ -54,7 +54,7 @@ Parameters PointSampleEdgeGeometryFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<NumberParameter<float32>>(k_ScanVectorSamplingRes_Key, "Sampling Spacing (mm)", "Distance (in millimeters) between successive sample points along each scan vector.",
-                                                           0.1f, Float32ParameterType::Bounds::Positive()));
+                                                           0.1f, Float32ParameterType::BoundsType::Positive()));
   params.insert(std::make_unique<GeometrySelectionParameter>(k_ScanVectorGeometryPath_Key, "Input Edge Geometry", "Path to the Edge geometry along which sampling will occur.", DataPath(),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Edge}));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(

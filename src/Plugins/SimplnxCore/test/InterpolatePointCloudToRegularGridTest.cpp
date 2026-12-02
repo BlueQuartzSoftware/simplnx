@@ -606,11 +606,11 @@ Arguments CreateCountInterpolationFixture(DataStructure& ds)
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout arithmetic", "[SimplnxCore][GeometryCountControls]")
 {
   DataStructure ds;
-  auto* image = ImageGeom::Create(ds, "Image");
-  REQUIRE(image != nullptr);
-  image->setDimensions({1, 1, 1});
-  REQUIRE(image->setOrigin({0, 0, 0}).valid());
-  REQUIRE(image->setSpacing({1, 1, 1}).valid());
+  auto* imagePtr = ImageGeom::Create(ds, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({1, 1, 1});
+  REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
+  REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
   InterpolatePointCloudToRegularGridInputValues input{};
   input.image_geom_path = DataPath({"Image"});
   int32 expectedCode = 0;
@@ -643,24 +643,24 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
   }
   SECTION("Fraction below spacing")
   {
-    REQUIRE(image->setSpacing({1, 2, 3}).valid());
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {0.5F, 1, 1.5F};
   }
   SECTION("Fraction above spacing")
   {
-    REQUIRE(image->setSpacing({1, 2, 3}).valid());
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {1.5F, 2.5F, 3.5F};
     expectedDimensions = {3, 3, 3};
     expectedCount = 27;
   }
   SECTION("Equality boundary")
   {
-    REQUIRE(image->setSpacing({1, 2, 3}).valid());
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {1, 2, 3};
     expectedDimensions = {3, 3, 3};
     expectedCount = 27;
   }
-  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*image, input);
+  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*imagePtr, input);
   if(expectedCode == 0)
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -703,15 +703,15 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel contain
   const usize limit = std::vector<float32>{}.max_size();
   const bool mustReject = count > limit;
   DataStructure ds;
-  auto* image = ImageGeom::Create(ds, "Image");
-  REQUIRE(image != nullptr);
-  image->setDimensions({1, 1, 1});
-  REQUIRE(image->setOrigin({0, 0, 0}).valid());
-  REQUIRE(image->setSpacing({1, 1, 1}).valid());
+  auto* imagePtr = ImageGeom::Create(ds, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({1, 1, 1});
+  REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
+  REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
   InterpolatePointCloudToRegularGridInputValues input{};
   input.kernel_size = {std::ldexp(1.0F, 30), std::ldexp(1.0F, 31), 0};
   input.image_geom_path = DataPath({"Image"});
-  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*image, input);
+  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*imagePtr, input);
   if(mustReject)
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
@@ -833,10 +833,10 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional ke
       REQUIRE(pipeline.preflight(ds, false));
       if(rotation)
       {
-        const auto* node = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
-        REQUIRE(node != nullptr);
+        const auto* nodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
+        REQUIRE(nodePtr != nullptr);
         bool found = false;
-        for(const auto& warning : node->getWarnings())
+        for(const auto& warning : nodePtr->getWarnings())
         {
           if(warning.code == -86168)
           {

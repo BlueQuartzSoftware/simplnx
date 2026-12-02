@@ -903,42 +903,43 @@ namespace
 Arguments CreateCountCurvatureFixture(DataStructure& dataStructure)
 {
 
-  auto* geom = TriangleGeom::Create(dataStructure, "Triangles");
-  REQUIRE(geom != nullptr);
-  auto* faceData = AttributeMatrix::Create(dataStructure, "FaceData", {9}, geom->getId());
-  REQUIRE(faceData != nullptr);
-  geom->setFaceAttributeMatrix(*faceData);
-  auto* vertices = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{19}, ShapeType{3}, 0.0F), geom->getId());
-  auto* faces = DataArray<IGeometry::MeshIndexType>::Create(dataStructure, "Faces", std::make_unique<DataStore<IGeometry::MeshIndexType>>(ShapeType{9}, ShapeType{3}, 0), geom->getId());
-  REQUIRE(vertices != nullptr);
-  REQUIRE(faces != nullptr);
-  geom->setVertices(*vertices);
-  geom->setFaceList(*faces);
-  auto* labels = Int32ArrayType::Create(dataStructure, "Labels", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{2}, 1), faceData->getId());
-  auto* ids = Int32ArrayType::Create(dataStructure, "Ids", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{1}, 1), faceData->getId());
-  auto* normals = Float64ArrayType::Create(dataStructure, "Normals", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
-  auto* centroids = Float64ArrayType::Create(dataStructure, "Centroids", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
-  REQUIRE(labels != nullptr);
-  REQUIRE(ids != nullptr);
-  REQUIRE(normals != nullptr);
-  REQUIRE(centroids != nullptr);
+  auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
+  REQUIRE(geomPtr != nullptr);
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {9}, geomPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geomPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{19}, ShapeType{3}, 0.0F), geomPtr->getId());
+  auto* facesPtr = DataArray<IGeometry::MeshIndexType>::Create(dataStructure, "Faces", std::make_unique<DataStore<IGeometry::MeshIndexType>>(ShapeType{9}, ShapeType{3}, 0), geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  REQUIRE(facesPtr != nullptr);
+  geomPtr->setVertices(*verticesPtr);
+  geomPtr->setFaceList(*facesPtr);
+  auto* labelsPtr = Int32ArrayType::Create(dataStructure, "Labels", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{2}, 1), faceDataPtr->getId());
+  auto* idsPtr = Int32ArrayType::Create(dataStructure, "Ids", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{1}, 1), faceDataPtr->getId());
+  auto* normalsPtr = Float64ArrayType::Create(dataStructure, "Normals", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceDataPtr->getId());
+  auto* centroidsPtr = Float64ArrayType::Create(dataStructure, "Centroids", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceDataPtr->getId());
+  REQUIRE(labelsPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  REQUIRE(normalsPtr != nullptr);
+  REQUIRE(centroidsPtr != nullptr);
 
   for(usize t = 0; t < 9; ++t)
   {
-    // All faces share vertex 0, so every one-ring patch is the sorted set {0,...,8}.
-    // The other vertices are 1.5*c +/- (-cy,cx), giving centroid c and normal +Z.
+    // All facesPtr share vertex 0, so every one-ring patch is the sorted set {0,...,8}.
+    // The other verticesPtr are 1.5*c +/- (-cy,cx), giving centroid c and normal +Z.
     const float64 x = 1.0 + static_cast<float64>(t % 3);
-    const float64 y = 1.0 + static_cast<float64>((t / 3) * (t / 3));
-    vertices->setComponent(2 * t + 1, 0, static_cast<float32>(1.5 * x + y));
-    vertices->setComponent(2 * t + 1, 1, static_cast<float32>(1.5 * y - x));
-    vertices->setComponent(2 * t + 2, 0, static_cast<float32>(1.5 * x - y));
-    vertices->setComponent(2 * t + 2, 1, static_cast<float32>(1.5 * y + x));
-    faces->setComponent(t, 1, 2 * t + 1);
-    faces->setComponent(t, 2, 2 * t + 2);
-    labels->setComponent(t, 1, 2);
-    normals->setComponent(t, 2, 1.0);
-    centroids->setComponent(t, 0, x);
-    centroids->setComponent(t, 1, y);
+    const usize row = t / 3;
+    const float64 y = 1.0 + static_cast<float64>(row * row);
+    verticesPtr->setComponent(2 * t + 1, 0, static_cast<float32>(1.5 * x + y));
+    verticesPtr->setComponent(2 * t + 1, 1, static_cast<float32>(1.5 * y - x));
+    verticesPtr->setComponent(2 * t + 2, 0, static_cast<float32>(1.5 * x - y));
+    verticesPtr->setComponent(2 * t + 2, 1, static_cast<float32>(1.5 * y + x));
+    facesPtr->setComponent(t, 1, 2 * t + 1);
+    facesPtr->setComponent(t, 2, 2 * t + 2);
+    labelsPtr->setComponent(t, 1, 2);
+    normalsPtr->setComponent(t, 2, 1.0);
+    centroidsPtr->setComponent(t, 0, x);
+    centroidsPtr->setComponent(t, 1, y);
   }
 
   const DataPath geomPath({"Triangles"});

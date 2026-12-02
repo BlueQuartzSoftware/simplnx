@@ -70,9 +70,9 @@ Parameters InterpolatePointCloudToRegularGridFilter::parameters() const
   params.insertLinkableParameter(
       std::make_unique<ChoicesParameter>(k_InterpolationTechnique_Key, "Interpolation Technique", "Selected Interpolation Technique", 0, std::vector<std::string>{"Uniform", "Gaussian"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_KernelSize_Key, "Kernel Size", "Specifies the kernel size", std::vector<float32>{1.0f, 1.0f, 1.0f},
-                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::Bounds::NonNegative()));
+                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::BoundsType::NonNegative()));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_GaussianSigmas_Key, "Gaussian Sigmas", "Specifies the Gaussian sigmas", std::vector<float32>{1.0f, 1.0f, 1.0f},
-                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::Bounds::Between(0.001f, 1000.0f)));
+                                                             std::vector<std::string>{"x", "y", "z"}, VectorFloat32ParameterType::BoundsType::Between(0.001f, 1000.0f)));
 
   params.insertSeparator(Parameters::Separator{"Destination Image Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedImageGeometryPath_Key, "Interpolated Image Geometry", "DataPath to interpolated geometry", DataPath{},

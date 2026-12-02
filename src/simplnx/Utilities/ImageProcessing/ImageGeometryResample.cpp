@@ -257,7 +257,7 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
       spacing = inputValues.spacing[axis];
     }
     // The input spacing and the parameters are positive, so only float32 underflow or overflow gives an invalid spacing.
-    if(inputValues.resampling_mode != k_SpacingModeIndex && !(std::isfinite(spacing) && spacing > 0))
+    if(inputValues.resampling_mode != k_SpacingModeIndex && (!std::isfinite(spacing) || spacing <= 0))
     {
       return MakeErrorResult<ResampledImageLayout>(k_DerivedSpacingRepresentation,
                                                    fmt::format("Image Geometry '{}' would have an output spacing on the {} axis ({}) that a float32 cannot hold. The input spacing is {} and the "

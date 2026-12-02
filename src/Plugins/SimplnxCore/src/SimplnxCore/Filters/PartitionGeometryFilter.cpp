@@ -348,17 +348,17 @@ Parameters PartitionGeometryFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Output Partition Grid Parameters"});
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_PartitioningMode_Key, "Select the partitioning mode",
                                                                     "Mode can be 'Basic (0)', 'Advanced (1)', 'Bounding Box (2)', 'Existing Partition Grid (3)'", 0, ::k_Choices));
-  params.insert(
-      std::make_unique<Int32ParameterType>(k_StartingFeatureID_Key, "Starting Feature ID", "The value to start the partition grid's feature ids at.", 1, Int32ParameterType::Bounds::NonNegative()));
+  params.insert(std::make_unique<Int32ParameterType>(k_StartingFeatureID_Key, "Starting Feature ID", "The value to start the partition grid's feature ids at.", 1,
+                                                     Int32ParameterType::BoundsType::NonNegative()));
   params.insert(std::make_unique<Int32ParameterType>(k_OutOfBoundsFeatureID_Key, "Out-Of-Bounds Feature ID",
                                                      "The value used as the feature id for voxels/nodes that are outside the bounds of the partition grid.", 0));
   params.insert(std::make_unique<VectorInt32ParameterType>(k_NumberOfCellsPerAxis_Key, "Number Of Cells Per Axis", "The number of cells along each axis of the partition grid",
-                                                           std::vector<int32>({5, 5, 5}), std::vector<std::string>({"X", "Y", "Z"}), VectorInt32ParameterType::Bounds::AtLeast(1)));
+                                                           std::vector<int32>({5, 5, 5}), std::vector<std::string>({"X", "Y", "Z"}), VectorInt32ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_PartitionGridOrigin_Key, "Partition Grid Origin", "The origin of the generated partition geometry",
                                                              std::vector<float32>({0.0F, 0.0F, 0.0F}), std::vector<std::string>({"X", "Y", "Z"})));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_CellLength_Key, "Cell Length (Physical Units)",
                                                              "The length in physical units for each cell in the partition grid. The physical units are automatically set by the input geometry.",
-                                                             std::vector<float32>({1.0F, 1.0F, 1.0F}), std::vector<std::string>({"X", "Y", "Z"}), VectorFloat32ParameterType::Bounds::Positive()));
+                                                             std::vector<float32>({1.0F, 1.0F, 1.0F}), std::vector<std::string>({"X", "Y", "Z"}), VectorFloat32ParameterType::BoundsType::Positive()));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_MinGridCoord_Key, "Minimum Grid Coordinate", "Minimum grid coordinate used to create the partition grid",
                                                              std::vector<float32>({0.0F, 0.0F, 0.0F}), std::vector<std::string>({"X", "Y", "Z"})));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_MaxGridCoord_Key, "Maximum Grid Coordinate", "Maximum grid coordinate used to create the partition grid",
@@ -448,7 +448,7 @@ IFilter::PreflightResult PartitionGeometryFilter::preflightImpl(const DataStruct
   auto counts = ValidatePartitionCounts(pPartitioningModeValue, pNumberOfCellsPerAxisValue);
   if(counts.invalid())
   {
-    return {ConvertInvalidResult<OutputActions>(std::move(counts))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(counts))};
   }
   if(pPartitioningModeValue != k_ExistingSchemeModeIndex)
   {
@@ -456,7 +456,7 @@ IFilter::PreflightResult PartitionGeometryFilter::preflightImpl(const DataStruct
     auto idRange = detail::CheckPartitionIdRange(dimensions[0] * dimensions[1] * dimensions[2], filterArgs.value<int32>(k_StartingFeatureID_Key));
     if(idRange.invalid())
     {
-      return {ConvertInvalidResult<OutputActions>(std::move(idRange))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(idRange))};
     }
   }
 

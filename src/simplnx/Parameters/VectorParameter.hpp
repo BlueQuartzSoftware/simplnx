@@ -37,17 +37,17 @@ class VectorParameter : public VectorParameterBase
 public:
   using ValueType = std::vector<T>;
   using ElementType = typename ValueType::value_type;
-  using Bounds = NumberBounds<T>;
+  using BoundsType = NumberBounds<T>;
 
   VectorParameter() = delete;
-  VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names, std::optional<Bounds> bounds = std::nullopt);
+  VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names, std::optional<BoundsType> bounds = std::nullopt);
   VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue);
 
   // Deduce the bounds argument so that a bare {} still selects the named constructor.
   template <class BoundsArg>
-  requires std::constructible_from<std::optional<Bounds>, BoundsArg>
+  requires std::constructible_from<std::optional<BoundsType>, BoundsArg>
   VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue, BoundsArg&& bounds)
-  : VectorParameter(name, humanName, helpText, defaultValue, NamesType(defaultValue.size()), std::optional<Bounds>(std::forward<BoundsArg>(bounds)))
+  : VectorParameter(name, humanName, helpText, defaultValue, NamesType(defaultValue.size()), std::optional<BoundsType>(std::forward<BoundsArg>(bounds)))
   {
   }
 
@@ -126,7 +126,7 @@ public:
   /**
    * @brief Returns the declared limits. Floating-point values must be finite by default.
    */
-  const std::optional<Bounds>& bounds() const;
+  const std::optional<BoundsType>& bounds() const;
 
 protected:
   /**
@@ -144,7 +144,7 @@ protected:
 private:
   ValueType m_DefaultValue = {};
   NamesType m_Names;
-  std::optional<Bounds> m_Bounds;
+  std::optional<BoundsType> m_Bounds;
 };
 
 extern template class VectorParameter<int8>;

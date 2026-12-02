@@ -13,7 +13,7 @@
 namespace nx::core
 {
 template <class T>
-VectorParameter<T>::VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names, std::optional<Bounds> bounds)
+VectorParameter<T>::VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names, std::optional<BoundsType> bounds)
 : VectorParameterBase(name, humanName, helpText)
 , m_DefaultValue(std::move(defaultValue))
 , m_Names(std::move(names))
@@ -160,7 +160,7 @@ Result<> VectorParameter<T>::validateVector(const ValueType& value) const
 }
 
 template <class T>
-const std::optional<typename VectorParameter<T>::Bounds>& VectorParameter<T>::bounds() const
+const std::optional<typename VectorParameter<T>::BoundsType>& VectorParameter<T>::bounds() const
 {
   return m_Bounds;
 }

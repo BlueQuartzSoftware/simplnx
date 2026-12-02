@@ -26,7 +26,7 @@ struct SIMPLNXCORE_EXPORT CreateAMScanPathsInputValues
   DataObjectNameParameter::ValueType region_ids_array_name;
 };
 
-namespace CreateAMScanPathsDetail
+namespace create_am_scan_paths_detail
 {
 /**
  * @brief Checks that a hatch Y coordinate fits in the output coordinate type.
@@ -44,7 +44,7 @@ SIMPLNXCORE_EXPORT Result<float32> CheckedHatchY(float64 position, bool isStart,
  * @return True if the first coordinate precedes the second.
  */
 SIMPLNXCORE_EXPORT bool IntersectionXLess(float32 left, float32 right);
-} // namespace CreateAMScanPathsDetail
+} // namespace create_am_scan_paths_detail
 
 /**
  * @class CreateAMScanPaths

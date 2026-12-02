@@ -58,7 +58,7 @@ Parameters SetImageGeomOriginScalingFilter::parameters() const
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ChangeSpacing_Key, "Set Spacing", "Specifies if the spacing should be changed", true));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing (Physical Units)", "Specifies the new spacing values in physical units.", std::vector<float32>{1.0f, 1.0f, 1.0f},
-                                                             std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::Bounds::Positive()));
+                                                             std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.linkParameters(k_ChangeOrigin_Key, k_Origin_Key, std::make_any<bool>(true));
   params.linkParameters(k_ChangeOrigin_Key, k_CenterOrigin_Key, std::make_any<bool>(true));

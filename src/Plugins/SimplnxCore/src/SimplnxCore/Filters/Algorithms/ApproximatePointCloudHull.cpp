@@ -280,7 +280,7 @@ Result<SizeVec3Type> ApproximatePointCloudHull::ValidateGridRepresentation(const
     }
     product *= dimensions[axis];
   }
-  if(product > signedLimit || product > std::numeric_limits<usize>::max() / sizeof(std::vector<int64>) || product > std::vector<std::vector<int64>>{}.max_size())
+  if(product > std::numeric_limits<usize>::max() / sizeof(std::vector<int64>) || product > std::vector<std::vector<int64>>{}.max_size())
   {
     return MakeErrorResult<SizeVec3Type>(k_GridContainerTooLarge,
                                          fmt::format("Grid Resolution gives a grid with {} cells ({}), which is too large to store. Increase Grid Resolution or use a smaller point cloud.", product,

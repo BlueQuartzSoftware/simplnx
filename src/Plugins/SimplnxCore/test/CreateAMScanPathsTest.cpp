@@ -296,10 +296,10 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Rounded hatch count is within t
   args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, k_HatchSpacing);
   const auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  const auto* hatches = ds.getDataAs<EdgeGeom>(DataPath({"Hatches"}));
-  REQUIRE(hatches != nullptr);
+  const auto* hatchesPtr = ds.getDataAs<EdgeGeom>(DataPath({"Hatches"}));
+  REQUIRE(hatchesPtr != nullptr);
   // One isolated edge gives one intersection. It gives no hatch segment.
-  CHECK(hatches->getNumberOfEdges() == 0);
+  CHECK(hatchesPtr->getNumberOfEdges() == 0);
 }
 
 TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch position narrowing", "[SimplnxCore][CreateAMScanPathsFilter]")
@@ -310,7 +310,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch position narrowing", "[Si
   const float32 inside = std::nextafter(std::numeric_limits<float32>::max(), 0.0F);
   const int32 code = isStart ? -86249 : -86250;
   const DataPath inputPath({"Edges"});
-  const auto check = [&](float64 y) { return CreateAMScanPathsDetail::CheckedHatchY(y, isStart, inputPath); };
+  const auto check = [&](float64 y) { return create_am_scan_paths_detail::CheckedHatchY(y, isStart, inputPath); };
   for(const auto position : {static_cast<float64>(inside), -static_cast<float64>(inside)})
   {
     const auto result = check(position);
@@ -334,21 +334,21 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Intersection X ordering laws", 
   constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
   const std::array<float32, 8> ordered = {-k_Inf, -3, -0.0F, 0.0F, 2, k_Inf, k_Nan, -k_Nan};
   const std::array<int, 8> rank = {0, 1, 2, 2, 3, 4, 5, 5};
-  const auto less = CreateAMScanPathsDetail::IntersectionXLess;
+  const auto lessPtr = create_am_scan_paths_detail::IntersectionXLess;
   for(usize a = 0; a < ordered.size(); ++a)
   {
-    CHECK_FALSE(less(ordered[a], ordered[a]));
+    CHECK_FALSE(lessPtr(ordered[a], ordered[a]));
     for(usize b = 0; b < ordered.size(); ++b)
     {
-      CHECK(less(ordered[a], ordered[b]) == (rank[a] < rank[b]));
-      if(less(ordered[a], ordered[b]))
+      CHECK(lessPtr(ordered[a], ordered[b]) == (rank[a] < rank[b]));
+      if(lessPtr(ordered[a], ordered[b]))
       {
-        CHECK_FALSE(less(ordered[b], ordered[a]));
+        CHECK_FALSE(lessPtr(ordered[b], ordered[a]));
         for(const auto c : ordered)
         {
-          if(less(ordered[b], c))
+          if(lessPtr(ordered[b], c))
           {
-            CHECK(less(ordered[a], c));
+            CHECK(lessPtr(ordered[a], c));
           }
         }
       }
@@ -362,9 +362,9 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Mixed intersection X coordinate
   const DataPath inputPath({"Edges"});
   const auto geometry = CreateEdgeGeometryActionType(inputPath, 4, 8, "Vertex Data", "Edge Data", "Vertices", "Edges").apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(geometry);
-  for(const auto name : {"Layers", "Regions"})
+  for(const auto* const namePtr : {"Layers", "Regions"})
   {
-    const auto path = inputPath.createChildPath("Edge Data").createChildPath(name);
+    const auto path = inputPath.createChildPath("Edge Data").createChildPath(namePtr);
     const auto array = CreateArrayAction(DataType::int32, {4}, {1}, path).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(path));
@@ -386,11 +386,11 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Mixed intersection X coordinate
   args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, 3e38F);
   const auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  const auto* hatches = ds.getDataAs<EdgeGeom>(DataPath({"Hatches"}));
-  REQUIRE(hatches != nullptr);
-  REQUIRE(hatches->getNumberOfEdges() == 2);
-  REQUIRE(hatches->getNumberOfVertices() == 4);
-  const auto& points = hatches->getVerticesRef();
+  const auto* hatchesPtr = ds.getDataAs<EdgeGeom>(DataPath({"Hatches"}));
+  REQUIRE(hatchesPtr != nullptr);
+  REQUIRE(hatchesPtr->getNumberOfEdges() == 2);
+  REQUIRE(hatchesPtr->getNumberOfVertices() == 4);
+  const auto& points = hatchesPtr->getVerticesRef();
   CHECK(points[0] == 1);
   CHECK(points[3] == 2);
   CHECK(points[6] == 3);

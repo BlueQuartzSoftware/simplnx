@@ -27,8 +27,21 @@ struct NumberBounds
     bool inclusive;
   };
 
-  std::optional<Limit> lower;
-  std::optional<Limit> upper;
+  /**
+   * @brief Returns the lower endpoint, if any.
+   */
+  constexpr const std::optional<Limit>& lower() const
+  {
+    return m_Lower;
+  }
+
+  /**
+   * @brief Returns the upper endpoint, if any.
+   */
+  constexpr const std::optional<Limit>& upper() const
+  {
+    return m_Upper;
+  }
 
   /**
    * @brief Changes the default finite-value requirement for a floating-point parameter.
@@ -70,7 +83,7 @@ struct NumberBounds
   static constexpr NumberBounds GreaterThan(T value)
   {
     NumberBounds bounds;
-    bounds.lower = Limit{value, false};
+    bounds.m_Lower = Limit{value, false};
     return bounds;
   }
 
@@ -80,7 +93,7 @@ struct NumberBounds
   static constexpr NumberBounds AtLeast(T value)
   {
     NumberBounds bounds;
-    bounds.lower = Limit{value, true};
+    bounds.m_Lower = Limit{value, true};
     return bounds;
   }
 
@@ -90,7 +103,7 @@ struct NumberBounds
   static constexpr NumberBounds LessThan(T value)
   {
     NumberBounds bounds;
-    bounds.upper = Limit{value, false};
+    bounds.m_Upper = Limit{value, false};
     return bounds;
   }
 
@@ -100,7 +113,7 @@ struct NumberBounds
   static constexpr NumberBounds AtMost(T value)
   {
     NumberBounds bounds;
-    bounds.upper = Limit{value, true};
+    bounds.m_Upper = Limit{value, true};
     return bounds;
   }
 
@@ -110,11 +123,13 @@ struct NumberBounds
   static constexpr NumberBounds Between(T lowerValue, T upperValue)
   {
     NumberBounds bounds = AtLeast(lowerValue);
-    bounds.upper = Limit{upperValue, true};
+    bounds.m_Upper = Limit{upperValue, true};
     return bounds;
   }
 
 private:
+  std::optional<Limit> m_Lower;
+  std::optional<Limit> m_Upper;
   bool m_AllowNonFinite = false;
 };
 
@@ -132,11 +147,11 @@ Result<> ValidateNumberBounds(T value, const std::optional<NumberBounds<T>>& bou
   }
   if(bounds)
   {
-    if(const auto& lower = bounds->lower; lower && (value < lower->value || (!lower->inclusive && value == lower->value)))
+    if(const auto& lower = bounds->lower(); lower && (value < lower->value || (!lower->inclusive && value == lower->value)))
     {
       return MakeErrorResult(k_NumberBelowLowerBound, fmt::format("{} must be greater than{} {}. The value is {}.", getName(), lower->inclusive ? " or equal to" : "", lower->value, value));
     }
-    if(const auto& upper = bounds->upper; upper && (value > upper->value || (!upper->inclusive && value == upper->value)))
+    if(const auto& upper = bounds->upper(); upper && (value > upper->value || (!upper->inclusive && value == upper->value)))
     {
       return MakeErrorResult(k_NumberAboveUpperBound, fmt::format("{} must be less than{} {}. The value is {}.", getName(), upper->inclusive ? " or equal to" : "", upper->value, value));
     }

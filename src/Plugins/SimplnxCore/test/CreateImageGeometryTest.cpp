@@ -137,9 +137,9 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Creation count boundaries", "
     args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, std::vector<uint64>{std::numeric_limits<uint64>::max(), 1, 1});
     auto result = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-    const auto* action = dynamic_cast<const CreateImageGeometryAction*>(result.output_actions.value().actions[0].get());
-    REQUIRE(action != nullptr);
-    CHECK(action->dims() == std::vector<usize>{std::numeric_limits<usize>::max(), 1, 1});
+    const auto* actionPtr = dynamic_cast<const CreateImageGeometryAction*>(result.output_actions.value().actions[0].get());
+    REQUIRE(actionPtr != nullptr);
+    CHECK(actionPtr->dims() == std::vector<usize>{std::numeric_limits<usize>::max(), 1, 1});
   }
   SECTION("Ordinary geometry")
   {

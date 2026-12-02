@@ -1532,11 +1532,11 @@ namespace
 {
 void CreateExistingCountGrid(DataStructure& ds, const SizeVec3Type& dimensions = {2, 1, 1})
 {
-  auto* grid = ImageGeom::Create(ds, "Existing");
-  REQUIRE(grid != nullptr);
-  grid->setDimensions(dimensions);
-  REQUIRE(grid->setOrigin({0, 0, 0}).valid());
-  REQUIRE(grid->setSpacing({1, 1, 1}).valid());
+  auto* gridPtr = ImageGeom::Create(ds, "Existing");
+  REQUIRE(gridPtr != nullptr);
+  gridPtr->setDimensions(dimensions);
+  REQUIRE(gridPtr->setOrigin({0, 0, 0}).valid());
+  REQUIRE(gridPtr->setSpacing({1, 1, 1}).valid());
 }
 Arguments ExistingCountPartitionArguments()
 {
@@ -1738,7 +1738,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
   int32 expectedCode = 0;
   std::vector<int32> expectedIds;
   bool inside = false;
-  Float32ArrayType* coordinatesToInvalidate = nullptr;
+  Float32ArrayType* coordinatesToInvalidatePtr = nullptr;
 
   SECTION("Unmasked NaN vertex")
   {
@@ -1752,7 +1752,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
     const std::array<float32, 9> coordinates = {0.25F, 0.25F, 0.25F, 0.75F, 0.75F, 0.75F, inside ? 0.5F : 4.0F, 0.5F, 0.5F};
     auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coordinates));
     SIMPLNX_RESULT_REQUIRE_VALID(write);
-    coordinatesToInvalidate = &vertices;
+    coordinatesToInvalidatePtr = &vertices;
     args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryToPartition_Key, pointsPath);
     args.insertOrAssign(PartitionGeometryFilter::k_InputGeometryCellAttributeMatrixPath_Key, pointsPath.createChildPath("Vertex Data"));
     expectedIds = {1, 1, 0};
@@ -1788,7 +1788,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
   auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = [&]() -> Result<> {
-    if(coordinatesToInvalidate == nullptr)
+    if(coordinatesToInvalidatePtr == nullptr)
     {
       return scope.executeFilter(filter, ds, args).result;
     }
@@ -1796,7 +1796,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
     // Prepare outputs from finite coordinates so this case tests the algorithm's execute-time check.
     auto applied = preflight.output_actions.value().applyRegular(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
-    coordinatesToInvalidate->setValue(7, std::numeric_limits<float32>::quiet_NaN());
+    coordinatesToInvalidatePtr->setValue(7, std::numeric_limits<float32>::quiet_NaN());
 
     PartitionGeometryInputValues input{};
     input.partitioning_mode = args.value<ChoicesParameter::ValueType>(PartitionGeometryFilter::k_PartitioningMode_Key);

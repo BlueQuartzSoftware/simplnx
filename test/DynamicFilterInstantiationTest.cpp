@@ -55,22 +55,22 @@ TEST_CASE("Numeric Parameter Defaults", "[simplnx][Filter][Parameters]")
   using namespace nx::core;
 
   unit_test::LoadPlugins();
-  const auto* filterList = Application::Instance()->getFilterList();
-  const auto handles = filterList->getFilterHandles();
+  const auto* filterListPtr = Application::Instance()->getFilterList();
+  const auto handles = filterListPtr->getFilterHandles();
   REQUIRE(!handles.empty());
 
   const auto isNumericParameter = []<class... T>(const Uuid& uuid, std::tuple<T...>*) {
     return ((uuid == ParameterTraits<NumberParameter<T>>::uuid || uuid == ParameterTraits<VectorParameter<T>>::uuid) || ...);
   };
-  using NumericTypes = std::tuple<int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, float64>;
+  using NumericTypesType = std::tuple<int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, float64>;
   usize checked = 0;
   for(const auto& handle : handles)
   {
-    auto filter = filterList->createFilter(handle);
+    auto filter = filterListPtr->createFilter(handle);
     REQUIRE(filter != nullptr);
     for(const auto& [key, param] : filter->parameters())
     {
-      if(isNumericParameter(param->uuid(), static_cast<NumericTypes*>(nullptr)))
+      if(isNumericParameter(param->uuid(), static_cast<NumericTypesType*>(nullptr)))
       {
         INFO(filter->className() << " / " << key);
         const auto& valueParameter = dynamic_cast<const ValueParameter&>(param.getRef());
@@ -102,21 +102,21 @@ TEST_CASE("Number Parameter Value Bounds", "[simplnx][Parameters]")
 {
   using namespace nx::core;
 
-  Float32ParameterType spacing("spacing", "Hatch Spacing", "", 1.0F, Float32ParameterType::Bounds::Positive());
-  CHECK(spacing.bounds()->lower->value == 0.0F);
-  CHECK_FALSE(spacing.bounds()->lower->inclusive);
+  Float32ParameterType spacing("spacing", "Hatch Spacing", "", 1.0F, Float32ParameterType::BoundsType::Positive());
+  CHECK(spacing.bounds()->lower()->value == 0.0F);
+  CHECK_FALSE(spacing.bounds()->lower()->inclusive);
   RequireValid(spacing.validateNumber(std::numeric_limits<float32>::min()));
   const auto zero = spacing.validateNumber(0.0F);
   RequireCode(zero, k_NumberBelowLowerBound);
   CHECK(zero.errors().front().message == "Hatch Spacing must be greater than 0. The value is 0.");
   RequireCode(dynamic_cast<const ValueParameter&>(*spacing.clone()).validate(0.0F), k_NumberBelowLowerBound);
 
-  Int32ParameterType count("count", "Count", "", 2, Int32ParameterType::Bounds::Between(1, 3));
+  Int32ParameterType count("count", "Count", "", 2, Int32ParameterType::BoundsType::Between(1, 3));
   RequireValid(count.validateNumber(1));
   RequireValid(count.validateNumber(3));
   RequireCode(count.validateNumber(0), k_NumberBelowLowerBound);
   RequireCode(count.validateNumber(4), k_NumberAboveUpperBound);
-  UInt8ParameterType limit("limit", "Limit", "", 1, UInt8ParameterType::Bounds::LessThan(3));
+  UInt8ParameterType limit("limit", "Limit", "", 1, UInt8ParameterType::BoundsType::LessThan(3));
   RequireValid(limit.validateNumber(2));
   RequireCode(limit.validateNumber(3), k_NumberAboveUpperBound);
 
@@ -127,7 +127,7 @@ TEST_CASE("Number Parameter Value Bounds", "[simplnx][Parameters]")
     RequireCode(unbounded.validateNumber(value), k_NumberNotFinite);
     RequireCode(spacing.validateNumber(static_cast<float32>(value)), k_NumberNotFinite);
   }
-  Float64ParameterType::Bounds allowNonFinite;
+  Float64ParameterType::BoundsType allowNonFinite;
   allowNonFinite.setAllowNonFinite(true);
   Float64ParameterType special("special", "Special Value", "", 0.0, allowNonFinite);
   RequireValid(special.validateNumber(std::numeric_limits<float64>::infinity()));
@@ -137,7 +137,7 @@ TEST_CASE("Vector Parameter Value Bounds", "[simplnx][Parameters]")
 {
   using namespace nx::core;
 
-  VectorFloat32ParameterType named("spacing", "Spacing", "", {1.0F, 1.0F}, {"X", "Y"}, VectorFloat32ParameterType::Bounds::NonNegative());
+  VectorFloat32ParameterType named("spacing", "Spacing", "", {1.0F, 1.0F}, {"X", "Y"}, VectorFloat32ParameterType::BoundsType::NonNegative());
   RequireValid(named.validateVector({0.0F, 2.0F}));
   const auto negative = named.validateVector({1.0F, -0.5F});
   RequireCode(negative, k_NumberBelowLowerBound);
@@ -148,7 +148,7 @@ TEST_CASE("Vector Parameter Value Bounds", "[simplnx][Parameters]")
 
   REQUIRE_THROWS_AS(VectorFloat32ParameterType("spacing", "Spacing", "", {1.0F}, {}), std::runtime_error);
 
-  VectorInt32ParameterType unnamed("dimensions", "Dimensions", "", {1, 1}, VectorInt32ParameterType::Bounds::AtMost(3));
+  VectorInt32ParameterType unnamed("dimensions", "Dimensions", "", {1, 1}, VectorInt32ParameterType::BoundsType::AtMost(3));
   const auto above = unnamed.validateVector({3, 4});
   RequireCode(above, k_NumberAboveUpperBound);
   CHECK(above.errors().front().message == "Dimensions (element 1) must be less than or equal to 3. The value is 4.");

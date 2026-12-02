@@ -1994,10 +1994,10 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested dimension boundari
     bool found = false;
     for(const auto& action : result.output_actions.value().actions)
     {
-      const auto* geometry = dynamic_cast<const CreateImageGeometryAction*>(action.get());
-      if(geometry != nullptr && geometry->path() == DataPath({"Stack_resampled"}))
+      const auto* geometryPtr = dynamic_cast<const CreateImageGeometryAction*>(action.get());
+      if(geometryPtr != nullptr && geometryPtr->path() == DataPath({"Stack_resampled"}))
       {
-        CHECK(geometry->dims() == std::vector<usize>{count, 1, 2});
+        CHECK(geometryPtr->dims() == std::vector<usize>{count, 1, 2});
         found = true;
       }
     }

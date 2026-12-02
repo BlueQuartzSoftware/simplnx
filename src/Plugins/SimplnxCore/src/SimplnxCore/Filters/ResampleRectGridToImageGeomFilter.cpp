@@ -92,7 +92,7 @@ Parameters ResampleRectGridToImageGeomFilter::parameters() const
       MultiArraySelectionParameter::AllowedTypeSetType{IArray::ArrayType::DataArray, IArray::ArrayType::StringArray, IArray::ArrayType::NeighborListArray}, GetAllDataTypes()));
   params.insertSeparator(Parameters::Separator{"Output Image Geometry"});
   params.insert(std::make_unique<VectorInt32ParameterType>(k_Dimensions_Key, "Dimensions (Voxels)", "The image geometry voxel dimensions in which to re-sample the rectilinear grid geometry",
-                                                           std::vector<int32>{128, 128, 128}, std::vector<std::string>{"x", "y", "z"}, VectorInt32ParameterType::Bounds::AtLeast(1)));
+                                                           std::vector<int32>{128, 128, 128}, std::vector<std::string>{"x", "y", "z"}, VectorInt32ParameterType::BoundsType::AtLeast(1)));
   params.insert(std::make_unique<DataGroupCreationParameter>(k_ImageGeometryPath_Key, "Created Image Geometry", "Path to the created Image Geometry", DataPath({"Image Geometry"})));
   params.insert(std::make_unique<DataObjectNameParameter>(k_ImageGeomCellAttributeMatrixName_Key, "Cell Attribute Matrix", "The name of the cell data Attribute Matrix created with the Image Geometry",
                                                           ImageGeom::k_CellAttributeMatrixName));
@@ -140,7 +140,7 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
 
   if(auto validation = ValidateResampleDimensionProduct(pDimensionsValue); validation.invalid())
   {
-    return {ConvertInvalidResult<OutputActions>(std::move(validation))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(validation))};
   }
 
   const std::vector<usize> dims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};

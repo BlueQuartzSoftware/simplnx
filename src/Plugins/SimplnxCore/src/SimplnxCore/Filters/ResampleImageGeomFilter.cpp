@@ -70,16 +70,16 @@ Parameters ResampleImageGeomFilter::parameters() const
 
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "New Spacing",
                                                              "The new spacing values (dx, dy, dz). Larger spacing will cause less voxels, smaller spacing will cause more voxels.",
-                                                             std::vector<float32>{1.0F, 1.0F, 1.0F}, std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::Bounds::Positive()));
+                                                             std::vector<float32>{1.0F, 1.0F, 1.0F}, std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.insert(
       std::make_unique<VectorFloat32ParameterType>(k_Scaling_Key, "Scale Factor (percentages)",
                                                    "The scale factor values (dx, dy, dz) to resample the geometry, in percentages. Larger percentages will cause more voxels, smaller percentages "
                                                    "will cause less voxels.  A percentage of 100 in any dimension will not resample the geometry in that dimension. Percentages must be larger than 0.",
-                                                   std::vector<float32>{100.0F, 100.0F, 100.0F}, std::vector<std::string>{"X%", "Y%", "Z%"}, VectorFloat32ParameterType::Bounds::Positive()));
+                                                   std::vector<float32>{100.0F, 100.0F, 100.0F}, std::vector<std::string>{"X%", "Y%", "Z%"}, VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.insert(std::make_unique<VectorUInt64ParameterType>(k_ExactDimensions_Key, "Exact Dimensions (pixels)", "The exact dimension size values (dx, dy, dz) to resample the geometry, in pixels.",
-                                                            std::vector<uint64>{100, 100, 100}, std::vector<std::string>{"X", "Y", "Z"}, VectorUInt64ParameterType::Bounds::AtLeast(1)));
+                                                            std::vector<uint64>{100, 100, 100}, std::vector<std::string>{"X", "Y", "Z"}, VectorUInt64ParameterType::BoundsType::AtLeast(1)));
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_RemoveOriginalGeometry_Key, "Perform In Place", "Removes the original Image Geometry after filter is completed", true));
 
@@ -150,7 +150,7 @@ IFilter::PreflightResult ResampleImageGeomFilter::preflightImpl(const DataStruct
     auto validation = geometry_utilities::ValidateImageDimensionProduct(inputValues.exact_dimensions, "Exact Dimensions (pixels)", k_ExactDimensionsProduct);
     if(validation.invalid())
     {
-      return {ConvertInvalidResult<OutputActions>(std::move(validation))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(validation))};
     }
   }
   return PreflightImageGeometryResample(dataStructure, inputValues);

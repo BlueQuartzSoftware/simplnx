@@ -85,7 +85,7 @@ Parameters ReadOnScaleTableFileFilter::parameters() const
                                                              VectorFloat32ParameterType::ValueType{0.0F, 0.0F, 0.0F}, VectorFloat32ParameterType::NamesType{"X", "Y", "Z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Fallback Spacing", "The spacing for each axis that is absent from the file.",
                                                              VectorFloat32ParameterType::ValueType{1.0F, 1.0F, 1.0F}, VectorFloat32ParameterType::NamesType{"X", "Y", "Z"},
-                                                             VectorFloat32ParameterType::Bounds::Positive()));
+                                                             VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.insertSeparator(Parameters::Separator{"Created Geometry"});
   params.insert(std::make_unique<DataGroupCreationParameter>(k_CreatedRectGridGeometryPath_Key, "Rectilinear Grid Geometry", "The path for the created Rectilinear Grid Geometry.",
