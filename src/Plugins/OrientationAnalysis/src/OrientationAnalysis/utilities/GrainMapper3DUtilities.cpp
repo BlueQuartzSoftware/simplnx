@@ -15,6 +15,8 @@
 #include <EbsdLib/LaueOps/LaueOps.h>
 
 #include <fmt/format.h>
+
+#include <cmath>
 #include <utility>
 
 using namespace nx::core;
@@ -38,7 +40,8 @@ constexpr int32 k_InvalidAbsorptionCenter = -38616;
 constexpr int32 k_InvalidAbsorptionVirtualShift = -38617;
 constexpr int32 k_InvalidCompletenessInfo = -38618;
 constexpr int32 k_InvalidCompletenessRank = -38619;
-constexpr int32 k_InvalidSpaceGroup = -67600;
+constexpr int32 k_InvalidAbsorptionExtentValue = -38620;
+constexpr int32 k_InvalidAbsorptionDimensions = -38621;
 constexpr int32 k_InvalidOriginHeader = -67621;
 constexpr int32 k_InvalidOriginVectorSize = -67622;
 
@@ -75,7 +78,8 @@ Result<> ValidateSpaceGroups(const std::vector<GrainMapperReader::GrainMapperPha
   {
     if(phase.space_group < 1 || phase.space_group > 230 || ebsdlib::LaueOps::GetLaueOpsFromSpaceGroupNumber(static_cast<usize>(phase.space_group)) == nullptr)
     {
-      return MakeErrorResult(k_InvalidSpaceGroup, fmt::format("File '{}' phase {} has invalid Space Group {}. Use a space group from 1 to 230.", filePath, phase.phase_index, phase.space_group));
+      return MakeErrorResult(ebsd_reader_utilities::k_InvalidPhaseSymmetry,
+                             fmt::format("File '{}' phase {} has invalid Space Group {}. Use a space group from 1 to 230.", filePath, phase.phase_index, phase.space_group));
     }
   }
   return {};
@@ -350,8 +354,32 @@ nx::core::Result<> GrainMapperReader::readAbsorptionHeader(hid_t fileId)
   }
   m_AbsorptionCTSpacing = std::move(spacing);
 
-  m_AbsorptionCTDimensions = std::vector<size_t>{static_cast<size_t>(extents[0] / m_AbsorptionCTSpacing[0]), static_cast<size_t>(extents[1] / m_AbsorptionCTSpacing[1]),
-                                                 static_cast<size_t>(extents[2] / m_AbsorptionCTSpacing[2])};
+  // The AbsorptionCT dimensions are inferred from Extent / Spacing, so both must be checked before the size_t cast.
+  std::vector<size_t> absorptionDimensions(3, 0);
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    if(auto result = ebsd_reader_utilities::ValidateHeaderSpacing(m_FileName, fmt::format("AbsorptionCT/Spacing[{}]", axis), m_AbsorptionCTSpacing[axis]); result.invalid())
+    {
+      return result;
+    }
+    if(!std::isfinite(extents[axis]) || extents[axis] <= 0.0)
+    {
+      return MakeErrorResult(
+          k_InvalidAbsorptionExtentValue,
+          fmt::format("GrainMapperReader: File '{}', dataset '/AbsorptionCT/Extent' has value {} at index {}. Each Extent value must be finite and positive.", m_FileName, extents[axis], axis));
+    }
+    const double quotient = extents[axis] / m_AbsorptionCTSpacing[axis];
+    // 2^64 is exactly representable as a double; any quotient below it converts to size_t without overflow.
+    constexpr double k_SizeLimit = 18446744073709551616.0;
+    if(!std::isfinite(quotient) || quotient < 1.0 || quotient >= k_SizeLimit)
+    {
+      return MakeErrorResult(k_InvalidAbsorptionDimensions,
+                             fmt::format("GrainMapperReader: File '{}', AbsorptionCT Extent {} / Spacing {} at index {} gives {} cells. The quotient must be at least 1 and fit size_t.", m_FileName,
+                                         extents[axis], m_AbsorptionCTSpacing[axis], axis, quotient));
+    }
+    absorptionDimensions[axis] = static_cast<size_t>(quotient);
+  }
+  m_AbsorptionCTDimensions = std::move(absorptionDimensions);
 
   std::vector<double> center;
   error = H5Lite::readVectorDataset(gid, constants::k_CenterName, center);

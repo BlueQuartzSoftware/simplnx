@@ -9,6 +9,10 @@
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
+#include <charconv>
+#include <exception>
+#include <limits>
+
 using namespace nx::core;
 
 namespace
@@ -96,7 +100,14 @@ Result<std::vector<std::array<uint32, 2>>> ReadEnsembleInfo::ReadEnsembleFile(co
 {
   using PhaseValuesType = std::vector<std::array<uint32, 2>>;
   ini::IniFile inputIni;
-  inputIni.load(file);
+  // The INI parser throws on malformed input. Preflight calls this function, so report the failure as an error.
+  try
+  {
+    inputIni.load(file);
+  } catch(const std::exception& exception)
+  {
+    return MakeErrorResult<PhaseValuesType>(-13010, fmt::format("File '{}' is not a valid INI file ({}). Correct the file format.", file, exception.what()));
+  }
   if(!inputIni.contains(k_EnsembleInfo))
   {
     return MakeErrorResult<PhaseValuesType>(-13001, fmt::format("File '{}' has no group '{}'.", file, k_EnsembleInfo));
@@ -105,8 +116,14 @@ Result<std::vector<std::array<uint32, 2>>> ReadEnsembleInfo::ReadEnsembleFile(co
   {
     return MakeErrorResult<PhaseValuesType>(-13002, fmt::format("File '{}' group '{}' has no key '{}'.", file, k_EnsembleInfo, k_NumberPhases));
   }
-  const int32 numPhases = inputIni[k_EnsembleInfo][k_NumberPhases].as<int32>();
-  if(numPhases <= 0)
+  const auto numPhasesString = inputIni[k_EnsembleInfo][k_NumberPhases].as<std::string>();
+  int64 numPhases = 0;
+  const char* const numPhasesEndPtr = numPhasesString.data() + numPhasesString.size();
+  if(const auto [ptr, ec] = std::from_chars(numPhasesString.data(), numPhasesEndPtr, numPhases); ec != std::errc{} || ptr != numPhasesEndPtr)
+  {
+    return MakeErrorResult<PhaseValuesType>(-13011, fmt::format("File '{}' has Number_Phases = '{}'. Use a whole number.", file, numPhasesString));
+  }
+  if(numPhases <= 0 || numPhases > std::numeric_limits<int32>::max())
   {
     return MakeErrorResult<PhaseValuesType>(-13003, fmt::format("File '{}' has Number_Phases = {}. Use a positive phase count.", file, numPhases));
   }

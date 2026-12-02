@@ -954,26 +954,10 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data: Empty phase list", "[Orientati
     DataStructure dataStructure;
     auto preflightResult = filter.preflight(dataStructure, args).output_actions;
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult);
-    // EbsdLib's CprReader reports a .cpr file without phases (-102300) before the filter's own check (-66502) runs.
+    // EbsdLib's CprReader rejects a .cpr file without phases (-102300).
     REQUIRE(preflightResult.errors()[0].code == k_CprNoPhasesError);
     auto executeResult = filter.execute(dataStructure, args).result;
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult);
     REQUIRE(executeResult.errors()[0].code == k_CprNoPhasesError);
-  }
-
-  SECTION("The algorithm reports the empty phase list without the filter")
-  {
-    DataStructure dataStructure;
-    ReadChannel5DataInputValues inputValues;
-    inputValues.input_file = cprPath;
-    inputValues.create_compatible_arrays = false;
-    inputValues.edax_hexagonal_alignment = false;
-    inputValues.data_container_name = k_DataContainerPath;
-    inputValues.cell_attribute_matrix_name = k_CellDataWithSpaces;
-    inputValues.cell_ensemble_attribute_matrix_name = k_EnsembleAttributeMatrix;
-    const std::atomic_bool shouldCancel = false;
-    const Result<> result = ReadChannel5Data(dataStructure, {}, shouldCancel, &inputValues)();
-    SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors()[0].code == k_CprNoPhasesError);
   }
 }

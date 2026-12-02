@@ -56,7 +56,7 @@ public:
   WriteGBCDGMTFile& operator=(WriteGBCDGMTFile&&) noexcept = delete;
 
   /**
-   * @brief Checks the axis of the Misorientation Axis-Angle. preflightImpl() and operator()() both call it.
+   * @brief Checks the axis of the Misorientation Axis-Angle. preflightImpl() calls it.
    * @param misorientationRotation Angle in degrees followed by the h, k and l axis components.
    * @return k_InvalidMisorientationAxisError when an axis component is NaN or infinite or the axis is [0, 0, 0].
    */
@@ -66,7 +66,7 @@ public:
   static constexpr int32 k_InvalidMisorientationAxisError = -96714;
 
   /**
-   * @brief Checks Phase of Interest against the ensemble counts. preflightImpl() and operator()() both call it.
+   * @brief Checks Phase of Interest against the ensemble counts. preflightImpl() calls it.
    * @param phaseOfInterest One-based phase index.
    * @param numGbcdPhases Number of tuples of the GBCD array.
    * @param numCrystalStructures Number of tuples of the Crystal Structures array.
@@ -87,8 +87,10 @@ public:
 
   /**
    * @brief Computes and writes the selected stereographic projection.
-   * @return An invalid misorientation axis error, Phase of Interest errors, an error when the crystal structure of the
-   * Phase of Interest has no Laue operations, or directory-creation or file-open errors.
+   * @return An error when the crystal structure of the Phase of Interest has no Laue operations, or directory-creation
+   * or file-open errors.
+   * @pre ValidateMisorientationAxis() accepted the Misorientation Axis-Angle.
+   * @pre ValidatePhaseOfInterest() accepted the Phase of Interest.
    * @pre The GBCD component shape has five positive dimensions whose products fit int32.
    */
   Result<> operator()();

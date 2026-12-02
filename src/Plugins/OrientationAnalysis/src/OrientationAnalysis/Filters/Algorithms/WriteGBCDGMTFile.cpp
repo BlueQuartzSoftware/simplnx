@@ -103,20 +103,8 @@ Result<> WriteGBCDGMTFile::ValidatePhaseOfInterest(int32 phaseOfInterest, usize 
 
 Result<> WriteGBCDGMTFile::operator()()
 {
-  if(Result<> axisResult = ValidateMisorientationAxis(m_InputValues->misorientation_rotation); axisResult.invalid())
-  {
-    return axisResult;
-  }
-
   auto& gbcd = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->gbcd_array_path);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  if(Result<> phaseResult = ValidatePhaseOfInterest(m_InputValues->phase_of_interest, gbcd.getNumberOfTuples(), crystalStructures.getNumberOfTuples(), m_InputValues->gbcd_array_path,
-                                                    m_InputValues->crystal_structures_array_path);
-     phaseResult.invalid())
-  {
-    return phaseResult;
-  }
-
   // Create the destination directory before the file handle truncates the output.
   Result<> createDirectoriesResult = nx::core::CreateOutputDirectories(m_InputValues->output_file.parent_path());
   if(createDirectoriesResult.invalid())
@@ -167,7 +155,7 @@ Result<> WriteGBCDGMTFile::operator()()
 
   {
     const float32 misAngle = m_InputValues->misorientation_rotation[0] * nx::core::constants::k_PiOver180F;
-    // ValidateMisorientationAxis() rejected an axis that cannot be normalized.
+    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
     const std::array<float64, 3> normAxis =
         orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3]).value();
     // Convert the normalized degree-axis input to a misorientation matrix.

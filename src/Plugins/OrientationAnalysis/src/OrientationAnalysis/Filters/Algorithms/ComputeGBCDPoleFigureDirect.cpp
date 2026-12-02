@@ -71,7 +71,7 @@ public:
 
     // The transpose applies the reciprocal misorientation in the second crystal frame.
     float32 misAngle = m_MisorientationRotation[0] * nx::core::constants::k_PiOver180F;
-    // operator()() rejected an axis that cannot be normalized.
+    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
     const std::array<float64, 3> normAxis = orientation_utilities::NormalizeDirection(m_MisorientationRotation[1], m_MisorientationRotation[2], m_MisorientationRotation[3]).value();
     ebsdlib::Matrix3X3<float32> dg =
         ebsdlib::AxisAngleFType(static_cast<float32>(normAxis[0]), static_cast<float32>(normAxis[1]), static_cast<float32>(normAxis[2]), misAngle).toOrientationMatrix().toGMatrix();
@@ -279,11 +279,6 @@ Result<> ComputeGBCDPoleFigureDirect::ValidateMisorientationAxis(const std::vect
 // -----------------------------------------------------------------------------
 Result<> ComputeGBCDPoleFigureDirect::operator()()
 {
-  if(Result<> axisResult = ComputeGBCDPoleFigureDirect::ValidateMisorientationAxis(m_InputValues->misorientation_rotation); axisResult.invalid())
-  {
-    return axisResult;
-  }
-
   auto& gbcd = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->gbcd_array_path);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   DataPath cellIntensityArrayPath = m_InputValues->image_geometry_path.createChildPath(m_InputValues->cell_attribute_matrix_name).createChildPath(m_InputValues->cell_intensity_array_name);

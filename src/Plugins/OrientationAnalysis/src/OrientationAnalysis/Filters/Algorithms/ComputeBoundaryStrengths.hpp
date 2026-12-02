@@ -40,7 +40,7 @@ public:
   ComputeBoundaryStrengths& operator=(ComputeBoundaryStrengths&&) noexcept = delete;
 
   /**
-   * @brief Checks the Loading Direction. preflightImpl() and operator()() both call it.
+   * @brief Checks the Loading Direction. preflightImpl() calls it.
    * @param loading The x, y and z components of the loading direction.
    * @return k_InvalidLoadingDirectionError when a component is NaN or infinite or the direction is [0, 0, 0].
    */
@@ -51,8 +51,9 @@ public:
 
   /**
    * @brief Computes boundary-strength metrics for internal feature faces.
-   * @return An error for an invalid Loading Direction or an invalid phase or Laue index. Returns a warning
-   *         when the algorithm processes a non-cubic phase.
+   * @return An error for an invalid phase or Laue index. Returns a warning when the algorithm processes a non-cubic
+   *         phase.
+   * @pre ValidateLoadingDirection() accepted the Loading Direction.
    */
   Result<> operator()();
 

@@ -456,8 +456,8 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     }
     else
     {
-      // Conversion datasets were removed from their sets above. Only the remaining
-      // mapped scalar types need a direct transfer here.
+      // The conversion blocks above erased their datasets from the type sets. Those datasets are uint8 or float32
+      // and fall to default, so they are not read again.
       switch(nameToDataTypeMap.at(dataSetName))
       {
       case DataType::int8:

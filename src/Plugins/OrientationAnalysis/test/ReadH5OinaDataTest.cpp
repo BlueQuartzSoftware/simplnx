@@ -1,4 +1,3 @@
-#include "simplnx/Common/ScopeGuard.hpp"
 /* ============================================================================
  * ReadH5OinaData V&V test suite.
  *
@@ -62,10 +61,13 @@
  * keeps doing what it did" rather than "the filter is right".
  * ========================================================================== */
 
+#include "H5Support/H5Lite.h"
+#include "H5Support/H5Utilities.h"
 #include "OrientationAnalysis/Filters/ReadH5OinaDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 #include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -76,17 +78,14 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include "H5Support/H5Lite.h"
-#include "H5Support/H5Utilities.h"
+#include <catch2/catch.hpp>
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/IO/HKL/CtfConstants.h>
-#include <EbsdLib/IO/TSL/AngConstants.h>
-
-#include <catch2/catch.hpp>
-
 #include <EbsdLib/IO/HKL/H5OINAReader.h>
+#include <EbsdLib/IO/TSL/AngConstants.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
+
 #include <fmt/format.h>
 
 #include <array>
@@ -96,7 +95,6 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 using namespace nx::core::constants;
 using namespace H5Support;
@@ -1561,7 +1559,6 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: Origin components must be 
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors()[0].code == -9592);
   REQUIRE(result.errors()[0].message.find("Origin") != std::string::npos);
-  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
   REQUIRE(result.errors()[0].message.find(std::array<std::string, 3>{"x", "y", "z"}[axis]) != std::string::npos);
   const auto executeResult = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);

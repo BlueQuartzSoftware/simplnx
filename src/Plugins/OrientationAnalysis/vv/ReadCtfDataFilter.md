@@ -98,7 +98,7 @@ No new defect was found during this storage recertification. Existing fixes and 
 
 ## Code path coverage
 
-*21 of 25 enumerated paths exercised. The gaps are the unreadable-header passthrough (row 1), the parser error-code fallback (row 7a), the file-changed phase-count guard (row 9b), and the cancel checks (row 21). Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadCtfData.cpp` (285 lines) + preflight in `Filters/ReadCtfDataFilter.cpp` (268 lines).* Logical phases: **(a)** preflight (header-only read → output actions), **(b)** execute read + ensemble population (`loadMaterialInfo`), **(c)** cell-data copy (`copyRawEbsdData`).
+*23 of 27 enumerated paths exercised. The gaps are the unreadable-header passthrough (row 1), the parser error-code fallback (row 7a), the file-changed phase-count guard (row 9b), and the cancel checks (row 21). Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadCtfData.cpp` (285 lines) + preflight in `Filters/ReadCtfDataFilter.cpp` (268 lines).* Logical phases: **(a)** preflight (header-only read → output actions), **(b)** execute read + ensemble population (`loadMaterialInfo`), **(c)** cell-data copy (`copyRawEbsdData`).
 
 | #  | Phase | Path | Test case |
 |----|-------|------|-----------|
@@ -127,6 +127,8 @@ No new defect was found during this storage recertification. Existing fixes and 
 | 20 | —  | SIMPL 6.4/6.5 parameter conversion | `SIMPL Backwards Compatibility` |
 | 21 | (b)/(c) | Cancel checks (3 sites) | *Not directly tested. Requires cancel-signal injection; standard early-return pattern. Excluded from scope by direction.* |
 | 23 | OOC boundary | 65536-block conversion oracle | `real HDF5 65536-block conversion oracle` — independent expected outputs on actual HDF5 stores |
+| 24 | (a) Preflight | Unsupported phase Laue Group → `-67600` before the preview looks up orientation operations (D6) | `ReadCtfData: HeaderValidation symmetry` |
+| 25 | (a) Preflight | Stored `XStep` or `YStep` not finite and positive → `-1556` (shared geometry-override check, names the file); **Set Spacing** replaces it (D6) | `ReadCtfData: HeaderValidation steps` |
 
 ## Test inventory
 
@@ -140,6 +142,8 @@ No new defect was found during this storage recertification. Existing fixes and 
 | `…: Out-of-Range Phase Value rejected (-19602)` | new-for-V&V | Value-add guard. Legacy silently succeeds with heap-dependent output (demonstrated, D3). |
 | `…: Zero ZCells preflight rejected (-67601)` | new-for-V&V | Preflight rejects explicit zero with `-67601`; public execute propagates that error. |
 | `…: Invalid Cells Preflight Error (-19604)` | new-for-V&V | Value-add preflight rejection (`XCells 0`). |
+| `OrientationAnalysis::ReadCtfData: HeaderValidation symmetry` | new-for-V&V | Synthetic header with an unsupported Laue Group; asserts `-67600` in preflight and execute (D6). |
+| `OrientationAnalysis::ReadCtfData: HeaderValidation steps` | new-for-V&V | `XStep`/`YStep` of -1, NaN and infinity, with and without ZCells; asserts `-1556` and that the message names the file (D6). |
 | `…: Zero Step Rejected by Geometry Validation (-1556)` | new-for-V&V, updated for #1994 | Preflight rejects explicit zero X or Z spacing. Execution uses the chosen origin and spacing when both overrides are enabled. |
 | `…: EbsdLib Error Passthrough - Truncated Data (-105)` | new-for-V&V | Premature-EOF return point. |
 | `…: EbsdLib Error Passthrough - Unknown Column (-107)` | new-for-V&V | Column-allocation return point. |
@@ -163,6 +167,8 @@ OOC recertification (2026-09-21): serial CTest passed 12/12 target entries in ea
 - `ReadCtfDataFilter-D2` — Consequence of D1: legacy applies the hexagonal +30° φ2 shift to unindexed points; SIMPLNX never does. Exactly 0.5235988 rad on affected values. Trust SIMPLNX.
 - `ReadCtfDataFilter-D3` — Malformed-input behavior: legacy segfaults (missing column; empty phases — both demonstrated, exit 139) or silently emits heap-dependent output (out-of-range phase value — demonstrated, exit 0); SIMPLNX rejects with −19600…−19604. Trust SIMPLNX.
 - `ReadCtfDataFilter-D4` — *(retired)* Multi-slice `.ctf` silently truncated to slice 0 by earlier DREAM3D-NX releases; resolved, now bit-identical to legacy 3D output. Trust SIMPLNX (current).
+- `ReadCtfDataFilter-D6` — An unsupported phase Laue Group crashed the preflight preview, and invalid stored steps reached the Image Geometry. Preflight now rejects them (`-67600`, `-1556`). Trust SIMPLNX.
+- `ReadCtfDataFilter-D7` — An explicit `ZCells 0` was rejected only at execute (`-101105`). Preflight now rejects it with `-67601`; negative ZCells keeps `-19604`. Trust SIMPLNX.
 **Fixed in DREAM3D-NX 7.4.2:** `ReadCtfDataFilter-D4`.
 
 

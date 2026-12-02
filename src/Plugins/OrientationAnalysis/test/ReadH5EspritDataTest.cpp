@@ -1,13 +1,11 @@
 #include "OrientationAnalysis/Filters/Algorithms/ReadH5EspritData.hpp"
-#include "simplnx/Common/ScopeGuard.hpp"
-#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
-#include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
-#include <H5Support/H5Utilities.h>
-#include <catch2/catch.hpp>
-#include <limits>
+#include "OrientationAnalysis/Filters/ReadH5EspritDataFilter.hpp"
+#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
+#include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
@@ -16,22 +14,25 @@
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include "OrientationAnalysis/Filters/ReadH5EspritDataFilter.hpp"
-#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
-#include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
+#include <catch2/catch.hpp>
 
 #include <EbsdLib/IO/BrukerNano/EspritConstants.h>
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
 
+#include <H5Support/H5Lite.h>
+#include <H5Support/H5ScopedSentinel.h>
+#include <H5Support/H5Utilities.h>
+
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <utility>
 #include <vector>
-namespace fs = std::filesystem;
 
+namespace fs = std::filesystem;
 using namespace nx::core;
 using namespace nx::core::constants;
 
@@ -446,9 +447,10 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: HeaderValidation", "[Orientati
   auto direct = algorithm.readData(laterScan ? "Scan2" : "Scan");
   SIMPLNX_RESULT_REQUIRE_INVALID(direct);
   REQUIRE(direct.errors().front().code == result.errors().front().code);
-  // Zero patterns already have an existing error. Negative patterns need positive-domain validation.
+  // A zero pattern dimension keeps the reader's existing missing-pattern-dimensions error.
   if((field == "width" || field == "height") && variant % 2 == 0)
   {
+    REQUIRE(result.errors()[0].code == -9683);
     return;
   }
   REQUIRE(result.errors()[0].code == (field == "symmetry" ? -67600 : field == "columns" || field == "rows" || field == "width" || field == "height" ? -67601 : -67602));
@@ -545,7 +547,7 @@ void WriteStructuralEspritFixture(const fs::path& path, const std::string& field
 
 TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[OrientationAnalysis][ReadH5EspritDataFilter]")
 {
-  const std::string field = GENERATE("columns", "rows", "xstep", "ystep", "phases", "material", "width", "height", "short", "type", "rank", "components");
+  const std::string field = GENERATE("columns", "rows", "xstep", "ystep", "phases", "material", "width", "height", "short", "type", "rank", "components", "missing");
   CAPTURE(field);
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "structural_Esprit.h5";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -567,7 +569,7 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[Orien
                          field == "phases"                     ? -67608 :
                          field == "material"                   ? -67619 :
                          field == "width" || field == "height" ? -67620 :
-                         field == "missing"                    ? -67609 :
+                         field == "missing"                    ? -9682 :
                          field == "type"                       ? -67610 :
                          field == "rank"                       ? -67611 :
                                                                  -67612;
@@ -592,7 +594,9 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[Orien
   ReadH5EspritData algorithm(ds, messageHandler, cancel, &values, &esprit);
   auto direct = algorithm.readData(field == "short" || field == "type" || field == "rank" || field == "components" ? "Scan" : "Scan2");
   SIMPLNX_RESULT_REQUIRE_INVALID(direct);
-  REQUIRE(direct.errors().front().code == expected);
+  // H5EspritReader reads the pattern dimensions from RawPatterns, so its header read fails before the shared
+  // pattern-dataset check (-67609, tested through OIM) runs: -9682 in preflight, k_ScanHeaderReadError in readData().
+  REQUIRE(direct.errors().front().code == (field == "missing" ? ReadH5EspritData::k_ScanHeaderReadError : expected));
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
@@ -668,7 +672,6 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation valid pat
 
 TEST_CASE("OrientationAnalysis::ReadH5EspritDataFilter: Scans With Different Dimensions", "[OrientationAnalysis][ReadH5EspritDataFilter]")
 {
-  unit_test::LoadPlugins();
   const fs::path h5TestFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5EspritData_Dimensions.h5";
   fs::create_directories(h5TestFile.parent_path());
   const auto cleanup = MakeScopeGuard([&]() noexcept {

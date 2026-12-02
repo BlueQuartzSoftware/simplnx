@@ -51,6 +51,7 @@ public:
   /**
    * @brief Generates the pole figure.
    * @return An error for an invalid Phase or Laue index, or from bulk I/O.
+   * @pre ComputeGBCDPoleFigureDirect::ValidateMisorientationAxis() accepted the Misorientation Axis-Angle.
    *
    * Cancellation returns success and preserves completed output pages.
    */

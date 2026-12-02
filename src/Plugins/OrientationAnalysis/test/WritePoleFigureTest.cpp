@@ -528,7 +528,6 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: real HDF5 two populated p
 
 TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: composite dimensions use the measured X width", "[OrientationAnalysis][WritePoleFigureFilter]")
 {
-  unit_test::LoadPlugins();
   const unit_test::TestFileSentinel sentinel(unit_test::k_TestFilesDir, "Pole_Figure_Exemplars_v6.tar.gz", "Pole_Figure_Exemplars_v6");
   auto dataStructure = unit_test::LoadDataStructure(fs::path(unit_test::k_TestFilesDir.view()) / "Pole_Figure_Exemplars_v6/Pole_Figure_Exemplars_v6.dream3d");
   const WritePoleFigureFilter filter;

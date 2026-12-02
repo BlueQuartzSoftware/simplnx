@@ -73,7 +73,7 @@ public:
   ComputeMisorientations& operator=(ComputeMisorientations&&) noexcept = delete;
 
   /**
-   * @brief Checks the axis of the Reference Axis-Angle. preflightImpl() and operator()() both call it.
+   * @brief Checks the axis of the Reference Axis-Angle. preflightImpl() calls it.
    * @param inputValues Supplies ComputationType and ReferenceOrientation. The axis is checked only when ComputationType
    * selects the reference mode.
    * @return k_InvalidReferenceAxisError when an axis component is NaN or infinite or the axis is [0, 0, 0].
@@ -85,7 +85,8 @@ public:
 
   /**
    * @brief Computes misorientations.
-   * @return Success, or an error for an invalid reference axis, invalid Phase or Laue indices, or bulk I/O.
+   * @return Success, or an error for invalid Phase or Laue indices, or bulk I/O.
+   * @pre ValidateReferenceAxis() accepted the Reference Axis-Angle.
    *
    * Cancellation returns success with completed chunks preserved.
    */

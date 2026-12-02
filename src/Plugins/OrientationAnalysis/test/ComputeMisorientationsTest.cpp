@@ -367,23 +367,6 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Invalid Reference 
     REQUIRE(executeResult.result.errors()[0].code == -68005);
   }
 
-  SECTION("The algorithm rejects the axis without the filter")
-  {
-    unit_test::CreateTestDataArray<float32>(dataStructure, "Misorientations", {2}, {4});
-    ComputeMisorientationsInputValues inputValues;
-    inputValues.input_orientation_path1 = DataPath({"Eulers"});
-    inputValues.input_orientation_path2 = DataPath({"Eulers"});
-    inputValues.reference_orientation = referenceOrientation;
-    inputValues.computation_type = compute_misorientations_constants::k_UseReferenceAxesIndex;
-    inputValues.input_phases_array_path = DataPath({"Phases"});
-    inputValues.output_misorientations_path = DataPath({"Misorientations"});
-    inputValues.input_crystal_structures_array_path = DataPath({"CrystalStructures"});
-    const std::atomic_bool shouldCancel = false;
-    Result<> result = ComputeMisorientations(dataStructure, {}, shouldCancel, &inputValues)();
-    SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors()[0].code == -68005);
-  }
-
   SECTION("Use Arrays ignores the reference axis")
   {
     args.insertOrAssign(ComputeMisorientationsFilter::k_ComputationType_Key, std::make_any<ChoicesParameter::ValueType>(compute_misorientations_constants::k_UseArraysIndex));

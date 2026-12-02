@@ -1,11 +1,9 @@
 #include "OrientationAnalysis/Filters/Algorithms/ReadH5OimData.hpp"
-#include "simplnx/Common/ScopeGuard.hpp"
-#include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
-#include <H5Support/H5Utilities.h>
-#include <catch2/catch.hpp>
-#include <limits>
+#include "OrientationAnalysis/Filters/ReadH5OimDataFilter.hpp"
+#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
+#include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -16,24 +14,27 @@
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include "OrientationAnalysis/Filters/ReadH5OimDataFilter.hpp"
-#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
-#include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
+#include <catch2/catch.hpp>
 
 #include <EbsdLib/IO/TSL/AngConstants.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5OIMReader.h>
 
+#include <H5Support/H5Lite.h>
+#include <H5Support/H5ScopedSentinel.h>
+#include <H5Support/H5Utilities.h>
+
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <utility>
 #include <vector>
-namespace fs = std::filesystem;
 
+namespace fs = std::filesystem;
 using namespace nx::core;
 using namespace nx::core::constants;
 
@@ -563,9 +564,10 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
   auto direct = algorithm.readData(laterScan ? "Scan2" : "Scan");
   SIMPLNX_RESULT_REQUIRE_INVALID(direct);
   REQUIRE(direct.errors().front().code == result.errors().front().code);
-  // Zero patterns already have an existing error. Negative patterns need positive-domain validation.
+  // A zero pattern dimension keeps the reader's existing missing-pattern-dimensions error.
   if((field == "width" || field == "height") && variant % 2 == 0)
   {
+    REQUIRE(result.errors()[0].code == -9583);
     return;
   }
   REQUIRE(result.errors()[0].code == (field == "symmetry" ? -67600 : field == "columns" || field == "rows" || field == "width" || field == "height" ? -67601 : -67602));
@@ -785,7 +787,6 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: StructuralValidation valid patter
 
 TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scans With Different Dimensions", "[OrientationAnalysis][ReadH5OimDataFilter]")
 {
-  unit_test::LoadPlugins();
   const fs::path h5TestFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5OimData_Dimensions.h5";
   fs::create_directories(h5TestFile.parent_path());
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -827,7 +828,6 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scans With Different Dimens
 
 TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Dimensions Changed After Preflight", "[OrientationAnalysis][ReadH5OimDataFilter]")
 {
-  unit_test::LoadPlugins();
   const fs::path h5TestFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5OimData_ChangedDimensions.h5";
   fs::create_directories(h5TestFile.parent_path());
   const auto cleanup = MakeScopeGuard([&]() noexcept {

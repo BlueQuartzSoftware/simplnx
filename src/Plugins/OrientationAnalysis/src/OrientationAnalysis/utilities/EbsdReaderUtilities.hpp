@@ -28,6 +28,7 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -108,6 +109,32 @@ inline constexpr int32 k_InvalidHeaderSpacing = -67602;
 inline constexpr int32 k_InvalidSampleTransform = -67603;
 inline constexpr int32 k_HeaderCountExceedsReader = -67604;
 inline constexpr int32 k_HeaderCountProductExceedsReader = -67605;
+/// Error code for an H5Ebsd phase index outside 1 to the number of phases.
+inline constexpr int32 k_H5EbsdPhaseIndexOutOfRange = -50029;
+
+/**
+ * @brief Checks that each phase index addresses a tuple of the Ensemble arrays, which hold one tuple per phase plus
+ *        tuple 0 for invalid phase data. ReadH5EbsdFilter calls it in preflight and ReadH5Ebsd calls it again
+ *        after it reads the file a second time.
+ * @tparam PhaseType EBSD phase metadata type.
+ * @param phases Phases read from the file.
+ * @param filePath File named in the error message.
+ * @return k_H5EbsdPhaseIndexOutOfRange for the first phase index outside 1 to phases.size().
+ */
+template <typename PhaseType>
+Result<> ValidateH5EbsdPhaseIndices(const std::vector<std::shared_ptr<PhaseType>>& phases, const std::string& filePath)
+{
+  for(const auto& phase : phases)
+  {
+    const int32 phaseID = phase->getPhaseIndex();
+    if(phaseID <= 0 || static_cast<usize>(phaseID) > phases.size())
+    {
+      return MakeErrorResult(k_H5EbsdPhaseIndexOutOfRange,
+                             fmt::format("File '{}' has phase index {}, but its {} phases must use the indices 1 to {}.", filePath, phaseID, phases.size(), phases.size()));
+    }
+  }
+  return {};
+}
 
 /**
  * @brief Reject non-positive header dimensions before conversion to an unsigned shape.
@@ -431,11 +458,11 @@ void GeneratePreflightScanInformation(ReaderType& reader, std::vector<IFilter::P
  * @tparam ReaderType EBSD or GrainMapper reader type.
  * @param reader Reader with a successfully parsed header.
  * @param preflightUpdatedValues Preview destination. Callers discard these values on error.
- * @param filePath Diagnostic file path for GrainMapperReader, which has no file path accessor.
- * @return Error for an unsupported phase symmetry, before indexing orientation operations.
+ * @return Error for an unsupported phase symmetry, before indexing orientation operations. GrainMapperReader phases
+ *         are not checked here: ReadGrainMapper3DFilter calls ValidateSpaceGroups() first.
  */
 template <typename ReaderType>
-Result<> GeneratePreflightPhaseInformation(ReaderType& reader, std::vector<IFilter::PreflightValue>& preflightUpdatedValues, const std::string& filePath = {})
+Result<> GeneratePreflightPhaseInformation(ReaderType& reader, std::vector<IFilter::PreflightValue>& preflightUpdatedValues)
 {
   auto phaseInfos = reader.getPhaseVector();
   if(!phaseInfos.empty())
@@ -512,14 +539,10 @@ Result<> GeneratePreflightPhaseInformation(ReaderType& reader, std::vector<IFilt
 
     if constexpr(std::is_same_v<ReaderType, grain_mapper_3d_utilities::GrainMapperReader>)
     {
-      // Same check, code (-67600) and message as the import (ReadGrainMapper3D) uses.
-      if(auto result = grain_mapper_3d_utilities::ValidateSpaceGroups({phaseInfo}, filePath); result.invalid())
-      {
-        return result;
-      }
+      // ReadGrainMapper3DFilter validates the space groups (ValidateSpaceGroups, -67600) before it builds this preview.
       const auto ops = ebsdlib::LaueOps::GetLaueOpsFromSpaceGroupNumber(static_cast<usize>(phaseInfo.space_group));
-      preflightUpdatedValues.push_back({fmt::format("{}: ", phaseInfo.phase_index),
-                                        fmt::format("Material Name: {}    |    Crystal Symmetry: {}    |    Space Group: {}", phaseInfo.name, ops->getSymmetryName(), phaseInfo.space_group)});
+      preflightUpdatedValues.push_back({fmt::format("{}: ", phaseInfo.phase_index), fmt::format("Material Name: {}    |    Crystal Symmetry: {}    |    Space Group: {}", phaseInfo.name,
+                                                                                                ops != nullptr ? ops->getSymmetryName() : "Unknown", phaseInfo.space_group)});
     }
   }
   return {};

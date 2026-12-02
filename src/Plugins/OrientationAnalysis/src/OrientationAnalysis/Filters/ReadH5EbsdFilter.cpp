@@ -191,6 +191,11 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     {
       return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
     }
+    if(auto phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()).getPhases(), pReadH5EbsdFilterValue.input_file_path);
+       phaseIndexResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseIndexResult.errors().front().code, phaseIndexResult.errors().front().message);
+    }
   }
   else if(mManufacturer == ebsdlib::OEM::Oxford)
   {
@@ -203,6 +208,11 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
        phaseResult.invalid())
     {
       return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
+    }
+    if(auto phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()).getPhases(), pReadH5EbsdFilterValue.input_file_path);
+       phaseIndexResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseIndexResult.errors().front().code, phaseIndexResult.errors().front().message);
     }
   }
   else

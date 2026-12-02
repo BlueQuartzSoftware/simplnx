@@ -1,6 +1,3 @@
-#include "simplnx/Common/ScopeGuard.hpp"
-#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
-
 /*
  * This suite validates the ReadCtfDataFilter value-add independently of EbsdLib parsing.
  * The oracle checks geometry construction, phase preservation, Euler interleaving,
@@ -13,6 +10,7 @@
 #include "OrientationAnalysis/Filters/ReadCtfDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -21,11 +19,12 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include <EbsdLib/Core/EbsdLibConstants.h>
-
 #include <catch2/catch.hpp>
+
+#include <EbsdLib/Core/EbsdLibConstants.h>
 
 #include <fmt/format.h>
 
@@ -35,7 +34,6 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 using namespace nx::core::constants;
 using namespace nx::core::unit_test;
@@ -670,7 +668,7 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: SIMPL Backwards Compatibility
   }
 }
 
-TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation symmetry", "[OrientationAnalysis][ReadCtfData]")
+TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation symmetry", "[OrientationAnalysis][ReadCtfDataFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.ctf";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -690,7 +688,7 @@ TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation symmetry", "[Orien
   REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
   REQUIRE(result.errors()[0].code == -67600);
 }
-TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation steps", "[OrientationAnalysis][ReadCtfData]")
+TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation steps", "[OrientationAnalysis][ReadCtfDataFilter]")
 {
   const auto* const valuePtr = GENERATE("-1", "nan", "inf");
   const auto* const keyPtr = GENERATE("XStep", "YStep");

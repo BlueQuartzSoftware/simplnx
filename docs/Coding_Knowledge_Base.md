@@ -300,15 +300,12 @@ that pass reads each value before it uses it and writes no output until the pass
 other inputs, scan the minimum and maximum. A masked filter checks only the ids it uses, with the same mask and sentinel
 rules as execute. A negative value is out of range unless the code skips it before it indexes. An index that comes from
 a parameter value (for example **Phase Index**) is checked in preflight. Header values are also available in preflight.
-Check a file-derived symmetry index before a preview lookup, including the unknown-structure sentinel. Check signed
-dimensions before conversion to shapes and require finite, positive steps before geometry creation. Preserve an explicit
-format-specific zero default only where the reader documents it.
+Check a file-derived symmetry index before a preview lookup, including the unknown-structure sentinel.
 
 **Example of the broken rule:** `ComputeNumFeatures` indexed its ensemble output with unchecked Feature Phases
 (PR #1766). The Direct algorithms of QuickSurfaceMesh and SurfaceNets transferred selected feature data without the
 bounds check that their Scanline algorithms had (PR #1765). The EBSD reader phase previews indexed orientation operations
-with an unsupported symmetry sentinel, which caused preflight crashes (issue #1867). Their unchecked header dimensions
-and steps also reached Image Geometry creation (issue #1877).
+with an unsupported symmetry sentinel, which caused preflight crashes (issue #1867).
 
 **Why:** a value read from data can be anything; an unchecked index writes or reads out of bounds.
 
@@ -821,8 +818,10 @@ error and the clipping warning of `SmoothingRecursiveGaussianImageFilter` and `C
   documentation gives infinity a meaning, such as an unbounded side of a range. A value that the user asks the filter
   to store in a floating-point array (a fill value or a replacement value) may be NaN or infinity.
 - **Values read from a file:** the reader rejects a nonfinite value where the format requires a finite one, with an
-  error that names the file and the field. For image origins, image spacing and rectilinear bounds, see
-  [Validate geometry metadata before assigning it](#validate-geometry-metadata-before-assigning-it).
+  error that names the file and the field. Header values are available in preflight: check signed header dimensions
+  before converting them to a shape, and require finite, positive steps before creating a geometry. Keep an explicit
+  format-specific zero default only where the reader documents it. For image origins, image spacing and rectilinear
+  bounds, see [Validate geometry metadata before assigning it](#validate-geometry-metadata-before-assigning-it).
 - **Floating-point input arrays.** The caller is responsible for supplying data suitable for the filter. Do not add a
   parameter, validation pass, warning or error solely to detect or report NaN or infinity in the user's array.
   Keep the checks required to compute valid indices and perform safe conversions. Apply the same arithmetic on
@@ -844,6 +843,7 @@ failure behavior to meet them is a breaking change that its pull request names.
 Histogram** groups values with the same equality test, and the shared statistics helpers in `StatisticsCalculations.hpp`
 and `HistogramUtilities.hpp` sort and key floating-point values with `operator<`. `ComputeArrayMinMax` is not NaN-aware
 (issue #1874). **Invert Intensity Image** accepts a NaN **Maximum** and writes 0 to every integer pixel (issue #1873).
+The EBSD readers passed unchecked header dimensions and steps to Image Geometry creation (issue #1877).
 
 **Why:** ordered comparisons with NaN are false. Sorting a mixture of NaNs and finite values with ordinary less-than
 comparisons can violate the ordering the sort requires. Converting NaN or infinity to an integer is undefined behavior.
@@ -854,7 +854,8 @@ Guard these operations where they occur.
 - `std::sort`, `std::stable_sort`, `std::map`, `std::set` or `std::unique` over floating-point input values;
 - an equivalence written as `!(a < b) && !(b < a)` on floating-point values;
 - a threshold, tolerance or bin index computed from an input value with no finiteness test;
-- a parameter check written as `value < 0` or `value <= 0`, which NaN passes.
+- a parameter check written as `value < 0` or `value <= 0`, which NaN passes;
+- a header dimension or step passed to `CreateImageGeometryAction` without a sign and finiteness check.
 
 **Pattern to use (issue #1874):**
 

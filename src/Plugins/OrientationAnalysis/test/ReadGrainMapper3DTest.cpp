@@ -792,13 +792,12 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression finite header
 {
   const auto group = GENERATE(std::string("LabDCT"), std::string("AbsorptionCT"));
   const auto key = GENERATE(std::string("Spacing"), std::string("Extent"), std::string("Center"), std::string("VirtualShift"));
-  if(group == "AbsorptionCT" && (key == "Spacing" || key == "Extent"))
-  {
-    return;
-  } // Inferred absorption dimensions are a separate issue.
   const auto axis = GENERATE(0, 1, 2);
   const auto value = GENERATE(0.0, -1.0, std::numeric_limits<float64>::infinity(), std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::max());
-  if(key != "Spacing" && (value == 0 || value == -1))
+  CAPTURE(group, key, axis, value);
+  // The AbsorptionCT dimensions come from Extent / Spacing, so a zero or negative AbsorptionCT Extent is invalid too.
+  const bool absorptionExtent = group == "AbsorptionCT" && key == "Extent";
+  if(key != "Spacing" && !absorptionExtent && (value == 0 || value == -1))
   {
     return;
   }
@@ -834,6 +833,12 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression finite header
   args.insertOrAssign(ReadGrainMapper3DFilter::k_ReadAbsorptionCT_Key, group == "AbsorptionCT");
   auto result = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  if(absorptionExtent)
+  {
+    // -38620: Extent is not finite and positive. -38621: Extent / Spacing does not fit size_t.
+    REQUIRE(result.output_actions.errors().front().code == (std::isfinite(value) && value > 0 ? -38621 : -38620));
+    return;
+  }
   REQUIRE(result.output_actions.errors().front().code == (key == "Spacing" ? -67602 : -67621));
   if(key != "Spacing" && std::isfinite(value))
   {
@@ -904,7 +909,6 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Computed origin fits geometry
 
 TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Large finite headers can cancel", "[OrientationAnalysis][ReadGrainMapper3D]")
 {
-  unit_test::LoadPlugins();
   const auto group = GENERATE(std::string("LabDCT"), std::string("AbsorptionCT"));
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gm_large_finite.h5";
   const auto cleanup = MakeScopeGuard([&]() noexcept {

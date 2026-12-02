@@ -4,23 +4,22 @@
 #include "OrientationAnalysis/Filters/ConvertHexGridToSquareGridFilter.hpp"
 #include "OrientationAnalysis/Filters/EbsdToH5EbsdFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
-#include "simplnx/Common/ScopeGuard.hpp"
-#include "simplnx/Utilities/StringUtilities.hpp"
-#include <chrono>
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Parameters/GeneratedFileListParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <catch2/catch.hpp>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 
 namespace
@@ -260,7 +259,7 @@ Arguments HexArguments(const fs::path& path)
   return args;
 }
 } // namespace
-TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression suffix", "[OrientationAnalysis][ConvertHexGridToSquareGrid]")
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression suffix", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ebsd_suffix.ANG";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -320,7 +319,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: EBSD regression suffix", "[Orienta
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE(fs::exists(dir / "ebsd_stack.h5ebsd"));
 }
-TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression cache older timestamp", "[OrientationAnalysis][ConvertHexGridToSquareGrid]")
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression cache older timestamp", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ebsd_cache.ang";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -342,7 +341,7 @@ TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression cach
   SIMPLNX_RESULT_REQUIRE_VALID(third.output_actions);
   REQUIRE(third.output_values.at(0).value == second.output_values.at(0).value);
 }
-TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression same file", "[OrientationAnalysis][ConvertHexGridToSquareGrid]")
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression same file", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ebsd_preserve.ang";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -371,7 +370,7 @@ TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression same
   const std::string bytes((std::istreambuf_iterator<char>(file)), {});
   REQUIRE(bytes == SyntheticAng());
 }
-TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression short comments", "[OrientationAnalysis][ConvertHexGridToSquareGrid]")
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression short comments", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const auto comment = GENERATE(std::string("# \n"), std::string("# Notes\n"));
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ebsd_comment.ang";
@@ -391,7 +390,7 @@ TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression shor
   REQUIRE(bytes.find(comment) != std::string::npos);
 }
 
-TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: CTF suffix is case insensitive", "[OrientationAnalysis][ConvertHexGridToSquareGrid]")
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: CTF suffix is case insensitive", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const auto extension = GENERATE(std::string(".ctf"), std::string(".Ctf"), std::string(".CTF"));
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / ("ebsd_not_hex1" + extension);
@@ -476,7 +475,6 @@ TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGridFilter: ANG extension 
 TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGridFilter: Unsupported extensions in any letter case are rejected", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const unit_test::TestFileSentinel sentinel(unit_test::k_TestFilesDir, "convert_hex_grid_to_square_grid_test.tar.gz", k_HexToSqrTestFilesDir);
-  unit_test::LoadPlugins();
 
   const auto [extension, expectedCode] = GENERATE(table<std::string, int32>({{".ctf", -44601}, {".Ctf", -44601}, {".CTF", -44601}, {".txt", -44602}, {".Txt", -44602}}));
   const int32 fileCount = GENERATE(1, 2);

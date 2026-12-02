@@ -69,7 +69,7 @@ This branch fixes all defects in this table. The fixes are intended for DREAM3D-
 
 ## Code path coverage
 
-27 of 34 paths are exercised.
+28 of 35 paths are exercised.
 
 Source: `Filters/ReadH5OinaDataFilter.cpp`, `Filters/Algorithms/ReadH5OinaData.cpp` (352 lines), and the shared `utilities/IEbsdOemReader.hpp` read and ensemble-fill path.
 
@@ -79,6 +79,7 @@ Source: `Filters/ReadH5OinaDataFilter.cpp`, `Filters/Algorithms/ReadH5OinaData.c
 | 2 | Preflight | Reject an empty scan selection (`-9581`) | `Parameter Rejections` |
 | 3 | Preflight | Reject pattern import (`-9583`) | `Parameter Rejections` |
 | 3a | Preflight | Reject nonfinite Origin components (`-9592`) | `Origin components must be finite (-9592)`; `Finite Origin bounds accepted` covers valid boundaries. |
+| 3b | Preflight | Reject an unsupported phase Laue Group (`-67600`) before the preview looks up orientation operations (D15) | `ReadH5OinaData: HeaderValidation symmetry`; `ReadH5OinaData: HeaderValidation optional Space Group` covers a zero or missing informational Space Group. |
 | 4 | Preflight | Fail while listing scans (`-9582`) | *Not directly tested. Requires a present file that cannot be read.* |
 | 5 | Preflight | Reject a selected scan that is not in the file (`-9586`) | `Missing Scan Name rejected` |
 | 6 | Preflight | Fail while reading the first scan header (`-9582`) | `Missing Lattice Angles`; `Invalid Phase Group Name` |
@@ -122,6 +123,8 @@ Source: `Filters/ReadH5OinaDataFilter.cpp`, `Filters/Algorithms/ReadH5OinaData.c
 | `Multi-Scan Hexagonal Alignment` | new-for-V&V | Verifies alignment on each scan slab. |
 | `Format Version Variants` | new-for-V&V | Covers version 5.0, version 2.0, and no version dataset. |
 | `Origin components must be finite (-9592)` | new-for-V&V | Rejects NaN and both infinities on all three axes in preflight and public execute. |
+| `OrientationAnalysis::ReadH5OinaData: HeaderValidation symmetry` | new-for-V&V | Synthetic phase with an unsupported Laue Group; asserts `-67600` in preflight and public execute (D15). |
+| `OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space Group` | new-for-V&V | A phase whose informational Space Group is 0 or missing still imports with the Laue Group's crystal structure (D15). |
 | `Finite Origin bounds accepted` | new-for-V&V | Imports with negative and positive float32 limits and zero; verifies stored Origin. |
 | `Parameter Rejections` | new-for-V&V | Covers Z spacing, empty selection, and unsupported pattern import. |
 | `Invalid Cell Counts rejected` | new-for-V&V | Covers zero and negative cell counts. |
@@ -195,6 +198,8 @@ The deviations document compares this verified version with `ReadH5OinaDataFilte
 | `ReadH5OinaDataFilter-D11` | Both cell counts are validated and the returned error code is consistent. |
 | `ReadH5OinaDataFilter-D12` | Invalid phase-group names produce an error instead of an exception. |
 | `ReadH5OinaDataFilter-D13` | Geometry spacing must be finite and positive. |
+| `ReadH5OinaDataFilter-D15` | An unsupported Laue Group is rejected in preflight (`-67600`) instead of crashing the phase preview. |
+| `ReadH5OinaDataFilter-D16` | A nonfinite Origin component is rejected in preflight (`-9592`). |
 
 
 ## Origin validation correction

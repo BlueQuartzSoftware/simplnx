@@ -618,26 +618,22 @@ void CheckReferenceLength(float32 middleX, float32 lastX, bool expectError)
 
 TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Reference coincident first edge", "[SimplnxCore][HierarchicalSmoothFilter]")
 {
-  unit_test::LoadPlugins();
   // Edge lengths 0 and 1 give reference length 0.
   CheckReferenceLength(0.0f, 1.0f, true);
 }
 
 TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Reference NaN", "[SimplnxCore][HierarchicalSmoothFilter]")
 {
-  unit_test::LoadPlugins();
   CheckReferenceLength(std::numeric_limits<float32>::quiet_NaN(), 1.0f, true);
 }
 
 TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Reference infinity", "[SimplnxCore][HierarchicalSmoothFilter]")
 {
-  unit_test::LoadPlugins();
   CheckReferenceLength(std::numeric_limits<float32>::infinity(), 1.0f, true);
 }
 
 TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Reference unused edge control", "[SimplnxCore][HierarchicalSmoothFilter]")
 {
-  unit_test::LoadPlugins();
   // Only edge (2,0) is zero. The selected edges both have length 1, giving sqrt(3).
   CheckReferenceLength(1.0f, 0.0f, false);
 }

@@ -46,11 +46,6 @@ Result<> ComputeBoundaryStrengths::ValidateLoadingDirection(const std::vector<fl
 // -----------------------------------------------------------------------------
 Result<> ComputeBoundaryStrengths::operator()()
 {
-  if(Result<> loadingResult = ValidateLoadingDirection(m_InputValues->loading); loadingResult.invalid())
-  {
-    return loadingResult;
-  }
-
   auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
 
   const auto& surfaceMeshFaceLabelsArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->surface_mesh_face_labels_array_path);
@@ -75,7 +70,7 @@ Result<> ComputeBoundaryStrengths::operator()()
   float32 f71 = NAN;
   float32 f72 = NAN;
 
-  // ValidateLoadingDirection() rejected a direction that cannot be normalized.
+  // Preflight (ValidateLoadingDirection()) rejected a direction that cannot be normalized.
   const std::array<float64, 3> normalizedLoading = orientation_utilities::NormalizeDirection(m_InputValues->loading[0], m_InputValues->loading[1], m_InputValues->loading[2]).value();
   nx::core::Vec3<float64> ld = {normalizedLoading[0], normalizedLoading[1], normalizedLoading[2]};
 

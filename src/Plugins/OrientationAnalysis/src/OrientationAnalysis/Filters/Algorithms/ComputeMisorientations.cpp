@@ -277,11 +277,6 @@ Result<> ComputeMisorientations::ValidateReferenceAxis(const ComputeMisorientati
 
 Result<> ComputeMisorientations::operator()()
 {
-  if(Result<> axisResult = ValidateReferenceAxis(*m_InputValues); axisResult.invalid())
-  {
-    return axisResult;
-  }
-
   if(m_InputValues->computation_type == compute_misorientations_constants::k_UseArraysIndex)
   {
     const auto& inputOrientations1Ref = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_orientation_path1).getDataStoreRef();
@@ -295,7 +290,7 @@ Result<> ComputeMisorientations::operator()()
   {
     const auto& inputOrientations1Ref = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_orientation_path1).getDataStoreRef();
     const usize chunkTuples = CalculateChunkTuples(inputOrientations1Ref);
-    // ValidateReferenceAxis() rejected an axis that cannot be normalized.
+    // Preflight (ValidateReferenceAxis()) rejected an axis that cannot be normalized.
     const std::array<float64, 3> axis =
         orientation_utilities::NormalizeDirection(m_InputValues->reference_orientation[0], m_InputValues->reference_orientation[1], m_InputValues->reference_orientation[2]).value();
     const ebsdlib::AxisAngleDType referenceOrientation(axis[0], axis[1], axis[2], m_InputValues->reference_orientation[3] * nx::core::constants::k_PiOver180D);

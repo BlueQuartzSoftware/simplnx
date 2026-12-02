@@ -130,14 +130,14 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
 
   const std::string inputFilePath = pSelectedScanNamesValue.input_file_path.string();
 
-  // Origin is already float32; reject nonfinite components before geometry actions use them.
+  // Reject nonfinite Origin components before geometry actions use them. Remove this check when VectorParameter
+  // rejects NaN and infinity (simplnx issue #1991).
   constexpr std::array<const char*, 3> k_Axes = {"x", "y", "z"};
   for(usize component = 0; component < pOriginValue.size(); ++component)
   {
     if(!std::isfinite(pOriginValue[component]))
     {
-      return MakePreflightErrorResult(
-          -9592, fmt::format("File '{}' has Origin component '{}' = {}. Set this component to a finite float32 value.", inputFilePath, k_Axes[component], pOriginValue[component]));
+      return MakePreflightErrorResult(-9592, fmt::format("The Origin parameter has component '{}' = {}. Enter a finite value.", k_Axes[component], pOriginValue[component]));
     }
   }
 

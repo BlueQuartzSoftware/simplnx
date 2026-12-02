@@ -1,6 +1,7 @@
 #include "ReadH5Ebsd.hpp"
 
 #include "OrientationAnalysis/Filters/RotateEulerRefFrameFilter.hpp"
+#include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 
 #include "simplnx/Common/Numbers.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
@@ -51,9 +52,8 @@ enum class RotationRepresentation : uint64
  * @param mInputValues Identifies the file, slice range, and ensemble path.
  * @param mDataStructure Contains the destination arrays.
  * @param reader Reader that supplies phase metadata.
- * @return Error when the file contains no phase metadata.
- * @pre Each positive phase index fits the destination arrays.
- * @pre Each phase supplies six lattice constants.
+ * @return Error when the file contains no phase metadata, or k_H5EbsdPhaseIndexOutOfRange.
+ * @pre Each phase supplies six lattice constants. EbsdLib rejects a LatticeConstants dataset without 6 values.
  */
 template <typename EbsdReaderType, typename EbsdPhase>
 nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues, nx::core::DataStructure& mDataStructure, std::shared_ptr<EbsdReaderType>& reader)
@@ -73,21 +73,11 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
     return {nx::core::MakeErrorResult(-50027, fmt::format("Error reading phase information from file '{}'.", mInputValues->input_file_path))};
   }
 
-  // Each phase writes one tuple of the Ensemble arrays at its phase index and reads six lattice constants.
-  for(const auto& phase : phases)
+  // Each phase writes one tuple of the Ensemble arrays at its phase index. Preflight checked the indices, but the
+  // file is read again here and may have changed.
+  if(nx::core::Result<> phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(phases, mInputValues->input_file_path); phaseIndexResult.invalid())
   {
-    const int32 phaseID = phase->getPhaseIndex();
-    if(phaseID <= 0 || static_cast<usize>(phaseID) > phases.size())
-    {
-      return {nx::core::MakeErrorResult(
-          -50029, fmt::format("File '{}' has phase index {}, but its {} phases must use the indices 1 to {}.", mInputValues->input_file_path, phaseID, phases.size(), phases.size()))};
-    }
-    const usize numLatticeConstants = phase->getLatticeConstants().size();
-    if(numLatticeConstants < 6)
-    {
-      return {nx::core::MakeErrorResult(
-          -50028, fmt::format("File '{}' phase {} has {} lattice constants. Each phase needs 6 (a, b, c, alpha, beta, gamma).", mInputValues->input_file_path, phaseID, numLatticeConstants))};
-    }
+    return phaseIndexResult;
   }
 
   // Reserve index zero for invalid phase data.

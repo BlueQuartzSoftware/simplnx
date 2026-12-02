@@ -71,6 +71,8 @@ None. This filter reads directly from a `.h5` GrainMapper3D file and creates the
 
 Phase SpaceGroup values must be from 1 through 230. Preflight rejects an invalid value before it looks up the phase symmetry.
 
+When **Read AbsorptionCT** is on, the filter computes the AbsorptionCT dimensions as Extent / Spacing on each axis. Each AbsorptionCT Spacing and Extent value must be finite and positive, and each quotient must be at least 1. Preflight rejects other values with the file, the dataset and the value in the error message.
+
 % Auto generated parameter table will be inserted here
 
 ## References

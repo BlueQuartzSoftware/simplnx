@@ -74,6 +74,13 @@ public:
   IEbsdOemReader& operator=(const IEbsdOemReader&) = delete;
   IEbsdOemReader& operator=(IEbsdOemReader&&) noexcept = delete;
 
+  /// Error code for an EbsdLib failure while the full scan is read.
+  static constexpr int32 k_ScanReadError = -8970;
+  /// Error code for an EbsdLib failure while the header of the scan being imported is read.
+  static constexpr int32 k_ScanHeaderReadError = -8973;
+  /// Error code for an EbsdLib failure while the header of the first selected scan is read.
+  static constexpr int32 k_FirstScanHeaderReadError = -8974;
+
   /**
    * @brief Loads scans in selection order and copies them to the requested Z stacking order.
    * @return Reader, phase-metadata, scan-dimension mismatch, or derived copy errors.
@@ -92,6 +99,15 @@ public:
     }
     auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
     imageGeom.setUnits(IGeometry::LengthUnit::Micrometer);
+
+    if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
+    {
+      // Every scan is compared with the first one; read its header once for the whole import.
+      if(Result<> firstResult = loadFirstScanHeader(); firstResult.invalid())
+      {
+        return firstResult;
+      }
+    }
 
     const auto& scanNames = m_InputValues->selected_scan_names.scan_names;
     int index = 0;
@@ -162,7 +178,7 @@ public:
       // EbsdLib can reorder pattern buffers during readFile, so check metadata first.
       if(const int32 err = m_Reader->readHeaderOnly(); err < 0)
       {
-        return MakeErrorResult(-8970, fmt::format("Could not read scan '{}' in file '{}': {}", scanName, m_Reader->getFileName(), m_Reader->getErrorMessage()));
+        return MakeErrorResult(k_ScanHeaderReadError, fmt::format("Could not read the header of scan '{}' in file '{}': {}", scanName, m_Reader->getFileName(), m_Reader->getErrorMessage()));
       }
       constexpr int32 k_MissingPatternDimensions =
           std::is_same_v<T, ebsdlib::H5OIMReader> ? ebsd_reader_utilities::k_OimMissingPatternDimensions : ebsd_reader_utilities::k_EspritMissingPatternDimensions;
@@ -170,15 +186,11 @@ public:
       {
         return result;
       }
-      auto first = T::New();
-      first->setFileName(m_Reader->getFileName());
-      first->setHDF5Path(m_InputValues->selected_scan_names.scan_names.front());
-      first->setReadPatternData(m_InputValues->read_pattern_data);
-      if(const int32 err = first->readHeaderOnly(); err < 0)
+      if(Result<> firstResult = loadFirstScanHeader(); firstResult.invalid())
       {
-        return MakeErrorResult(-8970, fmt::format("Could not read scan '{}' in file '{}': {}", first->getHDF5Path(), first->getFileName(), first->getErrorMessage()));
+        return firstResult;
       }
-      if(auto result = ebsd_reader_utilities::ValidateOemScanCompatibility(*first, *m_Reader, m_InputValues->read_pattern_data); result.invalid())
+      if(auto result = ebsd_reader_utilities::ValidateOemScanCompatibility(*m_FirstScanHeader, *m_Reader, m_InputValues->read_pattern_data); result.invalid())
       {
         return result;
       }
@@ -216,8 +228,8 @@ public:
 
     if(const int32 err = m_Reader->readFile(); err < 0)
     {
-      return MakeErrorResult(-8970, fmt::format("Attempting to read scan '{}' from file '{}' produced an error from the '{}' class.\n  Error Code: {}\n  Message: {}", scanName,
-                                                m_Reader->getFileName(), m_Reader->getNameOfClass(), m_Reader->getErrorCode(), m_Reader->getErrorMessage()));
+      return MakeErrorResult(k_ScanReadError, fmt::format("Attempting to read scan '{}' from file '{}' produced an error from the '{}' class.\n  Error Code: {}\n  Message: {}", scanName,
+                                                          m_Reader->getFileName(), m_Reader->getNameOfClass(), m_Reader->getErrorCode(), m_Reader->getErrorMessage()));
     }
 
     const auto phases = m_Reader->getPhaseVector();
@@ -328,7 +340,36 @@ protected:
   }
 
 private:
+  /**
+   * @brief Reads the header of the first selected scan once. Later calls reuse it.
+   * @return k_OemDestinationMismatch when no scan is selected, or k_FirstScanHeaderReadError when EbsdLib cannot read
+   *         the header.
+   */
+  Result<> loadFirstScanHeader()
+  {
+    if(m_FirstScanHeader != nullptr)
+    {
+      return {};
+    }
+    if(m_InputValues->selected_scan_names.scan_names.empty())
+    {
+      return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch, fmt::format("File '{}' has 0 selected scans. Select at least one scan and run preflight.", m_Reader->getFileName()));
+    }
+    auto first = T::New();
+    first->setFileName(m_Reader->getFileName());
+    first->setHDF5Path(m_InputValues->selected_scan_names.scan_names.front());
+    first->setReadPatternData(m_InputValues->read_pattern_data);
+    if(const int32 err = first->readHeaderOnly(); err < 0)
+    {
+      return MakeErrorResult(k_FirstScanHeaderReadError,
+                             fmt::format("Could not read the header of the first selected scan '{}' in file '{}': {}", first->getHDF5Path(), first->getFileName(), first->getErrorMessage()));
+    }
+    m_FirstScanHeader = std::move(first);
+    return {};
+  }
+
   std::shared_ptr<T> m_Reader;
+  std::shared_ptr<T> m_FirstScanHeader;
   DataStructure& m_DataStructure;
   const std::atomic_bool& m_ShouldCancel;
   const IFilter::MessageHandler& m_MessageHandler;

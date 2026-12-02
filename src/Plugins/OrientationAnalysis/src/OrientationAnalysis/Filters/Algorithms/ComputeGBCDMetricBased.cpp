@@ -362,11 +362,6 @@ Result<> ComputeGBCDMetricBased::ValidateMisorientationRotation(const std::vecto
 
 Result<> ComputeGBCDMetricBased::operator()()
 {
-  if(Result<> rotationResult = ValidateMisorientationRotation(m_InputValues->misorientation_rotation); rotationResult.invalid())
-  {
-    return rotationResult;
-  }
-
   // GMT scripts require the _1 filename suffix.
   fs::path distributionOutput = m_InputValues->dist_output_file;
   std::string distFName = m_InputValues->dist_output_file.stem().string();
@@ -513,7 +508,7 @@ Result<> ComputeGBCDMetricBased::operator()()
 
   // Convert axis angle to matrix representation of mis orientation
   auto gFixedAngle = m_InputValues->misorientation_rotation[3] * nx::core::constants::k_PiOver180D;
-  // ValidateMisorientationRotation() rejected an axis that cannot be normalized.
+  // Preflight (ValidateMisorientationRotation()) rejected an axis that cannot be normalized.
   const std::array<float64, 3> gFixedAxis =
       orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[0], m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2]).value();
   auto oMatrix = ebsdlib::AxisAngleDType(gFixedAxis[0], gFixedAxis[1], gFixedAxis[2], gFixedAngle).toOrientationMatrix();

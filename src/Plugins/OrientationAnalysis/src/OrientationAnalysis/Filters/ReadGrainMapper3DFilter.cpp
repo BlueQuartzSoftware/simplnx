@@ -208,7 +208,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
     DataPath cellEnsembleAMPath = pLabDCTImageGeometryPath.createChildPath(pCellEnsembleAttributeMatrixNameValue);
 
     ebsd_reader_utilities::GeneratePreflightScanInformation<GrainMapperReader>(reader, preflightUpdatedValues);
-    if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<GrainMapperReader>(reader, preflightUpdatedValues, pInputFileValue.string()); phaseResult.invalid())
+    if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<GrainMapperReader>(reader, preflightUpdatedValues); phaseResult.invalid())
     {
       return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
     }

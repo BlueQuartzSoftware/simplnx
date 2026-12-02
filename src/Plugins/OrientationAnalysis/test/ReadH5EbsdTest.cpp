@@ -835,8 +835,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
     {
       REQUIRE(H5Ldelete(fileId, "0/Header/Phases/1/LatticeConstants", H5P_DEFAULT) >= 0);
       REQUIRE(H5Support::H5Lite::writeVectorDataset<float32>(fileId, "0/Header/Phases/1/LatticeConstants", {3}, {2.5F, 2.5F, 4.25F}) >= 0);
-      // EbsdLib rejects a LatticeConstants dataset without 6 values, so the reader returns no phases (-50027) before
-      // the filter's own lattice-constant check (-50028) runs.
+      // EbsdLib rejects a LatticeConstants dataset without 6 values (-90350), so the reader returns no phases.
       expectedCode = -50027;
       expectedText = "-90350";
     }
@@ -861,6 +860,13 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
   ReadH5EbsdFilter filter;
   DataStructure dataStructure;
+  if(expectedCode == -50029)
+  {
+    // Preflight reads the phase table and rejects the index before execute allocates the Ensemble arrays.
+    const auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == expectedCode);
+  }
   const auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors()[0].code == expectedCode);

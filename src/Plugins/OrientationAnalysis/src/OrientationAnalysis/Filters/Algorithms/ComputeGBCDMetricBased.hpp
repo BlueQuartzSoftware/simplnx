@@ -50,7 +50,7 @@ public:
   ComputeGBCDMetricBased& operator=(ComputeGBCDMetricBased&&) noexcept = delete;
 
   /**
-   * @brief Checks the Fixed Misorientation. preflightImpl() and operator()() both call it.
+   * @brief Checks the Fixed Misorientation. preflightImpl() calls it.
    * @param misorientationRotation The h, k and l axis components followed by the angle in degrees.
    * @return k_InvalidMisorientationAngleError when the angle is not in (0, 180] (NaN included), or
    * k_InvalidMisorientationAxisError when an axis component is NaN or infinite or the axis is [0, 0, 0].
@@ -64,7 +64,8 @@ public:
 
   /**
    * @brief Computes the metric-based GBCD section.
-   * @return An error for an invalid Fixed Misorientation, an invalid Laue index, a file operation, or bulk I/O.
+   * @return An error for an invalid Laue index, a file operation, or bulk I/O.
+   * @pre ValidateMisorientationRotation() accepted the Fixed Misorientation.
    */
   Result<> operator()();
 

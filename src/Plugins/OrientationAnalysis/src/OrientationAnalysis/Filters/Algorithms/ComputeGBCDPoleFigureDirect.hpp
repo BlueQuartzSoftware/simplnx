@@ -87,6 +87,7 @@ public:
   /**
    * @brief Generates the pole figure.
    * @return An error for an invalid Phase or Laue index, or bulk I/O.
+   * @pre ValidateMisorientationAxis() accepted the Misorientation Axis-Angle.
    *
    * The executor does not inspect cancellation and runs the current computation
    * to completion.

@@ -1,5 +1,3 @@
-#include "OrientationAnalysis/Filters/Algorithms/ComputeGBCDPoleFigureDirect.hpp"
-#include "OrientationAnalysis/Filters/Algorithms/ComputeGBCDPoleFigureScanline.hpp"
 #include "OrientationAnalysis/Filters/ComputeGBCDPoleFigureFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
@@ -352,24 +350,6 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Invalid Misorientat
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors()[0].code == -34646);
-
-  // Each executor rejects the axis when it runs without the filter.
-  ComputeGBCDPoleFigureInputValues inputValues;
-  inputValues.phase_of_interest = 1;
-  inputValues.misorientation_rotation = misorientationRotation;
-  inputValues.gbcd_array_path = DataPath({"GBCD"});
-  inputValues.crystal_structures_array_path = DataPath({"Crystal Structures"});
-  inputValues.output_image_dimension = 16;
-  inputValues.image_geometry_path = DataPath({"Pole Figure"});
-  inputValues.cell_attribute_matrix_name = "Cell Data";
-  inputValues.cell_intensity_array_name = "MRD";
-  const std::atomic_bool shouldCancel = false;
-  Result<> directResult = ComputeGBCDPoleFigureDirect(dataStructure, {}, shouldCancel, &inputValues)();
-  SIMPLNX_RESULT_REQUIRE_INVALID(directResult);
-  REQUIRE(directResult.errors()[0].code == -34646);
-  Result<> scanlineResult = ComputeGBCDPoleFigureScanline(dataStructure, {}, shouldCancel, &inputValues)();
-  SIMPLNX_RESULT_REQUIRE_INVALID(scanlineResult);
-  REQUIRE(scanlineResult.errors()[0].code == -34646);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Misorientation Axis Scale", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")

@@ -109,11 +109,8 @@ Result<> ReadChannel5Data::operator()()
 // -----------------------------------------------------------------------------
 std::pair<int32, std::string> ReadChannel5Data::loadMaterialInfo(ebsdlib::CprReader* reader) const
 {
+  // EbsdLib's CprReader rejects a .cpr file whose [Phases] section lists no phases.
   const std::vector<ebsdlib::CtfPhase::Pointer> phases = reader->getPhaseVector();
-  if(phases.empty())
-  {
-    return {k_NoPhasesError, fmt::format("The [Phases] section of '{}' lists no phases. The file needs at least one phase.", m_InputValues->input_file.string())};
-  }
 
   const DataPath cellEnsembleAttributeMatrixPath = m_InputValues->data_container_name.createChildPath(m_InputValues->cell_ensemble_attribute_matrix_name);
 

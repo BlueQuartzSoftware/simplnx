@@ -1,6 +1,3 @@
-#include "simplnx/Common/ScopeGuard.hpp"
-#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
-
 /*
  * This suite validates the ReadAngDataFilter value-add independently of EbsdLib parsing.
  * The inline oracle checks geometry construction, array creation, phase remapping,
@@ -13,6 +10,7 @@
 #include "OrientationAnalysis/Filters/ReadAngDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -21,6 +19,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -32,7 +31,6 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 using namespace nx::core::constants;
 using namespace nx::core::unit_test;
@@ -503,7 +501,7 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: SIMPL Backwards Compatibility
   }
 }
 
-TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation symmetry", "[OrientationAnalysis][ReadAngData]")
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation symmetry", "[OrientationAnalysis][ReadAngDataFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.ang";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
@@ -525,7 +523,7 @@ TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation symmetry", "[Orien
   REQUIRE(result.errors()[0].message.find("999") != std::string::npos);
   REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
 }
-TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation steps", "[OrientationAnalysis][ReadAngData]")
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation steps", "[OrientationAnalysis][ReadAngDataFilter]")
 {
   const auto* const valuePtr = GENERATE("-1", "0", "nan", "1e999");
   const auto* const keyPtr = GENERATE("XSTEP", "YSTEP");
@@ -553,9 +551,8 @@ TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation steps", "[Orientat
   REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
 }
 
-TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation dimensions", "[OrientationAnalysis][ReadAngData]")
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation dimensions", "[OrientationAnalysis][ReadAngDataFilter]")
 {
-  unit_test::LoadPlugins();
   const auto* const valuePtr = GENERATE("-1", "0", "valid");
   const auto* const keyPtr = GENERATE("NCOLS_EVEN", "NROWS");
   CAPTURE(valuePtr, keyPtr);

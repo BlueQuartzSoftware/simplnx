@@ -229,7 +229,7 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
     return {.output_actions = {nonstd::make_unexpected(std::move(samplingErrors))}, .output_values = {}};
   }
   // The marker radius is only active (and only used) for the Discrete pole figure type.
-  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == 1ULL)
+  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == to_underlying(WritePoleFigure::Algorithm::Discrete))
   {
     const auto pDiscreteMarkerRadiusValue = filterArgs.value<int32>(k_DiscreteMarkerRadius_Key);
     if(pDiscreteMarkerRadiusValue < 1)

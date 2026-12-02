@@ -1,22 +1,22 @@
-#include <catch2/catch.hpp>
+#include "OrientationAnalysis/Filters/Algorithms/ReadEnsembleInfo.hpp"
+#include "OrientationAnalysis/Filters/ReadEnsembleInfoFilter.hpp"
+#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include "simplnx/Common/ScopeGuard.hpp"
+#include <catch2/catch.hpp>
+
 #include <filesystem>
 #include <fstream>
+
 namespace fs = std::filesystem;
-
-#include "OrientationAnalysis/Filters/Algorithms/ReadEnsembleInfo.hpp"
-#include "OrientationAnalysis/Filters/ReadEnsembleInfoFilter.hpp"
-#include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
-#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
-
 using namespace nx::core;
 using namespace unit_test;
 
@@ -246,13 +246,16 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfoFilter: SIMPL Backwards Compatib
   }
 }
 
-TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: EBSD regression preflight validation", "[OrientationAnalysis][ReadEnsembleInfo]")
+TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: EBSD regression preflight validation", "[OrientationAnalysis][ReadEnsembleInfoFilter]")
 {
   const auto input = GENERATE(std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=-1\n"), -13003), std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n"), -13004),
                               std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n[1]\nPhaseType=PrimaryPhase\n"), -13005),
                               std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n[1]\nCrystalStructure=Cubic_High\n"), -13006),
                               std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n[1]\nCrystalStructure=bad\nPhaseType=PrimaryPhase\n"), -13007),
-                              std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n[1]\nCrystalStructure=Cubic_High\nPhaseType=bad\n"), -13008));
+                              std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1\n[1]\nCrystalStructure=Cubic_High\nPhaseType=bad\n"), -13008),
+                              std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases\n"), -13010), std::make_pair(std::string("[EnsembleInfo\nNumber_Phases=1\n"), -13010),
+                              std::make_pair(std::string("Number_Phases=1\n[EnsembleInfo]\n"), -13010), std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=two\n"), -13011),
+                              std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=1.5\n"), -13011), std::make_pair(std::string("[EnsembleInfo]\nNumber_Phases=4294967297\n"), -13003));
   const fs::path path = fs::path(k_BinaryTestOutputDir.view()) / "ensemble_regression.ini";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
     std::error_code ec;
@@ -270,9 +273,8 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: EBSD regression preflight vali
   REQUIRE(result.output_actions.errors().front().code == input.second);
 }
 
-TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: Direct algorithm clears extra tuples", "[OrientationAnalysis][ReadEnsembleInfo]")
+TEST_CASE("OrientationAnalysis::ReadEnsembleInfo: Direct algorithm clears extra tuples", "[OrientationAnalysis][ReadEnsembleInfoFilter]")
 {
-  unit_test::LoadPlugins();
   const fs::path path = fs::path(k_BinaryTestOutputDir.view()) / "ensemble_shrink.ini";
   const auto cleanup = MakeScopeGuard([&]() noexcept {
     std::error_code ec;
