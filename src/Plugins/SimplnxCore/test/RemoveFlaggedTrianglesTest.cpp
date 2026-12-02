@@ -154,9 +154,9 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   (*valuesPtr)[0] = 17;
   auto* maskPtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Mask", {1}, {1}, faceAmPtr->getId());
   (*maskPtr)[0] = false;
-  auto* flag = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Flag", {1}, {1}, faceAmPtr->getId());
-  REQUIRE(flag != nullptr);
-  (*flag)[0] = true;
+  auto* flagPtr = BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Flag", {1}, {1}, faceAmPtr->getId());
+  REQUIRE(flagPtr != nullptr);
+  (*flagPtr)[0] = true;
   if(withEdges)
   {
     auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, "EdgesCustom", {0}, geomPtr->getId());
@@ -185,8 +185,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   REQUIRE(outputPtr != nullptr);
   // A false removal mask retains the single face and its scalar value 17.
   CHECK((*outputPtr)[0] == 17);
-  const auto* outputFlag = dataStructure.getDataAs<BoolArrayType>(outputPath.createChildPath("FacesCustom").createChildPath("Flag"));
-  REQUIRE(outputFlag != nullptr);
-  CHECK((*outputFlag)[0]);
+  const auto* outputFlagPtr = dataStructure.getDataAs<BoolArrayType>(outputPath.createChildPath("FacesCustom").createChildPath("Flag"));
+  REQUIRE(outputFlagPtr != nullptr);
+  CHECK((*outputFlagPtr)[0]);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

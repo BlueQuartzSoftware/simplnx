@@ -512,7 +512,7 @@ TEST_CASE("SimplnxCore::ConvertData: Preflight rejects unsupported array kinds",
   REQUIRE_NOTHROW(preflight = ConvertDataFilter().preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.errors().size() == 1);
-  CHECK(preflight.output_actions.errors().front().code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(preflight.output_actions.errors().front().code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK_FALSE(dataStructure.containsData(DataPath({"Converted"})));
 }
 

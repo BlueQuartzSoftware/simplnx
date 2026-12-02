@@ -255,14 +255,14 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Legacy scalar component 
 TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Rejects Boolean scalar arrays in preflight", "[SimplnxCore][WriteVtkStructuredPointsFilter]")
 {
   DataStructure dataStructure;
-  auto* image = ImageGeom::Create(dataStructure, "Image");
-  REQUIRE(image != nullptr);
-  image->setDimensions({1, 1, 1});
-  auto* cells = AttributeMatrix::Create(dataStructure, "Cells", {1, 1, 1}, image->getId());
-  REQUIRE(cells != nullptr);
-  image->setCellData(*cells);
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({1, 1, 1});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 1, 1}, imagePtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  imagePtr->setCellData(*cellsPtr);
   const DataPath arrayPath({"Image", "Cells", "Values"});
-  REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Values", {1, 1, 1}, {1}, cells->getId()) != nullptr);
+  REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Values", {1, 1, 1}, {1}, cellsPtr->getId()) != nullptr);
 
   const WriteVtkStructuredPointsFilter filter;
   Arguments args = filter.getDefaultArguments();

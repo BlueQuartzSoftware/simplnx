@@ -64,15 +64,15 @@ Parameters ComputeFeatureNeighborMisorientationsFilter::parameters() const
                                                                  NeighborListSelectionParameter::AllowedTypeSetType{nx::core::DataType::int32}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_AvgQuatsArrayPath_Key, "Feature Average Quaternions", "Defines the average orientation of the Feature in quaternion representation",
                                                           DataPath({"DataContainer", "Feature Data", "AvgQuats"}), GetDataArrayOnlyTypes(),
-                                                          ArraySelectionParameter::AllowedDataTypes{nx::core::DataType::float32}, ArraySelectionParameter::AllowedComponentShapesType{{4}}));
+                                                          ArraySelectionParameter::AllowedDataTypesType{nx::core::DataType::float32}, ArraySelectionParameter::AllowedComponentShapesType{{4}}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_FeaturePhasesArrayPath_Key, "Feature Phases", "Specifies to which Ensemble each Feature belongs",
                                                           DataPath({"DataContainer", "Feature Data", "Phases"}), GetDataArrayOnlyTypes(),
-                                                          ArraySelectionParameter::AllowedDataTypes{nx::core::DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+                                                          ArraySelectionParameter::AllowedDataTypesType{nx::core::DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Input Ensemble Data"});
   params.insert(std::make_unique<ArraySelectionParameter>(k_CrystalStructuresArrayPath_Key, "Crystal Structures", "Enumeration representing the crystal structure for each Ensemble",
                                                           DataPath({"DataContainer", "Cell Ensemble Data", "CrystalStructures"}), GetDataArrayOnlyTypes(),
-                                                          ArraySelectionParameter::AllowedDataTypes{DataType::uint32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::uint32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Output Feature Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_MisorientationListArrayName_Key, "Misorientation List",

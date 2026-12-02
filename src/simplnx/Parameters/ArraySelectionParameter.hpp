@@ -22,8 +22,8 @@ class SIMPLNX_EXPORT ArraySelectionParameter : public MutableDataParameter
 {
 public:
   using ValueType = DataPath;
-  using AllowedArrayTypes = std::set<IArray::ArrayType>;
-  using AllowedDataTypes = ArraySelectionDataTypes;
+  using AllowedArrayTypesType = std::set<IArray::ArrayType>;
+  using AllowedDataTypesType = ArraySelectionDataTypes;
   using AllowedComponentShapesType = std::vector<ShapeType>;
 
   enum class DataLocation : uint8
@@ -36,12 +36,12 @@ public:
   ArraySelectionParameter() = delete;
   /**
    * @param allowedDataTypes Element types for data arrays and neighbor lists. Use
-   * AllowedDataTypes::StringOnly() when StringArray is the only allowed kind.
+   * AllowedDataTypesType::StringOnly() when StringArray is the only allowed kind.
    * @throws std::runtime_error If the array kinds are empty or include Any, or if a data array
    * or neighbor list is allowed without specifying element types.
    */
-  ArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue, const AllowedArrayTypes& allowedArrayTypes,
-                          const AllowedDataTypes& allowedDataTypes, AllowedComponentShapesType requiredComps = {}, DataLocation location = DataLocation::Any);
+  ArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, const AllowedArrayTypesType& allowedArrayTypes,
+                          const AllowedDataTypesType& allowedDataTypes, AllowedComponentShapesType requiredComps = {}, DataLocation location = DataLocation::Any);
   ~ArraySelectionParameter() override = default;
 
   ArraySelectionParameter(const ArraySelectionParameter&) = delete;
@@ -92,7 +92,7 @@ public:
    * @brief Returns the array kinds accepted by this parameter.
    * @return The allowed array kinds.
    */
-  AllowedArrayTypes allowedArrayTypes() const;
+  AllowedArrayTypesType allowedArrayTypes() const;
 
   /**
    * @brief Returns the element types accepted for data arrays and neighbor lists.
@@ -167,8 +167,8 @@ protected:
 
 private:
   ValueType m_DefaultValue;
-  AllowedArrayTypes m_AllowedArrayTypes;
-  AllowedDataTypes m_AllowedDataTypes;
+  AllowedArrayTypesType m_AllowedArrayTypes;
+  AllowedDataTypesType m_AllowedDataTypes;
   AllowedComponentShapesType m_RequiredComponentShapes;
   DataLocation m_Location = DataLocation::Any;
 };

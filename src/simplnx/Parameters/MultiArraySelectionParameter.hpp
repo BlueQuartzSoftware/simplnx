@@ -14,7 +14,7 @@ class SIMPLNX_EXPORT MultiArraySelectionParameter : public MutableDataParameter
 {
 public:
   using ValueType = std::vector<DataPath>;
-  using AllowedArrayTypes = std::set<IArray::ArrayType>;
+  using AllowedArrayTypesType = std::set<IArray::ArrayType>;
   using AllowedDataTypesType = ArraySelectionDataTypes;
   using AllowedComponentShapesType = std::vector<ShapeType>;
 
@@ -24,7 +24,7 @@ public:
    * AllowedDataTypesType::StringOnly() when StringArray is the only allowed kind.
    * @throws std::runtime_error If allowedArrayTypes is empty, or if DataArray, NeighborListArray or Any is allowed and allowedDataTypes is empty.
    */
-  MultiArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue, const AllowedArrayTypes& allowedArrayTypes,
+  MultiArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, const AllowedArrayTypesType& allowedArrayTypes,
                                const AllowedDataTypesType& allowedDataTypes, AllowedComponentShapesType requiredComps = {});
   ~MultiArraySelectionParameter() override = default;
 
@@ -76,7 +76,7 @@ public:
    * @brief Returns the allowed array kinds. Any allows every kind.
    * @return
    */
-  AllowedArrayTypes allowedArrayTypes() const;
+  AllowedArrayTypesType allowedArrayTypes() const;
 
   /**
    * @brief Returns the allowed element types for DataArray and NeighborListArray selections.
@@ -133,7 +133,7 @@ protected:
 
 private:
   ValueType m_DefaultValue;
-  AllowedArrayTypes m_AllowedArrayTypes;
+  AllowedArrayTypesType m_AllowedArrayTypes;
   AllowedDataTypesType m_AllowedDataTypes;
   AllowedComponentShapesType m_RequiredComponentShapes;
 };

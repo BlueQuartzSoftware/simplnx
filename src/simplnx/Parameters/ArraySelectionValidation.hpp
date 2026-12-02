@@ -29,8 +29,9 @@ inline std::optional<Error> ValidateArraySelection(const IArray& array, const Da
   {
     const auto actualTypes = IArray::StringListFromArrayType({arrayType});
     const auto allowedTypes = IArray::StringListFromArrayType(allowedArrayTypes);
-    return Error{filter_parameter::constants::k_Validate_ArrayType_Error,
-                 fmt::format("{}Array at path '{}' has kind {}. Select an array of one of these kinds: {}.", prefix, path.toString(), fmt::join(actualTypes, ", "), fmt::join(allowedTypes, ", "))};
+    return Error{.code = filter_parameter::constants::k_ValidateArrayTypeError,
+                 .message =
+                     fmt::format("{}Array at path '{}' has kind {}. Select an array of one of these kinds: {}.", prefix, path.toString(), fmt::join(actualTypes, ", "), fmt::join(allowedTypes, ", "))};
   }
 
   std::optional<DataType> elementType;
@@ -46,16 +47,17 @@ inline std::optional<Error> ValidateArraySelection(const IArray& array, const Da
   {
     const auto actualTypes = IArray::StringListFromArrayType({arrayType});
     const auto allowedTypes = allowedDataTypes | std::views::transform([](DataType type) { return DataTypeToString(type).view(); });
-    return Error{filter_parameter::constants::k_ValidateAllowedTypeError,
-                 fmt::format("{}{} at path '{}' has element type '{}'. Select an array with one of these element types: {}.", prefix, fmt::join(actualTypes, ", "), path.toString(),
-                             DataTypeToString(*elementType).view(), fmt::join(allowedTypes, ", "))};
+    return Error{.code = filter_parameter::constants::k_ValidateAllowedTypeError,
+                 .message = fmt::format("{}{} at path '{}' has element type '{}'. Select an array with one of these element types: {}.", prefix, fmt::join(actualTypes, ", "), path.toString(),
+                                        DataTypeToString(*elementType).view(), fmt::join(allowedTypes, ", "))};
   }
 
   const ShapeType componentShape = array.getComponentShape();
   if(!IsComponentShapeCompatible(componentShape, requiredShapes))
   {
-    return Error{filter_parameter::constants::k_ValidateTupleShapeValue, fmt::format("{}Array at path '{}' has component shape {}. Required component shape: {}. {}", prefix, path.toString(),
-                                                                                     FormatComponentShape(componentShape), FormatComponentShapes(requiredShapes), k_ComponentShapeCompatibilityNote)};
+    return Error{.code = filter_parameter::constants::k_ValidateTupleShapeValue,
+                 .message = fmt::format("{}Array at path '{}' has component shape {}. Required component shape: {}. {}", prefix, path.toString(), FormatComponentShape(componentShape),
+                                        FormatComponentShapes(requiredShapes), k_ComponentShapeCompatibilityNote)};
   }
 
   return std::nullopt;

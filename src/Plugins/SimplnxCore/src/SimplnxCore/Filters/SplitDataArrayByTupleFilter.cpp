@@ -469,13 +469,13 @@ IFilter::PreflightResult SplitDataArrayByTupleFilter::preflightImpl(const DataSt
   {
     if(arrayType == IArray::ArrayType::DataArray)
     {
-      auto iInputDataArrayPtr = dynamic_cast<const IDataArray*>(&inputArray);
+      const auto* iInputDataArrayPtr = dynamic_cast<const IDataArray*>(&inputArray);
       ShapeType cDims = iInputDataArrayPtr->getComponentShape();
       resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(iInputDataArrayPtr->getDataType(), tupleShapes[i], cDims, arrayPaths[i]));
     }
     else if(arrayType == IArray::ArrayType::NeighborListArray)
     {
-      auto iInputNeighborListPtr = dynamic_cast<const INeighborList*>(&inputArray);
+      const auto* iInputNeighborListPtr = dynamic_cast<const INeighborList*>(&inputArray);
       resultOutputActions.value().appendAction(std::make_unique<CreateNeighborListAction>(iInputNeighborListPtr->getDataType(), tupleShapes[i], arrayPaths[i]));
     }
     else

@@ -68,7 +68,7 @@ Parameters AlignSectionsListFilter::parameters() const
                                                              DataPath({"Data Container"}), GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_ShiftsArrayPath_Key, "Shifts Array", "The array containing the relative or cumulative shifts for each slice",
                                                           DataPath({"Data Container", "Alignment Shifts Data", "Shifts"}), GetDataArrayOnlyTypes(),
-                                                          ArraySelectionParameter::AllowedDataTypes{DataType::int64}, ArraySelectionParameter::AllowedComponentShapesType{{2}}));
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::int64}, ArraySelectionParameter::AllowedComponentShapesType{{2}}));
 
   return params;
 }

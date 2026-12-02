@@ -20,10 +20,10 @@
 
 using namespace nx::core;
 
-static_assert(!std::is_default_constructible_v<ArraySelectionParameter::AllowedDataTypes>);
+static_assert(!std::is_default_constructible_v<ArraySelectionParameter::AllowedDataTypesType>);
 static_assert(!std::is_default_constructible_v<MultiArraySelectionParameter::AllowedDataTypesType>);
-static_assert(std::is_same_v<ArraySelectionParameter::AllowedDataTypes, MultiArraySelectionParameter::AllowedDataTypesType>);
-static_assert(std::is_convertible_v<DataTypeSetType, ArraySelectionParameter::AllowedDataTypes>);
+static_assert(std::is_same_v<ArraySelectionParameter::AllowedDataTypesType, MultiArraySelectionParameter::AllowedDataTypesType>);
+static_assert(std::is_convertible_v<DataTypeSetType, ArraySelectionParameter::AllowedDataTypesType>);
 
 namespace
 {
@@ -180,7 +180,7 @@ TEST_CASE("ArraySelectionParameter keeps type and shape checks for empty stores"
 TEST_CASE("ArraySelectionParameter validates array kinds, element types, and component shapes", "[simplnx][Parameters]")
 {
   using namespace filter_parameter::constants;
-  using Kind = IArray::ArrayType;
+  using ArrayKindType = IArray::ArrayType;
   DataStructure dataStructure;
   const DataPath stringsPath({"Strings"});
   const DataPath neighborsPath({"Neighbors"});
@@ -197,7 +197,7 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
     const auto& error = result.errors().front();
-    CHECK(error.code == k_Validate_ArrayType_Error);
+    CHECK(error.code == k_ValidateArrayTypeError);
     CHECK(error.message.find(path.toString()) != std::string::npos);
     CHECK(error.message.find(isString ? "has kind StringArray" : "has kind NeighborListArray") != std::string::npos);
     CHECK(error.message.find("Select an array of one of these kinds: DataArray") != std::string::npos);
@@ -207,13 +207,13 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
   {
     const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, GetAllArrayTypes(), {DataType::int32}, {{2}, {1}}, ArraySelectionParameter::DataLocation::OutOfCore);
     const auto copy = parameter.clone();
-    const auto* clonedParameter = dynamic_cast<const ArraySelectionParameter*>(copy.get());
-    REQUIRE(clonedParameter != nullptr);
-    CHECK(clonedParameter->allowedArrayTypes() == std::set<Kind>{Kind::DataArray, Kind::NeighborListArray, Kind::StringArray});
-    CHECK(clonedParameter->allowedDataTypes() == std::set<DataType>{DataType::int32});
+    const auto* clonedParameterPtr = dynamic_cast<const ArraySelectionParameter*>(copy.get());
+    REQUIRE(clonedParameterPtr != nullptr);
+    CHECK(clonedParameterPtr->allowedArrayTypes() == std::set<ArrayKindType>{ArrayKindType::DataArray, ArrayKindType::NeighborListArray, ArrayKindType::StringArray});
+    CHECK(clonedParameterPtr->allowedDataTypes() == std::set<DataType>{DataType::int32});
     for(const auto& path : {stringsPath, neighborsPath})
     {
-      const auto result = clonedParameter->validatePath(dataStructure, path);
+      const auto result = clonedParameterPtr->validatePath(dataStructure, path);
       SIMPLNX_RESULT_REQUIRE_VALID(result);
     }
   }
@@ -228,7 +228,7 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
   SECTION("NeighborList selection rejects a disallowed element type")
   {
     const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, GetNumericArrayTypes(), {DataType::float32}, {{1}});
-    CHECK(parameter.allowedArrayTypes() == std::set<Kind>{Kind::DataArray, Kind::NeighborListArray});
+    CHECK(parameter.allowedArrayTypes() == std::set<ArrayKindType>{ArrayKindType::DataArray, ArrayKindType::NeighborListArray});
     const auto result = parameter.validatePath(dataStructure, neighborsPath);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
@@ -250,7 +250,7 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
 
   SECTION("String-only selection may omit element types")
   {
-    const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, {Kind::StringArray}, ArraySelectionParameter::AllowedDataTypes::StringOnly());
+    const ArraySelectionParameter parameter("values", "Values", "Select values.", {}, {ArrayKindType::StringArray}, ArraySelectionParameter::AllowedDataTypesType::StringOnly());
     CHECK(parameter.allowedDataTypes().empty());
     const auto result = parameter.validatePath(dataStructure, stringsPath);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -259,21 +259,21 @@ TEST_CASE("ArraySelectionParameter validates array kinds, element types, and com
 
 TEST_CASE("ArraySelectionParameter requires concrete kinds and element types for numeric arrays", "[simplnx][Parameters]")
 {
-  using Kind = IArray::ArrayType;
+  using ArrayKindType = IArray::ArrayType;
   REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {}, {DataType::int32}), std::runtime_error);
-  REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {Kind::DataArray, Kind::Any}, {DataType::int32}), std::runtime_error);
-  for(const auto kind : {Kind::DataArray, Kind::NeighborListArray})
+  REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {ArrayKindType::DataArray, ArrayKindType::Any}, {DataType::int32}), std::runtime_error);
+  for(const auto kind : {ArrayKindType::DataArray, ArrayKindType::NeighborListArray})
   {
     const DataTypeSetType emptyTypes;
     REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {kind}, emptyTypes), std::runtime_error);
-    REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {kind}, ArraySelectionParameter::AllowedDataTypes::StringOnly()), std::runtime_error);
+    REQUIRE_THROWS_AS(ArraySelectionParameter("values", "Values", "Select values.", {}, {kind}, ArraySelectionParameter::AllowedDataTypesType::StringOnly()), std::runtime_error);
   }
 }
 
 TEST_CASE("MultiArraySelectionParameter validates kinds, element types, and component shapes", "[simplnx][Parameters]")
 {
   using namespace filter_parameter::constants;
-  using Kind = IArray::ArrayType;
+  using ArrayKindType = IArray::ArrayType;
   DataStructure dataStructure;
   const DataPath integersPath({"Integers"});
   const DataPath floatsPath({"Floats"});
@@ -286,7 +286,7 @@ TEST_CASE("MultiArraySelectionParameter validates kinds, element types, and comp
 
   SECTION("Any accepts all kinds and checks element types on numeric arrays")
   {
-    const MultiArraySelectionParameter parameter("values", "Values", "Select values.", {}, {Kind::Any}, {DataType::float32}, {{1}});
+    const MultiArraySelectionParameter parameter("values", "Values", "Select values.", {}, {ArrayKindType::Any}, {DataType::float32}, {{1}});
     const auto validResult = parameter.validatePaths(dataStructure, {floatsPath, stringsPath});
     SIMPLNX_RESULT_REQUIRE_VALID(validResult);
     const auto result = parameter.validatePaths(dataStructure, {integersPath, stringsPath, neighborsPath});
@@ -304,13 +304,13 @@ TEST_CASE("MultiArraySelectionParameter validates kinds, element types, and comp
     const auto result = parameter.validatePaths(dataStructure, {neighborsPath});
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
-    CHECK(result.errors().front().code == k_Validate_ArrayType_Error);
+    CHECK(result.errors().front().code == k_ValidateArrayTypeError);
     CHECK(result.errors().front().message.find("Array at path 'Neighbors' has kind NeighborListArray. Select an array of one of these kinds: DataArray.") != std::string::npos);
   }
 
   SECTION("Strings have no element type restriction")
   {
-    const MultiArraySelectionParameter parameter("values", "Values", "Select values.", {}, {Kind::StringArray}, MultiArraySelectionParameter::AllowedDataTypesType::StringOnly(), {{1}});
+    const MultiArraySelectionParameter parameter("values", "Values", "Select values.", {}, {ArrayKindType::StringArray}, MultiArraySelectionParameter::AllowedDataTypesType::StringOnly(), {{1}});
     CHECK(parameter.allowedDataTypes().empty());
     const auto result = parameter.validatePaths(dataStructure, {stringsPath});
     SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -331,8 +331,8 @@ TEST_CASE("MultiArraySelectionParameter validates kinds, element types, and comp
 
 TEST_CASE("MultiArraySelectionParameter requires element types for numeric arrays and Any", "[simplnx][Parameters]")
 {
-  using Kind = IArray::ArrayType;
-  const auto kind = GENERATE(Kind::DataArray, Kind::NeighborListArray, Kind::Any);
+  using ArrayKindType = IArray::ArrayType;
+  const auto kind = GENERATE(ArrayKindType::DataArray, ArrayKindType::NeighborListArray, ArrayKindType::Any);
   const DataTypeSetType emptyTypes;
   REQUIRE_THROWS_AS(MultiArraySelectionParameter("values", "Values", "Select values.", {}, {kind}, emptyTypes), std::runtime_error);
   REQUIRE_THROWS_AS(MultiArraySelectionParameter("values", "Values", "Select values.", {}, {kind}, MultiArraySelectionParameter::AllowedDataTypesType::StringOnly()), std::runtime_error);

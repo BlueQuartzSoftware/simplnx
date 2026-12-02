@@ -181,18 +181,18 @@ nx::core::AttributeMatrix& RequireAttributeMatrix(nx::core::AttributeMatrix* att
 
 std::unique_ptr<MultiArraySelectionParameter> MakePythonMultiArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText,
                                                                                      const MultiArraySelectionParameter::ValueType& defaultValue,
-                                                                                     const MultiArraySelectionParameter::AllowedArrayTypes& allowedArrayTypes, DataTypeSetType allowedDataTypes,
+                                                                                     const MultiArraySelectionParameter::AllowedArrayTypesType& allowedArrayTypes, DataTypeSetType allowedDataTypes,
                                                                                      MultiArraySelectionParameter::AllowedComponentShapesType requiredComps)
 {
   using AllowedDataTypesType = MultiArraySelectionParameter::AllowedDataTypesType;
-  using Kind = IArray::ArrayType;
+  using ArrayKindType = IArray::ArrayType;
   if(allowedDataTypes.empty())
   {
-    if(allowedArrayTypes == MultiArraySelectionParameter::AllowedArrayTypes{Kind::StringArray})
+    if(allowedArrayTypes == MultiArraySelectionParameter::AllowedArrayTypesType{ArrayKindType::StringArray})
     {
       return std::make_unique<MultiArraySelectionParameter>(name, humanName, helpText, defaultValue, allowedArrayTypes, AllowedDataTypesType::StringOnly(), std::move(requiredComps));
     }
-    if(allowedArrayTypes.contains(Kind::DataArray) || allowedArrayTypes.contains(Kind::NeighborListArray) || allowedArrayTypes.contains(Kind::Any))
+    if(allowedArrayTypes.contains(ArrayKindType::DataArray) || allowedArrayTypes.contains(ArrayKindType::NeighborListArray) || allowedArrayTypes.contains(ArrayKindType::Any))
     {
       if(PyErr_WarnEx(
              PyExc_DeprecationWarning,
@@ -1685,18 +1685,18 @@ PYBIND11_MODULE(simplnx, mod)
 
   arraySelectionParameter.def(
       py::init([](const std::string& name, const std::string& humanName, const std::string& helpText, const ArraySelectionParameter::ValueType& defaultValue,
-                  const ArraySelectionParameter::AllowedArrayTypes& allowedArrayTypes, DataTypeSetType allowedDataTypes, ArraySelectionParameter::AllowedComponentShapesType requiredComps,
+                  const ArraySelectionParameter::AllowedArrayTypesType& allowedArrayTypes, DataTypeSetType allowedDataTypes, ArraySelectionParameter::AllowedComponentShapesType requiredComps,
                   ArraySelectionParameter::DataLocation location) {
-        using AllowedDataTypes = ArraySelectionParameter::AllowedDataTypes;
+        using AllowedDataTypesType = ArraySelectionParameter::AllowedDataTypesType;
         if(allowedDataTypes.empty())
         {
-          if(allowedArrayTypes != ArraySelectionParameter::AllowedArrayTypes{IArray::ArrayType::StringArray})
+          if(allowedArrayTypes != ArraySelectionParameter::AllowedArrayTypesType{IArray::ArrayType::StringArray})
           {
             throw py::value_error(fmt::format("ArraySelectionParameter '{}': allowed_data_types is empty. Specify the accepted element types or use get_all_data_types(). An empty set requires "
                                               "StringArray as the only allowed kind.",
                                               name));
           }
-          return std::make_unique<ArraySelectionParameter>(name, humanName, helpText, defaultValue, allowedArrayTypes, AllowedDataTypes::StringOnly(), std::move(requiredComps), location);
+          return std::make_unique<ArraySelectionParameter>(name, humanName, helpText, defaultValue, allowedArrayTypes, AllowedDataTypesType::StringOnly(), std::move(requiredComps), location);
         }
         return std::make_unique<ArraySelectionParameter>(name, humanName, helpText, defaultValue, allowedArrayTypes, std::move(allowedDataTypes), std::move(requiredComps), location);
       }),

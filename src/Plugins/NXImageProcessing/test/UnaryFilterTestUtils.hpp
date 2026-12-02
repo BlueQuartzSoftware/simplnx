@@ -34,16 +34,16 @@ inline void RequirePreflightRejectsNonScalarInput()
   const ShapeType tupleShape{4, 4, 4};
   const DataPath geometryPath({"Image Geometry"});
   const DataPath inputPath = geometryPath.createChildPath("Cell Data").createChildPath("Input");
-  auto* imageGeom = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
-  REQUIRE(imageGeom != nullptr);
-  imageGeom->setDimensions({4, 4, 4});
-  auto* cellData = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeom->getId());
-  REQUIRE(cellData != nullptr);
-  imageGeom->setCellData(*cellData);
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
+  REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setDimensions({4, 4, 4});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  imageGeomPtr->setCellData(*cellDataPtr);
 
   auto store = data_store_utilities::CreateDataStoreWithFormat<T>("", tupleShape, {3}, IDataAction::Mode::Preflight);
-  auto* input = DataArray<T>::Create(dataStructure, inputPath.getTargetName(), store, cellData->getId());
-  REQUIRE(input != nullptr);
+  auto* inputPtr = DataArray<T>::Create(dataStructure, inputPath.getTargetName(), store, cellDataPtr->getId());
+  REQUIRE(inputPtr != nullptr);
 
   const FilterT filter;
   auto args = filter.getDefaultArguments();

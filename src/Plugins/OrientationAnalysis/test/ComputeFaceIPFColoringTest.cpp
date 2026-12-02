@@ -391,17 +391,17 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: Invalid filter exe
 
   SECTION("Inconsistent face data tuple dimensions")
   {
-    auto* faceNormalsArray = dataStructure.getDataAs<Float64ArrayType>(k_BoundsFaceNormalsPath);
-    REQUIRE(faceNormalsArray != nullptr);
-    const auto resizeResult = faceNormalsArray->resizeTuples({2});
+    auto* faceNormalsArrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_BoundsFaceNormalsPath);
+    REQUIRE(faceNormalsArrayPtr != nullptr);
+    const auto resizeResult = faceNormalsArrayPtr->resizeTuples({2});
     SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
     expectedCode = -2430;
   }
   SECTION("Inconsistent feature data tuple dimensions")
   {
-    auto* featurePhasesArray = dataStructure.getDataAs<Int32ArrayType>(k_BoundsFeaturePhasesPath);
-    REQUIRE(featurePhasesArray != nullptr);
-    const auto resizeResult = featurePhasesArray->resizeTuples({3});
+    auto* featurePhasesArrayPtr = dataStructure.getDataAs<Int32ArrayType>(k_BoundsFeaturePhasesPath);
+    REQUIRE(featurePhasesArrayPtr != nullptr);
+    const auto resizeResult = featurePhasesArrayPtr->resizeTuples({3});
     SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
     expectedCode = -2432;
   }

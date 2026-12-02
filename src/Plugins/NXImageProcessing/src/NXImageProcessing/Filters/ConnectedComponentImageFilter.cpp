@@ -86,7 +86,7 @@ IFilter::PreflightResult ConnectedComponentImageFilter::preflightImpl(const Data
 
   Result<OutputActions> resultOutputActions =
       image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysUInt32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
-  return {std::move(resultOutputActions)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 
 Result<> ConnectedComponentImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,

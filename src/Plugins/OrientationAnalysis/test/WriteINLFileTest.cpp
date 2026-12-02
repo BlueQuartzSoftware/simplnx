@@ -496,7 +496,7 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Rejects a DataArray or Attri
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
   const auto& error = result.output_actions.errors().front();
-  const auto expectedCode = selectAttributeMatrix ? filter_parameter::constants::k_ValidateTypeError : filter_parameter::constants::k_Validate_ArrayType_Error;
+  const auto expectedCode = selectAttributeMatrix ? filter_parameter::constants::k_ValidateTypeError : filter_parameter::constants::k_ValidateArrayTypeError;
   CHECK(error.code == expectedCode);
   CHECK(error.message.find("material_name_array_path") != std::string::npos);
 }

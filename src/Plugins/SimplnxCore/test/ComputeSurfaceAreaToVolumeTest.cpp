@@ -486,7 +486,7 @@ TEST_CASE("SimplnxCore::ComputeSurfaceAreaToVolumeFilter: rejects non-DataArray 
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.errors().size() == 1);
   const auto& error = preflight.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(malformedPath.toString()) != std::string::npos);
   CHECK(error.message.find(useStringArray ? "StringArray" : "NeighborListArray") != std::string::npos);
   CHECK(error.message.find("Select an array of one of these kinds: DataArray") != std::string::npos);

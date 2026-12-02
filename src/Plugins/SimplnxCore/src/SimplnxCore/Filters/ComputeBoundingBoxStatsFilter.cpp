@@ -154,7 +154,7 @@ Parameters ComputeBoundingBoxStatsFilter::parameters() const
                                                           GetDataArrayOnlyTypes(), nx::core::GetAllNumericTypes(), ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.insert(std::make_unique<ArraySelectionParameter>(
       k_UnifiedBoundsPath_Key, "Unified Bounding Boxes Array", "The array containing the min and max point of the bounding box for each feature | tuple ordering {Min-X,Min-Y,Min-Z,Max-X,Max-Y,Max-Z}",
-      DataPath{}, GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypes{DataType::float32}, ArraySelectionParameter::AllowedComponentShapesType{{6}}));
+      DataPath{}, GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::float32}, ArraySelectionParameter::AllowedComponentShapesType{{6}}));
 
   params.insertSeparator(Parameters::Separator{"Output Destination"});
   params.insertLinkableParameter(

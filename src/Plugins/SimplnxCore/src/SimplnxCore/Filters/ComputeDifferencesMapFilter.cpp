@@ -33,7 +33,7 @@ IFilter::PreflightResult ValidateArrayTypes(const DataStructure& dataStructure, 
     else if(dataType != dataArrayPtr->getDataType())
     {
       std::string ss = fmt::format("Selected Attribute Arrays must all be of the same type");
-      return {MakeErrorResult<OutputActions>(-90001, ss)};
+      return {.output_actions = MakeErrorResult<OutputActions>(-90001, ss)};
     }
   }
   return {};

@@ -52,7 +52,7 @@ Parameters MaskImageFilter::parameters() const
                                                           nx::core::image_processing::GetScalarNumericTypes()));
   params.insert(std::make_unique<ArraySelectionParameter>(
       k_MaskImageDataPath_Key, "Mask Cell Data", "The mask image data; must be uint8, uint16, or uint32 and have the same number of tuples as the input.", DataPath{}, GetDataArrayOnlyTypes(),
-      ArraySelectionParameter::AllowedDataTypes{DataType::uint8, DataType::uint16, DataType::uint32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+      ArraySelectionParameter::AllowedDataTypesType{DataType::uint8, DataType::uint16, DataType::uint32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
                                                           "The result of the processing will be stored in this Data Array inside the same group as the input data.", "Output Image Data"));

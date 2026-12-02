@@ -666,7 +666,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Rejects unsupported active vert
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
   const auto& error = preflightResult.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(maskPath.toString()) != std::string::npos);
   CHECK(error.message.find(useStringArray ? "StringArray" : "NeighborListArray") != std::string::npos);
   CHECK(error.message.find("Select an array of one of these kinds: DataArray") != std::string::npos);
@@ -760,7 +760,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Active vertex mask kind errors 
   REQUIRE_NOTHROW(preflightResult = PartitionGeometryFilter().preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  CHECK(preflightResult.output_actions.errors().front().code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(preflightResult.output_actions.errors().front().code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(dataStructure.getAllDataPaths() == initialPaths);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

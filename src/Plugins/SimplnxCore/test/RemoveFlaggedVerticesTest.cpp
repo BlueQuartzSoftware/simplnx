@@ -976,7 +976,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: Reject nonnumeric Feature I
   auto result = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(result.output_actions.errors()[0].code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(result.output_actions.errors()[0].message.find(idsPath.toString()) != std::string::npos);
   CHECK(result.output_actions.errors()[0].message.find("Select an array of one of these kinds: DataArray.") != std::string::npos);
 }

@@ -788,7 +788,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Rejects unsupported array 
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
   const auto& error = preflightResult.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(rejectedPath.toString()) != std::string::npos);
   CHECK(error.message.find(useStringArray ? "StringArray" : "NeighborListArray") != std::string::npos);
   CHECK(error.message.find("Select an array of one of these kinds: DataArray") != std::string::npos);
@@ -874,7 +874,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Feature array-kind errors 
   REQUIRE_NOTHROW(preflightResult = RequireMinNumNeighborsFilter().preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  CHECK(preflightResult.output_actions.errors().front().code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(preflightResult.output_actions.errors().front().code == filter_parameter::constants::k_ValidateArrayTypeError);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

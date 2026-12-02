@@ -843,7 +843,7 @@ TEST_CASE("SimplnxCore::ComputeKMeans: Reject StringArray mask before checking t
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
   const auto& error = preflightResult.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(maskPath.toString()) != std::string::npos);
   CHECK(error.message.find("has kind StringArray") != std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);

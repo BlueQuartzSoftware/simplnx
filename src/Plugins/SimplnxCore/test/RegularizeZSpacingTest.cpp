@@ -1151,7 +1151,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Reject nonnumeric Feature Ids"
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
   const auto& error = result.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(idsPath.toString()) != std::string::npos);
   CHECK(error.message.find("Select an array of one of these kinds: DataArray.") != std::string::npos);
 }

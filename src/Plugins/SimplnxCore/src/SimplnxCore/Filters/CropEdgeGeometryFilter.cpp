@@ -123,7 +123,7 @@ Parameters CropEdgeGeometryFilter::parameters() const
   params.insert(std::make_unique<BoolParameter>(k_RenumberFeatures_Key, "Renumber Features",
                                                 "Renumber Feature Ids to 0..N and resize the cleared Feature Attribute Matrix to the features that remain after cropping", false));
   params.insert(std::make_unique<ArraySelectionParameter>(k_EdgeFeatureIdsPath_Key, "Edge Feature Ids", "Specifies to which feature each edge belongs.", DataPath({"Edge Data", "FeatureIds"}),
-                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypes{DataType::int32},
+                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::int32},
                                                           ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Output Edge Geometry"});

@@ -80,7 +80,7 @@ IFilter::PreflightResult DanielssonDistanceMapImageFilter::preflightImpl(const D
 
   Result<OutputActions> resultOutputActions =
       image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat32Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
-  return {std::move(resultOutputActions)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> DanielssonDistanceMapImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                                        const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const

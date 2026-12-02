@@ -17,10 +17,11 @@
 
 namespace nx::core
 {
-ArraySelectionParameter::ArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue,
-                                                 const AllowedArrayTypes& allowedArrayTypes, const AllowedDataTypes& allowedDataTypes, AllowedComponentShapesType requiredComps, DataLocation location)
+ArraySelectionParameter::ArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue,
+                                                 const AllowedArrayTypesType& allowedArrayTypes, const AllowedDataTypesType& allowedDataTypes, AllowedComponentShapesType requiredComps,
+                                                 DataLocation location)
 : MutableDataParameter(name, humanName, helpText, Category::Required)
-, m_DefaultValue(defaultValue)
+, m_DefaultValue(std::move(defaultValue))
 , m_AllowedArrayTypes(allowedArrayTypes)
 , m_AllowedDataTypes(allowedDataTypes)
 , m_RequiredComponentShapes(std::move(requiredComps))
@@ -97,7 +98,7 @@ typename ArraySelectionParameter::ValueType ArraySelectionParameter::defaultPath
   return m_DefaultValue;
 }
 
-ArraySelectionParameter::AllowedArrayTypes ArraySelectionParameter::allowedArrayTypes() const
+ArraySelectionParameter::AllowedArrayTypesType ArraySelectionParameter::allowedArrayTypes() const
 {
   return m_AllowedArrayTypes;
 }
@@ -159,10 +160,10 @@ Result<> ArraySelectionParameter::validatePath(const DataStructure& dataStructur
     return MakeErrorResult(error->code, std::move(error->message));
   }
 
-  const auto* dataArray = dynamic_cast<const IDataArray*>(iArrayPtr);
-  if(dataArray != nullptr && m_Location != DataLocation::Any)
+  const auto* dataArrayPtr = dynamic_cast<const IDataArray*>(iArrayPtr);
+  if(dataArrayPtr != nullptr && m_Location != DataLocation::Any)
   {
-    const IDataStore::StoreType storeType = dataArray->getStoreType();
+    const IDataStore::StoreType storeType = dataArrayPtr->getStoreType();
     const bool matches =
         (m_Location == DataLocation::InMemory && storeType == IDataStore::StoreType::InMemory) || (m_Location == DataLocation::OutOfCore && storeType == IDataStore::StoreType::OutOfCore);
     if(storeType != IDataStore::StoreType::Empty && !matches)

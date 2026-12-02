@@ -226,7 +226,7 @@ algorithm reads it with the wrong stride: wrong output, or a read past the end.
 
 ```cpp
 params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsPath_Key, "Cell Feature Ids", "...", DataPath{},
-                                                        GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypes{DataType::int32},
+                                                        GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::int32},
                                                         ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 ```
 
@@ -428,8 +428,8 @@ the application. In preflight:
   `MultiArraySelectionParameter` selections validate the path, array kind, declared element types for data arrays
   and neighbor lists, and declared component shapes (by component count). Declare `GetDataArrayOnlyTypes()` for a selection read as
   `IDataArray`. Declare the accepted element types when the selection allows data arrays or neighbor lists. Use
-  `AllowedDataTypes::StringOnly()` when the only allowed kind is `StringArray`. An empty brace initializer for
-  `AllowedDataTypes` fails to compile. A check that needs only the tuple count reads the selection as `IArray`.
+  `AllowedDataTypesType::StringOnly()` when the only allowed kind is `StringArray`. An empty brace initializer for
+  `AllowedDataTypesType` fails to compile. A check that needs only the tuple count reads the selection as `IArray`.
 - Use `getCellData()`, `getVertexAttributeMatrix()`, `getFaceAttributeMatrix()` and similar accessors and check for
   `nullptr`: a geometry can have lost its Attribute Matrix.
 - Use non-throwing library calls (`std::filesystem::directory_iterator(path, errorCode)`,

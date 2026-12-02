@@ -561,12 +561,12 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects Boolean input ar
   const bool modalRanges = GENERATE(false, true);
   CAPTURE(modalRanges);
   DataStructure dataStructure;
-  const auto* group = DataGroup::Create(dataStructure, "Input");
-  REQUIRE(group != nullptr);
+  const auto* groupPtr = DataGroup::Create(dataStructure, "Input");
+  REQUIRE(groupPtr != nullptr);
   const DataPath arrayPath({"Input", "Values"});
   const DataPath featureIdsPath({"Input", "FeatureIds"});
-  REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Values", {2}, {1}, group->getId()) != nullptr);
-  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {2}, {1}, group->getId()) != nullptr);
+  REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Values", {2}, {1}, groupPtr->getId()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "FeatureIds", {2}, {1}, groupPtr->getId()) != nullptr);
 
   const ComputeArrayHistogramByFeatureFilter filter;
   Arguments args = filter.getDefaultArguments();

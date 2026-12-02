@@ -1285,7 +1285,7 @@ TEST_CASE("SimplnxCore::VerifyTriangleWindingFilter: normals repair rejects arra
   REQUIRE(result.output_actions.invalid());
   REQUIRE(result.output_actions.errors().size() == 1);
   const auto& error = result.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find(normalsPath.toString()) != std::string::npos);
 }
 

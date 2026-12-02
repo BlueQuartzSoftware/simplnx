@@ -774,7 +774,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: preflight re
   REQUIRE_NOTHROW(result = FilterType().preflight(ds, args));
   REQUIRE(result.output_actions.invalid());
   REQUIRE(result.output_actions.errors().size() == 1);
-  REQUIRE(result.output_actions.errors()[0].code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  REQUIRE(result.output_actions.errors()[0].code == filter_parameter::constants::k_ValidateArrayTypeError);
   REQUIRE(result.output_actions.errors()[0].message.find("has kind StringArray") != std::string::npos);
   REQUIRE(ds.getDataAs<Float32ArrayType>(k_Output) == nullptr);
 }

@@ -111,12 +111,12 @@ IFilter::PreflightResult ReshapeDataArrayFilter::preflightImpl(const DataStructu
   auto outputArrayPath = inputArrayPath.getParent().createChildPath(fmt::format(".{}", inputArrayPath.getTargetName()));
   if(inputArrayType == IArray::ArrayType::DataArray)
   {
-    auto& inputDataArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
+    const auto& inputDataArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
     resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(inputDataArray.getDataType(), tDims, inputDataArray.getComponentShape(), outputArrayPath));
   }
   else if(inputArrayType == IArray::ArrayType::NeighborListArray)
   {
-    auto& inputNeighborList = dataStructure.getDataRefAs<INeighborList>(inputArrayPath);
+    const auto& inputNeighborList = dataStructure.getDataRefAs<INeighborList>(inputArrayPath);
     resultOutputActions.value().appendAction(std::make_unique<CreateNeighborListAction>(inputNeighborList.getDataType(), tDims, outputArrayPath));
   }
   else

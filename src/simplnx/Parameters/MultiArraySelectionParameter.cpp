@@ -14,13 +14,13 @@
 
 namespace nx::core
 {
-MultiArraySelectionParameter::MultiArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue,
-                                                           const AllowedArrayTypes& allowedArrayTypes, const AllowedDataTypesType& allowedDataTypes, AllowedComponentShapesType requiredComps)
+MultiArraySelectionParameter::MultiArraySelectionParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue,
+                                                           const AllowedArrayTypesType& allowedArrayTypes, const AllowedDataTypesType& allowedDataTypes, AllowedComponentShapesType requiredComps)
 : MutableDataParameter(name, humanName, helpText, Category::Required)
-, m_DefaultValue(defaultValue)
+, m_DefaultValue(std::move(defaultValue))
 , m_AllowedArrayTypes(allowedArrayTypes)
 , m_AllowedDataTypes(allowedDataTypes)
-, m_RequiredComponentShapes(requiredComps)
+, m_RequiredComponentShapes(std::move(requiredComps))
 {
   if(allowedArrayTypes.empty())
   {
@@ -28,8 +28,9 @@ MultiArraySelectionParameter::MultiArraySelectionParameter(const std::string& na
         fmt::format("MultiArraySelectionParameter requires a nonempty AllowedArrayTypes set. Please report this to the developer.\n  Parameter Name:{}\n  Human Name:{}", name, humanName));
   }
 
-  using Kind = IArray::ArrayType;
-  if(allowedDataTypes.dataTypes().empty() && (allowedArrayTypes.contains(Kind::DataArray) || allowedArrayTypes.contains(Kind::NeighborListArray) || allowedArrayTypes.contains(Kind::Any)))
+  using ArrayKindType = IArray::ArrayType;
+  if(allowedDataTypes.dataTypes().empty() &&
+     (allowedArrayTypes.contains(ArrayKindType::DataArray) || allowedArrayTypes.contains(ArrayKindType::NeighborListArray) || allowedArrayTypes.contains(ArrayKindType::Any)))
   {
     throw std::runtime_error(fmt::format("MultiArraySelectionParameter requires a nonempty AllowedDataTypes set when DataArray, NeighborListArray or Any is allowed. Please report this to the "
                                          "developer. \n  Parameter Name:{}\n  Human Name:{}",
@@ -115,7 +116,7 @@ typename MultiArraySelectionParameter::ValueType MultiArraySelectionParameter::d
   return m_DefaultValue;
 }
 
-MultiArraySelectionParameter::AllowedArrayTypes MultiArraySelectionParameter::allowedArrayTypes() const
+MultiArraySelectionParameter::AllowedArrayTypesType MultiArraySelectionParameter::allowedArrayTypes() const
 {
   return m_AllowedArrayTypes;
 }
@@ -157,13 +158,13 @@ Result<> MultiArraySelectionParameter::validatePaths(const DataStructure& dataSt
       errors.push_back(Error{.code = filter_parameter::constants::k_ValidateDoesNotExist, .message = fmt::format("{}Object does not exist at path '{}'", prefix, path.toString())});
       continue;
     }
-    const auto* array = dynamic_cast<const IArray*>(objectPtr);
-    if(array == nullptr)
+    const auto* arrayPtr = dynamic_cast<const IArray*>(objectPtr);
+    if(arrayPtr == nullptr)
     {
       errors.push_back(Error{.code = filter_parameter::constants::k_ValidateTypeError, .message = fmt::format("{}Object at path '{}' is not an IArray type", prefix, path.toString())});
       continue;
     }
-    if(auto error = detail::ValidateArraySelection(*array, path, m_AllowedArrayTypes, m_AllowedDataTypes.dataTypes(), m_RequiredComponentShapes, prefix); error.has_value())
+    if(auto error = detail::ValidateArraySelection(*arrayPtr, path, m_AllowedArrayTypes, m_AllowedDataTypes.dataTypes(), m_RequiredComponentShapes, prefix); error.has_value())
     {
       errors.push_back(std::move(*error));
     }

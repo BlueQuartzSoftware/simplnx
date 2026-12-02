@@ -74,12 +74,12 @@ Parameters WriteOnScaleTableFileFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<ArraySelectionParameter>(
       k_FeatureIdsArrayPath_Key, "Cell Feature Ids", "The feature ID for each cell.", DataPath{}, GetDataArrayOnlyTypes(),
-      ArraySelectionParameter::AllowedDataTypes{DataType::int8, DataType::int16, DataType::int32, DataType::int64, DataType::uint8, DataType::uint16, DataType::uint32, DataType::uint64},
+      ArraySelectionParameter::AllowedDataTypesType{DataType::int8, DataType::int16, DataType::int32, DataType::int64, DataType::uint8, DataType::uint16, DataType::uint32, DataType::uint64},
       ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Input Ensemble Data"});
   params.insert(std::make_unique<ArraySelectionParameter>(k_PhaseNamesArrayPath_Key, "Phase Names", "The name for each positive feature ID.", DataPath{},
-                                                          ArraySelectionParameter::AllowedArrayTypes{IArray::ArrayType::StringArray}, ArraySelectionParameter::AllowedDataTypes::StringOnly(),
+                                                          ArraySelectionParameter::AllowedArrayTypesType{IArray::ArrayType::StringArray}, ArraySelectionParameter::AllowedDataTypesType::StringOnly(),
                                                           ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   return params;

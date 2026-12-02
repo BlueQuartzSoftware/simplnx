@@ -75,7 +75,7 @@ IFilter::PreflightResult NormalizeImageFilter::preflightImpl(const DataStructure
 
   Result<OutputActions> resultOutputActions =
       image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat64Type>(dataStructure, inputValues.input_array_path, imageGeomPath, inputValues.output_array_path);
-  return {std::move(resultOutputActions)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> NormalizeImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                            const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const

@@ -927,7 +927,7 @@ TEST_CASE("SimplnxCore::DBSCAN: Reject StringArray mask before checking tuple co
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors().size() == 1);
   const auto& error = preflightResult.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find("'Mask' has kind StringArray") != std::string::npos);
 }
 

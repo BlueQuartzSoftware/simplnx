@@ -708,7 +708,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: Rejects a DataArray for M
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
   const auto& error = result.output_actions.errors().front();
-  CHECK(error.code == filter_parameter::constants::k_Validate_ArrayType_Error);
+  CHECK(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
   CHECK(error.message.find("material_name_array_path") != std::string::npos);
 }
 
