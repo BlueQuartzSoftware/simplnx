@@ -21,19 +21,16 @@
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
 #include "simplnx/Utilities/SamplingUtils.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
+
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
-#include <optional>
 
 using namespace nx::core;
 
 namespace
 {
-constexpr nx::core::int32 k_AxisConversionRepresentation = -86137;
-constexpr nx::core::int32 k_InvalidPreparedSpacing = -86136;
 constexpr nx::core::int32 k_PreparedCellCountTooLarge = -86229;
 constexpr nx::core::int32 k_PreparedRowCountTooLarge = -86230;
 constexpr nx::core::int32 k_PreparedArrayRowCountTooLarge = -86231;
@@ -58,52 +55,37 @@ constexpr usize k_ProgressRowBatch = 256;
 // This sentinel marks a destination position outside the source bounds.
 constexpr usize k_InvalidAxisIndex = std::numeric_limits<usize>::max();
 
-struct AxisSourceMap
+/**
+ * @brief Maps destination positions on one axis to source cell indices.
+ *
+ * Axis-aligned regular grids make this mapping independent for each axis. Precomputation removes bounds checks and division from the voxel loop.
+ *
+ * @param destDimSize Number of destination coordinates to resolve along this axis
+ * @param destOriginComp Destination Image Geometry origin component for this axis
+ * @param destSpacingComp Destination Image Geometry spacing component for this axis
+ * @param srcDimSize Source Image Geometry dimension for this axis
+ * @param srcOriginComp Source Image Geometry origin component for this axis
+ * @param srcSpacingComp Source Image Geometry spacing component for this axis
+ * @return Source indices or k_InvalidAxisIndex for positions outside the source bounds.
+ */
+std::vector<usize> ComputeAxisSrcIndices(usize destDimSize, float64 destOriginComp, float64 destSpacingComp, usize srcDimSize, float64 srcOriginComp, float64 srcSpacingComp)
 {
-  std::vector<usize> indices;
-  std::optional<usize> first_unsafe;
-  bool has_candidate = false;
-};
-
-AxisSourceMap MapSourceAxis(usize destDim, float64 destOrigin, float64 destSpacing, usize srcDim, float64 srcOrigin, float64 srcSpacing)
-{
-  AxisSourceMap map{std::vector<usize>(destDim, k_InvalidAxisIndex), std::nullopt, false};
-  const float64 sourceMaximum = static_cast<float64>(srcDim) * srcSpacing + srcOrigin;
-  const float64 exclusiveBound = std::ldexp(1.0, std::numeric_limits<usize>::digits);
-  for(usize index = 0; index < destDim; ++index)
+  std::vector<usize> srcIndices(destDimSize, k_InvalidAxisIndex);
+  const float64 srcMaxCoord = static_cast<float64>(srcDimSize) * srcSpacingComp + srcOriginComp;
+  for(usize i = 0; i < destDimSize; i++)
   {
-    const float64 coordinate = static_cast<float64>(index) * destSpacing + destOrigin;
-    if(coordinate < srcOrigin || coordinate > sourceMaximum)
+    const float64 destCoord = static_cast<float64>(i) * destSpacingComp + destOriginComp;
+    if(destCoord < srcOriginComp || destCoord > srcMaxCoord)
     {
       continue;
     }
-    const float64 quotient = std::floor((coordinate - srcOrigin) / srcSpacing);
-    if(!std::isfinite(quotient) || quotient < 0 || quotient >= exclusiveBound)
+    const auto srcIdx = static_cast<usize>(std::floor((destCoord - srcOriginComp) / srcSpacingComp));
+    if(srcIdx < srcDimSize)
     {
-      // The source dimension is outside the range of valid source indexes.
-      map.indices[index] = srcDim;
-      if(!map.first_unsafe.has_value())
-      {
-        map.first_unsafe = index;
-      }
-      map.has_candidate = true;
-      continue;
-    }
-    const usize sourceIndex = static_cast<usize>(quotient);
-    if(sourceIndex < srcDim)
-    {
-      map.indices[index] = sourceIndex;
-      map.has_candidate = true;
+      srcIndices[i] = srcIdx;
     }
   }
-  return map;
-}
-
-std::string AxisConversionMessage(usize index, float64 destOrigin, float64 destSpacing, usize srcDim, float64 srcOrigin, float64 srcSpacing)
-{
-  const float64 coordinate = static_cast<float64>(index) * destSpacing + destOrigin;
-  return fmt::format("Resampling cannot find a source cell for destination index {} at coordinate {}. Check the source origin ({}), spacing ({}), and cell count ({}).", index, coordinate, srcOrigin,
-                     srcSpacing, srcDim);
+  return srcIndices;
 }
 
 /**
@@ -141,33 +123,10 @@ public:
     const FloatVec3Type destOrigin = m_DestImageGeom.getOrigin();
     const FloatVec3Type destSpacing = m_DestImageGeom.getSpacing();
 
-    std::array<AxisSourceMap, 3> maps;
-    bool hasUnsafe = false;
-    bool allTuplesOutside = false;
-    for(usize axis = 0; axis < maps.size(); ++axis)
-    {
-      maps[axis] = MapSourceAxis(destDims[axis], destOrigin[axis], destSpacing[axis], srcDims[axis], srcOrigin[axis], srcSpacing[axis]);
-      hasUnsafe |= maps[axis].first_unsafe.has_value();
-      allTuplesOutside |= !maps[axis].has_candidate;
-    }
-
-    if(hasUnsafe && !allTuplesOutside)
-    {
-      // Every combination of axis positions occurs in the destination grid. An unsafe position
-      // needs conversion if each other axis has at least one position that is not exterior.
-      for(usize axis = 0; axis < maps.size(); ++axis)
-      {
-        if(maps[axis].first_unsafe.has_value())
-        {
-          const auto message = AxisConversionMessage(*maps[axis].first_unsafe, destOrigin[axis], destSpacing[axis], srcDims[axis], srcOrigin[axis], srcSpacing[axis]);
-          m_TaskResult.store(MakeErrorResult(k_AxisConversionRepresentation, fmt::format("Image Geometry '{}' ({} axis). {}", m_SrcImageGeom.getName(), "XYZ"[axis], message)));
-          return;
-        }
-      }
-    }
-    const auto& xIndices = maps[0].indices;
-    const auto& yIndices = maps[1].indices;
-    const auto& zIndices = maps[2].indices;
+    // Precompute the independent source-cell mapping for each axis.
+    const std::vector<usize> xIndices = ComputeAxisSrcIndices(destDims[0], destOrigin[0], destSpacing[0], srcDims[0], srcOrigin[0], srcSpacing[0]);
+    const std::vector<usize> yIndices = ComputeAxisSrcIndices(destDims[1], destOrigin[1], destSpacing[1], srcDims[1], srcOrigin[1], srcSpacing[1]);
+    const std::vector<usize> zIndices = ComputeAxisSrcIndices(destDims[2], destOrigin[2], destSpacing[2], srcDims[2], srcOrigin[2], srcSpacing[2]);
 
     const usize numComponents = m_DestArray.getNumberOfComponents();
     const usize destRowLength = destDims[0] * numComponents;
@@ -177,8 +136,8 @@ public:
     ScratchBuffer<T> destRowBuffer(destRowLength);
     ScratchBuffer<T> srcRowBuffer(srcRowLength);
 
-    // Clear a row only if it contains exterior cells. The gather overwrites every mapped value.
-    const bool zeroFillAll = hasUnsafe && allTuplesOutside;
+    // When every destination column maps to a source column the gather below overwrites the whole row,
+    // so the row only needs to be zeroed when some column (or the whole row) has no source.
     const bool anyUnmappedX = std::ranges::find(xIndices, k_InvalidAxisIndex) != xIndices.end();
 
     bool haveCachedSrcRow = false;
@@ -200,10 +159,11 @@ public:
       for(usize y = 0; y < destDims[1]; y++)
       {
         const usize yIndex = yIndices[y];
-        const bool rowHasSource = !zeroFillAll && (zIndex != k_InvalidAxisIndex) && (yIndex != k_InvalidAxisIndex);
+        const bool rowHasSource = (zIndex != k_InvalidAxisIndex) && (yIndex != k_InvalidAxisIndex);
 
         if(!rowHasSource || anyUnmappedX)
         {
+          // Matches the original per-voxel fillTuple(0) fallback for an out-of-bounds source lookup.
           std::fill_n(destRowBuffer.data(), destRowLength, static_cast<T>(0));
         }
 
@@ -296,11 +256,12 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
     {
       spacing = inputValues.spacing[axis];
     }
-    if(inputValues.resampling_mode != k_SpacingModeIndex && std::isfinite(spacing) && spacing <= 0)
+    // The input spacing and the parameters are positive, so only float32 underflow or overflow gives an invalid spacing.
+    if(inputValues.resampling_mode != k_SpacingModeIndex && !(std::isfinite(spacing) && spacing > 0))
     {
       return MakeErrorResult<ResampledImageLayout>(k_DerivedSpacingRepresentation,
-                                                   fmt::format("Image Geometry '{}' has invalid output spacing on the {} axis ({}). The input spacing is {} and the input dimension is {}. "
-                                                               "Use positive input spacing and check the active resampling setting.",
+                                                   fmt::format("Image Geometry '{}' would have an output spacing on the {} axis ({}) that a float32 cannot hold. The input spacing is {} and the "
+                                                               "input dimension is {}. Check the active resampling setting.",
                                                                inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], spacing, sourceSpacing[axis], sourceDimensions[axis]));
     }
     layout.spacing[axis] = spacing;
@@ -336,16 +297,7 @@ Result<> ValidatePreparedGeometry(const DataStructure& dataStructure, const Resa
   {
     const auto& geometry = dataStructure.getDataRefAs<ImageGeom>(path);
     const auto dimensions = geometry.getDimensions();
-    const auto spacing = geometry.getSpacing();
     usize tuples = 1;
-    for(usize axis = 0; axis < 3; ++axis)
-    {
-      if(std::isfinite(spacing[axis]) && spacing[axis] <= 0)
-      {
-        return MakeErrorResult(k_InvalidPreparedSpacing,
-                               fmt::format("Image Geometry '{}' has invalid spacing on the {} axis ({}). Correct the image spacing to a positive value.", path.toString(), "XYZ"[axis], spacing[axis]));
-      }
-    }
     if(dimensions[0] == 0 || dimensions[1] == 0 || dimensions[2] == 0)
     {
       tuples = 0;

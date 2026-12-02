@@ -56,7 +56,7 @@ struct ResampledImageLayout
  * @param source Provides geometry dimensions and spacing, which can be provisional during preflight.
  * @param inputValues Selects the active resampling formula and parameters.
  * @pre Active parameter vectors have three components and valid domains.
- * @return The layout, or an error for finite nonpositive derived spacing or an unrepresentable cell count.
+ * @return The layout, or an error for a derived spacing or cell count that cannot be represented.
  */
 SIMPLNX_EXPORT Result<ResampledImageLayout> ComputeResampledImageLayout(const ImageGeom& source, const ResampleImageGeomInputValues& inputValues);
 
@@ -65,8 +65,7 @@ SIMPLNX_EXPORT Result<ResampledImageLayout> ComputeResampledImageLayout(const Im
  * @brief Copies Image Geometry cell data to a preflight-created regular grid.
  *
  * Each destination cell uses the source cell that contains its minimum corner. A corner outside the source bounds produces a zero tuple.
- * Axis lookup tables avoid repeated coordinate division. An unsafe index conversion fails before the copy when a destination cell needs it.
- * Each array uses one source-row buffer and one destination-row buffer.
+ * Axis lookup tables avoid repeated coordinate division. Each array uses one source-row buffer and one destination-row buffer.
  *
  * Cell arrays run as independent parallel tasks. Each task checks cancellation between destination Z slices.
  * Thus, cancellation can leave arrays at different completed slices. Source and destination bulk-I/O failures stop the affected task.

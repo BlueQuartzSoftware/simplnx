@@ -21,72 +21,40 @@ namespace
 constexpr usize k_InvalidPartitionIndex = std::numeric_limits<usize>::max();
 
 /**
- * @brief Tries to map an image axis to flat partition-index contributions.
- * @param inputGrid Supplies the input cell centers.
- * @param partitionGrid Defines the cells that receive the input centers.
- * @param axis Selects X, Y or Z.
- * @param stride Gives the partition index increment for one cell along the axis.
- * @return Offsets or exterior sentinels. An unsafe conversion requires checking actual input tuples.
+ * @brief Maps input cell centers on one axis to flattened partition offsets.
+ * @param inputDimension Specifies input cells on the axis.
+ * @param inputOrigin Specifies input origin on the axis.
+ * @param inputSpacing Specifies input spacing on the axis.
+ * @param partitionDimension Specifies partition cells on the axis.
+ * @param partitionOrigin Specifies partition origin on the axis.
+ * @param partitionSpacing Specifies partition spacing on the axis.
+ * @param partitionIndexMultiplier Converts an axis index to a flat-index contribution.
+ * @return Partition offsets, or an invalid sentinel for exterior cell centers.
+ *
+ * Precomputed axis maps avoid repeated coordinate queries in the ImageGeom fast path.
  */
-std::optional<std::vector<usize>> CreateImageAxisPartitionIndices(const ImageGeom& inputGrid, const ImageGeom& partitionGrid, usize axis, usize stride)
+std::vector<usize> CreateImageAxisPartitionIndices(usize inputDimension, float32 inputOrigin, float32 inputSpacing, usize partitionDimension, float32 partitionOrigin, float32 partitionSpacing,
+                                                   usize partitionIndexMultiplier)
 {
-  const auto inputDimension = inputGrid.getDimensions()[axis];
-  const auto inputOrigin = inputGrid.getOrigin()[axis];
-  const auto inputSpacing = inputGrid.getSpacing()[axis];
-  const auto partitionDimension = partitionGrid.getDimensions()[axis];
-  const auto partitionOrigin = partitionGrid.getOrigin()[axis];
-  const auto partitionSpacing = partitionGrid.getSpacing()[axis];
   std::vector<usize> partitionIndices(inputDimension, k_InvalidPartitionIndex);
-  for(usize index = 0; index < inputDimension; ++index)
+  const float64 partitionMax = static_cast<float64>(partitionDimension) * partitionSpacing + partitionOrigin;
+
+  for(usize index = 0; index < inputDimension; index++)
   {
     const float64 coordinate = static_cast<float64>(index) * inputSpacing + inputOrigin + (0.5 * inputSpacing);
-    const auto mapped = detail::TryMapPartitionAxis(coordinate, partitionDimension, partitionOrigin, partitionSpacing);
-    if(!mapped.has_value())
+    if(coordinate < partitionOrigin || coordinate > partitionMax)
     {
-      return {};
+      continue;
     }
-    if(*mapped < partitionDimension)
-    {
-      partitionIndices[index] = *mapped * stride;
-    }
-  }
-  return {std::move(partitionIndices)};
-}
 
-/**
- * @brief Checks whether every rectilinear axis can use the Direct worker.
- * @param grid Supplies the input dimensions.
- * @param partitionGrid Defines the cells that receive the input centers.
- * @param centers Reads the input centers through contiguous buffers.
- * @param shouldCancel Stops the proof when true.
- * @return True for safe axes, false if actual tuples need checking, or a store read error.
- */
-Result<bool> CanMapRectGridAxes(const RectGridGeom& grid, const ImageGeom& partitionGrid, detail::RectGridPartitionCenters& centers, const std::atomic_bool& shouldCancel)
-{
-  const auto inputDimensions = grid.getDimensions();
-  const auto dimensions = partitionGrid.getDimensions();
-  const auto origin = partitionGrid.getOrigin();
-  const auto spacing = partitionGrid.getSpacing();
-  for(usize axis = 0; axis < 3; ++axis)
-  {
-    for(usize index = 0; index < inputDimensions[axis]; ++index)
+    const usize partitionIndex = static_cast<usize>(std::floor((coordinate - partitionOrigin) / partitionSpacing));
+    if(partitionIndex < partitionDimension)
     {
-      if(shouldCancel)
-      {
-        return {false};
-      }
-      auto center = centers.readAxis(axis, index);
-      if(center.invalid())
-      {
-        return ConvertInvalidResult<bool>(std::move(center));
-      }
-      if(!detail::TryMapPartitionAxis(center.value(), dimensions[axis], origin[axis], spacing[axis]).has_value())
-      {
-        return {false};
-      }
+      partitionIndices[index] = partitionIndex * partitionIndexMultiplier;
     }
   }
-  return {true};
+
+  return partitionIndices;
 }
 
 /**
@@ -465,56 +433,28 @@ Result<> PartitionGeometryDirect::partitionCellBasedGeometry(const IGridGeometry
     algStores.push_back(&rectGrid->getZBoundsRef().getDataStoreRef());
   }
   dataAlg.requireStoresInMemory(algStores);
-  const DataPath& inputPath = m_InputValues->input_geometry_to_partition;
 
   auto* inMemoryPartitionIdsStorePtr = dynamic_cast<Int32DataStoreType*>(&partitionIdsStore);
   if(inputGeometry.getGeomType() == IGeometry::Type::Image && inMemoryPartitionIdsStorePtr != nullptr)
   {
     const auto& imageGeom = dynamic_cast<const ImageGeom&>(inputGeometry);
-    const auto partitionDims = psImageGeom.getDimensions();
-    const auto xIndices = CreateImageAxisPartitionIndices(imageGeom, psImageGeom, 0, 1);
-    const auto yIndices = CreateImageAxisPartitionIndices(imageGeom, psImageGeom, 1, partitionDims[0]);
-    const auto zIndices = CreateImageAxisPartitionIndices(imageGeom, psImageGeom, 2, partitionDims[0] * partitionDims[1]);
-    if(xIndices.has_value() && yIndices.has_value() && zIndices.has_value())
-    {
-      dataAlg.execute(PartitionImageGeometryImpl(dims, *xIndices, *yIndices, *zIndices, inMemoryPartitionIdsStorePtr->data(), m_InputValues->starting_feature_id, outOfBoundsValue, m_ShouldCancel));
-      return {};
-    }
+    const SizeVec3Type partitionDimensions = psImageGeom.getDimensions();
+    const FloatVec3Type inputOrigin = imageGeom.getOrigin();
+    const FloatVec3Type inputSpacing = imageGeom.getSpacing();
+    const FloatVec3Type partitionOrigin = psImageGeom.getOrigin();
+    const FloatVec3Type partitionSpacing = psImageGeom.getSpacing();
+
+    const std::vector<usize> xPartitionIndices = CreateImageAxisPartitionIndices(dims[0], inputOrigin[0], inputSpacing[0], partitionDimensions[0], partitionOrigin[0], partitionSpacing[0], 1);
+    const std::vector<usize> yPartitionIndices =
+        CreateImageAxisPartitionIndices(dims[1], inputOrigin[1], inputSpacing[1], partitionDimensions[1], partitionOrigin[1], partitionSpacing[1], partitionDimensions[0]);
+    const std::vector<usize> zPartitionIndices =
+        CreateImageAxisPartitionIndices(dims[2], inputOrigin[2], inputSpacing[2], partitionDimensions[2], partitionOrigin[2], partitionSpacing[2], partitionDimensions[0] * partitionDimensions[1]);
+
+    dataAlg.execute(PartitionImageGeometryImpl(dims, xPartitionIndices, yPartitionIndices, zPartitionIndices, inMemoryPartitionIdsStorePtr->data(), m_InputValues->starting_feature_id,
+                                               outOfBoundsValue, m_ShouldCancel));
+    return {};
   }
 
-  // The fast axis proof can fail for an axis that no actual cell needs to convert.
-  std::optional<detail::RectGridPartitionCenters> rectCenters;
-  bool axesAreSafe = false;
-  if(rectGrid != nullptr)
-  {
-    rectCenters.emplace(*rectGrid);
-    auto checked = CanMapRectGridAxes(*rectGrid, psImageGeom, *rectCenters, m_ShouldCancel);
-    if(checked.invalid())
-    {
-      return ConvertResult(std::move(checked));
-    }
-    axesAreSafe = checked.value();
-  }
-  if(!axesAreSafe)
-  {
-    for(usize index = 0; index < partitionIdsStore.getNumberOfTuples(); ++index)
-    {
-      if(m_ShouldCancel)
-      {
-        return {};
-      }
-      auto coordinate = rectCenters.has_value() ? rectCenters->readTuple(index) : Result<Vec3<float64>>{inputGeometry.getCoords(index)};
-      if(coordinate.invalid())
-      {
-        return ConvertResult(std::move(coordinate));
-      }
-      auto checked = ComputeCheckedPartitionIndex(psImageGeom, coordinate.value(), inputPath, index);
-      if(checked.invalid())
-      {
-        return ConvertResult(std::move(checked));
-      }
-    }
-  }
   dataAlg.execute(PartitionCellBasedGeometryImpl(inputGeometry, partitionIdsStore, psImageGeom, m_InputValues->starting_feature_id, outOfBoundsValue, m_ShouldCancel));
 
   return {};

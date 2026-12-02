@@ -88,8 +88,7 @@ This filter uses flat arrays rather than variable-length lists, so memory usage 
 ### Voxel Index Computation
 
 The filter uses the vertex coordinates and the origin, spacing, and dimensions of **Interpolated Image Geometry** to find each vertex's destination cell.
-The filter skips masked and exterior vertices. It stops if a coordinate that needs a cell index cannot convert to one.
-Check the coordinates in **Vertex Geometry to Interpolate** and the origin and spacing in **Interpolated Image Geometry**.
+The filter skips masked and exterior vertices. It stops if a vertex coordinate cannot convert to a cell index.
 
 ### Valid Parameter Values
 
@@ -98,7 +97,7 @@ A zero extent limits the contribution to the center cell along that axis.
 
 When **Interpolation Technique** is *Gaussian*, each **Gaussian Sigmas** value must be from 0.001 to 1000 cells, inclusive.
 
-The filter uses the image spacing to calculate the kernel size in cells. Finite spacing values must be greater than zero.
+The filter uses the image spacing to calculate the kernel size in cells.
 If preflight cannot calculate a valid kernel, the filter warns and tries again during the run.
 If the kernel is still too large, decrease **Kernel Size** or use a grid with larger spacing.
 

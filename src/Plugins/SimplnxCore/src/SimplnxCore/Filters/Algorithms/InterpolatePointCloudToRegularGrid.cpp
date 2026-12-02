@@ -49,7 +49,7 @@ Result<std::optional<usize>> ComputeCheckedVertexIndex(const ImageGeom& image, c
     if(!std::isfinite(quotient) || quotient < 0 || static_cast<float64>(quotient) >= exclusiveBound)
     {
       return MakeErrorResult<std::optional<usize>>(k_VertexIndexConversion, fmt::format("The {} coordinate ({}) of vertex {} in Vertex Geometry to Interpolate '{}' cannot map to a cell in "
-                                                                                        "Interpolated Image Geometry '{}'. Check the vertex coordinates and the image origin and spacing.",
+                                                                                        "Interpolated Image Geometry '{}'. Check the vertex coordinates.",
                                                                                         "XYZ"[axis], coordinates[axis], vertex, input.vertex_geom_path.toString(), input.image_geom_path.toString()));
     }
     indices[axis] = static_cast<usize>(quotient);
@@ -801,12 +801,6 @@ Result<InterpolationKernelLayout> InterpolatePointCloudToRegularGrid::ComputeKer
   const auto spacing = image.getSpacing();
   for(usize axis = 0; axis < 3; ++axis)
   {
-    if(std::isfinite(spacing[axis]) && spacing[axis] <= 0)
-    {
-      return MakeErrorResult<InterpolationKernelLayout>(k_InvalidImageSpacing,
-                                                        fmt::format("Interpolated Image Geometry '{}' has invalid spacing on the {} axis ({}). Correct the image spacing to a positive value.",
-                                                                    inputValues.image_geom_path.toString(), "XYZ"[axis], spacing[axis]));
-    }
     const float32 radius = inputValues.kernel_size[axis] < spacing[axis] ? 0.0F : std::ceil((inputValues.kernel_size[axis] / spacing[axis]) * 0.5F);
     const float64 exclusiveBound = std::ldexp(1.0, 62);
     if(!std::isfinite(radius) || radius < 0 || static_cast<float64>(radius) >= exclusiveBound)

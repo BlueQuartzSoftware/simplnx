@@ -139,11 +139,6 @@ Result<> PartitionGeometryScanline::partitionCellBasedGeometry(const IGridGeomet
 {
   const usize numTuples = partitionIdsStore.getNumberOfTuples();
   auto partitionIdsBuffer = std::make_unique<int32[]>(std::min(k_ChunkTuples, numTuples));
-  std::optional<detail::RectGridPartitionCenters> rectCenters;
-  if(const auto* rectGrid = dynamic_cast<const RectGridGeom*>(&inputGeometry); rectGrid != nullptr)
-  {
-    rectCenters.emplace(*rectGrid);
-  }
 
   for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
   {
@@ -155,18 +150,8 @@ Result<> PartitionGeometryScanline::partitionCellBasedGeometry(const IGridGeomet
     const usize count = std::min(k_ChunkTuples, numTuples - offset);
     for(usize chunkIndex = 0; chunkIndex < count; chunkIndex++)
     {
-      const usize index = offset + chunkIndex;
-      auto coordinate = rectCenters.has_value() ? rectCenters->readTuple(index) : Result<Vec3<float64>>{inputGeometry.getCoords(index)};
-      if(coordinate.invalid())
-      {
-        return ConvertResult(std::move(coordinate));
-      }
-      auto checkedIndex = ComputeCheckedPartitionIndex(psImageGeom, coordinate.value(), m_InputValues->input_geometry_to_partition, index);
-      if(checkedIndex.invalid())
-      {
-        return ConvertResult(std::move(checkedIndex));
-      }
-      const auto& partitionIndexResult = checkedIndex.value();
+      const Vec3<float64> coord = inputGeometry.getCoords(offset + chunkIndex);
+      const auto partitionIndexResult = psImageGeom.getIndex(coord[0], coord[1], coord[2]);
       partitionIdsBuffer[chunkIndex] = partitionIndexResult.has_value() ? static_cast<int32>(*partitionIndexResult) + m_InputValues->starting_feature_id : outOfBoundsValue;
     }
 

@@ -102,10 +102,6 @@ public:
    */
   static constexpr int32 k_KernelRadiusRepresentation = -86165;
   /**
-   * @brief Identifies a finite input image spacing that is zero or negative.
-   */
-  static constexpr int32 k_InvalidImageSpacing = -86224;
-  /**
    * @brief Identifies a kernel width that exceeds the size type.
    */
   static constexpr int32 k_KernelWidthTooLarge = -86225;
@@ -124,10 +120,10 @@ public:
 
   /**
    * @brief Computes representable kernel extents from final image spacing.
-   * @param image Provides physical cell spacing, possibly provisional during preflight.
+   * @param image Provides the physical cell spacing.
    * @param inputValues Provides finite nonnegative physical kernel extents and the image path.
    * @pre kernelSize has three finite nonnegative components.
-   * @return The layout, or an error for finite nonpositive spacing or an unrepresentable kernel.
+   * @return The layout, or an error for a kernel that cannot be represented.
    */
   static Result<InterpolationKernelLayout> ComputeKernelLayout(const ImageGeom& image, const InterpolatePointCloudToRegularGridInputValues& inputValues);
 

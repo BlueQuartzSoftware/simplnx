@@ -75,7 +75,7 @@ If the stack is too large, decrease **Scaling (%)** or **Exact 2D Dimensions (Pi
 
 If preflight cannot calculate a valid output cell count or spacing, it warns and uses a temporary size for the preview.
 The filter calculates the size again as it reads each image. If that calculation fails, it stops before it copies that image.
-Cells outside the source image receive zero values. If an output cell needs a source index that cannot be calculated, the filter stops before it copies that image.
+Cells outside the source image receive zero values.
 Images copied earlier can remain in the output.
 
 ### Grayscale Conversion

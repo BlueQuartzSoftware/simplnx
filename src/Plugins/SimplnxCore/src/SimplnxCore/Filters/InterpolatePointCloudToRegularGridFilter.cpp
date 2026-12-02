@@ -23,7 +23,6 @@ namespace
 constexpr int32 k_KernelRadiusWarning = -86168;
 constexpr int32 k_KernelProductWarning = -86169;
 constexpr int32 k_KernelStorageWarning = -86170;
-constexpr int32 k_InvalidImageSpacingWarning = -86244;
 constexpr int32 k_KernelWidthWarning = -86245;
 constexpr int32 k_KernelContainerWarning = -86246;
 } // namespace
@@ -287,9 +286,6 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
     int32 warning = error.code;
     switch(error.code)
     {
-    case InterpolatePointCloudToRegularGrid::k_InvalidImageSpacing:
-      warning = k_InvalidImageSpacingWarning;
-      break;
     case InterpolatePointCloudToRegularGrid::k_KernelWidthTooLarge:
       warning = k_KernelWidthWarning;
       break;

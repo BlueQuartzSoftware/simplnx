@@ -2141,7 +2141,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Resampled stack product must
   CHECK(message.find(mode == 1 ? "Exact 2D Dimensions (Pixels)" : "Scaling (%)") == std::string::npos);
 }
 
-TEST_CASE("NXImageProcessing::ReadImageStackFilter: Calculated cell count warning uses shared terminology", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Derived spacing overflow warning uses shared terminology", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
 {
   DataStructure ds;
   auto args = CreateResamplingDomainStackArgs("ReadImageStackDerivedSpacing");
@@ -2156,7 +2156,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Calculated cell count warnin
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.warnings().size() == 1);
   const auto& countWarning = preflight.output_actions.warnings().front();
-  CHECK(countWarning.code == -86130);
+  CHECK(countWarning.code == -86129);
   CHECK(countWarning.message.find("output spacing") != std::string::npos);
   CHECK(countWarning.message.find("Scale Factor (percentages)") == std::string::npos);
   CHECK(countWarning.message.find("Exact Dimensions (pixels)") == std::string::npos);
@@ -2164,7 +2164,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Calculated cell count warnin
   const auto execution = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
   REQUIRE(execution.result.errors().size() == 1);
-  CHECK(execution.result.errors()[0].code == -86127);
+  CHECK(execution.result.errors()[0].code == -86126);
 }
 
 TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact stack product covers requested and planned dimensions", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")

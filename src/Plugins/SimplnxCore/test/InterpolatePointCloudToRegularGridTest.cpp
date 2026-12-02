@@ -731,26 +731,6 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
     expectedCode = -86165;
     context = "radius";
   }
-  SECTION("Invalid geometry spacing")
-  {
-    REQUIRE(image->setSpacing({0, 1, 1}).invalid());
-    input.kernel_size = {1, 1, 1};
-    expectedCode = -86224;
-    context = "invalid spacing";
-  }
-  SECTION("Infinite spacing")
-  {
-    const auto spacing = GENERATE(std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-    REQUIRE(image->setSpacing({spacing, 1, 1}).valid());
-    input.kernel_size = {1, 0, 0};
-  }
-  SECTION("NaN radius")
-  {
-    REQUIRE(image->setSpacing({std::numeric_limits<float32>::quiet_NaN(), 1, 1}).invalid());
-    input.kernel_size = {1, 0, 0};
-    expectedCode = -86165;
-    context = "radius";
-  }
   SECTION("Product overflow")
   {
     input.kernel_size = std::vector<float32>(3, std::ldexp(1.0F, 22));
@@ -823,28 +803,6 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel executi
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
   CHECK(result.result.errors()[0].code == -86165 - row);
-}
-
-TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Invalid spacing warning", "[SimplnxCore][GeometryCountControls]")
-{
-  DataStructure ds;
-  auto args = CreateCountInterpolationFixture(ds);
-  const DataPath imagePath({"Image"});
-  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(imagePath));
-  const bool nanSpacing = GENERATE(false, true);
-  REQUIRE(ds.getDataRefAs<ImageGeom>(imagePath).setSpacing({nanSpacing ? std::numeric_limits<float32>::quiet_NaN() : 0.0F, 1, 1}).invalid());
-
-  const InterpolatePointCloudToRegularGridFilter filter;
-  const auto preflight = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  REQUIRE(preflight.output_actions.warnings().size() == 1);
-  CHECK(preflight.output_actions.warnings()[0].code == (nanSpacing ? -86168 : -86244));
-  CHECK(preflight.output_actions.warnings()[0].message.find(nanSpacing ? "radius" : "invalid spacing") != std::string::npos);
-
-  const auto result = filter.execute(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
-  REQUIRE(result.result.errors().size() == 1);
-  CHECK(result.result.errors()[0].code == (nanSpacing ? -86165 : -86224));
 }
 
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel container boundary", "[SimplnxCore][GeometryCountControls]")
@@ -983,6 +941,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional ke
       first.insertOrAssign(ApplyTransformationToGeometryFilter::k_TransformationType_Key, uint64{1});
       first.insertOrAssign(ApplyTransformationToGeometryFilter::k_InterpolationType_Key, uint64{0});
       first.insertOrAssign(ApplyTransformationToGeometryFilter::k_ComputedTransformationMatrix_Key, DataPath({"Matrix"}));
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_ClearFeatureAttributeMatrix_Key, false);
       REQUIRE(pipeline.push_back(std::make_unique<ApplyTransformationToGeometryFilter>(), first));
     }
     else
@@ -1082,20 +1041,9 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
       CHECK(ds.getDataRefAs<Float32ArrayType>(meanPath)[0] == expected);
     }
   };
-  SECTION("NaN origin")
-  {
-    REQUIRE(image.setOrigin({k_Nan, 0, 0}).invalid());
-    executeAndCheck(true);
-  }
   SECTION("NaN vertex")
   {
     vertices[0] = k_Nan;
-    executeAndCheck(true);
-  }
-  SECTION("Infinite offset and spacing")
-  {
-    vertices[0] = k_Inf;
-    REQUIRE(image.setSpacing({k_Inf, 1, 1}).invalid());
     executeAndCheck(true);
   }
   SECTION("Masked NaN vertex")
@@ -1125,12 +1073,5 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
     vertices[axis] = 1;
     vertices[axis + 1] = k_Nan;
     executeAndCheck(false);
-  }
-  SECTION("Infinite spacing")
-  {
-    const auto spacing = GENERATE_COPY(k_Inf, -k_Inf);
-    CAPTURE(spacing);
-    REQUIRE(image.setSpacing({spacing, 1, 1}).valid());
-    executeAndCheck(false, spacing > 0 ? 7 : 0);
   }
 }

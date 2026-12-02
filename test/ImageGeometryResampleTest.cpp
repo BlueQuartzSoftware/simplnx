@@ -70,8 +70,8 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
     REQUIRE(source->setSpacing({3e38F, 1, 1}).valid());
     input.resampling_mode = 2;
     input.exact_dimensions = {1, 1, 1};
-    expectedCode = -86127;
-    context = "calculated cell count on the X axis";
+    expectedCode = -86126;
+    context = "output spacing on the X axis (inf)";
   }
   SECTION("Spacing underflow")
   {
@@ -80,7 +80,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
     input.resampling_mode = 1;
     input.scaling = {200, 100, 100};
     expectedCode = -86126;
-    context = "invalid output spacing on the X axis (0)";
+    context = "output spacing on the X axis (0)";
   }
   SECTION("Dimension exclusive bound")
   {
@@ -221,58 +221,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   }
   REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Destination"})));
   auto& destination = ds.getDataRefAs<ImageGeom>(DataPath({"Destination"}));
-  int32 expectedCode = -86136;
-  constexpr auto k_Nan = std::numeric_limits<float32>::quiet_NaN();
-  constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
-  SECTION("NaN spacing")
-  {
-    REQUIRE(destination.setSpacing({k_Nan, 1, 1}).invalid());
-    expectedCode = -86137;
-  }
-  SECTION("Finite nonpositive spacing")
-  {
-    REQUIRE(destination.setSpacing({0, 1, 1}).invalid());
-  }
-  SECTION("Infinite destination origin")
-  {
-    REQUIRE(destination.setOrigin({k_Inf, 0, 0}).invalid());
-    expectedCode = 0;
-  }
-  SECTION("Coincident infinite origins")
-  {
-    REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Source"})));
-    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Source"})).setOrigin({k_Inf, 0, 0}).invalid());
-    REQUIRE(destination.setOrigin({k_Inf, 0, 0}).invalid());
-    expectedCode = -86137;
-  }
-  SECTION("Exterior axis with unsafe axes")
-  {
-    const usize outside = GENERATE(usize{0}, usize{1}, usize{2});
-    CAPTURE(outside);
-    FloatVec3Type origin = {k_Nan, k_Nan, k_Nan};
-    origin[outside] = k_Inf;
-    REQUIRE(destination.setOrigin(origin).valid());
-    expectedCode = 0;
-  }
-  SECTION("Unsafe origin with interior coordinates")
-  {
-    REQUIRE(destination.setOrigin({0, k_Nan, 0}).invalid());
-    expectedCode = -86137;
-  }
-  SECTION("Unsafe axes with interior coordinates")
-  {
-    const usize inside = GENERATE(usize{0}, usize{1}, usize{2});
-    CAPTURE(inside);
-    FloatVec3Type origin = {k_Nan, k_Nan, k_Nan};
-    origin[inside] = 0;
-    REQUIRE(destination.setOrigin(origin).valid());
-    expectedCode = -86137;
-  }
-  SECTION("One exterior tuple and one unsafe tuple")
-  {
-    REQUIRE(destination.setOrigin({-1, k_Nan, 0}).invalid());
-    expectedCode = -86137;
-  }
+  int32 expectedCode = 0;
   SECTION("Cell count")
   {
     destination.setDimensions({usize{1} << 63, 2, 1});
@@ -317,20 +266,13 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   const IFilter::MessageHandler handler;
   auto result = ResampleImageGeom(ds, handler, cancel, &input)();
   CAPTURE(expectedCode);
-  if(expectedCode == 0)
-  {
-    SIMPLNX_RESULT_REQUIRE_VALID(result);
-  }
-  else
-  {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors().size() == 1);
-    CHECK(result.errors()[0].code == expectedCode);
-  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors()[0].code == expectedCode);
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Destination", "Cell Data", "Marker"})));
   const auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Destination", "Cell Data", "Marker"}));
-  CHECK(values[0] == (expectedCode == 0 ? 0 : 31));
-  CHECK(values[1] == (expectedCode == 0 ? 0 : 37));
+  CHECK(values[0] == 31);
+  CHECK(values[1] == 37);
 }
 
 TEST_CASE("simplnx::PreflightImageGeometryResample: the planned geometry keeps the source length unit", "[simplnx][PreflightImageGeometryResample]")

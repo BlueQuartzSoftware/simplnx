@@ -5,7 +5,6 @@
 
 #include "SimplnxCore/Filters/PartitionGeometryFilter.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
-#include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
@@ -21,58 +20,40 @@ using namespace nx::core;
 namespace
 {
 constexpr int32 k_PartitionIdRange = -86173;
-constexpr int32 k_PartitionSpacingNotPositive = -86212;
 constexpr int32 k_PartitionGridProductTooLarge = -86213;
 constexpr int32 k_PartitionCountTooLarge = -86214;
 constexpr int32 k_PartitionIndexConversion = -86215;
 
-Result<> ValidatePreparedPartitionGrid(const ImageGeom& grid, const DataPath& path, const PartitionGeometryInputValues& input, bool existing)
+Result<> ValidateExistingPartitionGrid(const ImageGeom& grid, const DataPath& path, int32 startingFeatureId)
 {
   const auto dimensions = grid.getDimensions();
-  const auto spacing = grid.getSpacing();
-  if(input.partitioning_mode != static_cast<ChoicesParameter::ValueType>(PartitionGeometryFilter::PartitioningMode::Advanced))
+  usize product = 1;
+  for(usize axis = 0; axis < 3; ++axis)
   {
-    for(usize axis = 0; axis < 3; ++axis)
+    if(dimensions[axis] > std::numeric_limits<usize>::max() / product)
     {
-      if(std::isfinite(spacing[axis]) && spacing[axis] <= 0)
-      {
-        return MakeErrorResult(k_PartitionSpacingNotPositive, fmt::format("Partition grid '{}' {} spacing must be greater than 0. The value is {}.", path.toString(), "XYZ"[axis], spacing[axis]));
-      }
+      return MakeErrorResult(k_PartitionGridProductTooLarge, fmt::format("The total number of cells in partition grid '{}' is too large. The dimensions are {}. Use a smaller grid.", path.toString(),
+                                                                         string_utilities::FormatDimensions3D(dimensions)));
     }
+    product *= dimensions[axis];
   }
-  if(existing)
+  auto result = detail::CheckPartitionIdRange(product, startingFeatureId);
+  if(result.invalid())
   {
-    usize product = 1;
-    for(usize axis = 0; axis < 3; ++axis)
-    {
-      if(dimensions[axis] > std::numeric_limits<usize>::max() / product)
-      {
-        return MakeErrorResult(k_PartitionGridProductTooLarge, fmt::format("The total number of cells in partition grid '{}' is too large. The dimensions are {}. Use a smaller grid.", path.toString(),
-                                                                           string_utilities::FormatDimensions3D(dimensions)));
-      }
-      product *= dimensions[axis];
-    }
-    auto result = detail::CheckPartitionIdRange(product, input.starting_feature_id);
-    if(result.invalid())
-    {
-      result.errors().front().message = fmt::format("Partition grid '{}': {}", path.toString(), result.errors().front().message);
-    }
-    return result;
+    result.errors().front().message = fmt::format("Partition grid '{}': {}", path.toString(), result.errors().front().message);
   }
-  return {};
+  return result;
 }
 
 // Keep the same coordinate arithmetic as ImageGeom::getIndex().
-template <class T>
-bool IsOutsideAxis(T coordinate, usize dimension, float32 origin, float32 spacing)
+bool IsOutsideAxis(float32 coordinate, usize dimension, float32 origin, float32 spacing)
 {
-  return coordinate < origin || coordinate > (static_cast<T>(dimension) * spacing + origin);
+  return coordinate < origin || coordinate > (static_cast<float32>(dimension) * spacing + origin);
 }
 
-template <class T>
-std::optional<usize> TryConvertPartitionAxis(T coordinate, float32 origin, float32 spacing)
+std::optional<usize> TryConvertPartitionAxis(float32 coordinate, float32 origin, float32 spacing)
 {
-  const T coordinateIndex = std::floor((coordinate - origin) / spacing);
+  const float32 coordinateIndex = std::floor((coordinate - origin) / spacing);
   const float64 exclusiveBound = std::ldexp(1.0, std::numeric_limits<usize>::digits);
   if(!std::isfinite(coordinateIndex) || coordinateIndex < 0 || static_cast<float64>(coordinateIndex) >= exclusiveBound)
   {
@@ -80,9 +61,9 @@ std::optional<usize> TryConvertPartitionAxis(T coordinate, float32 origin, float
   }
   return static_cast<usize>(coordinateIndex);
 }
+} // namespace
 
-template <class T>
-Result<std::optional<usize>> ComputePartitionIndex(const ImageGeom& grid, const Vec3<T>& coordinate, const DataPath& inputPath, usize elementIndex)
+Result<std::optional<usize>> nx::core::ComputeCheckedPartitionIndex(const ImageGeom& grid, const FloatVec3Type& coordinate, const DataPath& inputPath, usize elementIndex)
 {
   const auto dimensions = grid.getDimensions();
   const auto origin = grid.getOrigin();
@@ -112,7 +93,6 @@ Result<std::optional<usize>> ComputePartitionIndex(const ImageGeom& grid, const 
   }
   return {std::optional<usize>{dimensions[1] * dimensions[0] * indices[2] + dimensions[0] * indices[1] + indices[0]}};
 }
-} // namespace
 
 Result<> nx::core::detail::CheckPartitionIdRange(usize partitionCount, int32 startingFeatureId)
 {
@@ -132,76 +112,6 @@ Result<> nx::core::detail::CheckPartitionIdRange(usize partitionCount, int32 sta
                                                            startingFeatureId, partitionCount, maximumId));
   }
   return {};
-}
-
-Result<std::optional<usize>> nx::core::ComputeCheckedPartitionIndex(const ImageGeom& grid, const Vec3<float64>& coordinate, const DataPath& inputPath, usize elementIndex)
-{
-  return ComputePartitionIndex(grid, coordinate, inputPath, elementIndex);
-}
-
-Result<std::optional<usize>> nx::core::ComputeCheckedPartitionIndex(const ImageGeom& grid, const FloatVec3Type& coordinate, const DataPath& inputPath, usize elementIndex)
-{
-  return ComputePartitionIndex(grid, coordinate, inputPath, elementIndex);
-}
-
-std::optional<usize> nx::core::detail::TryMapPartitionAxis(float64 coordinate, usize dimension, float32 origin, float32 spacing)
-{
-  if(IsOutsideAxis(coordinate, dimension, origin, spacing))
-  {
-    return dimension;
-  }
-  const auto index = TryConvertPartitionAxis(coordinate, origin, spacing);
-  if(index.has_value())
-  {
-    return std::min(*index, dimension);
-  }
-  return {};
-}
-
-detail::RectGridPartitionCenters::RectGridPartitionCenters(const RectGridGeom& grid)
-: m_Bounds{&grid.getXBoundsRef().getDataStoreRef(), &grid.getYBoundsRef().getDataStoreRef(), &grid.getZBoundsRef().getDataStoreRef()}
-, m_Dimensions(grid.getDimensions())
-{
-}
-
-Result<float64> detail::RectGridPartitionCenters::readAxis(usize axis, usize index)
-{
-  auto& cache = m_Caches[axis];
-  if(cache.size == 0 || index < cache.start || index - cache.start >= cache.size - 1)
-  {
-    // Include the upper bound of the last cell in each block.
-    constexpr usize k_CellsPerBlock = k_ValuesPerBlock - 1;
-    const usize start = (index / k_CellsPerBlock) * k_CellsPerBlock;
-    const auto& store = *m_Bounds[axis];
-    const usize available = start < store.getSize() ? store.getSize() - start : 0;
-    // Request both bounds even when the store is too short so it returns its range error.
-    const usize count = std::clamp(available, index - start + 2, k_ValuesPerBlock);
-    auto read = store.copyIntoBuffer(start, nonstd::span<float32>(cache.values.data(), count));
-    if(read.invalid())
-    {
-      return ConvertInvalidResult<float64>(std::move(read));
-    }
-    cache.start = start;
-    cache.size = count;
-  }
-  const usize localIndex = index - cache.start;
-  return {0.5 * (static_cast<float64>(cache.values[localIndex]) + cache.values[localIndex + 1])};
-}
-
-Result<Vec3<float64>> detail::RectGridPartitionCenters::readTuple(usize index)
-{
-  const std::array cell = {index % m_Dimensions[0], (index / m_Dimensions[0]) % m_Dimensions[1], index / (m_Dimensions[0] * m_Dimensions[1])};
-  Vec3<float64> coordinate;
-  for(usize axis = 0; axis < cell.size(); ++axis)
-  {
-    auto component = readAxis(axis, cell[axis]);
-    if(component.invalid())
-    {
-      return ConvertInvalidResult<Vec3<float64>>(std::move(component));
-    }
-    coordinate[axis] = component.value();
-  }
-  return {coordinate};
 }
 
 PartitionGeometry::PartitionGeometry(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, PartitionGeometryInputValues* inputValues)
@@ -240,10 +150,13 @@ Result<> PartitionGeometry::operator()()
     return {};
   }
 
-  auto gridResult = ValidatePreparedPartitionGrid(grid, gridPath, *m_InputValues, existing);
-  if(gridResult.invalid())
+  if(existing)
   {
-    return gridResult;
+    auto gridResult = ValidateExistingPartitionGrid(grid, gridPath, m_InputValues->starting_feature_id);
+    if(gridResult.invalid())
+    {
+      return gridResult;
+    }
   }
 
   const IDataArray* partitionGridFeatureIdsArrayPtr = nullptr;
