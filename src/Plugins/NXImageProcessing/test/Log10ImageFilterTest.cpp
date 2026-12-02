@@ -30,8 +30,6 @@
 
 using namespace nx::core;
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
-
 TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: integer values produce float64 logarithms and domain results", "[NXImageProcessing][Log10ImageFilter]", int8, uint8, int16, uint16, int32,
                    uint32, int64, uint64)
 {
@@ -65,11 +63,11 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: integer values produce 
   REQUIRE(std::isinf(store.getValue(4)));
   REQUIRE(std::signbit(store.getValue(4)));
   // Independent values at each native integer maximum, in order of increasing width (8, 16, 32, 64 bits).
-  constexpr std::array<float64, 4> signedMaxima = {2.103803720955957, 4.515436681141699, 9.331929865381182, 18.964889726830815};
-  constexpr std::array<float64, 4> unsignedMaxima = {2.406540180433955, 4.81647330376525, 9.632959861146281, 19.265919722494797};
-  constexpr usize widthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
-  constexpr float64 expectedMaximum = std::is_signed_v<TestType> ? signedMaxima.at(widthIndex) : unsignedMaxima.at(widthIndex);
-  REQUIRE_THAT(store.getValue(5), Catch::Matchers::WithinULP(expectedMaximum, 1));
+  constexpr std::array<float64, 4> k_SignedMaxima = {2.103803720955957, 4.515436681141699, 9.331929865381182, 18.964889726830815};
+  constexpr std::array<float64, 4> k_UnsignedMaxima = {2.406540180433955, 4.81647330376525, 9.632959861146281, 19.265919722494797};
+  constexpr usize k_WidthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
+  constexpr float64 k_ExpectedMaximum = std::is_signed_v<TestType> ? k_SignedMaxima.at(k_WidthIndex) : k_UnsignedMaxima.at(k_WidthIndex);
+  REQUIRE_THAT(store.getValue(5), Catch::Matchers::WithinULP(k_ExpectedMaximum, 1));
   if constexpr(std::is_signed_v<TestType>)
   {
     REQUIRE(std::isnan(store.getValue(6)));
@@ -96,8 +94,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: floating input retains 
   REQUIRE(store.getValue(0) == 0);
   REQUIRE(store.getValue(1) == 1);
   REQUIRE(store.getValue(2) == 2);
-  constexpr float64 absoluteTolerance = std::is_same_v<TestType, float32> ? 3.0e-8 : 1.0e-15;
-  REQUIRE(store.getValue(3) == Approx(0.30102999566398119521).epsilon(0).margin(absoluteTolerance));
+  constexpr float64 k_AbsoluteTolerance = std::is_same_v<TestType, float32> ? 3.0e-8 : 1.0e-15;
+  REQUIRE(store.getValue(3) == Approx(0.30102999566398119521).epsilon(0).margin(k_AbsoluteTolerance));
   for(const usize index : {usize{4}, usize{5}})
   {
     REQUIRE(std::isinf(store.getValue(index)));
@@ -128,24 +126,24 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: positive floating bound
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
   // The two lower limits are exact powers of two: log10(2^n) = n * log10(2).
-  constexpr float64 log10Two = 0.30102999566398119521;
-  constexpr float64 expectedSubnormal = (std::numeric_limits<TestType>::min_exponent - std::numeric_limits<TestType>::digits) * log10Two;
-  constexpr float64 expectedNormal = (std::numeric_limits<TestType>::min_exponent - 1) * log10Two;
-  constexpr float64 expectedMaximum = std::is_same_v<TestType, float32> ? 38.531839419103626 : 308.25471555991675;
-  constexpr float64 limitTolerance = std::is_same_v<TestType, float32> ? 5.0e-6 : 5.0e-13;
+  constexpr float64 k_Log10Two = 0.30102999566398119521;
+  constexpr float64 k_ExpectedSubnormal = (std::numeric_limits<TestType>::min_exponent - std::numeric_limits<TestType>::digits) * k_Log10Two;
+  constexpr float64 k_ExpectedNormal = (std::numeric_limits<TestType>::min_exponent - 1) * k_Log10Two;
+  constexpr float64 k_ExpectedMaximum = std::is_same_v<TestType, float32> ? 38.531839419103626 : 308.25471555991675;
+  constexpr float64 k_LimitTolerance = std::is_same_v<TestType, float32> ? 5.0e-6 : 5.0e-13;
   REQUIRE(std::isfinite(store.getValue(0)));
-  REQUIRE(store.getValue(0) == Approx(expectedSubnormal).epsilon(0).margin(limitTolerance));
+  REQUIRE(store.getValue(0) == Approx(k_ExpectedSubnormal).epsilon(0).margin(k_LimitTolerance));
   REQUIRE(std::isfinite(store.getValue(1)));
-  REQUIRE(store.getValue(1) == Approx(expectedNormal).epsilon(0).margin(limitTolerance));
+  REQUIRE(store.getValue(1) == Approx(k_ExpectedNormal).epsilon(0).margin(k_LimitTolerance));
   REQUIRE(std::isfinite(store.getValue(2)));
-  REQUIRE(store.getValue(2) == Approx(expectedMaximum).epsilon(0).margin(limitTolerance));
-  constexpr float64 expectedBelowOne = std::is_same_v<TestType, float32> ? -2.588596909327576e-8 : -4.8216373327664354e-17;
-  constexpr float64 expectedAboveOne = std::is_same_v<TestType, float32> ? 5.177193355766362e-8 : 9.64327466553287e-17;
-  constexpr float64 adjacentTolerance = std::is_same_v<TestType, float32> ? 5.0e-15 : 1.0e-30;
-  REQUIRE(store.getValue(3) == Approx(expectedBelowOne).epsilon(0).margin(adjacentTolerance));
+  REQUIRE(store.getValue(2) == Approx(k_ExpectedMaximum).epsilon(0).margin(k_LimitTolerance));
+  constexpr float64 k_ExpectedBelowOne = std::is_same_v<TestType, float32> ? -2.588596909327576e-8 : -4.8216373327664354e-17;
+  constexpr float64 k_ExpectedAboveOne = std::is_same_v<TestType, float32> ? 5.177193355766362e-8 : 9.64327466553287e-17;
+  constexpr float64 k_AdjacentTolerance = std::is_same_v<TestType, float32> ? 5.0e-15 : 1.0e-30;
+  REQUIRE(store.getValue(3) == Approx(k_ExpectedBelowOne).epsilon(0).margin(k_AdjacentTolerance));
   REQUIRE(store.getValue(3) < 0);
   REQUIRE(store.getValue(4) == 0);
-  REQUIRE(store.getValue(5) == Approx(expectedAboveOne).epsilon(0).margin(adjacentTolerance));
+  REQUIRE(store.getValue(5) == Approx(k_ExpectedAboveOne).epsilon(0).margin(k_AdjacentTolerance));
   REQUIRE(store.getValue(5) > 0);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -164,8 +162,8 @@ TEST_CASE("NXImageProcessing::Log10ImageFilter: promoted output preserves tuples
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {1, 10, 100, 2};
-  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(values.data(), values.size()));
+  constexpr std::array<int16, 4> k_Values = {1, 10, 100, 2};
+  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(k_Values.data(), k_Values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const auto output = ip_test::RunMappedPointwiseFilter<Log10ImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
@@ -180,7 +178,6 @@ TEST_CASE("NXImageProcessing::Log10ImageFilter: promoted output preserves tuples
   REQUIRE(store.getValue(3) == Approx(0.30102999566398119521).epsilon(1.0e-15));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // Negative inputs yield NaN and zero yields negative infinity.
 TEST_CASE("NXImageProcessing::Log10ImageFilter: log10 of negative is NaN and log10(0) is -inf (domain edge)", "[NXImageProcessing][Log10ImageFilter]")

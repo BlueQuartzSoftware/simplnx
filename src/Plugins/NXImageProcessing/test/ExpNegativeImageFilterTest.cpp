@@ -40,7 +40,6 @@
 
 using namespace nx::core;
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
 TEMPLATE_TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: integer input produces float64 decay", "[NXImageProcessing][ExpNegativeImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64,
                    uint64)
 {
@@ -142,9 +141,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: floating IEEE val
   REQUIRE(store.getValue(7) == std::numeric_limits<TestType>::infinity());
   REQUIRE(store.getValue(8) == 0);
   REQUIRE_FALSE(std::signbit(store.getValue(8)));
-  constexpr float64 relativeTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
-  REQUIRE(store.getValue(20) == Approx(2.71828182845904523536).epsilon(relativeTolerance));
-  REQUIRE(store.getValue(21) == Approx(0.36787944117144232160).epsilon(relativeTolerance));
+  constexpr float64 k_RelativeTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
+  REQUIRE(store.getValue(20) == Approx(2.71828182845904523536).epsilon(k_RelativeTolerance));
+  REQUIRE(store.getValue(21) == Approx(0.36787944117144232160).epsilon(k_RelativeTolerance));
   REQUIRE(store.getValue(16) == std::numeric_limits<TestType>::infinity());
   if constexpr(std::is_same_v<TestType, float32>)
   {
@@ -206,8 +205,8 @@ TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: promoted output preserves 
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {-1, 0, 1, 2};
-  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(values.data(), values.size()));
+  constexpr std::array<int16, 4> k_Values = {-1, 0, 1, 2};
+  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(k_Values.data(), k_Values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const auto output = ip_test::RunMappedPointwiseFilter<ExpNegativeImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
@@ -222,7 +221,6 @@ TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: promoted output preserves 
   REQUIRE(store.getValue(3) == Approx(0.13533528323661269189).epsilon(1.0e-15));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // exp(-(-1000)) exceeds the Float64 range and produces positive infinity.
 TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: exp(-x) of a large negative input overflows to +inf (domain edge)", "[NXImageProcessing][ExpNegativeImageFilter]")
@@ -249,10 +247,9 @@ TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: ITK real-image golden (def
   ip_test::CheckItkRampBaseline(ip_test::RunPointwiseFilter<ExpNegativeImageFilter>, "BasicFilters_ExpNegativeImageFilter_defaults.nrrd", 0.01);
 }
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
 namespace
 {
-void executeMathTestStep(const IFilter& filter, DataStructure& dataStructure, const Arguments& args, const DataPath& output, DataType type, const ShapeType& tupleShape)
+void ExecuteMathTestStep(const IFilter& filter, DataStructure& dataStructure, const Arguments& args, const DataPath& output, DataType type, const ShapeType& tupleShape)
 {
   const auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
@@ -268,7 +265,7 @@ void executeMathTestStep(const IFilter& filter, DataStructure& dataStructure, co
 }
 
 template <class T>
-void checkMathTestArray(const DataStructure& dataStructure, const DataPath& path, const std::vector<T>& expected, IDataStore::StoreType expectedStore, float64 relativeTolerance = 0.0)
+void CheckMathTestArray(const DataStructure& dataStructure, const DataPath& path, const std::vector<T>& expected, IDataStore::StoreType expectedStore, float64 relativeTolerance = 0.0)
 {
   CAPTURE(path.toString());
   const auto* arrayPtr = dataStructure.getDataAs<DataArray<T>>(path);
@@ -308,115 +305,116 @@ void checkMathTestArray(const DataStructure& dataStructure, const DataPath& path
 
 struct MathConsumerExpectations
 {
-  std::vector<float64> Quantitative;
-  float64 LowerThreshold;
-  float64 UpperThreshold;
-  std::vector<uint8> Mask;
-  std::vector<uint32> Labels;
+  std::vector<float64> quantitative;
+  float64 lower_threshold;
+  float64 upper_threshold;
+  std::vector<uint8> mask;
+  std::vector<uint32> labels;
 };
 
-void checkThresholdAndLabels(DataStructure& dataStructure, const DataPath& quantitative, const MathConsumerExpectations& expected, IDataStore::StoreType expectedStore)
+void CheckThresholdAndLabels(DataStructure& dataStructure, const DataPath& quantitative, const MathConsumerExpectations& expected, IDataStore::StoreType expectedStore)
 {
-  const ShapeType tupleShape{1, 1, expected.Quantitative.size()};
+  const ShapeType tupleShape{1, 1, expected.quantitative.size()};
   const auto mask = quantitative.replaceName("Selected");
   auto thresholdArgs = ip_test::PointwiseFilterArguments<BinaryThresholdImageFilter>(quantitative);
   thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_OutputImageArrayName_Key, std::make_any<std::string>("Selected"));
-  thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_LowerThreshold_Key, std::make_any<float64>(expected.LowerThreshold));
-  thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_UpperThreshold_Key, std::make_any<float64>(expected.UpperThreshold));
+  thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_LowerThreshold_Key, std::make_any<float64>(expected.lower_threshold));
+  thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_UpperThreshold_Key, std::make_any<float64>(expected.upper_threshold));
   thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_InsideValue_Key, std::make_any<uint8>(1));
   thresholdArgs.insertOrAssign(BinaryThresholdImageFilter::k_OutsideValue_Key, std::make_any<uint8>(0));
 
-  checkMathTestArray(dataStructure, quantitative, expected.Quantitative, expectedStore, 1.0e-15);
-  executeMathTestStep(BinaryThresholdImageFilter{}, dataStructure, thresholdArgs, mask, DataType::uint8, tupleShape);
-  checkMathTestArray(dataStructure, quantitative, expected.Quantitative, expectedStore, 1.0e-15);
-  checkMathTestArray(dataStructure, mask, expected.Mask, expectedStore);
+  CheckMathTestArray(dataStructure, quantitative, expected.quantitative, expectedStore, 1.0e-15);
+  ExecuteMathTestStep(BinaryThresholdImageFilter{}, dataStructure, thresholdArgs, mask, DataType::uint8, tupleShape);
+  CheckMathTestArray(dataStructure, quantitative, expected.quantitative, expectedStore, 1.0e-15);
+  CheckMathTestArray(dataStructure, mask, expected.mask, expectedStore);
 
   const auto labels = mask.replaceName("Components");
   auto componentArgs = ip_test::PointwiseFilterArguments<ConnectedComponentImageFilter>(mask);
   componentArgs.insertOrAssign(ConnectedComponentImageFilter::k_OutputImageArrayName_Key, std::make_any<std::string>("Components"));
   componentArgs.insertOrAssign(ConnectedComponentImageFilter::k_FullyConnected_Key, std::make_any<bool>(false));
-  executeMathTestStep(ConnectedComponentImageFilter{}, dataStructure, componentArgs, labels, DataType::uint32, tupleShape);
-  checkMathTestArray(dataStructure, labels, expected.Labels, expectedStore);
-  checkMathTestArray(dataStructure, mask, expected.Mask, expectedStore);
-  checkMathTestArray(dataStructure, quantitative, expected.Quantitative, expectedStore, 1.0e-15);
+  ExecuteMathTestStep(ConnectedComponentImageFilter{}, dataStructure, componentArgs, labels, DataType::uint32, tupleShape);
+  CheckMathTestArray(dataStructure, labels, expected.labels, expectedStore);
+  CheckMathTestArray(dataStructure, mask, expected.mask, expectedStore);
+  CheckMathTestArray(dataStructure, quantitative, expected.quantitative, expectedStore, 1.0e-15);
 }
 
 template <class Filter, class T>
-void checkMathConsumerCase(const std::vector<T>& source, const MathConsumerExpectations& expected, IDataStore::StoreType expectedStore)
+void CheckMathConsumerCase(const std::vector<T>& source, const MathConsumerExpectations& expected, IDataStore::StoreType expectedStore)
 {
   DataStructure dataStructure;
   const auto input = ip_test::BuildScalarValuesImage(dataStructure, source);
   const auto quantitative = input.replaceName("Quantitative");
   auto mathArgs = ip_test::PointwiseFilterArguments<Filter>(input);
   mathArgs.insertOrAssign(Filter::k_OutputImageArrayName_Key, std::make_any<std::string>("Quantitative"));
-  checkMathTestArray(dataStructure, input, source, expectedStore);
-  executeMathTestStep(Filter{}, dataStructure, mathArgs, quantitative, DataType::float64, {1, 1, source.size()});
-  checkMathTestArray(dataStructure, input, source, expectedStore);
-  checkThresholdAndLabels(dataStructure, quantitative, expected, expectedStore);
-  checkMathTestArray(dataStructure, input, source, expectedStore);
+  CheckMathTestArray(dataStructure, input, source, expectedStore);
+  ExecuteMathTestStep(Filter{}, dataStructure, mathArgs, quantitative, DataType::float64, {1, 1, source.size()});
+  CheckMathTestArray(dataStructure, input, source, expectedStore);
+  CheckThresholdAndLabels(dataStructure, quantitative, expected, expectedStore);
+  CheckMathTestArray(dataStructure, input, source, expectedStore);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
 
-void nx::core::UnitTest::CheckFloat64MathConsumers(IDataStore::StoreType expectedStore)
+void nx::core::unit_test::CheckFloat64MathConsumers(IDataStore::StoreType expectedStore)
 {
-  constexpr float64 nan = std::numeric_limits<float64>::quiet_NaN();
-  constexpr float64 inf = std::numeric_limits<float64>::infinity();
+  constexpr float64 k_Nan = std::numeric_limits<float64>::quiet_NaN();
+  constexpr float64 k_Inf = std::numeric_limits<float64>::infinity();
   SECTION("Exponential growth")
   {
-    checkMathConsumerCase<ExpImageFilter, int16>({0, 1}, {.Quantitative = {1, std::numbers::e}, .LowerThreshold = 1, .UpperThreshold = 2, .Mask = {1, 0}, .Labels = {1, 0}}, expectedStore);
+    CheckMathConsumerCase<ExpImageFilter, int16>({0, 1}, {.quantitative = {1, std::numbers::e}, .lower_threshold = 1, .upper_threshold = 2, .mask = {1, 0}, .labels = {1, 0}}, expectedStore);
   }
   SECTION("Exponential decay retains values between zero and one")
   {
-    checkMathConsumerCase<ExpNegativeImageFilter, int16>(
-        {0, 1, 2}, {.Quantitative = {1, 0.3678794411714423, 0.1353352832366127}, .LowerThreshold = 0.1, .UpperThreshold = 0.5, .Mask = {0, 1, 1}, .Labels = {0, 1, 1}}, expectedStore);
+    CheckMathConsumerCase<ExpNegativeImageFilter, int16>(
+        {0, 1, 2}, {.quantitative = {1, 0.3678794411714423, 0.1353352832366127}, .lower_threshold = 0.1, .upper_threshold = 0.5, .mask = {0, 1, 1}, .labels = {0, 1, 1}}, expectedStore);
   }
   SECTION("Natural logarithm")
   {
-    checkMathConsumerCase<LogImageFilter, int16>(
-        {1, 2, 0, -1}, {.Quantitative = {0, std::numbers::ln2, -inf, nan}, .LowerThreshold = 0.5, .UpperThreshold = 1, .Mask = {0, 1, 0, 0}, .Labels = {0, 1, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<LogImageFilter, int16>(
+        {1, 2, 0, -1}, {.quantitative = {0, std::numbers::ln2, -k_Inf, k_Nan}, .lower_threshold = 0.5, .upper_threshold = 1, .mask = {0, 1, 0, 0}, .labels = {0, 1, 0, 0}}, expectedStore);
   }
   SECTION("Base-ten logarithm")
   {
-    checkMathConsumerCase<Log10ImageFilter, int16>(
-        {1, 2, 10, 0, -1}, {.Quantitative = {0, 0.3010299956639812, 1, -inf, nan}, .LowerThreshold = 0.25, .UpperThreshold = 0.5, .Mask = {0, 1, 0, 0, 0}, .Labels = {0, 1, 0, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<Log10ImageFilter, int16>(
+        {1, 2, 10, 0, -1}, {.quantitative = {0, 0.3010299956639812, 1, -k_Inf, k_Nan}, .lower_threshold = 0.25, .upper_threshold = 0.5, .mask = {0, 1, 0, 0, 0}, .labels = {0, 1, 0, 0, 0}},
+        expectedStore);
   }
   SECTION("Square root")
   {
-    checkMathConsumerCase<SqrtImageFilter, int16>(
-        {0, 2, 4, -1}, {.Quantitative = {0, std::numbers::sqrt2, 2, nan}, .LowerThreshold = 1.4, .UpperThreshold = 1.5, .Mask = {0, 1, 0, 0}, .Labels = {0, 1, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<SqrtImageFilter, int16>(
+        {0, 2, 4, -1}, {.quantitative = {0, std::numbers::sqrt2, 2, k_Nan}, .lower_threshold = 1.4, .upper_threshold = 1.5, .mask = {0, 1, 0, 0}, .labels = {0, 1, 0, 0}}, expectedStore);
   }
   SECTION("Finite exponential results form two disconnected regions")
   {
-    checkMathConsumerCase<ExpImageFilter, float64>(
-        {0, 1000, nan, -inf, inf}, {.Quantitative = {1, inf, nan, 0, inf}, .LowerThreshold = 0, .UpperThreshold = 2, .Mask = {1, 0, 0, 1, 0}, .Labels = {1, 0, 0, 2, 0}}, expectedStore);
+    CheckMathConsumerCase<ExpImageFilter, float64>(
+        {0, 1000, k_Nan, -k_Inf, k_Inf}, {.quantitative = {1, k_Inf, k_Nan, 0, k_Inf}, .lower_threshold = 0, .upper_threshold = 2, .mask = {1, 0, 0, 1, 0}, .labels = {1, 0, 0, 2, 0}}, expectedStore);
   }
   SECTION("Nonfinite logarithms fall outside finite thresholds")
   {
-    checkMathConsumerCase<LogImageFilter, float64>(
-        {1, 0, -1, inf, nan}, {.Quantitative = {0, -inf, nan, inf, nan}, .LowerThreshold = -1, .UpperThreshold = 1, .Mask = {1, 0, 0, 0, 0}, .Labels = {1, 0, 0, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<LogImageFilter, float64>(
+        {1, 0, -1, k_Inf, k_Nan}, {.quantitative = {0, -k_Inf, k_Nan, k_Inf, k_Nan}, .lower_threshold = -1, .upper_threshold = 1, .mask = {1, 0, 0, 0, 0}, .labels = {1, 0, 0, 0, 0}}, expectedStore);
   }
   SECTION("Base-ten logarithm includes both ends of the interval")
   {
-    checkMathConsumerCase<Log10ImageFilter, float64>({1, 10, 0, -1}, {.Quantitative = {0, 1, -inf, nan}, .LowerThreshold = 0, .UpperThreshold = 1, .Mask = {1, 1, 0, 0}, .Labels = {1, 1, 0, 0}},
+    CheckMathConsumerCase<Log10ImageFilter, float64>({1, 10, 0, -1}, {.quantitative = {0, 1, -k_Inf, k_Nan}, .lower_threshold = 0, .upper_threshold = 1, .mask = {1, 1, 0, 0}, .labels = {1, 1, 0, 0}},
                                                      expectedStore);
   }
   SECTION("Finite square roots")
   {
-    checkMathConsumerCase<SqrtImageFilter, float64>(
-        {0, 4, -1, inf, nan}, {.Quantitative = {0, 2, nan, inf, nan}, .LowerThreshold = 0, .UpperThreshold = 2, .Mask = {1, 1, 0, 0, 0}, .Labels = {1, 1, 0, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<SqrtImageFilter, float64>(
+        {0, 4, -1, k_Inf, k_Nan}, {.quantitative = {0, 2, k_Nan, k_Inf, k_Nan}, .lower_threshold = 0, .upper_threshold = 2, .mask = {1, 1, 0, 0, 0}, .labels = {1, 1, 0, 0, 0}}, expectedStore);
   }
   SECTION("Floating exponential decay")
   {
-    checkMathConsumerCase<ExpNegativeImageFilter, float64>(
-        {0, 1, 2}, {.Quantitative = {1, 0.3678794411714423, 0.1353352832366127}, .LowerThreshold = 0.5, .UpperThreshold = 1, .Mask = {1, 0, 0}, .Labels = {1, 0, 0}}, expectedStore);
+    CheckMathConsumerCase<ExpNegativeImageFilter, float64>(
+        {0, 1, 2}, {.quantitative = {1, 0.3678794411714423, 0.1353352832366127}, .lower_threshold = 0.5, .upper_threshold = 1, .mask = {1, 0, 0}, .labels = {1, 0, 0}}, expectedStore);
   }
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
-TEST_CASE("NXImageProcessing::ExpNegativeImageFilter: quantitative math outputs feed resident thresholds and component labels", "[NXImageProcessing][ExpNegativeImageFilter][ImageFilterIntegration]")
+TEST_CASE("NXImageProcessing::Float64MathConsumers: resident thresholds and component labels (ExpImageFilter, ExpNegativeImageFilter, LogImageFilter, Log10ImageFilter, SqrtImageFilter)",
+          "[NXImageProcessing][ExpImageFilter][ExpNegativeImageFilter][LogImageFilter][Log10ImageFilter][SqrtImageFilter][ImageFilterIntegration]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  UnitTest::CheckFloat64MathConsumers(IDataStore::StoreType::InMemory);
+  unit_test::CheckFloat64MathConsumers(IDataStore::StoreType::InMemory);
 }

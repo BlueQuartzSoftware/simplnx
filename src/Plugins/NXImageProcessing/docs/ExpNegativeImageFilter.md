@@ -18,6 +18,10 @@ Use this filter to convert a dimensionless attenuation to a transmission factor.
 | Float32 | Float32 |
 | Float64 | Float64 |
 
+Float64 preserves smaller nonzero results over a wider range. For example, an integer input of 120 gives a nonzero result in Float64 and rounds to zero in Float32. Acos, Asin, and Tan use Float32 for integer input.
+
+For integer input, the Float64 output uses 8 bytes per component before storage metadata or compression. For UInt8 input, the output values use eight times as many bytes as the input values.
+
 The output keeps the input tuple and component dimensions. For an existing pipeline with integer input, review downstream thresholds and any filter that requires an integer array. The floating-point output can contain fractional values.
 
 ### Zero, range and nonfinite values

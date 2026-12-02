@@ -18,6 +18,10 @@ Use this filter to reverse a natural-log transform or convert a dimensionless ex
 | Float32 | Float32 |
 | Float64 | Float64 |
 
+Float64 keeps large exponential results finite over a wider range. For example, an integer input of 100 gives a finite result in Float64 and positive infinity in Float32. Acos, Asin, and Tan use Float32 for integer input.
+
+For integer input, the Float64 output uses 8 bytes per component before storage metadata or compression. For UInt8 input, the output values use eight times as many bytes as the input values.
+
 The output keeps the input tuple and component dimensions. For an existing pipeline with integer input, review downstream thresholds and any filter that requires an integer array. The floating-point output can contain fractional values.
 
 ### Zero, range and nonfinite values

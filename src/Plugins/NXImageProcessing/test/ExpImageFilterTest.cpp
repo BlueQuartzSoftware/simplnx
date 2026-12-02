@@ -29,7 +29,6 @@
 
 using namespace nx::core;
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
 TEMPLATE_TEST_CASE("NXImageProcessing::ExpImageFilter: integer input produces float64 growth and decay", "[NXImageProcessing][ExpImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64,
                    uint64)
 {
@@ -130,9 +129,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ExpImageFilter: floating IEEE values reta
   REQUIRE(store.getValue(7) == std::numeric_limits<TestType>::infinity());
   REQUIRE(store.getValue(8) == 0);
   REQUIRE_FALSE(std::signbit(store.getValue(8)));
-  constexpr float64 relativeTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
-  REQUIRE(store.getValue(20) == Approx(0.36787944117144232160).epsilon(relativeTolerance));
-  REQUIRE(store.getValue(21) == Approx(2.71828182845904523536).epsilon(relativeTolerance));
+  constexpr float64 k_RelativeTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
+  REQUIRE(store.getValue(20) == Approx(0.36787944117144232160).epsilon(k_RelativeTolerance));
+  REQUIRE(store.getValue(21) == Approx(2.71828182845904523536).epsilon(k_RelativeTolerance));
   REQUIRE(store.getValue(16) == std::numeric_limits<TestType>::infinity());
   if constexpr(std::is_same_v<TestType, float32>)
   {
@@ -194,8 +193,8 @@ TEST_CASE("NXImageProcessing::ExpImageFilter: promoted output preserves tuples a
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {-1, 0, 1, 2};
-  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(values.data(), values.size()));
+  constexpr std::array<int16, 4> k_Values = {-1, 0, 1, 2};
+  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(k_Values.data(), k_Values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const auto output = ip_test::RunMappedPointwiseFilter<ExpImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
@@ -210,7 +209,6 @@ TEST_CASE("NXImageProcessing::ExpImageFilter: promoted output preserves tuples a
   REQUIRE(store.getValue(3) == Approx(7.38905609893065022723).epsilon(1.0e-15));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // exp(1000) exceeds the Float64 range and produces positive infinity.
 TEST_CASE("NXImageProcessing::ExpImageFilter: exp of a large input overflows to +inf (domain edge)", "[NXImageProcessing][ExpImageFilter]")

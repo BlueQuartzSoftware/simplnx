@@ -30,7 +30,6 @@
 
 using namespace nx::core;
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
 TEMPLATE_TEST_CASE("NXImageProcessing::SqrtImageFilter: integer values produce float64 square roots", "[NXImageProcessing][SqrtImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
@@ -60,11 +59,11 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SqrtImageFilter: integer values produce f
   REQUIRE(store.getValue(1) == Approx(1.4142135623730950488).epsilon(0).margin(3.0e-16));
   REQUIRE(store.getValue(2) == 2.0);
   // Independent values at each native integer maximum, in order of increasing width (8, 16, 32, 64 bits).
-  constexpr std::array<float64, 4> signedMaxima = {11.269427669584644, 181.0165738268184132, 46340.9500010519849, 3037000499.9760496923};
-  constexpr std::array<float64, 4> unsignedMaxima = {15.968719422671311, 255.998046867549362, 65535.9999923706055, 4294967296.0};
-  constexpr usize widthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
-  constexpr float64 expectedMaximum = std::is_signed_v<TestType> ? signedMaxima.at(widthIndex) : unsignedMaxima.at(widthIndex);
-  REQUIRE_THAT(store.getValue(3), Catch::Matchers::WithinULP(expectedMaximum, 1));
+  constexpr std::array<float64, 4> k_SignedMaxima = {11.269427669584644, 181.0165738268184132, 46340.9500010519849, 3037000499.9760496923};
+  constexpr std::array<float64, 4> k_UnsignedMaxima = {15.968719422671311, 255.998046867549362, 65535.9999923706055, 4294967296.0};
+  constexpr usize k_WidthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
+  constexpr float64 k_ExpectedMaximum = std::is_signed_v<TestType> ? k_SignedMaxima.at(k_WidthIndex) : k_UnsignedMaxima.at(k_WidthIndex);
+  REQUIRE_THAT(store.getValue(3), Catch::Matchers::WithinULP(k_ExpectedMaximum, 1));
   if constexpr(std::is_signed_v<TestType>)
   {
     REQUIRE(std::isnan(store.getValue(4)));
@@ -89,12 +88,12 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SqrtImageFilter: floating input retains t
   REQUIRE(rootsPtr->getComponentShape() == ShapeType{1});
   REQUIRE(rootsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = rootsPtr->getDataStoreRef();
-  constexpr float64 rootTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 3.0e-16;
+  constexpr float64 k_RootTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 3.0e-16;
   REQUIRE(store.getValue(0) == TestType{0});
   REQUIRE_FALSE(std::signbit(store.getValue(0)));
   REQUIRE(store.getValue(1) == TestType{0});
   REQUIRE(std::signbit(store.getValue(1)));
-  REQUIRE(store.getValue(2) == Approx(1.4142135623730950488).epsilon(0).margin(rootTolerance));
+  REQUIRE(store.getValue(2) == Approx(1.4142135623730950488).epsilon(0).margin(k_RootTolerance));
   REQUIRE(store.getValue(3) == TestType{2});
   REQUIRE(std::isnan(store.getValue(4)));
   REQUIRE(std::isnan(store.getValue(5)));
@@ -115,12 +114,13 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SqrtImageFilter: floating boundary roots 
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
-  constexpr TestType smallestNormal = std::numeric_limits<TestType>::min();
-  constexpr TestType infinity = std::numeric_limits<TestType>::infinity();
+  constexpr TestType k_SmallestNormal = std::numeric_limits<TestType>::min();
+  constexpr TestType k_Infinity = std::numeric_limits<TestType>::infinity();
   DataStructure dataStructure;
-  const DataPath input = ip_test::BuildScalarValuesImage<TestType>(
-      dataStructure, {std::numeric_limits<TestType>::denorm_min(), -std::numeric_limits<TestType>::denorm_min(), smallestNormal, std::nextafter(smallestNormal, TestType{0}),
-                      std::nextafter(smallestNormal, infinity), TestType{1}, std::nextafter(TestType{1}, TestType{0}), std::nextafter(TestType{1}, infinity), std::numeric_limits<TestType>::max()});
+  const DataPath input =
+      ip_test::BuildScalarValuesImage<TestType>(dataStructure, {std::numeric_limits<TestType>::denorm_min(), -std::numeric_limits<TestType>::denorm_min(), k_SmallestNormal,
+                                                                std::nextafter(k_SmallestNormal, TestType{0}), std::nextafter(k_SmallestNormal, k_Infinity), TestType{1},
+                                                                std::nextafter(TestType{1}, TestType{0}), std::nextafter(TestType{1}, k_Infinity), std::numeric_limits<TestType>::max()});
   const DataPath output = ip_test::RunMappedPointwiseFilter<SqrtImageFilter>(dataStructure, input, GetDataType<TestType>(), {1, 1, 9}, {1});
   const DataArray<TestType>* rootsPtr = nullptr;
   REQUIRE_NOTHROW(rootsPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
@@ -132,20 +132,20 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SqrtImageFilter: floating boundary roots 
 
   // Exact binary literals follow square roots of powers of two and nearest-value rounding.
   // The float32 smallest subnormal is 2^-149; its root is sqrt(2) * 2^-75.
-  constexpr TestType subnormalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.6a09e6p-75 : 0x1p-537);
-  constexpr TestType normalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1p-63 : 0x1p-511);
-  constexpr TestType belowNormalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep-64 : 0x1.fffffffffffffp-512);
-  constexpr TestType belowOneRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep-1 : 0x1.fffffffffffffp-1);
-  constexpr TestType maximumRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep63 : 0x1.fffffffffffffp511);
-  REQUIRE(store.getValue(0) == subnormalRoot);
+  constexpr TestType k_SubnormalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.6a09e6p-75 : 0x1p-537);
+  constexpr TestType k_NormalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1p-63 : 0x1p-511);
+  constexpr TestType k_BelowNormalRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep-64 : 0x1.fffffffffffffp-512);
+  constexpr TestType k_BelowOneRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep-1 : 0x1.fffffffffffffp-1);
+  constexpr TestType k_MaximumRoot = static_cast<TestType>(std::is_same_v<TestType, float32> ? 0x1.fffffep63 : 0x1.fffffffffffffp511);
+  REQUIRE(store.getValue(0) == k_SubnormalRoot);
   REQUIRE(std::isnan(store.getValue(1)));
-  REQUIRE(store.getValue(2) == normalRoot);
-  REQUIRE(store.getValue(3) == belowNormalRoot);
-  REQUIRE(store.getValue(4) == normalRoot);
+  REQUIRE(store.getValue(2) == k_NormalRoot);
+  REQUIRE(store.getValue(3) == k_BelowNormalRoot);
+  REQUIRE(store.getValue(4) == k_NormalRoot);
   REQUIRE(store.getValue(5) == TestType{1});
-  REQUIRE(store.getValue(6) == belowOneRoot);
+  REQUIRE(store.getValue(6) == k_BelowOneRoot);
   REQUIRE(store.getValue(7) == TestType{1});
-  REQUIRE(store.getValue(8) == maximumRoot);
+  REQUIRE(store.getValue(8) == k_MaximumRoot);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -163,8 +163,8 @@ TEST_CASE("NXImageProcessing::SqrtImageFilter: promoted output preserves tuples 
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {0, 2, 4, -1};
-  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(values.data(), values.size()));
+  constexpr std::array<int16, 4> k_Values = {0, 2, 4, -1};
+  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(k_Values.data(), k_Values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const auto output = ip_test::RunMappedPointwiseFilter<SqrtImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
@@ -179,7 +179,6 @@ TEST_CASE("NXImageProcessing::SqrtImageFilter: promoted output preserves tuples 
   REQUIRE(std::isnan(store.getValue(3)));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // Negative inputs yield NaN.
 TEST_CASE("NXImageProcessing::SqrtImageFilter: sqrt of a negative is NaN (domain edge)", "[NXImageProcessing][SqrtImageFilter]")

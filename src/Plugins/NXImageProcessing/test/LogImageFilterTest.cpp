@@ -31,22 +31,21 @@
 
 using namespace nx::core;
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros expand to these constructs.
 TEMPLATE_TEST_CASE("NXImageProcessing::LogImageFilter: integer values produce float64 natural logarithms", "[NXImageProcessing][LogImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64,
                    uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
-  constexpr int32 highestPower = std::numeric_limits<TestType>::digits - 1;
-  constexpr TestType highestPowerOfTwo = static_cast<TestType>(TestType{1} << highestPower);
+  constexpr int32 k_HighestPower = std::numeric_limits<TestType>::digits - 1;
+  constexpr TestType k_HighestPowerOfTwo = static_cast<TestType>(TestType{1} << k_HighestPower);
   const auto values = [] {
     if constexpr(std::is_signed_v<TestType>)
     {
-      return std::vector<TestType>{1, 2, 0, std::numeric_limits<TestType>::max(), highestPowerOfTwo, -1, std::numeric_limits<TestType>::lowest()};
+      return std::vector<TestType>{1, 2, 0, std::numeric_limits<TestType>::max(), k_HighestPowerOfTwo, -1, std::numeric_limits<TestType>::lowest()};
     }
     else
     {
-      return std::vector<TestType>{1, 2, 0, std::numeric_limits<TestType>::max(), highestPowerOfTwo};
+      return std::vector<TestType>{1, 2, 0, std::numeric_limits<TestType>::max(), k_HighestPowerOfTwo};
     }
   }();
   const ShapeType tupleShape = {1, 1, values.size()};
@@ -65,13 +64,13 @@ TEMPLATE_TEST_CASE("NXImageProcessing::LogImageFilter: integer values produce fl
   REQUIRE(std::isinf(store.getValue(2)));
   REQUIRE(std::signbit(store.getValue(2)));
   // Independent values at each native integer maximum, in order of increasing width (8, 16, 32, 64 bits).
-  constexpr std::array<float64, 4> signedMaxima = {4.844187086458591, 10.397177190355384, 21.487562596892644, 43.66827237527655};
-  constexpr std::array<float64, 4> unsignedMaxima = {5.541263545158426, 11.090339630053647, 22.18070977768542, 44.3614195558365};
-  constexpr usize widthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
-  constexpr float64 expectedMaximum = std::is_signed_v<TestType> ? signedMaxima.at(widthIndex) : unsignedMaxima.at(widthIndex);
-  REQUIRE_THAT(store.getValue(3), Catch::Matchers::WithinULP(expectedMaximum, 1));
-  constexpr float64 logPowerOfTwo = highestPower * std::numbers::ln2;
-  REQUIRE(store.getValue(4) == Approx(logPowerOfTwo).epsilon(0).margin(1.0e-14));
+  constexpr std::array<float64, 4> k_SignedMaxima = {4.844187086458591, 10.397177190355384, 21.487562596892644, 43.66827237527655};
+  constexpr std::array<float64, 4> k_UnsignedMaxima = {5.541263545158426, 11.090339630053647, 22.18070977768542, 44.3614195558365};
+  constexpr usize k_WidthIndex = static_cast<usize>(std::countr_zero(sizeof(TestType)));
+  constexpr float64 k_ExpectedMaximum = std::is_signed_v<TestType> ? k_SignedMaxima.at(k_WidthIndex) : k_UnsignedMaxima.at(k_WidthIndex);
+  REQUIRE_THAT(store.getValue(3), Catch::Matchers::WithinULP(k_ExpectedMaximum, 1));
+  constexpr float64 k_LogPowerOfTwo = k_HighestPower * std::numbers::ln2;
+  REQUIRE(store.getValue(4) == Approx(k_LogPowerOfTwo).epsilon(0).margin(1.0e-14));
   if constexpr(std::is_signed_v<TestType>)
   {
     REQUIRE(std::isnan(store.getValue(5)));
@@ -96,9 +95,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::LogImageFilter: floating input retains ty
   REQUIRE(logarithmsPtr->getComponentShape() == ShapeType{1});
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
-  constexpr float64 logarithmTolerance = std::is_same_v<TestType, float32> ? 3.0e-8 : 1.0e-15;
+  constexpr float64 k_LogarithmTolerance = std::is_same_v<TestType, float32> ? 3.0e-8 : 1.0e-15;
   REQUIRE(store.getValue(0) == TestType{0});
-  REQUIRE(store.getValue(1) == Approx(0.69314718055994530942).epsilon(0).margin(logarithmTolerance));
+  REQUIRE(store.getValue(1) == Approx(0.69314718055994530942).epsilon(0).margin(k_LogarithmTolerance));
   for(usize index = 2; index < 4; ++index)
   {
     REQUIRE(std::isinf(store.getValue(index)));
@@ -131,16 +130,16 @@ TEMPLATE_TEST_CASE("NXImageProcessing::LogImageFilter: positive floating boundar
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
   // IEEE binary types have minimum normal 2^(min_exponent-1) and minimum subnormal 2^(min_exponent-digits).
-  constexpr float64 logTwo = std::numbers::ln2;
-  constexpr float64 normalLogarithm = (std::numeric_limits<TestType>::min_exponent - 1) * logTwo;
-  constexpr float64 subnormalLogarithm = (std::numeric_limits<TestType>::min_exponent - std::numeric_limits<TestType>::digits) * logTwo;
-  constexpr float64 logarithmTolerance = std::is_same_v<TestType, float32> ? 1.0e-5 : 1.0e-12;
-  REQUIRE(store.getValue(0) == Approx(normalLogarithm).epsilon(0).margin(logarithmTolerance));
-  REQUIRE(store.getValue(1) == Approx(subnormalLogarithm).epsilon(0).margin(logarithmTolerance));
+  constexpr float64 k_LogTwo = std::numbers::ln2;
+  constexpr float64 k_NormalLogarithm = (std::numeric_limits<TestType>::min_exponent - 1) * k_LogTwo;
+  constexpr float64 k_SubnormalLogarithm = (std::numeric_limits<TestType>::min_exponent - std::numeric_limits<TestType>::digits) * k_LogTwo;
+  constexpr float64 k_LogarithmTolerance = std::is_same_v<TestType, float32> ? 1.0e-5 : 1.0e-12;
+  REQUIRE(store.getValue(0) == Approx(k_NormalLogarithm).epsilon(0).margin(k_LogarithmTolerance));
+  REQUIRE(store.getValue(1) == Approx(k_SubnormalLogarithm).epsilon(0).margin(k_LogarithmTolerance));
   // log(1 +/- epsilon) is within one epsilon squared of its first-order approximation at these spacings.
-  constexpr float64 epsilon = std::numeric_limits<TestType>::epsilon();
-  REQUIRE(store.getValue(2) == Approx(-epsilon / 2).epsilon(0).margin(epsilon * epsilon));
-  REQUIRE(store.getValue(3) == Approx(epsilon).epsilon(0).margin(epsilon * epsilon));
+  constexpr float64 k_Epsilon = std::numeric_limits<TestType>::epsilon();
+  REQUIRE(store.getValue(2) == Approx(-k_Epsilon / 2).epsilon(0).margin(k_Epsilon * k_Epsilon));
+  REQUIRE(store.getValue(3) == Approx(k_Epsilon).epsilon(0).margin(k_Epsilon * k_Epsilon));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -158,8 +157,8 @@ TEST_CASE("NXImageProcessing::LogImageFilter: promoted output preserves tuples a
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {1, 2, 0, -1};
-  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(values.data(), values.size()));
+  constexpr std::array<int16, 4> k_Values = {1, 2, 0, -1};
+  const auto writeResult = inputStore->copyFromBuffer(0, nonstd::span<const int16>(k_Values.data(), k_Values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const auto output = ip_test::RunMappedPointwiseFilter<LogImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
@@ -174,7 +173,6 @@ TEST_CASE("NXImageProcessing::LogImageFilter: promoted output preserves tuples a
   REQUIRE(std::isnan(store.getValue(3)));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // Negative inputs yield NaN and zero yields negative infinity.
 TEST_CASE("NXImageProcessing::LogImageFilter: log of negative is NaN and log(0) is -inf (domain edge)", "[NXImageProcessing][LogImageFilter]")
