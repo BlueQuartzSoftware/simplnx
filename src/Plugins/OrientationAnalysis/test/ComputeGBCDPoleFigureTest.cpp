@@ -334,10 +334,8 @@ Arguments CreateSyntheticGBCDArguments(const std::vector<float32>& misorientatio
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Invalid Misorientation Axis", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")
 {
-  const std::vector<float32> misorientationRotation =
-      GENERATE(std::vector<float32>{60.0F, 0.0F, 0.0F, 0.0F}, std::vector<float32>{60.0F, std::numeric_limits<float32>::quiet_NaN(), 1.0F, 1.0F},
-               std::vector<float32>{60.0F, 1.0F, std::numeric_limits<float32>::infinity(), 1.0F}, std::vector<float32>{60.0F, 1.0F, 1.0F, -std::numeric_limits<float32>::infinity()});
-  CAPTURE(misorientationRotation);
+  // The Misorientation Angle-Axis parameter rejects NaN and infinity; the filter rejects an axis of length 0.
+  const std::vector<float32> misorientationRotation = {60.0F, 0.0F, 0.0F, 0.0F};
 
   DataStructure dataStructure = CreateSyntheticGBCD();
   ComputeGBCDPoleFigureFilter filter;

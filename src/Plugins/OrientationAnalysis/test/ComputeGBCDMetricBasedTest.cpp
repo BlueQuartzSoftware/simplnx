@@ -347,15 +347,11 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Laue Index Bounds"
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Nonfinite Fixed Misorientation", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
+TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Zero Fixed Misorientation Axis", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
 {
-  constexpr float32 k_NaN = std::numeric_limits<float32>::quiet_NaN();
-  constexpr float32 k_Inf = std::numeric_limits<float32>::infinity();
-  const auto [misorientationRotation, expectedCode] =
-      GENERATE_COPY(std::make_pair(std::vector<float32>{k_NaN, 1.0F, 1.0F, 60.0F}, -7231), std::make_pair(std::vector<float32>{1.0F, k_Inf, 1.0F, 60.0F}, -7231),
-                    std::make_pair(std::vector<float32>{1.0F, 1.0F, -k_Inf, 60.0F}, -7231), std::make_pair(std::vector<float32>{0.0F, 0.0F, 0.0F, 60.0F}, -7231),
-                    std::make_pair(std::vector<float32>{1.0F, 1.0F, 1.0F, k_NaN}, -7230));
-  CAPTURE(misorientationRotation, expectedCode);
+  // The Fixed Misorientation parameter rejects NaN and infinity; the filter rejects an axis of length 0.
+  const std::vector<float32> misorientationRotation = {0.0F, 0.0F, 0.0F, 60.0F};
+  constexpr int32 k_ExpectedCode = -7231;
 
   const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "compute_gbcd_metric_based.tar.gz", "compute_gbcd_metric_based");
   const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "compute_gbcd_metric_based" / "compute_gbcd_metric_based.dream3d";
@@ -383,9 +379,9 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Nonfinite Fixed Mi
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == expectedCode);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == k_ExpectedCode);
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors()[0].code == expectedCode);
+  REQUIRE(executeResult.result.errors()[0].code == k_ExpectedCode);
 }

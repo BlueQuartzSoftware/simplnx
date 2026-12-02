@@ -75,10 +75,10 @@ Source: `Filters/ReadH5OinaDataFilter.cpp`, `Filters/Algorithms/ReadH5OinaData.c
 
 | # | Phase | Path | Test case |
 |---|---|---|---|
-| 1 | Preflight | Reject non-positive or non-finite Z spacing (`-9580`) | `Parameter Rejections` |
+| 1 | Preflight | Reject non-positive Z spacing (`-9580`); the Z Spacing parameter rejects nonfinite values (`-86200`) | `Parameter Rejections` |
 | 2 | Preflight | Reject an empty scan selection (`-9581`) | `Parameter Rejections` |
 | 3 | Preflight | Reject pattern import (`-9583`) | `Parameter Rejections` |
-| 3a | Preflight | Reject nonfinite Origin components (`-9592`) | `Origin components must be finite (-9592)`; `Finite Origin bounds accepted` covers valid boundaries. |
+| 3a | Parameter | The Origin parameter rejects nonfinite components (`-86200`) | The parameter tests in `DynamicFilterInstantiationTest` cover NaN and infinity; `Finite Origin bounds accepted` covers valid boundaries. |
 | 3b | Preflight | Reject an unsupported phase Laue Group (`-67600`) before the preview looks up orientation operations (D15) | `ReadH5OinaData: HeaderValidation symmetry`; `ReadH5OinaData: HeaderValidation optional Space Group` covers a zero or missing informational Space Group. |
 | 4 | Preflight | Fail while listing scans (`-9582`) | *Not directly tested. Requires a present file that cannot be read.* |
 | 5 | Preflight | Reject a selected scan that is not in the file (`-9586`) | `Missing Scan Name rejected` |
@@ -122,7 +122,6 @@ Source: `Filters/ReadH5OinaDataFilter.cpp`, `Filters/Algorithms/ReadH5OinaData.c
 | `Multi-Scan Slab Placement` | new-for-V&V | Verifies all scan slabs with disjoint values. |
 | `Multi-Scan Hexagonal Alignment` | new-for-V&V | Verifies alignment on each scan slab. |
 | `Format Version Variants` | new-for-V&V | Covers version 5.0, version 2.0, and no version dataset. |
-| `Origin components must be finite (-9592)` | new-for-V&V | Rejects NaN and both infinities on all three axes in preflight and public execute. |
 | `OrientationAnalysis::ReadH5OinaData: HeaderValidation symmetry` | new-for-V&V | Synthetic phase with an unsupported Laue Group; asserts `-67600` in preflight and public execute (D15). |
 | `OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space Group` | new-for-V&V | A phase whose informational Space Group is 0 or missing still imports with the Laue Group's crystal structure (D15). |
 | `Finite Origin bounds accepted` | new-for-V&V | Imports with negative and positive float32 limits and zero; verifies stored Origin. |
@@ -199,11 +198,13 @@ The deviations document compares this verified version with `ReadH5OinaDataFilte
 | `ReadH5OinaDataFilter-D12` | Invalid phase-group names produce an error instead of an exception. |
 | `ReadH5OinaDataFilter-D13` | Geometry spacing must be finite and positive. |
 | `ReadH5OinaDataFilter-D15` | An unsupported Laue Group is rejected in preflight (`-67600`) instead of crashing the phase preview. |
-| `ReadH5OinaDataFilter-D16` | A nonfinite Origin component is rejected in preflight (`-9592`). |
+| `ReadH5OinaDataFilter-D16` | A nonfinite Origin component is rejected in preflight, now by the Origin parameter (`-86200`). |
 
 
 ## Origin validation correction
 
 `ReadH5OinaDataFilter-D16` adds preflight error `-9592` for nonfinite Origin components, before output actions. The message names the parameter, component and value. Test sensitivity verification: all nine invalid component cases failed before the production change. Finite float32 bounds remain accepted. Origin and Z Spacing are float32 parameters; a finite wider value cannot reach this interface unchanged. The existing Z Spacing guard (`-9580`) covers the only user spacing override. No archive changed.
+
+PR #1964 moved the rejection of nonfinite parameter values into the floating-point parameters, which return `-86200`. The filter no longer has its own `-9592` check or test, and the `-9580` check covers only non-positive Z Spacing.
 
 Paired Release validation for these preflight corrections: the combined `OrientationAnalysis::Read(CtfData|H5OinaData|AngData|H5Ebsd)` selection passed 55/55 in-core and 56/56 in the OOC build. Both builds used `OrientationAnalysisUnitTest`; CTest ran serially.

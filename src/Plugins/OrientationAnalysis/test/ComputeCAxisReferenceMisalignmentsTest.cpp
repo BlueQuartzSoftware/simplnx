@@ -644,13 +644,12 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: invalid refe
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
-  const auto reference =
-      GENERATE(std::vector<float32>{0, 0, 0}, std::vector<float32>{k_NaN, 0, 1}, std::vector<float32>{0, std::numeric_limits<float32>::infinity(), 1}, std::vector<float32>{0, 0, 1.0e-13F});
+  // The Reference Direction parameter rejects NaN and infinity; the filter rejects a direction that is too short to normalize.
+  const auto reference = GENERATE(std::vector<float32>{0, 0, 0}, std::vector<float32>{0, 0, 1.0e-13F});
   auto ds = MakeData({{0, 30, 0}}, {1});
   auto result = FilterType().preflight(ds, MakeArgs(reference));
   REQUIRE(result.output_actions.invalid());
-  const bool finite = std::all_of(reference.cbegin(), reference.cend(), [](float32 value) { return std::isfinite(value); });
-  REQUIRE(result.output_actions.errors()[0].code == (finite ? AlgorithmType::k_InvalidReferenceDirectionError : k_NumberNotFinite));
+  REQUIRE(result.output_actions.errors()[0].code == AlgorithmType::k_InvalidReferenceDirectionError);
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 

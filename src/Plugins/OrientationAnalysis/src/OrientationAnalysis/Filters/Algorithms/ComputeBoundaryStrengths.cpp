@@ -36,9 +36,8 @@ Result<> ComputeBoundaryStrengths::ValidateLoadingDirection(const std::vector<fl
 {
   if(!orientation_utilities::NormalizeDirection(loading[0], loading[1], loading[2]).has_value())
   {
-    return MakeErrorResult(k_InvalidLoadingDirectionError,
-                           fmt::format("The Loading Direction (XYZ) is [{}, {}, {}]. The direction needs finite components and a length greater than 0. Enter a direction such as [0, 0, 1].",
-                                       loading[0], loading[1], loading[2]));
+    return MakeErrorResult(k_InvalidLoadingDirectionError, fmt::format("The Loading Direction (XYZ) is [{}, {}, {}]. The direction needs a length greater than 0. Enter a direction such as [0, 0, 1].",
+                                                                       loading[0], loading[1], loading[2]));
   }
   return {};
 }

@@ -52,14 +52,15 @@ public:
   /**
    * @brief Checks the Fixed Misorientation. preflightImpl() calls it.
    * @param misorientationRotation The h, k and l axis components followed by the angle in degrees.
-   * @return k_InvalidMisorientationAngleError when the angle is not in (0, 180] (NaN included), or
-   * k_InvalidMisorientationAxisError when an axis component is NaN or infinite or the axis is [0, 0, 0].
+   * The parameter rejects NaN and infinity before this check.
+   * @return k_InvalidMisorientationAngleError when the angle is not in (0, 180], or
+   * k_InvalidMisorientationAxisError when the axis is [0, 0, 0].
    */
   static Result<> ValidateMisorientationRotation(const std::vector<float32>& misorientationRotation);
 
   /// Error code for a Fixed Misorientation angle outside (0, 180] degrees.
   static constexpr int32 k_InvalidMisorientationAngleError = -7230;
-  /// Error code for a Fixed Misorientation axis that is not finite or has length 0.
+  /// Error code for a Fixed Misorientation axis of length 0.
   static constexpr int32 k_InvalidMisorientationAxisError = -7231;
 
   /**

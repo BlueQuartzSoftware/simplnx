@@ -14,7 +14,7 @@ For a detailed explanation of the slip transmission concept and the individual m
 
 ### Loading Direction
 
-The **Loading Direction (XYZ)** is normalized before use. Each component must be finite and the direction must not be [0, 0, 0]; otherwise preflight reports error -94744. The default is [1, 1, 1], the default of DREAM3D 6.5.
+The **Loading Direction (XYZ)** is normalized before use. Each component must be finite, and the direction must not be [0, 0, 0] (error -94744). The default is [1, 1, 1], the default of DREAM3D 6.5.
 
 ### Cubic Materials Only
 
