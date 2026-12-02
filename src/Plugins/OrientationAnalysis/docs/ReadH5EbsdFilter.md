@@ -61,6 +61,12 @@ Once the reference frames are correct, the imported Euler angles (three angles, 
 
 **Set Origin** replaces the input origin with the X, Y, and Z coordinates you provide. **Set Spacing** replaces the input spacing with the X, Y, and Z spacings you provide. Origins must be finite. Spacing must be finite and greater than zero. If a stored value is invalid, the reader reports the file and the invalid axis. Enable the corresponding setting to supply valid values. These settings are separate from the H5EBSD input settings. The filter uses them before it calculates the transformed geometry bounds.
 
+### Header validation
+
+The file must contain supported phase Symmetry or Laue Group values. Max X Points and Max Y Points must be positive. When the recommended sample rotation is active, SampleTransformationAxis must normalize to finite, nonzero float32 values. Preflight reports invalid header values before it creates geometry actions.
+
+The selected start and end slices must be within the inclusive slice range stored in the file.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

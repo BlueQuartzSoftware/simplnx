@@ -1,3 +1,4 @@
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 
 /*
@@ -499,6 +500,99 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: SIMPL Backwards Compatibility
       CHECK(args.value<std::string>(ReadAngDataFilter::k_CellAttributeMatrixName_Key) == "CellData");
       CHECK(args.value<std::string>(ReadAngDataFilter::k_CellEnsembleAttributeMatrixName_Key) == "CellEnsembleData");
     }
+  }
+}
+
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation symmetry", "[OrientationAnalysis][ReadAngData]")
+{
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto phase = k_PhaseBlock;
+  phase.replace(phase.find("43"), 2, "999");
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + phase + SqrGridBlock() + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == -67600);
+  REQUIRE(result.errors()[0].message.find("999") != std::string::npos);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
+}
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation steps", "[OrientationAnalysis][ReadAngData]")
+{
+  const auto* const valuePtr = GENERATE("-1", "0", "nan", "1e999");
+  const auto* const keyPtr = GENERATE("XSTEP", "YSTEP");
+  CAPTURE(valuePtr, keyPtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_step.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto grid = SqrGridBlock();
+  const auto pos = grid.find(std::string(keyPtr) + ": ") + std::string(keyPtr).size() + 2;
+  grid.replace(pos, grid.find('\n', pos) - pos, valuePtr);
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + k_PhaseBlock + grid + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  // The filter observes the stored step, so every value reaches the spacing check as invalid spacing (-1556), which
+  // Set Spacing can replace.
+  REQUIRE(result.errors()[0].code == -1556);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
+}
+
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation dimensions", "[OrientationAnalysis][ReadAngData]")
+{
+  unit_test::LoadPlugins();
+  const auto* const valuePtr = GENERATE("-1", "0", "valid");
+  const auto* const keyPtr = GENERATE("NCOLS_EVEN", "NROWS");
+  CAPTURE(valuePtr, keyPtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_dimension.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto grid = SqrGridBlock();
+  const auto pos = grid.find(std::string(keyPtr) + ": ") + std::string(keyPtr).size() + 2;
+  if(std::string(valuePtr) != "valid")
+  {
+    grid.replace(pos, grid.find('\n', pos) - pos, valuePtr);
+  }
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + k_PhaseBlock + grid + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  if(std::string(valuePtr) == "valid")
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    const auto executeResult = filter.execute(ds, argsForValidation);
+    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+    unit_test::CheckArraysInheritTupleDims(ds);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == -67601);
+  for(const auto& error : {result.errors()[0], executeResult.result.errors()[0]})
+  {
+    REQUIRE(error.message.find(keyPtr) != std::string::npos);
+    REQUIRE(error.message.find(valuePtr) != std::string::npos);
+    REQUIRE(error.message.find(path.string()) != std::string::npos);
   }
 }
 

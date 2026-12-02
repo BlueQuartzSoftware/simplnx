@@ -25,8 +25,11 @@
 #include <EbsdLib/IO/HKL/CtfFields.h>
 #include <EbsdLib/IO/HKL/CtfPhase.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
+#include <EbsdLib/Utilities/inipp.h>
 
 #include <filesystem>
+#include <fstream>
+#include <limits>
 
 namespace fs = std::filesystem;
 
@@ -134,6 +137,35 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
             .output_values = {}};
   }
 
+  // EbsdLib 3.1.3 multiplies xCells * yCells as int32 during header reading.
+  // Check the raw counts first, before that multiplication can overflow.
+  {
+    std::ifstream input(pInputFileValue);
+    inipp::Ini<char> header;
+    header.parse(input);
+    std::array<int64, 2> counts = {0, 0};
+    const std::array<std::string, 2> keys = {"xCells", "yCells"};
+    for(usize axis = 0; axis < counts.size(); ++axis)
+    {
+      inipp::get_value(header.sections["Job"], keys[axis], counts[axis]);
+      if(auto result = ebsd_reader_utilities::ValidateHeaderDimension(pInputFileValue.string(), keys[axis], counts[axis]); result.invalid())
+      {
+        return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+      }
+      if(counts[axis] > std::numeric_limits<int32>::max())
+      {
+        return MakePreflightErrorResult(ebsd_reader_utilities::k_HeaderCountExceedsReader, fmt::format("File '{}' has header '{}' = {}, which exceeds the reader limit {}.", pInputFileValue.string(),
+                                                                                                       keys[axis], counts[axis], std::numeric_limits<int32>::max()));
+      }
+    }
+    if(counts[0] > std::numeric_limits<int32>::max() / counts[1])
+    {
+      return MakePreflightErrorResult(ebsd_reader_utilities::k_HeaderCountProductExceedsReader,
+                                      fmt::format("File '{}' has header xCells = {} and yCells = {}. Their product exceeds the reader limit {}.", pInputFileValue.string(), counts[0], counts[1],
+                                                  std::numeric_limits<int32>::max()));
+    }
+  }
+
   // Read the CPR file to gather the Geometry information and what arrays are present in the file.
   ebsdlib::CprReader reader;
   const auto xStep = ebsd_step_metadata::Observe<ebsdlib::CprReader::CtfFloatHeaderType>(reader, ebsdlib::Ctf::GridDistX);
@@ -143,6 +175,16 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
   if(err < 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(reader.getErrorCode(), reader.getErrorMessage())};
+  }
+
+  if(auto headerResult = ebsd_reader_utilities::ValidateHeaderGrid(reader, false); headerResult.invalid())
+  {
+    return MakePreflightErrorResult(headerResult.errors().front().code, headerResult.errors().front().message);
+  }
+
+  if(auto result = ebsd_reader_utilities::ValidateChannel5Fields(reader, pCreateCompatibleTypes, filterArgs.value<bool>(k_EdaxHexagonalAlignment_Key)); result.invalid())
+  {
+    return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(reader.getXDimension()), static_cast<size_t>(reader.getYDimension()), static_cast<size_t>(1)};
@@ -160,7 +202,10 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
   // user interface.
 
   ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::CprReader>(reader, preflightUpdatedValues, FloatVec3Type(spacing));
-  ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::CprReader>(reader, preflightUpdatedValues);
+  if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::CprReader>(reader, preflightUpdatedValues); phaseResult.invalid())
+  {
+    return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
+  }
 
   // Define an Action that makes changes to the DataStructure
   auto createImageGeometryAction = std::make_unique<CreateImageGeometryAction>(pImageGeometryPath, CreateImageGeometryAction::DimensionType({imageGeomDims[0], imageGeomDims[1], imageGeomDims[2]}),
@@ -240,6 +285,12 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
 
   // Create the Ensemble AttributeMatrix
   std::vector<std::shared_ptr<ebsdlib::CtfPhase>> angPhases = reader.getPhaseVector();
+  if(angPhases.empty())
+  {
+    return {.output_actions = MakeErrorResult<OutputActions>(ReadChannel5Data::k_NoPhasesError,
+                                                             fmt::format("The [Phases] section of '{}' lists no phases. The file needs at least one phase.", pInputFileValue.string())),
+            .output_values = std::move(preflightUpdatedValues)};
+  }
   tupleDims = {angPhases.size() + 1}; // Always create 1 extra slot for the phases.
   DataPath ensembleAttributeMatrixPath = pImageGeometryPath.createChildPath(pCellEnsembleAttributeMatrixNameValue);
   {

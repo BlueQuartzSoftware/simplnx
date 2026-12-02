@@ -70,6 +70,12 @@ None — this filter reads directly from a `.ctf` file on disk.
 
 **Set Origin** replaces the input origin with the X, Y, and Z coordinates you provide. **Set Spacing** replaces the input spacing with the X, Y, and Z spacings you provide. Origins must be finite. Spacing must be finite and greater than zero. If a stored value is invalid, the reader reports the file and the invalid axis. Enable the corresponding setting to supply valid values. The default origin is zero. An omitted ZStep uses unit spacing. An explicit zero, negative, or nonfinite step requires **Set Spacing**.
 
+### Header validation
+
+Preflight rejects an explicit ZCells value of zero; a file without ZCells uses one slice.
+
+The file must contain supported phase Laue Group values. Preflight reports invalid header values before it creates the geometry.
+
 % Auto generated parameter table will be inserted here
 
 ## Migration Notes from DREAM3D 6.5

@@ -1,5 +1,7 @@
 #include "EbsdToH5EbsdFilter.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
+
 #include "OrientationAnalysis/Filters/Algorithms/EbsdToH5Ebsd.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
@@ -97,7 +99,7 @@ IFilter::PreflightResult EbsdToH5EbsdFilter::preflightImpl(const DataStructure& 
 
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  std::string lowerExtension = string_utilities::ToLower(generatedFileListInfo.file_extension);
+  std::string lowerExtension = ebsd_reader_utilities::NormalizedExtension(fs::path("input" + generatedFileListInfo.file_extension));
 
   if(lowerExtension != ".ang" && lowerExtension != ".ctf")
   {

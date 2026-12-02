@@ -65,7 +65,29 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
   std::vector<typename EbsdPhase::Pointer> phases = reader->getPhases();
   if(phases.empty())
   {
+    if(reader->getErrorCode() < 0)
+    {
+      return {nx::core::MakeErrorResult(
+          -50027, fmt::format("Error reading phase information from file '{}'. The reader reported error {}: {}", mInputValues->input_file_path, reader->getErrorCode(), reader->getErrorMessage()))};
+    }
     return {nx::core::MakeErrorResult(-50027, fmt::format("Error reading phase information from file '{}'.", mInputValues->input_file_path))};
+  }
+
+  // Each phase writes one tuple of the Ensemble arrays at its phase index and reads six lattice constants.
+  for(const auto& phase : phases)
+  {
+    const int32 phaseID = phase->getPhaseIndex();
+    if(phaseID <= 0 || static_cast<usize>(phaseID) > phases.size())
+    {
+      return {nx::core::MakeErrorResult(
+          -50029, fmt::format("File '{}' has phase index {}, but its {} phases must use the indices 1 to {}.", mInputValues->input_file_path, phaseID, phases.size(), phases.size()))};
+    }
+    const usize numLatticeConstants = phase->getLatticeConstants().size();
+    if(numLatticeConstants < 6)
+    {
+      return {nx::core::MakeErrorResult(
+          -50028, fmt::format("File '{}' phase {} has {} lattice constants. Each phase needs 6 (a, b, c, alpha, beta, gamma).", mInputValues->input_file_path, phaseID, numLatticeConstants))};
+    }
   }
 
   // Reserve index zero for invalid phase data.
@@ -410,12 +432,7 @@ Result<> ReadH5Ebsd::operator()()
       auto preflightResult = rotEuler.preflight(m_DataStructure, args);
       if(preflightResult.output_actions.invalid())
       {
-        Result<> result;
-        for(const auto& error : preflightResult.output_actions.errors())
-        {
-          result.errors().push_back(error);
-        }
-        return result;
+        return {nonstd::make_unexpected(preflightResult.output_actions.errors())};
       }
 
       auto executeResult = rotEuler.execute(m_DataStructure, args, nullptr, m_MessageHandler, m_ShouldCancel);
@@ -457,12 +474,7 @@ Result<> ReadH5Ebsd::operator()()
       nx::core::IFilter::PreflightResult preflightResult = filter->preflight(m_DataStructure, args);
       if(preflightResult.output_actions.invalid())
       {
-        Result<> result;
-        for(const auto& error : preflightResult.output_actions.errors())
-        {
-          result.errors().push_back(error);
-        }
-        return result;
+        return {nonstd::make_unexpected(preflightResult.output_actions.errors())};
       }
 
       m_MessageHandler.sendMessage(nx::core::IFilter::Message{.type = IFilter::Message::Type::Info, .message = fmt::format("Executing {}", filter->humanName())});

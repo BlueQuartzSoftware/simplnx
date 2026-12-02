@@ -135,10 +135,57 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
   reader->setHDF5Path(pSelectedScanNamesValue.scan_names.front());
   if(const int err = reader->readHeaderOnly(); err < 0)
   {
-    return MakePreflightErrorResult(-9682, fmt::format("An error occurred while reading the header data\n{} : {}", err, reader->getErrorMessage()));
+    return MakePreflightErrorResult(-9682, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", pSelectedScanNamesValue.scan_names.front(),
+                                                       pSelectedScanNamesValue.input_file_path.string(), err, reader->getErrorMessage()));
   }
 
-  // create the Image Geometry and it's attribute matrices
+  if(auto headerResult = ebsd_reader_utilities::ValidateOemHeader(*reader, pReadPatternDataValue, ebsd_reader_utilities::k_EspritMissingPatternDimensions); headerResult.invalid())
+  {
+    return MakePreflightErrorResult(headerResult.errors().front().code, headerResult.errors().front().message);
+  }
+
+  // Later scans also write ensemble data, so every selected header must pass the same checks.
+  for(const auto& scanName : pSelectedScanNamesValue.scan_names)
+  {
+    if(scanName == pSelectedScanNamesValue.scan_names.front())
+    {
+      continue;
+    }
+    auto scanReader = ebsdlib::H5EspritReader::New();
+    scanReader->setFileName(pSelectedScanNamesValue.input_file_path.string());
+    scanReader->setHDF5Path(scanName);
+    scanReader->setReadPatternData(pReadPatternDataValue);
+    if(const int err = scanReader->readHeaderOnly(); err < 0)
+    {
+      return MakePreflightErrorResult(-9682, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", scanName,
+                                                         pSelectedScanNamesValue.input_file_path.string(), err, scanReader->getErrorMessage()));
+    }
+    if(auto result = ebsd_reader_utilities::ValidateOemHeader(*scanReader, pReadPatternDataValue, ebsd_reader_utilities::k_EspritMissingPatternDimensions); result.invalid())
+    {
+      return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+    }
+    if(auto result = ebsd_reader_utilities::ValidateOemScanCompatibility(*reader, *scanReader, pReadPatternDataValue); result.invalid())
+    {
+      return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+    }
+    if(pReadPatternDataValue)
+    {
+      if(auto result = ebsd_reader_utilities::ValidateOemPatternDataset(*scanReader); result.invalid())
+      {
+        return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+      }
+    }
+  }
+
+  if(pReadPatternDataValue)
+  {
+    if(auto result = ebsd_reader_utilities::ValidateOemPatternDataset(*reader); result.invalid())
+    {
+      return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+    }
+  }
+
+  // Create the Image Geometry and its attribute matrices.
   const CreateImageGeometryAction::DimensionType dims = {static_cast<usize>(reader->getXDimension()), static_cast<usize>(reader->getYDimension()), pSelectedScanNamesValue.scan_names.size()};
   const ShapeType tupleDims = {dims[2], dims[1], dims[0]};
   {
@@ -152,7 +199,10 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
   }
 
   ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5EspritReader>(*reader, preflightUpdatedValues);
-  ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5EspritReader>(*reader, preflightUpdatedValues);
+  if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5EspritReader>(*reader, preflightUpdatedValues); phaseResult.invalid())
+  {
+    return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
+  }
 
   const auto phases = reader->getPhaseVector();
   std::vector<usize> ensembleTupleDims{phases.size() + 1};
@@ -204,10 +254,6 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
   {
     std::array<int32, 2> patternDims = {{0, 0}};
     reader->getPatternDims(patternDims);
-    if(patternDims[0] == 0 || patternDims[1] == 0)
-    {
-      return MakePreflightErrorResult(-9683, fmt::format("The parameter 'Read Pattern Data' has been enabled but there does not seem to be any pattern data in the file for the scan name selected"));
-    }
     auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::uint8, tupleDims, std::vector<usize>{static_cast<usize>(patternDims[0]), static_cast<usize>(patternDims[1])},
                                                                  cellAMPath.createChildPath(ebsdlib::H5Esprit::RawPatterns));
     resultOutputActions.value().appendAction(std::move(createArrayAction));
