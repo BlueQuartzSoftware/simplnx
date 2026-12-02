@@ -30,6 +30,9 @@ bool DataArray<T>::setValueFromString(usize tupleIndex, usize compIndex, const s
   return true;
 }
 
+// Keep this list the same as the extern template list in DataArray.hpp. Do not exclude MSVC here, unlike the
+// store files: toString() and setValueFromString() are virtual and defined only in this file, and this class-level
+// export is the only way MSVC consumers get them. Without it every plugin fails to link with LNK2019.
 template class SIMPLNX_TEMPLATE_EXPORT DataArray<int8>;
 template class SIMPLNX_TEMPLATE_EXPORT DataArray<uint8>;
 template class SIMPLNX_TEMPLATE_EXPORT DataArray<int16>;
