@@ -60,9 +60,9 @@ constexpr usize k_InvalidAxisIndex = std::numeric_limits<usize>::max();
 
 struct AxisSourceMap
 {
-  std::vector<usize> Indices;
-  std::optional<usize> FirstUnsafe;
-  bool HasCandidate = false;
+  std::vector<usize> indices;
+  std::optional<usize> first_unsafe;
+  bool has_candidate = false;
 };
 
 AxisSourceMap MapSourceAxis(usize destDim, float64 destOrigin, float64 destSpacing, usize srcDim, float64 srcOrigin, float64 srcSpacing)
@@ -81,19 +81,19 @@ AxisSourceMap MapSourceAxis(usize destDim, float64 destOrigin, float64 destSpaci
     if(!std::isfinite(quotient) || quotient < 0 || quotient >= exclusiveBound)
     {
       // The source dimension is outside the range of valid source indexes.
-      map.Indices[index] = srcDim;
-      if(!map.FirstUnsafe.has_value())
+      map.indices[index] = srcDim;
+      if(!map.first_unsafe.has_value())
       {
-        map.FirstUnsafe = index;
+        map.first_unsafe = index;
       }
-      map.HasCandidate = true;
+      map.has_candidate = true;
       continue;
     }
     const usize sourceIndex = static_cast<usize>(quotient);
     if(sourceIndex < srcDim)
     {
-      map.Indices[index] = sourceIndex;
-      map.HasCandidate = true;
+      map.indices[index] = sourceIndex;
+      map.has_candidate = true;
     }
   }
   return map;
@@ -147,8 +147,8 @@ public:
     for(usize axis = 0; axis < maps.size(); ++axis)
     {
       maps[axis] = MapSourceAxis(destDims[axis], destOrigin[axis], destSpacing[axis], srcDims[axis], srcOrigin[axis], srcSpacing[axis]);
-      hasUnsafe |= maps[axis].FirstUnsafe.has_value();
-      allTuplesOutside |= !maps[axis].HasCandidate;
+      hasUnsafe |= maps[axis].first_unsafe.has_value();
+      allTuplesOutside |= !maps[axis].has_candidate;
     }
 
     if(hasUnsafe && !allTuplesOutside)
@@ -157,17 +157,17 @@ public:
       // needs conversion if each other axis has at least one position that is not exterior.
       for(usize axis = 0; axis < maps.size(); ++axis)
       {
-        if(maps[axis].FirstUnsafe.has_value())
+        if(maps[axis].first_unsafe.has_value())
         {
-          const auto message = AxisConversionMessage(*maps[axis].FirstUnsafe, destOrigin[axis], destSpacing[axis], srcDims[axis], srcOrigin[axis], srcSpacing[axis]);
+          const auto message = AxisConversionMessage(*maps[axis].first_unsafe, destOrigin[axis], destSpacing[axis], srcDims[axis], srcOrigin[axis], srcSpacing[axis]);
           m_TaskResult.store(MakeErrorResult(k_AxisConversionRepresentation, fmt::format("Image Geometry '{}' ({} axis). {}", m_SrcImageGeom.getName(), "XYZ"[axis], message)));
           return;
         }
       }
     }
-    const auto& xIndices = maps[0].Indices;
-    const auto& yIndices = maps[1].Indices;
-    const auto& zIndices = maps[2].Indices;
+    const auto& xIndices = maps[0].indices;
+    const auto& yIndices = maps[1].indices;
+    const auto& zIndices = maps[2].indices;
 
     const usize numComponents = m_DestArray.getNumberOfComponents();
     const usize destRowLength = destDims[0] * numComponents;
@@ -318,8 +318,9 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
   {
     if(layout.dimensions[axis] > std::numeric_limits<usize>::max() / product)
     {
-      return MakeErrorResult<ResampledImageLayout>(k_TupleProductRepresentation, fmt::format("Image Geometry '{}' would have too many cells after resampling: {}.",
-                                                                                             inputValues.selected_image_geometry_path.toString(), StringUtilities::formatDimensions3D(layout.dimensions)));
+      return MakeErrorResult<ResampledImageLayout>(k_TupleProductRepresentation,
+                                                   fmt::format("Image Geometry '{}' would have too many cells after resampling: {}.", inputValues.selected_image_geometry_path.toString(),
+                                                               string_utilities::FormatDimensions3D(layout.dimensions)));
     }
     product *= layout.dimensions[axis];
   }
@@ -356,7 +357,7 @@ Result<> ValidatePreparedGeometry(const DataStructure& dataStructure, const Resa
         if(dimensions[axis] > std::numeric_limits<usize>::max() / tuples)
         {
           return MakeErrorResult(k_PreparedCellCountTooLarge,
-                                 fmt::format("Image Geometry '{}' has too many cells ({}). Reduce the dimensions.", path.toString(), StringUtilities::formatDimensions3D(dimensions)));
+                                 fmt::format("Image Geometry '{}' has too many cells ({}). Reduce the dimensions.", path.toString(), string_utilities::FormatDimensions3D(dimensions)));
         }
         tuples *= dimensions[axis];
       }
@@ -395,7 +396,7 @@ Result<> ValidatePreparedGeometry(const DataStructure& dataStructure, const Resa
        (dimensions[0] > std::vector<usize>{}.max_size() || dimensions[1] > std::vector<usize>{}.max_size() || dimensions[2] > std::vector<usize>{}.max_size()))
     {
       return MakeErrorResult(k_PreparedAxisTooLarge, fmt::format("Image Geometry '{}' has too many cells on one axis ({}). The maximum per axis is {}. Reduce the dimensions.", path.toString(),
-                                                                 StringUtilities::formatDimensions3D(dimensions), std::vector<usize>{}.max_size()));
+                                                                 string_utilities::FormatDimensions3D(dimensions), std::vector<usize>{}.max_size()));
     }
   }
   return {};

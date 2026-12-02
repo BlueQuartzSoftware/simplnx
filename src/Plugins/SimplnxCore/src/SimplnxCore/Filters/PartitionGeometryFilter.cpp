@@ -66,7 +66,7 @@ Result<SizeVec3Type> ValidatePartitionCounts(ChoicesParameter::ValueType mode, n
     if(dimensions[axis] > std::numeric_limits<usize>::max() / product)
     {
       return MakeErrorResult<SizeVec3Type>(k_PartitionCountProduct,
-                                       fmt::format("Number Of Cells Per Axis (X={}, Y={}, Z={}) would create too many cells. Reduce one or more values.", counts[0], counts[1], counts[2]));
+                                           fmt::format("Number Of Cells Per Axis (X={}, Y={}, Z={}) would create too many cells. Reduce one or more values.", counts[0], counts[1], counts[2]));
     }
     product *= dimensions[axis];
   }
@@ -212,7 +212,7 @@ Result<PartitionGeometry::PSGeomInfo> GeneratePartitioningSchemeInfo(const Geom&
   {
   case PartitionGeometryFilter::PartitioningMode::Basic: {
     const SizeVec3Type numOfPartitionsPerAxisValue = {static_cast<usize>(pNumberOfCellsPerAxisValue[0]), static_cast<usize>(pNumberOfCellsPerAxisValue[1]),
-                                                  static_cast<usize>(pNumberOfCellsPerAxisValue[2])};
+                                                      static_cast<usize>(pNumberOfCellsPerAxisValue[2])};
     psGeomMetadata.geometry_dims = numOfPartitionsPerAxisValue;
     psGeomMetadata.geometry_units = geometry.getUnits();
 
@@ -266,7 +266,7 @@ Result<PartitionGeometry::PSGeomInfo> GeneratePartitioningSchemeInfo(const Geom&
   }
   case PartitionGeometryFilter::PartitioningMode::BoundingBox: {
     const SizeVec3Type numOfPartitionsPerAxisValue = {static_cast<usize>(pNumberOfCellsPerAxisValue[0]), static_cast<usize>(pNumberOfCellsPerAxisValue[1]),
-                                                  static_cast<usize>(pNumberOfCellsPerAxisValue[2])};
+                                                      static_cast<usize>(pNumberOfCellsPerAxisValue[2])};
 
     auto pMinGridCoordValue = filterArgs.value<VectorFloat32ParameterType::ValueType>(PartitionGeometryFilter::k_MinGridCoord_Key);
     auto pMaxGridCoordValue = filterArgs.value<VectorFloat32ParameterType::ValueType>(PartitionGeometryFilter::k_MaxGridCoord_Key);
@@ -348,16 +348,17 @@ Parameters PartitionGeometryFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Output Partition Grid Parameters"});
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_PartitioningMode_Key, "Select the partitioning mode",
                                                                     "Mode can be 'Basic (0)', 'Advanced (1)', 'Bounding Box (2)', 'Existing Partition Grid (3)'", 0, ::k_Choices));
-  params.insert(std::make_unique<Int32ParameterType>(k_StartingFeatureID_Key, "Starting Feature ID", "The value to start the partition grid's feature ids at.", 1, Int32ParameterType::Bounds::NonNegative()));
+  params.insert(
+      std::make_unique<Int32ParameterType>(k_StartingFeatureID_Key, "Starting Feature ID", "The value to start the partition grid's feature ids at.", 1, Int32ParameterType::Bounds::NonNegative()));
   params.insert(std::make_unique<Int32ParameterType>(k_OutOfBoundsFeatureID_Key, "Out-Of-Bounds Feature ID",
                                                      "The value used as the feature id for voxels/nodes that are outside the bounds of the partition grid.", 0));
   params.insert(std::make_unique<VectorInt32ParameterType>(k_NumberOfCellsPerAxis_Key, "Number Of Cells Per Axis", "The number of cells along each axis of the partition grid",
-                                                       std::vector<int32>({5, 5, 5}), std::vector<std::string>({"X", "Y", "Z"}), VectorInt32ParameterType::Bounds::AtLeast(1)));
-  params.insert(std::make_unique<VectorFloat32ParameterType>(k_PartitionGridOrigin_Key, "Partition Grid Origin", "The origin of the generated partition geometry", std::vector<float32>({0.0F, 0.0F, 0.0F}),
-                                                         std::vector<std::string>({"X", "Y", "Z"})));
+                                                           std::vector<int32>({5, 5, 5}), std::vector<std::string>({"X", "Y", "Z"}), VectorInt32ParameterType::Bounds::AtLeast(1)));
+  params.insert(std::make_unique<VectorFloat32ParameterType>(k_PartitionGridOrigin_Key, "Partition Grid Origin", "The origin of the generated partition geometry",
+                                                             std::vector<float32>({0.0F, 0.0F, 0.0F}), std::vector<std::string>({"X", "Y", "Z"})));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_CellLength_Key, "Cell Length (Physical Units)",
-                                                         "The length in physical units for each cell in the partition grid. The physical units are automatically set by the input geometry.",
-                                                         std::vector<float32>({1.0F, 1.0F, 1.0F}), std::vector<std::string>({"X", "Y", "Z"}), VectorFloat32ParameterType::Bounds::Positive()));
+                                                             "The length in physical units for each cell in the partition grid. The physical units are automatically set by the input geometry.",
+                                                             std::vector<float32>({1.0F, 1.0F, 1.0F}), std::vector<std::string>({"X", "Y", "Z"}), VectorFloat32ParameterType::Bounds::Positive()));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_MinGridCoord_Key, "Minimum Grid Coordinate", "Minimum grid coordinate used to create the partition grid",
                                                              std::vector<float32>({0.0F, 0.0F, 0.0F}), std::vector<std::string>({"X", "Y", "Z"})));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_MaxGridCoord_Key, "Maximum Grid Coordinate", "Maximum grid coordinate used to create the partition grid",

@@ -49,9 +49,9 @@ struct SIMPLNXCORE_EXPORT InterpolatePointCloudToRegularGridInputValues
  */
 struct InterpolationKernelLayout
 {
-  std::array<int64, 3> Radii = {0, 0, 0};
-  SizeVec3Type Dimensions = {1, 1, 1};
-  usize ElementCount = 1;
+  std::array<int64, 3> radii = {0, 0, 0};
+  SizeVec3Type dimensions = {1, 1, 1};
+  usize element_count = 1;
 };
 
 /**

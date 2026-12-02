@@ -456,8 +456,8 @@ void CreateCountTriangle(DataStructure& ds)
   {
     result = CreateArrayAction(DataType::float64, {1}, {1}, DataPath({"Triangle", "Face Data", name})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
-    REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(DataPath({"Triangle", "Face Data", name})));
-    ds.getDataRefAs<Float64Array>(DataPath({"Triangle", "Face Data", name}))[0] = std::string(name) == "Area" ? 0.5 : 7;
+    REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Triangle", "Face Data", name})));
+    ds.getDataRefAs<Float64ArrayType>(DataPath({"Triangle", "Face Data", name}))[0] = std::string(name) == "Area" ? 0.5 : 7;
   }
 }
 Arguments CountTriangleArguments()
@@ -533,8 +533,8 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     }
     if(transfer)
     {
-      REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(DataPath({"Samples", "Vertex Data", "Value"})));
-      const auto& values = ds.getDataRefAs<Float64Array>(DataPath({"Samples", "Vertex Data", "Value"}));
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"})));
+      const auto& values = ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"}));
       CHECK(values.getNumberOfTuples() == static_cast<usize>(count));
       for(usize index = 0; index < values.getNumberOfTuples(); ++index)
       {

@@ -641,8 +641,8 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian and u
   }
   auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"})));
-  CHECK(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+  CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
   REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"})));
   CHECK(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"}))[0] == 7);
   unit_test::CheckArraysInheritTupleDims(ds);
@@ -717,8 +717,8 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
   auto* image = ImageGeom::Create(ds, "Image");
   REQUIRE(image != nullptr);
   image->setDimensions({1, 1, 1});
-  image->setOrigin({0, 0, 0});
-  image->setSpacing({1, 1, 1});
+  REQUIRE(image->setOrigin({0, 0, 0}).valid());
+  REQUIRE(image->setSpacing({1, 1, 1}).valid());
   InterpolatePointCloudToRegularGridInputValues input{};
   input.image_geom_path = DataPath({"Image"});
   int32 expectedCode = 0;
@@ -733,7 +733,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
   }
   SECTION("Invalid geometry spacing")
   {
-    image->setSpacing({0, 1, 1});
+    REQUIRE(image->setSpacing({0, 1, 1}).invalid());
     input.kernel_size = {1, 1, 1};
     expectedCode = -86224;
     context = "invalid spacing";
@@ -741,12 +741,12 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
   SECTION("Infinite spacing")
   {
     const auto spacing = GENERATE(std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-    image->setSpacing({spacing, 1, 1});
+    REQUIRE(image->setSpacing({spacing, 1, 1}).valid());
     input.kernel_size = {1, 0, 0};
   }
   SECTION("NaN radius")
   {
-    image->setSpacing({std::numeric_limits<float32>::quiet_NaN(), 1, 1});
+    REQUIRE(image->setSpacing({std::numeric_limits<float32>::quiet_NaN(), 1, 1}).invalid());
     input.kernel_size = {1, 0, 0};
     expectedCode = -86165;
     context = "radius";
@@ -771,19 +771,19 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
   }
   SECTION("Fraction below spacing")
   {
-    image->setSpacing({1, 2, 3});
+    REQUIRE(image->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {0.5F, 1, 1.5F};
   }
   SECTION("Fraction above spacing")
   {
-    image->setSpacing({1, 2, 3});
+    REQUIRE(image->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {1.5F, 2.5F, 3.5F};
     expectedDimensions = {3, 3, 3};
     expectedCount = 27;
   }
   SECTION("Equality boundary")
   {
-    image->setSpacing({1, 2, 3});
+    REQUIRE(image->setSpacing({1, 2, 3}).valid());
     input.kernel_size = {1, 2, 3};
     expectedDimensions = {3, 3, 3};
     expectedCount = 27;
@@ -794,7 +794,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout 
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     CHECK(result.warnings().empty());
     CHECK(result.value().dimensions == expectedDimensions);
-    CHECK(result.value().ElementCount == expectedCount);
+    CHECK(result.value().element_count == expectedCount);
   }
   else
   {
@@ -832,7 +832,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Invalid spacin
   const DataPath imagePath({"Image"});
   REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(imagePath));
   const bool nanSpacing = GENERATE(false, true);
-  ds.getDataRefAs<ImageGeom>(imagePath).setSpacing({nanSpacing ? std::numeric_limits<float32>::quiet_NaN() : 0.0F, 1, 1});
+  REQUIRE(ds.getDataRefAs<ImageGeom>(imagePath).setSpacing({nanSpacing ? std::numeric_limits<float32>::quiet_NaN() : 0.0F, 1, 1}).invalid());
 
   const InterpolatePointCloudToRegularGridFilter filter;
   const auto preflight = filter.preflight(ds, args);
@@ -856,8 +856,8 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel contain
   auto* image = ImageGeom::Create(ds, "Image");
   REQUIRE(image != nullptr);
   image->setDimensions({1, 1, 1});
-  image->setOrigin({0, 0, 0});
-  image->setSpacing({1, 1, 1});
+  REQUIRE(image->setOrigin({0, 0, 0}).valid());
+  REQUIRE(image->setSpacing({1, 1, 1}).valid());
   InterpolatePointCloudToRegularGridInputValues input{};
   input.kernel_size = {std::ldexp(1.0F, 30), std::ldexp(1.0F, 31), 0};
   input.image_geom_path = DataPath({"Image"});
@@ -882,7 +882,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel contain
   else
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result);
-    CHECK(result.value().ElementCount == count);
+    CHECK(result.value().element_count == count);
     CHECK(result.value().dimensions == SizeVec3Type{(usize{1} << 30) + 1, (usize{1} << 31) + 1, 1});
     CHECK(count <= std::numeric_limits<usize>::max() / sizeof(float32));
   }
@@ -957,7 +957,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional ke
     DataStructure ds;
     auto args = CreateCountInterpolationFixture(ds);
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
-    ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setSpacing({1e-20F, 1, 1});
+    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setSpacing({1e-20F, 1, 1}).valid());
     args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{1, 0, 0});
     Pipeline pipeline;
     if(rotation)
@@ -1017,8 +1017,8 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional ke
     else
     {
       REQUIRE(pipeline.execute(ds, false));
-      REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"})));
-      CHECK(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+      CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
       REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
       InterpolatePointCloudToRegularGridInputValues input{};
       input.kernel_size = {1, 0, 0};
@@ -1042,8 +1042,8 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Zero physical 
   InterpolatePointCloudToRegularGridFilter filter;
   auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"})));
-  CHECK(ds.getDataRefAs<Float64Array>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+  CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
   REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"})));
   CHECK(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"}))[0] == 7);
   unit_test::CheckArraysInheritTupleDims(ds);
@@ -1084,7 +1084,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
   };
   SECTION("NaN origin")
   {
-    image.setOrigin({k_Nan, 0, 0});
+    REQUIRE(image.setOrigin({k_Nan, 0, 0}).invalid());
     executeAndCheck(true);
   }
   SECTION("NaN vertex")
@@ -1095,7 +1095,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
   SECTION("Infinite offset and spacing")
   {
     vertices[0] = k_Inf;
-    image.setSpacing({k_Inf, 1, 1});
+    REQUIRE(image.setSpacing({k_Inf, 1, 1}).invalid());
     executeAndCheck(true);
   }
   SECTION("Masked NaN vertex")
@@ -1130,7 +1130,7 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex
   {
     const auto spacing = GENERATE_COPY(k_Inf, -k_Inf);
     CAPTURE(spacing);
-    image.setSpacing({spacing, 1, 1});
+    REQUIRE(image.setSpacing({spacing, 1, 1}).valid());
     executeAndCheck(false, spacing > 0 ? 7 : 0);
   }
 }

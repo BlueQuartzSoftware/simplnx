@@ -26,8 +26,8 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   auto* source = ImageGeom::Create(ds, "Source");
   REQUIRE(source != nullptr);
   source->setDimensions({4, 3, 2});
-  source->setSpacing({2, 3, 4});
-  source->setOrigin({-1, 0, 1});
+  REQUIRE(source->setSpacing({2, 3, 4}).valid());
+  REQUIRE(source->setOrigin({-1, 0, 1}).valid());
   ResampleImageGeomInputValues input{};
   input.selected_image_geometry_path = DataPath({"Source"});
   int32 expectedCode = 0;
@@ -59,7 +59,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   SECTION("Large representable")
   {
     source->setDimensions({1, 1, 1});
-    source->setSpacing({1, 1, 1});
+    REQUIRE(source->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -32), 1, 1};
     expectedDimensions = {usize{1} << 32, 1, 1};
     expectedSpacing = {input.spacing[0], 1, 1};
@@ -67,7 +67,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   SECTION("Spacing overflow")
   {
     source->setDimensions({2, 1, 1});
-    source->setSpacing({3e38F, 1, 1});
+    REQUIRE(source->setSpacing({3e38F, 1, 1}).valid());
     input.resampling_mode = 2;
     input.exact_dimensions = {1, 1, 1};
     expectedCode = -86127;
@@ -76,7 +76,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   SECTION("Spacing underflow")
   {
     source->setDimensions({1, 1, 1});
-    source->setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1});
+    REQUIRE(source->setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1}).valid());
     input.resampling_mode = 1;
     input.scaling = {200, 100, 100};
     expectedCode = -86126;
@@ -85,7 +85,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   SECTION("Dimension exclusive bound")
   {
     source->setDimensions({1, 1, 1});
-    source->setSpacing({1, 1, 1});
+    REQUIRE(source->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -64), 1, 1};
     expectedCode = -86127;
     context = "calculated cell count on the X axis";
@@ -93,7 +93,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
   SECTION("Tuple product")
   {
     source->setDimensions({1, 1, 1});
-    source->setSpacing({1, 1, 1});
+    REQUIRE(source->setSpacing({1, 1, 1}).valid());
     input.spacing = {std::ldexp(1.0F, -32), std::ldexp(1.0F, -32), 1};
     expectedCode = -86128;
     context = "too many cells";
@@ -226,23 +226,23 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
   SECTION("NaN spacing")
   {
-    destination.setSpacing({k_Nan, 1, 1});
+    REQUIRE(destination.setSpacing({k_Nan, 1, 1}).invalid());
     expectedCode = -86137;
   }
   SECTION("Finite nonpositive spacing")
   {
-    destination.setSpacing({0, 1, 1});
+    REQUIRE(destination.setSpacing({0, 1, 1}).invalid());
   }
   SECTION("Infinite destination origin")
   {
-    destination.setOrigin({k_Inf, 0, 0});
+    REQUIRE(destination.setOrigin({k_Inf, 0, 0}).invalid());
     expectedCode = 0;
   }
   SECTION("Coincident infinite origins")
   {
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Source"})));
-    ds.getDataRefAs<ImageGeom>(DataPath({"Source"})).setOrigin({k_Inf, 0, 0});
-    destination.setOrigin({k_Inf, 0, 0});
+    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Source"})).setOrigin({k_Inf, 0, 0}).invalid());
+    REQUIRE(destination.setOrigin({k_Inf, 0, 0}).invalid());
     expectedCode = -86137;
   }
   SECTION("Exterior axis with unsafe axes")
@@ -251,12 +251,12 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
     CAPTURE(outside);
     FloatVec3Type origin = {k_Nan, k_Nan, k_Nan};
     origin[outside] = k_Inf;
-    destination.setOrigin(origin);
+    REQUIRE(destination.setOrigin(origin).valid());
     expectedCode = 0;
   }
   SECTION("Unsafe origin with interior coordinates")
   {
-    destination.setOrigin({0, k_Nan, 0});
+    REQUIRE(destination.setOrigin({0, k_Nan, 0}).invalid());
     expectedCode = -86137;
   }
   SECTION("Unsafe axes with interior coordinates")
@@ -265,12 +265,12 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
     CAPTURE(inside);
     FloatVec3Type origin = {k_Nan, k_Nan, k_Nan};
     origin[inside] = 0;
-    destination.setOrigin(origin);
+    REQUIRE(destination.setOrigin(origin).valid());
     expectedCode = -86137;
   }
   SECTION("One exterior tuple and one unsafe tuple")
   {
-    destination.setOrigin({-1, k_Nan, 0});
+    REQUIRE(destination.setOrigin({-1, k_Nan, 0}).invalid());
     expectedCode = -86137;
   }
   SECTION("Cell count")

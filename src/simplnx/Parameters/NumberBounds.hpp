@@ -23,12 +23,12 @@ struct NumberBounds
 {
   struct Limit
   {
-    T Value;
-    bool Inclusive;
+    T value;
+    bool inclusive;
   };
 
-  std::optional<Limit> Lower;
-  std::optional<Limit> Upper;
+  std::optional<Limit> lower;
+  std::optional<Limit> upper;
 
   /**
    * @brief Changes the default finite-value requirement for a floating-point parameter.
@@ -70,7 +70,7 @@ struct NumberBounds
   static constexpr NumberBounds GreaterThan(T value)
   {
     NumberBounds bounds;
-    bounds.Lower = Limit{value, false};
+    bounds.lower = Limit{value, false};
     return bounds;
   }
 
@@ -80,7 +80,7 @@ struct NumberBounds
   static constexpr NumberBounds AtLeast(T value)
   {
     NumberBounds bounds;
-    bounds.Lower = Limit{value, true};
+    bounds.lower = Limit{value, true};
     return bounds;
   }
 
@@ -90,7 +90,7 @@ struct NumberBounds
   static constexpr NumberBounds LessThan(T value)
   {
     NumberBounds bounds;
-    bounds.Upper = Limit{value, false};
+    bounds.upper = Limit{value, false};
     return bounds;
   }
 
@@ -100,7 +100,7 @@ struct NumberBounds
   static constexpr NumberBounds AtMost(T value)
   {
     NumberBounds bounds;
-    bounds.Upper = Limit{value, true};
+    bounds.upper = Limit{value, true};
     return bounds;
   }
 
@@ -110,7 +110,7 @@ struct NumberBounds
   static constexpr NumberBounds Between(T lowerValue, T upperValue)
   {
     NumberBounds bounds = AtLeast(lowerValue);
-    bounds.Upper = Limit{upperValue, true};
+    bounds.upper = Limit{upperValue, true};
     return bounds;
   }
 
@@ -132,13 +132,13 @@ Result<> ValidateNumberBounds(T value, const std::optional<NumberBounds<T>>& bou
   }
   if(bounds)
   {
-    if(const auto& lower = bounds->Lower; lower && (value < lower->Value || (!lower->Inclusive && value == lower->Value)))
+    if(const auto& lower = bounds->lower; lower && (value < lower->value || (!lower->inclusive && value == lower->value)))
     {
-      return MakeErrorResult(k_NumberBelowLowerBound, fmt::format("{} must be greater than{} {}. The value is {}.", getName(), lower->Inclusive ? " or equal to" : "", lower->Value, value));
+      return MakeErrorResult(k_NumberBelowLowerBound, fmt::format("{} must be greater than{} {}. The value is {}.", getName(), lower->inclusive ? " or equal to" : "", lower->value, value));
     }
-    if(const auto& upper = bounds->Upper; upper && (value > upper->Value || (!upper->Inclusive && value == upper->Value)))
+    if(const auto& upper = bounds->upper; upper && (value > upper->value || (!upper->inclusive && value == upper->value)))
     {
-      return MakeErrorResult(k_NumberAboveUpperBound, fmt::format("{} must be less than{} {}. The value is {}.", getName(), upper->Inclusive ? " or equal to" : "", upper->Value, value));
+      return MakeErrorResult(k_NumberAboveUpperBound, fmt::format("{} must be less than{} {}. The value is {}.", getName(), upper->inclusive ? " or equal to" : "", upper->value, value));
     }
   }
   return {};

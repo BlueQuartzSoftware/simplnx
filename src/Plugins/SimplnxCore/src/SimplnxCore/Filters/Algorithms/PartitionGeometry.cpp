@@ -48,7 +48,7 @@ Result<> ValidatePreparedPartitionGrid(const ImageGeom& grid, const DataPath& pa
       if(dimensions[axis] > std::numeric_limits<usize>::max() / product)
       {
         return MakeErrorResult(k_PartitionGridProductTooLarge, fmt::format("The total number of cells in partition grid '{}' is too large. The dimensions are {}. Use a smaller grid.", path.toString(),
-                                                                           StringUtilities::formatDimensions3D(dimensions)));
+                                                                           string_utilities::FormatDimensions3D(dimensions)));
       }
       product *= dimensions[axis];
     }
@@ -167,7 +167,7 @@ detail::RectGridPartitionCenters::RectGridPartitionCenters(const RectGridGeom& g
 Result<float64> detail::RectGridPartitionCenters::readAxis(usize axis, usize index)
 {
   auto& cache = m_Caches[axis];
-  if(cache.Size == 0 || index < cache.Start || index - cache.Start >= cache.Size - 1)
+  if(cache.size == 0 || index < cache.start || index - cache.start >= cache.size - 1)
   {
     // Include the upper bound of the last cell in each block.
     constexpr usize k_CellsPerBlock = k_ValuesPerBlock - 1;
@@ -176,16 +176,16 @@ Result<float64> detail::RectGridPartitionCenters::readAxis(usize axis, usize ind
     const usize available = start < store.getSize() ? store.getSize() - start : 0;
     // Request both bounds even when the store is too short so it returns its range error.
     const usize count = std::clamp(available, index - start + 2, k_ValuesPerBlock);
-    auto read = store.copyIntoBuffer(start, nonstd::span<float32>(cache.Values.data(), count));
+    auto read = store.copyIntoBuffer(start, nonstd::span<float32>(cache.values.data(), count));
     if(read.invalid())
     {
       return ConvertInvalidResult<float64>(std::move(read));
     }
-    cache.Start = start;
-    cache.Size = count;
+    cache.start = start;
+    cache.size = count;
   }
-  const usize localIndex = index - cache.Start;
-  return {0.5 * (static_cast<float64>(cache.Values[localIndex]) + cache.Values[localIndex + 1])};
+  const usize localIndex = index - cache.start;
+  return {0.5 * (static_cast<float64>(cache.values[localIndex]) + cache.values[localIndex + 1])};
 }
 
 Result<Vec3<float64>> detail::RectGridPartitionCenters::readTuple(usize index)
@@ -273,6 +273,6 @@ Result<> PartitionGeometry::operator()()
   }
 
   const IDataArray* maskArrayPtr = m_InputValues->use_vertex_mask ? m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->vertex_mask_path) : nullptr;
-  return DispatchAlgorithm<PartitionGeometryDirect, PartitionGeometryScanline>({&partitionIds, partitionGridFeatureIdsArrayPtr, verticesArrayPtr, maskArrayPtr}, m_DataStructure,
-                                                                               m_MessageHandler, m_ShouldCancel, m_InputValues);
+  return DispatchAlgorithm<PartitionGeometryDirect, PartitionGeometryScanline>({&partitionIds, partitionGridFeatureIdsArrayPtr, verticesArrayPtr, maskArrayPtr}, m_DataStructure, m_MessageHandler,
+                                                                               m_ShouldCancel, m_InputValues);
 }

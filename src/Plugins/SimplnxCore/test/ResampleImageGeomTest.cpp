@@ -1482,6 +1482,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Spatial parameter domains", "[S
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1506,6 +1507,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[Simpln
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1570,6 +1572,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Minimum corner mapping", "[Simp
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1606,6 +1609,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived spacing warnings", "[Si
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1621,13 +1625,13 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived spacing warnings", "[Si
     source.setDimensions({1, 1, 1});
     auto resize = source.getCellDataRef().resizeTuples({1, 1, 1});
     SIMPLNX_RESULT_REQUIRE_VALID(resize);
-    source.setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1});
+    REQUIRE(source.setSpacing({std::numeric_limits<float32>::denorm_min(), 1, 1}).valid());
     args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{1});
     args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{200, 100, 100});
   }
   else
   {
-    source.setSpacing({3e38F, 1, 1});
+    REQUIRE(source.setSpacing({3e38F, 1, 1}).valid());
     args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{2});
     args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{1, 1, 1});
   }
@@ -1664,6 +1668,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
   REQUIRE(pipeline.push_back(std::make_unique<ApplyTransformationToGeometryFilter>(), first));
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1676,7 +1681,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
     DataStructure ds;
     CreateSamplingImage(ds);
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
-    ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setSpacing({2, 1, 1});
+    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setSpacing({2, 1, 1}).valid());
     auto array = CreateArrayAction(DataType::float32, {1}, {16}, DataPath({"Matrix"})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Matrix"})));
@@ -1719,6 +1724,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension domains", "[Sim
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1764,6 +1770,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact count boundaries", "[Simp
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1799,6 +1806,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived dimension representatio
   SIMPLNX_RESULT_REQUIRE_VALID(resize);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1821,6 +1829,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Public exact count vector lengt
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
@@ -1842,10 +1851,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Shared infinite origin", "[Simp
   const DataPath sourcePath({"Image"});
   const DataPath destinationPath({"Resampled"});
   REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(sourcePath));
-  ds.getDataRefAs<ImageGeom>(sourcePath).setOrigin({std::numeric_limits<float32>::infinity(), 0, 0});
+  REQUIRE(ds.getDataRefAs<ImageGeom>(sourcePath).setOrigin({std::numeric_limits<float32>::infinity(), 0, 0}).invalid());
 
   const ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, sourcePath);
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, destinationPath);
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);

@@ -1913,7 +1913,7 @@ Arguments CreateResamplingDomainStackArgs(const std::string& name)
   fileList.end_index = 1;
   fileList.increment_index = 1;
   fileList.padding_digits = 1;
-  fileList.ordering = GeneratedFileListParameter::Ordering::LowToHigh;
+  fileList.ordering = GeneratedFileListParameter::OrderingType::LowToHigh;
   ReadImageStackFilter filter;
   auto args = filter.getDefaultArguments();
   args.insertOrAssign(ReadImageStackFilter::k_InputFileListInfo_Key, fileList);

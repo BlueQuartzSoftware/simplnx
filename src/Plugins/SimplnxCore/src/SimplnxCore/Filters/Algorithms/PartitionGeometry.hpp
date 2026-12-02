@@ -92,9 +92,9 @@ private:
   static constexpr usize k_ValuesPerBlock = 4096;
   struct BoundCache
   {
-    std::array<float32, k_ValuesPerBlock> Values;
-    usize Start = 0;
-    usize Size = 0;
+    std::array<float32, k_ValuesPerBlock> values;
+    usize start = 0;
+    usize size = 0;
   };
   std::array<const AbstractDataStore<float32>*, 3> m_Bounds;
   SizeVec3Type m_Dimensions;

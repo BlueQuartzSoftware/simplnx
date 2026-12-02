@@ -47,8 +47,8 @@ struct SIMPLNX_EXPORT ResampleImageGeomInputValues
  */
 struct ResampledImageLayout
 {
-  SizeVec3Type Dimensions = {1, 1, 1};
-  FloatVec3Type Spacing = {1, 1, 1};
+  SizeVec3Type dimensions = {1, 1, 1};
+  FloatVec3Type spacing = {1, 1, 1};
 };
 
 /**

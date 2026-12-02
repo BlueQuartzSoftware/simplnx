@@ -917,8 +917,8 @@ Arguments CreateCountCurvatureFixture(DataStructure& dataStructure)
   geom->setFaceList(*faces);
   auto* labels = Int32ArrayType::Create(dataStructure, "Labels", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{2}, 1), faceData->getId());
   auto* ids = Int32ArrayType::Create(dataStructure, "Ids", std::make_unique<DataStore<int32>>(ShapeType{9}, ShapeType{1}, 1), faceData->getId());
-  auto* normals = Float64Array::Create(dataStructure, "Normals", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
-  auto* centroids = Float64Array::Create(dataStructure, "Centroids", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
+  auto* normals = Float64ArrayType::Create(dataStructure, "Normals", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
+  auto* centroids = Float64ArrayType::Create(dataStructure, "Centroids", std::make_unique<DataStore<float64>>(ShapeType{9}, ShapeType{3}, 0.0), faceData->getId());
   REQUIRE(labels != nullptr);
   REQUIRE(ids != nullptr);
   REQUIRE(normals != nullptr);
@@ -1008,8 +1008,8 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Neighborhood count boundarie
     for(usize output = 0; output < 7; ++output)
     {
       const DataPath path({"Triangles", "FaceData", "Output" + std::to_string(output)});
-      REQUIRE_NOTHROW(ds.getDataRefAs<Float64Array>(path));
-      const auto& values = ds.getDataRefAs<Float64Array>(path);
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(path));
+      const auto& values = ds.getDataRefAs<Float64ArrayType>(path);
       for(usize tuple = 0; tuple < 9; ++tuple)
       {
         if(output < 5)

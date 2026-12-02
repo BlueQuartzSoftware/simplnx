@@ -134,9 +134,10 @@ Parameters ReadImageStackFilter::parameters() const
       "The scaling of the 3D volume, in percentages. Percentage must be greater than or equal to 1.0f. Larger percentages will cause more voxels, smaller percentages "
       "will cause less voxels. For example, 10.0 is one-tenth the original number of pixels.  200.0 is double the number of pixels.",
       100.0f, Float32ParameterType::Bounds::AtLeast(1.0F)));
-  params.insert(std::make_unique<VectorUInt64ParameterType>(k_ExactXYDimensions_Key, "Exact 2D Dimensions (Pixels)",
-                                                        "The supplied dimensions will be used to determine the resampled output geometry size. See associated Filter documentation for further detail.",
-                                                        std::vector<uint64>{100, 100}, std::vector<std::string>({"X", "Y"}), VectorUInt64ParameterType::Bounds::AtLeast(1)));
+  params.insert(
+      std::make_unique<VectorUInt64ParameterType>(k_ExactXYDimensions_Key, "Exact 2D Dimensions (Pixels)",
+                                                  "The supplied dimensions will be used to determine the resampled output geometry size. See associated Filter documentation for further detail.",
+                                                  std::vector<uint64>{100, 100}, std::vector<std::string>({"X", "Y"}), VectorUInt64ParameterType::Bounds::AtLeast(1)));
 
   params.insertSeparator(Parameters::Separator{"Other Slice Options"});
   params.insertLinkableParameter(

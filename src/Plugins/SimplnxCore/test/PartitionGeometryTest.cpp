@@ -1597,8 +1597,8 @@ void CreateExistingCountGrid(DataStructure& ds, const SizeVec3Type& dimensions =
   auto* grid = ImageGeom::Create(ds, "Existing");
   REQUIRE(grid != nullptr);
   grid->setDimensions(dimensions);
-  grid->setOrigin({0, 0, 0});
-  grid->setSpacing(spacing);
+  REQUIRE(grid->setOrigin({0, 0, 0}).valid());
+  REQUIRE(grid->setSpacing(spacing).valid());
 }
 Arguments ExistingCountPartitionArguments()
 {
@@ -1761,7 +1761,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final coordinate conversion", "
   CreateCountImage(ds);
   CreateExistingCountGrid(ds);
   REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
-  ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0});
+  REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0}).invalid());
   PartitionGeometryFilter filter;
   auto args = ExistingCountPartitionArguments();
   auto result = scope.executeFilter(filter, ds, args);
@@ -1809,7 +1809,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Rectilinear coordinate block bo
   CreateExistingCountGrid(ds, {4096, 2, 1}, {2, 3, 5});
   const DataPath gridPath({"Existing"});
   REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(gridPath));
-  ds.getDataRefAs<ImageGeom>(gridPath).setOrigin({-7, -3, 10});
+  REQUIRE(ds.getDataRefAs<ImageGeom>(gridPath).setOrigin({-7, -3, 10}).valid());
 
   const DataPath rectPath({"Rect"});
   const auto created = CreateRectGridGeometryAction(rectPath, 4097, 3, 2, "Cell Data", "X", "Y", "Z").apply(ds, IDataAction::Mode::Execute);
@@ -1961,8 +1961,8 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Invalid input coordinates", "[S
     const auto max = std::numeric_limits<float32>::max();
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Existing"})));
     auto& grid = ds.getDataRefAs<ImageGeom>(DataPath({"Existing"}));
-    grid.setOrigin({-max, 0, 0});
-    grid.setSpacing({max, 1, 1});
+    REQUIRE(grid.setOrigin({-max, 0, 0}).valid());
+    REQUIRE(grid.setSpacing({max, 1, 1}).valid());
     const DataPath pointsPath({"Points"});
     auto created = CreateVertexGeometryAction(pointsPath, 2, "Vertex Data", "Vertices").apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(created);
@@ -2039,7 +2039,7 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Derived partition metadata vali
   if(mode == 0)
   {
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
-    ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0});
+    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0}).invalid());
   }
   else
   {
@@ -2096,12 +2096,12 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Infinite prepared grid metadata
   };
   SECTION("Positive infinite spacing")
   {
-    grid.setSpacing({k_Inf, 1, 1});
+    REQUIRE(grid.setSpacing({k_Inf, 1, 1}).invalid());
     executeAndCheck(1);
   }
   SECTION("Negative infinite spacing")
   {
-    grid.setSpacing({-k_Inf, 1, 1});
+    REQUIRE(grid.setSpacing({-k_Inf, 1, 1}).invalid());
     executeAndCheck(0);
   }
   SECTION("Infinite origin")
@@ -2111,16 +2111,16 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Infinite prepared grid metadata
     CAPTURE(axis, coordinate);
     FloatVec3Type origin = {0, 0, 0};
     origin[axis] = coordinate;
-    grid.setOrigin(origin);
+    REQUIRE(grid.setOrigin(origin).valid());
     executeAndCheck(0);
   }
 
   SECTION("Exterior Y bypasses an unsafe X conversion")
   {
-    grid.setOrigin({0, k_Inf, 0});
+    REQUIRE(grid.setOrigin({0, k_Inf, 0}).invalid());
     const DataPath imagePath({"Image"});
     REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(imagePath));
-    ds.getDataRefAs<ImageGeom>(imagePath).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0});
+    REQUIRE(ds.getDataRefAs<ImageGeom>(imagePath).setOrigin({std::numeric_limits<float32>::quiet_NaN(), 0, 0}).invalid());
     executeAndCheck(0);
   }
 }

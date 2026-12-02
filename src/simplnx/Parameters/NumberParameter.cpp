@@ -81,7 +81,7 @@ Result<> NumberParameter<T>::validate(const std::any& value) const
 }
 
 template <class T>
-Result<> NumberParameter<T>::validateNumber(ValueType /*value*/) const
+Result<> NumberParameter<T>::validateNumber(ValueType value) const
 {
   return detail::ValidateNumberBounds(value, m_Bounds, [this] { return humanName(); });
 }

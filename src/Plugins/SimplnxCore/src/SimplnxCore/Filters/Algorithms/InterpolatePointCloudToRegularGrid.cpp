@@ -389,7 +389,7 @@ struct WriteWeightedAverageFunctor
  */
 void ComputeKernel(uint64 interpolationTechnique, const std::vector<float32>& sigmas, std::vector<float32>& kernel, const InterpolationKernelLayout& layout)
 {
-  const auto& kernelNumVoxels = layout.Radii;
+  const auto& kernelNumVoxels = layout.radii;
   const usize kDimX = layout.dimensions[0];
   const usize kDimY = layout.dimensions[1];
 
@@ -454,10 +454,10 @@ Result<> InterpolatePointCloudToRegularGrid::operator()()
     return ConvertResult(std::move(kernelLayout));
   }
   const auto& layout = kernelLayout.value();
-  const auto& kernelNumVoxels = layout.Radii;
+  const auto& kernelNumVoxels = layout.radii;
   const usize kDimX = layout.dimensions[0];
   const usize kDimY = layout.dimensions[1];
-  const usize totalKernel = layout.ElementCount;
+  const usize totalKernel = layout.element_count;
   std::vector<float32> kernel(totalKernel, 0.0F);
   ComputeKernel(m_InputValues->interpolation_technique, m_InputValues->sigmas, kernel, layout);
 
@@ -815,8 +815,8 @@ Result<InterpolationKernelLayout> InterpolatePointCloudToRegularGrid::ComputeKer
           k_KernelRadiusRepresentation, fmt::format("Kernel Size ({}) {} gives an invalid radius ({}) for Image Geometry '{}' with spacing {}. Reduce Kernel Size or check the image spacing.",
                                                     "XYZ"[axis], inputValues.kernel_size[axis], radius, inputValues.image_geom_path.toString(), spacing[axis]));
     }
-    layout.Radii[axis] = static_cast<int64>(radius);
-    const uint64 width = 2 * static_cast<uint64>(layout.Radii[axis]) + 1;
+    layout.radii[axis] = static_cast<int64>(radius);
+    const uint64 width = 2 * static_cast<uint64>(layout.radii[axis]) + 1;
     if(width > std::numeric_limits<usize>::max())
     {
       return MakeErrorResult<InterpolationKernelLayout>(
@@ -826,25 +826,25 @@ Result<InterpolationKernelLayout> InterpolatePointCloudToRegularGrid::ComputeKer
   }
   for(usize axis = 0; axis < 3; ++axis)
   {
-    if(layout.dimensions[axis] > std::numeric_limits<usize>::max() / layout.ElementCount)
+    if(layout.dimensions[axis] > std::numeric_limits<usize>::max() / layout.element_count)
     {
       return MakeErrorResult<InterpolationKernelLayout>(k_KernelProductRepresentation,
                                                         fmt::format("Kernel Size for Image Geometry '{}' would use too many kernel cells (X={}, Y={}, Z={}). Reduce Kernel Size.",
                                                                     inputValues.image_geom_path.toString(), layout.dimensions[0], layout.dimensions[1], layout.dimensions[2]));
     }
-    layout.ElementCount *= layout.dimensions[axis];
+    layout.element_count *= layout.dimensions[axis];
   }
-  if(layout.ElementCount > std::numeric_limits<usize>::max() / sizeof(float32))
+  if(layout.element_count > std::numeric_limits<usize>::max() / sizeof(float32))
   {
     return MakeErrorResult<InterpolationKernelLayout>(k_KernelStorageRepresentation,
                                                       fmt::format("Kernel Size for Image Geometry '{}' would use too much memory for the kernel ({} cells at {} bytes each). Reduce Kernel Size.",
-                                                                  inputValues.image_geom_path.toString(), layout.ElementCount, sizeof(float32)));
+                                                                  inputValues.image_geom_path.toString(), layout.element_count, sizeof(float32)));
   }
   const usize containerLimit = std::vector<float32>{}.max_size();
-  if(layout.ElementCount > containerLimit)
+  if(layout.element_count > containerLimit)
   {
     return MakeErrorResult<InterpolationKernelLayout>(k_KernelContainerTooLarge, fmt::format("Kernel Size for Image Geometry '{}' would use {} kernel cells. The maximum is {}. Reduce Kernel Size.",
-                                                                                             inputValues.image_geom_path.toString(), layout.ElementCount, containerLimit));
+                                                                                             inputValues.image_geom_path.toString(), layout.element_count, containerLimit));
   }
   return {layout};
 }

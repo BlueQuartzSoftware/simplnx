@@ -255,7 +255,7 @@ Result<SizeVec3Type> ApproximatePointCloudHull::ValidateGridRepresentation(const
     if(minimum == -exclusiveBound)
     {
       return MakeErrorResult<SizeVec3Type>(k_GridBorderOutOfRange,
-                                       fmt::format("Grid Resolution leaves no room for the empty border below voxel {} on the {} axis. Increase Grid Resolution.", minimum, "XYZ"[axis]));
+                                           fmt::format("Grid Resolution leaves no room for the empty border below voxel {} on the {} axis. Increase Grid Resolution.", minimum, "XYZ"[axis]));
     }
     // The border is added in integer arithmetic so float rounding cannot remove it. The upper bound is below 2^63, so adding 1 cannot overflow.
     const int64 lower = static_cast<int64>(minimum) - 1;
@@ -282,8 +282,8 @@ Result<SizeVec3Type> ApproximatePointCloudHull::ValidateGridRepresentation(const
   if(product > signedLimit || product > std::numeric_limits<usize>::max() / sizeof(std::vector<int64>) || product > std::vector<std::vector<int64>>{}.max_size())
   {
     return MakeErrorResult<SizeVec3Type>(k_GridContainerTooLarge,
-                                     fmt::format("Grid Resolution gives a grid with {} cells ({}), which is too large to store. Increase Grid Resolution or use a smaller point cloud.", product,
-                                                 StringUtilities::formatDimensions3D(dimensions)));
+                                         fmt::format("Grid Resolution gives a grid with {} cells ({}), which is too large to store. Increase Grid Resolution or use a smaller point cloud.", product,
+                                                     string_utilities::FormatDimensions3D(dimensions)));
   }
   return {dimensions};
 }
