@@ -48,9 +48,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: integer radians produce s
   values.push_back(std::numeric_limits<TestType>::max());
   if constexpr(sizeof(TestType) == sizeof(int64))
   {
-    constexpr TestType exactDoubleInteger = TestType{9007199254740992ULL};
-    values.push_back(exactDoubleInteger);
-    values.push_back(exactDoubleInteger + 1);
+    constexpr TestType k_ExactDoubleInteger = TestType{9007199254740992ULL};
+    values.push_back(k_ExactDoubleInteger);
+    values.push_back(k_ExactDoubleInteger + 1);
   }
   DataStructure dataStructure;
   const DataPath inputPath = ip_test::BuildScalarValuesImage<TestType>(dataStructure, values);
@@ -107,10 +107,10 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: floating responses retain
   REQUIRE_FALSE(std::signbit(store.getValue(0)));
   REQUIRE(store.getValue(1) == 0);
   REQUIRE(std::signbit(store.getValue(1)));
-  constexpr float64 responseTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
-  REQUIRE(store.getValue(2) == Approx(1.5574077246549022305).epsilon(0).margin(responseTolerance));
-  REQUIRE(store.getValue(3) == Approx(-1.5574077246549022305).epsilon(0).margin(responseTolerance));
-  REQUIRE(store.getValue(4) == Approx(-0.1425465430742778053).epsilon(0).margin(responseTolerance));
+  constexpr float64 k_ResponseTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
+  REQUIRE(store.getValue(2) == Approx(1.5574077246549022305).epsilon(0).margin(k_ResponseTolerance));
+  REQUIRE(store.getValue(3) == Approx(-1.5574077246549022305).epsilon(0).margin(k_ResponseTolerance));
+  REQUIRE(store.getValue(4) == Approx(-0.1425465430742778053).epsilon(0).margin(k_ResponseTolerance));
   for(usize index = 5; index < 8; ++index)
   {
     REQUIRE(std::isnan(store.getValue(index)));
@@ -151,10 +151,10 @@ TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve sha
   REQUIRE(inputStorePtr != nullptr);
   auto* inputArrayPtr = DataArray<int16>::Create(dataStructure, "Input", inputStorePtr, cellDataPtr->getId());
   REQUIRE(inputArrayPtr != nullptr);
-  constexpr std::array<int16, 8> values = {0, 1, 3, -1, 1, 0, -1, 3};
-  for(usize index = 0; index < values.size(); ++index)
+  constexpr std::array<int16, 8> k_Values = {0, 1, 3, -1, 1, 0, -1, 3};
+  for(usize index = 0; index < k_Values.size(); ++index)
   {
-    inputArrayPtr->getDataStoreRef().setValue(index, values.at(index));
+    inputArrayPtr->getDataStoreRef().setValue(index, k_Values.at(index));
   }
 
   const DataPath outputPath = ip_test::RunMappedPointwiseFilter<TanImageFilter>(dataStructure, inputPath, DataType::float32, tupleShape, componentShape);
@@ -165,10 +165,10 @@ TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve sha
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   const Float32ArrayType* responsesPtr = nullptr;
   REQUIRE_NOTHROW(responsesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
-  constexpr std::array<float64, 8> expected = {0, 1.5574077246549022305, -0.1425465430742778053, -1.5574077246549022305, 1.5574077246549022305, 0, -1.5574077246549022305, -0.1425465430742778053};
-  for(usize index = 0; index < expected.size(); ++index)
+  constexpr std::array<float64, 8> k_Expected = {0, 1.5574077246549022305, -0.1425465430742778053, -1.5574077246549022305, 1.5574077246549022305, 0, -1.5574077246549022305, -0.1425465430742778053};
+  for(usize index = 0; index < k_Expected.size(); ++index)
   {
-    REQUIRE(responsesPtr->getDataStoreRef().getValue(index) == Approx(expected.at(index)).epsilon(0).margin(1.0e-7));
+    REQUIRE(responsesPtr->getDataStoreRef().getValue(index) == Approx(k_Expected.at(index)).epsilon(0).margin(1.0e-7));
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);

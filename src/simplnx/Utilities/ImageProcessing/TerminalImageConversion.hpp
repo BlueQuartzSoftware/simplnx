@@ -27,8 +27,8 @@ template <class OutputType, class InputType>
     if(magnitude > static_cast<float64>(std::numeric_limits<float32>::max()))
     {
       // At the midpoint between FLT_MAX and 2^128, ties-to-even overflows to infinity.
-      constexpr float64 overflowMidpoint = 0x1.ffffffp127;
-      const float32 rounded = magnitude < overflowMidpoint ? std::numeric_limits<float32>::max() : std::numeric_limits<float32>::infinity();
+      constexpr float64 k_OverflowMidpoint = 0x1.ffffffp127;
+      const float32 rounded = magnitude < k_OverflowMidpoint ? std::numeric_limits<float32>::max() : std::numeric_limits<float32>::infinity();
       return std::signbit(value) ? -rounded : rounded;
     }
   }

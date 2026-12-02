@@ -450,10 +450,10 @@ TEST_CASE("NXImageProcessing::ApplyPointwise different-type buffered transfer re
 
 TEST_CASE("NXImageProcessing::ApplyPointwise preserves the destination when its first type-changing batch stops", "[NXImageProcessing][ApplyPointwise]")
 {
-  constexpr usize valueCount = 4;
-  constexpr float32 unwrittenValue = -7.0F;
-  CountingDataStore<int16> inputStore({valueCount}, {1}, 1);
-  CountingDataStore<float32> outputStore({valueCount}, {1}, unwrittenValue);
+  constexpr usize k_ValueCount = 4;
+  constexpr float32 k_UnwrittenValue = -7.0F;
+  CountingDataStore<int16> inputStore({k_ValueCount}, {1}, 1);
+  CountingDataStore<float32> outputStore({k_ValueCount}, {1}, k_UnwrittenValue);
   const auto run = [&](bool cancel) {
     const std::atomic_bool shouldCancel{cancel};
     const auto mapValue = [](int16 value) -> float32 { return static_cast<float32>(value) * 0.5F; };
@@ -486,7 +486,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise preserves the destination when its 
     const auto result = run(false);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     CHECK(result.errors().front().code == k_InjectedReadError);
-    CHECK(inputStore.readCounts() == std::vector<usize>{valueCount});
+    CHECK(inputStore.readCounts() == std::vector<usize>{k_ValueCount});
     CHECK(outputStore.writeCounts().empty());
   }
   SECTION("a failed write returns its error after one read")
@@ -495,12 +495,12 @@ TEST_CASE("NXImageProcessing::ApplyPointwise preserves the destination when its 
     const auto result = run(false);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     CHECK(result.errors().front().code == k_InjectedWriteError);
-    CHECK(inputStore.readCounts() == std::vector<usize>{valueCount});
-    CHECK(outputStore.writeCounts() == std::vector<usize>{valueCount});
+    CHECK(inputStore.readCounts() == std::vector<usize>{k_ValueCount});
+    CHECK(outputStore.writeCounts() == std::vector<usize>{k_ValueCount});
   }
-  for(usize index = 0; index < valueCount; ++index)
+  for(usize index = 0; index < k_ValueCount; ++index)
   {
-    CHECK(outputStore.getValue(index) == unwrittenValue);
+    CHECK(outputStore.getValue(index) == k_UnwrittenValue);
   }
 }
 

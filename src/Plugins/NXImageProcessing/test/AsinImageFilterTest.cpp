@@ -102,15 +102,15 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: floating input retains t
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
   const auto& angleStore = anglesPtr->getDataStoreRef();
-  constexpr float64 angleTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
-  REQUIRE(angleStore.getValue(0) == Approx(-1.57079632679489661923).epsilon(0).margin(angleTolerance));
-  REQUIRE(angleStore.getValue(1) == Approx(-0.52359877559829887308).epsilon(0).margin(angleTolerance));
+  constexpr float64 k_AngleTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
+  REQUIRE(angleStore.getValue(0) == Approx(-1.57079632679489661923).epsilon(0).margin(k_AngleTolerance));
+  REQUIRE(angleStore.getValue(1) == Approx(-0.52359877559829887308).epsilon(0).margin(k_AngleTolerance));
   REQUIRE(angleStore.getValue(2) == 0);
   REQUIRE(std::signbit(angleStore.getValue(2)));
   REQUIRE(angleStore.getValue(3) == 0);
   REQUIRE_FALSE(std::signbit(angleStore.getValue(3)));
-  REQUIRE(angleStore.getValue(4) == Approx(0.52359877559829887308).epsilon(0).margin(angleTolerance));
-  REQUIRE(angleStore.getValue(5) == Approx(1.57079632679489661923).epsilon(0).margin(angleTolerance));
+  REQUIRE(angleStore.getValue(4) == Approx(0.52359877559829887308).epsilon(0).margin(k_AngleTolerance));
+  REQUIRE(angleStore.getValue(5) == Approx(1.57079632679489661923).epsilon(0).margin(k_AngleTolerance));
   for(usize index = 6; index < 11; ++index)
   {
     REQUIRE(std::isnan(angleStore.getValue(index)));
@@ -156,10 +156,10 @@ TEST_CASE("NXImageProcessing::AsinImageFilter: mapped multi-component output pre
   REQUIRE(inputStore != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStore);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> inputValues = {-1, 0, 1, 2};
+  constexpr std::array<int16, 4> k_InputValues = {-1, 0, 1, 2};
   for(usize index = 0; index < 16; ++index)
   {
-    inputStore->setValue(index, inputValues.at(index % inputValues.size()));
+    inputStore->setValue(index, k_InputValues.at(index % k_InputValues.size()));
   }
   const DataPath outputPath = ip_test::RunMappedPointwiseFilter<AsinImageFilter>(dataStructure, inputPath, DataType::float32, {2, 2, 2}, {2});
   const IDataArray* outputArrayPtr = nullptr;

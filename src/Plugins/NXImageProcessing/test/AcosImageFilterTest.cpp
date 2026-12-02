@@ -66,9 +66,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: floating input retains t
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
   const auto& store = anglesPtr->getDataStoreRef();
-  constexpr float64 angleTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
-  REQUIRE(store.getValue(0) == Approx(3.14159265358979323846).epsilon(0).margin(angleTolerance));
-  REQUIRE(store.getValue(1) == Approx(1.57079632679489661923).epsilon(0).margin(angleTolerance));
+  constexpr float64 k_AngleTolerance = std::is_same_v<TestType, float32> ? 1.0e-7 : 1.0e-15;
+  REQUIRE(store.getValue(0) == Approx(3.14159265358979323846).epsilon(0).margin(k_AngleTolerance));
+  REQUIRE(store.getValue(1) == Approx(1.57079632679489661923).epsilon(0).margin(k_AngleTolerance));
   REQUIRE(store.getValue(2) == 0);
   for(usize index = 3; index < 8; ++index)
   {
