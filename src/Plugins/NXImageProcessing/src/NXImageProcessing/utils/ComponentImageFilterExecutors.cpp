@@ -53,7 +53,7 @@ struct ConnectedComponentExecuteFn
   const std::atomic_bool& should_cancel;
   const IFilter::MessageHandler& message_handler;
 
-  ConnectedComponentLabelLimitHandling LabelLimitHandling;
+  ConnectedComponentLabelLimitHandling label_limit_handling;
 
   template <class T>
   Result<> operator()() const
@@ -62,7 +62,7 @@ struct ConnectedComponentExecuteFn
     auto& outArray = data_structure.getDataRefAs<DataArray<uint32>>(output_array_path);
     const auto pred = [](T v) { return v != T{}; }; // compile-time predicate (Pred deduced by LabelConnectedComponents)
     return LabelConnectedComponents<T>(inArray.getDataStoreRef(), outArray.getDataStoreRef(), dims, pred, fully_connected, should_cancel, message_handler, k_ConnectedComponent2DTargetBytes,
-                                       LabelLimitHandling);
+                                       label_limit_handling);
   }
 };
 
@@ -886,7 +886,7 @@ Result<> ExecuteConnectedComponentImageFilter(DataStructure& dataStructure, cons
                                                       .fully_connected = fullyConnected,
                                                       .should_cancel = shouldCancel,
                                                       .message_handler = messageHandler,
-                                                      .LabelLimitHandling = labelLimitHandling};
+                                                      .label_limit_handling = labelLimitHandling};
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 
