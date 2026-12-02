@@ -95,8 +95,7 @@ private:
   mutable usize m_ReadCount = 0;
 };
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-DataPath runSquareWithType(DataStructure& dataStructure, const DataPath& inputPath, DataType expectedType, const ShapeType& tupleShape, const ShapeType& componentShape)
+DataPath RunSquareWithType(DataStructure& dataStructure, const DataPath& inputPath, DataType expectedType, const ShapeType& tupleShape, const ShapeType& componentShape)
 {
   const DataPath outputPath = ip_test::RunMappedPointwiseFilter<SquareImageFilter>(dataStructure, inputPath, expectedType, tupleShape, componentShape);
   const IDataArray* outputArrayPtr = nullptr;
@@ -108,12 +107,12 @@ DataPath runSquareWithType(DataStructure& dataStructure, const DataPath& inputPa
 }
 
 template <typename InputType, typename OutputType>
-void requireSquareValues(const std::vector<InputType>& values, const std::vector<OutputType>& expected)
+void RequireSquareValues(const std::vector<InputType>& values, const std::vector<OutputType>& expected)
 {
   REQUIRE(values.size() == expected.size());
   DataStructure dataStructure;
   const DataPath inputPath = ip_test::BuildScalarValuesImage<InputType>(dataStructure, values);
-  const DataPath outputPath = runSquareWithType(dataStructure, inputPath, GetDataType<OutputType>(), ShapeType{1, 1, values.size()}, ShapeType{1});
+  const DataPath outputPath = RunSquareWithType(dataStructure, inputPath, GetDataType<OutputType>(), ShapeType{1, 1, values.size()}, ShapeType{1});
   const DataArray<OutputType>* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<DataArray<OutputType>>(outputPath));
   const auto& store = outputArrayPtr->getDataStoreRef();
@@ -125,7 +124,7 @@ void requireSquareValues(const std::vector<InputType>& values, const std::vector
 }
 
 template <class InputType>
-void requireSquareOverflow(InputType value, int32 expectedCode, const char* expectedBound, InputType otherValue = 1)
+void RequireSquareOverflow(InputType value, int32 expectedCode, const char* expectedBound, InputType otherValue = 1)
 {
   DataStructure dataStructure;
   const DataPath inputPath = ip_test::BuildScalarValuesImage<InputType>(dataStructure, {0, value, otherValue});
@@ -144,7 +143,6 @@ void requireSquareOverflow(InputType value, int32 expectedCode, const char* expe
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 TEST_CASE("NXImageProcessing::SquareImageFilter: smaller integer types widen for exact squares", "[NXImageProcessing][Issue1874][SquareImageFilter]")
 {
@@ -152,27 +150,27 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: smaller integer types widen for
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
   SECTION("int8 to int16")
   {
-    requireSquareValues<int8, int16>({0, 1, -1, 16, -128, 127}, {0, 1, 1, 256, 16384, 16129});
+    RequireSquareValues<int8, int16>({0, 1, -1, 16, -128, 127}, {0, 1, 1, 256, 16384, 16129});
   }
   SECTION("uint8 to uint16")
   {
-    requireSquareValues<uint8, uint16>({0, 1, 16, 225, 255}, {0, 1, 256, 50625, 65025});
+    RequireSquareValues<uint8, uint16>({0, 1, 16, 225, 255}, {0, 1, 256, 50625, 65025});
   }
   SECTION("int16 to int32")
   {
-    requireSquareValues<int16, int32>({0, -16, 16, -32768, 32767}, {0, 256, 256, 1073741824, 1073676289});
+    RequireSquareValues<int16, int32>({0, -16, 16, -32768, 32767}, {0, 256, 256, 1073741824, 1073676289});
   }
   SECTION("uint16 to uint32")
   {
-    requireSquareValues<uint16, uint32>({0, 16, 4097, 65535}, {0, 256, 16785409, 4294836225U});
+    RequireSquareValues<uint16, uint32>({0, 16, 4097, 65535}, {0, 256, 16785409, 4294836225U});
   }
   SECTION("int32 to int64")
   {
-    requireSquareValues<int32, int64>({0, -16, 16, std::numeric_limits<int32>::min(), std::numeric_limits<int32>::max()}, {0, 256, 256, 4611686018427387904LL, 4611686014132420609LL});
+    RequireSquareValues<int32, int64>({0, -16, 16, std::numeric_limits<int32>::min(), std::numeric_limits<int32>::max()}, {0, 256, 256, 4611686018427387904LL, 4611686014132420609LL});
   }
   SECTION("uint32 to uint64")
   {
-    requireSquareValues<uint32, uint64>({0, 16, 4097, 4294967295U}, {0, 256, 16785409, 18446744065119617025ULL});
+    RequireSquareValues<uint32, uint64>({0, 16, 4097, 4294967295U}, {0, 256, 16785409, 18446744065119617025ULL});
   }
 }
 
@@ -183,12 +181,12 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: retained 64-bit integers preser
   SECTION("int64 signed bounds")
   {
     // Adjacent signed endpoints distinguish exact integer products from rounded Float64 multiplication.
-    requireSquareValues<int64, int64>({0, -1, 1, -3037000498LL, 3037000498LL, -3037000499LL, 3037000499LL},
+    RequireSquareValues<int64, int64>({0, -1, 1, -3037000498LL, 3037000498LL, -3037000499LL, 3037000499LL},
                                       {0, 1, 1, 9223372024852248004LL, 9223372024852248004LL, 9223372030926249001LL, 9223372030926249001LL});
   }
   SECTION("uint64 bound")
   {
-    requireSquareValues<uint64, uint64>({0, 1, 4294967294ULL, 4294967295ULL}, {0, 1, 18446744056529682436ULL, 18446744065119617025ULL});
+    RequireSquareValues<uint64, uint64>({0, 1, 4294967294ULL, 4294967295ULL}, {0, 1, 18446744056529682436ULL, 18446744065119617025ULL});
   }
 }
 
@@ -198,31 +196,31 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: 64-bit overflow inputs return a
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
   SECTION("Signed minimum")
   {
-    requireSquareOverflow<int64>(std::numeric_limits<int64>::min(), -29001, "-3037000499");
+    RequireSquareOverflow<int64>(std::numeric_limits<int64>::min(), -29001, "-3037000499");
   }
   SECTION("Signed negative adjacent overflow")
   {
-    requireSquareOverflow<int64>(-3037000500LL, -29001, "-3037000499");
+    RequireSquareOverflow<int64>(-3037000500LL, -29001, "-3037000499");
   }
   SECTION("Signed minimum is reported first when both bounds fail")
   {
-    requireSquareOverflow<int64>(-3037000500LL, -29001, "-3037000499", 3037000500LL);
+    RequireSquareOverflow<int64>(-3037000500LL, -29001, "-3037000499", 3037000500LL);
   }
   SECTION("Signed positive adjacent overflow")
   {
-    requireSquareOverflow<int64>(3037000500LL, -29002, "3037000499");
+    RequireSquareOverflow<int64>(3037000500LL, -29002, "3037000499");
   }
   SECTION("Signed maximum")
   {
-    requireSquareOverflow<int64>(std::numeric_limits<int64>::max(), -29002, "3037000499");
+    RequireSquareOverflow<int64>(std::numeric_limits<int64>::max(), -29002, "3037000499");
   }
   SECTION("Unsigned adjacent overflow")
   {
-    requireSquareOverflow<uint64>(4294967296ULL, -29003, "4294967295");
+    RequireSquareOverflow<uint64>(4294967296ULL, -29003, "4294967295");
   }
   SECTION("Unsigned maximum")
   {
-    requireSquareOverflow<uint64>(std::numeric_limits<uint64>::max(), -29003, "4294967295");
+    RequireSquareOverflow<uint64>(std::numeric_limits<uint64>::max(), -29003, "4294967295");
   }
 }
 
@@ -230,10 +228,9 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: empty 64-bit inputs re
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
-  requireSquareValues<TestType, TestType>({}, {});
+  RequireSquareValues<TestType, TestType>({}, {});
 }
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit range scan leaves the output untouched", "[NXImageProcessing][Issue1874][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
@@ -242,12 +239,12 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit 
   const DataPath inputPath = ip_test::BuildScalarValuesImage<int64>(dataStructure, {5, 5});
   const DataPath outputPath = inputPath.replaceName("Output");
   std::atomic_bool shouldCancel = false;
-  constexpr int64 sentinel = -7;
+  constexpr int64 k_Sentinel = -7;
   const auto inputStorePtr = std::make_shared<SquareRangeReadStore>([&](Result<>&) {
     // Full-overwrite outputs can begin uninitialized. Set a known value before testing for writes.
     auto* outputPtr = dataStructure.getDataAs<Int64ArrayType>(outputPath);
     REQUIRE(outputPtr != nullptr);
-    outputPtr->fill(sentinel);
+    outputPtr->fill(k_Sentinel);
     shouldCancel = true;
   });
   auto* inputPtr = dataStructure.getDataAs<Int64ArrayType>(inputPath);
@@ -264,8 +261,8 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit 
   const auto* outputPtr = dataStructure.getDataAs<Int64ArrayType>(outputPath);
   REQUIRE(outputPtr != nullptr);
   const auto& output = outputPtr->getDataStoreRef();
-  REQUIRE(output.getValue(0) == sentinel);
-  REQUIRE(output.getValue(1) == sentinel);
+  REQUIRE(output.getValue(0) == k_Sentinel);
+  REQUIRE(output.getValue(1) == k_Sentinel);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -343,9 +340,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: a successful 64-bit range read 
   REQUIRE(result.result.warnings().front().message == "Range scan read warning");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::SquareImageFilter: widened multi-component output preserves tuple shape", "[NXImageProcessing][Issue1874][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
@@ -358,25 +353,23 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: widened multi-component output 
   REQUIRE(inputStorePtr != nullptr);
   const auto replaceResult = inputArrayPtr->setDataStore(inputStorePtr);
   SIMPLNX_RESULT_REQUIRE_VALID(replaceResult);
-  constexpr std::array<int16, 4> values = {-32768, -16, 16, 32767};
-  constexpr std::array<int32, 4> expected = {1073741824, 256, 256, 1073676289};
+  constexpr std::array<int16, 4> k_Values = {-32768, -16, 16, 32767};
+  constexpr std::array<int32, 4> k_Expected = {1073741824, 256, 256, 1073676289};
   for(usize index = 0; index < 16; ++index)
   {
-    inputStorePtr->setValue(index, values.at(index % values.size()));
+    inputStorePtr->setValue(index, k_Values.at(index % k_Values.size()));
   }
-  const DataPath outputPath = runSquareWithType(dataStructure, inputPath, DataType::int32, ShapeType{2, 2, 2}, ShapeType{2});
+  const DataPath outputPath = RunSquareWithType(dataStructure, inputPath, DataType::int32, ShapeType{2, 2, 2}, ShapeType{2});
   const Int32ArrayType* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<Int32ArrayType>(outputPath));
   const auto& store = outputArrayPtr->getDataStoreRef();
   for(usize index = 0; index < 16; ++index)
   {
-    REQUIRE(store.getValue(index) == expected.at(index % expected.size()));
+    REQUIRE(store.getValue(index) == k_Expected.at(index % k_Expected.size()));
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
-// NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
 TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain type and safe IEEE values", "[NXImageProcessing][Issue1874][SquareImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
@@ -385,7 +378,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain
   DataStructure dataStructure;
   const DataPath inputPath =
       ip_test::BuildScalarValuesImage<TestType>(dataStructure, {0, -TestType{0}, -2, 2, infinity, -infinity, std::numeric_limits<TestType>::quiet_NaN(), TestType{1.5}, TestType{-0.25}});
-  const DataPath outputPath = runSquareWithType(dataStructure, inputPath, GetDataType<TestType>(), ShapeType{1, 1, 9}, ShapeType{1});
+  const DataPath outputPath = RunSquareWithType(dataStructure, inputPath, GetDataType<TestType>(), ShapeType{1, 1, 9}, ShapeType{1});
   const DataArray<TestType>* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
   const auto& store = outputArrayPtr->getDataStoreRef();
@@ -402,9 +395,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain
   REQUIRE(store.getValue(8) == TestType{0.0625});
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison)
 
-// NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
 TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating overflow is positive infinity and underflow is positive zero", "[NXImageProcessing][Issue1874][SquareImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
@@ -412,7 +403,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating overflow is p
   DataStructure dataStructure;
   const TestType maximum = std::numeric_limits<TestType>::max();
   const DataPath inputPath = ip_test::BuildScalarValuesImage<TestType>(dataStructure, {maximum, -maximum, std::numeric_limits<TestType>::min(), std::numeric_limits<TestType>::denorm_min()});
-  const DataPath outputPath = runSquareWithType(dataStructure, inputPath, GetDataType<TestType>(), ShapeType{1, 1, 4}, ShapeType{1});
+  const DataPath outputPath = RunSquareWithType(dataStructure, inputPath, GetDataType<TestType>(), ShapeType{1, 1, 4}, ShapeType{1});
   const DataArray<TestType>* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
   const auto& store = outputArrayPtr->getDataStoreRef();
@@ -424,9 +415,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating overflow is p
   REQUIRE_FALSE(std::signbit(store.getValue(3)));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
-// NOLINTEND(bugprone-chained-comparison)
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 // This finite float32 input squares beyond the largest finite float32 value.
 TEST_CASE("NXImageProcessing::SquareImageFilter: square near sqrt(FLT_MAX) overflows to +inf (domain edge)", "[NXImageProcessing][SquareImageFilter]")
 {
@@ -454,13 +443,10 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: ITK real-image golden (defaults
   ip_test::CheckItkRampMd5(ip_test::RunPointwiseFilter<SquareImageFilter>, "314065b457b66e102b9cafd7c49be6b3");
 }
 
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-
 namespace
 {
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 template <typename T>
-void checkPixels(const DataStructure& dataStructure, const DataPath& path, const std::vector<T>& expected, const ip_test::SquareStoreCheckType& checkStore, const fs::path& reopenedFile = {})
+void CheckPixels(const DataStructure& dataStructure, const DataPath& path, const std::vector<T>& expected, const ip_test::SquareStoreCheckType& checkStore, const fs::path& reopenedFile = {})
 {
   const auto* arrayPtr = dataStructure.getDataAs<DataArray<T>>(path);
   REQUIRE(arrayPtr != nullptr);
@@ -473,7 +459,7 @@ void checkPixels(const DataStructure& dataStructure, const DataPath& path, const
   REQUIRE(pixels == expected);
 }
 
-void checkSavedSquares(const fs::path& path, const DataPath& square, const std::vector<int64>& expected)
+void CheckSavedSquares(const fs::path& path, const DataPath& square, const std::vector<int64>& expected)
 {
   auto file = hdf5::FileIO::ReadFile(path);
   REQUIRE(file.isValid());
@@ -489,7 +475,7 @@ void checkSavedSquares(const fs::path& path, const DataPath& square, const std::
   REQUIRE(pixels == expected);
 }
 
-void checkMetaImage(const fs::path& path, const std::vector<int64>& expected, const ip_test::SquareStoreCheckType& checkStore)
+void CheckMetaImage(const fs::path& path, const std::vector<int64>& expected, const ip_test::SquareStoreCheckType& checkStore)
 {
   const ReadMhaFileFilter reader;
   auto args = reader.getDefaultArguments();
@@ -500,7 +486,7 @@ void checkMetaImage(const fs::path& path, const std::vector<int64>& expected, co
   DataStructure raw;
   const auto result = reader.execute(raw, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  checkPixels(raw, DataPath({"Image Geometry", "CellData", "Pixels"}), expected, checkStore);
+  CheckPixels(raw, DataPath({"Image Geometry", "CellData", "Pixels"}), expected, checkStore);
   const auto* planePtr = raw.getDataAs<ImageGeom>(DataPath({"Image Geometry"}));
   REQUIRE(planePtr != nullptr);
   REQUIRE(planePtr->getDimensions() == SizeVec3Type{4, 1, 1});
@@ -508,11 +494,9 @@ void checkMetaImage(const fs::path& path, const std::vector<int64>& expected, co
   REQUIRE(planePtr->getOrigin() == FloatVec3Type{4, 5, 0});
   unit_test::CheckArraysInheritTupleDims(raw);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 } // namespace
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-void ip_test::checkSquareConsumers(const SquareStoreCheckType& checkStore, const std::function<void(const std::function<void()>&)>& runWriter, std::shared_ptr<const IDataStoreFormatResolver> resolver)
+void ip_test::CheckSquareConsumers(const SquareStoreCheckType& checkStore, const std::function<void(const std::function<void()>&)>& runWriter, std::shared_ptr<const IDataStoreFormatResolver> resolver)
 {
   // Keep the temporary directory alive until all arrays reopened from it have released their handles.
   const auto temporary = AtomicFile::Create(fs::path(unit_test::k_BinaryTestOutputDir.view()) / "square.dream3d");
@@ -540,14 +524,14 @@ void ip_test::checkSquareConsumers(const SquareStoreCheckType& checkStore, const
   const auto square = input.replaceName("ExactSquare");
   // (2^31 - 1)^2 exceeds the exact integer precision of Float64.
   const std::vector<int64> expected{0, 4611686014132420609LL, 0, 4};
-  checkPixels(source, square, expected, checkStore);
+  CheckPixels(source, square, expected, checkStore);
   const auto save = dream3d::WriteFile(dream3d, source);
   SIMPLNX_RESULT_REQUIRE_VALID(save);
-  checkSavedSquares(dream3d, square, expected);
+  CheckSavedSquares(dream3d, square, expected);
   auto load = dream3d::LoadDataStructure(dream3d, std::move(resolver));
   SIMPLNX_RESULT_REQUIRE_VALID(load);
   auto& reloaded = load.value();
-  checkPixels(reloaded, square, expected, checkStore, dream3d);
+  CheckPixels(reloaded, square, expected, checkStore, dream3d);
   const auto* reloadedGeomPtr = reloaded.getDataAs<ImageGeom>(geomPath);
   REQUIRE(reloadedGeomPtr != nullptr);
   REQUIRE(reloadedGeomPtr->getDimensions() == SizeVec3Type{4, 1, 1});
@@ -566,26 +550,25 @@ void ip_test::checkSquareConsumers(const SquareStoreCheckType& checkStore, const
     const auto write = writer.execute(reloaded, writerArgs);
     SIMPLNX_RESULT_REQUIRE_VALID(write.result);
   });
-  checkMetaImage(mha, expected, checkStore);
+  CheckMetaImage(mha, expected, checkStore);
 
   const ConnectedComponentImageFilter components;
   const auto componentArgs = PointwiseFilterArguments<ConnectedComponentImageFilter>(square);
   const auto connected = components.execute(reloaded, componentArgs);
   SIMPLNX_RESULT_REQUIRE_VALID(connected.result);
-  checkPixels(reloaded, square.replaceName("Output"), std::vector<uint32>{0, 1, 0, 2}, checkStore);
-  checkPixels(reloaded, square, expected, checkStore, dream3d);
-  checkPixels(source, square, expected, checkStore);
-  checkPixels(source, input, original, checkStore);
+  CheckPixels(reloaded, square.replaceName("Output"), std::vector<uint32>{0, 1, 0, 2}, checkStore);
+  CheckPixels(reloaded, square, expected, checkStore, dream3d);
+  CheckPixels(source, square, expected, checkStore);
+  CheckPixels(source, input, original, checkStore);
   unit_test::CheckArraysInheritTupleDims(source);
   unit_test::CheckArraysInheritTupleDims(reloaded);
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 TEST_CASE("NXImageProcessing::SquareImageFilter: resident integration widened Square persists and feeds integer components",
           "[NXImageProcessing][ImageFilterIntegration][Issue1874][SquareImageFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
-  ip_test::checkSquareConsumers([&scope](const IDataArray& array, const fs::path&) { scope.requireExpectedStore(array); }, [&scope](const std::function<void()>& write) { scope.execute(write); },
+  ip_test::CheckSquareConsumers([&scope](const IDataArray& array, const fs::path&) { scope.requireExpectedStore(array); }, [&scope](const std::function<void()>& write) { scope.execute(write); },
                                 nullptr);
 }

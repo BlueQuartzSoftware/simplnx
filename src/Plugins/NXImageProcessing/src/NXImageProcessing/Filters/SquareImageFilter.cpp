@@ -40,12 +40,49 @@ constexpr int32 k_SquareAboveUnsignedLimit = -29003;
  * @tparam T Input component type. Integers narrower than 64 bits widen to twice their width and retain their signedness.
  */
 template <class T>
-using SquareOutputType = std::conditional_t<
-    std::is_same_v<T, int8>, int16,
-    std::conditional_t<
-        std::is_same_v<T, uint8>, uint16,
-        std::conditional_t<std::is_same_v<T, int16>, int32,
-                           std::conditional_t<std::is_same_v<T, uint16>, uint32, std::conditional_t<std::is_same_v<T, int32>, int64, std::conditional_t<std::is_same_v<T, uint32>, uint64, T>>>>>>;
+struct SquareOutput
+{
+  using OutputType = T;
+};
+
+template <>
+struct SquareOutput<int8>
+{
+  using OutputType = int16;
+};
+
+template <>
+struct SquareOutput<uint8>
+{
+  using OutputType = uint16;
+};
+
+template <>
+struct SquareOutput<int16>
+{
+  using OutputType = int32;
+};
+
+template <>
+struct SquareOutput<uint16>
+{
+  using OutputType = uint32;
+};
+
+template <>
+struct SquareOutput<int32>
+{
+  using OutputType = int64;
+};
+
+template <>
+struct SquareOutput<uint32>
+{
+  using OutputType = uint64;
+};
+
+template <class T>
+using SquareOutputType = typename SquareOutput<T>::OutputType;
 
 /**
  * @brief Checks that the square of each native 64-bit input value fits its integer type.
@@ -57,7 +94,7 @@ using SquareOutputType = std::conditional_t<
  * A scan failure or an out-of-range value gives an error. The result retains buffered read warnings in execution order.
  */
 template <class T>
-Result<> validateSquareRange(const AbstractDataStore<T>& inputStore, const DataPath& inputPath, const std::atomic_bool& shouldCancel)
+Result<> ValidateSquareRange(const AbstractDataStore<T>& inputStore, const DataPath& inputPath, const std::atomic_bool& shouldCancel)
 {
   static_assert(std::is_same_v<T, int64> || std::is_same_v<T, uint64>);
   if(shouldCancel)
@@ -73,30 +110,30 @@ Result<> validateSquareRange(const AbstractDataStore<T>& inputStore, const DataP
   if constexpr(std::is_same_v<T, int64>)
   {
     // Compare signed values directly because the magnitude of INT64_MIN does not fit in int64.
-    constexpr int64 limit = 3037000499LL;
-    if(extrema.min < -limit)
+    constexpr int64 k_Limit = 3037000499LL;
+    if(extrema.min < -k_Limit)
     {
       auto errorResult = MakeErrorResult(k_SquareBelowSignedLimit, fmt::format("Square Image Filter cannot square value {} in input array '{}': int64 inputs must be at least {}. Convert the input to "
                                                                                "float64 first if approximate larger squares are acceptable.",
-                                                                               extrema.min, inputPath.toString(), -limit));
+                                                                               extrema.min, inputPath.toString(), -k_Limit));
       return MergeResults(ConvertResult(std::move(extremaResult)), std::move(errorResult));
     }
-    if(extrema.max > limit)
+    if(extrema.max > k_Limit)
     {
       auto errorResult = MakeErrorResult(k_SquareAboveSignedLimit, fmt::format("Square Image Filter cannot square value {} in input array '{}': int64 inputs must be at most "
                                                                                "{}. Convert the input to float64 first if approximate larger squares are acceptable.",
-                                                                               extrema.max, inputPath.toString(), limit));
+                                                                               extrema.max, inputPath.toString(), k_Limit));
       return MergeResults(ConvertResult(std::move(extremaResult)), std::move(errorResult));
     }
   }
   else
   {
-    constexpr uint64 limit = 4294967295ULL;
-    if(extrema.max > limit)
+    constexpr uint64 k_Limit = 4294967295ULL;
+    if(extrema.max > k_Limit)
     {
       auto errorResult = MakeErrorResult(k_SquareAboveUnsignedLimit, fmt::format("Square Image Filter cannot square value {} in input array '{}': uint64 inputs must be at most "
                                                                                  "{}. Convert the input to float64 first if approximate larger squares are acceptable.",
-                                                                                 extrema.max, inputPath.toString(), limit));
+                                                                                 extrema.max, inputPath.toString(), k_Limit));
       return MergeResults(ConvertResult(std::move(extremaResult)), std::move(errorResult));
     }
   }
@@ -189,11 +226,11 @@ Result<> SquareImageFilter::executeImpl(DataStructure& dataStructure, const Argu
   const DataType inputType = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getDataType();
   if(inputType == DataType::int64)
   {
-    validationResult = validateSquareRange(dataStructure.getDataRefAs<Int64ArrayType>(selectedInputArray).getDataStoreRef(), selectedInputArray, shouldCancel);
+    validationResult = ValidateSquareRange(dataStructure.getDataRefAs<Int64ArrayType>(selectedInputArray).getDataStoreRef(), selectedInputArray, shouldCancel);
   }
   else if(inputType == DataType::uint64)
   {
-    validationResult = validateSquareRange(dataStructure.getDataRefAs<UInt64ArrayType>(selectedInputArray).getDataStoreRef(), selectedInputArray, shouldCancel);
+    validationResult = ValidateSquareRange(dataStructure.getDataRefAs<UInt64ArrayType>(selectedInputArray).getDataStoreRef(), selectedInputArray, shouldCancel);
   }
   if(validationResult.invalid() || shouldCancel)
   {

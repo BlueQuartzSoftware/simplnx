@@ -24,7 +24,7 @@ Each 8-, 16-, or 32-bit integer input widens to an output that requires twice as
 
 ### Integer images
 
-Integer results are exact within the output range. For example, a UInt8 input of 16 gives UInt16 256. A UInt16 input of 4,097 gives UInt32 16,785,409. A UInt32 input of 4,294,967,295 gives UInt64 18,446,744,065,119,617,025.
+Integer results are exact within the output range. For example, a UInt8 input of 16 gives UInt16 256. Saturation to UInt8 would limit this result to 255. A UInt16 input of 4,097 gives UInt32 16,785,409. A UInt32 input of 4,294,967,295 gives UInt64 18,446,744,065,119,617,025.
 
 Int64 inputs must be between −3,037,000,499 and 3,037,000,499 inclusive. UInt64 inputs must be at most 4,294,967,295. At execution, Square scans a 64-bit integer input and reports an out-of-range value before multiplication. If approximate squares are acceptable beyond these limits, use [Convert AttributeArray DataType](../SimplnxCore/ConvertDataFilter.md) to convert the input to Float64 before running Square.
 

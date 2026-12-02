@@ -21,6 +21,6 @@ using SquareStoreCheckType = std::function<void(const nx::core::IDataArray&, con
  * @param runWriter Executes the writer under the calling suite's algorithm-dispatch witness.
  * @param resolver Selects storage when reopening the saved DREAM3D file.
  */
-void checkSquareConsumers(const SquareStoreCheckType& checkStore, const std::function<void(const std::function<void()>&)>& runWriter,
+void CheckSquareConsumers(const SquareStoreCheckType& checkStore, const std::function<void(const std::function<void()>&)>& runWriter,
                           std::shared_ptr<const nx::core::IDataStoreFormatResolver> resolver);
 } // namespace ip_test

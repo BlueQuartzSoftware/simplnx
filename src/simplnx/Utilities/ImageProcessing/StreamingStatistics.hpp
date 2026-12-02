@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -570,11 +571,14 @@ Result<ArrayMinMax<T>> ComputeArrayMinMax(const AbstractDataStore<T>& store, con
       return ConvertResultTo(std::move(readStatus), std::move(result));
     }
     const usize count = std::min(chunkValues, total - start);
-    AccumulateTransferResult(readStatus, store.copyIntoBuffer(start, nonstd::span<T>(buffer.get(), count)));
-    if(readStatus.invalid())
+    auto readResult = store.copyIntoBuffer(start, nonstd::span<T>(buffer.get(), count));
+    if(readResult.invalid())
     {
-      return ConvertInvalidResult<ArrayMinMax<T>>(std::move(readStatus));
+      std::ranges::move(readResult.warnings(), std::back_inserter(readStatus.warnings()));
+      readResult.warnings() = std::move(readStatus.warnings());
+      return ConvertInvalidResult<ArrayMinMax<T>>(std::move(readResult));
     }
+    AccumulateTransferResult(readStatus, std::move(readResult));
     if(shouldCancel)
     {
       return ConvertResultTo(std::move(readStatus), std::move(result));

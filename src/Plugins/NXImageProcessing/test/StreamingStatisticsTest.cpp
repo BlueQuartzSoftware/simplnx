@@ -7,6 +7,7 @@
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 
 #include <catch2/catch.hpp>
+#include <nonstd/expected.hpp>
 
 #include <array>
 #include <atomic>
@@ -640,8 +641,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max cance
   REQUIRE(execution.used_fixed_block_parallel);
 }
 
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does not return a completed batch after cancellation", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
+TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max stops on a failed read and preserves warnings", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
   constexpr usize k_BlockValues = image_processing::detail::k_ArrayMinMaxBlockValues;
   constexpr usize k_ValueCount = 3 * k_BlockValues + 17;
@@ -655,14 +655,24 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
   const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  const bool failSecondRead = GENERATE(false, true);
-  CAPTURE(failSecondRead);
+  enum class ReadOutcome
+  {
+    Cancel,
+    FailureWithError,
+    FailureWithoutError
+  };
+  const auto outcome = GENERATE(ReadOutcome::Cancel, ReadOutcome::FailureWithError, ReadOutcome::FailureWithoutError);
+  CAPTURE(static_cast<int>(outcome));
   Result<> firstRead;
   firstRead.warnings().push_back({.code = -102, .message = "First batch warning"});
   Result<> secondRead;
-  if(failSecondRead)
+  if(outcome == ReadOutcome::FailureWithError)
   {
     secondRead = MakeErrorResult(-101, "Second batch read failed");
+  }
+  else if(outcome == ReadOutcome::FailureWithoutError)
+  {
+    secondRead = Result<>{nonstd::make_unexpected(std::vector<Error>{})};
   }
   else
   {
@@ -671,12 +681,19 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does 
   secondRead.warnings().push_back({.code = -103, .message = "Second batch warning"});
   oocStore.setReadResults({firstRead, secondRead});
   const auto result = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel);
-  if(failSecondRead)
+  if(outcome != ReadOutcome::Cancel)
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors().size() == 1);
-    REQUIRE(result.errors().front().code == -101);
-    REQUIRE(result.errors().front().message == "Second batch read failed");
+    if(outcome == ReadOutcome::FailureWithoutError)
+    {
+      REQUIRE(result.errors().empty());
+    }
+    else
+    {
+      REQUIRE(result.errors().size() == 1);
+      REQUIRE(result.errors().front().code == -101);
+      REQUIRE(result.errors().front().message == "Second batch read failed");
+    }
   }
   else
   {
@@ -693,7 +710,6 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does 
   REQUIRE(result.warnings().back().code == -103);
   REQUIRE(result.warnings().back().message == "Second batch warning");
 }
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max handles an empty store", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
