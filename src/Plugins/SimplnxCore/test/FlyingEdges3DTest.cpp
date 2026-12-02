@@ -54,11 +54,11 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: Contour passes through the physical cell 
   auto* cellsPtr = AttributeMatrix::Create(ds, "Cell Data", {3, 3, 3}, imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
-  auto* values = unit_test::CreateTestDataArray<float32>(ds, "X", {3, 3, 3}, {1}, cellsPtr->getId());
-  REQUIRE(values != nullptr);
-  for(usize i = 0; i < values->getNumberOfTuples(); ++i)
+  auto* valuesPtr = unit_test::CreateTestDataArray<float32>(ds, "X", {3, 3, 3}, {1}, cellsPtr->getId());
+  REQUIRE(valuesPtr != nullptr);
+  for(usize i = 0; i < valuesPtr->getNumberOfTuples(); ++i)
   {
-    (*values)[i] = 3.0F + static_cast<float32>(i % 3) * 6.0F;
+    (*valuesPtr)[i] = 3.0F + static_cast<float32>(i % 3) * 6.0F;
   }
   FlyingEdges3DFilter filter;
   auto args = filter.getDefaultArguments();

@@ -270,8 +270,8 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Class 1 - anisotropic spacing perm
   CAPTURE(scenario);
 
   DataStructure dataStructure;
-  auto* inputGeom = CreateSequentialImageGeom(dataStructure, "Input", SizeVec3Type{2, 2, 1}, FloatVec3Type{2.0f, 5.0f, 1.0f});
-  inputGeom->setUnits(IGeometry::LengthUnit::Millimeter);
+  auto* inputGeomPtr = CreateSequentialImageGeom(dataStructure, "Input", SizeVec3Type{2, 2, 1}, FloatVec3Type{2.0f, 5.0f, 1.0f});
+  inputGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
   RotateSampleRefFrameFilter filter;
   Arguments args = MakeAxisAngleArgs(k_InputPath, k_OutputPath, VectorFloat32ParameterType::ValueType{0.0f, 0.0f, 1.0f, 90.0f});
 

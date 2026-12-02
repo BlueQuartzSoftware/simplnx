@@ -141,8 +141,8 @@ void WriteNsiBinaryDataFiles(const fs::path& binaryFilePath1, const fs::path& bi
 TEST_CASE("NXImageProcessing::ReadBinaryCTNorthStarFilter: Valid filter execution", "[NXImageProcessing][ReadBinaryCTNorthstarFilter]")
 {
   unit_test::LoadPlugins();
-  using unit = IGeometry::LengthUnit;
-  const auto [choice, expectedUnit] = GENERATE(table<ChoicesParameter::ValueType, unit>({{0, unit::Yoctometer}, {27, unit::Unspecified}, {28, unit::Unknown}}));
+  using UnitType = IGeometry::LengthUnit;
+  const auto [choice, expectedUnit] = GENERATE(table<ChoicesParameter::ValueType, UnitType>({{0, UnitType::Yoctometer}, {27, UnitType::Unspecified}, {28, UnitType::Unknown}}));
   CAPTURE(choice);
 
   // Write the binary fixture files.

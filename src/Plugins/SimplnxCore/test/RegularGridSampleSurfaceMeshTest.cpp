@@ -130,7 +130,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Geometry description
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_LengthUnit_Key, choice);
   const auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  auto description = std::find_if(result.output_values.begin(), result.output_values.end(), [](const auto& value) { return value.name == "Input Geometry Info"; });
+  auto description = std::ranges::find_if(result.output_values, [](const auto& value) { return value.name == "Input Geometry Info"; });
   REQUIRE(description != result.output_values.end());
   CHECK((description->value.find("Millimeter") != std::string::npos) == (choice == 7));
   // The geometry description leaves nonphysical units blank.

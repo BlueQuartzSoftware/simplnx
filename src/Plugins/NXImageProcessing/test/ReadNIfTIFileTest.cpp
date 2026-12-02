@@ -264,13 +264,13 @@ void RequireFloatArrayApproxEquals(const DataStructure& dataStructure, const Dat
 
 TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: Spatial units", "[NXImageProcessing][ReadNIfTIFileFilter]")
 {
-  using unit = IGeometry::LengthUnit;
-  const auto [headerUnits, expectedUnit] = GENERATE(table<int, unit>({
-      {NIFTI_UNITS_METER, unit::Meter},
-      {NIFTI_UNITS_MM | NIFTI_UNITS_SEC, unit::Millimeter},
-      {NIFTI_UNITS_MICRON | NIFTI_UNITS_MSEC, unit::Micrometer},
-      {NIFTI_UNITS_UNKNOWN, unit::Unspecified},
-      {7, unit::Unspecified},
+  using UnitType = IGeometry::LengthUnit;
+  const auto [headerUnits, expectedUnit] = GENERATE(table<int, UnitType>({
+      {NIFTI_UNITS_METER, UnitType::Meter},
+      {NIFTI_UNITS_MM | NIFTI_UNITS_SEC, UnitType::Millimeter},
+      {NIFTI_UNITS_MICRON | NIFTI_UNITS_MSEC, UnitType::Micrometer},
+      {NIFTI_UNITS_UNKNOWN, UnitType::Unspecified},
+      {7, UnitType::Unspecified},
   }));
   CAPTURE(headerUnits);
   auto header = MakeHeader({});

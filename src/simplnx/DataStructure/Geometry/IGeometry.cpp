@@ -6,13 +6,14 @@
 
 namespace
 {
-using LengthUnit = nx::core::IGeometry::LengthUnit;
+using LengthUnitType = nx::core::IGeometry::LengthUnit;
 // Saved pipelines store the index in this ordered list.
-constexpr std::array k_LengthUnitChoices = {LengthUnit::Yoctometer, LengthUnit::Zeptometer, LengthUnit::Attometer,  LengthUnit::Femtometer,  LengthUnit::Picometer, LengthUnit::Nanometer,
-                                            LengthUnit::Micrometer, LengthUnit::Millimeter, LengthUnit::Centimeter, LengthUnit::Decimeter,   LengthUnit::Meter,     LengthUnit::Decameter,
-                                            LengthUnit::Hectometer, LengthUnit::Kilometer,  LengthUnit::Megameter,  LengthUnit::Gigameter,   LengthUnit::Terameter, LengthUnit::Petameter,
-                                            LengthUnit::Exameter,   LengthUnit::Zettameter, LengthUnit::Yottameter, LengthUnit::Angstrom,    LengthUnit::Mil,       LengthUnit::Inch,
-                                            LengthUnit::Foot,       LengthUnit::Mile,       LengthUnit::Fathom,     LengthUnit::Unspecified, LengthUnit::Unknown};
+constexpr std::array k_LengthUnitChoices = {LengthUnitType::Yoctometer, LengthUnitType::Zeptometer, LengthUnitType::Attometer,   LengthUnitType::Femtometer, LengthUnitType::Picometer,
+                                            LengthUnitType::Nanometer,  LengthUnitType::Micrometer, LengthUnitType::Millimeter,  LengthUnitType::Centimeter, LengthUnitType::Decimeter,
+                                            LengthUnitType::Meter,      LengthUnitType::Decameter,  LengthUnitType::Hectometer,  LengthUnitType::Kilometer,  LengthUnitType::Megameter,
+                                            LengthUnitType::Gigameter,  LengthUnitType::Terameter,  LengthUnitType::Petameter,   LengthUnitType::Exameter,   LengthUnitType::Zettameter,
+                                            LengthUnitType::Yottameter, LengthUnitType::Angstrom,   LengthUnitType::Mil,         LengthUnitType::Inch,       LengthUnitType::Foot,
+                                            LengthUnitType::Mile,       LengthUnitType::Fathom,     LengthUnitType::Unspecified, LengthUnitType::Unknown};
 } // namespace
 
 namespace nx::core

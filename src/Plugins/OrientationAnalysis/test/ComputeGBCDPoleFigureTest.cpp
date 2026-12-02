@@ -13,7 +13,6 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 
-#include <EbsdLib/Core/EbsdLibConstants.h>
 #include <catch2/catch.hpp>
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
@@ -51,11 +50,11 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Odd image samples c
   unit_test::AlgorithmTestScope scope(scenario);
   DataStructure ds;
   const DataPath gbcdPath({"GBCD"});
-  auto* gbcd = unit_test::CreateTestDataArray<float64>(ds, gbcdPath.getTargetName(), {2}, {2, 2, 2, 2, 2, 2});
-  REQUIRE(gbcd != nullptr);
+  auto* gbcdPtr = unit_test::CreateTestDataArray<float64>(ds, gbcdPath.getTargetName(), {2}, {2, 2, 2, 2, 2, 2});
+  REQUIRE(gbcdPtr != nullptr);
   const DataPath crystalPath({"Crystal Structures"});
-  auto* crystals = unit_test::CreateTestDataArray<uint32>(ds, crystalPath.getTargetName(), {2}, {1});
-  REQUIRE(crystals != nullptr);
+  auto* crystalsPtr = unit_test::CreateTestDataArray<uint32>(ds, crystalPath.getTargetName(), {2}, {1});
+  REQUIRE(crystalsPtr != nullptr);
 
   ComputeGBCDPoleFigureFilter filter;
   auto args = filter.getDefaultArguments();
@@ -64,17 +63,17 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Odd image samples c
   SECTION("All nine centers lie inside the projection disk")
   {
     // Both axes sample -2/3, 0, and 2/3. Even the corner pixels have squared radius 8/9.
-    gbcd->fill(7.0);
-    (*crystals)[1] = ebsdlib::CrystalStructure::Cubic_High;
+    gbcdPtr->fill(7.0);
+    (*crystalsPtr)[1] = ebsdlib::CrystalStructure::Cubic_High;
   }
   SECTION("The pole maps to the center of the northern Lambert square")
   {
     imageDimension = 1;
-    (*crystals)[1] = ebsdlib::CrystalStructure::Triclinic;
+    (*crystalsPtr)[1] = ebsdlib::CrystalStructure::Triclinic;
     args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_MisorientationRotation_Key, std::vector<float32>{30.0F, -1.0F, 0.0F, 0.0F});
     // Triclinic symmetry has only the identity. Euler (0,30,0) selects bins (0,1,0);
     // the north pole gives square bins (1,1) and hemisphere 0. Phase 1 starts at offset 64.
-    (*gbcd)[64 + 52] = 7.0;
+    (*gbcdPtr)[64 + 52] = 7.0;
   }
   args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_OutputImageDimension_Key, imageDimension);
   args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_GBCDArrayPath_Key, gbcdPath);

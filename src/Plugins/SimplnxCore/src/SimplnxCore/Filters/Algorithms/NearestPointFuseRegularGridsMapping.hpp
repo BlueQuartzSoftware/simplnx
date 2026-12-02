@@ -90,14 +90,14 @@ inline usize GetSourceIndex(const Axis& axis, usize refIndex)
   const float64 center = std::fma(refCenterIndex, axis.reference_spacing, axis.origin_offset.first);
   const float64 position = (center + axis.origin_offset.second) / axis.sample_spacing;
   const float64 sampleDim = static_cast<float64>(axis.sample_dim);
-  constexpr float64 roundoff = 2 * std::numeric_limits<float64>::epsilon();
-  if(!std::isfinite(position) || position < 0 || position > sampleDim * (1.0 + roundoff))
+  constexpr float64 k_Roundoff = 2 * std::numeric_limits<float64>::epsilon();
+  if(!std::isfinite(position) || position < 0 || position > sampleDim * (1.0 + k_Roundoff))
   {
     return k_InvalidIndex;
   }
   const usize lower = position < sampleDim ? static_cast<usize>(position) : axis.sample_dim;
   const float64 fraction = position - static_cast<float64>(lower);
-  const float64 tolerance = roundoff * position;
+  const float64 tolerance = k_Roundoff * position;
   // A rounded multiply-add and division can put a center on the adjacent face. Resolve only that narrow interval.
   if(lower < axis.sample_dim && fraction > tolerance && 1.0 - fraction > tolerance)
   {

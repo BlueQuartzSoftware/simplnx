@@ -641,13 +641,13 @@ TEST_CASE("CreateVertexGeometryAction: units and cloning", "[simplnx][CreateVert
 
 TEST_CASE("simplnx::Geometry length unit choice indices", "[simplnx][IGeometry]")
 {
-  using unit = IGeometry::LengthUnit;
+  using UnitType = IGeometry::LengthUnit;
   const auto& names = IGeometry::GetAllLengthUnitStrings();
   REQUIRE(names.size() == 29);
-  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(7) == unit::Millimeter);
-  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(27) == unit::Unspecified);
-  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(28) == unit::Unknown);
-  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(names.size()) == unit::Unknown);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(7) == UnitType::Millimeter);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(27) == UnitType::Unspecified);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(28) == UnitType::Unknown);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(names.size()) == UnitType::Unknown);
   for(usize i = 0; i < names.size(); ++i)
   {
     CAPTURE(i);
@@ -657,9 +657,9 @@ TEST_CASE("simplnx::Geometry length unit choice indices", "[simplnx][IGeometry]"
 
 TEST_CASE("CreateImageGeometryAction: units and cloning", "[simplnx][CreateImageGeometryAction]")
 {
-  using Action = CreateImageGeometryAction;
-  static_assert(!std::is_constructible_v<Action, DataPath, Action::DimensionType, Action::OriginType, Action::SpacingType, std::string>);
-  static_assert(std::is_constructible_v<Action, DataPath, Action::DimensionType, Action::OriginType, Action::SpacingType, std::string, IGeometry::LengthUnit>);
+  using ActionType = CreateImageGeometryAction;
+  static_assert(!std::is_constructible_v<ActionType, DataPath, ActionType::DimensionType, ActionType::OriginType, ActionType::SpacingType, std::string>);
+  static_assert(std::is_constructible_v<ActionType, DataPath, ActionType::DimensionType, ActionType::OriginType, ActionType::SpacingType, std::string, IGeometry::LengthUnit>);
 
   const auto units = GENERATE(IGeometry::LengthUnit::Unspecified, IGeometry::LengthUnit::Millimeter, IGeometry::LengthUnit::Micrometer);
   const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);

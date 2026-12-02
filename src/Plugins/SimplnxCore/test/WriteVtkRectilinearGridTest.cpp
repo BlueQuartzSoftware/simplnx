@@ -44,11 +44,11 @@ const DataPath k_BulkImagePath({"BulkImage"});
 const DataPath k_BulkCellDataPath = k_BulkImagePath.createChildPath("CellData");
 const DataPath k_BulkBoolPath = k_BulkCellDataPath.createChildPath("BoolValues");
 
-using GridBoundaries = std::array<std::vector<float32>, 3>;
+using GridBoundariesType = std::array<std::vector<float32>, 3>;
 
-GridBoundaries GetInputGridBoundaries(const ImageGeom& imagePtr)
+GridBoundariesType GetInputGridBoundaries(const ImageGeom& imagePtr)
 {
-  GridBoundaries boundaries;
+  GridBoundariesType boundaries;
   const SizeVec3Type dimensions = imagePtr.getDimensions();
   for(usize axis = 0; axis < boundaries.size(); axis++)
   {
@@ -62,7 +62,7 @@ GridBoundaries GetInputGridBoundaries(const ImageGeom& imagePtr)
   return boundaries;
 }
 
-void CheckVtkGridHeader(std::istream& computedFile, std::istream& exemplarFile, const GridBoundaries& boundaries, bool binary)
+void CheckVtkGridHeader(std::istream& computedFile, std::istream& exemplarFile, const GridBoundariesType& boundaries, bool binary)
 {
   std::string computedLine;
   std::string exemplarLine;
@@ -516,9 +516,9 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Valid Filter Execution", 
   // Read input DREAM3D File
   auto exemplarFilePath = fs::path(fmt::format("{}/Small_IN100.dream3d", unit_test::k_TestFilesDir));
   DataStructure dataStructure = unit_test::LoadDataStructure(exemplarFilePath);
-  const auto* inputImage = dataStructure.getDataAs<ImageGeom>(k_DataContainerPath);
-  REQUIRE(inputImage != nullptr);
-  const GridBoundaries boundaries = GetInputGridBoundaries(*inputImage);
+  const auto* inputImagePtr = dataStructure.getDataAs<ImageGeom>(k_DataContainerPath);
+  REQUIRE(inputImagePtr != nullptr);
+  const GridBoundariesType boundaries = GetInputGridBoundaries(*inputImagePtr);
 
   // Instantiate the filter, and an Arguments Object
   WriteVtkRectilinearGridFilter filter;

@@ -125,39 +125,39 @@ Arguments MakeFeatureResampleArgs(bool clear, bool renumber)
 // in memory using the untouched input before the filter can replace the source geometry.
 void GatherArchivedTuples(DataStructure& dataStructure, const DataPath& sourceMatrixPath, const DataPath& expectedMatrixPath, const std::vector<int64>& sourceTuples)
 {
-  const auto* source = dataStructure.getDataAs<AttributeMatrix>(sourceMatrixPath);
-  auto* expected = dataStructure.getDataAs<AttributeMatrix>(expectedMatrixPath);
-  REQUIRE(source != nullptr);
-  REQUIRE(expected != nullptr);
-  REQUIRE(expected->getNumberOfTuples() == sourceTuples.size());
+  const auto* sourcePtr = dataStructure.getDataAs<AttributeMatrix>(sourceMatrixPath);
+  auto* expectedPtr = dataStructure.getDataAs<AttributeMatrix>(expectedMatrixPath);
+  REQUIRE(sourcePtr != nullptr);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(expectedPtr->getNumberOfTuples() == sourceTuples.size());
   REQUIRE_FALSE(sourceTuples.empty());
-  REQUIRE(*std::max_element(sourceTuples.begin(), sourceTuples.end()) < static_cast<int64>(source->getNumberOfTuples()));
+  REQUIRE(*std::ranges::max_element(sourceTuples) < static_cast<int64>(sourcePtr->getNumberOfTuples()));
 
-  for(const auto& name : expected->getDataMap().getNames())
+  for(const auto& name : expectedPtr->getDataMap().getNames())
   {
     CAPTURE(name);
-    const auto* input = dataStructure.getDataAs<IDataArray>(sourceMatrixPath.createChildPath(name));
-    auto* output = dataStructure.getDataAs<IDataArray>(expectedMatrixPath.createChildPath(name));
-    REQUIRE(input != nullptr);
-    REQUIRE(output != nullptr);
-    REQUIRE(input->getDataType() == output->getDataType());
-    REQUIRE(input->getComponentShape() == output->getComponentShape());
-    auto gather = [&]<typename T>() { return CopyTupleUsingIndexList<T>(*input, *output, {sourceTuples.data(), sourceTuples.size()})(); };
-    const auto result = ExecuteDataFunction(gather, input->getDataType());
+    const auto* inputPtr = dataStructure.getDataAs<IDataArray>(sourceMatrixPath.createChildPath(name));
+    auto* outputPtr = dataStructure.getDataAs<IDataArray>(expectedMatrixPath.createChildPath(name));
+    REQUIRE(inputPtr != nullptr);
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(inputPtr->getDataType() == outputPtr->getDataType());
+    REQUIRE(inputPtr->getComponentShape() == outputPtr->getComponentShape());
+    auto gather = [&]<typename T>() { return CopyTupleUsingIndexList<T>(*inputPtr, *outputPtr, {sourceTuples.data(), sourceTuples.size()})(); };
+    const auto result = ExecuteDataFunction(gather, inputPtr->getDataType());
     SIMPLNX_RESULT_REQUIRE_VALID(result);
   }
 }
 
 void PrepareExpectedCells(DataStructure& dataStructure, const DataPath& sourcePath, const DataPath& expectedPath)
 {
-  const auto* source = dataStructure.getDataAs<ImageGeom>(sourcePath);
-  const auto* expected = dataStructure.getDataAs<ImageGeom>(expectedPath);
-  REQUIRE(source != nullptr);
-  REQUIRE(expected != nullptr);
-  const auto dims = source->getDimensions();
+  const auto* sourcePtr = dataStructure.getDataAs<ImageGeom>(sourcePath);
+  const auto* expectedPtr = dataStructure.getDataAs<ImageGeom>(expectedPath);
+  REQUIRE(sourcePtr != nullptr);
+  REQUIRE(expectedPtr != nullptr);
+  const auto dims = sourcePtr->getDimensions();
   const bool is2D = dims[2] == 1;
   REQUIRE(dims == (is2D ? SizeVec3Type{10, 10, 1} : SizeVec3Type{189, 201, 2}));
-  const auto outputDims = expected->getDimensions();
+  const auto outputDims = expectedPtr->getDimensions();
   REQUIRE(outputDims == (is2D ? SizeVec3Type{15, 15, 1} : SizeVec3Type{47, 50, 1}));
 
   // The sole output layer samples the last input slice, including when its center is on the upper Z face.
@@ -175,50 +175,50 @@ void PrepareExpectedCells(DataStructure& dataStructure, const DataPath& sourcePa
       cells.push_back(static_cast<int64>((sourceZ * dims[1] + sourceY) * dims[0] + sourceX));
     }
   }
-  GatherArchivedTuples(dataStructure, source->getCellDataPath(), expected->getCellDataPath(), cells);
+  GatherArchivedTuples(dataStructure, sourcePtr->getCellDataPath(), expectedPtr->getCellDataPath(), cells);
 }
 
 usize RenumberExpectedFeatureIds(DataStructure& dataStructure, const DataPath& expectedGeomPath)
 {
-  auto* ids = dataStructure.getDataAs<Int32ArrayType>(expectedGeomPath.createChildPath(constants::k_EbsdScanData).createChildPath(constants::k_FeatureIds));
-  REQUIRE(ids != nullptr);
-  REQUIRE(ids->getNumberOfComponents() == 1);
+  auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(expectedGeomPath.createChildPath(constants::k_EbsdScanData).createChildPath(constants::k_FeatureIds));
+  REQUIRE(idsPtr != nullptr);
+  REQUIRE(idsPtr->getNumberOfComponents() == 1);
 
   // Preserve the background row even when the sample contains only positive labels.
   std::vector<int64> oldFeatureIds{0};
-  for(usize i = 0; i < ids->getNumberOfTuples(); ++i)
+  for(usize i = 0; i < idsPtr->getNumberOfTuples(); ++i)
   {
-    oldFeatureIds.push_back((*ids)[i]);
+    oldFeatureIds.push_back((*idsPtr)[i]);
   }
-  std::sort(oldFeatureIds.begin(), oldFeatureIds.end());
-  oldFeatureIds.erase(std::unique(oldFeatureIds.begin(), oldFeatureIds.end()), oldFeatureIds.end());
+  std::ranges::sort(oldFeatureIds);
+  oldFeatureIds.erase(std::ranges::unique(oldFeatureIds).begin(), oldFeatureIds.end());
   REQUIRE(oldFeatureIds.front() == 0);
-  for(usize i = 0; i < ids->getNumberOfTuples(); ++i)
+  for(usize i = 0; i < idsPtr->getNumberOfTuples(); ++i)
   {
-    const auto row = std::lower_bound(oldFeatureIds.begin(), oldFeatureIds.end(), (*ids)[i]);
-    (*ids)[i] = static_cast<int32>(row - oldFeatureIds.begin());
+    const auto row = std::ranges::lower_bound(oldFeatureIds, (*idsPtr)[i]);
+    (*idsPtr)[i] = static_cast<int32>(row - oldFeatureIds.begin());
   }
   return oldFeatureIds.size();
 }
 
 void CompareArchivedMatrix(const DataStructure& dataStructure, const DataPath& expectedPath, const DataPath& outputPath)
 {
-  const auto* expected = dataStructure.getDataAs<AttributeMatrix>(expectedPath);
-  const auto* output = dataStructure.getDataAs<AttributeMatrix>(outputPath);
-  REQUIRE(expected != nullptr);
-  REQUIRE(output != nullptr);
-  REQUIRE(expected->getShape() == output->getShape());
-  REQUIRE(expected->getSize() == output->getSize());
-  for(const auto& name : expected->getDataMap().getNames())
+  const auto* expectedPtr = dataStructure.getDataAs<AttributeMatrix>(expectedPath);
+  const auto* outputPtr = dataStructure.getDataAs<AttributeMatrix>(outputPath);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(outputPtr != nullptr);
+  REQUIRE(expectedPtr->getShape() == outputPtr->getShape());
+  REQUIRE(expectedPtr->getSize() == outputPtr->getSize());
+  for(const auto& name : expectedPtr->getDataMap().getNames())
   {
     CAPTURE(name);
-    const auto* expectedArray = dataStructure.getDataAs<IDataArray>(expectedPath.createChildPath(name));
-    const auto* outputArray = dataStructure.getDataAs<IDataArray>(outputPath.createChildPath(name));
-    REQUIRE(expectedArray != nullptr);
-    REQUIRE(outputArray != nullptr);
-    REQUIRE(expectedArray->getDataType() == outputArray->getDataType());
-    REQUIRE(expectedArray->getComponentShape() == outputArray->getComponentShape());
-    ExecuteDataFunction(unit_test::CompareArraysFunctor{}, expectedArray->getDataType(), *expectedArray, *outputArray);
+    const auto* expectedArrayPtr = dataStructure.getDataAs<IDataArray>(expectedPath.createChildPath(name));
+    const auto* outputArrayPtr = dataStructure.getDataAs<IDataArray>(outputPath.createChildPath(name));
+    REQUIRE(expectedArrayPtr != nullptr);
+    REQUIRE(outputArrayPtr != nullptr);
+    REQUIRE(expectedArrayPtr->getDataType() == outputArrayPtr->getDataType());
+    REQUIRE(expectedArrayPtr->getComponentShape() == outputArrayPtr->getComponentShape());
+    ExecuteDataFunction(unit_test::CompareArraysFunctor{}, expectedArrayPtr->getDataType(), *expectedArrayPtr, *outputArrayPtr);
   }
 }
 } // namespace
@@ -656,11 +656,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Downsampling uses destination cell ce
   const DataPath cells = srcPath.createChildPath("Cells");
   const auto cellId = ds.getId(cells);
   REQUIRE(cellId.has_value());
-  auto* markers = unit_test::CreateTestDataArray<int32>(ds, "Marker", {3, 3, 6}, {1}, cellId.value());
-  REQUIRE(markers != nullptr);
-  for(usize i = 0; i < markers->getNumberOfTuples(); ++i)
+  auto* markersPtr = unit_test::CreateTestDataArray<int32>(ds, "Marker", {3, 3, 6}, {1}, cellId.value());
+  REQUIRE(markersPtr != nullptr);
+  for(usize i = 0; i < markersPtr->getNumberOfTuples(); ++i)
   {
-    (*markers)[i] = static_cast<int32>(i);
+    (*markersPtr)[i] = static_cast<int32>(i);
   }
   ResampleImageGeomFilter filter;
   auto args = filter.getDefaultArguments();
@@ -680,7 +680,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Downsampling uses destination cell ce
   const auto& output = ds.getDataRefAs<Int32ArrayType>(outputPath);
   REQUIRE(output.getNumberOfTuples() == 2);
   // X/Y centers select (1,1) and (4,1). A Z center at or beyond the far boundary
-  // selects the last of the three slices. Each slice contains 18 markers.
+  // selects the last of the three slices. Each slice contains 18 markersPtr.
   const int32 sliceOffset = zSpacing == 3.0F ? 18 : 36;
   CHECK(output[0] == sliceOffset + 7);
   CHECK(output[1] == sliceOffset + 10);
