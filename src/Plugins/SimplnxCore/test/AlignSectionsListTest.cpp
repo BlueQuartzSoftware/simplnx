@@ -220,24 +220,24 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Legacy cumulative file requires
   REQUIRE_FALSE(file.fail());
 
   DataStructure dataStructure;
-  auto* geometry = ImageGeom::Create(dataStructure, "Image");
-  REQUIRE(geometry != nullptr);
-  geometry->setDimensions({5, 5, 4});
-  REQUIRE(geometry->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  geometry->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* cells = AttributeMatrix::Create(dataStructure, "Cells", {4, 5, 5}, geometry->getId());
-  REQUIRE(cells != nullptr);
-  geometry->setCellData(*cells);
-  auto* values =
-      Int32ArrayType::Create(dataStructure, "Position", data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"Image", "Cells", "Position"}), {4, 5, 5}, {1}), cells->getId());
-  REQUIRE(values != nullptr);
+  auto* geometryPtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(geometryPtr != nullptr);
+  geometryPtr->setDimensions({5, 5, 4});
+  REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
+  geometryPtr->setUnits(IGeometry::LengthUnit::Micrometer);
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {4, 5, 5}, geometryPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geometryPtr->setCellData(*cellsPtr);
+  auto* valuesPtr =
+      Int32ArrayType::Create(dataStructure, "Position", data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"Image", "Cells", "Position"}), {4, 5, 5}, {1}), cellsPtr->getId());
+  REQUIRE(valuesPtr != nullptr);
   for(usize z = 0; z < 4; z++)
   {
     for(usize y = 0; y < 5; y++)
     {
       for(usize x = 0; x < 5; x++)
       {
-        (*values)[z * 25 + y * 5 + x] = static_cast<int32>(1 + x + 10 * y + 100 * z);
+        (*valuesPtr)[z * 25 + y * 5 + x] = static_cast<int32>(1 + x + 10 * y + 100 * z);
       }
     }
   }
@@ -289,7 +289,7 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Legacy cumulative file requires
         const int64 sourceY = y + expectedShifts[z][1];
         const int32 expected = sourceX < 5 && sourceY < 5 ? static_cast<int32>(1 + sourceX + 10 * sourceY + 100 * z) : 0;
         CAPTURE(z, x, y);
-        REQUIRE((*values)[z * 25 + y * 5 + x] == expected);
+        REQUIRE((*valuesPtr)[z * 25 + y * 5 + x] == expected);
       }
     }
   }

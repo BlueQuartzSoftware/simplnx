@@ -2615,7 +2615,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius layout before allo
   }
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::Grayscale morphology: 2D out-of-plane Annulus passthrough", "[NXImageProcessing][L73]", GrayscaleDilateImageFilter, GrayscaleErodeImageFilter,
+TEMPLATE_TEST_CASE("NXImageProcessing::Grayscale morphology: 2D out-of-plane Annulus passthrough", "[NXImageProcessing][MorphologyEngine]", GrayscaleDilateImageFilter, GrayscaleErodeImageFilter,
                    GrayscaleMorphologicalOpeningImageFilter, GrayscaleMorphologicalClosingImageFilter, MorphologicalGradientImageFilter, WhiteTopHatImageFilter, BlackTopHatImageFilter)
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
@@ -2636,42 +2636,40 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Grayscale morphology: 2D out-of-plane Ann
   {
     args.insertOrAssign(TestType::k_SafeBorder_Key, std::make_any<bool>(GENERATE(false, true)));
   }
-  auto preflight = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   args.insertOrAssign(TestType::k_OutputImageArrayName_Key, std::make_any<std::string>("Empty"));
   morph_test::DefaultKernelParamSetter<TestType>()(args, static_cast<uint64>(morph_test::KernelType::Annulus), {0, 0, 0});
   auto emptyResult = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(emptyResult.result);
-  const UInt8ArrayType* empty = nullptr;
-  REQUIRE_NOTHROW(empty = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Empty")));
-  const UInt8ArrayType* input = nullptr;
-  const UInt8ArrayType* output = nullptr;
-  REQUIRE_NOTHROW(input = &ds.getDataRefAs<UInt8ArrayType>(inputPath));
-  REQUIRE_NOTHROW(output = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Output")));
+  const UInt8ArrayType* emptyPtr = nullptr;
+  REQUIRE_NOTHROW(emptyPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Empty")));
+  const UInt8ArrayType* inputPtr = nullptr;
+  const UInt8ArrayType* outputPtr = nullptr;
+  REQUIRE_NOTHROW(inputPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath));
+  REQUIRE_NOTHROW(outputPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Output")));
   for(usize i = 0; i < 21; ++i)
   {
     CAPTURE(i);
-    REQUIRE((*output)[i] == (*empty)[i]);
+    REQUIRE((*outputPtr)[i] == (*emptyPtr)[i]);
     if constexpr(std::is_same_v<TestType, MorphologicalGradientImageFilter> || std::is_same_v<TestType, WhiteTopHatImageFilter> || std::is_same_v<TestType, BlackTopHatImageFilter>)
     {
-      REQUIRE((*output)[i] == 0);
+      REQUIRE((*outputPtr)[i] == 0);
     }
     else
     {
-      REQUIRE((*output)[i] == (*input)[i]);
+      REQUIRE((*outputPtr)[i] == (*inputPtr)[i]);
     }
   }
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
-TEST_CASE("NXImageProcessing::MorphologyEngine: 2D out-of-plane Annulus composite pipeline", "[NXImageProcessing][MorphologyEngine][L73]")
+TEST_CASE("NXImageProcessing::MorphologyEngine: 2D out-of-plane Annulus composite pipeline", "[NXImageProcessing][MorphologyEngine]")
 {
   const bool safeBorder = GENERATE(false, true);
   const auto firstOp = GENERATE(MorphOp::Erode, MorphOp::Dilate);
-  const auto outputMode = GENERATE(ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology, ImageProcessing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology,
-                                   ImageProcessing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal);
+  const auto outputMode = GENERATE(image_processing::detail::MorphologyCompositeOutputMode::Morphology, image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology,
+                                   image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal);
   const uint32 radiusZ = GENERATE(0, 1, 2);
   CAPTURE(safeBorder, firstOp, outputMode, radiusZ);
   const SizeVec3Type dims{7, 3, 1};
@@ -2692,7 +2690,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: 2D out-of-plane Annulus composit
   for(usize i = 0; i < values.size(); ++i)
   {
     CAPTURE(i);
-    const uint8 expected = outputMode == ImageProcessing::detail::MorphologyCompositeOutputMode::Morphology ? values[i] : 0;
+    const uint8 expected = outputMode == image_processing::detail::MorphologyCompositeOutputMode::Morphology ? values[i] : 0;
     REQUIRE(output.getValue(i) == expected);
   }
 }

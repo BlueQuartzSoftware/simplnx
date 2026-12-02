@@ -168,7 +168,7 @@ TEST_CASE("NXImageProcessing::ClosingByReconstructionImageFilter: Ordinary Kerne
 
 // -----------------------------------------------------------------------------
 // 2D image (Z = 1) with an Annulus that has only Z offsets: the kernel is empty in the plane, so the filter copies
-// the input with Preserve Intensities on or off (#1908 L73).
+// the input with Preserve Intensities on or off.
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::ClosingByReconstructionImageFilter: 2D out-of-plane Annulus passthrough", "[NXImageProcessing][ClosingByReconstructionImageFilter]")
 {

@@ -518,7 +518,7 @@ inline void RunDistanceMapItkGoldenBaseline(const std::string& inputFile, const 
  *
  * On a single-slice image, the Z offsets of the kernel are ignored, so this kernel is empty and the filter copies
  * the input. The oracle is the input itself, and the same filter with the empty Annulus {0, 0, 0} must give the same
- * values. Before #1908 L73, Preserve Intensities on returned INT32_MIN (opening) or INT32_MAX (closing) everywhere.
+ * values. With Preserve Intensities on, an empty kernel must not produce the INT32_MIN or INT32_MAX fill value.
  */
 template <class FilterT>
 inline void RequireZOnlyAnnulus2DPassthrough(unit_test::AlgorithmTestScope& scope, uint32 radiusZ, bool preserveIntensities, bool fullyConnected)
@@ -532,10 +532,8 @@ inline void RequireZOnlyAnnulus2DPassthrough(unit_test::AlgorithmTestScope& scop
     args.insertOrAssign(FilterT::k_InputImageGeomPath_Key, std::make_any<DataPath>(inputPath.getParent().getParent()));
     args.insertOrAssign(FilterT::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
     args.insertOrAssign(FilterT::k_OutputImageArrayName_Key, std::make_any<std::string>(outputName));
-    SEReconParamSetter<FilterT>(static_cast<ChoicesParameter::ValueType>(ImageProcessing::KernelType::Annulus), {0, 0, kernelRadiusZ}, preserveIntensities)(args, fullyConnected, 0.0);
+    SEReconParamSetter<FilterT>(static_cast<ChoicesParameter::ValueType>(image_processing::KernelType::Annulus), {0, 0, kernelRadiusZ}, preserveIntensities)(args, fullyConnected, 0.0);
     FilterT filter;
-    auto preflightResult = filter.preflight(ds, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
     auto executeResult = scope.executeFilter(filter, ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   };

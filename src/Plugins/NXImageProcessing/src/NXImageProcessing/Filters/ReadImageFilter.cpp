@@ -378,7 +378,7 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
   auto layoutResult = ReadImage::ValidatePageLayouts(*imageIO, fileName, firstPage, dims[2]);
   if(layoutResult.invalid())
   {
-    return {ConvertResultTo<OutputActions>(std::move(layoutResult), {})};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(layoutResult), {})};
   }
 
   // The stack applies its postprocessed settings after combining the slices.

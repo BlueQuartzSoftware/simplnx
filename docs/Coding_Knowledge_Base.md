@@ -1234,7 +1234,7 @@ chunks, of the same store can still race.
 
 **Example of the broken rule:** `ComputeAvgOrientations::computeVmfWatsonAverage()` ran workers that wrote the
 per-feature output stores without a gate (PR #1645 made it serial). `ComputeFeatureFaceMisorientation` was fixed in
-PR #1618, and `FeatureFaceCurvature` in the change that fixed issue #1908 items L73 to L79. `CombineStlFiles` (issue
+PR #1618, and `FeatureFaceCurvature` in PR #1981. `CombineStlFiles` (issue
 #1876), `ConvertOrientations` and `PointSampleEdgeGeometry` still launch workers that write shared stores without a gate.
 
 **Why:** out-of-core stores do not support concurrent writes, and a race between two writers can lose values without

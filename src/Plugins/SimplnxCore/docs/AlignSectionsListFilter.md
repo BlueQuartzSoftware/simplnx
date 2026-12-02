@@ -20,7 +20,7 @@ All shift values are in **cell (voxel) units**, not physical units. A shift of 3
 
 The input shifts can be provided in either format:
 
-- **Relative [0]**: Each shift describes the offset of section N relative to section N-1. The filter internally converts these to cumulative shifts before applying them.
+- **Relative [0]**: Each row gives the shift of its section relative to the section above it (the next higher Z index). The filter adds these shifts, starting from the top section, to get cumulative shifts before it applies them.
 - **Cumulative [1]**: Each shift describes the absolute offset of section N from a fixed reference point.
 
 ### Preparing Shift Data from a File
@@ -67,6 +67,10 @@ For a volume with N sections, array row 0 represents the top section, N - 1, whi
 See `Align_Sections_Backwards_Compatibility.d3dpipeline` in `Align_Sections_Examples` for the complete example. Its input file already includes the zero row. Do not add another row to that file.
 
 Legacy `AlignSectionsFeatureCentroid` files contain zeros in the relative shift columns. Use the cumulative shift columns for those files.
+
+### Shifts from Align Sections (Feature Centroid) with a Reference Slice
+
+The filter does not read row 0, so the top section always stays in place. [Align Sections (Feature Centroid)](AlignSectionsFeatureCentroidFilter.md) with **Use Reference Slice** on and a nonzero **Reference Slice** writes a nonzero shift in row 0. With *Relative* input, every other section then moves by its cumulative shift minus the shift of row 0. With *Cumulative* input, every other section moves by its full cumulative shift, so the top section is out of line with the rest by the shift of row 0. Neither input reproduces the alignment of Align Sections (Feature Centroid). With **Reference Slice** 0, row 0 is zero and both inputs give the same alignment as Align Sections (Feature Centroid).
 
 ### Required Input Sources
 

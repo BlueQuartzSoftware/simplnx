@@ -64,6 +64,8 @@ In this new structure, what follows is what the created structures represent:
 - Slices (DataArray | 2 component) - The slice indices (stored as uint32s)
 - Relative Shifts (DataArray | 2 component) - The slice's shift relative to the slice above it (the slice with the next higher Z index), in both modes (stored as int64s). The first row has no slice above it, so its relative shift equals its cumulative shift. [*previously known as `newxshift` and `newyshift`*]
 - Cumulative Shifts (DataArray | 2 component) - The slice's accumulated shift (stored as int64s). With **Use Reference Slice** on, this shift is relative to the reference slice.
+
+[Align Sections (List)](AlignSectionsListFilter.md) can apply these shifts again, but it does not read row 0 and keeps the top slice in place. With **Use Reference Slice** on and a nonzero **Reference Slice**, row 0 is not zero, and neither the Relative nor the Cumulative Shifts reproduce this filter's alignment in Align Sections (List). Relative input moves each lower slice by its cumulative shift minus the shift of row 0. Cumulative input moves each lower slice by its full cumulative shift while the top slice stays in place. With **Reference Slice** 0, or with **Use Reference Slice** off, row 0 is zero and both inputs reproduce this filter's alignment.
 - Centroids (DataArray | 2 component) - The xy centroids of the corresponding slice
 
 In previous versions a file would have been produced instead. If you wish to recreate this, you can write the Attribute Matrix as a CSV/Text file.

@@ -32,18 +32,22 @@ namespace
 {
 std::string DescribePageLayout(const IImageIO::PageMetadata& layout)
 {
-  switch(layout.sampleFormat)
+  if(layout.num_components == 0)
+  {
+    return fmt::format("missing the SamplesPerPixel tag ({}-bit samples)", layout.bits_per_sample);
+  }
+  switch(layout.sample_format)
   {
   case IImageIO::SampleFormat::Unsigned:
-    return fmt::format("{}-component uint{}", layout.numComponents, layout.bitsPerSample);
+    return fmt::format("{}-component uint{}", layout.num_components, layout.bits_per_sample);
   case IImageIO::SampleFormat::Signed:
-    return fmt::format("{}-component int{}", layout.numComponents, layout.bitsPerSample);
+    return fmt::format("{}-component int{}", layout.num_components, layout.bits_per_sample);
   case IImageIO::SampleFormat::Float:
-    return fmt::format("{}-component float{}", layout.numComponents, layout.bitsPerSample);
+    return fmt::format("{}-component float{}", layout.num_components, layout.bits_per_sample);
   case IImageIO::SampleFormat::Unknown:
     break;
   }
-  return fmt::format("{}-component {}-bit samples of an unsupported type", layout.numComponents, layout.bitsPerSample);
+  return fmt::format("{}-component {}-bit samples of an unsupported type", layout.num_components, layout.bits_per_sample);
 }
 
 /**
@@ -303,7 +307,9 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
     return MakeErrorResult(-2001, fmt::format("Crop window (start=[{},{},{}], size=[{},{},{}]) does not fit within the source image (size=[{},{},{}])", stream.x_start, stream.y_start, stream.z_start,
                                               stream.dst_width, stream.dst_height, stream.dst_depth, stream.src_width, stream.src_height, metadata.num_pages));
   }
-  // Only the decoded pages are validated. Page 0 sets the output layout, so each decoded page is compared with it.
+  // Read-time check of the file: ReadImageFilter::preflightImpl() runs the same check, but the file can change after
+  // preflight. Only the decoded pages are validated. Page 0 sets the output layout, so each decoded page is compared
+  // with it.
   auto layoutResult = ReadImage::ValidatePageLayouts(*imageIO, inputFilePath, stream.single_page_only ? usize{0} : stream.z_start, stream.dst_depth);
   if(layoutResult.invalid())
   {
@@ -342,9 +348,9 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
     const usize sourcePage = stream.single_page_only ? 0 : (stream.z_start + dz);
     const usize destSliceBase = dz * sliceElements;
 
-    // Destination offsets use page 0's dimensions and pixel stride. Check each page's decoded segment
-    // byte counts and observed dimensions against page 0. IImageIO exposes metadata only for page 0,
-    // so these checks cannot detect different component counts or scalar types with the same byte width.
+    // Destination offsets use the dimensions and pixel stride of page 0. ValidatePageLayouts() already compared the
+    // component count and sample type of each decoded page with page 0. Here, check the segment byte counts and the
+    // observed dimensions of each page.
     usize observedRows = 0;
     usize observedColumns = 0;
 
@@ -502,7 +508,7 @@ Result<> ReadImage::ValidatePageLayouts(const IImageIO& imageIO, const std::file
   for(usize page = std::max(firstPage, usize{1}); page < endPage; ++page)
   {
     const auto& current = layouts[page];
-    if(current.numComponents != first.numComponents || current.bitsPerSample != first.bitsPerSample || current.sampleFormat != first.sampleFormat)
+    if(current.num_components != first.num_components || current.bits_per_sample != first.bits_per_sample || current.sample_format != first.sample_format)
     {
       return MakeErrorResult(
           -50579, fmt::format("TIFF '{}': page {} is {}, page 0 is {}. Each page that is read must have the same component count and data type as page 0. Use a TIFF with matching page layouts.",

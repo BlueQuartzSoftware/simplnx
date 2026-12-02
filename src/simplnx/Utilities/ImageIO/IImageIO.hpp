@@ -48,9 +48,9 @@ public:
   {
     usize width = 0;
     usize height = 0;
-    usize numComponents = 0;
-    usize bitsPerSample = 0;
-    SampleFormat sampleFormat = SampleFormat::Unsigned;
+    usize num_components = 0; ///< 0 when the page does not state its component count (a TIFF page without SamplesPerPixel)
+    usize bits_per_sample = 0;
+    SampleFormat sample_format = SampleFormat::Unsigned;
   };
 
   /**
@@ -111,7 +111,8 @@ public:
     default:
       break;
     }
-    return {std::vector<PageMetadata>{{metadata.width, metadata.height, metadata.num_components, GetDataTypeSize(metadata.data_type) * 8, format}}};
+    return {std::vector<PageMetadata>{
+        {.width = metadata.width, .height = metadata.height, .num_components = metadata.num_components, .bits_per_sample = GetDataTypeSize(metadata.data_type) * 8, .sample_format = format}}};
   }
 
   /**

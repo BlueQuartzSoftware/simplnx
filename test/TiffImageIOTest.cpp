@@ -474,9 +474,9 @@ void RequireLayout(const IImageIO::PageMetadata& layout, usize width, usize heig
 {
   CHECK(layout.width == width);
   CHECK(layout.height == height);
-  CHECK(layout.numComponents == components);
-  CHECK(layout.bitsPerSample == bits);
-  CHECK(layout.sampleFormat == format);
+  CHECK(layout.num_components == components);
+  CHECK(layout.bits_per_sample == bits);
+  CHECK(layout.sample_format == format);
 }
 } // namespace
 
@@ -552,7 +552,7 @@ TEST_CASE("TiffImageIO:: readPageLayouts reports a file that cannot be read", "[
     std::error_code errorCode;
     fs::remove(path, errorCode);
     const auto result = imageIO.readPageLayouts(path);
-    REQUIRE(result.invalid());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().front().code == -20100);
     REQUIRE(result.errors().front().message.find(path.string()) != std::string::npos);
   }
@@ -564,8 +564,85 @@ TEST_CASE("TiffImageIO:: readPageLayouts reports a file that cannot be read", "[
       stream << "This is not a TIFF file.";
     }
     const auto result = imageIO.readPageLayouts(file.path());
-    REQUIRE(result.invalid());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -20100);
+    REQUIRE(result.errors().front().message.find("Failed to open TIFF") != std::string::npos);
   }
+  SECTION("Page whose directory cannot be read")
+  {
+    TemporaryTiffFile file("TiffImageIO_page_layouts_bad_directory.tif");
+    {
+      // "l" writes little-endian, which the byte patch below expects.
+      TiffHandleType tiff(TIFFOpen(file.path().string().c_str(), "wl"), TIFFClose);
+      REQUIRE(tiff != nullptr);
+      WriteLayoutDirectory<uint8_t>(tiff.get(), 2, 2, 1, SAMPLEFORMAT_UINT, std::nullopt, 1);
+      WriteLayoutDirectory<uint8_t>(tiff.get(), 2, 2, 1, SAMPLEFORMAT_UINT, std::nullopt, 5);
+    }
+    // Give the ImageLength entry of the second directory an invalid field type. libtiff then ignores the entry, and
+    // the directory cannot be read because a required field is missing. The directory chain stays intact.
+    {
+      std::fstream stream(file.path(), std::ios::binary | std::ios::in | std::ios::out);
+      REQUIRE(stream.good());
+      const auto readU16 = [&stream](std::streamoff offset) {
+        std::array<unsigned char, 2> bytes = {};
+        stream.seekg(offset);
+        stream.read(reinterpret_cast<char*>(bytes.data()), bytes.size());
+        return static_cast<uint16_t>(bytes[0] | (bytes[1] << 8));
+      };
+      const auto readU32 = [&readU16](std::streamoff offset) { return static_cast<uint32_t>(readU16(offset) | (static_cast<uint32_t>(readU16(offset + 2)) << 16)); };
+      REQUIRE(readU16(0) == 0x4949); // "II"
+      const uint32_t firstDirectory = readU32(4);
+      const uint32_t secondDirectory = readU32(firstDirectory + 2 + 12 * readU16(firstDirectory));
+      REQUIRE(secondDirectory != 0);
+      const uint16_t entryCount = readU16(secondDirectory);
+      bool patched = false;
+      for(uint16_t entry = 0; entry < entryCount && !patched; ++entry)
+      {
+        const std::streamoff entryOffset = secondDirectory + 2 + 12 * entry;
+        if(readU16(entryOffset) == TIFFTAG_IMAGELENGTH)
+        {
+          const std::array<char, 2> invalidType = {0, 0};
+          stream.seekp(entryOffset + 2);
+          stream.write(invalidType.data(), invalidType.size());
+          patched = true;
+        }
+      }
+      REQUIRE(patched);
+    }
+    const auto result = imageIO.readPageLayouts(file.path());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -20101);
+    REQUIRE(result.errors().front().message.find("Cannot select page 1") != std::string::npos);
+  }
+}
+
+TEST_CASE("TiffImageIO:: readPageLayouts reports a page without SamplesPerPixel", "[simplnx][TiffImageIO]")
+{
+  // readMetadata() requires the tag on page 0. A later page without it must not look like a 1-component page.
+  TemporaryTiffFile file("TiffImageIO_page_layouts_no_samples_per_pixel.tif");
+  {
+    TiffHandleType tiff(TIFFOpen(file.path().string().c_str(), "w"), TIFFClose);
+    REQUIRE(tiff != nullptr);
+    WriteLayoutDirectory<uint16_t>(tiff.get(), 2, 2, 1, SAMPLEFORMAT_UINT, std::nullopt, 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, 2) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, 2) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 16) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_UINT) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) == 1);
+    REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+    std::array<uint16_t, 2> row = {7, 8};
+    REQUIRE(TIFFWriteScanline(tiff.get(), row.data(), 0, 0) == 1);
+    REQUIRE(TIFFWriteScanline(tiff.get(), row.data(), 1, 0) == 1);
+    REQUIRE(TIFFWriteDirectory(tiff.get()) == 1);
+  }
+
+  TiffImageIO imageIO;
+  const auto result = imageIO.readPageLayouts(file.path());
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(result.value().size() == 2);
+  RequireLayout(result.value()[0], 2, 2, 1, 16, IImageIO::SampleFormat::Unsigned);
+  RequireLayout(result.value()[1], 2, 2, 0, 16, IImageIO::SampleFormat::Unsigned);
 }
 
 TEST_CASE("TiffImageIO:: IImageIO default readPageLayouts returns the single page", "[simplnx][TiffImageIO]")

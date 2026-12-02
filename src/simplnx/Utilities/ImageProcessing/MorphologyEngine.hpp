@@ -155,7 +155,7 @@ inline bool MorphologyFlatFoldIsRepresentable(const SizeVec3Type& dims, const St
 // so each operation retains its existing empty-kernel result. Leave 3D kernels unchanged.
 inline std::optional<StructuringElement> MakeInPlaneMorphologyKernel(const SizeVec3Type& dims, const StructuringElement& se)
 {
-  if(dims[2] != 1 || std::none_of(se.offsets.begin(), se.offsets.end(), [](const SEOffset& offset) { return offset.dz != 0; }))
+  if(dims[2] != 1 || std::ranges::none_of(se.offsets, [](const SEOffset& offset) { return offset.dz != 0; }))
   {
     return std::nullopt;
   }

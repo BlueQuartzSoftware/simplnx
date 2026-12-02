@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <catch2/catch.hpp>
 
-#include "NXImageProcessing/Filters/Algorithms/ReadImage.hpp"
 #include "NXImageProcessing/Filters/ReadImageFilter.hpp"
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 #include "NXImageProcessing/utils/NrrdUtilities.hpp"
@@ -1661,13 +1660,18 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: NRRD unknown spacing uses one and
 
 namespace
 {
+// Appends one 2x2 page. A component count of 0 leaves out the SamplesPerPixel tag and writes 1 sample per pixel.
 template <typename T>
 void WriteLayoutPage(TIFF* tiff, nx::core::uint16 components, nx::core::uint16 format, const std::vector<T>& pixels)
 {
-  REQUIRE(pixels.size() == usize{4} * components);
+  const nx::core::uint16 storedComponents = components == 0 ? 1 : components;
+  REQUIRE(pixels.size() == usize{4} * storedComponents);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, 2) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, 2) == 1);
-  REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, components) == 1);
+  if(components != 0)
+  {
+    REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, components) == 1);
+  }
   REQUIRE(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, static_cast<nx::core::uint16>(sizeof(T) * 8)) == 1);
   if(format != 0) // Exercise TIFF's default unsigned sample format too.
   {
@@ -1682,7 +1686,7 @@ void WriteLayoutPage(TIFF* tiff, nx::core::uint16 components, nx::core::uint16 f
   }
   for(nx::core::uint32 row = 0; row < 2; ++row)
   {
-    REQUIRE(TIFFWriteScanline(tiff, const_cast<T*>(pixels.data() + row * 2 * components), row, 0) == 1);
+    REQUIRE(TIFFWriteScanline(tiff, const_cast<T*>(pixels.data() + row * 2 * storedComponents), row, 0) == 1);
   }
   REQUIRE(TIFFWriteDirectory(tiff) == 1);
 }
@@ -1722,6 +1726,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout", "[NXImageProces
   const ScopedLayoutTiffPath tiffPath("page_layout");
   const fs::path& path = tiffPath.path();
   bool mismatch = true;
+  std::string expectedPhrase = "page 0 is";
   {
     std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
     REQUIRE(tiff != nullptr);
@@ -1734,6 +1739,13 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout", "[NXImageProces
     {
       WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, 0, {1, 2, 3, 4});
       WriteLayoutPage<nx::core::int16>(tiff.get(), 1, SAMPLEFORMAT_INT, {-1, -2, -3, -4});
+    }
+    SECTION("uint16 versus a page without SamplesPerPixel")
+    {
+      // TIFF defaults the missing tag to 1, but the reader requires it, as it does on page 0.
+      expectedPhrase = "SamplesPerPixel";
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 0, SAMPLEFORMAT_UINT, {11, 12, 13, 14});
     }
     SECTION("identical uint16 layouts")
     {
@@ -1755,6 +1767,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout", "[NXImageProces
     REQUIRE(error.message.find(path.string()) != std::string::npos);
     REQUIRE(error.message.find("page 1 is") != std::string::npos);
     REQUIRE(error.message.find("page 0 is") != std::string::npos);
+    REQUIRE(error.message.find(expectedPhrase) != std::string::npos);
     REQUIRE(ds.getDataAs<ImageGeom>(geomPath) == nullptr); // Preflight rejects before output creation.
   }
   else
@@ -1804,7 +1817,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout_SinglePageOnly", 
     REQUIRE(array[i] == expected[i]);
   }
   const auto& warnings = result.result.warnings();
-  REQUIRE(std::any_of(warnings.begin(), warnings.end(), [](const Warning& warning) { return warning.message.find("reading only the first page") != std::string::npos; }));
+  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.message.find("reading only the first page") != std::string::npos; }));
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
@@ -1907,47 +1920,42 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout_ZCrop", "[NXImage
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
-TEST_CASE("NXImageProcessing::ReadImage: TIFF_PageLayout rejected in execute", "[NXImageProcessing][ReadImageFilter]")
+TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout changed after preflight", "[NXImageProcessing][ReadImageFilter]")
 {
-  // A direct caller of the ReadImage algorithm (as Import Fiji Montage is) gets no ReadImageFilter preflight.
-  // The algorithm must reject a decoded page whose layout differs from page 0 before it writes any output value.
+  // Execute checks the page layouts of the file again when it reads it, because the file can change after preflight.
   const ScopedLayoutTiffPath tiffPath("page_layout_execute");
-  {
+  const auto writeFile = [&tiffPath](bool mismatch) {
     std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(tiffPath.path().string().c_str(), "w"), TIFFClose);
     REQUIRE(tiff != nullptr);
-    // Both pages use 4 bytes per pixel, so only the layout check can tell them apart.
+    // Both page 1 layouts use 4 bytes per pixel, so only the layout check can tell them apart.
     WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255});
-    WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
-  }
+    if(mismatch)
+    {
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+    }
+    else
+    {
+      WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {13, 14, 15, 255, 16, 17, 18, 255, 19, 20, 21, 255, 22, 23, 24, 255});
+    }
+  };
+  writeFile(false);
 
-  // Destination for both pages, typed from page 0 (4-component uint8) and filled with a sentinel.
-  constexpr nx::core::uint8 k_Sentinel = 77;
+  // Preflight inside execute() sees two matching pages. The algorithm sends "Reading image file" before it opens the
+  // file, so the handler replaces page 1 at that point.
+  bool rewritten = false;
+  const IFilter::MessageHandler messageHandler{[&](const IFilter::Message& message) {
+    if(!rewritten && message.message.find("Reading image file") != std::string::npos)
+    {
+      writeFile(true);
+      rewritten = true;
+    }
+  }};
   DataStructure ds;
-  auto* geom = ImageGeom::Create(ds, "Layout");
-  REQUIRE(geom != nullptr);
-  geom->setDimensions({2, 2, 2});
-  auto* cellData = AttributeMatrix::Create(ds, "Cell Data", {2, 2, 2}, geom->getId());
-  REQUIRE(cellData != nullptr);
-  geom->setCellData(*cellData);
-  auto* pixels = UInt8ArrayType::CreateWithStore<DataStore<nx::core::uint8>>(ds, "Pixels", {2, 2, 2}, {4}, cellData->getId());
-  REQUIRE(pixels != nullptr);
-  pixels->fill(k_Sentinel);
-
-  ReadImageInputValues inputValues;
-  inputValues.input_file_path = tiffPath.path();
-  inputValues.image_geometry_path = DataPath({"Layout"});
-  inputValues.image_data_array_path = DataPath({"Layout", "Cell Data", "Pixels"});
-  inputValues.cell_data_name = "Cell Data";
-  inputValues.cropping_options.type = CropGeometryParameter::CropValues::TypeEnum::NoCropping;
-  const std::atomic_bool shouldCancel = false;
-  const IFilter::MessageHandler messageHandler{[](const IFilter::Message&) {}};
-  const auto result = ReadImage(ds, messageHandler, shouldCancel, inputValues)();
-  SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE(result.errors().front().code == -50579);
-  REQUIRE(result.errors().front().message.find("page 1 is 1-component float32, page 0 is 4-component uint8") != std::string::npos);
-  for(usize i = 0; i < pixels->getSize(); ++i)
-  {
-    CAPTURE(i);
-    REQUIRE((*pixels)[i] == k_Sentinel);
-  }
+  const ReadImageFilter filter;
+  const auto args = MakeReadImageNrrdArgs(tiffPath.path(), DataPath({"Layout"}), "Cell Data", "Pixels");
+  const auto result = filter.execute(ds, args, nullptr, messageHandler);
+  REQUIRE(rewritten);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().front().code == -50579);
+  REQUIRE(result.result.errors().front().message.find("page 1 is 1-component float32, page 0 is 4-component uint8") != std::string::npos);
 }

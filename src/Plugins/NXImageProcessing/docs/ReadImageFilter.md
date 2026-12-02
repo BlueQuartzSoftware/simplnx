@@ -18,7 +18,7 @@ The following image types are supported:
 - TIFF / TIF, including multi-page TIFF read as a 3D Z-stack (via libtiff)
 - NRRD (`.nrrd` attached, `.nhdr` detached) (ITK-free, zlib only)
 
-All pages of a multi-page TIFF that the filter reads must have the same dimensions, component count, and scalar type. Before it reads any pixels, the filter compares the component count and stored data type of each of these pages with page 0. A difference is error `-50579`, for example when page 0 is 8-bit RGB and a later page is 8-bit grayscale. While it reads, the filter compares the dimensions of each page with page 0. A difference is error `-2007`. This intentionally differs from DREAM3D 6.5.171, which could crash on mixed-page TIFF files (KI-053).
+All pages of a multi-page TIFF that the filter reads must have the same dimensions, component count, and scalar type. Before it reads any pixels, the filter compares the component count and stored data type of each of these pages with page 0. A difference is error `-50579`, for example when page 0 is 8-bit RGB and a later page is 8-bit grayscale. A page without the SamplesPerPixel tag also returns error `-50579`: the filter requires this tag on every page that it reads, as it does on page 0. While it reads, the filter compares the dimensions of each page with page 0. A difference is error `-2007`. This intentionally differs from DREAM3D 6.5.171, which could crash on mixed-page TIFF files (KI-053).
 
 ### NRRD Volumes
 

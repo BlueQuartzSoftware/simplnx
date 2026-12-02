@@ -123,7 +123,8 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: output test", "[Reco
 
   const DataPath relativeShiftsPath = alignmentAMPath.createChildPath(constants::k_RelativeShiftsArrayName);
   {
-    // Stored Relative Shifts predate #1908 L77; derive expected values from the exemplar's Cumulative Shifts instead.
+    // The exemplar stores reference-relative values in Relative Shifts. Derive the expected slice-to-slice values from
+    // its Cumulative Shifts instead.
     const DataPath exemplarCumulativePath = alignmentAMPath.createChildPath(constants::k_CumulativeShiftsArrayName);
     REQUIRE_NOTHROW(exemplarDataStructure.getDataRefAs<Int64ArrayType>(exemplarCumulativePath));
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int64ArrayType>(relativeShiftsPath));
@@ -420,7 +421,9 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice boun
 TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice relative shifts round trip", "[SimplnxCore][AlignSectionsFeatureCentroidFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
-  CAPTURE(scenario);
+  // Reference Slice counts rows from the top. Reference 0 is the top row, so its cumulative shift is zero.
+  const int32 referenceSlice = GENERATE(0, 2);
+  CAPTURE(scenario, referenceSlice);
   unit_test::AlgorithmTestScope scope(scenario);
   const DataPath imagePath({"Image"});
   const DataPath maskPath({"Image", "Cells", "Mask"});
@@ -429,44 +432,44 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
   const DataPath cumulativePath({"Image", "Alignment", "Cumulative"});
   const auto buildInput = [&]() {
     DataStructure data;
-    auto* image = ImageGeom::Create(data, "Image");
-    REQUIRE(image != nullptr);
-    image->setDimensions({9, 9, 4});
-    REQUIRE(image->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-    image->setUnits(IGeometry::LengthUnit::Micrometer);
-    auto* cells = AttributeMatrix::Create(data, "Cells", {4, 9, 9}, image->getId());
-    REQUIRE(cells != nullptr);
-    image->setCellData(*cells);
-    auto* mask = UInt8ArrayType::Create(data, "Mask", data_store_utilities::CreateDataStore<uint8>(data, maskPath, {4, 9, 9}, {1}), cells->getId());
-    auto* values = Int32ArrayType::Create(data, "Values", data_store_utilities::CreateDataStore<int32>(data, valuesPath, {4, 9, 9}, {1}), cells->getId());
-    REQUIRE(mask != nullptr);
-    REQUIRE(values != nullptr);
-    mask->fill(0);
+    auto* imagePtr = ImageGeom::Create(data, "Image");
+    REQUIRE(imagePtr != nullptr);
+    imagePtr->setDimensions({9, 9, 4});
+    REQUIRE(imagePtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
+    imagePtr->setUnits(IGeometry::LengthUnit::Micrometer);
+    auto* cellsPtr = AttributeMatrix::Create(data, "Cells", {4, 9, 9}, imagePtr->getId());
+    REQUIRE(cellsPtr != nullptr);
+    imagePtr->setCellData(*cellsPtr);
+    auto* maskPtr = UInt8ArrayType::Create(data, "Mask", data_store_utilities::CreateDataStore<uint8>(data, maskPath, {4, 9, 9}, {1}), cellsPtr->getId());
+    auto* valuesPtr = Int32ArrayType::Create(data, "Values", data_store_utilities::CreateDataStore<int32>(data, valuesPath, {4, 9, 9}, {1}), cellsPtr->getId());
+    REQUIRE(maskPtr != nullptr);
+    REQUIRE(valuesPtr != nullptr);
+    maskPtr->fill(0);
     // Centroids in descending Z order: (3,3), (5,4), (4,6), (6,5).
     const std::array<usize, 4> x = {6, 4, 5, 3};
     const std::array<usize, 4> y = {5, 6, 4, 3};
     for(usize z = 0; z < 4; z++)
     {
-      (*mask)[z * 81 + y[z] * 9 + x[z]] = 1;
+      (*maskPtr)[z * 81 + y[z] * 9 + x[z]] = 1;
     }
-    for(usize i = 0; i < values->getSize(); i++)
+    for(usize i = 0; i < valuesPtr->getSize(); i++)
     {
-      (*values)[i] = static_cast<int32>(i + 1);
+      (*valuesPtr)[i] = static_cast<int32>(i + 1);
     }
     return data;
   };
   auto data = buildInput();
-  using Filter = AlignSectionsFeatureCentroidFilter;
+  using FilterType = AlignSectionsFeatureCentroidFilter;
   Arguments args;
-  args.insertOrAssign(Filter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(imagePath));
-  args.insertOrAssign(Filter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
-  args.insertOrAssign(Filter::k_UseReferenceSlice_Key, std::make_any<bool>(true));
-  args.insertOrAssign(Filter::k_ReferenceSlice_Key, std::make_any<int32>(0));
-  args.insertOrAssign(Filter::k_StoreAlignmentShifts_Key, std::make_any<bool>(true));
-  args.insertOrAssign(Filter::k_AlignmentAMName_Key, std::make_any<std::string>("Alignment"));
-  args.insertOrAssign(Filter::k_RelativeShiftsArrayName_Key, std::make_any<std::string>("Relative"));
-  args.insertOrAssign(Filter::k_CumulativeShiftsArrayName_Key, std::make_any<std::string>("Cumulative"));
-  auto result = scope.executeFilter(Filter{}, data, args);
+  args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(imagePath));
+  args.insertOrAssign(FilterType::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
+  args.insertOrAssign(FilterType::k_UseReferenceSlice_Key, std::make_any<bool>(true));
+  args.insertOrAssign(FilterType::k_ReferenceSlice_Key, std::make_any<int32>(referenceSlice));
+  args.insertOrAssign(FilterType::k_StoreAlignmentShifts_Key, std::make_any<bool>(true));
+  args.insertOrAssign(FilterType::k_AlignmentAMName_Key, std::make_any<std::string>("Alignment"));
+  args.insertOrAssign(FilterType::k_RelativeShiftsArrayName_Key, std::make_any<std::string>("Relative"));
+  args.insertOrAssign(FilterType::k_CumulativeShiftsArrayName_Key, std::make_any<std::string>("Cumulative"));
+  auto result = scope.executeFilter(FilterType{}, data, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(data.getDataRefAs<Int64ArrayType>(relativePath));
   REQUIRE_NOTHROW(data.getDataRefAs<Int64ArrayType>(cumulativePath));
@@ -474,8 +477,9 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
   const auto& cumulative = data.getDataRefAs<Int64ArrayType>(cumulativePath);
   SECTION("Literal shift oracle")
   {
-    const std::array<int64, 8> expectedRelative = {0, 0, 2, 1, -1, 2, 2, -1};
-    const std::array<int64, 8> expectedCumulative = {0, 0, 2, 1, 1, 3, 3, 2};
+    // Cumulative: centroid of the row minus centroid of the reference row. Relative: difference to the row above.
+    const std::array<int64, 8> expectedRelative = referenceSlice == 0 ? std::array<int64, 8>{0, 0, 2, 1, -1, 2, 2, -1} : std::array<int64, 8>{-1, -3, 2, 1, -1, 2, 2, -1};
+    const std::array<int64, 8> expectedCumulative = referenceSlice == 0 ? std::array<int64, 8>{0, 0, 2, 1, 1, 3, 3, 2} : std::array<int64, 8>{-1, -3, 1, -2, 0, 0, 2, -1};
     for(usize i = 0; i < expectedRelative.size(); i++)
     {
       CAPTURE(i);
@@ -485,14 +489,21 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
   }
   SECTION("List relative and cumulative inputs align identically")
   {
+    // Align Sections (List) does not read row 0: the top section stays in place. Relative input therefore moves row k
+    // by its cumulative shift minus the shift of row 0. For a nonzero reference, compare it with that cumulative input.
+    std::array<int64, 8> cumulativeInput = {};
+    for(usize i = 0; i < cumulativeInput.size(); i++)
+    {
+      cumulativeInput[i] = cumulative[i] - cumulative[i % 2];
+    }
     auto relativeData = buildInput();
     auto cumulativeData = buildInput();
-    const auto runList = [&](DataStructure& target, const Int64ArrayType& shifts, ChoicesParameter::ValueType type) {
-      auto* array = Int64ArrayType::Create(target, "Shifts", data_store_utilities::CreateDataStore<int64>(target, DataPath({"Shifts"}), {4}, {2}));
-      REQUIRE(array != nullptr);
+    const auto runList = [&](DataStructure& target, const auto& shifts, ChoicesParameter::ValueType type) {
+      auto* arrayPtr = Int64ArrayType::Create(target, "Shifts", data_store_utilities::CreateDataStore<int64>(target, DataPath({"Shifts"}), {4}, {2}));
+      REQUIRE(arrayPtr != nullptr);
       for(usize i = 0; i < 8; i++)
       {
-        (*array)[i] = shifts[i];
+        (*arrayPtr)[i] = shifts[i];
       }
       Arguments listArgs;
       listArgs.insertOrAssign(AlignSectionsListFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(imagePath));
@@ -503,7 +514,14 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
       unit_test::CheckArraysInheritTupleDims(target);
     };
     runList(relativeData, relative, 0);
-    runList(cumulativeData, cumulative, 1);
+    runList(cumulativeData, cumulativeInput, 1);
+    // The top section (Z = 3) keeps its input values.
+    const auto& alignedValues = relativeData.getDataRefAs<Int32ArrayType>(valuesPath);
+    for(usize i = 3 * 81; i < 4 * 81; i++)
+    {
+      CAPTURE(i);
+      REQUIRE(alignedValues[i] == static_cast<int32>(i + 1));
+    }
     for(const auto& path : {maskPath, valuesPath})
     {
       REQUIRE_NOTHROW(relativeData.getDataRefAs<IDataArray>(path));
