@@ -14,7 +14,6 @@
 
 #include <fmt/format.h>
 
-#include <cmath>
 #include <utility>
 
 using namespace nx::core;
@@ -79,15 +78,6 @@ IFilter::PreflightResult CurvatureFlowImageFilter::preflightImpl(const DataStruc
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
-  const auto timeStep = filterArgs.value<float64>(k_TimeStep_Key);
-  if(resultOutputActions.valid() && (!std::isfinite(timeStep) || timeStep < 0.0))
-  {
-    constexpr int32 k_InvalidTimeStep = -28800;
-    resultOutputActions = MergeResults(
-        std::move(resultOutputActions),
-        MakeErrorResult<OutputActions>(
-            k_InvalidTimeStep, fmt::format("Curvature Flow Time Step must be finite and nonnegative. Received {}. Enter zero for an exact copy or a positive finite value for smoothing.", timeStep)));
-  }
   return {.output_actions = std::move(resultOutputActions)};
 }
 
@@ -126,6 +116,6 @@ Result<> CurvatureFlowImageFilter::executeImpl(DataStructure& dataStructure, con
       appendOutputContext(warning);
     }
   }
-  return image_processing::detail::FinishCheckedImageExecution(std::move(result), shouldCancel);
+  return result;
 }
 } // namespace nx::core

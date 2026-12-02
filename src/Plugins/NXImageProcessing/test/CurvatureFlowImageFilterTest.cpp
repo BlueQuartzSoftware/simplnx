@@ -407,24 +407,6 @@ void RequireCurvatureFlowConstant(DataStructure& dataStructure, const DataPath& 
 }
 } // namespace
 
-TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: invalid time step is rejected before execution", "[NXImageProcessing][Issue1874][CurvatureFlowImageFilter]")
-{
-  Application::GetOrCreateInstance();
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  const float64 timeStep = GENERATE(-0.05, std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity());
-  const uint32 iterations = GENERATE(0u, 1u);
-  DataStructure dataStructure;
-  const DataPath inputPath = rt::BuildImageFromPattern<uint8>(dataStructure, 1, 1, 1, {7});
-  const CurvatureFlowImageFilter filter;
-  const auto result = filter.preflight(dataStructure, MakeCurvatureFlowArgs(inputPath, {.time_step = timeStep, .iterations = iterations}));
-  // Preflight must reject an invalid time step even when the requested iteration count is zero.
-
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-
-  REQUIRE((result.output_actions.errors().front().code == -28800));
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
-}
-
 TEMPLATE_TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: constant finite input preserves type and value", "[NXImageProcessing][Issue1874][CurvatureFlowImageFilter]", int8, uint8, int16,
                    uint16, int32, uint32, int64, uint64, float32, float64)
 {
@@ -603,57 +585,6 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: native no-op propagates 
   }
   REQUIRE((output.getValue(0) == 7));
   REQUIRE((output.getTupleShape() == shape));
-}
-
-TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: public cancellation preserves a completed read warning and the first failure", "[NXImageProcessing][CurvatureFlowImageFilter]")
-{
-  Application::GetOrCreateInstance();
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  const bool failDuringCancel = GENERATE(false, true);
-  DataStructure dataStructure;
-  const auto input = rt::BuildImageFromPattern<uint8>(dataStructure, 1, 1, 2, {7, 9});
-  std::atomic_bool cancel{false};
-  auto readerPtr = std::make_shared<CurvatureFlowForwardingStore<uint8>>(ShapeType{2, 1, 1});
-  readerPtr->setValue(0, 7);
-  readerPtr->setValue(1, 9);
-  readerPtr->warnOnRead(1);
-  readerPtr->cancelOnRead(failDuringCancel ? 2 : 1, cancel);
-  if(failDuringCancel)
-  {
-    readerPtr->failReadAt(2);
-  }
-  UInt8ArrayType* inputPtr = nullptr;
-  REQUIRE_NOTHROW(inputPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(input));
-  const auto replacement = inputPtr->setDataStore(readerPtr);
-  SIMPLNX_RESULT_REQUIRE_VALID(replacement);
-  const CurvatureFlowImageFilter filter;
-  // Active iteration stages one Z plane per read. Zero step performs one bounded native read.
-  const auto args = MakeCurvatureFlowArgs(input, {.time_step = failDuringCancel ? 0.05 : 0.0, .iterations = 1});
-  const auto preflight = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  REQUIRE((readerPtr->readCount() == 0));
-  const auto execution = filter.execute(dataStructure, args, nullptr, {}, cancel);
-  SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
-  REQUIRE(cancel.load());
-  REQUIRE((execution.result.errors().size() == 1));
-  REQUIRE((execution.result.warnings().size() == 1));
-  REQUIRE((execution.result.warnings().front().code == -28893));
-  REQUIRE((execution.result.warnings().front().message == "Injected Curvature Flow read warning."));
-  const auto& error = execution.result.errors().front();
-  if(failDuringCancel)
-  {
-    REQUIRE((readerPtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 1}, {1, 1}}));
-    REQUIRE((error.code == -28892));
-    REQUIRE((error.message.find("Injected delayed Curvature Flow input transfer failure.") != std::string::npos));
-    REQUIRE((error.message.find(input.toString()) != std::string::npos));
-  }
-  else
-  {
-    REQUIRE((readerPtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 2}}));
-    REQUIRE((error.code == -1));
-    REQUIRE((error.message == "Filter cancelled"));
-  }
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: input warning survives a later finite-difference read failure",

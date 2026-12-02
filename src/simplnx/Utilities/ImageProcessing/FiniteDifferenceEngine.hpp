@@ -2105,7 +2105,7 @@ Result<> ApplyFiniteDifferenceOocRaw(const AbstractDataStore<T>& inStore, Abstra
 // CurvatureAnisoFn sets k_NativePrecision=true so Real==T reproduces THAT model instead (verified: with Real
 // hardcoded to float64, the float32-input live-ITK grid diverged from ITK by ~1 ULP at essentially every voxel --
 // a deterministic precision-MODEL mismatch, not thread-order FP noise -- and resolved once Real became T here).
-// Checked callers supply a finite, nonnegative time step and a reporter for the final output conversion.
+// Checked callers supply a reporter for the final output conversion.
 // Every active axis must have finite, positive spacing. A zero checked step or iteration count copies the native input.
 template <class T, class F, bool CheckedOutput = false, auto ReportConversion = nullptr>
 Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractDataStore<T>& outStore, const SizeVec3Type& dims, FloatVec3Type spacing, F fn, float64 timeStep, uint32 numberOfIterations,

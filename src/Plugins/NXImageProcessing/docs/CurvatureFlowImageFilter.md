@@ -36,7 +36,7 @@ During active evolution of a 3D image with an out-of-core input or output, the s
 
 ### Time Step
 
-The interval between updates must be finite and nonnegative, including when **Number Of Iterations** is zero. The default is 0.05.
+The interval between updates. Use a finite, nonnegative value. The default is 0.05.
 
 ### Number Of Iterations
 
