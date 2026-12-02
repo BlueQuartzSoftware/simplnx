@@ -147,20 +147,29 @@ private:
   std::optional<BoundsType> m_Bounds;
 };
 
-extern template class VectorParameter<int8>;
-extern template class VectorParameter<uint8>;
+// The bounds constructor above is defined inline, so code outside simplnx that calls it needs the vtable of the
+// instantiation. On MSVC an extern template without dllimport neither emits nor imports that vtable, so code outside
+// simplnx imports the instantiations. simplnx itself compiles them in VectorParameter.cpp.
+#if defined(_MSC_VER) && !defined(simplnx_EXPORTS)
+#define SIMPLNX_VECTOR_PARAMETER_IMPORT SIMPLNX_EXPORT
+#else
+#define SIMPLNX_VECTOR_PARAMETER_IMPORT
+#endif
 
-extern template class VectorParameter<int16>;
-extern template class VectorParameter<uint16>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int8>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint8>;
 
-extern template class VectorParameter<int32>;
-extern template class VectorParameter<uint32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int16>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint16>;
 
-extern template class VectorParameter<int64>;
-extern template class VectorParameter<uint64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint32>;
 
-extern template class VectorParameter<float32>;
-extern template class VectorParameter<float64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint64>;
+
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<float32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<float64>;
 
 using VectorInt8ParameterType = VectorParameter<int8>;
 using VectorUInt8ParameterType = VectorParameter<uint8>;
