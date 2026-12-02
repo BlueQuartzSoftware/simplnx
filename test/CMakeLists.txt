@@ -172,6 +172,11 @@ target_include_directories(simplnx_test PRIVATE ${SIMPLNX_GENERATED_DIR})
 include("${simplnx_SOURCE_DIR}/cmake/DiscoverTests.cmake")
 simplnx_discover_tests(simplnx_test PROPERTIES SKIP_REGULAR_EXPRESSION "SIMPLNX_POSIX_PATH_STATUS_SKIPPED")
 
+add_test(NAME simplnx_test_discovery_ooc_unset
+  COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/VerifyInCoreDiscovery.cmake")
+add_test(NAME simplnx_test_discovery_ooc_off
+  COMMAND ${CMAKE_COMMAND} -DDREAM3D_ENABLE_OOC=OFF -P "${CMAKE_CURRENT_SOURCE_DIR}/VerifyInCoreDiscovery.cmake")
+
 add_test(NAME "simplnx_test_profile_isolation"
   COMMAND ${CMAKE_COMMAND}
     "-DPROFILE_TEST_EXECUTABLE=$<TARGET_FILE:simplnx_test>"
