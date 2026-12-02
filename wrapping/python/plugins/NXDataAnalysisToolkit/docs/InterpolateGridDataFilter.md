@@ -16,6 +16,8 @@ The interpolation method can be chosen based on the data distribution and the de
 
 Additionally, the filter can optionally use a fill value for points outside of the convex hull of the input points and rescale points to a unit cube to improve interpolation accuracy.
 
+Each input point and target point has 2 or 3 coordinates. A point array can store its coordinates with any component shape of that size, for example `{2}`, `{1, 2}` or `{2, 1}`. The input points and the target points must have the same number of coordinates, and the input points and the input data must have the same number of tuples. The interpolated array has the tuple shape of the target points and the component shape of the input data.
+
 ### Parameters
 
 - `Input Points Array Path`: Path in the data structure to the input points array.

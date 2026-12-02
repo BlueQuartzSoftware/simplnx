@@ -355,4 +355,9 @@ if(SIMPLNX_BUILD_PYTHON_TESTS)
       "${simplnx_SOURCE_DIR}/wrapping/python/plugins/ExamplePlugin/src"
       "${simplnx_SOURCE_DIR}/wrapping/python/plugins/NXDataAnalysisToolkit/src"
   )
+  AddPythonTest(NAME PY_SIMPLNX_interpolate_grid_data_test
+    FILE ${simplnx_SOURCE_DIR}/wrapping/python/testing/interpolate_grid_data_test.py
+    PYTHONPATH
+      "$<TARGET_FILE_DIR:simplnx>"
+  )
 endif()

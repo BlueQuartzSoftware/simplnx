@@ -120,7 +120,7 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  const auto& inputOrientationsArray = dataStructure.getDataRefAs<Float32ArrayType>(inputOrientationsArrayPath);
+  const auto& inputOrientationsArray = dataStructure.getDataRefAs<IDataArray>(inputOrientationsArrayPath);
 
   const usize inputComponentCount = inputOrientationsArray.getNumberOfComponents();
 
