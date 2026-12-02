@@ -75,8 +75,8 @@ template <class OutputType, class InputType>
       return TerminalImageConversionStatus::NonFinite;
     }
     const float64 truncated = std::trunc(static_cast<float64>(value));
-    // max()/2 + 1 is exactly 2^(digits-1) in the integer domain, even for UInt64.
-    constexpr float64 k_UpperExclusive = 2.0 * static_cast<float64>(std::numeric_limits<OutputType>::max() / 2 + 1);
+    // (max() >> 1) + 1 is exactly 2^(digits-1) in the integer domain, even for UInt64.
+    constexpr float64 k_UpperExclusive = 2.0 * static_cast<float64>((std::numeric_limits<OutputType>::max() >> 1) + 1);
     constexpr float64 k_LowerInclusive = std::is_signed_v<OutputType> ? -k_UpperExclusive : 0.0;
     if(truncated < k_LowerInclusive)
     {

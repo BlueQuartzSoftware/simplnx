@@ -639,7 +639,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: resident wrapper merges 
   const DataPath outputPath({"Fixture", "Output"});
   const auto result = image_processing::ApplyFiniteDifference<uint8, image_processing::detail::CurvatureFlowFn, true, image_processing::detail::ReportCurvatureFlowConversion>(
       input, output, {3, 3, 2}, {1.0F, 1.0F, 1.0F}, image_processing::detail::CurvatureFlowFn{}, 10.0, 1, shouldCancel, {}, image_processing::detail::k_FiniteDifference2DResidentLimit,
-      {&inputPath, &outputPath});
+      {.input = &inputPath, .output = &outputPath});
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE((result.errors().front().code == -28891));
   REQUIRE((result.errors().front().message.find(outputPath.toString()) != std::string::npos));
