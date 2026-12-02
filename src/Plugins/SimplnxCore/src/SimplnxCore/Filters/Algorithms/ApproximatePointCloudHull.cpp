@@ -71,14 +71,15 @@ Result<> ApproximatePointCloudHull::operator()()
     meshMinExtents.push_back(std::numeric_limits<float>::max());
   }
 
+  // The current extent is the first argument, so a NaN coordinate never replaces it.
   for(int64 i = 0; i < numVerts; i++)
   {
-    meshMaxExtents[0] = std::max<float>(vertex[3 * i], meshMaxExtents[0]);
-    meshMaxExtents[1] = std::max<float>(vertex[3 * i + 1], meshMaxExtents[1]);
-    meshMaxExtents[2] = std::max<float>(vertex[3 * i + 2], meshMaxExtents[2]);
-    meshMinExtents[0] = std::min<float>(vertex[3 * i], meshMinExtents[0]);
-    meshMinExtents[1] = std::min<float>(vertex[3 * i + 1], meshMinExtents[1]);
-    meshMinExtents[2] = std::min<float>(vertex[3 * i + 2], meshMinExtents[2]);
+    meshMaxExtents[0] = std::max<float>(meshMaxExtents[0], vertex[3 * i]);
+    meshMaxExtents[1] = std::max<float>(meshMaxExtents[1], vertex[3 * i + 1]);
+    meshMaxExtents[2] = std::max<float>(meshMaxExtents[2], vertex[3 * i + 2]);
+    meshMinExtents[0] = std::min<float>(meshMinExtents[0], vertex[3 * i]);
+    meshMinExtents[1] = std::min<float>(meshMinExtents[1], vertex[3 * i + 1]);
+    meshMinExtents[2] = std::min<float>(meshMinExtents[2], vertex[3 * i + 2]);
   }
 
   std::array<float64, 3> minimumVoxelCoordinates = {};
