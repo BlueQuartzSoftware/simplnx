@@ -1,3 +1,6 @@
+# Interpolate Grid Data needs SciPy, which the CI Python environment does not install, so this test is not
+# registered with CTest. Run it by hand in an environment that has SciPy, with the simplnx module on PYTHONPATH:
+#   PYTHONPATH=<build>/<simplnx module dir> python wrapping/python/testing/interpolate_grid_data_test.py
 import importlib
 from pathlib import Path
 import sys
