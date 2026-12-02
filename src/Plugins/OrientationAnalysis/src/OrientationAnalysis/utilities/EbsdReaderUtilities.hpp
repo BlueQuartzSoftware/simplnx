@@ -5,11 +5,11 @@
 
 #include "OrientationAnalysis/utilities/GrainMapper3DUtilities.hpp"
 
-#include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
-
-#include <H5Support/H5Utilities.h>
 
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
 #include <EbsdLib/IO/HKL/CprReader.h>
@@ -679,7 +679,8 @@ Result<> ValidateOemScanCompatibility(ReaderType& first, ReaderType& scan, bool 
  * @param reader Reader with a validated scan header.
  * @return Error if the dataset is unavailable or its type or shape does not match the header.
  *
- * This check reads metadata only. It does not allocate or read pattern values.
+ * This check reads metadata only. It does not allocate or read pattern values. The nx::core::hdf5 classes hold
+ * hdf5::support::ApiLock() for each HDF5 call and close their handles when they go out of scope.
  */
 template <typename ReaderType>
 Result<> ValidateOemPatternDataset(ReaderType& reader)
@@ -687,53 +688,32 @@ Result<> ValidateOemPatternDataset(ReaderType& reader)
   const std::string name = std::is_same_v<ReaderType, ebsdlib::H5EspritReader> ? ebsdlib::H5Esprit::RawPatterns : ebsdlib::Ang::PatternData;
   const std::string path = reader.getHDF5Path() + "/EBSD/Data/" + name;
   const auto context = fmt::format("File '{}' scan '{}' dataset '{}'", reader.getFileName(), reader.getHDF5Path(), path);
-  const hid_t file = H5Support::H5Utilities::openFile(reader.getFileName(), true);
-  const auto closeFile = MakeScopeGuard([&]() noexcept {
-    if(file >= 0)
-    {
-      H5Fclose(file);
-    }
-  });
-  const hid_t dataset = file < 0 ? -1 : H5Dopen2(file, path.c_str(), H5P_DEFAULT);
-  if(dataset < 0)
+
+  const hdf5::FileIO file = hdf5::FileIO::ReadFile(reader.getFileName());
+  // DatasetIO opens lazily; a file that did not open gives a dataset that does not exist.
+  const hdf5::DatasetIO dataset = file.isValid() ? hdf5::DatasetIO(file.getId(), path) : hdf5::DatasetIO();
+  if(!dataset.exists())
   {
     return MakeErrorResult(k_PatternDatasetMissing, fmt::format("{} cannot be opened. Supply pattern data for every selected scan or turn off Import Pattern Data.", context));
   }
-  const auto closeDataset = MakeScopeGuard([&]() noexcept { H5Dclose(dataset); });
-  const hid_t type = H5Dget_type(dataset);
-  const auto closeType = MakeScopeGuard([&]() noexcept {
-    if(type >= 0)
-    {
-      H5Tclose(type);
-    }
-  });
-  if(type < 0 || H5Tget_class(type) != H5T_INTEGER || H5Tget_size(type) != 1 || H5Tget_sign(type) != H5T_SGN_NONE)
+
+  const Result<DataType> dataType = dataset.getDataType();
+  if(dataType.invalid() || dataType.value() != DataType::uint8)
   {
-    return MakeErrorResult(k_PatternDatasetType, fmt::format("{} has type '{}', size {} bytes, sign '{}'. Expected unsigned 8-bit integer patterns.", context,
-                                                             type < 0                          ? "unavailable" :
-                                                             H5Tget_class(type) == H5T_INTEGER ? "integer" :
-                                                             H5Tget_class(type) == H5T_FLOAT   ? "floating point" :
-                                                                                                 "non-integer",
-                                                             type < 0 ? 0 : H5Tget_size(type),
-                                                             type >= 0 && H5Tget_class(type) == H5T_INTEGER ? (H5Tget_sign(type) == H5T_SGN_NONE ? "unsigned" : "signed") : "not applicable"));
+    const std::string typeName = dataType.invalid() ? dataType.errors().front().message : std::string(DataTypeToString(dataType.value()).view());
+    return MakeErrorResult(k_PatternDatasetType, fmt::format("{} has type '{}'. Expected unsigned 8-bit integer (uint8) patterns.", context, typeName));
   }
-  const hid_t space = H5Dget_space(dataset);
-  const auto closeSpace = MakeScopeGuard([&]() noexcept {
-    if(space >= 0)
-    {
-      H5Sclose(space);
-    }
-  });
-  const int32 rank = space < 0 ? -1 : H5Sget_simple_extent_ndims(space);
-  if(rank != 3)
+
+  const std::vector<usize> dims = dataset.getDimensions();
+  if(dims.size() != 3)
   {
-    return MakeErrorResult(k_PatternDatasetRank, fmt::format("{} has rank {}. Expected rank 3: points, height, width.", context, rank));
+    return MakeErrorResult(k_PatternDatasetRank, fmt::format("{} has rank {}. Expected rank 3: points, height, width.", context, dims.size()));
   }
-  std::array<hsize_t, 3> dims = {};
+
   std::array<int32, 2> patternDims = {};
   reader.getPatternDims(patternDims);
   const uint64 points = static_cast<uint64>(reader.getXDimension()) * static_cast<uint64>(reader.getYDimension());
-  if(H5Sget_simple_extent_dims(space, dims.data(), nullptr) < 0 || dims[0] != points || dims[1] != static_cast<hsize_t>(patternDims[0]) || dims[2] != static_cast<hsize_t>(patternDims[1]))
+  if(dims[0] != points || dims[1] != static_cast<usize>(patternDims[0]) || dims[2] != static_cast<usize>(patternDims[1]))
   {
     return MakeErrorResult(k_PatternDatasetExtent, fmt::format("{} has points={}, height={}, width={}; expected points={}, height={}, width={}. Correct the pattern dataset to match its scan header.",
                                                                context, dims[0], dims[1], dims[2], points, patternDims[0], patternDims[1]));

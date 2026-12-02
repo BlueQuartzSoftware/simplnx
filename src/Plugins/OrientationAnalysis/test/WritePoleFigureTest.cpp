@@ -549,8 +549,10 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: composite dimensions use 
   // Independent font-table oracle: embedded LatoBold.hpp, cmap 'X' -> X,
   // hmtx advance 1358, head units_per_em 2000 (read with fontTools.ttLib).
   // At Image Size 128: font = 8, margin = 4, X width = 1358 * 8 / 2000 = 5.432.
-  // Horizontal width = trunc(4 * (4 + 128 + 5.432 + 4)) = 565.
+  // Each panel is margin + image + margin + X width + margin = 145.432 wide, truncated to 145 before the
+  // four Horizontal panels are placed: width = 4 * 145 = 580.
   // Height = (4 + 8) + (4 + 8 + 128 + 16 + 8) = 176.
+  const SizeVec3Type expectedDims{580, 176, 1};
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   auto preview = dataStructure;
@@ -558,17 +560,12 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: composite dimensions use 
   SIMPLNX_RESULT_REQUIRE_VALID(applied);
   const DataPath geometryPath({"Layout Pole Figures"});
   REQUIRE_NOTHROW(preview.getDataRefAs<ImageGeom>(geometryPath));
-  // This checks the X width that preflight measures. The preflight value is the current provisional
-  // behavior, not the rendered size: preflight passes the page dimensions in ZYX order and leaves out
-  // a margin, so it differs from execution (issue #1867, WritePoleFigure saved composite item).
-  REQUIRE(preview.getDataRefAs<ImageGeom>(geometryPath).getDimensions() == SizeVec3Type{1, 176, 565});
+  // Preflight sizes the page with the renderer's layout, so it reports the size that execute renders.
+  REQUIRE(preview.getDataRefAs<ImageGeom>(geometryPath).getDimensions() == expectedDims);
   auto executed = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(geometryPath));
-  // The renderer includes a third margin per panel and truncates before multiplying:
-  // 4 * trunc(128 + 3 * 4 + 5.432) = 580 (PoleFigureCompositor layout).
-  // This value records the current EbsdLib compositor layout; only the X width above is an independent oracle.
-  REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geometryPath).getDimensions() == SizeVec3Type{580, 176, 1});
+  REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geometryPath).getDimensions() == expectedDims);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

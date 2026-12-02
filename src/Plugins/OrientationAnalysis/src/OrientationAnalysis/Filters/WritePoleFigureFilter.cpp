@@ -1,7 +1,6 @@
 #include "WritePoleFigureFilter.hpp"
 
 #include "OrientationAnalysis/Filters/Algorithms/WritePoleFigure.hpp"
-#include "OrientationAnalysis/utilities/LatoBold.hpp"
 #include "OrientationAnalysis/utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Common/TypeTraits.hpp"
@@ -22,10 +21,8 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
-#include "simplnx/Utilities/Fonts/Fonts.hpp"
 
-#define CANVAS_ITY_IMPLEMENTATION
-#include <canvas_ity.hpp>
+#include <EbsdLib/Utilities/PoleFigureCompositor.h>
 
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -40,23 +37,6 @@ constexpr int32 k_MinLambertSize = 16;
 constexpr int32 k_MaxLambertSize = 1024;
 constexpr int32 k_MinNumColors = 4;
 constexpr int32 k_MaxNumColors = 256;
-
-/**
- * @brief Measures the width of the letter X at the selected font size.
- *
- * A 1x1 canvas is sufficient because the measured width depends only on the font and font size.
- * @param fontPtSize Font size in points.
- * @return Measured text width in pixels.
- */
-float32 GetXCharWidth(float32 fontPtSize)
-{
-  std::vector<unsigned char> latoBold;
-  fonts::Base64Decode(fonts::k_LatoBoldBase64, latoBold);
-
-  canvas_ity::canvas tempContext(1, 1);
-  tempContext.set_font(latoBold.data(), static_cast<int>(latoBold.size()), fontPtSize);
-  return tempContext.measure_text("X");
-}
 
 } // namespace
 
@@ -249,34 +229,13 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  // Calculate output dimensions from the image size, margins, and text width.
-  float32 fontPtSize = pImageSizeValue / 16.0f;
-  float32 margins = pImageSizeValue / 32.0f;
-
-  const float32 xCharWidth = GetXCharWidth(fontPtSize);
-
-  int32 pageWidth = 0;
-  int32 pageHeight = margins + fontPtSize;
-  // Reserve one square subcanvas for each pole figure.
-  float32 subCanvasWidth = margins + pImageSizeValue + xCharWidth + margins;
-  float32 subCanvasHeight = margins + fontPtSize + pImageSizeValue + fontPtSize * 2 + margins * 2;
-  if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == WritePoleFigure::LayoutType::Horizontal)
+  // Size the output page with the same layout function that renders it, so preflight and execute agree.
   {
-    pageWidth = subCanvasWidth * 4;
-    pageHeight = pageHeight + subCanvasHeight;
-  }
-  else if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == WritePoleFigure::LayoutType::Vertical)
-  {
-    pageWidth = subCanvasWidth;
-    pageHeight = pageHeight + subCanvasHeight * 4.0f;
-  }
-  else if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == nx::core::WritePoleFigure::LayoutType::Square)
-  {
-    pageWidth = subCanvasWidth * 2.0f;
-    pageHeight = pageHeight + subCanvasHeight * 2.0f;
-  }
-  {
-    const std::vector<size_t> dims = {1ULL, static_cast<usize>(pageHeight), static_cast<usize>(pageWidth)};
+    ebsdlib::CompositePoleFigureConfiguration_t layoutConfig;
+    layoutConfig.imageDim = pImageSizeValue;
+    layoutConfig.layoutType = static_cast<ebsdlib::PoleFigureLayoutType>(pImageLayoutValue);
+    const ebsdlib::LayoutMetrics layout = ebsdlib::PoleFigureCompositor::computeLayoutMetrics(layoutConfig);
+    const std::vector<usize> dims = {static_cast<usize>(layout.pageWidth), static_cast<usize>(layout.pageHeight), 1ULL};
     auto createImageGeometryAction = std::make_unique<CreateImageGeometryAction>(pOutputImageGeometryPath, dims, std::vector<float>{0.0f, 0.0f, 0.0f}, std::vector<float>{1.0f, 1.0f, 1.0f},
                                                                                  write_pole_figure::k_ImageAttrMatName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createImageGeometryAction));

@@ -62,6 +62,8 @@ Two synthetic regressions check both populated phases and whole-DataStructure tu
 
 Issue #1957 (2026-11-12, also #1908 items L89 and L90): preflight now accepts only the supported sampling dimensions. *Image Size* must be 128 to 8000 (`-680002`). For *Color Intensity* only, *Lambert Image Size* must be 16 to 1024 (`-680004`) and *Number of Colors* must be 4 to 256 (`-680005`); *Discrete* does not use these two values and does not check them. All limits include both ends. The legacy migration impact is recorded in `WritePoleFigureFilter-D6` in the deviations sidecar. All invalid active sampling values are reported in one preflight. Before this change, preflight rejected only an *Image Size* of 0 or less, so an *Image Size* of 1 and unchecked Lambert and color values reached the algorithm.
 
+PR #1973 review (issue #1867, saved composite item): preflight created the composite Image Geometry as `{1, height, width}` and left out one margin per panel, so it disagreed with the executed `{width, height, 1}` page (`{1, 176, 565}` against `{580, 176, 1}` at *Image Size* 128, Horizontal). Preflight now calls EbsdLib's `PoleFigureCompositor::computeLayoutMetrics()`, the layout that renders the page. `composite dimensions use the measured X width` requires both to equal the hand-derived `{580, 176, 1}`.
+
 ## Code path coverage
 
 11 of 14 listed simplnx-wrapper paths exercised. The filter is a wrapper around the EbsdLib compositor; per-Laue-class projection and pixel rendering are owned/tested by EbsdLib. Logical phases: (a) preflight validation + array creation, (b) parameter→enum translation, (c) per-phase mask filtering, (d) intensity generation, (e) composite image generation.
