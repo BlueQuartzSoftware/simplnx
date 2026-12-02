@@ -258,7 +258,7 @@ TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Parameter domain regression",
   args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{std::numeric_limits<float32>::quiet_NaN(), 0, 0});
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  CHECK(result.output_actions.errors()[0].code == (row == 0 ? -86011 : k_NumberNotFinite));
+  CHECK(result.output_actions.errors()[0].code == (row == 0 ? k_NumberBelowLowerBound : k_NumberNotFinite));
 }
 TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Centered result regression", "[SimplnxCore][SetImageGeomOriginScalingFilter][NumericDomainRed]")
 {
@@ -276,13 +276,7 @@ TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Centered result regression", 
   args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Spacing_Key, VectorFloat32ParameterType::ValueType{3e38f, 1, 1});
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
-  if(row == 1)
-  {
-    REQUIRE_FALSE(pre.output_actions.warnings().empty());
-    CHECK(pre.output_actions.warnings()[0].code == -86013);
-    CHECK(pre.output_actions.warnings()[0].message.find("Put Input Origin at the Center of Geometry") != std::string::npos);
-    CHECK(pre.output_actions.warnings()[0].message.find("X origin 0, spacing 3e+38, dimension 10 produce centered result -inf") != std::string::npos);
-  }
+  CHECK(pre.output_actions.warnings().empty());
   // Use a copy to verify the action in preflight mode without changing the execution fixture.
   DataStructure preflightDs = dataStructure;
   const auto preflightActionResult = pre.output_actions.value().applyRegular(preflightDs, IDataAction::Mode::Preflight);

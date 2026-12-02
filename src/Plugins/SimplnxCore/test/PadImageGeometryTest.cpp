@@ -553,9 +553,7 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Origin result regression", "[SimplnxCo
   PadImageGeometryFilter filter;
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
-  REQUIRE_FALSE(pre.output_actions.warnings().empty());
-  CHECK(pre.output_actions.warnings()[0].code == -86032);
-  CHECK(pre.output_actions.warnings()[0].message.find("X Min & Max Padding' Min value 1 with origin -3e+38 and spacing 3e+38 produces origin result -inf") != std::string::npos);
+  CHECK(pre.output_actions.warnings().empty());
   DataStructure preflightDs = dataStructure;
   const auto preflightActionResult = pre.output_actions.value().applyRegular(preflightDs, IDataAction::Mode::Preflight);
   const auto& preflightGeom = preflightDs.getDataRefAs<ImageGeom>(DataPath({"ValidationImage"}));

@@ -10,6 +10,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CreateRectGridGeometryAction.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
@@ -727,8 +728,6 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: validates fallback metadata"
   const auto result = ReadOnScaleTableFileFilter{}.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   const auto& error = result.output_actions.errors().front();
-  CHECK(error.code == (badSpacing ? ImageGeom::k_InvalidSpacing : ImageGeom::k_InvalidOrigin));
-  CHECK(error.message.find(badSpacing ? "Invalid Fallback Spacing" : "Invalid Fallback Origin") != std::string::npos);
-  CHECK(error.message.find(file.string()) != std::string::npos);
-  CHECK(error.message.find(badSpacing ? "Z axis must be finite and greater than zero. Received 0." : "Z axis must be finite. Received inf.") != std::string::npos);
+  CHECK(error.code == (badSpacing ? k_NumberBelowLowerBound : k_NumberNotFinite));
+  CHECK(error.message.find(badSpacing ? "Fallback Spacing (Z)" : "Fallback Origin (Z)") != std::string::npos);
 }

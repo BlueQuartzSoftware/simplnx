@@ -73,7 +73,7 @@ OnScale Volume (Rectilinear Grid Geometry, dimensions 2 x 1 x 1, meters)
 
 ### Fallback Coordinate Validation
 
-**Fallback Origin** must be finite on each axis. **Fallback Spacing** must be finite and greater than zero on each axis. The filter rejects invalid fallback values even when the file supplies all three axes.
+**Fallback Origin** must be finite on each axis. **Fallback Spacing** must be finite and greater than zero on each axis. The parameters reject invalid fallback values even when the file supplies all three axes.
 
 ### Required Input Sources
 

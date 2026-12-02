@@ -1346,18 +1346,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Result domain regression"
   ApplyTransformationToGeometryFilter filter;
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
-  REQUIRE_FALSE(pre.output_actions.warnings().empty());
-  const auto& preflightWarning = pre.output_actions.warnings().front();
-  CHECK(preflightWarning.code == (row == 2 ? -86005 : -86006));
-  if(row == 2)
-  {
-    CHECK(preflightWarning.message.find("Translation' X value 3e+38 with origin 3e+38 produces result inf") != std::string::npos);
-  }
-  else
-  {
-    CHECK(preflightWarning.message.find("Scale' X value") != std::string::npos);
-    CHECK(preflightWarning.message.find(row == 0 ? "with spacing 2 and origin 0 produces spacing inf" : "with spacing 0.25 and origin 0 produces spacing 0") != std::string::npos);
-  }
+  CHECK(pre.output_actions.warnings().empty());
   const int32 expectedCode = row == 2 ? -1557 : -1556;
   const std::string expectedValue = row == 1 ? "Received 0." : "Received inf.";
   DataStructure preflightDs = dataStructure;

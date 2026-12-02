@@ -50,16 +50,17 @@ class StorageContractTest(unittest.TestCase):
     def test_create_image_geometry_returns_metadata_errors(self):
         path = data_path("Image")
         dims = (2, 2, 1)
-        for origin, spacing, parameter, value, filter_code, action_code in (
-            ((0.0, 0.0, 0.0), (1.0, 1.0, 0.0), "Spacing", "0", -86007, -1556),
-            ((0.0, 0.0, float("nan")), (1.0, 1.0, 1.0), "Origin", "nan", -86008, -1557),
+        # The parameter bounds report -86201 (below the lower bound) and -86200 (not finite).
+        for origin, spacing, parameter, value, filter_code, filter_text, action_code in (
+            ((0.0, 0.0, 0.0), (1.0, 1.0, 0.0), "Spacing", "0", -86201, "Spacing (Z) must be greater than 0", -1556),
+            ((0.0, 0.0, float("nan")), (1.0, 1.0, 1.0), "Origin", "nan", -86200, "Origin (Z) must be a finite number", -1557),
         ):
             with self.subTest(origin=origin, spacing=spacing):
                 data_structure = nx.DataStructure()
                 result = nx.create_image_geometry(data_structure, path, dims, origin, spacing)
                 self.assertTrue(result.invalid())
                 self.assertEqual(result.errors[0].code, filter_code)
-                self.assertIn(f"Parameter '{parameter}' Z value {value} must be finite", result.errors[0].message)
+                self.assertIn(filter_text, result.errors[0].message)
                 self.assertNotIn(path, data_structure)
 
             action = nx.CreateImageGeometryAction(path, dims, origin, spacing, "Cells")

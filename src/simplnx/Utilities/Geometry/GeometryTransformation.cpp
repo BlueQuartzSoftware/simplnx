@@ -45,8 +45,6 @@ constexpr int32 k_ScaleLength = -86001;
 constexpr int32 k_TranslationFinite = -86002;
 constexpr int32 k_NodeScaleFinite = -86003;
 constexpr int32 k_ImageScalePositive = -86004;
-constexpr int32 k_TranslationResultWarning = -86005;
-constexpr int32 k_ScaleResultWarning = -86006;
 const std::string k_UnknownPrecomputedMatrixDescription = "Precomputed transformation matrix unknown during preflight.";
 
 Result<> ValidateTransformationParameters(const DataStructure& dataStructure, const ApplyTransformationToGeometryInputValues& inputValues)
@@ -501,16 +499,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       auto pTranslationValue = inputValues.translation;
       FloatVec3Type originVec = imageGeomPtr->getOrigin();
       originVec = {originVec[0] + pTranslationValue[0], originVec[1] + pTranslationValue[1], originVec[2] + pTranslationValue[2]};
-      for(usize axis = 0; axis < 3; ++axis)
-      {
-        if(!std::isfinite(originVec[axis]))
-        {
-          resultOutputActions.warnings().push_back(
-              {k_TranslationResultWarning, fmt::format("Parameter 'Translation' {} value {} with origin {} produces result {}. Execution requires a finite origin.", "XYZ"[axis],
-                                                       pTranslationValue[axis], imageGeomPtr -> getOrigin()[axis], originVec[axis])});
-          break;
-        }
-      }
+      // The image geometry action rejects a nonfinite origin.
       resultOutputActions.value().appendAction(std::make_unique<UpdateImageGeomAction>(originVec, std::nullopt, pSelectedGeometryPathValue));
     }
     else if(pTransformationMatrixTypeValue == detail::k_ScaleIdx)
@@ -521,17 +510,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       spacingVec = {spacingVec[0] * pScaleValue[0], spacingVec[1] * pScaleValue[1], spacingVec[2] * pScaleValue[2]};
       auto minMaxCoords = image_rotation_utilities::DetermineMinMaxCoords(*imageGeomPtr, transformationMatrix);
       std::vector<float32> originVec = {minMaxCoords[0], minMaxCoords[2], minMaxCoords[4]};
-      for(usize axis = 0; axis < 3; ++axis)
-      {
-        if(!std::isfinite(spacingVec[axis]) || !(spacingVec[axis] > 0) || !std::isfinite(originVec[axis]))
-        {
-          resultOutputActions.warnings().push_back(
-              {k_ScaleResultWarning,
-               fmt::format("Parameter 'Scale' {} value {} with spacing {} and origin {} produces spacing {} and origin {}. Execution requires positive finite spacing and finite origin.", "XYZ"[axis],
-                           pScaleValue[axis], imageGeomPtr -> getSpacing()[axis], imageGeomPtr -> getOrigin()[axis], spacingVec[axis], originVec[axis])});
-          break;
-        }
-      }
+      // The image geometry action rejects a nonfinite origin and a nonfinite or nonpositive spacing.
       resultOutputActions.value().appendAction(std::make_unique<UpdateImageGeomAction>(originVec, spacingVec, pSelectedGeometryPathValue));
     }
     else // We are Rotating or manual transformation or precomputed. we need to create a brand new Image Geometry
