@@ -39,6 +39,13 @@ public:
   ConvertHexGridToSquareGrid& operator=(const ConvertHexGridToSquareGrid&) = delete;
   ConvertHexGridToSquareGrid& operator=(ConvertHexGridToSquareGrid&&) noexcept = delete;
 
+  /**
+   * @brief Reports whether a path has the .ang extension in any letter case.
+   * @param inputPath Path to test.
+   * @return True for .ang, .ANG or another case variant.
+   */
+  static bool IsAngFile(const std::filesystem::path& inputPath);
+
   Result<> operator()();
 
   const std::atomic_bool& getCancel();

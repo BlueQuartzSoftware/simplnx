@@ -1,5 +1,7 @@
 #include "WriteGBCDGMTFile.hpp"
 
+#include "OrientationAnalysis/utilities/OrientationUtilities.hpp"
+
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <EbsdLib/Core/Orientation.hpp>
@@ -19,9 +21,6 @@ using namespace nx::core;
 
 namespace
 {
-constexpr int32 k_UnsupportedCrystalStructure = -96714;
-constexpr int32 k_PhaseOutsideCrystalStructures = -96715;
-
 /**
  * @brief Maps a crystal normal to Lambert square coordinates.
  * @tparam T Floating-point value type.
@@ -71,11 +70,41 @@ const std::atomic_bool& WriteGBCDGMTFile::getCancel()
   return m_ShouldCancel;
 }
 
+Result<> WriteGBCDGMTFile::ValidateMisorientationAxis(const std::vector<float32>& misorientationRotation)
+{
+  if(!orientation_utilities::NormalizeDirection(misorientationRotation[1], misorientationRotation[2], misorientationRotation[3]).has_value())
+  {
+    return MakeErrorResult(k_InvalidMisorientationAxisError,
+                           fmt::format("The axis of the Misorientation Axis-Angle is [{}, {}, {}]. The axis needs finite components and a length greater than 0. Enter an axis such as [1, 1, 1].",
+                                       misorientationRotation[1], misorientationRotation[2], misorientationRotation[3]));
+  }
+  return {};
+}
+
+Result<> WriteGBCDGMTFile::ValidatePhaseOfInterest(int32 phaseOfInterest, usize numGbcdPhases, usize numCrystalStructures, const DataPath& gbcdArrayPath, const DataPath& crystalStructuresArrayPath)
+{
+  if(phaseOfInterest <= 0)
+  {
+    return MakeErrorResult(k_PhaseNotPositiveError,
+                           fmt::format("Phase of Interest is {}. Phase 0 is the unknown phase and has no crystal symmetry. Enter a phase index of 1 or more.", phaseOfInterest));
+  }
+  if(static_cast<usize>(phaseOfInterest) >= numGbcdPhases)
+  {
+    return MakeErrorResult(k_PhaseNotInGbcdError,
+                           fmt::format("The phase index {} is larger than the number of Ensembles {} in the GBCD array '{}'", phaseOfInterest, numGbcdPhases, gbcdArrayPath.toString()));
+  }
+  if(static_cast<usize>(phaseOfInterest) >= numCrystalStructures)
+  {
+    return MakeErrorResult(k_PhaseNotInCrystalStructuresError, fmt::format("Phase of Interest {} is not in the Crystal Structures array '{}', which has {} tuples. Enter a phase index in [1, {}).",
+                                                                           phaseOfInterest, crystalStructuresArrayPath.toString(), numCrystalStructures, numCrystalStructures));
+  }
+  return {};
+}
+
 Result<> WriteGBCDGMTFile::operator()()
 {
   auto& gbcd = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->gbcd_array_path);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-
   // Create the destination directory before the file handle truncates the output.
   Result<> createDirectoriesResult = nx::core::CreateOutputDirectories(m_InputValues->output_file.parent_path());
   if(createDirectoriesResult.invalid())
@@ -126,8 +155,9 @@ Result<> WriteGBCDGMTFile::operator()()
 
   {
     const float32 misAngle = m_InputValues->misorientation_rotation[0] * nx::core::constants::k_PiOver180F;
-    nx::core::FloatVec3Type normAxis = {m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3]};
-    normAxis = normAxis.normalize();
+    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
+    const std::array<float64, 3> normAxis =
+        orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3]).value();
     // Convert the normalized degree-axis input to a misorientation matrix.
     auto out = ebsdlib::AxisAngleDType(normAxis[0], normAxis[1], normAxis[2], misAngle).toOrientationMatrix();
     dg = Matrix3X3Type(out.data());
@@ -137,27 +167,10 @@ Result<> WriteGBCDGMTFile::operator()()
 
   // Cache ensemble metadata and only the selected GBCD phase slice.
   const usize numCrystalStructures = crystalStructures.getSize();
-  if(m_InputValues->phase_of_interest < 0 || static_cast<usize>(m_InputValues->phase_of_interest) >= numCrystalStructures)
-  {
-    return MakeErrorResult(k_PhaseOutsideCrystalStructures,
-                           fmt::format("The selected phase index {} is outside Crystal Structures array '{}', which contains {} values. Select a phase index in [0, {}).",
-                                       m_InputValues->phase_of_interest, m_InputValues->crystal_structures_array_path.toString(), numCrystalStructures, numCrystalStructures));
-  }
   auto crystalStructuresCache = std::make_unique<uint32[]>(numCrystalStructures);
   if(Result<> ioResult = crystalStructures.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.get(), numCrystalStructures)); ioResult.invalid())
   {
     return ConvertResult(std::move(ioResult));
-  }
-
-  const auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  const uint32 crystalStructure = crystalStructuresCache[m_InputValues->phase_of_interest];
-  if(crystalStructure >= orientationOps.size())
-  {
-    return MakeErrorResult(
-        k_UnsupportedCrystalStructure,
-        fmt::format(
-            "The selected phase index {} has unsupported crystal-structure value {} in Crystal Structures array '{}'. The valid range is 0-{}. Select a phase with a supported crystal structure.",
-            m_InputValues->phase_of_interest, crystalStructure, m_InputValues->crystal_structures_array_path.toString(), orientationOps.size() - 1));
   }
 
   const auto totalGBCDBins = (gbcdSizes[0] * gbcdSizes[1] * gbcdSizes[2] * gbcdSizes[3] * gbcdSizes[4] * 2);
@@ -168,7 +181,16 @@ Result<> WriteGBCDGMTFile::operator()()
     return ConvertResult(std::move(ioResult));
   }
 
-  const ebsdlib::LaueOps::Pointer& orientOps = orientationOps[crystalStructure];
+  const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
+  const uint32 laueIndex = crystalStructuresCache[m_InputValues->phase_of_interest];
+  if(laueIndex >= orientationOps.size())
+  {
+    return MakeErrorResult(k_InvalidLaueIndexError,
+                           fmt::format("Crystal Structures array '{}' has value {} at Phase of Interest {}, but only {} Laue operations are available. Valid Laue indices are in [0, {}). Select a "
+                                       "phase with a known crystal structure.",
+                                       m_InputValues->crystal_structures_array_path.toString(), laueIndex, m_InputValues->phase_of_interest, orientationOps.size(), orientationOps.size()));
+  }
+  const ebsdlib::LaueOps::Pointer& orientOps = orientationOps[laueIndex];
 
   const int32 nSym = orientOps->getNumSymOps();
 

@@ -84,7 +84,7 @@ No new defect was found during this storage recertification. Existing fixes and 
 
 ## Code path coverage
 
-*14 of 18 enumerated paths exercised; 1 is unreachable dead code (row 8) and 3 are file-changed/malformed-input guards or cancel checks that need injection (rows 11b, 15b, 16). Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadAngData.cpp` + preflight in `Filters/ReadAngDataFilter.cpp`.* Logical phases: **(a)** preflight (header-only read → output actions), **(b)** execute read + ensemble population (`loadMaterialInfo`), **(c)** cell-data copy (`copyRawEbsdData`).
+*17 of 21 enumerated paths exercised; 1 is unreachable dead code (row 8) and 3 are file-changed/malformed-input guards or cancel checks that need injection (rows 11b, 15b, 16). Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadAngData.cpp` + preflight in `Filters/ReadAngDataFilter.cpp`.* Logical phases: **(a)** preflight (header-only read → output actions), **(b)** execute read + ensemble population (`loadMaterialInfo`), **(c)** cell-data copy (`copyRawEbsdData`).
 
 | #  | Phase | Path | Test case |
 |----|-------|------|-----------|
@@ -106,6 +106,9 @@ No new defect was found during this storage recertification. Existing fixes and 
 | 15b | (c) Copy | reader element count `< totalCells` → `-19503` (out-of-bounds read guard) | *Not directly tested. Only reachable if the file changes between preflight and execute or a malformed `NCOLS_EVEN > NCOLS_ODD` header; requires injection.* |
 | 16 | (b)/(c) | Cancel checks (4 sites) | *Not directly tested. Requires cancel-signal injection; standard early-return pattern.* |
 | 18 | OOC boundary | 65536-block import oracle | `real HDF5 65536-block import oracle` — independent expected outputs on actual HDF5 stores |
+| 19 | (a) Preflight | Unsupported phase Symmetry → `-67600` before the preview looks up orientation operations (D6) | `ReadAngData: HeaderValidation symmetry` |
+| 20 | (a) Preflight | Non-positive `NCOLS_ODD`, `NCOLS_EVEN` or `NROWS` → `-67601` before unsigned conversion (D6) | `ReadAngData: HeaderValidation dimensions` |
+| 21 | (a) Preflight | Stored `XSTEP` or `YSTEP` not finite and positive → `-1556` (shared geometry-override check, names the file); **Set Spacing** replaces it (D6) | `ReadAngData: HeaderValidation steps` |
 
 ## Test inventory
 
@@ -124,6 +127,9 @@ No new defect was found during this storage recertification. Existing fixes and 
 | *(retired)* `OrientationAnalysis::ReadAngData: Invalid Columns & Rows` | retired | Archive-based `-600` test; superseded by the inline passthrough test. |
 | `real HDF5 65536-block import oracle` | new-for-V&V | 36 assertions; A generated 65,537-point ANG file puts distinct exact Euler triples and Image Quality values at the end of the full interleaving block and in its one-point tail. Phase zero in the tail must map to phase one, preserving the established ANG contract. The three checked output arrays are HDF5-OOC. |
 | `Phase 0 rejected (-19502)` | kept | Existing invalid phase-header regression, distinct from remapping unindexed cell values. |
+| `OrientationAnalysis::ReadAngData: HeaderValidation symmetry` | new-for-V&V | Synthetic header with an unsupported Symmetry; asserts `-67600` in preflight and execute (D6). |
+| `OrientationAnalysis::ReadAngData: HeaderValidation dimensions` | new-for-V&V | Zero and negative column and row counts; asserts `-67601` (D6). |
+| `OrientationAnalysis::ReadAngData: HeaderValidation steps` | new-for-V&V | `XSTEP`/`YSTEP` of -1, 0, NaN and overflow; asserts `-1556` and that the message names the file (D6). |
 
 OOC recertification (2026-09-21): serial CTest passed 8/8 target entries in each DREAM3DNX build. The hidden `real HDF5 65536-block import oracle` passed 36 assertions in the OOC binary. A generated 65,537-point ANG file puts distinct exact Euler triples and Image Quality values at the end of the full interleaving block and in its one-point tail. Phase zero in the tail must map to phase one, preserving the established ANG contract. The three checked output arrays are HDF5-OOC. The new case is included in the plugin's OOC store-contract CTest group. Upstream oracle assertions and tolerances remain intact. No new legacy binary comparison is claimed.
 
@@ -142,3 +148,4 @@ OOC recertification (2026-09-21): serial CTest passed 8/8 target entries in each
 - `ReadAngDataFilter-D3` — **Legacy crash bug, empirically confirmed:** non-contiguous phase indices segfault 6.5.171 (OOB ensemble write, exit 139); SIMPLNX imports correctly (resolved, test-pinned). Trust SIMPLNX.
 - `ReadAngDataFilter-D4` — Error-code renumbering on rejection paths (`-1000`→`-19500` HexGrid, etc.). No data effect. Either acceptable.
 - `ReadAngDataFilter-D5` — A `# Phase 0` section is accepted by 6.5.171 but rejected by SIMPLNX at execute (`-19502`); `.ang` phase numbering starts at 1. Pinned by a static fixture. Trust SIMPLNX.
+- `ReadAngDataFilter-D6` — An unsupported phase Symmetry crashed the preflight preview, and invalid header dimensions and steps reached the Image Geometry. Preflight now rejects them (`-67600`, `-67601`, `-1556`). Trust SIMPLNX.

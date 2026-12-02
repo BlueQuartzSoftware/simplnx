@@ -1,6 +1,7 @@
 #include "ReadH5Ebsd.hpp"
 
 #include "OrientationAnalysis/Filters/RotateEulerRefFrameFilter.hpp"
+#include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 
 #include "simplnx/Common/Numbers.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
@@ -51,9 +52,8 @@ enum class RotationRepresentation : uint64
  * @param mInputValues Identifies the file, slice range, and ensemble path.
  * @param mDataStructure Contains the destination arrays.
  * @param reader Reader that supplies phase metadata.
- * @return Error when the file contains no phase metadata.
- * @pre Each positive phase index fits the destination arrays.
- * @pre Each phase supplies six lattice constants.
+ * @return Error when the file contains no phase metadata, or k_H5EbsdPhaseIndexOutOfRange.
+ * @pre Each phase supplies six lattice constants. EbsdLib rejects a LatticeConstants dataset without 6 values.
  */
 template <typename EbsdReaderType, typename EbsdPhase>
 nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues, nx::core::DataStructure& mDataStructure, std::shared_ptr<EbsdReaderType>& reader)
@@ -65,7 +65,19 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
   std::vector<typename EbsdPhase::Pointer> phases = reader->getPhases();
   if(phases.empty())
   {
+    if(reader->getErrorCode() < 0)
+    {
+      return {nx::core::MakeErrorResult(
+          -50027, fmt::format("Error reading phase information from file '{}'. The reader reported error {}: {}", mInputValues->input_file_path, reader->getErrorCode(), reader->getErrorMessage()))};
+    }
     return {nx::core::MakeErrorResult(-50027, fmt::format("Error reading phase information from file '{}'.", mInputValues->input_file_path))};
+  }
+
+  // Each phase writes one tuple of the Ensemble arrays at its phase index. Preflight checked the indices, but the
+  // file is read again here and may have changed.
+  if(nx::core::Result<> phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(phases, mInputValues->input_file_path); phaseIndexResult.invalid())
+  {
+    return phaseIndexResult;
   }
 
   // Reserve index zero for invalid phase data.
@@ -410,12 +422,7 @@ Result<> ReadH5Ebsd::operator()()
       auto preflightResult = rotEuler.preflight(m_DataStructure, args);
       if(preflightResult.output_actions.invalid())
       {
-        Result<> result;
-        for(const auto& error : preflightResult.output_actions.errors())
-        {
-          result.errors().push_back(error);
-        }
-        return result;
+        return {nonstd::make_unexpected(preflightResult.output_actions.errors())};
       }
 
       auto executeResult = rotEuler.execute(m_DataStructure, args, nullptr, m_MessageHandler, m_ShouldCancel);
@@ -457,12 +464,7 @@ Result<> ReadH5Ebsd::operator()()
       nx::core::IFilter::PreflightResult preflightResult = filter->preflight(m_DataStructure, args);
       if(preflightResult.output_actions.invalid())
       {
-        Result<> result;
-        for(const auto& error : preflightResult.output_actions.errors())
-        {
-          result.errors().push_back(error);
-        }
-        return result;
+        return {nonstd::make_unexpected(preflightResult.output_actions.errors())};
       }
 
       m_MessageHandler.sendMessage(nx::core::IFilter::Message{.type = IFilter::Message::Type::Info, .message = fmt::format("Executing {}", filter->humanName())});

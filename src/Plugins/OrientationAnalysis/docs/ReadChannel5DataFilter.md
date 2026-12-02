@@ -60,6 +60,12 @@ None — this filter reads directly from a `.cpr`/`.crc` file pair on disk.
 
 **Set Origin** replaces the input origin with the X, Y, and Z coordinates you provide. **Set Spacing** replaces the input spacing with the X, Y, and Z spacings you provide. Origins must be finite. Spacing must be finite and greater than zero. If a stored value is invalid, the reader reports the file and the invalid axis. Enable the corresponding setting to supply valid values. The default origin is zero and the default Z spacing is one.
 
+### Header validation
+
+The CPR file must contain supported phase LaueGroup values. xCells and yCells must be positive and their product must fit a signed 32-bit count. Preflight reports invalid header values before it creates the geometry.
+
+Compatible arrays require phi1, Phi, and phi2, and hexagonal alignment requires phi2; the reader always imports Phase.
+
 % Auto generated parameter table will be inserted here
 
 

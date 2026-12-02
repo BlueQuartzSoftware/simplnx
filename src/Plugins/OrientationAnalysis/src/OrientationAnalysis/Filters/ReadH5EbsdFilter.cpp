@@ -123,12 +123,40 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   std::vector<int64_t> dims = {0, 0, 0};
   reader->getDims(dims.at(0), dims.at(1), dims.at(2));
 
+  for(usize axis = 0; axis < 2; ++axis)
+  {
+    if(auto result = ebsd_reader_utilities::ValidateHeaderDimension(pReadH5EbsdFilterValue.input_file_path, axis == 0 ? "Max X Points" : "Max Y Points", dims[axis]); result.invalid())
+    {
+      return MakePreflightErrorResult(result.errors().front().code, result.errors().front().message);
+    }
+  }
+
+  if(pReadH5EbsdFilterValue.start_slice < reader->getZStart() || pReadH5EbsdFilterValue.end_slice > reader->getZEnd())
+  {
+    return MakePreflightErrorResult(ebsd_reader_utilities::k_SliceRangeOutsideFile,
+                                    fmt::format("File '{}' has slice range [{}, {}], but selected slices are [{}, {}]. Select slices within the file range.", pReadH5EbsdFilterValue.input_file_path,
+                                                reader->getZStart(), reader->getZEnd(), pReadH5EbsdFilterValue.start_slice, pReadH5EbsdFilterValue.end_slice));
+  }
+
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(dims[0]), static_cast<size_t>(dims[1]),
                                                             static_cast<size_t>(pReadH5EbsdFilterValue.end_slice - pReadH5EbsdFilterValue.start_slice + 1)};
   std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
 
   CreateImageGeometryAction::SpacingType spacing = {1.0F, 1.0F, 1.0F};
   reader->getSpacing(spacing.at(0), spacing.at(1), spacing.at(2));
+  // Validate the active transform before calculating bounds or creating origin actions.
+  if(pReadH5EbsdFilterValue.use_recommended_transform && reader->getSampleTransformationAngle() > 0)
+  {
+    const auto axis = reader->getSampleTransformationAxis();
+    const auto normalizedAxis = FloatVec3Type(axis[0], axis[1], axis[2]).normalize();
+    const float32 norm = normalizedAxis.magnitude();
+    if(!std::isfinite(norm) || norm == 0)
+    {
+      return MakePreflightErrorResult(ebsd_reader_utilities::k_InvalidSampleTransform,
+                                      fmt::format("File '{}' has invalid header 'SampleTransformationAxis' = ({}, {}, {}). Use a rotation axis that normalizes to finite, nonzero float32 values.",
+                                                  pReadH5EbsdFilterValue.input_file_path, axis[0], axis[1], axis[2]));
+    }
+  }
 
   CreateImageGeometryAction::OriginType origin = {0.0F, 0.0F, 0.0F};
   if(auto geometryResult = image_io::GeometryOverrides::FromArguments(filterArgs).apply(pReadH5EbsdFilterValue.input_file_path, origin, spacing); geometryResult.invalid())
@@ -158,7 +186,16 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     names = angFeatures.getFilterFeatures<std::vector<std::string>>();
 
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
-    ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues);
+    if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues);
+       phaseResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
+    }
+    if(auto phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()).getPhases(), pReadH5EbsdFilterValue.input_file_path);
+       phaseIndexResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseIndexResult.errors().front().code, phaseIndexResult.errors().front().message);
+    }
   }
   else if(mManufacturer == ebsdlib::OEM::Oxford)
   {
@@ -167,7 +204,16 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     reader->setFileName(pReadH5EbsdFilterValue.input_file_path);
     names = cfeatures.getFilterFeatures<std::vector<std::string>>();
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
-    ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues);
+    if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues);
+       phaseResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseResult.errors().front().code, phaseResult.errors().front().message);
+    }
+    if(auto phaseIndexResult = ebsd_reader_utilities::ValidateH5EbsdPhaseIndices(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()).getPhases(), pReadH5EbsdFilterValue.input_file_path);
+       phaseIndexResult.invalid())
+    {
+      return MakePreflightErrorResult(phaseIndexResult.errors().front().code, phaseIndexResult.errors().front().message);
+    }
   }
   else
   {

@@ -78,6 +78,11 @@ Result<> ReadChannel5Data::operator()()
     static_cast<void>(ebsd_step_metadata::Observe<ebsdlib::CprReader::CtfFloatHeaderType>(reader, ebsdlib::Ctf::GridDistY, spacing[1]));
   }
   reader.setFileName(m_InputValues->input_file.string());
+  if(auto result = ebsd_reader_utilities::ValidateChannel5Fields(reader, m_InputValues->create_compatible_arrays, m_InputValues->edax_hexagonal_alignment); result.invalid())
+  {
+    return result;
+  }
+
   const int32_t err = reader.readFile();
   if(err < 0)
   {
@@ -104,11 +109,8 @@ Result<> ReadChannel5Data::operator()()
 // -----------------------------------------------------------------------------
 std::pair<int32, std::string> ReadChannel5Data::loadMaterialInfo(ebsdlib::CprReader* reader) const
 {
+  // EbsdLib's CprReader rejects a .cpr file whose [Phases] section lists no phases.
   const std::vector<ebsdlib::CtfPhase::Pointer> phases = reader->getPhaseVector();
-  if(phases.empty())
-  {
-    return {reader->getErrorCode(), reader->getErrorMessage()};
-  }
 
   const DataPath cellEnsembleAttributeMatrixPath = m_InputValues->data_container_name.createChildPath(m_InputValues->cell_ensemble_attribute_matrix_name);
 

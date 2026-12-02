@@ -1,5 +1,7 @@
 #include "ComputeBoundaryStrengths.hpp"
 
+#include "OrientationAnalysis/utilities/OrientationUtilities.hpp"
+
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
@@ -30,6 +32,18 @@ const std::atomic_bool& ComputeBoundaryStrengths::getCancel()
 }
 
 // -----------------------------------------------------------------------------
+Result<> ComputeBoundaryStrengths::ValidateLoadingDirection(const std::vector<float64>& loading)
+{
+  if(!orientation_utilities::NormalizeDirection(loading[0], loading[1], loading[2]).has_value())
+  {
+    return MakeErrorResult(k_InvalidLoadingDirectionError,
+                           fmt::format("The Loading Direction (XYZ) is [{}, {}, {}]. The direction needs finite components and a length greater than 0. Enter a direction such as [0, 0, 1].",
+                                       loading[0], loading[1], loading[2]));
+  }
+  return {};
+}
+
+// -----------------------------------------------------------------------------
 Result<> ComputeBoundaryStrengths::operator()()
 {
   auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
@@ -56,8 +70,9 @@ Result<> ComputeBoundaryStrengths::operator()()
   float32 f71 = NAN;
   float32 f72 = NAN;
 
-  nx::core::Vec3<float64> ld = {m_InputValues->loading[0], m_InputValues->loading[1], m_InputValues->loading[2]};
-  ld = ld.normalize();
+  // Preflight (ValidateLoadingDirection()) rejected a direction that cannot be normalized.
+  const std::array<float64, 3> normalizedLoading = orientation_utilities::NormalizeDirection(m_InputValues->loading[0], m_InputValues->loading[1], m_InputValues->loading[2]).value();
+  nx::core::Vec3<float64> ld = {normalizedLoading[0], normalizedLoading[1], normalizedLoading[2]};
 
   bool emitLaueClassWarning = false;
 

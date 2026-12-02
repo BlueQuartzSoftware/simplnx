@@ -75,6 +75,10 @@ Fit of Solution
 
 **Set Origin** replaces the input origin with the X, Y, and Z coordinates you provide. **Set Spacing** replaces the input spacing with the X, Y, and Z spacings you provide. Origins must be finite. Spacing must be finite and greater than zero. If a stored value is invalid, the reader reports the file and the invalid axis. Enable the corresponding setting to supply valid values. The default origin is zero and the default Z spacing is one.
 
+### Header validation
+
+The file must contain supported phase Symmetry values and positive scan dimensions. Preflight reports the file, header key and invalid value before it creates the geometry.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

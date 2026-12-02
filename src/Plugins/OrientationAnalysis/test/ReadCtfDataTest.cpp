@@ -1,5 +1,3 @@
-#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
-
 /*
  * This suite validates the ReadCtfDataFilter value-add independently of EbsdLib parsing.
  * The oracle checks geometry construction, phase preservation, Euler interleaving,
@@ -12,6 +10,7 @@
 #include "OrientationAnalysis/Filters/ReadCtfDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -20,11 +19,12 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
-#include <EbsdLib/Core/EbsdLibConstants.h>
-
 #include <catch2/catch.hpp>
+
+#include <EbsdLib/Core/EbsdLibConstants.h>
 
 #include <fmt/format.h>
 
@@ -34,7 +34,6 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 using namespace nx::core::constants;
 using namespace nx::core::unit_test;
@@ -439,29 +438,26 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Out-of-Range Phase Value reje
 }
 
 //------------------------------------------------------------------------------
-// Header-only preflight accepts ZCells 0. EbsdLib 3.1.4 rejects it during
-// readFile(), and execute propagates -102312 before raster-order validation.
-//------------------------------------------------------------------------------
-TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Zero ZCells rejected at execute (-102312)", "[OrientationAnalysis][ReadCtfDataFilter]")
+// Explicit zero is invalid; an absent ZCells key retains the reader's one-slice default.
+TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Zero ZCells preflight rejected (-67601)", "[OrientationAnalysis][ReadCtfDataFilter]")
 {
-  unit_test::LoadPlugins();
-
-  const fs::path inputCtfFile = WriteCtfFile("read_ctf_vv_zero_zcells.ctf", MakeToyCtf("ZCells\t0\n"));
-
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "read_ctf_vv_zero_zcells.ctf";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  WriteCtfFile(path.filename().string(), MakeToyCtf("ZCells\t0\n"));
   ReadCtfDataFilter filter;
-  DataStructure dataStructure;
-  Arguments args = MakeDefaultArgs(inputCtfFile);
-
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-
-  auto executeResult = filter.execute(dataStructure, args);
+  DataStructure ds;
+  const auto args = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, args).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors()[0].code == -67601);
+  REQUIRE(result.errors()[0].message.find("ZCells") != std::string::npos);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
+  const auto executeResult = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().size() == 1);
-  REQUIRE(executeResult.result.errors()[0].code == -102312);
-  REQUIRE(executeResult.result.errors()[0].message.find("ZCells") != std::string::npos);
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  REQUIRE(executeResult.result.errors()[0].code == -67601);
 }
 
 //------------------------------------------------------------------------------
@@ -670,4 +666,52 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: SIMPL Backwards Compatibility
       CHECK(args.value<std::string>(ReadCtfDataFilter::k_CellEnsembleAttributeMatrixName_Key) == "CellEnsembleData");
     }
   }
+}
+
+TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation symmetry", "[OrientationAnalysis][ReadCtfDataFilter]")
+{
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.ctf";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto phase = k_TwoPhaseBlock;
+  phase.replace(phase.find("\t9\t"), 3, "\t999\t");
+  WriteCtfFile(path.filename().string(), MakeToyCtf("", phase));
+  DataStructure ds;
+  ReadCtfDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == -67600);
+}
+TEST_CASE("OrientationAnalysis::ReadCtfData: HeaderValidation steps", "[OrientationAnalysis][ReadCtfDataFilter]")
+{
+  const auto* const valuePtr = GENERATE("-1", "nan", "inf");
+  const auto* const keyPtr = GENERATE("XStep", "YStep");
+  const auto* const slicesPtr = GENERATE("", "ZCells\t2\n");
+  CAPTURE(valuePtr, keyPtr, slicesPtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_step.ctf";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto contents = MakeToyCtf(slicesPtr);
+  const auto pos = contents.find(std::string(keyPtr) + "\t") + std::string(keyPtr).size() + 1;
+  contents.replace(pos, contents.find('\n', pos) - pos, valuePtr);
+  WriteCtfFile(path.filename().string(), contents);
+  DataStructure ds;
+  ReadCtfDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  // A stored step that is not finite and positive is invalid spacing (-1556), which Set Spacing can replace.
+  REQUIRE(result.errors()[0].code == -1556);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
 }

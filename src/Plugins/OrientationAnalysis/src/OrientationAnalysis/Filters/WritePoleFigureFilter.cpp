@@ -1,9 +1,9 @@
 #include "WritePoleFigureFilter.hpp"
 
 #include "OrientationAnalysis/Filters/Algorithms/WritePoleFigure.hpp"
-#include "OrientationAnalysis/utilities/LatoBold.hpp"
 #include "OrientationAnalysis/utilities/SIMPLConversion.hpp"
 
+#include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
@@ -21,10 +21,8 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
-#include "simplnx/Utilities/Fonts/Fonts.hpp"
 
-#define CANVAS_ITY_IMPLEMENTATION
-#include <canvas_ity.hpp>
+#include <EbsdLib/Utilities/PoleFigureCompositor.h>
 
 #include <filesystem>
 namespace fs = std::filesystem;
@@ -33,22 +31,12 @@ using namespace nx::core;
 
 namespace
 {
-
-/**
- * @brief Measures the width of the letter X at the selected font size.
- * @param imageSize Temporary canvas width and height in pixels.
- * @param fontPtSize Font size in points.
- * @return Measured text width in pixels.
- */
-float32 GetXCharWidth(int32 imageSize, float32 fontPtSize)
-{
-  std::vector<unsigned char> mLatoBold;
-  fonts::Base64Decode(fonts::k_LatoBoldBase64, mLatoBold);
-
-  canvas_ity::canvas tempContext(imageSize, imageSize);
-  tempContext.set_font(mLatoBold.data(), static_cast<int>(mLatoBold.size()), fontPtSize);
-  return tempContext.measure_text("X");
-}
+constexpr int32 k_MinImageSize = 128;
+constexpr int32 k_MaxImageSize = 8000;
+constexpr int32 k_MinLambertSize = 16;
+constexpr int32 k_MaxLambertSize = 1024;
+constexpr int32 k_MinNumColors = 4;
+constexpr int32 k_MaxNumColors = 256;
 
 } // namespace
 
@@ -85,15 +73,16 @@ Parameters WritePoleFigureFilter::parameters() const
   // Create the filter parameter descriptors.
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<StringParameter>(k_Title_Key, "Figure Title", "The title to place at the top of the Pole Figure", "Figure Title"));
-  params.insert(std::make_unique<Int32ParameterType>(k_ImageSize_Key, "Image Size (Square Pixels)", "The number of pixels that define the height and width of **each** output pole figure", 512));
+  params.insert(std::make_unique<Int32ParameterType>(k_ImageSize_Key, "Image Size (Square Pixels)", "The height and width of each output pole figure, from 128 to 8000 pixels (inclusive).", 512));
 
   params.insert(std::make_unique<ChoicesParameter>(k_ImageLayout_Key, "Image Layout", "How to layout the 3 pole figures. 0=Horizontal, 1=Vertical, 2=Square", 0,
                                                    ChoicesParameter::ChoicesType{"Horizontal", "Vertical", "Square"}));
 
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_GenerationAlgorithm_Key, "Pole Figure Type", "The type of pole figure generated. 0=Color, 1=Discrete", 0,
                                                                     ChoicesParameter::ChoicesType{"Color Intensity", "Discrete"}));
-  params.insert(std::make_unique<Int32ParameterType>(k_LambertSize_Key, "Lambert Image Size (Pixels)", "The height/width of the internal Lambert Square that is used for interpolation", 64));
-  params.insert(std::make_unique<Int32ParameterType>(k_NumColors_Key, "Number of Colors", "The number of colors to use for the Color Intensity pole figures", 32));
+  params.insert(std::make_unique<Int32ParameterType>(k_LambertSize_Key, "Lambert Image Size (Pixels)",
+                                                     "The height and width of the internal Lambert square used for interpolation with Color Intensity, from 16 to 1024 pixels (inclusive).", 64));
+  params.insert(std::make_unique<Int32ParameterType>(k_NumColors_Key, "Number of Colors", "The number of colors for Color Intensity pole figures, from 4 to 256 (inclusive).", 32));
   params.insert(
       std::make_unique<Int32ParameterType>(k_DiscreteMarkerRadius_Key, "Discrete Marker Radius (Pixels)", "Radius of each discrete pole marker. Only used for the Discrete pole figure type.", 3));
   params.insert(std::make_unique<ChoicesParameter>(
@@ -197,12 +186,30 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
 
   PreflightResult preflightResult;
 
-  if(pImageSizeValue <= 0)
+  ErrorCollectionType samplingErrors;
+  if(pImageSizeValue < k_MinImageSize || pImageSizeValue > k_MaxImageSize)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-680002, fmt::format("'Image Size (Square Pixels)' must be greater than zero. Value given: {}", pImageSizeValue)), .output_values = {}};
+    samplingErrors.push_back({-680002, fmt::format("'Image Size (Square Pixels)' is {}. Select a value from {} to {} (inclusive).", pImageSizeValue, k_MinImageSize, k_MaxImageSize)});
+  }
+  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == to_underlying(WritePoleFigure::Algorithm::LambertProjection))
+  {
+    const auto pLambertSizeValue = filterArgs.value<int32>(k_LambertSize_Key);
+    if(pLambertSizeValue < k_MinLambertSize || pLambertSizeValue > k_MaxLambertSize)
+    {
+      samplingErrors.push_back({-680004, fmt::format("'Lambert Image Size (Pixels)' is {}. Select a value from {} to {} (inclusive).", pLambertSizeValue, k_MinLambertSize, k_MaxLambertSize)});
+    }
+    const auto pNumColorsValue = filterArgs.value<int32>(k_NumColors_Key);
+    if(pNumColorsValue < k_MinNumColors || pNumColorsValue > k_MaxNumColors)
+    {
+      samplingErrors.push_back({-680005, fmt::format("'Number of Colors' is {}. Select a value from {} to {} (inclusive).", pNumColorsValue, k_MinNumColors, k_MaxNumColors)});
+    }
+  }
+  if(!samplingErrors.empty())
+  {
+    return {.output_actions = {nonstd::make_unexpected(std::move(samplingErrors))}, .output_values = {}};
   }
   // The marker radius is only active (and only used) for the Discrete pole figure type.
-  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == 1ULL)
+  if(filterArgs.value<ChoicesParameter::ValueType>(k_GenerationAlgorithm_Key) == to_underlying(WritePoleFigure::Algorithm::Discrete))
   {
     const auto pDiscreteMarkerRadiusValue = filterArgs.value<int32>(k_DiscreteMarkerRadius_Key);
     if(pDiscreteMarkerRadiusValue < 1)
@@ -222,34 +229,13 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  // Calculate output dimensions from the image size, margins, and text width.
-  float32 fontPtSize = pImageSizeValue / 16.0f;
-  float32 margins = pImageSizeValue / 32.0f;
-
-  float32 xCharWidth = GetXCharWidth(pImageSizeValue, fontPtSize);
-
-  int32 pageWidth = 0;
-  int32 pageHeight = margins + fontPtSize;
-  // Reserve one square subcanvas for each pole figure.
-  float32 subCanvasWidth = margins + pImageSizeValue + xCharWidth + margins;
-  float32 subCanvasHeight = margins + fontPtSize + pImageSizeValue + fontPtSize * 2 + margins * 2;
-  if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == WritePoleFigure::LayoutType::Horizontal)
+  // Size the output page with the same layout function that renders it, so preflight and execute agree.
   {
-    pageWidth = subCanvasWidth * 4;
-    pageHeight = pageHeight + subCanvasHeight;
-  }
-  else if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == WritePoleFigure::LayoutType::Vertical)
-  {
-    pageWidth = subCanvasWidth;
-    pageHeight = pageHeight + subCanvasHeight * 4.0f;
-  }
-  else if(static_cast<WritePoleFigure::LayoutType>(pImageLayoutValue) == nx::core::WritePoleFigure::LayoutType::Square)
-  {
-    pageWidth = subCanvasWidth * 2.0f;
-    pageHeight = pageHeight + subCanvasHeight * 2.0f;
-  }
-  {
-    const std::vector<size_t> dims = {1ULL, static_cast<usize>(pageHeight), static_cast<usize>(pageWidth)};
+    ebsdlib::CompositePoleFigureConfiguration_t layoutConfig;
+    layoutConfig.imageDim = pImageSizeValue;
+    layoutConfig.layoutType = static_cast<ebsdlib::PoleFigureLayoutType>(pImageLayoutValue);
+    const ebsdlib::LayoutMetrics layout = ebsdlib::PoleFigureCompositor::computeLayoutMetrics(layoutConfig);
+    const std::vector<usize> dims = {static_cast<usize>(layout.pageWidth), static_cast<usize>(layout.pageHeight), 1ULL};
     auto createImageGeometryAction = std::make_unique<CreateImageGeometryAction>(pOutputImageGeometryPath, dims, std::vector<float>{0.0f, 0.0f, 0.0f}, std::vector<float>{1.0f, 1.0f, 1.0f},
                                                                                  write_pole_figure::k_ImageAttrMatName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createImageGeometryAction));

@@ -10,7 +10,7 @@ This filter reads data from a single `.h5oina` file (the HDF5-based export from 
 
 Each measurement is placed at the grid cell computed from its own `X` and `Y` values and the step sizes, so files whose rows are not stored in grid order are still imported correctly; a file that lists the same cell twice is rejected with an error.
 
-The **Origin** and **Z Spacing (Microns)** parameters supply the output origin and Z spacing. The filter reads X and Y spacing from the file without an override. Invalid in-plane spacing produces an error that identifies the scan. An invalid origin produces a geometry validation error that identifies the Image Geometry.
+The **Origin** and **Z Spacing (Microns)** parameters supply the output origin and Z spacing. The filter reads X and Y spacing from the file without an override. Invalid in-plane spacing produces an error that identifies the scan. Each **Origin** component (x, y, z) must be a finite value; preflight rejects NaN and infinity.
 
 ### What This Filter Produces
 
@@ -143,6 +143,10 @@ un-indexed points refer to.
 | `CrystalStructures` | uint32 | 1 | Mapped from the file's Laue group; 999 in tuple 0 |
 | `LatticeConstants` | float32 | 6 | a, b, c then alpha, beta, gamma in **degrees**; all zero in tuple 0 |
 | `MaterialName` | string | 1 | `"Invalid Phase"` in tuple 0 |
+
+### Header validation
+
+Each phase must have a supported Laue Group. Preflight rejects an unsupported value with the file, phase and value in the error message. The informational Space Group remains optional and does not determine the crystal structure.
 
 % Auto generated parameter table will be inserted here
 

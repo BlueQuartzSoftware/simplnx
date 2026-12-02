@@ -23,6 +23,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <vector>
 
@@ -776,4 +777,187 @@ TEST_CASE("OrientationAnalysis::ReadChannel5DataFilter: override invalid stored 
   unit_test::RequireBadReaderMetadata(filter, args, cpr, true);
   unit_test::SetReaderGeometryOverrides(args, {4, -3, 8}, {2, 3, 4});
   unit_test::RequireReaderGeometryExecution(filter, args, k_DataContainerPath, {4, -3, 8}, {2, 3, 4});
+}
+
+TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation", "[OrientationAnalysis][ReadChannel5Data]")
+{
+  const auto* const fieldPtr = GENERATE("xCells=1", "yCells=1", "GridDistX=0.25", "GridDistY=0.5", "LaueGroup=11");
+  const auto* const valuePtr = GENERATE("-1", "0");
+  CAPTURE(fieldPtr, valuePtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.cpr";
+  auto crc = path;
+  crc.replace_extension(".crc");
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+    fs::remove(crc, ec);
+  });
+  REQUIRE(WriteSyntheticChannel5Files(path, crc, 1, 1));
+  std::ifstream input(path);
+  std::string contents((std::istreambuf_iterator<char>(input)), {});
+  input.close();
+  const auto pos = contents.find(fieldPtr);
+  REQUIRE(pos != std::string::npos);
+  const auto prefix = std::string(fieldPtr).substr(0, std::string(fieldPtr).find('=') + 1);
+  contents.replace(pos, std::string(fieldPtr).size(), prefix + valuePtr);
+  {
+    std::ofstream output(path);
+    output << contents;
+  }
+  DataStructure ds;
+  ReadChannel5DataFilter filter;
+  const auto argsForValidation = SyntheticChannel5Arguments(path, false);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == (prefix == "LaueGroup=" ? -67600 : prefix.find("Cells") != std::string::npos ? -67601 : -1556));
+}
+
+TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation count limits and nonfinite steps", "[OrientationAnalysis][ReadChannel5Data]")
+{
+  const std::string field = GENERATE("xCells=1", "yCells=1", "GridDistX=0.25", "GridDistY=0.5");
+  const int variant = GENERATE(0, 1);
+  const bool cells = field.find("Cells") != std::string::npos;
+  const std::string value = cells ? (variant == 0 ? "2147483648" : "65536") : (variant == 0 ? "nan" : "inf");
+  CAPTURE(field, value);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_limits.cpr";
+  auto crc = path;
+  crc.replace_extension(".crc");
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+    fs::remove(crc, ec);
+  });
+  REQUIRE(WriteSyntheticChannel5Files(path, crc, 1, 1));
+  std::ifstream input(path);
+  std::string contents((std::istreambuf_iterator<char>(input)), {});
+  input.close();
+  const auto prefix = field.substr(0, field.find('=') + 1);
+  contents.replace(contents.find(field), field.size(), prefix + value);
+  if(cells && variant == 1)
+  {
+    const std::string other = field == "xCells=1" ? "yCells=1" : "xCells=1";
+    contents.replace(contents.find(other), other.size(), other.substr(0, other.find('=') + 1) + "65536");
+  }
+  {
+    std::ofstream output(path);
+    output << contents;
+  }
+  DataStructure ds;
+  ReadChannel5DataFilter filter;
+  const auto argsForValidation = SyntheticChannel5Arguments(path, false);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == (cells ? (variant == 0 ? -67604 : -67605) : -1556));
+}
+
+TEST_CASE("OrientationAnalysis::ReadChannel5Data: StructuralValidation required fields", "[OrientationAnalysis][ReadChannel5Data]")
+{
+  const int field = GENERATE(2, 3, 4);
+  CAPTURE(field);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "structural.cpr";
+  auto crc = path;
+  crc.replace_extension("crc");
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+    fs::remove(crc, ec);
+  });
+  REQUIRE(WriteSyntheticChannel5Files(path, crc, 1, 1));
+  DataStructure directDs;
+  ApplySyntheticChannel5RegularActions(directDs, path);
+  std::ifstream input(path);
+  std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+  input.close();
+  const std::string from = "Field" + std::to_string(field) + "=" + std::to_string(field + 1);
+  const auto pos = text.find(from);
+  REQUIRE(pos != std::string::npos);
+  text.replace(pos, from.size(), "Field" + std::to_string(field) + "=8");
+  {
+    std::ofstream output(path);
+    output << text;
+  }
+  Arguments args;
+  args.insertOrAssign(ReadChannel5DataFilter::k_InputFile_Key, std::make_any<fs::path>(path));
+  args.insertOrAssign(ReadChannel5DataFilter::k_CreateCompatibleArrays_Key, std::make_any<bool>(true));
+  DataStructure ds;
+  ReadChannel5DataFilter filter;
+  auto result = filter.preflight(ds, args).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -67615);
+  auto values = SyntheticChannel5InputValues(path);
+  const std::atomic_bool cancel = false;
+  auto direct = ReadChannel5Data(directDs, {}, cancel, &values)();
+  SIMPLNX_RESULT_REQUIRE_INVALID(direct);
+  REQUIRE(direct.errors().front().code == -67615);
+  if(field == 4)
+  {
+    args.insertOrAssign(ReadChannel5DataFilter::k_CreateCompatibleArrays_Key, std::make_any<bool>(false));
+    args.insertOrAssign(ReadChannel5DataFilter::k_EdaxHexagonalAlignment_Key, std::make_any<bool>(true));
+    auto aligned = filter.preflight(ds, args).output_actions;
+    SIMPLNX_RESULT_REQUIRE_INVALID(aligned);
+    REQUIRE(aligned.errors().front().code == -67615);
+    values.create_compatible_arrays = false;
+    values.edax_hexagonal_alignment = true;
+    auto alignedDirect = ReadChannel5Data(directDs, {}, cancel, &values)();
+    SIMPLNX_RESULT_REQUIRE_INVALID(alignedDirect);
+    REQUIRE(alignedDirect.errors().front().code == -67615);
+  }
+}
+
+TEST_CASE("OrientationAnalysis::ReadChannel5Data: Empty phase list", "[OrientationAnalysis][ReadChannel5Data]")
+{
+  constexpr int32 k_CprNoPhasesError = -102300;
+  const fs::path cprPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadChannel5Data_NoPhases.cpr";
+  const fs::path crcPath = cprPath.parent_path() / "ReadChannel5Data_NoPhases.crc";
+  const auto fileGuard = MakeScopeGuard([&cprPath, &crcPath]() noexcept {
+    std::error_code errorCode;
+    fs::remove(cprPath, errorCode);
+    fs::remove(crcPath, errorCode);
+  });
+  REQUIRE(WriteSyntheticChannel5Files(cprPath, crcPath, 2, 2));
+
+  // Replace the phase sections with an empty [Phases] section.
+  std::string cprText;
+  {
+    std::ifstream cprFile(cprPath, std::ios::binary);
+    REQUIRE(cprFile.is_open());
+    cprText.assign(std::istreambuf_iterator<char>(cprFile), std::istreambuf_iterator<char>());
+  }
+  const usize phasesStart = cprText.find("[Phases]");
+  const usize fieldsStart = cprText.find("[Fields]");
+  REQUIRE(phasesStart != std::string::npos);
+  REQUIRE(fieldsStart != std::string::npos);
+  cprText.replace(phasesStart, fieldsStart - phasesStart, "[Phases]\nCount=0\n\n");
+  {
+    std::ofstream cprFile(cprPath, std::ios::binary | std::ios::trunc);
+    REQUIRE(cprFile.is_open());
+    cprFile << cprText;
+  }
+
+  ReadChannel5DataFilter filter;
+  Arguments args;
+  args.insertOrAssign(ReadChannel5DataFilter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(cprPath));
+  args.insertOrAssign(ReadChannel5DataFilter::k_CreateCompatibleArrays_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ReadChannel5DataFilter::k_EdaxHexagonalAlignment_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ReadChannel5DataFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(k_DataContainerPath));
+  args.insertOrAssign(ReadChannel5DataFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(k_CellDataWithSpaces));
+  args.insertOrAssign(ReadChannel5DataFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(k_EnsembleAttributeMatrix));
+
+  SECTION("Preflight and execute report the empty phase list")
+  {
+    DataStructure dataStructure;
+    auto preflightResult = filter.preflight(dataStructure, args).output_actions;
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult);
+    // EbsdLib's CprReader rejects a .cpr file without phases (-102300).
+    REQUIRE(preflightResult.errors()[0].code == k_CprNoPhasesError);
+    auto executeResult = filter.execute(dataStructure, args).result;
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult);
+    REQUIRE(executeResult.errors()[0].code == k_CprNoPhasesError);
+  }
 }

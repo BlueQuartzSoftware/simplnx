@@ -2,6 +2,8 @@
 
 #include "ComputeGBCDPoleFigureDirect.hpp" // for ComputeGBCDPoleFigureInputValues
 
+#include "OrientationAnalysis/utilities/OrientationUtilities.hpp"
+
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -70,9 +72,10 @@ public:
     ebsdlib::Matrix3X3<float32> sym2t;
 
     float32 misAngle = m_MisorientationRotation[0] * nx::core::constants::k_PiOver180F;
-    nx::core::FloatVec3Type normAxis = {m_MisorientationRotation[1], m_MisorientationRotation[2], m_MisorientationRotation[3]};
-    normAxis = normAxis.normalize();
-    ebsdlib::Matrix3X3<float32> dg = ebsdlib::AxisAngleFType(normAxis[0], normAxis[1], normAxis[2], misAngle).toOrientationMatrix().toGMatrix();
+    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
+    const std::array<float64, 3> normAxis = orientation_utilities::NormalizeDirection(m_MisorientationRotation[1], m_MisorientationRotation[2], m_MisorientationRotation[3]).value();
+    ebsdlib::Matrix3X3<float32> dg =
+        ebsdlib::AxisAngleFType(static_cast<float32>(normAxis[0]), static_cast<float32>(normAxis[1]), static_cast<float32>(normAxis[2]), misAngle).toOrientationMatrix().toGMatrix();
     ebsdlib::Matrix3X3<float32> dgt = dg.transpose();
 
     int32 nSym = m_OrientOps->getNumSymOps();

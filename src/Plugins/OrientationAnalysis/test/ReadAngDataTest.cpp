@@ -1,5 +1,3 @@
-#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
-
 /*
  * This suite validates the ReadAngDataFilter value-add independently of EbsdLib parsing.
  * The inline oracle checks geometry construction, array creation, phase remapping,
@@ -12,6 +10,7 @@
 #include "OrientationAnalysis/Filters/ReadAngDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -20,6 +19,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -31,7 +31,6 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-
 using namespace nx::core;
 using namespace nx::core::constants;
 using namespace nx::core::unit_test;
@@ -499,6 +498,98 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: SIMPL Backwards Compatibility
       CHECK(args.value<std::string>(ReadAngDataFilter::k_CellAttributeMatrixName_Key) == "CellData");
       CHECK(args.value<std::string>(ReadAngDataFilter::k_CellEnsembleAttributeMatrixName_Key) == "CellEnsembleData");
     }
+  }
+}
+
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation symmetry", "[OrientationAnalysis][ReadAngDataFilter]")
+{
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_header.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto phase = k_PhaseBlock;
+  phase.replace(phase.find("43"), 2, "999");
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + phase + SqrGridBlock() + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == -67600);
+  REQUIRE(result.errors()[0].message.find("999") != std::string::npos);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
+}
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation steps", "[OrientationAnalysis][ReadAngDataFilter]")
+{
+  const auto* const valuePtr = GENERATE("-1", "0", "nan", "1e999");
+  const auto* const keyPtr = GENERATE("XSTEP", "YSTEP");
+  CAPTURE(valuePtr, keyPtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_step.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto grid = SqrGridBlock();
+  const auto pos = grid.find(std::string(keyPtr) + ": ") + std::string(keyPtr).size() + 2;
+  grid.replace(pos, grid.find('\n', pos) - pos, valuePtr);
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + k_PhaseBlock + grid + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  // The filter observes the stored step, so every value reaches the spacing check as invalid spacing (-1556), which
+  // Set Spacing can replace.
+  REQUIRE(result.errors()[0].code == -1556);
+  REQUIRE(result.errors()[0].message.find(path.string()) != std::string::npos);
+}
+
+TEST_CASE("OrientationAnalysis::ReadAngData: HeaderValidation dimensions", "[OrientationAnalysis][ReadAngDataFilter]")
+{
+  const auto* const valuePtr = GENERATE("-1", "0", "valid");
+  const auto* const keyPtr = GENERATE("NCOLS_EVEN", "NROWS");
+  CAPTURE(valuePtr, keyPtr);
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_dimension.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(path, ec);
+  });
+  auto grid = SqrGridBlock();
+  const auto pos = grid.find(std::string(keyPtr) + ": ") + std::string(keyPtr).size() + 2;
+  if(std::string(valuePtr) != "valid")
+  {
+    grid.replace(pos, grid.find('\n', pos) - pos, valuePtr);
+  }
+  WriteAngFile(path.filename().string(), k_HeaderPrefix + k_PhaseBlock + grid + k_DataBlock);
+  DataStructure ds;
+  ReadAngDataFilter filter;
+  const auto argsForValidation = MakeDefaultArgs(path);
+  auto result = filter.preflight(ds, argsForValidation).output_actions;
+  if(std::string(valuePtr) == "valid")
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    const auto executeResult = filter.execute(ds, argsForValidation);
+    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+    unit_test::CheckArraysInheritTupleDims(ds);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto executeResult = filter.execute(ds, argsForValidation);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
+  REQUIRE(result.errors()[0].code == -67601);
+  for(const auto& error : {result.errors()[0], executeResult.result.errors()[0]})
+  {
+    REQUIRE(error.message.find(keyPtr) != std::string::npos);
+    REQUIRE(error.message.find(valuePtr) != std::string::npos);
+    REQUIRE(error.message.find(path.string()) != std::string::npos);
   }
 }
 

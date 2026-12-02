@@ -117,7 +117,7 @@ private:
   /**
    * @brief Loads ensemble data from the parsed reader.
    * @param reader Provides parsed Channel 5 data.
-   * @return Reader error code and message.
+   * @return Reader error code and message, or {0, ""} on success.
    */
   std::pair<int32, std::string> loadMaterialInfo(ebsdlib::CprReader* reader) const;
 

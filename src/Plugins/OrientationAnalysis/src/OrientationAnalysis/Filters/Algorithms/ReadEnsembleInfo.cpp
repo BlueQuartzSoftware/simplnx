@@ -9,6 +9,10 @@
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
+#include <charconv>
+#include <exception>
+#include <limits>
+
 using namespace nx::core;
 
 namespace
@@ -59,7 +63,6 @@ ReadEnsembleInfo::ReadEnsembleInfo(DataStructure& dataStructure, const IFilter::
 }
 
 // -----------------------------------------------------------------------------
-
 // -----------------------------------------------------------------------------
 const std::atomic_bool& ReadEnsembleInfo::getCancel()
 {
@@ -75,81 +78,85 @@ Result<> ReadEnsembleInfo::operator()()
 // -----------------------------------------------------------------------------
 Result<> ReadEnsembleInfo::readFile()
 {
-  auto& cellEnsembleAttributeMatrix = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->cell_ensemble_attribute_matrix_name);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_name);
   auto& phaseTypes = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->phase_types_array_name);
 
-  int32 numPhases = 0;
-  ini::IniFile inputIni;
-  inputIni.load(m_InputValues->input_file);
-  numPhases = inputIni[k_EnsembleInfo][k_NumberPhases].as<int32>(); // read number of phases from input file
-
-  // Figure out if we are reading contiguous groups
-  std::vector<bool> visited(numPhases + 1, false);
-  visited[0] = true; // this is DREAM3D's internal, which is always visited.
-
+  auto phases = ReadEnsembleFile(m_InputValues->input_file);
+  if(phases.invalid())
+  {
+    return ConvertResult(std::move(phases));
+  }
   crystalStructures.fill(ebsdlib::CrystalStructure::UnknownCrystalStructure);
-  phaseTypes.fill(static_cast<PhaseType::EnumType>(PhaseType::Type::Unknown));
-  for(int32 index = 1; index < numPhases + 1; index++)
+  phaseTypes.fill(static_cast<uint32>(PhaseType::Type::Unknown));
+  for(usize index = 0; index < phases.value().size(); ++index)
   {
-    std::string group = string_utilities::Number(index);
-
-    // Check to make sure the user has something for each of the Crystal Structure and Phase Type
-    if(inputIni.count(group) == 0)
-    {
-      return MakeErrorResult(-13004, fmt::format("Could not find the group name {} from the input file '{}'", group, m_InputValues->input_file));
-    }
-    if(inputIni[group].count(k_CrystalStructure) == 0)
-    {
-      return MakeErrorResult(-13005, fmt::format("Could not find the key {} in phase group {} from the input file '{}'", group, k_CrystalStructure, m_InputValues->input_file));
-    }
-    if(inputIni[group].count(k_PhaseType) == 0)
-    {
-      return MakeErrorResult(-13006, fmt::format("Could not find the key {} in phase group {} from the input file '{}'", group, k_PhaseType, m_InputValues->input_file));
-    }
-
-    auto crystalString = inputIni[group][k_CrystalStructure].as<std::string>();
-    auto phaseTypeString = inputIni[group][k_PhaseType].as<std::string>();
-
-    uint32 crystalStruct = ebsdlib::CrystalStructure::UnknownCrystalStructure;
-    if(KEnsembleCrystalInfoLookup.contains(crystalString))
-    {
-      crystalStruct = KEnsembleCrystalInfoLookup[crystalString];
-    }
-    auto pType = static_cast<PhaseType::EnumType>(PhaseType::Type::Unknown);
-    if(KEnsemblePhaseTypeInfoLookup.contains(phaseTypeString))
-    {
-      pType = KEnsemblePhaseTypeInfoLookup[phaseTypeString];
-    }
-
-    // Check to see if the Crystal Structure string was valid
-    if(crystalStruct == ebsdlib::CrystalStructure::UnknownCrystalStructure) // The crystal structure name read from the file was not found in the lookup table
-    {
-      return MakeErrorResult(-13007, fmt::format("Incorrect crystal structure name '{}'", crystalString));
-    }
-
-    crystalStructures[index] = crystalStruct;
-
-    // now check to see if the Phase type string was valid.
-    if(pType == static_cast<PhaseType::EnumType>(PhaseType::Type::Unknown))
-    {
-      return MakeErrorResult(-13008, fmt::format("Incorrect phase type name '{}'", phaseTypeString));
-    }
-
-    phaseTypes[index] = pType;
-
-    visited[index] = true;
+    crystalStructures[index] = phases.value()[index][0];
+    phaseTypes[index] = phases.value()[index][1];
   }
-
-  // Make sure we visited all the groups.
-  for(std::vector<bool>::size_type i = 0; i < visited.size(); i++)
-  {
-    if(!visited[i])
-    {
-      return MakeErrorResult(-13009, fmt::format("Phase '{}' did not have entries in the file. Phase numbering must start at 1 and no phases may be skipped",
-                                                 i)); // The phase type name read from the file was not found in the lookup table
-    }
-  }
-
   return {};
+}
+
+Result<std::vector<std::array<uint32, 2>>> ReadEnsembleInfo::ReadEnsembleFile(const std::string& file)
+{
+  using PhaseValuesType = std::vector<std::array<uint32, 2>>;
+  ini::IniFile inputIni;
+  // The INI parser throws on malformed input. Preflight calls this function, so report the failure as an error.
+  try
+  {
+    inputIni.load(file);
+  } catch(const std::exception& exception)
+  {
+    return MakeErrorResult<PhaseValuesType>(-13010, fmt::format("File '{}' is not a valid INI file ({}). Correct the file format.", file, exception.what()));
+  }
+  if(!inputIni.contains(k_EnsembleInfo))
+  {
+    return MakeErrorResult<PhaseValuesType>(-13001, fmt::format("File '{}' has no group '{}'.", file, k_EnsembleInfo));
+  }
+  if(!inputIni[k_EnsembleInfo].contains(k_NumberPhases))
+  {
+    return MakeErrorResult<PhaseValuesType>(-13002, fmt::format("File '{}' group '{}' has no key '{}'.", file, k_EnsembleInfo, k_NumberPhases));
+  }
+  const auto numPhasesString = inputIni[k_EnsembleInfo][k_NumberPhases].as<std::string>();
+  int64 numPhases = 0;
+  const char* const numPhasesEndPtr = numPhasesString.data() + numPhasesString.size();
+  if(const auto [ptr, ec] = std::from_chars(numPhasesString.data(), numPhasesEndPtr, numPhases); ec != std::errc{} || ptr != numPhasesEndPtr)
+  {
+    return MakeErrorResult<PhaseValuesType>(-13011, fmt::format("File '{}' has Number_Phases = '{}'. Use a whole number.", file, numPhasesString));
+  }
+  if(numPhases <= 0 || numPhases > std::numeric_limits<int32>::max())
+  {
+    return MakeErrorResult<PhaseValuesType>(-13003, fmt::format("File '{}' has Number_Phases = {}. Use a positive phase count.", file, numPhases));
+  }
+  PhaseValuesType values{{ebsdlib::CrystalStructure::UnknownCrystalStructure, static_cast<uint32>(PhaseType::Type::Unknown)}};
+  for(int64 index = 1; index <= numPhases; ++index)
+  {
+    const std::string group = std::to_string(index);
+    if(!inputIni.contains(group))
+    {
+      return MakeErrorResult<PhaseValuesType>(-13004, fmt::format("File '{}' has no phase group '{}'. Number phases consecutively from 1.", file, group));
+    }
+    if(!inputIni[group].contains(k_CrystalStructure))
+    {
+      return MakeErrorResult<PhaseValuesType>(-13005, fmt::format("File '{}' phase group '{}' has no key '{}'.", file, group, k_CrystalStructure));
+    }
+    if(!inputIni[group].contains(k_PhaseType))
+    {
+      return MakeErrorResult<PhaseValuesType>(-13006, fmt::format("File '{}' phase group '{}' has no key '{}'.", file, group, k_PhaseType));
+    }
+    const auto crystalString = inputIni[group][k_CrystalStructure].as<std::string>();
+    const auto phaseString = inputIni[group][k_PhaseType].as<std::string>();
+    const auto crystal = KEnsembleCrystalInfoLookup.find(crystalString);
+    const auto phase = KEnsemblePhaseTypeInfoLookup.find(phaseString);
+    if(crystal == KEnsembleCrystalInfoLookup.end())
+    {
+      return MakeErrorResult<PhaseValuesType>(
+          -13007, fmt::format("File '{}' phase '{}' has invalid CrystalStructure '{}'. Use a crystal structure listed in the filter documentation.", file, group, crystalString));
+    }
+    if(phase == KEnsemblePhaseTypeInfoLookup.end() || phase->second == static_cast<uint32>(PhaseType::Type::Unknown))
+    {
+      return MakeErrorResult<PhaseValuesType>(-13008, fmt::format("File '{}' phase '{}' has invalid PhaseType '{}'. Use a phase type listed in the filter documentation.", file, group, phaseString));
+    }
+    values.push_back({crystal->second, phase->second});
+  }
+  return {std::move(values)};
 }

@@ -2,6 +2,7 @@
 
 #include "OrientationAnalysis/OrientationAnalysis_export.hpp"
 #include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
+#include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -73,16 +74,40 @@ public:
   IEbsdOemReader& operator=(const IEbsdOemReader&) = delete;
   IEbsdOemReader& operator=(IEbsdOemReader&&) noexcept = delete;
 
+  /// Error code for an EbsdLib failure while the full scan is read.
+  static constexpr int32 k_ScanReadError = -8970;
+  /// Error code for an EbsdLib failure while the header of the scan being imported is read.
+  static constexpr int32 k_ScanHeaderReadError = -8973;
+  /// Error code for an EbsdLib failure while the header of the first selected scan is read.
+  static constexpr int32 k_FirstScanHeaderReadError = -8974;
+
   /**
    * @brief Loads scans in selection order and copies them to the requested Z stacking order.
-   * @return Reader, phase-metadata, or derived copy errors.
+   * @return Reader, phase-metadata, scan-dimension mismatch, or derived copy errors.
    *
    * The method sets the destination geometry unit to micrometers before import.
    */
   Result<> execute()
   {
+    if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
+    {
+      if(m_DataStructure.getDataAs<ImageGeom>(m_InputValues->image_geometry_path) == nullptr)
+      {
+        return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch, fmt::format("File '{}' has no destination geometry '{}'. Apply preflight actions before import.",
+                                                                                            m_Reader->getFileName(), m_InputValues->image_geometry_path.toString()));
+      }
+    }
     auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
     imageGeom.setUnits(IGeometry::LengthUnit::Micrometer);
+
+    if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
+    {
+      // Every scan is compared with the first one; read its header once for the whole import.
+      if(Result<> firstResult = loadFirstScanHeader(); firstResult.invalid())
+      {
+        return firstResult;
+      }
+    }
 
     const auto& scanNames = m_InputValues->selected_scan_names.scan_names;
     int index = 0;
@@ -99,6 +124,17 @@ public:
       if(readResults.invalid())
       {
         return readResults;
+      }
+
+      // readData() already compares OIM and Esprit scans with the first scan (-67606) and the geometry (-67616).
+      if constexpr(!std::is_same_v<T, ebsdlib::H5OIMReader> && !std::is_same_v<T, ebsdlib::H5EspritReader>)
+      {
+        if(static_cast<usize>(m_Reader->getXDimension()) != imageGeom.getNumXCells() || static_cast<usize>(m_Reader->getYDimension()) != imageGeom.getNumYCells())
+        {
+          return MakeErrorResult(-8972, fmt::format("Scan '{}' in file '{}' has {} columns and {} rows, but the Image Geometry '{}' has {} columns and {} rows. Select scans with the same dimensions.",
+                                                    currentScanName, m_InputValues->selected_scan_names.input_file_path.string(), m_Reader->getXDimension(), m_Reader->getYDimension(),
+                                                    m_InputValues->image_geometry_path.toString(), imageGeom.getNumXCells(), imageGeom.getNumYCells()));
+        }
       }
 
       const int sliceIndex = m_InputValues->selected_scan_names.stacking_order == ref_frame_z_dir::k_HightoLow ? static_cast<int>(scanNames.size()) - 1 - index : index;
@@ -121,7 +157,7 @@ public:
   /**
    * @brief Loads one scan and copies its phase metadata to ensemble arrays.
    * @param scanName HDF5 scan path selected by the user.
-   * @return EbsdLib read or missing-phase errors.
+   * @return Header, dataset, destination, EbsdLib read, or missing-phase errors.
    * @pre Ensemble arrays reserve index zero and contain every source phase index.
    * @pre Each source phase supplies six lattice constants.
    *
@@ -133,10 +169,67 @@ public:
     m_Reader->setReadPatternData(m_InputValues->read_pattern_data);
     m_Reader->setHDF5Path(scanName);
 
+    if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
+    {
+      if(m_InputValues->selected_scan_names.scan_names.empty())
+      {
+        return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch, fmt::format("File '{}' has 0 selected scans. Select at least one scan and run preflight.", m_Reader->getFileName()));
+      }
+      // EbsdLib can reorder pattern buffers during readFile, so check metadata first.
+      if(const int32 err = m_Reader->readHeaderOnly(); err < 0)
+      {
+        return MakeErrorResult(k_ScanHeaderReadError, fmt::format("Could not read the header of scan '{}' in file '{}': {}", scanName, m_Reader->getFileName(), m_Reader->getErrorMessage()));
+      }
+      constexpr int32 k_MissingPatternDimensions =
+          std::is_same_v<T, ebsdlib::H5OIMReader> ? ebsd_reader_utilities::k_OimMissingPatternDimensions : ebsd_reader_utilities::k_EspritMissingPatternDimensions;
+      if(auto result = ebsd_reader_utilities::ValidateOemHeader(*m_Reader, m_InputValues->read_pattern_data, k_MissingPatternDimensions); result.invalid())
+      {
+        return result;
+      }
+      if(Result<> firstResult = loadFirstScanHeader(); firstResult.invalid())
+      {
+        return firstResult;
+      }
+      if(auto result = ebsd_reader_utilities::ValidateOemScanCompatibility(*m_FirstScanHeader, *m_Reader, m_InputValues->read_pattern_data); result.invalid())
+      {
+        return result;
+      }
+      if(m_InputValues->read_pattern_data)
+      {
+        if(auto result = ebsd_reader_utilities::ValidateOemPatternDataset(*m_Reader); result.invalid())
+        {
+          return result;
+        }
+      }
+      const auto& geometry = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
+      if(geometry.getNumXCells() != static_cast<usize>(m_Reader->getXDimension()) || geometry.getNumYCells() != static_cast<usize>(m_Reader->getYDimension()) ||
+         geometry.getNumZCells() != m_InputValues->selected_scan_names.scan_names.size())
+      {
+        return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch,
+                               fmt::format("File '{}' scan '{}' grid X={}, Y={}, selected scans={} does not match destination geometry '{}' X={}, Y={}, Z={}. Run preflight again.",
+                                           m_Reader->getFileName(), scanName, m_Reader->getXDimension(), m_Reader->getYDimension(), m_InputValues->selected_scan_names.scan_names.size(),
+                                           m_InputValues->image_geometry_path.toString(), geometry.getNumXCells(), geometry.getNumYCells(), geometry.getNumZCells()));
+      }
+      if(m_InputValues->read_pattern_data)
+      {
+        std::array<int32, 2> dims = {};
+        m_Reader->getPatternDims(dims);
+        const std::string name = std::is_same_v<T, ebsdlib::H5EspritReader> ? ebsdlib::H5Esprit::RawPatterns : ebsdlib::Ang::PatternData;
+        const auto path = m_InputValues->cell_attribute_matrix_path.createChildPath(name);
+        const auto* patternsPtr = m_DataStructure.getDataAs<UInt8ArrayType>(path);
+        if(patternsPtr == nullptr || patternsPtr->getComponentShape() != ShapeType{static_cast<usize>(dims[0]), static_cast<usize>(dims[1])})
+        {
+          return MakeErrorResult(ebsd_reader_utilities::k_OemPatternDestinationMismatch,
+                                 fmt::format("File '{}' scan '{}' pattern height={}, width={} does not match destination '{}'. Run preflight again.", m_Reader->getFileName(), scanName, dims[0],
+                                             dims[1], path.toString()));
+        }
+      }
+    }
+
     if(const int32 err = m_Reader->readFile(); err < 0)
     {
-      return MakeErrorResult(-8970, fmt::format("Attempting to read scan '{}' from file '{}' produced an error from the '{}' class.\n  Error Code: {}\n  Message: {}", scanName,
-                                                m_Reader->getFileName(), m_Reader->getNameOfClass(), m_Reader->getErrorCode(), m_Reader->getErrorMessage()));
+      return MakeErrorResult(k_ScanReadError, fmt::format("Attempting to read scan '{}' from file '{}' produced an error from the '{}' class.\n  Error Code: {}\n  Message: {}", scanName,
+                                                          m_Reader->getFileName(), m_Reader->getNameOfClass(), m_Reader->getErrorCode(), m_Reader->getErrorMessage()));
     }
 
     const auto phases = m_Reader->getPhaseVector();
@@ -150,6 +243,22 @@ public:
     auto& materialNames = m_DataStructure.getDataRefAs<StringArray>(m_InputValues->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::MaterialName));
     auto& latticeConstantsArray = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::LatticeConstants));
     Float32ArrayType::StoreType* latticeConstantsPtr = latticeConstantsArray.getDataStore();
+
+    if constexpr(std::is_same_v<T, ebsdlib::H5OIMReader> || std::is_same_v<T, ebsdlib::H5EspritReader>)
+    {
+      for(const auto& phase : phases)
+      {
+        const int32 id = phase == nullptr ? -1 : phase->getPhaseIndex();
+        if(id <= 0 || static_cast<usize>(id) >= crystalStructures.getNumberOfTuples() || static_cast<usize>(id) >= materialNames.getNumberOfTuples() ||
+           static_cast<usize>(id) >= latticeConstantsArray.getNumberOfTuples() || phase->getLatticeConstants().size() != 6)
+        {
+          return MakeErrorResult(
+              ebsd_reader_utilities::k_OemPhaseDestinationMismatch,
+              fmt::format("File '{}' scan '{}' phase ID {} does not fit ensemble '{}' with {} tuples or does not have six lattice constants. Run preflight again with a valid phase table.",
+                          m_Reader->getFileName(), scanName, id, m_InputValues->cell_ensemble_attribute_matrix_path.toString(), crystalStructures.getNumberOfTuples()));
+        }
+      }
+    }
 
     crystalStructures[0] = ebsdlib::CrystalStructure::UnknownCrystalStructure;
     materialNames[0] = "Invalid Phase";
@@ -231,7 +340,36 @@ protected:
   }
 
 private:
+  /**
+   * @brief Reads the header of the first selected scan once. Later calls reuse it.
+   * @return k_OemDestinationMismatch when no scan is selected, or k_FirstScanHeaderReadError when EbsdLib cannot read
+   *         the header.
+   */
+  Result<> loadFirstScanHeader()
+  {
+    if(m_FirstScanHeader != nullptr)
+    {
+      return {};
+    }
+    if(m_InputValues->selected_scan_names.scan_names.empty())
+    {
+      return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch, fmt::format("File '{}' has 0 selected scans. Select at least one scan and run preflight.", m_Reader->getFileName()));
+    }
+    auto first = T::New();
+    first->setFileName(m_Reader->getFileName());
+    first->setHDF5Path(m_InputValues->selected_scan_names.scan_names.front());
+    first->setReadPatternData(m_InputValues->read_pattern_data);
+    if(const int32 err = first->readHeaderOnly(); err < 0)
+    {
+      return MakeErrorResult(k_FirstScanHeaderReadError,
+                             fmt::format("Could not read the header of the first selected scan '{}' in file '{}': {}", first->getHDF5Path(), first->getFileName(), first->getErrorMessage()));
+    }
+    m_FirstScanHeader = std::move(first);
+    return {};
+  }
+
   std::shared_ptr<T> m_Reader;
+  std::shared_ptr<T> m_FirstScanHeader;
   DataStructure& m_DataStructure;
   const std::atomic_bool& m_ShouldCancel;
   const IFilter::MessageHandler& m_MessageHandler;

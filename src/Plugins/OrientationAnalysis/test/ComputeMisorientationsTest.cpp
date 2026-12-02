@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 
+#include "OrientationAnalysis/Filters/Algorithms/ComputeMisorientations.hpp"
 #include "OrientationAnalysis/Filters/ComputeMisorientationsFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 #include "OrientationAnalysisTestUtils.hpp"
@@ -18,7 +19,9 @@
 #include <EbsdLib/Core/EbsdLibConstants.h>
 
 #include <array>
+#include <atomic>
 #include <filesystem>
+#include <limits>
 #include <memory>
 using namespace nx::core::unit_test;
 namespace fs = std::filesystem;
@@ -326,4 +329,48 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase and Laue Ind
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Invalid Reference Axis", "[OrientationAnalysis][ComputeMisorientations]")
+{
+  const std::vector<float32> referenceOrientation = GENERATE(std::vector<float32>{0.0F, 0.0F, 0.0F, 30.0F}, std::vector<float32>{std::numeric_limits<float32>::quiet_NaN(), 0.0F, 1.0F, 30.0F},
+                                                             std::vector<float32>{0.0F, std::numeric_limits<float32>::infinity(), 1.0F, 30.0F});
+  CAPTURE(referenceOrientation);
+
+  DataStructure dataStructure;
+  auto* eulersPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {2}, {3});
+  eulersPtr->fill(0.0F);
+  auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {2}, {1});
+  phasesPtr->fill(1);
+  auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1});
+  (*crystalStructuresPtr)[0] = ebsdlib::CrystalStructure::UnknownCrystalStructure;
+  (*crystalStructuresPtr)[1] = ebsdlib::CrystalStructure::Cubic_High;
+
+  ComputeMisorientationsFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeMisorientationsFilter::k_ComputationType_Key, std::make_any<ChoicesParameter::ValueType>(compute_misorientations_constants::k_UseReferenceAxesIndex));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_ReferenceOrientation_Key, std::make_any<VectorFloat32ParameterType::ValueType>(referenceOrientation));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_InputOrientationArrayPath1_Key, std::make_any<DataPath>(DataPath({"Eulers"})));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_InputOrientationArrayPath2_Key, std::make_any<DataPath>(DataPath({"Eulers"})));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_PhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Phases"})));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(DataPath({"CrystalStructures"})));
+  args.insertOrAssign(ComputeMisorientationsFilter::k_OutputMisorientationArrayName_Key, std::make_any<std::string>("Misorientations"));
+
+  SECTION("Preflight and execute reject the axis")
+  {
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -68005);
+
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == -68005);
+  }
+
+  SECTION("Use Arrays ignores the reference axis")
+  {
+    args.insertOrAssign(ComputeMisorientationsFilter::k_ComputationType_Key, std::make_any<ChoicesParameter::ValueType>(compute_misorientations_constants::k_UseArraysIndex));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  }
 }
