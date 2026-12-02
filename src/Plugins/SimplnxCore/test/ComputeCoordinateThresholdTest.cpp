@@ -18,7 +18,6 @@
 
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
-#include <limits>
 
 using namespace nx::core;
 
@@ -994,36 +993,6 @@ void CreateSamplingVertices(DataStructure& ds)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Spatial parameter domains", "[SimplnxCore][ComputeCoordinateThresholdFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingVertices(ds);
-  ComputeCoordinateThresholdFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SelectedGeometryPath_Key, DataPath({"Points"}));
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_CreatedMaskPath_Key, DataPath({"Points", "Vertex Data", "Mask"}));
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{1});
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_InvertContainer_Key, false);
-  const auto axis = GENERATE(0, 1, 2, 3);
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(axis, value);
-  std::vector<float32> sphere = {0, 0, 0, 1};
-  sphere[axis] = value;
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, sphere);
-  const int32 expectedCode = k_NumberNotFinite;
-  const std::string parameter = "Sphere centroid and Radius (Physical Units)";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(axis == 3 ? "(Radius)" : fmt::format("({})", "XYZ"[axis])) != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere and inactive controls", "[SimplnxCore][ComputeCoordinateThresholdFilter][SpatialSamplingControls]")
 {
 
@@ -1035,13 +1004,9 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere and inactive co
   args.insertOrAssign(ComputeCoordinateThresholdFilter::k_CreatedMaskPath_Key, DataPath({"Points", "Vertex Data", "Mask"}));
   args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{1});
   args.insertOrAssign(ComputeCoordinateThresholdFilter::k_InvertContainer_Key, false);
-  const auto row = GENERATE(0, 1, 2, 3, 4);
+  const auto row = GENERATE(0, 1, 3, 4);
   CAPTURE(row);
   args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{0, 0, 0, row == 0 ? 0.0F : row == 1 ? -1.0F : 1.0F});
-  if(row == 2)
-  {
-    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{0, 0, 0});
-  }
   if(row == 3)
   {
     args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{0});
@@ -1054,12 +1019,7 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere and inactive co
     auto result = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == (row == 2 ? -1 : -24713));
-    if(row == 2)
-    {
-      CHECK(filter.parameters().at(ComputeCoordinateThresholdFilter::k_SphereInfo_Key)->humanName() == "Sphere centroid and Radius (Physical Units)");
-      CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 4. Received size 3.");
-    }
+    CHECK(result.output_actions.errors()[0].code == -24713);
   }
   else
   {

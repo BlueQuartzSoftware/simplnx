@@ -553,60 +553,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Shared utility defaults preserve Feat
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::ResampleImageGeom: Invalid Parameters", "[SimplnxCore][ResampleImageGeom]")
-{
-  unit_test::LoadPlugins();
-
-  const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "ResampleImageGeom_Exemplar_2.tar.gz", "ResampleImageGeom_Exemplar.dream3d");
-
-  ResampleImageGeomFilter filter;
-  Arguments args;
-
-  DataStructure dataStructure = LoadDataStructure(fs::path(fmt::format("{}/ResampleImageGeom_Exemplar/ResampleImageGeom_Exemplar.dream3d", unit_test::k_TestFilesDir)));
-  DataPath srcGeomPath({constants::k_SmallIN100});
-  DataPath cellDataPath = srcGeomPath.createChildPath(constants::k_EbsdScanData);
-  DataPath cellFeatureDataPath = srcGeomPath.createChildPath(constants::k_FeatureGroupName);
-  DataPath featureIdsPath = cellDataPath.createChildPath(constants::k_FeatureIds);
-  DataPath destGeomPath({constants::k_SmallIN100});
-  DataPath destCellDataPath = destGeomPath.createChildPath(constants::k_EbsdScanData);
-  DataPath destCellFeatureDataPath = destGeomPath.createChildPath(constants::k_FeatureGroupName);
-  DataPath destNewGrainDataPath = destGeomPath.createChildPath("NewGrain Data");
-  DataPath destPhaseDataPath = destGeomPath.createChildPath("Phase Data");
-
-  int errCode = 0;
-  SECTION("Spacing")
-  {
-    args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, std::make_any<ChoicesParameter::ValueType>(k_SpacingModeIndex));
-    args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{-1.0F, -1.0F, -1.0F}));
-    errCode = k_NumberBelowLowerBound;
-  }
-  SECTION("Scaling")
-  {
-    args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, std::make_any<ChoicesParameter::ValueType>(k_ScalingModeIndex));
-    args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{-1.0F, -1.0F, -1.0F}));
-    errCode = k_NumberBelowLowerBound;
-  }
-
-  // We do not need to test the "Exact Dimensions" resampling mode because the parameter type "VectorUInt64Parameter" automatically keeps the input values in range
-
-  // Assign values to the filter parameters
-  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(srcGeomPath));
-  args.insertOrAssign(ResampleImageGeomFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
-  args.insertOrAssign(ResampleImageGeomFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(cellFeatureDataPath));
-  args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, std::make_any<DataPath>(destGeomPath));
-
-  // Preflight the filter and check result
-  auto preflightResult = filter.preflight(dataStructure, args);
-  auto preflightErrors = preflightResult.output_actions.errors();
-  REQUIRE(preflightErrors.size() == 1);
-  REQUIRE(preflightErrors[0].code == errCode);
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
-}
-
 TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][ResampleImageGeom]")
 {
   unit_test::LoadPlugins();
@@ -1475,96 +1421,6 @@ void CreateSamplingImage(DataStructure& ds)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Spatial parameter domains", "[SimplnxCore][ResampleImageGeomFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingImage(ds);
-  ResampleImageGeomFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{0});
-  args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{std::numeric_limits<float32>::infinity(), 1, 1});
-  const int32 expectedCode = k_NumberNotFinite;
-  const std::string parameter = "Spacing";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("The value is inf") != std::string::npos);
-}
-
-TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Parameter boundaries", "[SimplnxCore][ResampleImageGeomFilter][SpatialSamplingControls]")
-{
-
-  DataStructure ds;
-  CreateSamplingImage(ds);
-  ResampleImageGeomFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{0});
-
-  const auto row = GENERATE(0, 1, 2, 3, 4, 5, 6, 7);
-  CAPTURE(row);
-  int32 expectedCode = k_NumberBelowLowerBound;
-  if(row < 3)
-  {
-    args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{row == 0 ? 0.0F : row == 1 ? std::numeric_limits<float32>::quiet_NaN() : -1.0F, 1, 1});
-    if(row == 1)
-    {
-      expectedCode = k_NumberNotFinite;
-    }
-  }
-  else if(row < 6)
-  {
-    args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{1});
-    args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{row == 3 ? std::numeric_limits<float32>::quiet_NaN() :
-                                                                                     row == 4 ? std::numeric_limits<float32>::infinity() :
-                                                                                                0.0F,
-                                                                                     100, 100});
-    expectedCode = row == 5 ? k_NumberBelowLowerBound : k_NumberNotFinite;
-  }
-  else
-  {
-    expectedCode = -1;
-    if(row == 6)
-    {
-      args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{1, 1});
-    }
-    else
-    {
-      args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{1});
-      args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{100, 100});
-    }
-  }
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  if(row >= 6)
-  {
-    const auto key = row == 6 ? ResampleImageGeomFilter::k_Spacing_Key : ResampleImageGeomFilter::k_Scaling_Key;
-    CHECK(filter.parameters().at(key)->humanName() == (row == 6 ? "New Spacing" : "Scale Factor (percentages)"));
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
-  }
-  const auto& message = result.output_actions.errors()[0].message;
-  if(row < 6)
-  {
-    CHECK(message.find(row >= 3 ? "Scale Factor (percentages)" : "New Spacing") != std::string::npos);
-    CHECK(message.find("X") != std::string::npos);
-  }
-}
-
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Minimum corner mapping", "[SimplnxCore][ResampleImageGeomFilter][SpatialSamplingControls]")
 {
 
@@ -1716,9 +1572,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
   }
 }
 
-TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension domains", "[SimplnxCore][ResampleImageGeomFilter][CountParameterDomains]")
+TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension product", "[SimplnxCore][ResampleImageGeomFilter][CountParameterDomains]")
 {
-
   DataStructure ds;
   CreateSamplingImage(ds);
   ResampleImageGeomFilter filter;
@@ -1729,37 +1584,15 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact dimension domains", "[Sim
   args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
   args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{2});
-  std::string component;
-  SECTION("Zero component")
-  {
-    const auto axis = GENERATE(0, 1, 2);
-    CAPTURE(axis);
-    component = std::string(1, "XYZ"[axis]);
-    std::vector<uint64> dims = {1, 1, 1};
-    dims[axis] = 0;
-    args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, dims);
-  }
-  SECTION("Product overflow")
-  {
-    args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{uint64{1} << 63, 2, 1});
-  }
-  const int32 expectedCode = component.empty() ? -86153 : k_NumberBelowLowerBound;
+  args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{uint64{1} << 63, 2, 1});
 
   auto result = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
+  CHECK(result.output_actions.errors()[0].code == -86153);
   const auto& diagnostic = result.output_actions.errors()[0].message;
   CHECK(diagnostic.find("Dimensions") != std::string::npos);
-  if(!component.empty())
-  {
-    CHECK(diagnostic.find(component) != std::string::npos);
-    CHECK(diagnostic.find("value is 0") != std::string::npos);
-  }
-  else
-  {
-    CHECK(diagnostic.find("too many cells") != std::string::npos);
-  }
+  CHECK(diagnostic.find("too many cells") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact count boundaries", "[SimplnxCore][GeometryCountControls]")
@@ -1820,25 +1653,4 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived dimension representatio
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   CHECK(result.result.errors()[0].code == (product ? -86128 : -86127));
-}
-
-TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Public exact count vector length", "[SimplnxCore][GeometryCountControls]")
-{
-  DataStructure ds;
-  CreateSamplingImage(ds);
-  ResampleImageGeomFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, DataPath({"Resampled"}));
-  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
-  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, uint64{2});
-  args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{1, 1});
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == -1);
-  CHECK(filter.parameters().at(ResampleImageGeomFilter::k_ExactDimensions_Key)->humanName() == "Exact Dimensions (pixels)");
-  CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
 }

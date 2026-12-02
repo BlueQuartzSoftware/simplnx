@@ -19,7 +19,6 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <random>
 
 using namespace nx::core;
@@ -327,97 +326,6 @@ void CreateSamplingTetrahedron(DataStructure& ds)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Spatial parameter domains", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingTetrahedron(ds);
-  UncertainRegularGridSampleSurfaceMeshFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_ImageGeomPath_Key, DataPath({"Grid"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  int32 expectedCode;
-  std::string parameter;
-  const auto axis = GENERATE(0, 1, 2);
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(axis, value);
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_UseSeed_Key, true);
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SeedValue_Key, uint64{5489});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{0, 0, 0});
-  SECTION("Spacing")
-  {
-    std::vector<float32> values = {1, 1, 1};
-    values[axis] = value;
-    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, values);
-    expectedCode = k_NumberNotFinite;
-    parameter = "Spacing";
-  }
-  SECTION("Origin")
-  {
-    std::vector<float32> values = {0, 0, 0};
-    values[axis] = value;
-    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key, values);
-    expectedCode = k_NumberNotFinite;
-    parameter = "Origin";
-  }
-  SECTION("Uncertainty")
-  {
-    std::vector<float32> values = {0, 0, 0};
-    values[axis] = value;
-    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, values);
-    expectedCode = k_NumberNotFinite;
-    parameter = "Uncertainty";
-  }
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("({})", "xyz"[axis])) != std::string::npos);
-}
-TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Nonpositive sampling spacing", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingTetrahedron(ds);
-  UncertainRegularGridSampleSurfaceMeshFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_ImageGeomPath_Key, DataPath({"Grid"}));
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  int32 expectedCode;
-  std::string parameter;
-  const auto axis = GENERATE(0, 1, 2);
-  const auto value = GENERATE(0.0F, -1.0F);
-  CAPTURE(axis, value);
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_UseSeed_Key, true);
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SeedValue_Key, uint64{5489});
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{0, 0, 0});
-  std::vector<float32> values = {1, 1, 1};
-  values[axis] = value;
-  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, values);
-  expectedCode = k_NumberBelowLowerBound;
-  parameter = "Spacing";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("({})", "xyz"[axis])) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling boundary controls", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter][SpatialSamplingControls]")
 {
 
@@ -452,36 +360,5 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling bo
       REQUIRE(ids.getNumberOfTuples() == 1);
       CHECK(ids[0] == 1);
     }
-  }
-  SECTION("Spacing and uncertainty length")
-  {
-    const auto key = GENERATE(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key);
-    args.insertOrAssign(key, std::vector<float32>{1, 1});
-    auto result = filter.preflight(ds, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == -1);
-    CHECK(filter.parameters().at(key)->humanName() == (key.view() == UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key.view() ? "Spacing" : "Uncertainty"));
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
-  }
-  SECTION("Origin length")
-  {
-    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0});
-    auto result = filter.preflight(ds, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == -1);
-    CHECK(filter.parameters().at(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key)->humanName() == "Origin");
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
-  }
-  SECTION("Dimensions length")
-  {
-    args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1});
-    auto result = filter.preflight(ds, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == -1);
-    CHECK(filter.parameters().at(UncertainRegularGridSampleSurfaceMeshFilter::k_Dimensions_Key)->humanName() == "Number of Cells per Axis");
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
   }
 }

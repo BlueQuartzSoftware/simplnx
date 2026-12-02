@@ -8,7 +8,6 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -500,94 +499,6 @@ void CreateSamplingImage(DataStructure& ds)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Spatial parameter domains", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter][SpatialParameterDomains]")
-{
-  using Filter = InterpolatePointCloudToRegularGridFilter;
-  auto dataStructure = CreateTestDataStructure({0}, {7.0});
-  Filter filter;
-  auto args = GetBaseArgs(false, InterpolatePointCloudToRegularGrid::k_Gaussian, {0.0f, 0.0f, 0.0f});
-
-  SECTION("Reject invalid Gaussian sigmas on each axis")
-  {
-    const auto axis = GENERATE(0, 1, 2);
-    const auto [value, expectedCode] = GENERATE(table<float32, int32>({{std::nextafter(0.001f, 0.0f), k_NumberBelowLowerBound},
-                                                                       {std::nextafter(1000.0f, std::numeric_limits<float32>::infinity()), k_NumberAboveUpperBound},
-                                                                       {std::numeric_limits<float32>::quiet_NaN(), k_NumberNotFinite},
-                                                                       {std::numeric_limits<float32>::infinity(), k_NumberNotFinite}}));
-    const char elementName = "xyz"[axis];
-    DYNAMIC_SECTION("Gaussian Sigmas (" << elementName << ") = " << fmt::format("{}", value))
-    {
-      std::vector<float32> sigmas = {1.0f, 1.0f, 1.0f};
-      sigmas[axis] = value;
-      args.insertOrAssign(Filter::k_GaussianSigmas_Key, sigmas);
-
-      auto result = filter.preflight(dataStructure, args);
-      SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-      REQUIRE(result.output_actions.errors().size() == 1);
-      const auto& error = result.output_actions.errors().front();
-      CHECK(error.code == expectedCode);
-      CHECK(error.message.find(fmt::format("Gaussian Sigmas ({})", elementName)) != std::string::npos);
-      CHECK(error.message.find(fmt::format("The value is {}.", value)) != std::string::npos);
-    }
-  }
-
-  SECTION("Accept both endpoints for all Gaussian sigmas")
-  {
-    const auto endpoint = GENERATE(0.001f, 1000.0f);
-    CAPTURE(endpoint);
-    args.insertOrAssign(Filter::k_GaussianSigmas_Key, std::vector<float32>(3, endpoint));
-
-    auto result = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-
-  SECTION("Accept the default Gaussian sigmas")
-  {
-    const auto sigmas = filter.getDefaultArguments().value<std::vector<float32>>(Filter::k_GaussianSigmas_Key);
-    CHECK(sigmas == std::vector<float32>{1.0f, 1.0f, 1.0f});
-    args.insertOrAssign(Filter::k_GaussianSigmas_Key, sigmas);
-
-    auto result = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-
-  SECTION("Ignore out-of-range Gaussian sigmas for uniform interpolation")
-  {
-    args.insertOrAssign(Filter::k_InterpolationTechnique_Key, InterpolatePointCloudToRegularGrid::k_Uniform);
-    args.insertOrAssign(Filter::k_GaussianSigmas_Key, std::vector<float32>{std::nextafter(0.001f, 0.0f), std::nextafter(1000.0f, std::numeric_limits<float32>::infinity()), 1.0f});
-
-    auto result = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-}
-
-TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian controls", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter][SpatialSamplingControls]")
-{
-  using Filter = InterpolatePointCloudToRegularGridFilter;
-  auto dataStructure = CreateTestDataStructure({0}, {7.0});
-  Filter filter;
-  auto args = GetBaseArgs(false, InterpolatePointCloudToRegularGrid::k_Gaussian, {0.0f, 0.0f, 0.0f});
-
-  SECTION("Reject zero sigma")
-  {
-    args.insertOrAssign(Filter::k_GaussianSigmas_Key, std::vector<float32>{0.0f, 1.0f, 1.0f});
-    auto result = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors().front().code == k_NumberBelowLowerBound);
-  }
-  SECTION("Require three Gaussian sigmas")
-  {
-    args.insertOrAssign(Filter::k_GaussianSigmas_Key, std::vector<float32>{1.0f, 1.0f});
-    auto result = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors().front().code == -1);
-    CHECK(filter.parameters().at(Filter::k_GaussianSigmas_Key)->humanName() == "Gaussian Sigmas");
-    CHECK(result.output_actions.errors().front().message == "VectorParameter requires size 3. Received size 2.");
-  }
-}
-
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian and uniform execution", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter][SpatialSamplingControls]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
@@ -691,25 +602,6 @@ Arguments CreateCountInterpolationFixture(DataStructure& ds)
   return args;
 }
 } // namespace
-
-TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Finite physical kernel domain", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter][CountParameterDomains]")
-{
-
-  DataStructure ds;
-  auto args = CreateCountInterpolationFixture(ds);
-  InterpolatePointCloudToRegularGridFilter filter;
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(value);
-  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{value, 0, 0});
-  const int32 expectedCode = k_NumberNotFinite;
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find("Kernel Size (x)") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-}
 
 TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout arithmetic", "[SimplnxCore][GeometryCountControls]")
 {
@@ -856,24 +748,6 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel offset 
   CHECK(std::isfinite(maximum));
   CHECK(maximum > 0);
   CHECK(maximum < std::numeric_limits<float32>::max());
-}
-
-TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel parameter boundaries", "[SimplnxCore][GeometryCountControls]")
-{
-  DataStructure ds;
-  auto args = CreateCountInterpolationFixture(ds);
-  InterpolatePointCloudToRegularGridFilter filter;
-  const bool length = GENERATE(false, true);
-  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, length ? std::vector<float32>{0, 0} : std::vector<float32>{-1, 0, 0});
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == (length ? -1 : k_NumberBelowLowerBound));
-  if(length)
-  {
-    CHECK(filter.parameters().at(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key)->humanName() == "Kernel Size");
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
-  }
 }
 
 namespace

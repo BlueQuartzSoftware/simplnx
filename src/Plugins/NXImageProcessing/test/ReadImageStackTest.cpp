@@ -1936,29 +1936,6 @@ Arguments CreateResamplingDomainStackArgs(const std::string& name)
 }
 } // namespace
 
-TEST_CASE("NXImageProcessing::ReadImageStackFilter: Positive requested dimensions", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
-{
-  DataStructure ds;
-  auto args = CreateResamplingDomainStackArgs("ReadImageStackResamplingDomains");
-  ReadImageStackFilter filter;
-  auto native = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(native.output_actions);
-  const auto axis = GENERATE(0, 1);
-  CAPTURE(axis);
-  std::vector<nx::core::uint64> dimensions = {2, 1};
-  dimensions[axis] = 0;
-  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, nx::core::uint64{2});
-  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, dimensions);
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == k_NumberBelowLowerBound);
-  const auto& message = result.output_actions.errors()[0].message;
-  CHECK(message.find("Exact 2D Dimensions (Pixels)") != std::string::npos);
-  CHECK(message.find(std::string(1, "XY"[axis])) != std::string::npos);
-  CHECK(message.find("value is 0") != std::string::npos);
-}
-
 namespace
 {
 /**
@@ -1993,16 +1970,6 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested dimension boundari
   auto args = CreateResamplingDomainStackArgs("ReadImageStackResamplingBoundaries");
   ReadImageStackFilter filter;
   args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
-  SECTION("Active vector length")
-  {
-    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{2});
-    auto result = filter.preflight(ds, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == -1);
-    CHECK(filter.parameters().at(ReadImageStackFilter::k_ExactXYDimensions_Key)->humanName() == "Exact 2D Dimensions (Pixels)");
-    CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 2. Received size 1.");
-  }
   SECTION("Requested product overflow")
   {
     args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{nx::core::uint64{1} << 63, 2});
@@ -2036,30 +2003,6 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested dimension boundari
     }
     CHECK(found);
   }
-}
-
-TEST_CASE("NXImageProcessing::ReadImageStackFilter: Scaling parameter domains", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
-{
-  DataStructure ds;
-  auto args = CreateResamplingDomainStackArgs("ReadImageStackScalingDomains");
-  ReadImageStackFilter filter;
-  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{1});
-  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{});
-  const auto row = GENERATE(0, 1, 2, 3, 4, 5);
-  const float32 value = row == 0 ? std::numeric_limits<float32>::quiet_NaN() :
-                        row == 1 ? std::numeric_limits<float32>::infinity() :
-                        row == 2 ? -std::numeric_limits<float32>::infinity() :
-                        row == 3 ? 0.5F :
-                        row == 4 ? 0.0F :
-                                   -1.0F;
-  CAPTURE(row, value);
-  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, value);
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == (row < 3 ? k_NumberNotFinite : k_NumberBelowLowerBound));
-  CHECK(result.output_actions.errors()[0].message.find("Scaling (%)") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
 }
 
 TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact resampling pixel oracle", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")

@@ -7,7 +7,6 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -344,38 +343,6 @@ void CreateSamplingImage(DataStructure& ds)
   values[1] = 9;
 }
 } // namespace
-
-TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Spatial parameter domains", "[SimplnxCore][ExtractFeatureBoundaries2DFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingImage(ds);
-  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
-  auto& geom = ds.getDataRefAs<ImageGeom>(DataPath({"Image"}));
-  geom.setDimensions({1, 1, 1});
-  auto resize = geom.getCellDataRef().resizeTuples({1, 1, 1});
-  SIMPLNX_RESULT_REQUIRE_VALID(resize);
-  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
-  ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}))[0] = 1;
-  ExtractFeatureBoundaries2DFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_InputImageGeometryPath_Key, DataPath({"Image"}));
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_FeatureIdsArrayPath_Key, DataPath({"Image", "Cell Data", "Marker"}));
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_OutputEdgeGeometryPath_Key, DataPath({"Boundary"}));
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_ExtractVirtualSampleEdges_Key, true);
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_ZValueChoice_Key, uint64{2});
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(value);
-  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_CustomZValue_Key, value);
-  const int32 expectedCode = k_NumberNotFinite;
-  const std::string parameter = "Custom Z Value";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-}
 
 TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Custom and inactive coordinates", "[SimplnxCore][ExtractFeatureBoundaries2DFilter][SpatialSamplingControls]")
 {

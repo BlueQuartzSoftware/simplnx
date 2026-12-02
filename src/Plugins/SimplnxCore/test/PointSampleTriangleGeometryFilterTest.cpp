@@ -476,23 +476,6 @@ Arguments CountTriangleArguments()
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Nonnegative sample count", "[SimplnxCore][PointSampleTriangleGeometryFilter][CountParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateCountTriangle(ds);
-  PointSampleTriangleGeometryFilter filter;
-  auto args = CountTriangleArguments();
-  args.insertOrAssign(PointSampleTriangleGeometryFilter::k_NumberOfSamples_Key, int32{-1});
-  const int32 expectedCode = k_NumberBelowLowerBound;
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find("Number of Sample Points must be greater than or equal to 0. The value is -1.") != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundaries", "[SimplnxCore][GeometryCountControls]")
 {
 

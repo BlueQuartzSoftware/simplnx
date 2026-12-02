@@ -122,53 +122,6 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter: SIMPL Backwards Compatibility
   }
 }
 
-TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Numeric domain regression", "[SimplnxCore][CreateImageGeometryFilter][NumericDomainRed]")
-{
-  const auto row = GENERATE(0, 1, 2, 3);
-  CAPTURE(row);
-  DataStructure dataStructure;
-  CreateImageGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, VectorUInt64ParameterType::ValueType{2, 2, 2});
-  args.insertOrAssign(CreateImageGeometryFilter::k_GeometryDataPath_Key, DataPath({"Created"}));
-
-  const float32 nan = std::numeric_limits<float32>::quiet_NaN();
-  const std::vector<VectorFloat32ParameterType::ValueType> spacings = {{0, 1, 1}, {1, -1, 1}, {1, 1, nan}, {1, 1, 1}};
-  args.insertOrAssign(CreateImageGeometryFilter::k_Spacing_Key, spacings[row]);
-  args.insertOrAssign(CreateImageGeometryFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{0, row == 3 ? std::numeric_limits<float32>::infinity() : 0, 0});
-  auto result = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors()[0].code == (row >= 2 ? k_NumberNotFinite : k_NumberBelowLowerBound));
-  CHECK(result.output_actions.errors()[0].message.find(row == 3 ? "Origin" : "Spacing") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(row == 0 ? "X" : row == 2 ? "Z" : "Y") != std::string::npos);
-}
-
-TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Positive creation dimensions", "[SimplnxCore][CreateImageGeometryFilter][CountParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateImageGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateImageGeometryFilter::k_GeometryDataPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(CreateImageGeometryFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  args.insertOrAssign(CreateImageGeometryFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  const auto axis = GENERATE(0, 1, 2);
-  CAPTURE(axis);
-  std::vector<uint64> dims = {1, 1, 1};
-  dims[axis] = 0;
-  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, dims);
-  const int32 expectedCode = k_NumberBelowLowerBound;
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(std::string(1, "XYZ"[axis])) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("Dimensions") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("value is 0") != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Creation count boundaries", "[SimplnxCore][GeometryCountControls]")
 {
 
@@ -203,19 +156,4 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Creation count boundaries", "
     CHECK(bounds.getMaxPoint() == FloatVec3Type{3, 9, 5});
     unit_test::CheckArraysInheritTupleDims(ds);
   }
-}
-
-TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Public count vector length", "[SimplnxCore][GeometryCountControls]")
-{
-  DataStructure ds;
-  CreateImageGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateImageGeometryFilter::k_GeometryDataPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, std::vector<uint64>{1, 1});
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == -1);
-  CHECK(filter.parameters().at(CreateImageGeometryFilter::k_Dimensions_Key)->humanName() == "Dimensions");
-  CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
 }

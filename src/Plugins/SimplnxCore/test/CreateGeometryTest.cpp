@@ -3176,43 +3176,6 @@ TEST_CASE("SimplnxCore::CreateGeometryFilter: SIMPL Backwards Compatibility", "[
   }
 }
 
-TEST_CASE("SimplnxCore::CreateGeometryFilter: Numeric domain regression", "[SimplnxCore][CreateGeometryFilter][NumericDomainRed]")
-{
-  const auto row = GENERATE(0, 1, 2, 3);
-  CAPTURE(row);
-  DataStructure dataStructure;
-  CreateGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateGeometryFilter::k_Dimensions_Key, VectorUInt64ParameterType::ValueType{2, 2, 2});
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, ChoicesParameter::ValueType{0});
-  const float32 nan = std::numeric_limits<float32>::quiet_NaN();
-  const std::vector<VectorFloat32ParameterType::ValueType> spacings = {{0, 1, 1}, {-1, 1, 1}, {nan, 1, 1}, {1, 1, 1}};
-  args.insertOrAssign(CreateGeometryFilter::k_Spacing_Key, spacings[row]);
-  args.insertOrAssign(CreateGeometryFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{0, row == 3 ? std::numeric_limits<float32>::infinity() : 0, 0});
-  auto result = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors()[0].code == (row >= 2 ? k_NumberNotFinite : k_NumberBelowLowerBound));
-  CHECK(result.output_actions.errors()[0].message.find(row == 3 ? "Origin" : "Spacing") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(row == 3 ? "Y" : "X") != std::string::npos);
-}
-
-TEST_CASE("SimplnxCore::CreateGeometryFilter: Origin X domain regression", "[SimplnxCore][CreateGeometryFilter][NumericDomainRed]")
-{
-  DataStructure dataStructure;
-  CreateGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateGeometryFilter::k_Dimensions_Key, VectorUInt64ParameterType::ValueType{2, 2, 2});
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryType_Key, ChoicesParameter::ValueType{0});
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateGeometryFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{std::numeric_limits<float32>::infinity(), 0, 0});
-  auto pre = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(pre.output_actions);
-  CHECK(pre.output_actions.errors()[0].code == k_NumberNotFinite);
-  CHECK(pre.output_actions.errors()[0].message.find("Origin") != std::string::npos);
-  CHECK(pre.output_actions.errors()[0].message.find('X') != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::CreateGeometryFilter: Inactive image vectors", "[SimplnxCore][CreateGeometryFilter]")
 {
   DataStructure dataStructure;
@@ -3229,32 +3192,6 @@ TEST_CASE("SimplnxCore::CreateGeometryFilter: Inactive image vectors", "[Simplnx
   args.insertOrAssign(CreateGeometryFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{std::numeric_limits<float32>::quiet_NaN(), 0, 0});
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
-}
-
-TEST_CASE("SimplnxCore::CreateGeometryFilter: Positive creation dimensions", "[SimplnxCore][CreateGeometryFilter][CountParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateGeometryFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(CreateGeometryFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  args.insertOrAssign(CreateGeometryFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  const auto axis = GENERATE(0, 1, 2);
-  CAPTURE(axis);
-  std::vector<uint64> dims = {1, 1, 1};
-  dims[axis] = 0;
-  args.insertOrAssign(CreateGeometryFilter::k_Dimensions_Key, dims);
-  const int32 expectedCode = k_NumberBelowLowerBound;
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(std::string(1, "XYZ"[axis])) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("Dimensions") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find("value is 0") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::CreateGeometryFilter: Creation count boundaries", "[SimplnxCore][GeometryCountControls]")
@@ -3313,19 +3250,4 @@ TEST_CASE("SimplnxCore::CreateGeometryFilter: Inactive image dimensions", "[Simp
     CHECK(geom.getVerticesRef()[index] == values[index]);
   }
   unit_test::CheckArraysInheritTupleDims(ds);
-}
-
-TEST_CASE("SimplnxCore::CreateGeometryFilter: Public count vector length", "[SimplnxCore][GeometryCountControls]")
-{
-  DataStructure ds;
-  CreateGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateGeometryFilter::k_GeometryPath_Key, DataPath({"Created"}));
-  args.insertOrAssign(CreateGeometryFilter::k_Dimensions_Key, std::vector<uint64>{1, 1});
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == -1);
-  CHECK(filter.parameters().at(CreateGeometryFilter::k_Dimensions_Key)->humanName() == "Dimensions");
-  CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
 }

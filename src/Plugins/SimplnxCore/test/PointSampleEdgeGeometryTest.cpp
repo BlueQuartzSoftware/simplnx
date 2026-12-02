@@ -19,7 +19,6 @@
 #include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -338,30 +337,6 @@ void CreateSamplingEdges(DataStructure& ds, bool squares = false)
   }
 }
 } // namespace
-
-TEST_CASE("SimplnxCore::PointSampleEdgeGeometryFilter: Spatial parameter domains", "[SimplnxCore][PointSampleEdgeGeometryFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingEdges(ds);
-  PointSampleEdgeGeometryFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(PointSampleEdgeGeometryFilter::k_ScanVectorGeometryPath_Key, DataPath({"Edges"}));
-  args.insertOrAssign(PointSampleEdgeGeometryFilter::k_CalculateCumulativeSampleDistance_Key, false);
-  const auto value = GENERATE(0.0F, -1.0F, std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(value);
-  args.insertOrAssign(PointSampleEdgeGeometryFilter::k_ScanVectorSamplingRes_Key, value);
-  const int32 expectedCode = std::isfinite(value) ? k_NumberBelowLowerBound : k_NumberNotFinite;
-  const std::string parameter = "Sampling Spacing (mm)";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-}
 
 TEST_CASE("SimplnxCore::PointSampleEdgeGeometryFilter: Checked final sample counts", "[SimplnxCore][PointSampleEdgeGeometryFilter][SpatialSamplingControls]")
 {

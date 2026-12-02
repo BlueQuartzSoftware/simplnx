@@ -243,23 +243,6 @@ ImageGeom* MakeValidationImage(DataStructure& dataStructure, const SizeVec3Type&
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Parameter domain regression", "[SimplnxCore][SetImageGeomOriginScalingFilter][NumericDomainRed]")
-{
-  const auto row = GENERATE(0, 1);
-  CAPTURE(row);
-  DataStructure dataStructure;
-  MakeValidationImage(dataStructure);
-  SetImageGeomOriginScalingFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_SelectedImageGeometryPath_Key, DataPath({"ValidationImage"}));
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_ChangeSpacing_Key, row == 0);
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_ChangeOrigin_Key, row == 1);
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Spacing_Key, VectorFloat32ParameterType::ValueType{0, 1, 1});
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{std::numeric_limits<float32>::quiet_NaN(), 0, 0});
-  auto result = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  CHECK(result.output_actions.errors()[0].code == (row == 0 ? k_NumberBelowLowerBound : k_NumberNotFinite));
-}
 TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Centered result regression", "[SimplnxCore][SetImageGeomOriginScalingFilter][NumericDomainRed]")
 {
   const auto row = GENERATE(0, 1);

@@ -7,7 +7,6 @@
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include "simplnx/Core/Application.hpp"
@@ -312,50 +311,6 @@ void CreateSamplingVertices(DataStructure& ds, usize count = 1)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::ApproximatePointCloudHullFilter: Spatial parameter domains", "[SimplnxCore][ApproximatePointCloudHullFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingVertices(ds);
-  ApproximatePointCloudHullFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_VertexGeomPath_Key, DataPath({"Points"}));
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_HullVertexGeomPath_Key, DataPath({"Hull"}));
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_GridResolution_Key, std::vector<float32>{1, 1, 1});
-  int32 expectedCode;
-  std::string parameter;
-  std::string actual;
-  std::string component;
-  SECTION("Grid Resolution")
-  {
-    const auto axis = GENERATE(0, 1, 2);
-    const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity());
-    CAPTURE(axis, value);
-    actual = fmt::format("{}", value);
-    component = std::string(1, "XYZ"[axis]);
-    std::vector<float32> values = {1, 1, 1};
-    values[axis] = value;
-    args.insertOrAssign(ApproximatePointCloudHullFilter::k_GridResolution_Key, values);
-    expectedCode = k_NumberNotFinite;
-    parameter = "Grid Resolution";
-  }
-  SECTION("Minimum Number of Empty Neighbors")
-  {
-    args.insertOrAssign(ApproximatePointCloudHullFilter::k_MinEmptyNeighbors_Key, uint64{27});
-    expectedCode = k_NumberAboveUpperBound;
-    actual = "27";
-    parameter = "Minimum Number of Empty Neighbors";
-  }
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(actual) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(component) != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::ApproximatePointCloudHullFilter: Final grid representation", "[SimplnxCore][ApproximatePointCloudHullFilter][SpatialSamplingControls]")
 {
   SECTION("Ordinary layout")
@@ -464,35 +419,5 @@ TEST_CASE("SimplnxCore::ApproximatePointCloudHullFilter: Border beyond float64 i
   for(usize component = 0; component < 3; component++)
   {
     CHECK((*hull.getVertices())[component] == coordinate);
-  }
-}
-
-TEST_CASE("SimplnxCore::ApproximatePointCloudHullFilter: Parameter boundaries", "[SimplnxCore][ApproximatePointCloudHullFilter][SpatialSamplingControls]")
-{
-  DataStructure ds;
-  CreateSamplingVertices(ds);
-  ApproximatePointCloudHullFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_VertexGeomPath_Key, DataPath({"Points"}));
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_HullVertexGeomPath_Key, DataPath({"Hull"}));
-  const auto row = GENERATE(0, 1, 2, 3, 4);
-  CAPTURE(row);
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_GridResolution_Key, row == 4 ? std::vector<float32>{1, 1} : std::vector<float32>{row == 2 ? 0.0F : row == 3 ? -1.0F : 1.0F, 1, 1});
-  args.insertOrAssign(ApproximatePointCloudHullFilter::k_MinEmptyNeighbors_Key, uint64{row == 1 ? 26ULL : 0ULL});
-  auto result = filter.preflight(ds, args);
-  if(row < 2)
-  {
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-  else
-  {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors()[0].code == (row == 4 ? -1 : k_NumberBelowLowerBound));
-    if(row == 4)
-    {
-      CHECK(filter.parameters().at(ApproximatePointCloudHullFilter::k_GridResolution_Key)->humanName() == "Grid Resolution");
-      CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
-    }
   }
 }

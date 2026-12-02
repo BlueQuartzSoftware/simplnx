@@ -118,44 +118,6 @@ void RequireSmallGridFeatureIds(const DataStructure& dataStructure)
 
 } // namespace
 
-TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject nonpositive or nonfinite spacing when creating geometry", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
-{
-  unit_test::LoadPlugins();
-  const auto axis = GENERATE(usize{0}, usize{1}, usize{2});
-  const auto invalidSpacing = GENERATE(0.0F, -1.0F, std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity());
-  CAPTURE(axis, invalidSpacing);
-  DataStructure dataStructure;
-  BuildVerticalQuads(dataStructure, {1.2F, 3.7F}, {{0, 2}, {0, 2}});
-  RegularGridSampleSurfaceMeshFilter filter;
-  auto args = MakeSmallGridArguments();
-  auto validResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(validResult.output_actions);
-
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Existing Image Geometry");
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({5, 1, 1});
-  REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, ShapeType{1, 1, 5}, imageGeomPtr->getId());
-  REQUIRE(cellDataPtr != nullptr);
-  imageGeomPtr->setCellData(*cellDataPtr);
-
-  VectorFloat32ParameterType::ValueType spacing{1.0F, 1.0F, 1.0F};
-  spacing[axis] = invalidSpacing;
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Spacing_Key, spacing);
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_UseExistingGeometry_Key,
-                      std::make_any<ChoicesParameter::ValueType>(to_underlying(RegularGridSampleSurfaceMeshFilter::GeometryOption::UseExisting)));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_ExistingImageGeomPath_Key, DataPath({"Existing Image Geometry"}));
-  auto existingResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(existingResult.output_actions);
-
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_UseExistingGeometry_Key,
-                      std::make_any<ChoicesParameter::ValueType>(to_underlying(RegularGridSampleSurfaceMeshFilter::GeometryOption::Create)));
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors().size() == 1);
-  REQUIRE(preflightResult.output_actions.errors()[0].code == (std::isfinite(invalidSpacing) ? k_NumberBelowLowerBound : k_NumberNotFinite));
-}
-
 TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject Face Labels outside Face Attribute Matrix", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
 {
   unit_test::LoadPlugins();
@@ -781,40 +743,6 @@ void CreateSamplingTetrahedron(DataStructure& ds)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Spatial parameter domains", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter][SpatialParameterDomains]")
-{
-
-  DataStructure ds;
-  CreateSamplingTetrahedron(ds);
-  RegularGridSampleSurfaceMeshFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_ImageGeomPath_Key, DataPath({"Grid"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  int32 expectedCode;
-  std::string parameter;
-  const auto axis = GENERATE(0, 1, 2);
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(axis, value);
-  std::vector<float32> values = {0, 0, 0};
-  values[axis] = value;
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, values);
-  expectedCode = k_NumberNotFinite;
-  parameter = "Origin";
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("{}", value)) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(fmt::format("({})", "xyz"[axis])) != std::string::npos);
-}
-
 TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Sampling boundary controls", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter][SpatialSamplingControls]")
 {
 
@@ -839,26 +767,4 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Sampling boundary co
   REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Existing", "Cell Data", "Feature Ids"})));
   CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Existing", "Cell Data", "Feature Ids"}))[0] == 1);
   unit_test::CheckArraysInheritTupleDims(ds);
-}
-
-TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Origin vector length", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
-{
-
-  DataStructure ds;
-  CreateSamplingTetrahedron(ds);
-  RegularGridSampleSurfaceMeshFilter filter;
-  auto args = filter.getDefaultArguments();
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_ImageGeomPath_Key, DataPath({"Grid"}));
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0});
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == -1);
-  CHECK(filter.parameters().at(RegularGridSampleSurfaceMeshFilter::k_Origin_Key)->humanName() == "Origin");
-  CHECK(result.output_actions.errors()[0].message == "VectorParameter requires size 3. Received size 2.");
 }

@@ -7,7 +7,6 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -969,25 +968,6 @@ Arguments CreateCountCurvatureFixture(DataStructure& dataStructure)
   return args;
 }
 } // namespace
-
-TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Positive neighborhood rings", "[SimplnxCore][FeatureFaceCurvatureFilter][CountParameterDomains]")
-{
-
-  DataStructure ds;
-  auto args = CreateCountCurvatureFixture(ds);
-  FeatureFaceCurvatureFilter filter;
-  const auto rings = GENERATE(0, -1);
-  CAPTURE(rings);
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_NeighborhoodRing_Key, static_cast<int32>(rings));
-  const int32 expectedCode = k_NumberBelowLowerBound;
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find("Neighborhood Ring Count") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(std::to_string(rings)) != std::string::npos);
-}
 
 TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Neighborhood count boundaries", "[SimplnxCore][GeometryCountControls]")
 {

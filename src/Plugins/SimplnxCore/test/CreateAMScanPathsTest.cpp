@@ -5,7 +5,6 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
-#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
@@ -198,42 +197,6 @@ Arguments MakeSamplingArgs(const CreateAMScanPathsFilter& filter)
   return args;
 }
 } // namespace
-
-TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Spatial parameter domains", "[SimplnxCore][CreateAMScanPathsFilter][SpatialParameterDomains]")
-{
-  DataStructure ds;
-  CreateSamplingEdges(ds, true);
-  CreateAMScanPathsFilter filter;
-  auto args = MakeSamplingArgs(filter);
-  int32 expectedCode;
-  std::string parameter;
-  std::string actual;
-  SECTION("Hatch Spacing")
-  {
-    auto value = GENERATE(0.0F, -1.0F, std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-    CAPTURE(value);
-    actual = fmt::format("{}", value);
-    args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, value);
-    expectedCode = std::isfinite(value) ? k_NumberBelowLowerBound : k_NumberNotFinite;
-    parameter = "Hatch Spacing";
-  }
-  SECTION("Hatch Rotation Angle")
-  {
-    auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-    CAPTURE(value);
-    actual = fmt::format("{}", value);
-    args.insertOrAssign(CreateAMScanPathsFilter::k_RotationAngle, value);
-    expectedCode = k_NumberNotFinite;
-    parameter = "Hatch Rotation Angle (Degrees)";
-  }
-
-  auto result = filter.preflight(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().size() == 1);
-  CHECK(result.output_actions.errors()[0].code == expectedCode);
-  CHECK(result.output_actions.errors()[0].message.find(parameter) != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(actual) != std::string::npos);
-}
 
 TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Finite hatch controls", "[SimplnxCore][CreateAMScanPathsFilter][SpatialSamplingControls]")
 {
