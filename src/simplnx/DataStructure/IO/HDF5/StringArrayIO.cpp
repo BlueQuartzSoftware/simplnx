@@ -56,9 +56,14 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   }
 
   ShapeType tupleShape;
-  auto tupleShapeResult = datasetReader.readVectorAttribute<usize>(k_TupleDimsAttrName);
-  if(tupleShapeResult.valid())
+  if(datasetReader.hasAttribute(k_TupleDimsAttrName))
   {
+    // A TupleDimensions attribute that cannot be read is an error. The dataspace count must not replace it.
+    auto tupleShapeResult = datasetReader.readVectorAttribute<usize>(k_TupleDimsAttrName);
+    if(tupleShapeResult.invalid())
+    {
+      return ConvertResult(std::move(tupleShapeResult));
+    }
     tupleShape = std::move(tupleShapeResult.value());
   }
   else

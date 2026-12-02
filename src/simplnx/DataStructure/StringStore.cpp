@@ -1,5 +1,7 @@
 #include "StringStore.hpp"
 
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 
 #include <fmt/format.h>
@@ -23,7 +25,13 @@ StringStore::StringStore(std::vector<std::string> strings, const ShapeType& tupl
 , m_NumTuples(strings.size())
 , m_Data(std::move(strings))
 {
-  const usize count = std::accumulate(tupleShape.begin(), tupleShape.end(), usize{1}, std::multiplies<>());
+  // An unchecked product can wrap to the string count, so check for overflow first.
+  const Result<usize> countResult = ComputeDimensionProduct(tupleShape, "StringStore tuple shape");
+  if(countResult.invalid())
+  {
+    throw std::invalid_argument(fmt::format("StringStore: {}", countResult.errors().front().message));
+  }
+  const usize count = countResult.value();
   if(count != m_NumTuples)
   {
     throw std::invalid_argument(fmt::format("StringStore: tuple shape [{}] holds {} tuples, but the string count is {}", fmt::join(tupleShape, ", "), count, m_NumTuples));

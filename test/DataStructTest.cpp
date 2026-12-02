@@ -44,6 +44,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -3329,7 +3330,6 @@ TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simp
 
 TEST_CASE("StringStore rejects mismatched tuple shape", "[simplnx][StringStore][DataStruct]")
 {
-  unit_test::LoadPlugins();
   REQUIRE_THROWS_AS((StringStore({"one"}, ShapeType{2})), std::invalid_argument);
   REQUIRE_NOTHROW((StringStore({"one", "two"}, ShapeType{2})));
   REQUIRE_NOTHROW((StringStore({"one"}, ShapeType{})));
@@ -3338,6 +3338,22 @@ TEST_CASE("StringStore rejects mismatched tuple shape", "[simplnx][StringStore][
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Bad", {2}, {"one"}) == nullptr);
   REQUIRE(StringArray::Import(dataStructure, "BadImport", {2}, 1234, {"one"}) == nullptr);
   REQUIRE(dataStructure.getAllDataPaths().empty());
+}
+
+TEST_CASE("StringStore rejects an overflowing tuple shape and checks zero dimensions", "[simplnx][StringStore][DataStruct]")
+{
+  // 2^63 * 2 wraps to zero in usize, so an unchecked product accepts an empty string list.
+  const usize half = usize{1} << (std::numeric_limits<usize>::digits - 1);
+  REQUIRE_THROWS_AS((StringStore({}, ShapeType{half, 2})), std::invalid_argument);
+  DataStructure dataStructure;
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Overflow", ShapeType{half, 2}, {}) == nullptr);
+  REQUIRE(StringArray::Import(dataStructure, "OverflowImport", ShapeType{half, 2}, 1234, {}) == nullptr);
+  REQUIRE(dataStructure.getAllDataPaths().empty());
+
+  // A zero dimension gives zero tuples, even when another dimension is very large.
+  REQUIRE_NOTHROW((StringStore({}, ShapeType{0, 3})));
+  REQUIRE_NOTHROW((StringStore({}, ShapeType{half, 2, 0})));
+  REQUIRE_THROWS_AS((StringStore({"one"}, ShapeType{0, 3})), std::invalid_argument);
 }
 
 TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][DataStructure][StringArray]")

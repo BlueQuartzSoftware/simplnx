@@ -278,7 +278,6 @@ TEST_CASE("SimplnxCore::CopyDataObject: Recursive paths use the new parent", "[S
 
 TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent values", "[SimplnxCore][CopyDataObjectFilter][StringArray]")
 {
-  unit_test::LoadPlugins();
   DataStructure dataStructure;
   auto* original = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
   REQUIRE(original != nullptr);

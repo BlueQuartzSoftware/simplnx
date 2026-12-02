@@ -2116,3 +2116,62 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   REQUIRE(placeholder != nullptr);
   REQUIRE(placeholder->getTupleShape() == ShapeType{3});
 }
+
+TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute", "[simplnx][H5][StringStore]")
+{
+  unit_test::LoadPlugins();
+  const auto filePath = GetDataDir() / "StringArrayBadTupleDimensions.dream3d";
+  struct Cleanup
+  {
+    fs::path path;
+    ~Cleanup()
+    {
+      std::error_code error;
+      fs::remove(path, error);
+    }
+  } cleanup{filePath};
+  DataStructure source;
+  REQUIRE(StringArray::CreateWithValues(source, "Strings", ShapeType{2, 1}, {"a", "b"}) != nullptr);
+  auto writeResult = dream3d::WriteFile(filePath, source);
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+
+  // Replace the numeric TupleDimensions attribute with text, so it exists but cannot be read as a shape.
+  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+  REQUIRE(fileId >= 0);
+  const hid_t datasetId = H5Dopen2(fileId, "DataStructure/Strings", H5P_DEFAULT);
+  if(datasetId < 0)
+  {
+    H5Fclose(fileId);
+  }
+  REQUIRE(datasetId >= 0);
+  const herr_t deleteResult = H5Adelete(datasetId, "TupleDimensions");
+  const std::string text = "bad";
+  const hid_t typeId = H5Tcopy(H5T_C_S1);
+  const herr_t sizeResult = H5Tset_size(typeId, text.size());
+  const hid_t spaceId = H5Screate(H5S_SCALAR);
+  const hid_t attributeId = H5Acreate2(datasetId, "TupleDimensions", typeId, spaceId, H5P_DEFAULT, H5P_DEFAULT);
+  const herr_t attributeWriteResult = attributeId >= 0 ? H5Awrite(attributeId, typeId, text.c_str()) : -1;
+  const herr_t attributeCloseResult = attributeId >= 0 ? H5Aclose(attributeId) : -1;
+  H5Sclose(spaceId);
+  H5Tclose(typeId);
+  const herr_t datasetCloseResult = H5Dclose(datasetId);
+  const herr_t fileCloseResult = H5Fclose(fileId);
+  REQUIRE(deleteResult >= 0);
+  REQUIRE(sizeResult >= 0);
+  REQUIRE(attributeId >= 0);
+  REQUIRE(attributeWriteResult >= 0);
+  REQUIRE(attributeCloseResult >= 0);
+  REQUIRE(datasetCloseResult >= 0);
+  REQUIRE(fileCloseResult >= 0);
+
+  // The read error is reported. The dataspace count must not replace a TupleDimensions attribute that is present.
+  const auto reportsAttribute = [](const auto& result) {
+    return std::ranges::any_of(result.errors(), [](const Error& error) { return error.code == -102 && error.message.find("Attribute 'TupleDimensions' within 'Strings'") != std::string::npos; });
+  };
+  auto loaded = dream3d::LoadDataStructure(filePath);
+  REQUIRE(loaded.invalid());
+  REQUIRE(reportsAttribute(loaded));
+  auto metadata = dream3d::LoadDataStructureMetadata(filePath);
+  REQUIRE(metadata.invalid());
+  REQUIRE(reportsAttribute(metadata));
+}
