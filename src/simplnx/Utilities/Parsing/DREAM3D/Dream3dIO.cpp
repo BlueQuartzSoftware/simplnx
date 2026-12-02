@@ -931,7 +931,7 @@ static Result<> ReadLegacyStringArray(DataStructure& dataStructure, const nx::co
       return result;
     }
 
-    auto* stringArrayPtr = StringArray::CreateWithStore(dataStructure, daName, std::make_shared<EmptyStringStore>(tDims), parentId);
+    auto* stringArrayPtr = StringArray::CreateWithStore(dataStructure, daName, std::make_shared<EmptyStringStore>(tDims), std::nullopt, parentId);
     if(stringArrayPtr == nullptr)
     {
       return MakeErrorResult(-4210429, fmt::format("Failed to create legacy StringArray '{}' during metadata import.", daName));

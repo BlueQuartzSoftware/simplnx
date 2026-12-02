@@ -68,13 +68,13 @@ public:
    * @brief Creates an array using an existing store, including a metadata-only placeholder.
    * @param dataStructure Owns the new array.
    * @param name Names the array.
-   * @param store Shares ownership with the array. The store is not copied.
+   * @param storePtr Shares ownership with the array. The store is not copied.
+   * @param importId Sets the array ID when supplied. Otherwise, a new ID is generated. It comes before parentId, as in Import().
    * @param parentId Identifies the optional parent object.
-   * @param importId Sets the array ID when supplied. Otherwise, a new ID is generated.
    * @return DataStructure-owned array, or nullptr if the store is null or insertion fails.
    */
-  static StringArray* CreateWithStore(DataStructure& dataStructure, const std::string_view& name, std::shared_ptr<StoreType> storePtr, const std::optional<IdType>& parentId = {},
-                                      const std::optional<IdType>& importId = {});
+  static StringArray* CreateWithStore(DataStructure& dataStructure, const std::string_view& name, std::shared_ptr<StoreType> storePtr, const std::optional<IdType>& importId = {},
+                                      const std::optional<IdType>& parentId = {});
 
   /**
    * @brief Copies the array.

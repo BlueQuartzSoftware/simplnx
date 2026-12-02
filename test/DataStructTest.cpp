@@ -3397,7 +3397,7 @@ TEST_CASE("StringArray factories use only the characters of a bounded name view"
   SECTION("CreateWithStore with an import ID")
   {
     DataStructure dataStructure;
-    auto* created = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3}), {}, DataObject::IdType{1234});
+    auto* created = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3}), DataObject::IdType{1234});
     REQUIRE(created != nullptr);
     REQUIRE(created->getId() == 1234);
     REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);

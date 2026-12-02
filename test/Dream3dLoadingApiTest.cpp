@@ -43,6 +43,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -2058,7 +2059,7 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   REQUIRE(container != nullptr);
   auto* group = DataGroup::Create(dataStructure, "StringAM", container->getId());
   REQUIRE(group != nullptr);
-  REQUIRE(StringArray::CreateWithStore(dataStructure, "Strings", std::make_shared<EmptyStringStore>(ShapeType{2}), group->getId()) != nullptr);
+  REQUIRE(StringArray::CreateWithStore(dataStructure, "Strings", std::make_shared<EmptyStringStore>(ShapeType{2}), std::nullopt, group->getId()) != nullptr);
   auto reader = hdf5::FileIO::ReadFile(fileGuard.path);
   REQUIRE(reader.isValid());
   const DataPath path({"StringContainer", "StringAM", "Strings"});

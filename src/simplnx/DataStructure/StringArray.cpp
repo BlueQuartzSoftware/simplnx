@@ -55,8 +55,8 @@ StringArray* StringArray::Import(DataStructure& dataStructure, const std::string
   return data.get();
 }
 
-StringArray* StringArray::CreateWithStore(DataStructure& dataStructure, const std::string_view& name, std::shared_ptr<StoreType> store, const std::optional<IdType>& parentId,
-                                          const std::optional<IdType>& importId)
+StringArray* StringArray::CreateWithStore(DataStructure& dataStructure, const std::string_view& name, std::shared_ptr<StoreType> store, const std::optional<IdType>& importId,
+                                          const std::optional<IdType>& parentId)
 {
   if(store == nullptr)
   {

@@ -92,7 +92,7 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   if(useEmptyDataStore)
   {
 
-    dataPtr = StringArray::CreateWithStore(dataStructureReader.getDataStructure(), dataArrayName, std::make_shared<EmptyStringStore>(tupleShape), parentId, importId);
+    dataPtr = StringArray::CreateWithStore(dataStructureReader.getDataStructure(), dataArrayName, std::make_shared<EmptyStringStore>(tupleShape), importId, parentId);
   }
   else
   {
