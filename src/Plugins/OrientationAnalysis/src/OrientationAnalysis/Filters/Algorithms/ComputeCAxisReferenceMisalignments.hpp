@@ -40,6 +40,7 @@ struct ORIENTATIONANALYSIS_EXPORT ComputeCAxisReferenceMisalignmentsInputValues
 class ORIENTATIONANALYSIS_EXPORT ComputeCAxisReferenceMisalignments
 {
 public:
+  // Execute-time codes only. The preflight error codes are declared in ComputeCAxisReferenceMisalignmentsFilter.
   /**
    * @brief An unmasked phase value is not an index into the Crystal Structures array.
    */
@@ -71,12 +72,13 @@ public:
   /**
    * @brief Writes one angle per quaternion tuple using checked bulk I/O.
    *
-   * @pre ReferenceDirection has three finite components and a length greater than 1.0e-12.
-   * @pre QuatsArrayPath names a float32 array with component shape {4}.
-   * @pre PhasesArrayPath names an int32 array with component shape {1}.
-   * @pre CrystalStructuresArrayPath names a uint32 array with component shape {1}.
-   * @pre When UseMask is set, MaskArrayPath names a bool or uint8 array with component shape {1}.
-   * @pre OutputArrayPath names a float32 array with component shape {1}. Phases, the enabled mask and
+   * @pre reference_direction has three finite components and a length greater than
+   * ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm.
+   * @pre quats_array_path names a float32 array with component shape {4}.
+   * @pre phases_array_path names an int32 array with component shape {1}.
+   * @pre crystal_structures_array_path names a uint32 array with component shape {1}.
+   * @pre When use_mask is set, mask_array_path names a bool or uint8 array with component shape {1}.
+   * @pre output_array_path names a float32 array with component shape {1}. Phases, the enabled mask and
    * the output have one tuple per quaternion tuple.
    * @return Errors for phase indices outside Crystal Structures, or for I/O.
    * A warning counts only unmasked tuples with known non-hexagonal structures.

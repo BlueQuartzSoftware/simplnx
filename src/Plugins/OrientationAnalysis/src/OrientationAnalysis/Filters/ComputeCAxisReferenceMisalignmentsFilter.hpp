@@ -38,6 +38,7 @@ public:
   static constexpr StringLiteralType k_CrystalStructuresArrayPath_Key = "crystal_structures_array_path";
   static constexpr StringLiteralType k_CAxisReferenceMisalignmentsArrayName_Key = "c_axis_reference_misalignments_array_name";
 
+  // Preflight codes only. The execute-time codes (-98712, -98713) are declared in ComputeCAxisReferenceMisalignments.
   /**
    * @brief Preflight: the reference direction has a non-finite component or a near-zero length.
    */
