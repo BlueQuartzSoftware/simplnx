@@ -43,6 +43,58 @@ constexpr int32 k_Dimension = 300;
 
 } // namespace
 
+TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter: Odd image samples centered inside the stereographic disk", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure ds;
+  const DataPath gbcdPath({"GBCD"});
+  auto* gbcdPtr = unit_test::CreateTestDataArray<float64>(ds, gbcdPath.getTargetName(), {2}, {2, 2, 2, 2, 2, 2});
+  REQUIRE(gbcdPtr != nullptr);
+  const DataPath crystalPath({"Crystal Structures"});
+  auto* crystalsPtr = unit_test::CreateTestDataArray<uint32>(ds, crystalPath.getTargetName(), {2}, {1});
+  REQUIRE(crystalsPtr != nullptr);
+
+  ComputeGBCDPoleFigureFilter filter;
+  auto args = filter.getDefaultArguments();
+  const DataPath imagePath({"Projection"});
+  int32 imageDimension = 3;
+  SECTION("All nine centers lie inside the projection disk")
+  {
+    // Both axes sample -2/3, 0, and 2/3. Even the corner pixels have squared radius 8/9.
+    gbcdPtr->fill(7.0);
+    (*crystalsPtr)[1] = ebsdlib::CrystalStructure::Cubic_High;
+  }
+  SECTION("The pole maps to the center of the northern Lambert square")
+  {
+    imageDimension = 1;
+    (*crystalsPtr)[1] = ebsdlib::CrystalStructure::Triclinic;
+    args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_MisorientationRotation_Key, std::vector<float32>{30.0F, -1.0F, 0.0F, 0.0F});
+    // Triclinic symmetry has only the identity. Euler (0,30,0) selects bins (0,1,0);
+    // the north pole gives square bins (1,1) and hemisphere 0. Phase 1 starts at offset 64.
+    (*gbcdPtr)[64 + 52] = 7.0;
+  }
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_OutputImageDimension_Key, imageDimension);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_GBCDArrayPath_Key, gbcdPath);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_CrystalStructuresArrayPath_Key, crystalPath);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_ImageGeometryName_Key, imagePath);
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_CellAttributeMatrixName_Key, std::string("Cells"));
+  args.insertOrAssign(ComputeGBCDPoleFigureFilter::k_CellIntensityArrayName_Key, std::string("Intensity"));
+  const auto result = scope.executeFilter(filter, ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto intensityPath = imagePath.createChildPath("Cells").createChildPath("Intensity");
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(intensityPath));
+  const auto& intensity = ds.getDataRefAs<Float64ArrayType>(intensityPath);
+  REQUIRE(intensity.getNumberOfTuples() == static_cast<usize>(imageDimension * imageDimension));
+  for(usize pixel = 0; pixel < intensity.getNumberOfTuples(); ++pixel)
+  {
+    CAPTURE(pixel);
+    CHECK(intensity[pixel] == 7.0);
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
 TEST_CASE("OrientationAnalysis::ComputeGBCDPoleFigureFilter", "[OrientationAnalysis][ComputeGBCDPoleFigureFilter]")
 {
   unit_test::LoadPlugins();

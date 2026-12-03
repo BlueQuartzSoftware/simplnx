@@ -333,7 +333,7 @@ namespace
 {
 void CreateSamplingImage(DataStructure& ds)
 {
-  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(array);

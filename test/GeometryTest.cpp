@@ -29,6 +29,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 using namespace nx::core;
 
@@ -389,7 +390,7 @@ TEST_CASE("Image geometry actions reject invalid metadata", "[simplnx][CreateIma
   const DataPath path({"Parent", "Image"});
   SECTION("create")
   {
-    const CreateImageGeometryAction action(path, {2, 3, 4}, origin.toContainer<std::vector<float32>>(), spacing.toContainer<std::vector<float32>>(), "Cell Data");
+    const CreateImageGeometryAction action(path, {2, 3, 4}, origin.toContainer<std::vector<float32>>(), spacing.toContainer<std::vector<float32>>(), "Cell Data", IGeometry::LengthUnit::Micrometer);
     const auto result = action.apply(dataStructure, mode);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     CHECK(result.errors().front().code == expectedCode);
@@ -638,8 +639,28 @@ TEST_CASE("CreateVertexGeometryAction: units and cloning", "[simplnx][CreateVert
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("simplnx::Geometry length unit choice indices", "[simplnx][IGeometry]")
+{
+  using UnitType = IGeometry::LengthUnit;
+  const auto& names = IGeometry::GetAllLengthUnitStrings();
+  REQUIRE(names.size() == 29);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(7) == UnitType::Millimeter);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(27) == UnitType::Unspecified);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(28) == UnitType::Unknown);
+  CHECK(IGeometry::GetLengthUnitFromChoiceIndex(names.size()) == UnitType::Unknown);
+  for(usize i = 0; i < names.size(); ++i)
+  {
+    CAPTURE(i);
+    CHECK(names[i] == IGeometry::LengthUnitToString(IGeometry::GetLengthUnitFromChoiceIndex(i)));
+  }
+}
+
 TEST_CASE("CreateImageGeometryAction: units and cloning", "[simplnx][CreateImageGeometryAction]")
 {
+  using ActionType = CreateImageGeometryAction;
+  static_assert(!std::is_constructible_v<ActionType, DataPath, ActionType::DimensionType, ActionType::OriginType, ActionType::SpacingType, std::string>);
+  static_assert(std::is_constructible_v<ActionType, DataPath, ActionType::DimensionType, ActionType::OriginType, ActionType::SpacingType, std::string, IGeometry::LengthUnit>);
+
   const auto units = GENERATE(IGeometry::LengthUnit::Unspecified, IGeometry::LengthUnit::Millimeter, IGeometry::LengthUnit::Micrometer);
   const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
   CAPTURE(units, mode);
@@ -650,18 +671,10 @@ TEST_CASE("CreateImageGeometryAction: units and cloning", "[simplnx][CreateImage
   const CreateImageGeometryAction::SpacingType kSpacing = {1.0F, 1.0F, 1.0F};
   const std::string kCellDataName = "Cell Data";
 
-  std::unique_ptr<CreateImageGeometryAction> actionPtr;
-  if(units == IGeometry::LengthUnit::Micrometer)
-  {
-    actionPtr = std::make_unique<CreateImageGeometryAction>(kGeometryPath, kDimensions, kOrigin, kSpacing, kCellDataName);
-  }
-  else
-  {
-    actionPtr = std::make_unique<CreateImageGeometryAction>(kGeometryPath, kDimensions, kOrigin, kSpacing, kCellDataName, units);
-  }
-  CHECK(actionPtr->units() == units);
+  const CreateImageGeometryAction action(kGeometryPath, kDimensions, kOrigin, kSpacing, kCellDataName, units);
+  CHECK(action.units() == units);
 
-  const auto clonedActionPtr = actionPtr->clone();
+  const auto clonedActionPtr = action.clone();
   REQUIRE(clonedActionPtr != nullptr);
   const auto* imageActionPtr = dynamic_cast<const CreateImageGeometryAction*>(clonedActionPtr.get());
   REQUIRE(imageActionPtr != nullptr);

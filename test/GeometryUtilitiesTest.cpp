@@ -98,7 +98,7 @@ TEST_CASE("GeometryUtilities: Internal geometry and byte-count contracts", "[sim
   DataStructure ds;
   SECTION("Internal stand-in")
   {
-    auto result = CreateImageGeometryAction(DataPath({"Placeholder"}), {0, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cells").apply(ds, IDataAction::Mode::Preflight);
+    auto result = CreateImageGeometryAction(DataPath({"Placeholder"}), {0, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cells", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
   }
   SECTION("Action byte count")

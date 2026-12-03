@@ -26,7 +26,7 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
-#include "simplnx/Utilities/DataGroupUtilities.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageGeometryResample.hpp"
@@ -101,7 +101,7 @@ DataStructure CreateFeatureResampleFixture()
 }
 
 /**
- * @brief Doubles X spacing so the output samples source columns 0 and 2.
+ * @brief Doubles X spacing so the output samples source columns 1 and 3.
  * @param clear Whether to clear the destination Feature Attribute Matrix.
  * @param renumber Stored renumber setting, effective only when clear is true.
  * @return Arguments that preserve the source and create the Resampled geometry.
@@ -120,16 +120,108 @@ Arguments MakeFeatureResampleArgs(bool clear, bool renumber)
   args.insert(ResampleImageGeomFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cell Data", "FeatureIds"})));
   return args;
 }
-} // namespace
 
-struct CompareDataArrayFunctor
+// The archived output geometries supply the expected metadata. Replace their corner-sampled values
+// in memory using the untouched input before the filter can replace the source geometry.
+void GatherArchivedTuples(DataStructure& dataStructure, const DataPath& sourceMatrixPath, const DataPath& expectedMatrixPath, const std::vector<int64>& sourceTuples)
 {
-  template <typename T>
-  void operator()(const IDataArray& left, const IDataArray& right, usize start = 0)
+  const auto* sourcePtr = dataStructure.getDataAs<AttributeMatrix>(sourceMatrixPath);
+  auto* expectedPtr = dataStructure.getDataAs<AttributeMatrix>(expectedMatrixPath);
+  REQUIRE(sourcePtr != nullptr);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(expectedPtr->getNumberOfTuples() == sourceTuples.size());
+  REQUIRE_FALSE(sourceTuples.empty());
+  REQUIRE(*std::ranges::max_element(sourceTuples) < static_cast<int64>(sourcePtr->getNumberOfTuples()));
+
+  for(const auto& name : expectedPtr->getDataMap().getNames())
   {
-    unit_test::CompareDataArrays<T>(left, right, start);
+    CAPTURE(name);
+    const auto* inputPtr = dataStructure.getDataAs<IDataArray>(sourceMatrixPath.createChildPath(name));
+    auto* outputPtr = dataStructure.getDataAs<IDataArray>(expectedMatrixPath.createChildPath(name));
+    REQUIRE(inputPtr != nullptr);
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(inputPtr->getDataType() == outputPtr->getDataType());
+    REQUIRE(inputPtr->getComponentShape() == outputPtr->getComponentShape());
+    auto gather = [&]<typename T>() { return CopyTupleUsingIndexList<T>(*inputPtr, *outputPtr, {sourceTuples.data(), sourceTuples.size()})(); };
+    const auto result = ExecuteDataFunction(gather, inputPtr->getDataType());
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
   }
-};
+}
+
+void PrepareExpectedCells(DataStructure& dataStructure, const DataPath& sourcePath, const DataPath& expectedPath)
+{
+  const auto* sourcePtr = dataStructure.getDataAs<ImageGeom>(sourcePath);
+  const auto* expectedPtr = dataStructure.getDataAs<ImageGeom>(expectedPath);
+  REQUIRE(sourcePtr != nullptr);
+  REQUIRE(expectedPtr != nullptr);
+  const auto dims = sourcePtr->getDimensions();
+  const bool is2D = dims[2] == 1;
+  REQUIRE(dims == (is2D ? SizeVec3Type{10, 10, 1} : SizeVec3Type{189, 201, 2}));
+  const auto outputDims = expectedPtr->getDimensions();
+  REQUIRE(outputDims == (is2D ? SizeVec3Type{15, 15, 1} : SizeVec3Type{47, 50, 1}));
+
+  // The sole output layer samples the last input slice, including when its center is on the upper Z face.
+  const usize sourceZ = dims[2] - 1;
+  std::vector<int64> cells;
+  cells.reserve(outputDims[0] * outputDims[1]);
+  for(usize y = 0; y < outputDims[1]; ++y)
+  {
+    for(usize x = 0; x < outputDims[0]; ++x)
+    {
+      // On the 10x10 input, each 1-unit output center lies in input cell floor((2*x+1)/3).
+      // On the 189x201 input both requested grids select columns 2, 6, ..., 186 and rows 2, 6, ..., 198.
+      const usize sourceX = is2D ? (2 * x + 1) / 3 : 4 * x + 2;
+      const usize sourceY = is2D ? (2 * y + 1) / 3 : 4 * y + 2;
+      cells.push_back(static_cast<int64>((sourceZ * dims[1] + sourceY) * dims[0] + sourceX));
+    }
+  }
+  GatherArchivedTuples(dataStructure, sourcePtr->getCellDataPath(), expectedPtr->getCellDataPath(), cells);
+}
+
+usize RenumberExpectedFeatureIds(DataStructure& dataStructure, const DataPath& expectedGeomPath)
+{
+  auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(expectedGeomPath.createChildPath(constants::k_EbsdScanData).createChildPath(constants::k_FeatureIds));
+  REQUIRE(idsPtr != nullptr);
+  REQUIRE(idsPtr->getNumberOfComponents() == 1);
+
+  // Preserve the background row even when the sample contains only positive labels.
+  std::vector<int64> oldFeatureIds{0};
+  for(usize i = 0; i < idsPtr->getNumberOfTuples(); ++i)
+  {
+    oldFeatureIds.push_back((*idsPtr)[i]);
+  }
+  std::ranges::sort(oldFeatureIds);
+  oldFeatureIds.erase(std::ranges::unique(oldFeatureIds).begin(), oldFeatureIds.end());
+  REQUIRE(oldFeatureIds.front() == 0);
+  for(usize i = 0; i < idsPtr->getNumberOfTuples(); ++i)
+  {
+    const auto row = std::ranges::lower_bound(oldFeatureIds, (*idsPtr)[i]);
+    (*idsPtr)[i] = static_cast<int32>(row - oldFeatureIds.begin());
+  }
+  return oldFeatureIds.size();
+}
+
+void CompareArchivedMatrix(const DataStructure& dataStructure, const DataPath& expectedPath, const DataPath& outputPath)
+{
+  const auto* expectedPtr = dataStructure.getDataAs<AttributeMatrix>(expectedPath);
+  const auto* outputPtr = dataStructure.getDataAs<AttributeMatrix>(outputPath);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(outputPtr != nullptr);
+  REQUIRE(expectedPtr->getShape() == outputPtr->getShape());
+  REQUIRE(expectedPtr->getSize() == outputPtr->getSize());
+  for(const auto& name : expectedPtr->getDataMap().getNames())
+  {
+    CAPTURE(name);
+    const auto* expectedArrayPtr = dataStructure.getDataAs<IDataArray>(expectedPath.createChildPath(name));
+    const auto* outputArrayPtr = dataStructure.getDataAs<IDataArray>(outputPath.createChildPath(name));
+    REQUIRE(expectedArrayPtr != nullptr);
+    REQUIRE(outputArrayPtr != nullptr);
+    REQUIRE(expectedArrayPtr->getDataType() == outputArrayPtr->getDataType());
+    REQUIRE(expectedArrayPtr->getComponentShape() == outputArrayPtr->getComponentShape());
+    ExecuteDataFunction(unit_test::CompareArraysFunctor{}, expectedArrayPtr->getDataType(), *expectedArrayPtr, *outputArrayPtr);
+  }
+}
+} // namespace
 
 TEST_CASE("SimplnxCore::ResampleImageGeom: Output keeps the input length unit", "[SimplnxCore][ResampleImageGeom]")
 {
@@ -383,11 +475,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber OFF execute"
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Resampled", "Cell Feature Data"}));
   CHECK(am.getShape() == std::vector<usize>{5});
   CHECK(am.getSize() == 0);
-  // The cell FeatureIds keep their original values (1 and 3 for source x = 0 and 2).
+  // The cell FeatureIds keep their original values (2 and 4 for source x = 1 and 3).
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "FeatureIds"}));
   REQUIRE(ids.getNumberOfTuples() == 8);
-  const std::array<int32, 8> expectedIds = {1, 3, 1, 3, 1, 3, 1, 3};
+  const std::array<int32, 8> expectedIds = {2, 4, 2, 4, 2, 4, 2, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
     CHECK(ids[i] == expectedIds[i]);
@@ -419,7 +511,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear ON, renumber ON execute",
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Resampled", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Resampled", "Cell Feature Data"}));
-  // Features 1 and 3 remain, plus row 0.
+  // Features 2 and 4 remain, plus row 0.
   CHECK(am.getShape() == std::vector<usize>{3});
   CHECK(am.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "FeatureIds"})));
@@ -479,7 +571,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Clear OFF execute copies Featur
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "FeatureIds"}));
   REQUIRE(ids.getNumberOfTuples() == 8);
-  const std::array<int32, 8> expectedIds = {1, 3, 1, 3, 1, 3, 1, 3};
+  const std::array<int32, 8> expectedIds = {2, 4, 2, 4, 2, 4, 2, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
     CHECK(ids[i] == expectedIds[i]);
@@ -553,6 +645,48 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Shared utility defaults preserve Feat
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::ResampleImageGeom: Downsampling uses destination cell centers", "[SimplnxCore][ResampleImageGeom]")
+{
+  DataStructure ds;
+  const DataPath srcPath({"Input"});
+  const DataPath destPath({"Resampled"});
+  const CreateImageGeometryAction createInput(srcPath, {6, 3, 3}, {-3, 2, 5}, {1, 1, 1}, "Cells", IGeometry::LengthUnit::Meter);
+  const auto createResult = createInput.apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(createResult);
+  const DataPath cells = srcPath.createChildPath("Cells");
+  const auto cellId = ds.getId(cells);
+  REQUIRE(cellId.has_value());
+  auto* markersPtr = unit_test::CreateTestDataArray<int32>(ds, "Marker", {3, 3, 6}, {1}, cellId.value());
+  REQUIRE(markersPtr != nullptr);
+  for(usize i = 0; i < markersPtr->getNumberOfTuples(); ++i)
+  {
+    (*markersPtr)[i] = static_cast<int32>(i);
+  }
+  ResampleImageGeomFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, k_SpacingModeIndex);
+  const auto zSpacing = GENERATE(3.0F, 6.0F, 7.0F);
+  CAPTURE(zSpacing);
+  args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{3, 3, zSpacing});
+  args.insertOrAssign(ResampleImageGeomFilter::k_ClearFeatureAttributeMatrix_Key, false);
+  args.insertOrAssign(ResampleImageGeomFilter::k_RenumberFeatures_Key, false);
+  args.insertOrAssign(ResampleImageGeomFilter::k_RemoveOriginalGeometry_Key, false);
+  args.insertOrAssign(ResampleImageGeomFilter::k_SelectedImageGeometryPath_Key, srcPath);
+  args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, destPath);
+  const auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto outputPath = destPath.createChildPath("Cells").createChildPath("Marker");
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(outputPath));
+  const auto& output = ds.getDataRefAs<Int32ArrayType>(outputPath);
+  REQUIRE(output.getNumberOfTuples() == 2);
+  // X/Y centers select (1,1) and (4,1). A Z center at or beyond the far boundary
+  // selects the last of the three slices. Each slice contains 18 markersPtr.
+  const int32 sliceOffset = zSpacing == 3.0F ? 18 : 36;
+  CHECK(output[0] == sliceOffset + 7);
+  CHECK(output[1] == sliceOffset + 10);
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
 TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][ResampleImageGeom]")
 {
   unit_test::LoadPlugins();
@@ -601,6 +735,9 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][Resample
   args.insertOrAssign(ResampleImageGeomFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(cellFeatureDataPath));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, std::make_any<DataPath>(destGeomPath));
 
+  PrepareExpectedCells(dataStructure, srcGeomPath, exemplarGeoPath);
+  const usize expectedFeatureCount = RenumberExpectedFeatureIds(dataStructure, exemplarGeoPath);
+
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
@@ -610,7 +747,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][Resample
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
   DataPath exemplarCellDataPath = exemplarGeoPath.createChildPath(constants::k_EbsdScanData);
-  DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_FeatureGroupName);
 
   // check that the geometry(s) and the attribute matrix are all there
   auto* const srcGeoPtr = dataStructure.getDataAs<ImageGeom>(srcGeomPath);
@@ -635,7 +771,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][Resample
   // Get the exemplar data
   auto* const exemplarGeoPtr = dataStructure.getDataAs<ImageGeom>(exemplarGeoPath);
   auto* const exemplarCellDataPtr = dataStructure.getDataAs<AttributeMatrix>(exemplarCellDataPath);
-  auto* const exemplarFeatureDataPtr = dataStructure.getDataAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto exemplarSpacing = exemplarGeoPtr->getSpacing();
   const auto exemplarDims = exemplarGeoPtr->getDimensions();
   const auto exemplarCellDataDims = exemplarCellDataPtr->getShape();
@@ -649,8 +784,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][Resample
   REQUIRE(destCellDataDims[0] == exemplarCellDataDims[0]);
   REQUIRE(destCellDataDims[1] == exemplarCellDataDims[1]);
   REQUIRE(destCellDataDims[2] == exemplarCellDataDims[2]);
-  REQUIRE(exemplarFeatureDataPtr != nullptr);
-  REQUIRE(destFeatureDataPtr->getNumberOfTuples() == exemplarFeatureDataPtr->getNumberOfTuples());
+  REQUIRE(destFeatureDataPtr->getNumberOfTuples() == expectedFeatureCount);
   REQUIRE(destNewGrainDataDims[0] == 5120);
   REQUIRE(destPhaseDataDims[0] == 2);
   REQUIRE(destCellDataPtr->getSize() == exemplarCellDataPtr->getSize());
@@ -658,33 +792,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D In Place", "[SimplnxCore][Resample
   REQUIRE(destNewGrainDataPtr->getSize() == 1);
   REQUIRE(destPhaseDataPtr->getSize() == 2);
 
-  // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
-  for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedCellDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
-
-  const auto srcNewGrainDataArrays = GetAllChildArrayDataPaths(dataStructure, srcGeomPath.createChildPath(destNewGrainDataPath.getTargetName())).value();
-  const auto calculatedNewGrainDataArrays = GetAllChildArrayDataPaths(dataStructure, destNewGrainDataPath).value();
-  for(usize i = 0; i < srcNewGrainDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(srcNewGrainDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedNewGrainDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
-
-  const auto srcPhaseDataArrays = GetAllChildArrayDataPaths(dataStructure, srcGeomPath.createChildPath(destPhaseDataPath.getTargetName())).value();
-  const auto calculatedPhaseDataArrays = GetAllChildArrayDataPaths(dataStructure, destPhaseDataPath).value();
-  for(usize i = 0; i < srcPhaseDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(srcPhaseDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedPhaseDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
+  CompareArchivedMatrix(dataStructure, exemplarCellDataPath, destCellDataPath);
+  // This archived geometry preserves independent copies of the two input matrices unchanged by resampling.
+  const DataPath archived3D({"Resampled_3D_ImageGeom_ExactDimensions"});
+  CompareArchivedMatrix(dataStructure, archived3D.createChildPath(destNewGrainDataPath.getTargetName()), destNewGrainDataPath);
+  CompareArchivedMatrix(dataStructure, archived3D.createChildPath(destPhaseDataPath.getTargetName()), destPhaseDataPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -737,6 +849,9 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D Save Geometry", "[SimplnxCore][Res
   args.insertOrAssign(ResampleImageGeomFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(cellFeatureDataPath));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, std::make_any<DataPath>(destGeomPath));
 
+  PrepareExpectedCells(dataStructure, srcGeomPath, exemplarGeoPath);
+  const usize expectedFeatureCount = RenumberExpectedFeatureIds(dataStructure, exemplarGeoPath);
+
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
@@ -746,7 +861,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D Save Geometry", "[SimplnxCore][Res
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
   DataPath exemplarCellDataPath = exemplarGeoPath.createChildPath(constants::k_EbsdScanData);
-  DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_FeatureGroupName);
 
   // check that the geometry(s) and the attribute matrix are all there
   auto* const srcGeoPtr = dataStructure.getDataAs<ImageGeom>(srcGeomPath);
@@ -757,7 +871,6 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D Save Geometry", "[SimplnxCore][Res
   auto* const destPhaseDataPtr = dataStructure.getDataAs<AttributeMatrix>(destPhaseDataPath);
   auto* const exemplarGeoPtr = dataStructure.getDataAs<ImageGeom>(exemplarGeoPath);
   auto* const exemplarCellDataPtr = dataStructure.getDataAs<AttributeMatrix>(exemplarCellDataPath);
-  auto* const exemplarFeatureDataPtr = dataStructure.getDataAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   REQUIRE(srcGeoPtr != nullptr);
   REQUIRE(destGeoPtr != nullptr);
   REQUIRE(destCellDataPtr != nullptr);
@@ -785,8 +898,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D Save Geometry", "[SimplnxCore][Res
   REQUIRE(destCellDataDims[0] == exemplarCellDataDims[0]);
   REQUIRE(destCellDataDims[1] == exemplarCellDataDims[1]);
   REQUIRE(destCellDataDims[2] == exemplarCellDataDims[2]);
-  REQUIRE(exemplarFeatureDataPtr != nullptr);
-  REQUIRE(destFeatureDataPtr->getNumberOfTuples() == exemplarFeatureDataPtr->getNumberOfTuples());
+  REQUIRE(destFeatureDataPtr->getNumberOfTuples() == expectedFeatureCount);
   REQUIRE(destNewGrainDataDims[0] == 5120);
   REQUIRE(destPhaseDataDims[0] == 2);
   REQUIRE(destCellDataPtr->getSize() == exemplarCellDataPtr->getSize());
@@ -794,33 +906,11 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 3D Save Geometry", "[SimplnxCore][Res
   REQUIRE(destNewGrainDataPtr->getSize() == 1);
   REQUIRE(destPhaseDataPtr->getSize() == 2);
 
-  // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
-  for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedCellDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
-
-  const auto srcNewGrainDataArrays = GetAllChildArrayDataPaths(dataStructure, srcGeomPath.createChildPath(destNewGrainDataPath.getTargetName())).value();
-  const auto calculatedNewGrainDataArrays = GetAllChildArrayDataPaths(dataStructure, destNewGrainDataPath).value();
-  for(usize i = 0; i < srcNewGrainDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(srcNewGrainDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedNewGrainDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
-
-  const auto srcPhaseDataArrays = GetAllChildArrayDataPaths(dataStructure, srcGeomPath.createChildPath(destPhaseDataPath.getTargetName())).value();
-  const auto calculatedPhaseDataArrays = GetAllChildArrayDataPaths(dataStructure, destPhaseDataPath).value();
-  for(usize i = 0; i < srcPhaseDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(srcPhaseDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedPhaseDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
+  CompareArchivedMatrix(dataStructure, exemplarCellDataPath, destCellDataPath);
+  // This archived geometry preserves independent copies of the two input matrices unchanged by resampling.
+  const DataPath archived3D({"Resampled_3D_ImageGeom_ExactDimensions"});
+  CompareArchivedMatrix(dataStructure, archived3D.createChildPath(destNewGrainDataPath.getTargetName()), destNewGrainDataPath);
+  CompareArchivedMatrix(dataStructure, archived3D.createChildPath(destPhaseDataPath.getTargetName()), destPhaseDataPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -868,6 +958,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 2D In Place", "[SimplnxCore][Resample
   args.insertOrAssign(ResampleImageGeomFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(DataPath{}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, std::make_any<DataPath>(destGeomPath));
 
+  PrepareExpectedCells(dataStructure, srcGeomPath, exemplarGeoPath);
+
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
@@ -908,15 +1000,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 2D In Place", "[SimplnxCore][Resample
   REQUIRE(destCellDataDims[2] == exemplarCellDataDims[2]);
   REQUIRE(destCellDataPtr->getSize() == exemplarCellDataPtr->getSize());
 
-  // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
-  for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedCellDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
+  CompareArchivedMatrix(dataStructure, exemplarCellDataPath, destCellDataPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -964,6 +1048,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 2D Save Geometry", "[SimplnxCore][Res
   args.insertOrAssign(ResampleImageGeomFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(DataPath{}));
   args.insertOrAssign(ResampleImageGeomFilter::k_CreatedImageGeometry_Key, std::make_any<DataPath>(destGeomPath));
 
+  PrepareExpectedCells(dataStructure, srcGeomPath, exemplarGeoPath);
+
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
@@ -1003,15 +1089,7 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: 2D Save Geometry", "[SimplnxCore][Res
   REQUIRE(destCellDataDims[2] == exemplarCellDataDims[2]);
   REQUIRE(destCellDataPtr->getSize() == exemplarCellDataPtr->getSize());
 
-  // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
-  for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
-  {
-    const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
-    const IDataArray& calculatedArray = dataStructure.getDataRefAs<IDataArray>(calculatedCellDataArrays[i]);
-    ExecuteDataFunction(CompareDataArrayFunctor{}, exemplarArray.getDataType(), exemplarArray, calculatedArray);
-  }
+  CompareArchivedMatrix(dataStructure, exemplarCellDataPath, destCellDataPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1227,7 +1305,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Feature AM selected through sec
   REQUIRE(ids.getNumberOfTuples() == 8);
   for(usize i = 0; i < 8; ++i)
   {
-    CHECK(ids[i] == (renumber ? (i % 2 == 0 ? 1 : 2) : (i % 2 == 0 ? 1 : 3)));
+    const int32 retainedId = (i % 2 == 0) ? 2 : 4;
+    CHECK(ids[i] == (renumber ? retainedId / 2 : retainedId));
   }
   CHECK(source.getSize() == 3);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1410,7 +1489,7 @@ namespace
 {
 void CreateSamplingImage(DataStructure& ds)
 {
-  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(array);
@@ -1567,7 +1646,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
       CHECK(std::isfinite(output.getSpacing()[0]));
       CHECK(output.getSpacing()[0] == Approx(2e38F));
       REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"})));
-      CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"}))[0] == 7);
+      // The center of the one output cell lies beyond the far edge of the input, so it takes the last input cell.
+      CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"}))[0] == 9);
     }
   }
 }

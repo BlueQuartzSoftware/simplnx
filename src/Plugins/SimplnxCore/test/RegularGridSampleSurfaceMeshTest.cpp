@@ -56,6 +56,7 @@ void BuildVerticalQuads(DataStructure& dataStructure, const std::vector<float32>
   REQUIRE(positions.size() == labels.size());
   auto* triangleGeomPtr = TriangleGeom::Create(dataStructure, k_TriGeomName);
   REQUIRE(triangleGeomPtr != nullptr);
+  triangleGeomPtr->setUnits(IGeometry::LengthUnit::Nanometer);
   const usize numQuads = positions.size();
   const auto verticesPath = k_TriGeomPath.createChildPath("Vertices");
   const auto facesPath = k_TriGeomPath.createChildPath("Faces");
@@ -117,6 +118,27 @@ void RequireSmallGridFeatureIds(const DataStructure& dataStructure)
 }
 
 } // namespace
+
+TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Geometry description uses the selected unit", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
+{
+  DataStructure dataStructure;
+  BuildVerticalQuads(dataStructure, {1.2F, 3.7F}, {{0, 2}, {0, 2}});
+  const RegularGridSampleSurfaceMeshFilter filter;
+  auto args = MakeSmallGridArguments();
+  const auto choice = GENERATE(ChoicesParameter::ValueType{7}, ChoicesParameter::ValueType{27}, ChoicesParameter::ValueType{28});
+  CAPTURE(choice);
+  args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_LengthUnit_Key, choice);
+  const auto result = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  auto description = std::ranges::find_if(result.output_values, [](const auto& value) { return value.name == "Input Geometry Info"; });
+  REQUIRE(description != result.output_values.end());
+  CHECK((description->value.find("Millimeter") != std::string::npos) == (choice == 7));
+  // The geometry description leaves nonphysical units blank.
+  CHECK(description->value.find("Unknown") == std::string::npos);
+  const auto applyResult = result.output_actions.value().applyRegular(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
+  CHECK(unit_test::GetRequiredData<ImageGeom>(dataStructure, k_GeneratedImageGeomPath).getUnits() == IGeometry::LengthUnit::Nanometer);
+}
 
 TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Reject Face Labels outside Face Attribute Matrix", "[SimplnxCore][RegularGridSampleSurfaceMeshFilter]")
 {
@@ -756,7 +778,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Sampling boundary co
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  auto geometry = CreateImageGeometryAction(DataPath({"Existing"}), {1, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  auto geometry = CreateImageGeometryAction(DataPath({"Existing"}), {1, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(geometry);
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_UseExistingGeometry_Key, uint64{1});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_ExistingImageGeomPath_Key, DataPath({"Existing"}));
