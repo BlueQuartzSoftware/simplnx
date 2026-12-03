@@ -4,6 +4,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <catch2/catch.hpp>
@@ -470,6 +471,65 @@ private:
   std::shared_ptr<int32> m_FailingInvocationCount;
   std::shared_ptr<int32> m_FollowingInvocationCount;
 };
+
+/**
+ * @brief Supplies an empty execution failure and a deferred action that must not run.
+ */
+class EmptyExecutionFailureFilter : public BackstopFilterBase<EmptyExecutionFailureFilter>
+{
+public:
+  static constexpr StringLiteralType k_FilterName = "EmptyExecutionFailureFilter";
+  static constexpr StringLiteralType k_FilterUuid = "2353f7d6-4657-481d-99aa-b91375d32a62";
+
+  /**
+   * @brief Constructs the filter with an internal invocation counter.
+   */
+  EmptyExecutionFailureFilter()
+  : EmptyExecutionFailureFilter(std::make_shared<int32>(0))
+  {
+  }
+
+  /**
+   * @brief Constructs the filter with a shared deferred-action invocation counter.
+   * @param deferredInvocationCount Deferred action count.
+   */
+  explicit EmptyExecutionFailureFilter(std::shared_ptr<int32> deferredInvocationCount)
+  : m_DeferredInvocationCount(std::move(deferredInvocationCount))
+  {
+  }
+
+  /**
+   * @brief Returns a copy that shares the deferred-action invocation counter.
+   * @return An owning pointer to the copy.
+   */
+  UniquePointerType clone() const override
+  {
+    return std::make_unique<EmptyExecutionFailureFilter>(m_DeferredInvocationCount);
+  }
+
+protected:
+  PreflightResult preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const MessageHandler& /*messageHandler*/, const std::atomic_bool& /*shouldCancel*/,
+                                const ExecutionContext& /*executionContext*/) const override
+  {
+    OutputActions actions;
+    actions.appendDeferredAction(std::make_unique<RecordingDeferredAction>(m_DeferredInvocationCount));
+    Result<OutputActions> result{std::move(actions)};
+    result.warnings().push_back({.code = 10, .message = "before execution"});
+    return {.output_actions = std::move(result), .output_values = {{.name = k_PreflightValueName.str(), .value = k_PreflightValueText.str()}}};
+  }
+
+  Result<> executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
+                       const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
+  {
+    Result<> result;
+    result.expected = nonstd::make_unexpected(std::vector<Error>{});
+    result.warnings().push_back({.code = 11, .message = "during execution"});
+    return result;
+  }
+
+private:
+  std::shared_ptr<int32> m_DeferredInvocationCount;
+};
 } // namespace
 
 TEST_CASE("IFilter: An exception thrown by executeImpl becomes an invalid result", "[simplnx][IFilter]")
@@ -600,4 +660,22 @@ TEST_CASE("IFilter: A deferred-action error precedes post-execution validation",
   REQUIRE(executeResult.output_values.size() == 1);
   REQUIRE(executeResult.output_values.front().name == k_PreflightValueName.view());
   REQUIRE(executeResult.output_values.front().value == k_PreflightValueText.view());
+}
+
+TEST_CASE("IFilter: Empty execution failure stops deferred actions and preserves diagnostics", "[simplnx][IFilter][Result]")
+{
+  auto deferredInvocationCount = std::make_shared<int32>(0);
+  EmptyExecutionFailureFilter filter(deferredInvocationCount);
+  DataStructure dataStructure;
+  const auto result = filter.execute(dataStructure, {});
+
+  CHECK(*deferredInvocationCount == 0);
+  REQUIRE(result.output_values.size() == 1);
+  CHECK(result.output_values[0].name == k_PreflightValueName.str());
+  CHECK(result.output_values[0].value == k_PreflightValueText.str());
+  REQUIRE(result.result.warnings().size() == 2);
+  CHECK(result.result.warnings()[0].code == 10);
+  CHECK(result.result.warnings()[1].code == 11);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().empty());
 }

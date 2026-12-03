@@ -86,6 +86,7 @@ set(SIMPLNX_TEST_SRCS
   ParallelChunkCodecTest.cpp
   NxInfoTest.cpp
   RenameDataActionTest.cpp
+  ResultTest.cpp
   PluginTest.cpp
   ParametersTest.cpp
   PipelineFilterMessagingTest.cpp

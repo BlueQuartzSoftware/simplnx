@@ -82,7 +82,7 @@ template <class T = void>
 struct Result : public detail::ResultBase<T>
 {
   /**
-   * @brief Returns true if there are no errors, i.e. it is valid to access the contained type.
+   * @brief Returns true if the result succeeded (it holds a value when T is not void). An invalid result may have an empty error collection.
    * @return
    */
   bool valid() const
@@ -254,7 +254,8 @@ inline bool ExtractResult(Result<> result, std::vector<Error>& errors, std::vect
 }
 
 /**
- * @brief Merges two Result<> into one. !!! Does NOT merge the Value in results !!!
+ * @brief Merges errors and warnings in input order, preserving failure if either input is invalid, even with no error records.
+ * Does not merge the input values; a successful result holds a default-initialized value.
  * @param first
  * @param second
  * @return
@@ -289,7 +290,7 @@ inline Result<T> MergeResults(Result<T> first, Result<T> second)
     }
   }
 
-  Result<T> result = errors.empty() ? Result<T>{} : Result<T>{{nonstd::make_unexpected(std::move(errors))}};
+  Result<T> result = (first.invalid() || second.invalid()) ? Result<T>{{nonstd::make_unexpected(std::move(errors))}} : Result<T>{};
 
   result.m_warnings.reserve(first.warnings().size() + second.warnings().size());
   for(auto&& warning : first.warnings())
