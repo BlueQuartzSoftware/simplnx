@@ -767,10 +767,12 @@ void CompareStringArrays(const StringArray& exemplar, const StringArray& compute
 void CompareDataStructures(const DataStructure& dataStructureA, const DataStructure& dataStructureB, const DataPath& parentGroup)
 {
   // Derived edges and faces exist only after a filter generates them. Both meshes must agree on their presence.
-  const auto compareDerivedTopology = [](const auto* listAPtr, const auto* listBPtr) {
-    REQUIRE((listAPtr == nullptr) == (listBPtr == nullptr));
-    if(listAPtr != nullptr)
+  const auto compareDerivedTopology = [](DataObject::OptionalIdType idA, const auto* listAPtr, DataObject::OptionalIdType idB, const auto* listBPtr) {
+    REQUIRE(idA.has_value() == idB.has_value());
+    if(idA.has_value())
     {
+      REQUIRE(listAPtr != nullptr);
+      REQUIRE(listBPtr != nullptr);
       CompareDataArrays<uint64>(*listAPtr, *listBPtr);
     }
   };
@@ -852,8 +854,8 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomAPtr->getVertices() != nullptr);
         REQUIRE(geomBPtr->getVertices() != nullptr);
         CompareDataArrays<float32>(geomAPtr->getVerticesRef(), geomBPtr->getVerticesRef());
-        compareDerivedTopology(geomAPtr->getEdges(), geomBPtr->getEdges());
-        compareDerivedTopology(geomAPtr->getFaces(), geomBPtr->getFaces());
+        compareDerivedTopology(geomAPtr->getEdgeListId(), geomAPtr->getEdges(), geomBPtr->getEdgeListId(), geomBPtr->getEdges());
+        compareDerivedTopology(geomAPtr->getFaceListId(), geomAPtr->getFaces(), geomBPtr->getFaceListId(), geomBPtr->getFaces());
         REQUIRE(geomAPtr->getPolyhedra() != nullptr);
         REQUIRE(geomBPtr->getPolyhedra() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getPolyhedraRef(), geomBPtr->getPolyhedraRef());
@@ -871,7 +873,7 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomAPtr->getVertices() != nullptr);
         REQUIRE(geomBPtr->getVertices() != nullptr);
         CompareDataArrays<float32>(geomAPtr->getVerticesRef(), geomBPtr->getVerticesRef());
-        compareDerivedTopology(geomAPtr->getEdges(), geomBPtr->getEdges());
+        compareDerivedTopology(geomAPtr->getEdgeListId(), geomAPtr->getEdges(), geomBPtr->getEdgeListId(), geomBPtr->getEdges());
         REQUIRE(geomAPtr->getFaces() != nullptr);
         REQUIRE(geomBPtr->getFaces() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getFacesRef(), geomBPtr->getFacesRef());

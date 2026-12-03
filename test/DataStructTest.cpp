@@ -2305,6 +2305,23 @@ TEST_CASE("CompareDataStructures detects edges generated on one side only", "[si
   unit_test::CompareDataStructures(first, second);
 }
 
+TEST_CASE("CompareDataStructures rejects a dangling edge reference against an absent one", "[simplnx][!shouldfail]")
+{
+  const DataStructure first = CreateMeshWithoutDerivedTopology(false);
+  DataStructure second = CreateMeshWithoutDerivedTopology(false);
+  second.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(second.getNextId());
+  unit_test::CompareDataStructures(first, second);
+}
+
+TEST_CASE("CompareDataStructures rejects dangling edge references on both meshes", "[simplnx][!shouldfail]")
+{
+  DataStructure first = CreateMeshWithoutDerivedTopology(false);
+  DataStructure second = CreateMeshWithoutDerivedTopology(false);
+  first.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(first.getNextId());
+  second.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(second.getNextId());
+  unit_test::CompareDataStructures(first, second);
+}
+
 namespace
 {
 /**
