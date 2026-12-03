@@ -1,5 +1,6 @@
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -429,4 +430,39 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Store ordering equivale
   CHECK(largeSerial == largeFast);
   CHECK(largeAccessor.Reads.load() > 0);
   CHECK_FALSE(largeAccessor.WorkerRead.load());
+}
+
+TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Ordering uses the widest axis", "[SimplnxCore][IdentifyDuplicateVerticesFilter][L19]")
+{
+  struct Case
+  {
+    std::vector<std::array<float32, 3>> points;
+    meshing_utilities::AxialAlignment axis;
+    std::vector<IGeometry::MeshIndexType> ordering;
+  };
+  // Expected orders are written by hand from the key (widest axis, next axis, axis after that, input index).
+  // An X-first order would give {0, 1}, {2, 0, 1} and {0, 1, 2} for the first three cases.
+  const auto testCase = GENERATE(Case{{{0, 10, 0}, {1, 0, 0}}, meshing_utilities::AxialAlignment::Y, {1, 0}},
+                                 // Y ties for v1 and v2, then Z ties, then X puts v2 first.
+                                 Case{{{0, 10, 0}, {1, 0, 0}, {0, 0, 0}}, meshing_utilities::AxialAlignment::Y, {2, 1, 0}},
+                                 // Z is primary, then X: v1 and v2 tie on Z, and X puts v2 (X=0) before v1 (X=1).
+                                 Case{{{0, 1, 10}, {1, 0, 0}, {0, 1, 0}}, meshing_utilities::AxialAlignment::Z, {2, 1, 0}},
+                                 // X and Y have the same extent; X is the first axis and wins the tie.
+                                 Case{{{0, 5, 0}, {5, 0, 0}}, meshing_utilities::AxialAlignment::X, {0, 1}});
+  DataStructure data;
+  auto* geom = VertexGeom::Create(data, "Mesh");
+  REQUIRE(geom != nullptr);
+  auto* vertices = unit_test::CreateTestDataArray<float32>(data, "Vertices", {testCase.points.size()}, {3}, geom->getId());
+  REQUIRE(vertices != nullptr);
+  for(usize i = 0; i < testCase.points.size(); ++i)
+  {
+    for(usize c = 0; c < 3; ++c)
+    {
+      (*vertices)[3 * i + c] = testCase.points[i][c];
+    }
+  }
+  geom->setVertices(*vertices);
+  const auto sorted = meshing_utilities::OrderSharedVertices(*geom, std::atomic_bool{false});
+  CHECK(sorted.axis == testCase.axis);
+  CHECK(sorted.ordering == testCase.ordering);
 }

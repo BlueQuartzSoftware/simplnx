@@ -61,10 +61,11 @@ struct SIMPLNX_EXPORT SortedVerticesList
 };
 
 /**
- * @brief Sorts vertex indices by X, Y, Z, then input index. NaNs follow numbers on each axis.
+ * @brief Sorts vertex indices along the axis of greatest bounding-box extent, then the next two axes cyclically, then input index.
+ * NaNs follow numbers on each axis. When two axes have the same extent, the first of them (X before Y before Z) is the primary axis.
  * @param geom Input mesh. The function does not modify the mesh.
  * @param shouldCancel Skips sorting if cancellation is already requested.
- * @return Sorted indices with X as the primary axis.
+ * @return Sorted indices and the primary axis they were sorted on.
  */
 SIMPLNX_EXPORT SortedVerticesList OrderSharedVertices(const INodeGeometry0D& geom, const std::atomic_bool& shouldCancel);
 

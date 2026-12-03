@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <span>
@@ -162,7 +163,10 @@ Result<> meshing_utilities::detail::GatherVertexCoordinates(const ITemporaryReco
 
 meshing_utilities::SortedVerticesList meshing_utilities::OrderSharedVertices(const nx::core::INodeGeometry0D& geom, const std::atomic_bool& shouldCancel)
 {
-  return {.axis = AxialAlignment::X, .ordering = OrderSharedVerticesAlongAxis(AxialAlignment::X, geom.getVerticesRef().getDataStoreRef(), shouldCancel)};
+  const FloatVec3Type sideLengths = geom.getBoundingBox().sideLengths();
+  // The first axis wins a tie in extent.
+  const auto axis = static_cast<AxialAlignment>(std::distance(sideLengths.begin(), std::ranges::max_element(sideLengths)));
+  return {.axis = axis, .ordering = OrderSharedVerticesAlongAxis(axis, geom.getVerticesRef().getDataStoreRef(), shouldCancel)};
 }
 
 std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlongAxis(nx::core::meshing_utilities::AxialAlignment axis,
