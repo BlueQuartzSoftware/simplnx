@@ -40,7 +40,7 @@ public:
 
   // Preflight codes only. The execute-time codes (-98712, -98713) are declared in ComputeCAxisReferenceMisalignments.
   /**
-   * @brief Preflight: the reference direction has a non-finite component or a near-zero length.
+   * @brief Preflight: the reference direction has a near-zero length.
    */
   static constexpr int32 k_InvalidReferenceDirectionError = -98710;
   /**

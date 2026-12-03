@@ -63,19 +63,18 @@ Result<> ValidateTupleCount(const DataStructure& dataStructure, const IDataArray
 }
 
 /**
- * @brief Checks that the reference direction is finite and not near zero. VectorParameter guarantees three components.
- * @param referenceDirection Three sample-frame components.
- * @return k_InvalidReferenceDirectionError for a non-finite component or a near-zero norm, or a valid result.
+ * @brief Checks that the reference direction is not near zero. VectorParameter guarantees three finite components.
+ * @param referenceDirection Three finite sample-frame components.
+ * @return k_InvalidReferenceDirectionError for a near-zero norm, or a valid result.
  */
 Result<> ValidateReferenceDirection(const std::vector<float32>& referenceDirection)
 {
   const float64 norm = std::hypot(static_cast<float64>(referenceDirection[0]), static_cast<float64>(referenceDirection[1]), static_cast<float64>(referenceDirection[2]));
-  if(!std::isfinite(referenceDirection[0]) || !std::isfinite(referenceDirection[1]) || !std::isfinite(referenceDirection[2]) ||
-     norm <= ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm)
+  if(norm <= ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm)
   {
     return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_InvalidReferenceDirectionError,
-                           fmt::format("Reference Direction [{}, {}, {}] must contain finite components and have length greater than {}. Enter a nonzero sample-frame direction, such as [0, 0, 1].",
-                                       referenceDirection[0], referenceDirection[1], referenceDirection[2], ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm));
+                           fmt::format("Reference Direction [{}, {}, {}] must have length greater than {}. Enter a nonzero sample-frame direction, such as [0, 0, 1].", referenceDirection[0],
+                                       referenceDirection[1], referenceDirection[2], ComputeCAxisReferenceMisalignmentsFilter::k_MinReferenceDirectionNorm));
   }
   return {};
 }
@@ -83,7 +82,7 @@ Result<> ValidateReferenceDirection(const std::vector<float32>& referenceDirecti
 /**
  * @brief Makes the input checks that the parameters cannot make.
  *
- * Checks that the reference direction is finite and not near zero.
+ * Checks that the reference direction is not near zero.
  * Phases and the enabled mask must have one tuple per quaternion.
  * The parameters already check existence, array kinds, element types and component shapes.
  * @param dataStructure Holds the selected arrays.
