@@ -386,6 +386,30 @@ TEST_CASE("simplnx::Dream3dImportParameter: Invalid SIMPL reader proxies", "[sim
   CHECK(result.errors().front().code == expectedCode);
 }
 
+TEST_CASE("simplnx::Dream3dImportParameter: Saved import policy that is missing or not an integer", "[simplnx][Dream3dImportParameter]")
+{
+  const uint64 version = GENERATE(2, 3);
+  CAPTURE(version);
+  const Dream3dImportParameter::ImportData data("scan.dream3d", Dream3dImportParameter::PathImportPolicy::All, {});
+  const Dream3dImportParameter parameter("file", "File", "", data);
+  auto saved = parameter.toJson(data);
+  saved["version"] = version;
+  int32 expectedCode = 0;
+  SECTION("A policy that is not an integer keeps error -5 from parameter version 2")
+  {
+    saved["value"]["path_import_policy"] = "All";
+    expectedCode = -5;
+  }
+  SECTION("A missing policy")
+  {
+    REQUIRE(saved["value"].erase("path_import_policy") == 1);
+    expectedCode = -8;
+  }
+  const auto result = parameter.fromJson(saved);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  CHECK(result.errors().front().code == expectedCode);
+}
+
 TEST_CASE("simplnx::Dream3dImportParameter: Invalid saved legacy selections", "[simplnx][Dream3dImportParameter][SIMPLConversion]")
 {
   using nlohmann::json;
@@ -395,7 +419,8 @@ TEST_CASE("simplnx::Dream3dImportParameter: Invalid saved legacy selections", "[
   auto saved = parameter.toJson(selection);
   const auto [field, replacement, expectedCode] = GENERATE(table<std::string, json, int32>({
       {"data_paths", json::array({true}), -7},
-      {"path_import_policy", nullptr, -8},
+      {"path_import_policy", nullptr, -5},
+      {"path_import_policy", "All", -5},
       {"path_import_policy", 259, -9},
       {"data_paths", json::array({"Scan/Cells/A/Extra"}), -10},
       {"data_paths", json::array({"Scan", "Scan"}), -11},

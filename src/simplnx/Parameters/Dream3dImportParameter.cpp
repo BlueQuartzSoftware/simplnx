@@ -207,9 +207,13 @@ Result<std::any> Dream3dImportParameter::fromJsonImpl(const nlohmann::json& json
   if(version >= 2)
   {
     const auto policy = json.find(k_PathImportPolicyKey.view());
-    if(policy == json.end() || !policy->is_number_integer())
+    if(policy == json.end())
     {
       return MakeErrorResult<std::any>(-8, fmt::format("Provide an integer import policy in '{}'.", k_PathImportPolicyKey));
+    }
+    if(!policy->is_number_integer())
+    {
+      return MakeErrorResult<std::any>(-5, fmt::format("{}JSON value for key '{} / {}' is not an integer", k_Prefix, name(), k_PathImportPolicyKey));
     }
     const auto maxPolicy = version == 2 ? PathImportPolicy::ExcludeList : PathImportPolicy::LegacySelection;
     if(*policy < 0 || *policy > static_cast<uint8>(maxPolicy))
