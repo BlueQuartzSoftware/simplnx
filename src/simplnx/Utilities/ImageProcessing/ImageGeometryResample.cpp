@@ -1,6 +1,7 @@
 #include "simplnx/Utilities/ImageProcessing/ImageGeometryResample.hpp"
 
 #include "simplnx/Common/ScratchBuffer.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -19,8 +20,10 @@
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
 #include "simplnx/Utilities/SamplingUtils.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 
@@ -28,27 +31,23 @@ using namespace nx::core;
 
 namespace
 {
+constexpr nx::core::int32 k_PreparedCellCountTooLarge = -86229;
+constexpr nx::core::int32 k_PreparedRowCountTooLarge = -86230;
+constexpr nx::core::int32 k_PreparedArrayRowCountTooLarge = -86231;
+constexpr nx::core::int32 k_PreparedArrayValueCountTooLarge = -86232;
+constexpr nx::core::int32 k_PreparedArrayByteCountTooLarge = -86233;
+constexpr nx::core::int32 k_PreparedAxisTooLarge = -86234;
+constexpr nx::core::int32 k_ProvisionalProductWarning = -86131;
+constexpr nx::core::int32 k_ProvisionalDimensionWarning = -86130;
+constexpr nx::core::int32 k_ProvisionalSpacingWarning = -86129;
+constexpr nx::core::int32 k_TupleProductRepresentation = -86128;
+constexpr nx::core::int32 k_DimensionRepresentation = -86127;
+constexpr nx::core::int32 k_DerivedSpacingRepresentation = -86126;
+
 const std::string k_TempGeometryName = ".resampled_image_geometry";
+constexpr ChoicesParameter::ValueType k_SpacingModeIndex = 0;
 constexpr ChoicesParameter::ValueType k_ScalingModeIndex = 1;
 constexpr ChoicesParameter::ValueType k_ExactDimensionsModeIndex = 2;
-
-void CalculateResampledSpacing(const DataStructure& dataStructure, ResampleImageGeomInputValues& inputValues)
-{
-  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(inputValues.selected_image_geometry_path);
-  if(inputValues.resampling_mode == k_ScalingModeIndex)
-  {
-    const auto spacing = imageGeom.getSpacing();
-    std::ranges::transform(spacing, inputValues.scaling, inputValues.spacing.begin(), [](float32 value, float32 scale) { return value / (scale / 100); });
-  }
-  else if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
-  {
-    const auto spacing = imageGeom.getSpacing();
-    const auto dimensions = imageGeom.getDimensions();
-    inputValues.spacing[0] = spacing[0] * static_cast<float32>(dimensions[0]) / static_cast<float32>(inputValues.exact_dimensions[0]);
-    inputValues.spacing[1] = spacing[1] * static_cast<float32>(dimensions[1]) / static_cast<float32>(inputValues.exact_dimensions[1]);
-    inputValues.spacing[2] = spacing[2] * static_cast<float32>(dimensions[2]) / static_cast<float32>(inputValues.exact_dimensions[2]);
-  }
-}
 
 // Destination rows completed between shared-seam reports.
 constexpr usize k_ProgressRowBatch = 256;
@@ -233,6 +232,130 @@ private:
 };
 } // namespace
 
+// -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGeom& source, const ResampleImageGeomInputValues& inputValues)
+{
+  ResampledImageLayout layout;
+  const auto sourceDimensions = source.getDimensions();
+  const auto sourceSpacing = source.getSpacing();
+  const float64 exclusiveBound = std::ldexp(1.0, std::numeric_limits<usize>::digits);
+  usize product = 1;
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    float32 spacing = 0;
+    if(inputValues.resampling_mode == k_ScalingModeIndex)
+    {
+      spacing = sourceSpacing[axis] / (inputValues.scaling[axis] / 100);
+    }
+    else if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
+    {
+      spacing = sourceSpacing[axis] * static_cast<float32>(sourceDimensions[axis]) / static_cast<float32>(inputValues.exact_dimensions[axis]);
+    }
+    else
+    {
+      spacing = inputValues.spacing[axis];
+    }
+    // The input spacing and the parameters are positive, so only float32 underflow or overflow gives an invalid spacing.
+    if(inputValues.resampling_mode != k_SpacingModeIndex && (!std::isfinite(spacing) || spacing <= 0))
+    {
+      return MakeErrorResult<ResampledImageLayout>(k_DerivedSpacingRepresentation,
+                                                   fmt::format("Image Geometry '{}' would have an output spacing on the {} axis ({}) that a float32 cannot hold. The input spacing is {} and the "
+                                                               "input dimension is {}. Check the active resampling setting.",
+                                                               inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], spacing, sourceSpacing[axis], sourceDimensions[axis]));
+    }
+    layout.spacing[axis] = spacing;
+    const float32 quotient = (sourceSpacing[axis] * static_cast<float32>(sourceDimensions[axis])) / spacing;
+    if(!std::isfinite(quotient) || quotient < 0 || static_cast<float64>(quotient) >= exclusiveBound)
+    {
+      return MakeErrorResult<ResampledImageLayout>(
+          k_DimensionRepresentation, fmt::format("Image Geometry '{}' cannot use the calculated cell count on the {} axis ({}). The count must be at least 0 and less than {}. "
+                                                 "The input dimension is {}, the input spacing is {}, and the output spacing is {}. Check the input geometry and resampling settings.",
+                                                 inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], quotient, exclusiveBound, sourceDimensions[axis], sourceSpacing[axis], spacing));
+    }
+    layout.dimensions[axis] = std::max<usize>(1, static_cast<usize>(quotient));
+  }
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    if(layout.dimensions[axis] > std::numeric_limits<usize>::max() / product)
+    {
+      return MakeErrorResult<ResampledImageLayout>(k_TupleProductRepresentation,
+                                                   fmt::format("Image Geometry '{}' would have too many cells after resampling: {}.", inputValues.selected_image_geometry_path.toString(),
+                                                               string_utilities::FormatDimensions3D(layout.dimensions)));
+    }
+    product *= layout.dimensions[axis];
+  }
+  return {layout};
+}
+
+// -----------------------------------------------------------------------------
+namespace
+{
+Result<> ValidatePreparedGeometry(const DataStructure& dataStructure, const ResampleImageGeomInputValues& inputValues)
+{
+  for(const auto& path : {inputValues.selected_image_geometry_path, inputValues.created_image_geometry_path})
+  {
+    const auto& geometry = dataStructure.getDataRefAs<ImageGeom>(path);
+    const auto dimensions = geometry.getDimensions();
+    usize tuples = 1;
+    if(dimensions[0] == 0 || dimensions[1] == 0 || dimensions[2] == 0)
+    {
+      tuples = 0;
+    }
+    else
+    {
+      for(usize axis = 0; axis < 3; ++axis)
+      {
+        if(dimensions[axis] > std::numeric_limits<usize>::max() / tuples)
+        {
+          return MakeErrorResult(k_PreparedCellCountTooLarge,
+                                 fmt::format("Image Geometry '{}' has too many cells ({}). Reduce the dimensions.", path.toString(), string_utilities::FormatDimensions3D(dimensions)));
+        }
+        tuples *= dimensions[axis];
+      }
+    }
+    if(dimensions[2] != 0 && dimensions[1] > std::numeric_limits<usize>::max() / dimensions[2])
+    {
+      return MakeErrorResult(k_PreparedRowCountTooLarge, fmt::format("Image Geometry '{}' has too many rows (Y={}, Z={}). Reduce the dimensions.", path.toString(), dimensions[1], dimensions[2]));
+    }
+    const usize rows = dimensions[1] * dimensions[2];
+    if(path == inputValues.created_image_geometry_path && rows != 0 && geometry.getCellDataRef().getSize() > std::numeric_limits<usize>::max() / rows)
+    {
+      return MakeErrorResult(k_PreparedArrayRowCountTooLarge,
+                             fmt::format("Image Geometry '{}' has too many rows to copy ({} arrays, {} rows per array). Reduce the dimensions or the number of arrays.", path.toString(),
+                                         geometry.getCellDataRef().getSize(), rows));
+    }
+    for(const auto& [identifier, object] : geometry.getCellDataRef())
+    {
+      const auto& array = dynamic_cast<const IDataArray&>(*object);
+      const usize components = array.getNumberOfComponents();
+      const usize elementBytes = GetDataTypeSize(array.getDataType());
+      const usize maximum = std::numeric_limits<usize>::max();
+      if(components != 0 && (tuples > maximum / components || dimensions[0] > maximum / components))
+      {
+        return MakeErrorResult(k_PreparedArrayValueCountTooLarge,
+                               fmt::format("Array '{}' in Image Geometry '{}' has too many values ({} cells, {} cells per row, {} components per cell). Reduce the dimensions.", array.getName(),
+                                           path.toString(), tuples, dimensions[0], components));
+      }
+      if(tuples * components > maximum / elementBytes || dimensions[0] * components > maximum / elementBytes)
+      {
+        return MakeErrorResult(k_PreparedArrayByteCountTooLarge,
+                               fmt::format("Array '{}' in Image Geometry '{}' is too large ({} cells, {} cells per row, {} components per cell, {} bytes per value). Reduce the dimensions.",
+                                           array.getName(), path.toString(), tuples, dimensions[0], components, elementBytes));
+      }
+    }
+    if(path == inputValues.created_image_geometry_path &&
+       (dimensions[0] > std::vector<usize>{}.max_size() || dimensions[1] > std::vector<usize>{}.max_size() || dimensions[2] > std::vector<usize>{}.max_size()))
+    {
+      return MakeErrorResult(k_PreparedAxisTooLarge, fmt::format("Image Geometry '{}' has too many cells on one axis ({}). The maximum per axis is {}. Reduce the dimensions.", path.toString(),
+                                                                 string_utilities::FormatDimensions3D(dimensions), std::vector<usize>{}.max_size()));
+    }
+  }
+  return {};
+}
+
+} // namespace
+
 IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStructure& dataStructure, const ResampleImageGeomInputValues& inputValues)
 {
   ResampleImageGeomInputValues resolvedValues = inputValues;
@@ -242,47 +365,24 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
   Result<OutputActions> resultOutputActions;
   std::vector<IFilter::PreflightValue> preflightUpdatedValues;
 
-  if(inputValues.resampling_mode == k_ScalingModeIndex)
-  {
-    if(std::ranges::any_of(inputValues.scaling, [](float value) { return value <= 0.0F; }))
-    {
-      const std::string errorMessage = fmt::format("Scaling Factor has a non-positive value. {}, {}, {}", inputValues.scaling[0], inputValues.scaling[1], inputValues.scaling[2]);
-      return IFilter::MakePreflightErrorResult(-11500, errorMessage);
-    }
-    CalculateResampledSpacing(dataStructure, resolvedValues);
-  }
-  else if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
-  {
-    CalculateResampledSpacing(dataStructure, resolvedValues);
-  }
-  else if(inputValues.spacing[0] < 0.0F || inputValues.spacing[1] < 0.0F || inputValues.spacing[2] < 0.0F)
-  {
-    const std::string errorMessage = fmt::format("Input Spacing has a negative value. {}, {}, {}", inputValues.spacing[0], inputValues.spacing[1], inputValues.spacing[2]);
-    return IFilter::MakePreflightErrorResult(-11502, errorMessage);
-  }
-
   const auto& srcImageGeom = dataStructure.getDataRefAs<ImageGeom>(srcImagePath);
-  const SizeVec3Type srcDimensions = srcImageGeom.getDimensions();
-  const FloatVec3Type srcSpacing = srcImageGeom.getSpacing();
-  const auto srcOrigin = srcImageGeom.getOrigin().toContainer<std::vector<float>>();
-
-  auto xDimension = static_cast<size_t>((srcSpacing[0] * static_cast<float>(srcDimensions[0])) / resolvedValues.spacing[0]);
-  auto yDimension = static_cast<size_t>((srcSpacing[1] * static_cast<float>(srcDimensions[1])) / resolvedValues.spacing[1]);
-  auto zDimension = static_cast<size_t>((srcSpacing[2] * static_cast<float>(srcDimensions[2])) / resolvedValues.spacing[2]);
-  if(xDimension == 0)
+  const auto srcOrigin = srcImageGeom.getOrigin().toContainer<std::vector<float32>>();
+  auto layoutResult = ComputeResampledImageLayout(srcImageGeom, inputValues);
+  ResampledImageLayout layout;
+  if(layoutResult.invalid())
   {
-    xDimension = 1;
+    const auto& error = layoutResult.errors().front();
+    const int32 warningCode = error.code == k_DerivedSpacingRepresentation ? k_ProvisionalSpacingWarning :
+                              error.code == k_DimensionRepresentation      ? k_ProvisionalDimensionWarning :
+                                                                             k_ProvisionalProductWarning;
+    resultOutputActions.warnings().push_back({warningCode, fmt::format("{} The preview uses one cell per axis. The filter calculates the final dimensions and spacing when it runs.", error.message)});
   }
-  if(yDimension == 0)
+  else
   {
-    yDimension = 1;
+    layout = layoutResult.value();
   }
-  if(zDimension == 0)
-  {
-    zDimension = 1;
-  }
-
-  std::vector<usize> geometryDimensions = {xDimension, yDimension, zDimension};
+  resolvedValues.spacing = layout.spacing.toContainer<std::vector<float32>>();
+  std::vector<usize> geometryDimensions = layout.dimensions.toContainer<std::vector<usize>>();
   std::vector<usize> dataArrayShape = {geometryDimensions[2], geometryDimensions[1], geometryDimensions[0]};
   std::vector<DataPath> ignorePaths;
 
@@ -424,6 +524,12 @@ const std::atomic_bool& ResampleImageGeom::getCancel()
 // -----------------------------------------------------------------------------
 Result<> ResampleImageGeom::operator()()
 {
+  auto preparedResult = ValidatePreparedGeometry(m_DataStructure, *m_InputValues);
+  if(preparedResult.invalid())
+  {
+    return preparedResult;
+  }
+
   const auto& selectedImageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->selected_image_geometry_path);
 
   auto& destImageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->created_image_geometry_path);
@@ -443,7 +549,8 @@ Result<> ResampleImageGeom::operator()()
   {
     if(m_ShouldCancel)
     {
-      return {};
+      // Collect any error from a worker that was already scheduled.
+      break;
     }
 
     const auto& oldDataArray = dynamic_cast<const IDataArray&>(*oldDataObject);
@@ -502,7 +609,12 @@ Result<> nx::core::ResampleImageGeometry(DataStructure& dataStructure, const Res
                                          const std::atomic_bool& shouldCancel)
 {
   ResampleImageGeomInputValues resolvedValues = inputValues;
-  CalculateResampledSpacing(dataStructure, resolvedValues);
+  auto layout = ComputeResampledImageLayout(dataStructure.getDataRefAs<ImageGeom>(inputValues.selected_image_geometry_path), inputValues);
+  if(layout.invalid())
+  {
+    return ConvertResult(std::move(layout));
+  }
+  resolvedValues.spacing = layout.value().spacing.toContainer<std::vector<float32>>();
 
   const auto* cellDataGroupPtr = dataStructure.getDataRefAs<ImageGeom>(resolvedValues.selected_image_geometry_path).getCellData();
   resolvedValues.cell_data_group_path = resolvedValues.selected_image_geometry_path.createChildPath(cellDataGroupPtr->getName());

@@ -749,11 +749,6 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: Parameter Rejections", "[O
     args = MakeArgs(inputFile, {"1"}, 1.0F, true, true, true);
     expectedCode = -9583;
   }
-  SECTION("Non-finite Z Spacing (-9580)")
-  {
-    args = MakeArgs(inputFile, {"1"}, std::numeric_limits<float32>::quiet_NaN());
-    expectedCode = -9580;
-  }
 
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
@@ -1535,34 +1530,6 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space 
   CompareArrayValues<uint32>(ds, k_EnsembleAMPath.createChildPath(ebsdlib::AngFile::CrystalStructures),
                              {ebsdlib::CrystalStructure::UnknownCrystalStructure, ebsdlib::CrystalStructure::Hexagonal_High, ebsdlib::CrystalStructure::Cubic_High});
   unit_test::CheckArraysInheritTupleDims(ds);
-}
-
-TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: Origin components must be finite (-9592)", "[OrientationAnalysis][ReadH5OinaDataFilter]")
-{
-  const auto axis = GENERATE(0, 1, 2);
-  const auto value = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
-  CAPTURE(axis, value);
-  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_origin.h5oina";
-  const auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::error_code ec;
-    fs::remove(path, ec);
-  });
-  auto scan = MakeFixtureAScan();
-  WriteH5OinaFixture(path.filename().string(), {scan});
-  auto args = MakeArgs(path, {scan.name});
-  std::vector<float32> origin = {-2.0F, 3.0F, -4.0F};
-  origin[axis] = value;
-  args.insertOrAssign(ReadH5OinaDataFilter::k_Origin_Key, std::make_any<VectorFloat32ParameterType::ValueType>(origin));
-  ReadH5OinaDataFilter filter;
-  DataStructure ds;
-  auto result = filter.preflight(ds, args).output_actions;
-  SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE(result.errors()[0].code == -9592);
-  REQUIRE(result.errors()[0].message.find("Origin") != std::string::npos);
-  REQUIRE(result.errors()[0].message.find(std::array<std::string, 3>{"x", "y", "z"}[axis]) != std::string::npos);
-  const auto executeResult = filter.execute(ds, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors()[0].code == -9592);
 }
 
 TEST_CASE("OrientationAnalysis::ReadH5OinaDataFilter: Finite Origin bounds accepted", "[OrientationAnalysis][ReadH5OinaDataFilter]")

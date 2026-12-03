@@ -675,6 +675,24 @@ geometry_utilities::SliceTriangleReturnType geometry_utilities::SliceTriangleGeo
 }
 
 // -----------------------------------------------------------------------------
+Result<SizeVec3Type> geometry_utilities::ValidateImageDimensionProduct(nonstd::span<const uint64> dimensions, std::string_view name, int32 code)
+{
+  SizeVec3Type result;
+  usize product = 1;
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    const uint64 dimension = dimensions[axis];
+    if(dimension > std::numeric_limits<usize>::max() || (dimension != 0 && product > std::numeric_limits<usize>::max() / dimension))
+    {
+      return MakeErrorResult<SizeVec3Type>(code, fmt::format("{} (X={}, Y={}, Z={}) would create too many cells. Reduce one or more values.", name, dimensions[0], dimensions[1], dimensions[2]));
+    }
+    result[axis] = static_cast<usize>(dimension);
+    product *= result[axis];
+  }
+  return {result};
+}
+
+// -----------------------------------------------------------------------------
 Result<> geometry_utilities::ValidateFiniteVector(nonstd::span<const float32> values, std::string_view parameterName, int32 errorCode)
 {
   for(usize axis = 0; axis < values.size(); ++axis)

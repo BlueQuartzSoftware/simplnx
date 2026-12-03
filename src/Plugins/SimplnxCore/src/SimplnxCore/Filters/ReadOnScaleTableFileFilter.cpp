@@ -1,7 +1,5 @@
 #include "ReadOnScaleTableFileFilter.hpp"
 
-#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
-
 #include "SimplnxCore/Filters/Algorithms/ReadOnScaleTableFile.hpp"
 
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
@@ -86,7 +84,8 @@ Parameters ReadOnScaleTableFileFilter::parameters() const
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Origin_Key, "Fallback Origin", "The origin for each axis that is absent from the file.",
                                                              VectorFloat32ParameterType::ValueType{0.0F, 0.0F, 0.0F}, VectorFloat32ParameterType::NamesType{"X", "Y", "Z"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Fallback Spacing", "The spacing for each axis that is absent from the file.",
-                                                             VectorFloat32ParameterType::ValueType{1.0F, 1.0F, 1.0F}, VectorFloat32ParameterType::NamesType{"X", "Y", "Z"}));
+                                                             VectorFloat32ParameterType::ValueType{1.0F, 1.0F, 1.0F}, VectorFloat32ParameterType::NamesType{"X", "Y", "Z"},
+                                                             VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.insertSeparator(Parameters::Separator{"Created Geometry"});
   params.insert(std::make_unique<DataGroupCreationParameter>(k_CreatedRectGridGeometryPath_Key, "Rectilinear Grid Geometry", "The path for the created Rectilinear Grid Geometry.",
@@ -117,21 +116,6 @@ IFilter::PreflightResult ReadOnScaleTableFileFilter::preflightImpl(const DataStr
                                                                    const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   const auto inputFile = filterArgs.value<FileSystemPathParameter::ValueType>(k_InputFile_Key);
-  const auto fallbackOrigin = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Origin_Key);
-  const auto fallbackSpacing = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Spacing_Key);
-  if(auto result = ImageGeom::ValidateOrigin(FloatVec3Type(fallbackOrigin)); result.invalid())
-  {
-    auto& error = result.errors().front();
-    error.message = fmt::format("Invalid Fallback Origin for '{}'. {}", inputFile.string(), error.message);
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
-  }
-  if(auto result = ImageGeom::ValidateSpacing(FloatVec3Type(fallbackSpacing)); result.invalid())
-  {
-    auto& error = result.errors().front();
-    error.message = fmt::format("Invalid Fallback Spacing for '{}'. {}", inputFile.string(), error.message);
-    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
-  }
-
   std::error_code fileError;
   const auto writeTime = fs::last_write_time(inputFile, fileError);
   if(fileError)
@@ -172,6 +156,8 @@ IFilter::PreflightResult ReadOnScaleTableFileFilter::preflightImpl(const DataStr
   resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(phaseDataPath, ShapeType{cachedHeader.name_count}));
   resultOutputActions.value().appendAction(std::make_unique<CreateStringArrayAction>(ShapeType{cachedHeader.name_count}, phaseDataPath.createChildPath(materialNamesName), ""));
 
+  const auto fallbackOrigin = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Origin_Key);
+  const auto fallbackSpacing = filterArgs.value<VectorFloat32ParameterType::ValueType>(k_Spacing_Key);
   auto firstBounds = cachedHeader.first_bounds;
   auto lastBounds = cachedHeader.last_bounds;
   for(usize axis = 0; axis < cachedHeader.bounds_present.size(); axis++)

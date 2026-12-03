@@ -12,8 +12,11 @@
 
 #include <nonstd/span.hpp>
 
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include <array>
 #include <filesystem>
+#include <limits>
 #include <memory>
 
 namespace fs = std::filesystem;
@@ -324,4 +327,53 @@ TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Geometry cell tuple co
     REQUIRE(errorRef.message.find(fmt::format("has {} tuples", expectedTuples)) != std::string::npos);
     REQUIRE(errorRef.message.find("'Image' has 12 cells") != std::string::npos);
   }
+}
+
+namespace
+{
+void CreateSamplingImage(DataStructure& ds)
+{
+  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(array);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
+  auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}));
+  values[0] = 7;
+  values[1] = 9;
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Custom and inactive coordinates", "[SimplnxCore][ExtractFeatureBoundaries2DFilter][SpatialSamplingControls]")
+{
+
+  DataStructure ds;
+  CreateSamplingImage(ds);
+  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
+  auto& geom = ds.getDataRefAs<ImageGeom>(DataPath({"Image"}));
+  geom.setDimensions({1, 1, 1});
+  auto resize = geom.getCellDataRef().resizeTuples({1, 1, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(resize);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
+  ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}))[0] = 1;
+  ExtractFeatureBoundaries2DFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_InputImageGeometryPath_Key, DataPath({"Image"}));
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_FeatureIdsArrayPath_Key, DataPath({"Image", "Cell Data", "Marker"}));
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_OutputEdgeGeometryPath_Key, DataPath({"Boundary"}));
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_ExtractVirtualSampleEdges_Key, true);
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_ZValueChoice_Key, uint64{2});
+  const bool custom = GENERATE(false, true);
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_ZValueChoice_Key, uint64{custom ? 2ULL : 0ULL});
+  args.insertOrAssign(ExtractFeatureBoundaries2DFilter::k_CustomZValue_Key, custom ? -2.0F : std::numeric_limits<float32>::quiet_NaN());
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<EdgeGeom>(DataPath({"Boundary"})));
+  const auto& boundary = ds.getDataRefAs<EdgeGeom>(DataPath({"Boundary"}));
+  CHECK(boundary.getNumberOfEdges() == 4);
+  for(usize idx = 0; idx < boundary.getNumberOfVertices(); ++idx)
+  {
+    CHECK(boundary.getVerticesRef()[3 * idx + 2] == (custom ? -2.0F : 0.0F));
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
 }

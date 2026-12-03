@@ -365,8 +365,8 @@ Error codes `-34970` (null pattern data) and `-9588` (stacking order not applied
 
 **Affected users:** Users supplying nonfinite Origin components.
 
-**Correct behavior:** Preflight rejects nonfinite Origin with error `-9592`, naming Origin, the x/y/z component and its value. Origin is already float32, so no finite out-of-float32-range value reaches this check. Z Spacing already rejects nonfinite and nonpositive values with `-9580`; there is no user X/Y spacing override.
+**Correct behavior:** Preflight rejects a nonfinite Origin component. Since PR #1964 the Origin parameter does this with error `-86200`, naming the parameter and component; before, the filter returned `-9592`. Origin is already float32, so no finite out-of-float32-range value reaches this check. The Z Spacing parameter rejects nonfinite values (`-86200`) and the filter rejects nonpositive values (`-9580`); there is no user X/Y spacing override.
 
-**Test sensitivity verification:** `Origin components must be finite (-9592)` failed for NaN and both infinities on all three axes before the fix. `Finite Origin bounds accepted` verifies negative and positive float32 limits and zero through execute. The oracle is the finite geometry metadata contract; no generated exemplar is used.
+**Test sensitivity verification:** `Origin components must be finite (-9592)` failed for NaN and both infinities on all three axes before the fix; PR #1964 removed that test when the parameter tests took over the rejection. `Finite Origin bounds accepted` verifies negative and positive float32 limits and zero through execute. The oracle is the finite geometry metadata contract; no generated exemplar is used.
 
 **Recommendation:** Set every Origin component to a finite float32 value.

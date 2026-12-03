@@ -16,6 +16,8 @@
 #include "SimplnxCore/Filters/ResampleRectGridToImageGeomFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateRectGridGeometryAction.hpp"
 #include <array>
 
 namespace fs = std::filesystem;
@@ -295,5 +297,77 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: SIMPL Backwards Compa
       CHECK(args.value<DataPath>(ResampleRectGridToImageGeomFilter::k_ImageGeometryPath_Key) == DataPath({"ImageGeometry"}));
       CHECK(args.value<std::string>(ResampleRectGridToImageGeomFilter::k_ImageGeomCellAttributeMatrixName_Key) == "CellData");
     }
+  }
+}
+
+namespace
+{
+void CreateCountRectGrid(DataStructure& ds)
+{
+  auto result = CreateRectGridGeometryAction(DataPath({"Rect"}), 2, 2, 2, "Cell Data", "X", "Y", "Z").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<RectGridGeom>(DataPath({"Rect"})));
+  auto& geom = ds.getDataRefAs<RectGridGeom>(DataPath({"Rect"}));
+  geom.getXBounds()->setValue(0, 0);
+  geom.getXBounds()->setValue(1, 2);
+  geom.getYBounds()->setValue(0, 0);
+  geom.getYBounds()->setValue(1, 3);
+  geom.getZBounds()->setValue(0, 0);
+  geom.getZBounds()->setValue(1, 4);
+  result = CreateArrayAction(DataType::int32, {1, 1, 1}, {1}, DataPath({"Rect", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Rect", "Cell Data", "Marker"})));
+  ds.getDataRefAs<Int32ArrayType>(DataPath({"Rect", "Cell Data", "Marker"}))[0] = 7;
+}
+Arguments CountRectGridArguments()
+{
+  ResampleRectGridToImageGeomFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_RectilinearGridPath_Key, DataPath({"Rect"}));
+  args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_ImageGeometryPath_Key, DataPath({"Resampled"}));
+  args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_ImageGeomCellAttributeMatrixName_Key, std::string("Cell Data"));
+  args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_SelectedDataArrayPaths_Key, std::vector<DataPath>{DataPath({"Rect", "Cell Data", "Marker"})});
+  return args;
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Requested dimension product", "[SimplnxCore][ResampleRectGridToImageGeomFilter][CountParameterDomains]")
+{
+
+  DataStructure ds;
+  CreateCountRectGrid(ds);
+  ResampleRectGridToImageGeomFilter filter;
+  auto args = CountRectGridArguments();
+  args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_Dimensions_Key, std::vector<int32>(3, 1 << 22));
+
+  auto result = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors()[0].code == -86174);
+  const auto& diagnostic = result.output_actions.errors()[0].message;
+  CHECK(diagnostic.find("Dimensions") != std::string::npos);
+  CHECK(diagnostic.find("too many cells") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Ordinary rectilinear sampling", "[SimplnxCore][GeometryCountControls]")
+{
+
+  DataStructure ds;
+  CreateCountRectGrid(ds);
+  ResampleRectGridToImageGeomFilter filter;
+  auto args = CountRectGridArguments();
+  SECTION("Ordinary sampling")
+  {
+    args.insertOrAssign(ResampleRectGridToImageGeomFilter::k_Dimensions_Key, std::vector<int32>{1, 1, 1});
+    auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Resampled"})));
+    const auto& geom = ds.getDataRefAs<ImageGeom>(DataPath({"Resampled"}));
+    CHECK(geom.getDimensions() == SizeVec3Type{1, 1, 1});
+    CHECK(geom.getSpacing() == FloatVec3Type{2, 3, 4});
+    CHECK(geom.getOrigin() == FloatVec3Type{0, 0, 0});
+    REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"})));
+    CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"}))[0] == 7);
+    unit_test::CheckArraysInheritTupleDims(ds);
   }
 }

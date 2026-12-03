@@ -14,7 +14,13 @@
 
 #include <catch2/catch.hpp>
 
+#include "SimplnxCore/Filters/ApplyTransformationToGeometryFilter.hpp"
+#include "SimplnxCore/Filters/SetImageGeomOriginScalingFilter.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include <cmath>
+#include <limits>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -461,5 +467,485 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: SIMPL Backward
       CHECK(args.value<DataPath>(InterpolatePointCloudToRegularGridFilter::k_InputMaskPath_Key) == DataPath({"DataContainer", "CellData", "Mask"}));
       // Complex type (MultiDataArraySelectionFilterParameterConverter) - verified by successful pipeline loading
     }
+  }
+}
+
+namespace
+{
+void CreateSamplingVertices(DataStructure& ds)
+{
+  auto result = CreateVertexGeometryAction(DataPath({"Points"}), 2, "Vertex Data", "Vertices").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
+  auto& vertices = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef();
+  const std::array<float32, 6> coords = {0, 0, 0, 2, 0, 0};
+  auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coords));
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+}
+} // namespace
+
+namespace
+{
+void CreateSamplingImage(DataStructure& ds)
+{
+  auto result = CreateImageGeometryAction(DataPath({"Image"}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Image", "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(array);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"})));
+  auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "Marker"}));
+  values[0] = 7;
+  values[1] = 9;
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian and uniform execution", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter][SpatialSamplingControls]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  DataStructure ds;
+  CreateSamplingVertices(ds);
+  CreateSamplingImage(ds);
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
+  auto resize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVertexAttributeMatrixRef().resizeTuples({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(resize);
+  auto scalar = CreateArrayAction(DataType::float32, {1}, {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(scalar);
+  auto vertexResize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef().resizeTuples({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(vertexResize);
+  auto& coords = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef();
+  coords[0] = 0.5F;
+  coords[1] = 0.5F;
+  coords[2] = 0.5F;
+  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
+  auto& image = ds.getDataRefAs<ImageGeom>(DataPath({"Image"}));
+  image.setDimensions({1, 1, 1});
+  auto imageResize = image.getCellDataRef().resizeTuples({1, 1, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(imageResize);
+  InterpolatePointCloudToRegularGridFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_SelectedVertexGeometryPath_Key, DataPath({"Points"}));
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolationTechnique_Key, uint64{1});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{0, 0, 0});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_UseMask_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolateArrays_Key, std::vector<DataPath>{DataPath({"Points", "Vertex Data", "Value"})});
+  const auto row = GENERATE(3, 4);
+  CAPTURE(row);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindLength_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMin_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMax_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMean_Key, true);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindStdDeviation_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindSummation_Key, false);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"})));
+  ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"}))[0] = 7;
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_GaussianSigmas_Key, row == 0 ? std::vector<float32>{0, 1, 1} :
+                                                                                      row == 1 ? std::vector<float32>{1, 1} :
+                                                                                      row == 2 ? std::vector<float32>{std::ldexp(1.0F, -70), 1, 1} :
+                                                                                      row == 3 ? std::vector<float32>{} :
+                                                                                                 std::vector<float32>{1, 2, 3});
+  if(row == 3)
+  {
+    args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolationTechnique_Key, uint64{0});
+  }
+  auto result = scope.executeFilter(filter, ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+  CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"})));
+  CHECK(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"}))[0] == 7);
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+namespace
+{
+Arguments CreateCountInterpolationFixture(DataStructure& ds)
+{
+  CreateSamplingVertices(ds);
+  CreateSamplingImage(ds);
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
+  auto resize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVertexAttributeMatrixRef().resizeTuples({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(resize);
+  auto scalar = CreateArrayAction(DataType::float32, {1}, {1}, DataPath({"Points", "Vertex Data", "Value"})).apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(scalar);
+  auto vertexResize = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef().resizeTuples({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(vertexResize);
+  auto& coords = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef();
+  coords[0] = 0.5F;
+  coords[1] = 0.5F;
+  coords[2] = 0.5F;
+  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
+  auto& image = ds.getDataRefAs<ImageGeom>(DataPath({"Image"}));
+  image.setDimensions({1, 1, 1});
+  auto imageResize = image.getCellDataRef().resizeTuples({1, 1, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(imageResize);
+  InterpolatePointCloudToRegularGridFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_SelectedVertexGeometryPath_Key, DataPath({"Points"}));
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolationTechnique_Key, uint64{1});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{0, 0, 0});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_UseMask_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolateArrays_Key, std::vector<DataPath>{DataPath({"Points", "Vertex Data", "Value"})});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolationTechnique_Key, uint64{0});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_GaussianSigmas_Key, std::vector<float32>{1, 1, 1});
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindLength_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMin_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMax_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindMean_Key, true);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindStdDeviation_Key, false);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindSummation_Key, false);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"})));
+  ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"}))[0] = 7;
+  return args;
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel layout arithmetic", "[SimplnxCore][GeometryCountControls]")
+{
+  DataStructure ds;
+  auto* imagePtr = ImageGeom::Create(ds, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({1, 1, 1});
+  REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
+  REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
+  InterpolatePointCloudToRegularGridInputValues input{};
+  input.image_geom_path = DataPath({"Image"});
+  int32 expectedCode = 0;
+  SizeVec3Type expectedDimensions = {1, 1, 1};
+  usize expectedCount = 1;
+  std::string context;
+  SECTION("Radius bound")
+  {
+    input.kernel_size = {1e20F, 0, 0};
+    expectedCode = -86165;
+    context = "radius";
+  }
+  SECTION("Product overflow")
+  {
+    input.kernel_size = std::vector<float32>(3, std::ldexp(1.0F, 22));
+    expectedCode = -86166;
+    context = "too many kernel cells";
+  }
+  SECTION("Byte overflow")
+  {
+    input.kernel_size = {std::ldexp(1.0F, 31), std::ldexp(1.0F, 31), 0};
+    expectedCode = -86167;
+    context = "too much memory";
+  }
+  SECTION("Valid large layout")
+  {
+    input.kernel_size = {std::ldexp(1.0F, 22), 0, 0};
+    expectedDimensions = {4194305, 1, 1};
+    expectedCount = 4194305;
+  }
+  SECTION("Fraction below spacing")
+  {
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
+    input.kernel_size = {0.5F, 1, 1.5F};
+  }
+  SECTION("Fraction above spacing")
+  {
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
+    input.kernel_size = {1.5F, 2.5F, 3.5F};
+    expectedDimensions = {3, 3, 3};
+    expectedCount = 27;
+  }
+  SECTION("Equality boundary")
+  {
+    REQUIRE(imagePtr->setSpacing({1, 2, 3}).valid());
+    input.kernel_size = {1, 2, 3};
+    expectedDimensions = {3, 3, 3};
+    expectedCount = 27;
+  }
+  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*imagePtr, input);
+  if(expectedCode == 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(result.warnings().empty());
+    CHECK(result.value().dimensions == expectedDimensions);
+    CHECK(result.value().element_count == expectedCount);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors()[0].code == expectedCode);
+    CHECK(result.errors()[0].message.find(context) != std::string::npos);
+  }
+}
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel execution representation", "[SimplnxCore][GeometryCountControls]")
+{
+  const auto row = GENERATE(0, 1, 2);
+  CAPTURE(row);
+  DataStructure ds;
+  auto args = CreateCountInterpolationFixture(ds);
+  InterpolatePointCloudToRegularGridFilter filter;
+  const auto extent = row == 0 ? std::vector<float32>{1e20F, 0, 0} : row == 1 ? std::vector<float32>(3, std::ldexp(1.0F, 22)) : std::vector<float32>{std::ldexp(1.0F, 31), std::ldexp(1.0F, 31), 0};
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, extent);
+  DataStructure preflightDs = ds;
+  auto preflight = filter.preflight(preflightDs, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.warnings().size() == 1);
+  CHECK(preflight.output_actions.warnings()[0].code == -86168 - row);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors()[0].code == -86165 - row);
+}
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel container boundary", "[SimplnxCore][GeometryCountControls]")
+{
+  const usize count = (usize{1} << 61) + 3 * (usize{1} << 30) + 1;
+  const usize limit = std::vector<float32>{}.max_size();
+  const bool mustReject = count > limit;
+  DataStructure ds;
+  auto* imagePtr = ImageGeom::Create(ds, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({1, 1, 1});
+  REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
+  REQUIRE(imagePtr->setSpacing({1, 1, 1}).valid());
+  InterpolatePointCloudToRegularGridInputValues input{};
+  input.kernel_size = {std::ldexp(1.0F, 30), std::ldexp(1.0F, 31), 0};
+  input.image_geom_path = DataPath({"Image"});
+  auto result = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(*imagePtr, input);
+  if(mustReject)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    CHECK(result.errors()[0].code == -86226);
+    CHECK(result.errors()[0].message.find("kernel cells") != std::string::npos);
+    DataStructure executionDs;
+    auto args = CreateCountInterpolationFixture(executionDs);
+    args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, input.kernel_size);
+    InterpolatePointCloudToRegularGridFilter filter;
+    auto preflight = filter.preflight(executionDs, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    REQUIRE(preflight.output_actions.warnings().size() == 1);
+    CHECK(preflight.output_actions.warnings()[0].code == -86246);
+    auto executed = filter.execute(executionDs, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executed.result);
+    CHECK(executed.result.errors()[0].code == -86226);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(result.value().element_count == count);
+    CHECK(result.value().dimensions == SizeVec3Type{(usize{1} << 30) + 1, (usize{1} << 31) + 1, 1});
+    CHECK(count <= std::numeric_limits<usize>::max() / sizeof(float32));
+  }
+}
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel offset squares", "[SimplnxCore][GeometryCountControls]")
+{
+  const int64 large = int64{1} << 32;
+  CHECK(InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(large) == std::ldexp(1.0F, 64));
+  CHECK(InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(-large) == std::ldexp(1.0F, 64));
+  CHECK(InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(-3) == 9);
+  const auto maximum = InterpolatePointCloudToRegularGrid::ComputeSquaredKernelOffset(std::numeric_limits<int64>::max());
+  CHECK(std::isfinite(maximum));
+  CHECK(maximum > 0);
+  CHECK(maximum < std::numeric_limits<float32>::max());
+}
+
+namespace
+{
+// The scope surrounds only the interpolation node, after a dispatched pipeline producer finishes.
+class ScopedInterpolationFilter : public InterpolatePointCloudToRegularGridFilter
+{
+public:
+  explicit ScopedInterpolationFilter(unit_test::AlgorithmTestScope& scope)
+  : m_Scope(scope)
+  {
+  }
+  ~ScopedInterpolationFilter() noexcept override = default;
+  ScopedInterpolationFilter(const ScopedInterpolationFilter&) = delete;
+  ScopedInterpolationFilter(ScopedInterpolationFilter&&) = delete;
+  ScopedInterpolationFilter& operator=(const ScopedInterpolationFilter&) = delete;
+  ScopedInterpolationFilter& operator=(ScopedInterpolationFilter&&) = delete;
+
+protected:
+  Result<> executeImpl(DataStructure& ds, const Arguments& args, const PipelineFilter* node, const MessageHandler& handler, const std::atomic_bool& cancel,
+                       const ExecutionContext& context) const override
+  {
+    return m_Scope.execute([&] { return InterpolatePointCloudToRegularGridFilter::executeImpl(ds, args, node, handler, cancel, context); });
+  }
+
+private:
+  unit_test::AlgorithmTestScope& m_Scope;
+};
+} // namespace
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Provisional kernel metadata", "[SimplnxCore][GeometryCountControls]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const bool rotation = GENERATE(false, true);
+  CAPTURE(scenario, rotation);
+  for(const bool execute : {false, true})
+  {
+    DataStructure ds;
+    auto args = CreateCountInterpolationFixture(ds);
+    REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
+    REQUIRE(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})).setSpacing({1e-20F, 1, 1}).valid());
+    args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{1, 0, 0});
+    Pipeline pipeline;
+    if(rotation)
+    {
+      REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
+      auto& vertex = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef();
+      vertex[0] = -0.5F;
+      vertex[1] = 5e-21F;
+      vertex[2] = 0.5F;
+      auto created = CreateArrayAction(DataType::float32, {1}, {16}, DataPath({"Matrix"})).apply(ds, IDataAction::Mode::Execute);
+      SIMPLNX_RESULT_REQUIRE_VALID(created);
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Matrix"})));
+      auto& matrix = ds.getDataRefAs<Float32ArrayType>(DataPath({"Matrix"}));
+      const std::array<float32, 16> values = {0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+      for(usize index = 0; index < 16; ++index)
+      {
+        matrix[index] = values[index];
+      }
+      ApplyTransformationToGeometryFilter producer;
+      auto first = producer.getDefaultArguments();
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_CellAttributeMatrixPath_Key, DataPath({"Image", "Cell Data"}));
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_TransformationType_Key, uint64{1});
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_InterpolationType_Key, uint64{0});
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_ComputedTransformationMatrix_Key, DataPath({"Matrix"}));
+      first.insertOrAssign(ApplyTransformationToGeometryFilter::k_ClearFeatureAttributeMatrix_Key, false);
+      REQUIRE(pipeline.push_back(std::make_unique<ApplyTransformationToGeometryFilter>(), first));
+    }
+    else
+    {
+      SetImageGeomOriginScalingFilter producer;
+      auto first = producer.getDefaultArguments();
+      first.insertOrAssign(SetImageGeomOriginScalingFilter::k_SelectedImageGeometryPath_Key, DataPath({"Image"}));
+      first.insertOrAssign(SetImageGeomOriginScalingFilter::k_ChangeSpacing_Key, true);
+      first.insertOrAssign(SetImageGeomOriginScalingFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
+      REQUIRE(pipeline.push_back(std::make_unique<SetImageGeomOriginScalingFilter>(), first));
+    }
+    REQUIRE(pipeline.push_back(std::make_unique<ScopedInterpolationFilter>(scope), args));
+    if(!execute)
+    {
+      REQUIRE(pipeline.preflight(ds, false));
+      if(rotation)
+      {
+        const auto* nodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
+        REQUIRE(nodePtr != nullptr);
+        bool found = false;
+        for(const auto& warning : nodePtr->getWarnings())
+        {
+          if(warning.code == -86168)
+          {
+            CHECK(warning.message.find("invalid radius") != std::string::npos);
+            found = true;
+          }
+        }
+        CHECK(found);
+      }
+    }
+    else
+    {
+      REQUIRE(pipeline.execute(ds, false));
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+      CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+      REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})));
+      InterpolatePointCloudToRegularGridInputValues input{};
+      input.kernel_size = {1, 0, 0};
+      input.image_geom_path = DataPath({"Image"});
+      auto layout = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(ds.getDataRefAs<ImageGeom>(DataPath({"Image"})), input);
+      SIMPLNX_RESULT_REQUIRE_VALID(layout);
+      CHECK(layout.value().dimensions == SizeVec3Type{3, 1, 1});
+      unit_test::CheckArraysInheritTupleDims(ds);
+    }
+  }
+}
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Zero physical kernel", "[SimplnxCore][GeometryCountControls]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  CAPTURE(scenario);
+  DataStructure ds;
+  auto args = CreateCountInterpolationFixture(ds);
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, std::vector<float32>{0, 0, 0});
+  InterpolatePointCloudToRegularGridFilter filter;
+  auto result = scope.executeFilter(filter, ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"})));
+  CHECK(ds.getDataRefAs<Float64ArrayType>(DataPath({"Image", "Cell Data", "Value"}))[0] == 7);
+  REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"})));
+  CHECK(ds.getDataRefAs<Float32ArrayType>(DataPath({"Image", "Cell Data", "Value_Mean"}))[0] == 7);
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Checked vertex mapping", "[SimplnxCore][InterpolatePointCloudToRegularGridFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  CAPTURE(scenario);
+  DataStructure ds;
+  auto args = CreateCountInterpolationFixture(ds);
+  const DataPath pointsPath({"Points"});
+  const DataPath imagePath({"Image"});
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(pointsPath));
+  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(imagePath));
+  auto& vertices = ds.getDataRefAs<VertexGeom>(pointsPath).getVerticesRef();
+  auto& image = ds.getDataRefAs<ImageGeom>(imagePath);
+  constexpr auto k_Nan = std::numeric_limits<float32>::quiet_NaN();
+  constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
+  const auto executeAndCheck = [&](bool invalid, float32 expected = 0) {
+    const InterpolatePointCloudToRegularGridFilter filter;
+    const auto result = scope.executeFilter(filter, ds, args);
+    if(invalid)
+    {
+      SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+      REQUIRE(result.result.errors().size() == 1);
+      CHECK(result.result.errors()[0].code == -86251);
+      CHECK(result.result.errors()[0].message.find("vertex 0") != std::string::npos);
+    }
+    else
+    {
+      SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+      const DataPath meanPath({"Image", "Cell Data", "Value_Mean"});
+      REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(meanPath));
+      CHECK(ds.getDataRefAs<Float32ArrayType>(meanPath)[0] == expected);
+    }
+  };
+  SECTION("NaN vertex")
+  {
+    vertices[0] = k_Nan;
+    executeAndCheck(true);
+  }
+  SECTION("Masked NaN vertex")
+  {
+    vertices[0] = k_Nan;
+    const auto maskPath = pointsPath.createChildPath("Vertex Data").createChildPath("Mask");
+    auto mask = CreateArrayAction(DataType::boolean, {1}, {1}, maskPath).apply(ds, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(mask);
+    REQUIRE_NOTHROW(ds.getDataRefAs<BoolArrayType>(maskPath));
+    ds.getDataRefAs<BoolArrayType>(maskPath)[0] = false;
+    args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_UseMask_Key, true);
+    args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InputMaskPath_Key, maskPath);
+    executeAndCheck(false);
+  }
+  SECTION("Exterior on any axis")
+  {
+    const usize axis = GENERATE(usize{0}, usize{1}, usize{2});
+    CAPTURE(axis);
+    vertices[axis] = 2;
+    vertices[(axis + 1) % 3] = k_Nan;
+    executeAndCheck(false);
+  }
+  SECTION("Earlier axis at the upper boundary")
+  {
+    const usize axis = GENERATE(usize{0}, usize{1});
+    CAPTURE(axis);
+    vertices[axis] = 1;
+    vertices[axis + 1] = k_Nan;
+    executeAndCheck(false);
   }
 }

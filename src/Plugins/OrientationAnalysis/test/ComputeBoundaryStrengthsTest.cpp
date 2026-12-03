@@ -467,9 +467,8 @@ TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: real store warni
 
 TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: Invalid Loading Direction", "[OrientationAnalysis][ComputeBoundaryStrengthsFilter]")
 {
-  const std::vector<float64> loading = GENERATE(std::vector<float64>{0.0, 0.0, 0.0}, std::vector<float64>{std::numeric_limits<float64>::quiet_NaN(), 0.0, 1.0},
-                                                std::vector<float64>{0.0, std::numeric_limits<float64>::infinity(), 1.0});
-  CAPTURE(loading);
+  // The Loading Direction parameter rejects NaN and infinity; the filter rejects a direction of length 0.
+  const std::vector<float64> loading = {0.0, 0.0, 0.0};
 
   DataStructure dataStructure;
   auto* faceLabelsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FaceLabels", {1}, {2});

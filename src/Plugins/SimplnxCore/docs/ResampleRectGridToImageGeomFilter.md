@@ -33,6 +33,12 @@ The filter takes the output origin from the first bound on each axis. It divides
 
 - **Rectilinear Grid Geometry** -- the source geometry. Typically produced by [Create Geometry](CreateGeometryFilter.md) with type Rectilinear Grid, or imported from an external simulation.
 
+### Valid Parameter Values
+
+Each **Dimensions (Voxels)** value must be a whole number of at least 1.
+The filter checks the total cell count. If the grid is too large, decrease **Dimensions (Voxels)**.
+The filter calculates the origin and spacing from the Rectilinear Grid bounds when it runs.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

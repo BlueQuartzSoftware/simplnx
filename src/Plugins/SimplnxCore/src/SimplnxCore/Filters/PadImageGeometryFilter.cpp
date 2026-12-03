@@ -32,7 +32,6 @@ namespace
 {
 constexpr std::array<std::array<int32, 2>, 3> k_NegativePadding = {{{-86019, -86020}, {-86021, -86022}, {-86023, -86024}}};
 constexpr int32 k_PaddedDimensionsWarning = -86031;
-constexpr int32 k_PaddedOriginWarning = -86032;
 
 Result<SizeVec3Type> ValidatePaddingParameters(const ImageGeom& srcGeom, const PadImageGeometryInputValues& inputValues)
 {
@@ -220,15 +219,8 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
         continue;
       }
       const auto minimum = (vectors[axis].get())[0];
+      // The image geometry action rejects a nonfinite origin.
       targetOrigin[axis] -= minimum * srcSpacing[axis];
-      if(!std::isfinite(targetOrigin[axis]))
-      {
-        resultOutputActions.warnings().push_back(
-            {k_PaddedOriginWarning, fmt::format("Parameter '{} Min & Max Padding' Min value {} with origin {} and spacing {} produces origin result {}. The output origin must be finite.", "XYZ"[axis],
-                                                minimum, srcOrigin[axis], srcSpacing[axis], targetOrigin[axis])});
-        useSourceOrigin = false;
-        break;
-      }
     }
   }
   if(useSourceOrigin)

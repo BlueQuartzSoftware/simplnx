@@ -333,9 +333,8 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase and Laue Ind
 
 TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Invalid Reference Axis", "[OrientationAnalysis][ComputeMisorientations]")
 {
-  const std::vector<float32> referenceOrientation = GENERATE(std::vector<float32>{0.0F, 0.0F, 0.0F, 30.0F}, std::vector<float32>{std::numeric_limits<float32>::quiet_NaN(), 0.0F, 1.0F, 30.0F},
-                                                             std::vector<float32>{0.0F, std::numeric_limits<float32>::infinity(), 1.0F, 30.0F});
-  CAPTURE(referenceOrientation);
+  // The Reference Orientation parameter rejects NaN and infinity; the filter rejects an axis of length 0.
+  const std::vector<float32> referenceOrientation = {0.0F, 0.0F, 0.0F, 30.0F};
 
   DataStructure dataStructure;
   auto* eulersPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {2}, {3});

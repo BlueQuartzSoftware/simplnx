@@ -7,6 +7,7 @@
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
@@ -121,23 +122,38 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter: SIMPL Backwards Compatibility
   }
 }
 
-TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Numeric domain regression", "[SimplnxCore][CreateImageGeometryFilter][NumericDomainRed]")
+TEST_CASE("SimplnxCore::CreateImageGeometryFilter: Creation count boundaries", "[SimplnxCore][GeometryCountControls]")
 {
-  const auto row = GENERATE(0, 1, 2, 3);
-  CAPTURE(row);
-  DataStructure dataStructure;
+
+  DataStructure ds;
   CreateImageGeometryFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, VectorUInt64ParameterType::ValueType{2, 2, 2});
   args.insertOrAssign(CreateImageGeometryFilter::k_GeometryDataPath_Key, DataPath({"Created"}));
-
-  const float32 nan = std::numeric_limits<float32>::quiet_NaN();
-  const std::vector<VectorFloat32ParameterType::ValueType> spacings = {{0, 1, 1}, {1, -1, 1}, {1, 1, nan}, {1, 1, 1}};
-  args.insertOrAssign(CreateImageGeometryFilter::k_Spacing_Key, spacings[row]);
-  args.insertOrAssign(CreateImageGeometryFilter::k_Origin_Key, VectorFloat32ParameterType::ValueType{0, row == 3 ? std::numeric_limits<float32>::infinity() : 0, 0});
-  auto result = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors()[0].code == (row == 3 ? -86010 : -86009));
-  CHECK(result.output_actions.errors()[0].message.find(row == 3 ? "Origin" : "Spacing") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(row == 0 ? "X" : row == 2 ? "Z" : "Y") != std::string::npos);
+  args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, std::vector<uint64>{2, 3, 1});
+  args.insertOrAssign(CreateImageGeometryFilter::k_Spacing_Key, std::vector<float32>{2, 3, 4});
+  args.insertOrAssign(CreateImageGeometryFilter::k_Origin_Key, std::vector<float32>{-1, 0, 1});
+  SECTION("Upper metadata boundary")
+  {
+    args.insertOrAssign(CreateImageGeometryFilter::k_Dimensions_Key, std::vector<uint64>{std::numeric_limits<uint64>::max(), 1, 1});
+    auto result = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    const auto* actionPtr = dynamic_cast<const CreateImageGeometryAction*>(result.output_actions.value().actions[0].get());
+    REQUIRE(actionPtr != nullptr);
+    CHECK(actionPtr->dims() == std::vector<usize>{std::numeric_limits<usize>::max(), 1, 1});
+  }
+  SECTION("Ordinary geometry")
+  {
+    auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Created"})));
+    const auto& geom = ds.getDataRefAs<ImageGeom>(DataPath({"Created"}));
+    CHECK(geom.getDimensions() == SizeVec3Type{2, 3, 1});
+    CHECK(geom.getSpacing() == FloatVec3Type{2, 3, 4});
+    CHECK(geom.getOrigin() == FloatVec3Type{-1, 0, 1});
+    CHECK(geom.getCellDataRef().getShape() == ShapeType{1, 3, 2});
+    const auto bounds = geom.getBoundingBoxf();
+    CHECK(bounds.getMinPoint() == FloatVec3Type{-1, 0, 1});
+    CHECK(bounds.getMaxPoint() == FloatVec3Type{3, 9, 5});
+    unit_test::CheckArraysInheritTupleDims(ds);
+  }
 }

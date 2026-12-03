@@ -347,15 +347,15 @@ const std::atomic_bool& ComputeGBCDMetricBased::getCancel()
 Result<> ComputeGBCDMetricBased::ValidateMisorientationRotation(const std::vector<float32>& misorientationRotation)
 {
   const float32 angle = misorientationRotation[3];
-  if(!std::isfinite(angle) || angle <= 0.0f || angle > 180.0f)
+  if(angle <= 0.0f || angle > 180.0f)
   {
     return MakeErrorResult(k_InvalidMisorientationAngleError, fmt::format("The misorientation angle ({}) should be in the range (0, 180] degrees", angle));
   }
   if(!orientation_utilities::NormalizeDirection(misorientationRotation[0], misorientationRotation[1], misorientationRotation[2]).has_value())
   {
     return MakeErrorResult(k_InvalidMisorientationAxisError,
-                           fmt::format("The axis of the Fixed Misorientation is [{}, {}, {}]. The axis needs finite components and a length greater than 0. Enter an axis such as [1, 1, 1].",
-                                       misorientationRotation[0], misorientationRotation[1], misorientationRotation[2]));
+                           fmt::format("The axis of the Fixed Misorientation is [{}, {}, {}]. The axis needs a length greater than 0. Enter an axis such as [1, 1, 1].", misorientationRotation[0],
+                                       misorientationRotation[1], misorientationRotation[2]));
   }
   return {};
 }

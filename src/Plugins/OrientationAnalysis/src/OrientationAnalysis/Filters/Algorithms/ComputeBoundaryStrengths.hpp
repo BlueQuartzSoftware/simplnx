@@ -42,11 +42,12 @@ public:
   /**
    * @brief Checks the Loading Direction. preflightImpl() calls it.
    * @param loading The x, y and z components of the loading direction.
-   * @return k_InvalidLoadingDirectionError when a component is NaN or infinite or the direction is [0, 0, 0].
+   * The parameter rejects NaN and infinity before this check.
+   * @return k_InvalidLoadingDirectionError when the direction is [0, 0, 0].
    */
   static Result<> ValidateLoadingDirection(const std::vector<float64>& loading);
 
-  /// Error code for a Loading Direction that is not finite or has length 0.
+  /// Error code for a Loading Direction of length 0.
   static constexpr int32 k_InvalidLoadingDirectionError = -94744;
 
   /**

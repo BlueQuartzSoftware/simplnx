@@ -1327,10 +1327,10 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Parameter domain regressi
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  const std::array<int32, 9> codes = {-86004, -86004, -86004, -86003, -86002, -86002, -86052, -86051, -86053};
+  const std::array<int32, 9> codes = {-86004, -86004, k_NumberNotFinite, k_NumberNotFinite, k_NumberNotFinite, k_NumberNotFinite, -86052, k_NumberNotFinite, k_NumberNotFinite};
   REQUIRE(result.output_actions.errors()[0].code == codes[row]);
   CHECK(result.output_actions.errors()[0].message.find(type == 5 ? "Scale" : type == 4 ? "Translation" : "Rotation") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(row == 8 ? "angle" : "X") != std::string::npos);
+  CHECK(result.output_actions.errors()[0].message.find(row == 8 ? "(w (Deg))" : row == 7 ? "(x)" : "X") != std::string::npos);
 }
 TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Result domain regression", "[SimplnxCore][ApplyTransformationToGeometryFilter][NumericDomainRed]")
 {
@@ -1346,18 +1346,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Result domain regression"
   ApplyTransformationToGeometryFilter filter;
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
-  REQUIRE_FALSE(pre.output_actions.warnings().empty());
-  const auto& preflightWarning = pre.output_actions.warnings().front();
-  CHECK(preflightWarning.code == (row == 2 ? -86005 : -86006));
-  if(row == 2)
-  {
-    CHECK(preflightWarning.message.find("Translation' X value 3e+38 with origin 3e+38 produces result inf") != std::string::npos);
-  }
-  else
-  {
-    CHECK(preflightWarning.message.find("Scale' X value") != std::string::npos);
-    CHECK(preflightWarning.message.find(row == 0 ? "with spacing 2 and origin 0 produces spacing inf" : "with spacing 0.25 and origin 0 produces spacing 0") != std::string::npos);
-  }
+  CHECK(pre.output_actions.warnings().empty());
   const int32 expectedCode = row == 2 ? -1557 : -1556;
   const std::string expectedValue = row == 1 ? "Received 0." : "Received inf.";
   DataStructure preflightDs = dataStructure;
@@ -1399,7 +1388,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Execute rejects invalid p
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
-  REQUIRE(result.result.errors()[0].code == (row == 0 ? -86004 : row == 1 ? -86002 : -86052));
+  REQUIRE(result.result.errors()[0].code == (row == 0 ? -86004 : row == 1 ? k_NumberNotFinite : -86052));
   if(row != 0)
   {
     auto* geomPtr = dataStructure.getDataAs<VertexGeom>(DataPath({"ValidationVertices"}));
@@ -1473,7 +1462,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Execute rejects vector le
       invalidArgs.insertOrAssign(ApplyTransformationToGeometryFilter::k_Rotation_Key, values);
       auto rejected = filter.preflight(dataStructure, invalidArgs);
       SIMPLNX_RESULT_REQUIRE_INVALID(rejected.output_actions);
-      CHECK(rejected.output_actions.errors()[0].code == (values[0] != values[0] ? -86051 : values[3] != 90 ? -86053 : -86052));
+      CHECK(rejected.output_actions.errors()[0].code == (values[0] != values[0] || values[3] != 90 ? k_NumberNotFinite : -86052));
     }
   }
   ApplyTransformationToGeometryFilter filter;
@@ -1706,7 +1695,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Selected vector preflight
   }
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args).output_actions;
-  const std::array<int32, 15> codes = {-1, -86002, 0, -1, -86004, -86004, -86003, 0, -1, -86052, 0, 0, 0, 0, 0};
+  const std::array<int32, 15> codes = {-1, k_NumberNotFinite, 0, -1, -86004, k_NumberNotFinite, k_NumberNotFinite, 0, -1, -86052, 0, 0, 0, 0, 0};
   if(codes[row] == 0)
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result);

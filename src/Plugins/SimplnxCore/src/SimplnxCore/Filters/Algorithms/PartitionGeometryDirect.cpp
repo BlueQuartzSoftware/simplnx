@@ -290,12 +290,18 @@ public:
         return;
       }
 
+      if(m_MaskArrayOpt.has_value() && !(*m_MaskArrayOpt)[idx])
+      {
+        m_PartitionIdsStore[idx] = m_OutOfBoundsValue;
+        continue;
+      }
+
       const float32 x = m_VerticesStore[idx * 3];
       const float32 y = m_VerticesStore[idx * 3 + 1];
       const float32 z = m_VerticesStore[idx * 3 + 2];
 
       auto partitionIndexResult = m_PSImageGeom.getIndex(x, y, z);
-      if((m_MaskArrayOpt.has_value() && !(*m_MaskArrayOpt)[idx]) || !partitionIndexResult.has_value())
+      if(!partitionIndexResult.has_value())
       {
         m_PartitionIdsStore[idx] = m_OutOfBoundsValue;
       }
@@ -399,7 +405,8 @@ Result<> PartitionGeometryDirect::operator()()
     break;
   }
   default: {
-    return MakeErrorResult(-3012, fmt::format("Unable to partition geometry at path '{}' - Unknown geometry type detected.", m_InputValues->input_geometry_to_partition.toString()));
+    return MakeErrorResult(detail::k_UnsupportedPartitionGeometry,
+                           fmt::format("Input geometry '{}' has a type that Partition Geometry cannot use.", m_InputValues->input_geometry_to_partition.toString()));
   }
   }
 
@@ -415,11 +422,16 @@ Result<> PartitionGeometryDirect::partitionCellBasedGeometry(const IGridGeometry
 {
   const SizeVec3Type dims = inputGeometry.getDimensions();
 
-  IParallelAlgorithm::AlgorithmStoresType algStores;
-  algStores.push_back(&partitionIdsStore);
-
   ParallelData3DAlgorithm dataAlg;
   dataAlg.setRange(dims[0], dims[1], dims[2]);
+  IParallelAlgorithm::AlgorithmStoresType algStores = {&partitionIdsStore};
+  const auto* rectGridPtr = dynamic_cast<const RectGridGeom*>(&inputGeometry);
+  if(rectGridPtr != nullptr)
+  {
+    algStores.push_back(&rectGridPtr->getXBoundsRef().getDataStoreRef());
+    algStores.push_back(&rectGridPtr->getYBoundsRef().getDataStoreRef());
+    algStores.push_back(&rectGridPtr->getZBoundsRef().getDataStoreRef());
+  }
   dataAlg.requireStoresInMemory(algStores);
 
   auto* inMemoryPartitionIdsStorePtr = dynamic_cast<Int32DataStoreType*>(&partitionIdsStore);
@@ -451,20 +463,33 @@ Result<> PartitionGeometryDirect::partitionCellBasedGeometry(const IGridGeometry
 Result<> PartitionGeometryDirect::partitionNodeBasedGeometry(const VertexStoreType& vertexListStore, Int32AbstractDataStoreType& partitionIdsStore, const ImageGeom& psImageGeom, int outOfBoundsValue,
                                                              const std::optional<const BoolArrayType>& maskArrayOpt)
 {
-  IParallelAlgorithm::AlgorithmStoresType algStores;
-  algStores.push_back(&vertexListStore);
-  algStores.push_back(&partitionIdsStore);
-
-  IParallelAlgorithm::AlgorithmArraysType algArrays;
+  IParallelAlgorithm::AlgorithmStoresType algStores = {&vertexListStore, &partitionIdsStore};
   if(maskArrayOpt.has_value())
   {
-    algArrays.push_back(&(maskArrayOpt.value()));
+    algStores.push_back(&maskArrayOpt->getDataStoreRef());
   }
 
   ParallelDataAlgorithm dataAlg;
   dataAlg.setRange(0, vertexListStore.getNumberOfTuples());
-  dataAlg.requireArraysInMemory(algArrays);
   dataAlg.requireStoresInMemory(algStores);
+  // The validation pass propagates errors without adding shared mutable worker state.
+  for(usize index = 0; index < vertexListStore.getNumberOfTuples(); ++index)
+  {
+    if(m_ShouldCancel)
+    {
+      return {};
+    }
+    if(maskArrayOpt.has_value() && !(*maskArrayOpt)[index])
+    {
+      continue;
+    }
+    const FloatVec3Type coordinate = {vertexListStore[3 * index], vertexListStore[3 * index + 1], vertexListStore[3 * index + 2]};
+    auto checked = ComputeCheckedPartitionIndex(psImageGeom, coordinate, m_InputValues->input_geometry_to_partition, index);
+    if(checked.invalid())
+    {
+      return ConvertResult(std::move(checked));
+    }
+  }
   dataAlg.execute(PartitionNodeBasedGeometryImpl(vertexListStore, partitionIdsStore, psImageGeom, m_InputValues->starting_feature_id, outOfBoundsValue, maskArrayOpt, m_ShouldCancel));
 
   return {};

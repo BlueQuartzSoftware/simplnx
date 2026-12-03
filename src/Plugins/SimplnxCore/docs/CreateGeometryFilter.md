@@ -58,9 +58,12 @@ The *Array Handling* parameter controls what happens to the input arrays passed 
 
 Invalid image origin, image spacing, and rectilinear grid bounds produce errors. The filter checks bounds values during preflight when they are available. If an earlier filter produces the values during execution, the filter checks them during execution. Other geometry checks can produce warnings. Enable *Treat Geometry Warnings as Errors* to stop the pipeline when those checks warn.
 
-### Numeric input constraints
+### Valid Parameter Values
 
-For *Image Geometry*, **Spacing** must contain finite values greater than 0. **Origin** must contain finite values. Other geometry types do not use these values.
+When **Geometry Type** is *Image*, each **Dimensions** value must be a whole number of at least 1 cell.
+The filter checks the total cell count. If the grid is too large, decrease **Dimensions**.
+Each **Spacing** value must be finite and greater than zero. Each **Origin** coordinate must be finite.
+Use **Length Unit** to select the units for **Spacing** and **Origin**.
 
 % Auto generated parameter table will be inserted here
 

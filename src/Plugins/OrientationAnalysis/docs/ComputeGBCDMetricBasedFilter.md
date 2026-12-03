@@ -35,7 +35,7 @@ where &epsilon; is the relative error of the distribution function at a given po
 | ![](Images/ComputeGBCDMetricBased_err2.png)|
 |![Fig. 3: (a) Errors (absolute values of one standard deviation) corresponding to the distribution shown in Fig. 1. Levels are given in MRDs. (b) Relative errors (given in %) of the distribution from Fig. 1.](Images/ComputeGBCDMetricBased_err2.png)|
 
-The **Fixed Misorientation** angle must be greater than 0 and at most 180 degrees (error -7230). The axis must have finite components and must not be (0, 0, 0) (error -7231).
+The **Fixed Misorientation** angle must be greater than 0 and at most 180 degrees (error -7230). The values must be finite, and the axis must not be (0, 0, 0) (error -7231).
 
 ## Format of Output Files
 

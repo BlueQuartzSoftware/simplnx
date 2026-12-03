@@ -18,6 +18,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/CropGeometryParameter.hpp"
@@ -26,6 +27,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include "simplnx/Utilities/ImageIO/ImageIOEnums.hpp"
 
 #include <tiffio.h>
 
@@ -1887,4 +1889,247 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: postprocessed override rescu
     CHECK(pixels[2 * slice] == 10 * slice + 1);
     CHECK(pixels[2 * slice + 1] == 10 * slice + 4);
   }
+}
+
+namespace
+{
+/**
+ * @brief Writes two single-page scalar TIFFs for independent resampling tests.
+ * @param name Selects test-owned temporary output storage.
+ * @return Arguments for the 2 by 1 by 2 stack with pixels 7, 9, 11 and 13.
+ */
+Arguments CreateResamplingDomainStackArgs(const std::string& name)
+{
+  const fs::path inputDir = fs::path(std::string(unit_test::k_BinaryTestOutputDir.view())) / name;
+  fs::create_directories(inputDir);
+  WriteMultiPageTiff(inputDir / "stack_0.tif", 2, 1, {{7, 9}});
+  WriteMultiPageTiff(inputDir / "stack_1.tif", 2, 1, {{11, 13}});
+  GeneratedFileListParameter::ValueType fileList;
+  fileList.input_path = inputDir.string();
+  fileList.file_prefix = "stack_";
+  fileList.file_suffix = "";
+  fileList.file_extension = ".tif";
+  fileList.start_index = 0;
+  fileList.end_index = 1;
+  fileList.increment_index = 1;
+  fileList.padding_digits = 1;
+  fileList.ordering = GeneratedFileListParameter::OrderingType::LowToHigh;
+  ReadImageStackFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ReadImageStackFilter::k_InputFileListInfo_Key, fileList);
+  args.insertOrAssign(ReadImageStackFilter::k_ImageGeometryPath_Key, DataPath({"Stack"}));
+  args.insertOrAssign(ReadImageStackFilter::k_CellDataName_Key, std::string("Cell Data"));
+  args.insertOrAssign(ReadImageStackFilter::k_ImageDataArrayPath_Key, std::string("Pixels"));
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, nx::core::uint64{0});
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, 100.0F);
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, std::vector<nx::core::uint64>{2, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_ConvertToGrayScale_Key, false);
+  args.insertOrAssign(ReadImageStackFilter::k_ImageTransformChoice_Key, nx::core::uint64{0});
+  args.insertOrAssign(ReadImageStackFilter::k_CroppingOptions_Key, CreateCropOptions(CropGeometryParameter::CropValues::TypeEnum::NoCropping, false, false, false));
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeOrigin_Key, false);
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, false);
+  args.insertOrAssign(ReadImageStackFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
+  args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeDataType_Key, false);
+  args.insertOrAssign(ReadImageStackFilter::k_ImageDataType_Key, nx::core::uint64{0});
+  return args;
+}
+} // namespace
+
+namespace
+{
+/**
+ * @brief Checks the geometry and every pixel against a hand-derived stack oracle.
+ * @param ds Contains the final stack.
+ * @param dimensions Gives expected XYZ counts.
+ * @param spacing Gives expected XYZ physical cell lengths.
+ * @param expected Gives expected pixels in slice order.
+ */
+void CheckResamplingDomainStack(const DataStructure& ds, const SizeVec3Type& dimensions, const FloatVec3Type& spacing, const std::vector<nx::core::uint8>& expected)
+{
+  REQUIRE_NOTHROW(ds.getDataRefAs<ImageGeom>(DataPath({"Stack"})));
+  const auto& geometry = ds.getDataRefAs<ImageGeom>(DataPath({"Stack"}));
+  CHECK(geometry.getDimensions() == dimensions);
+  CHECK(geometry.getSpacing() == spacing);
+  CHECK(geometry.getOrigin() == FloatVec3Type{0, 0, 0});
+  REQUIRE_NOTHROW(ds.getDataRefAs<UInt8ArrayType>(DataPath({"Stack", "Cell Data", "Pixels"})));
+  const auto& pixels = ds.getDataRefAs<UInt8ArrayType>(DataPath({"Stack", "Cell Data", "Pixels"}));
+  CHECK(pixels.getNumberOfComponents() == 1);
+  REQUIRE(pixels.getNumberOfTuples() == expected.size());
+  for(usize index = 0; index < expected.size(); ++index)
+  {
+    CHECK(pixels[index] == expected[index]);
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+} // namespace
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested dimension boundaries", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackResamplingBoundaries");
+  ReadImageStackFilter filter;
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
+  SECTION("Requested product overflow")
+  {
+    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{nx::core::uint64{1} << 63, 2});
+    auto result = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors()[0].code == -86175);
+    const auto& message = result.output_actions.errors()[0].message;
+    CHECK(message.find("Exact 2D Dimensions (Pixels)") != std::string::npos);
+    CHECK(message.find("too many cells") != std::string::npos);
+    CHECK(message.find(std::to_string(nx::core::uint64{1} << 63)) != std::string::npos);
+    CHECK(message.find("Y=2") != std::string::npos);
+    CHECK(message.find("Z=1") != std::string::npos);
+  }
+  SECTION("Representable large requested dimension")
+  {
+    const usize count = usize{1} << 32;
+    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{count, 1});
+    auto result = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    CHECK(result.output_actions.warnings().empty());
+    bool found = false;
+    for(const auto& action : result.output_actions.value().actions)
+    {
+      const auto* geometryPtr = dynamic_cast<const CreateImageGeometryAction*>(action.get());
+      if(geometryPtr != nullptr && geometryPtr->path() == DataPath({"Stack_resampled"}))
+      {
+        CHECK(geometryPtr->dims() == std::vector<usize>{count, 1, 2});
+        found = true;
+      }
+    }
+    CHECK(found);
+  }
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact resampling pixel oracle", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackExactPixelOracle");
+  ReadImageStackFilter filter;
+  const bool minimum = GENERATE(false, true);
+  CAPTURE(minimum);
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{minimum ? 1ULL : 4ULL, 1});
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  if(minimum)
+  {
+    CheckResamplingDomainStack(ds, {1, 1, 2}, {2, 1, 1}, {7, 11});
+  }
+  else
+  {
+    CheckResamplingDomainStack(ds, {4, 1, 2}, {0.5F, 1, 1}, {7, 7, 9, 9, 11, 11, 13, 13});
+  }
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Inactive resampling parameters", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackInactiveResampling");
+  ReadImageStackFilter filter;
+  const auto row = GENERATE(0, 1, 2);
+  CAPTURE(row);
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{row == 0 ? 0ULL : 1ULL});
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, row == 2 ? VectorUInt64ParameterType::ValueType{0, 0} : VectorUInt64ParameterType::ValueType{});
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, row == 0 ? std::numeric_limits<float32>::quiet_NaN() : 100.0F);
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CheckResamplingDomainStack(ds, {2, 1, 2}, {1, 1, 1}, {7, 9, 11, 13});
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Resampling uses single-slice metadata", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackResamplingSliceMetadata");
+  ReadImageStackFilter filter;
+  constexpr float32 k_ZSpacing = 2e38F;
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
+  args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{1, 1, k_ZSpacing});
+  args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
+  const auto mode = GENERATE(ChoicesParameter::ValueType{1}, ChoicesParameter::ValueType{2});
+  CAPTURE(mode);
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, mode);
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, 200.0F);
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{4, 2});
+
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CheckResamplingDomainStack(ds, {4, 2, 2}, {0.5F, 0.5F, k_ZSpacing}, {7, 7, 9, 9, 7, 7, 9, 9, 11, 11, 13, 13, 11, 11, 13, 13});
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Resampled stack product must fit", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackResampledProduct");
+  ReadImageStackFilter filter;
+  const auto mode = GENERATE(ChoicesParameter::ValueType{1}, ChoicesParameter::ValueType{2});
+  CAPTURE(mode);
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, mode);
+  // Scaling yields about 2^32 by 2^31 pixels per slice, and there are two slices.
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, std::ldexp(100.0F, 31));
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{nx::core::uint64{1} << 63, 1});
+
+  auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors().size() == 1);
+  CHECK(preflight.output_actions.errors().front().code == -86235);
+  const auto& message = preflight.output_actions.errors().front().message;
+  CHECK(message.find("resampled stack (X=") != std::string::npos);
+  CHECK(message.find("Z=2 slices") != std::string::npos);
+  CHECK(message.find(mode == 1 ? "Decrease Scaling (%)" : "Decrease Exact 2D Dimensions (Pixels)") != std::string::npos);
+  CHECK(message.find(mode == 1 ? "Exact 2D Dimensions (Pixels)" : "Scaling (%)") == std::string::npos);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Derived spacing overflow warning uses shared terminology", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackDerivedSpacing");
+  ReadImageStackFilter filter;
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{1, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
+  args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{2e38F, 1, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
+
+  const auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.warnings().size() == 1);
+  const auto& countWarning = preflight.output_actions.warnings().front();
+  CHECK(countWarning.code == -86129);
+  CHECK(countWarning.message.find("output spacing") != std::string::npos);
+  CHECK(countWarning.message.find("Scale Factor (percentages)") == std::string::npos);
+  CHECK(countWarning.message.find("Exact Dimensions (pixels)") == std::string::npos);
+
+  const auto execution = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+  REQUIRE(execution.result.errors().size() == 1);
+  CHECK(execution.result.errors()[0].code == -86126);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact stack product covers requested and planned dimensions", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadImageStackExactProduct");
+  ReadImageStackFilter filter;
+  constexpr nx::core::uint64 k_HalfRange = nx::core::uint64{1} << 63;
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
+  SECTION("Requested stack overflows even with a one-cell preview")
+  {
+    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{k_HalfRange, 1});
+    args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
+    args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{2e38F, 1, 1});
+    args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
+  }
+  SECTION("Rounded preview overflows even when the requested stack fits")
+  {
+    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{k_HalfRange - 1, 1});
+  }
+  const auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors().size() == 1);
+  CHECK(preflight.output_actions.errors().front().code == -86235);
 }

@@ -17,6 +17,7 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 
 using namespace nx::core;
 
@@ -976,4 +977,58 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Quad Geom Test - Spher
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+namespace
+{
+void CreateSamplingVertices(DataStructure& ds)
+{
+  auto result = CreateVertexGeometryAction(DataPath({"Points"}), 2, "Vertex Data", "Vertices").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Points"})));
+  auto& vertices = ds.getDataRefAs<VertexGeom>(DataPath({"Points"})).getVerticesRef();
+  const std::array<float32, 6> coords = {0, 0, 0, 2, 0, 0};
+  auto write = vertices.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coords));
+  SIMPLNX_RESULT_REQUIRE_VALID(write);
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere and inactive controls", "[SimplnxCore][ComputeCoordinateThresholdFilter][SpatialSamplingControls]")
+{
+
+  DataStructure ds;
+  CreateSamplingVertices(ds);
+  ComputeCoordinateThresholdFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SelectedGeometryPath_Key, DataPath({"Points"}));
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_CreatedMaskPath_Key, DataPath({"Points", "Vertex Data", "Mask"}));
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{1});
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_InvertContainer_Key, false);
+  const auto row = GENERATE(0, 1, 3, 4);
+  CAPTURE(row);
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{0, 0, 0, row == 0 ? 0.0F : row == 1 ? -1.0F : 1.0F});
+  if(row == 3)
+  {
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{0});
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{});
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_MinCoord_Key, std::vector<float32>{-1, -1, -1});
+    args.insertOrAssign(ComputeCoordinateThresholdFilter::k_MaxCoord_Key, std::vector<float32>{1, 1, 1});
+  }
+  if(row < 3)
+  {
+    auto result = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().size() == 1);
+    CHECK(result.output_actions.errors()[0].code == -24713);
+  }
+  else
+  {
+    auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE_NOTHROW(ds.getDataRefAs<UInt8ArrayType>(DataPath({"Points", "Vertex Data", "Mask"})));
+    const auto& mask = ds.getDataRefAs<UInt8ArrayType>(DataPath({"Points", "Vertex Data", "Mask"}));
+    CHECK(mask[0] == 1);
+    CHECK(mask[1] == 0);
+    unit_test::CheckArraysInheritTupleDims(ds);
+  }
 }

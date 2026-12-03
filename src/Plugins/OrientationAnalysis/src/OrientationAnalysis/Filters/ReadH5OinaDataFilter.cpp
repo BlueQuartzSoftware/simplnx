@@ -130,20 +130,9 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
 
   const std::string inputFilePath = pSelectedScanNamesValue.input_file_path.string();
 
-  // Reject nonfinite Origin components before geometry actions use them. Remove this check when VectorParameter
-  // rejects NaN and infinity (simplnx issue #1991).
-  constexpr std::array<const char*, 3> k_Axes = {"x", "y", "z"};
-  for(usize component = 0; component < pOriginValue.size(); ++component)
+  if(pZSpacingValue <= 0)
   {
-    if(!std::isfinite(pOriginValue[component]))
-    {
-      return MakePreflightErrorResult(-9592, fmt::format("The Origin parameter has component '{}' = {}. Enter a finite value.", k_Axes[component], pOriginValue[component]));
-    }
-  }
-
-  if(!std::isfinite(pZSpacingValue) || pZSpacingValue <= 0)
-  {
-    return MakePreflightErrorResult(-9580, fmt::format("The Z Spacing value ({}) must be finite and positive.", pZSpacingValue));
+    return MakePreflightErrorResult(-9580, fmt::format("The Z Spacing value ({}) must be positive.", pZSpacingValue));
   }
   if(pSelectedScanNamesValue.scan_names.empty())
   {

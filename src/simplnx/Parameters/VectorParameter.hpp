@@ -2,7 +2,10 @@
 
 #include "simplnx/Filter/ParameterTraits.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 
+#include <concepts>
+#include <utility>
 #include <vector>
 
 namespace nx::core
@@ -34,10 +37,20 @@ class VectorParameter : public VectorParameterBase
 public:
   using ValueType = std::vector<T>;
   using ElementType = typename ValueType::value_type;
+  using BoundsType = NumberBounds<T>;
 
   VectorParameter() = delete;
-  VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names);
+  VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, ValueType defaultValue, NamesType names, std::optional<BoundsType> bounds = std::nullopt);
   VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue);
+
+  // Deduce the bounds argument so that a bare {} still selects the named constructor.
+  template <class BoundsArg>
+  requires std::constructible_from<std::optional<BoundsType>, BoundsArg>
+  VectorParameter(const std::string& name, const std::string& humanName, const std::string& helpText, const ValueType& defaultValue, BoundsArg&& bounds)
+  : VectorParameter(name, humanName, helpText, defaultValue, NamesType(defaultValue.size()), std::optional<BoundsType>(std::forward<BoundsArg>(bounds)))
+  {
+  }
+
   ~VectorParameter() override = default;
 
   VectorParameter(const VectorParameter&) = delete;
@@ -110,6 +123,11 @@ public:
    */
   Result<> validateVector(const ValueType& value) const;
 
+  /**
+   * @brief Returns the declared limits. Floating-point values must be finite by default.
+   */
+  const std::optional<BoundsType>& bounds() const;
+
 protected:
   /**
    * @brief
@@ -126,22 +144,32 @@ protected:
 private:
   ValueType m_DefaultValue = {};
   NamesType m_Names;
+  std::optional<BoundsType> m_Bounds;
 };
 
-extern template class VectorParameter<int8>;
-extern template class VectorParameter<uint8>;
+// The bounds constructor above is defined inline, so code outside simplnx that calls it needs the vtable of the
+// instantiation. On MSVC an extern template without dllimport neither emits nor imports that vtable, so code outside
+// simplnx imports the instantiations. simplnx itself compiles them in VectorParameter.cpp.
+#if defined(_MSC_VER) && !defined(simplnx_EXPORTS)
+#define SIMPLNX_VECTOR_PARAMETER_IMPORT SIMPLNX_EXPORT
+#else
+#define SIMPLNX_VECTOR_PARAMETER_IMPORT
+#endif
 
-extern template class VectorParameter<int16>;
-extern template class VectorParameter<uint16>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int8>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint8>;
 
-extern template class VectorParameter<int32>;
-extern template class VectorParameter<uint32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int16>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint16>;
 
-extern template class VectorParameter<int64>;
-extern template class VectorParameter<uint64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint32>;
 
-extern template class VectorParameter<float32>;
-extern template class VectorParameter<float64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<int64>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<uint64>;
+
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<float32>;
+extern template class SIMPLNX_VECTOR_PARAMETER_IMPORT VectorParameter<float64>;
 
 using VectorInt8ParameterType = VectorParameter<int8>;
 using VectorUInt8ParameterType = VectorParameter<uint8>;

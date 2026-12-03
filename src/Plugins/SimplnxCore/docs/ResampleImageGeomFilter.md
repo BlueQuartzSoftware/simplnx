@@ -90,6 +90,17 @@ When Clear is on, the selected Feature Attribute Matrix must be a direct child o
 
 When Clear Feature Attribute Matrix is on, error **-67460** rejects a matrix registered as Cell, Vertex, Edge, Face, or Polyhedron data by any geometry. This also applies to matrices shared through links. Select a Feature Attribute Matrix that is not registered as element data, or turn Clear off.
 
+### Valid Parameter Values
+
+In *Spacing* mode, each **New Spacing** value must be finite and greater than zero in the geometry's length units.
+In *Scaling* mode, each **Scale Factor (percentages)** value must be finite and greater than zero.
+In *Exact Dimensions* mode, each **Exact Dimensions (pixels)** value must be a whole number of at least 1.
+
+An earlier filter can change the input spacing or dimensions during a run.
+If preflight cannot calculate a valid output cell count or spacing, it warns and shows a temporary 1 × 1 × 1 grid.
+The filter calculates the grid again when it runs. If that calculation fails, the filter stops before it copies cell data.
+Cells outside the source grid receive zero values.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

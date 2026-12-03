@@ -122,7 +122,8 @@ Result<> PartitionGeometryScanline::operator()()
     break;
   }
   default: {
-    return MakeErrorResult(-3012, fmt::format("Unable to partition geometry at path '{}' - Unknown geometry type detected.", m_InputValues->input_geometry_to_partition.toString()));
+    return MakeErrorResult(detail::k_UnsupportedPartitionGeometry,
+                           fmt::format("Input geometry '{}' has a type that Partition Geometry cannot use.", m_InputValues->input_geometry_to_partition.toString()));
   }
   }
 
@@ -198,8 +199,19 @@ Result<> PartitionGeometryScanline::partitionNodeBasedGeometry(const VertexStore
     for(usize chunkIndex = 0; chunkIndex < count; chunkIndex++)
     {
       const usize vertexOffset = chunkIndex * 3;
-      const auto partitionIndexResult = psImageGeom.getIndex(verticesBuffer[vertexOffset], verticesBuffer[vertexOffset + 1], verticesBuffer[vertexOffset + 2]);
-      if((maskArrayOpt.has_value() && !maskBuffer[chunkIndex]) || !partitionIndexResult.has_value())
+      if(maskArrayOpt.has_value() && !maskBuffer[chunkIndex])
+      {
+        partitionIdsBuffer[chunkIndex] = outOfBoundsValue;
+        continue;
+      }
+      const FloatVec3Type coordinate = {verticesBuffer[vertexOffset], verticesBuffer[vertexOffset + 1], verticesBuffer[vertexOffset + 2]};
+      auto checkedIndex = ComputeCheckedPartitionIndex(psImageGeom, coordinate, m_InputValues->input_geometry_to_partition, offset + chunkIndex);
+      if(checkedIndex.invalid())
+      {
+        return ConvertResult(std::move(checkedIndex));
+      }
+      const auto& partitionIndexResult = checkedIndex.value();
+      if(!partitionIndexResult.has_value())
       {
         partitionIdsBuffer[chunkIndex] = outOfBoundsValue;
       }

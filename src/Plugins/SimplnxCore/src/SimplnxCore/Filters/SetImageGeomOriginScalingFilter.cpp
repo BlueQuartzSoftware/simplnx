@@ -7,22 +7,12 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
-#include "simplnx/Utilities/GeometryUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
-
-#include <fmt/format.h>
 
 #include <optional>
 
 namespace nx::core
 {
-namespace
-{
-constexpr int32 k_SpacingDomain = -86011;
-constexpr int32 k_OriginDomain = -86012;
-constexpr int32 k_CenterOriginWarning = -86013;
-} // namespace
-
 //------------------------------------------------------------------------------
 std::string SetImageGeomOriginScalingFilter::name() const
 {
@@ -68,7 +58,7 @@ Parameters SetImageGeomOriginScalingFilter::parameters() const
 
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_ChangeSpacing_Key, "Set Spacing", "Specifies if the spacing should be changed", true));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_Spacing_Key, "Spacing (Physical Units)", "Specifies the new spacing values in physical units.", std::vector<float32>{1.0f, 1.0f, 1.0f},
-                                                             std::vector<std::string>{"X", "Y", "Z"}));
+                                                             std::vector<std::string>{"X", "Y", "Z"}, VectorFloat32ParameterType::BoundsType::Positive()));
 
   params.linkParameters(k_ChangeOrigin_Key, k_Origin_Key, std::make_any<bool>(true));
   params.linkParameters(k_ChangeOrigin_Key, k_CenterOrigin_Key, std::make_any<bool>(true));
@@ -113,22 +103,12 @@ IFilter::PreflightResult SetImageGeomOriginScalingFilter::preflightImpl(const Da
   bool centerOrigin = false;
   if(shouldChangeOrigin)
   {
-    auto validation = geometry_utilities::ValidateFiniteVector(origin, "Origin", k_OriginDomain);
-    if(validation.invalid())
-    {
-      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(validation))};
-    }
     originVec = {origin[0], origin[1], origin[2]};
     optOrigin = originVec;
     centerOrigin = shouldCenterOrigin;
   }
   if(shouldChangeSpacing)
   {
-    auto validation = geometry_utilities::ValidatePositiveFiniteVector(spacing, "Spacing", k_SpacingDomain);
-    if(validation.invalid())
-    {
-      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(validation))};
-    }
     spacingVec = {spacing[0], spacing[1], spacing[2]};
     optSpacing = spacingVec;
   }
@@ -136,27 +116,6 @@ IFilter::PreflightResult SetImageGeomOriginScalingFilter::preflightImpl(const Da
   auto action = std::make_unique<UpdateImageGeomAction>(optOrigin, optSpacing, imageGeomPath, centerOrigin);
 
   resultOutputActions.value().appendAction(std::move(action));
-
-  if(centerOrigin)
-  {
-    const auto dims = srcImageGeomPtr->getDimensions();
-    const BoundingBox3DfType bounds(
-        std::array<float32, 6>{originVec[0], originVec[1], originVec[2], originVec[0] + dims[0] * spacingVec[0], originVec[1] + dims[1] * spacingVec[1], originVec[2] + dims[2] * spacingVec[2]});
-    const auto center = bounds.center();
-    const auto& min = bounds.getMinPoint();
-    for(usize axis = 0; axis < 3; ++axis)
-    {
-      const float32 result = originVec[axis] - (center[axis] - min[axis]);
-      if(!std::isfinite(result))
-      {
-        resultOutputActions.warnings().push_back(
-            {k_CenterOriginWarning,
-             fmt::format("Parameter 'Put Input Origin at the Center of Geometry' {} origin {}, spacing {}, dimension {} produce centered result {}. Execution requires a finite origin.", "XYZ"[axis],
-                         originVec[axis], spacingVec[axis], dims[axis], result)});
-        break;
-      }
-    }
-  }
 
   // Store the preflight updated value(s) into the preflightUpdatedValues vector using the appropriate methods.
   preflightUpdatedValues.push_back({"Input Geometry  [Before Update]", nx::core::geometry_helpers::description::GenerateGeometryInfo(srcImageGeomPtr->getDimensions(), srcImageGeomPtr->getSpacing(),
