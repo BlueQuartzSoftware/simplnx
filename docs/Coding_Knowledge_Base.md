@@ -1286,9 +1286,8 @@ preflight placeholder or a completed read-only scan cannot establish that the ex
 **Pattern to use:** check cancellation, then call `PrepareStoreForWrite()` on the execution destination. A store without
 the optional capability succeeds without preparation. Check the preparation result directly before combining its
 diagnostics with earlier diagnostics. Return on failure and preserve that status even when there are zero error
-records. `MergeResults` can lose that status until [issue #2042](https://github.com/BlueQuartzSoftware/simplnx/issues/2042)
-is fixed. Keep warnings from completed transfers and preparation. Check cancellation again before reserving buffers
-or writing output values. Check each transfer result as usual.
+records. Keep warnings from completed transfers and preparation. Check cancellation again before reserving buffers or
+writing output values. Check each transfer result as usual.
 
 Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives
 during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful
