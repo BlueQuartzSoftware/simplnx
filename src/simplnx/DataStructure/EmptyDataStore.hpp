@@ -562,4 +562,24 @@ private:
   usize m_NumTuples = {0};
   std::string m_DataFormat;
 };
+
+// These 11 specializations are compiled once, in EmptyDataStore.cpp. Keep this list and the list in EmptyDataStore.cpp
+// the same: a type missing there fails to link only on GCC and Clang, and a type missing here is compiled again in
+// every consumer. Explicit instantiation compiles every non-template member, so each one must compile for all 11 types,
+// including bool; guard type-specific code with `if constexpr`. MSVC is excluded on purpose: it compiles the in-class
+// members in every consumer anyway, and importing them would need dllimport on these declarations.
+#if !defined(_MSC_VER)
+extern template class EmptyDataStore<int8>;
+extern template class EmptyDataStore<uint8>;
+extern template class EmptyDataStore<int16>;
+extern template class EmptyDataStore<uint16>;
+extern template class EmptyDataStore<int32>;
+extern template class EmptyDataStore<uint32>;
+extern template class EmptyDataStore<int64>;
+extern template class EmptyDataStore<uint64>;
+extern template class EmptyDataStore<float32>;
+extern template class EmptyDataStore<float64>;
+extern template class EmptyDataStore<bool>;
+#endif
+
 } // namespace nx::core

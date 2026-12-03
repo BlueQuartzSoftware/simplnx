@@ -1374,4 +1374,25 @@ using BoolAbstractDataStoreType = AbstractDataStore<bool>;
 
 using Float32AbstractDataStoreType = AbstractDataStore<float32>;
 using Float64AbstractDataStoreType = AbstractDataStore<float64>;
+
+// These 11 specializations are compiled once, in AbstractDataStore.cpp. Keep this list and the list in
+// AbstractDataStore.cpp the same: a type missing there fails to link only on GCC and Clang, and a type missing here is
+// compiled again in every consumer. Explicit instantiation compiles every non-template member, so each one must compile
+// for all 11 types, including bool; guard type-specific code with `if constexpr`. MSVC is excluded on purpose: it
+// compiles the in-class members in every consumer anyway, and importing them would need dllimport on these
+// declarations.
+#if !defined(_MSC_VER)
+extern template class AbstractDataStore<int8>;
+extern template class AbstractDataStore<uint8>;
+extern template class AbstractDataStore<int16>;
+extern template class AbstractDataStore<uint16>;
+extern template class AbstractDataStore<int32>;
+extern template class AbstractDataStore<uint32>;
+extern template class AbstractDataStore<int64>;
+extern template class AbstractDataStore<uint64>;
+extern template class AbstractDataStore<float32>;
+extern template class AbstractDataStore<float64>;
+extern template class AbstractDataStore<bool>;
+#endif
+
 } // namespace nx::core
