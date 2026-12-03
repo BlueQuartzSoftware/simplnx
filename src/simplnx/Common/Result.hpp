@@ -82,7 +82,7 @@ template <class T = void>
 struct Result : public detail::ResultBase<T>
 {
   /**
-   * @brief Returns true if the result holds a value. An invalid result may have an empty error collection.
+   * @brief Returns true if the result succeeded (it holds a value when T is not void). An invalid result may have an empty error collection.
    * @return
    */
   bool valid() const
