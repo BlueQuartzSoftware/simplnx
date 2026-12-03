@@ -31,3 +31,18 @@ TEST_CASE("Image transfer warnings: keep earlier warnings in order through a fai
   }
   // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 }
+
+TEST_CASE("Image transfer warnings: preserve failure with an empty error collection", "[simplnx][ImageTransferResult][Result]")
+{
+  auto accumulated = MakeWarningVoidResult(10, "Earlier page");
+  Result<> failure;
+  failure.expected = nonstd::make_unexpected(std::vector<Error>{});
+  failure.warnings().push_back({.code = 11, .message = "Failed page"});
+  image_processing::AccumulateTransferResult(accumulated, std::move(failure));
+
+  REQUIRE(accumulated.warnings().size() == 2);
+  CHECK(accumulated.warnings()[0].code == 10);
+  CHECK(accumulated.warnings()[1].code == 11);
+  SIMPLNX_RESULT_REQUIRE_INVALID(accumulated);
+  CHECK(accumulated.errors().empty());
+}

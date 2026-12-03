@@ -661,6 +661,9 @@ assumption that source and destination have the same depth.
 **Rule:** return every `Result` or merge it into the one the function returns. A later warning or error does not
 replace an earlier one.
 
+- Preserve the failure discriminator even when an invalid result has an empty error collection. Test `invalid()`,
+  not `errors().empty()`, when deciding whether a sub-call failed. Merging diagnostics must not turn that failure
+  into success or invent an error record.
 - An error from a sub-call keeps its own code and message; add context, do not replace it with a generic code.
 - Every `MakePreflightErrorResult(...)` is returned.
 - A parallel task that can fail stores its first failed `Result`, and the caller returns it after the tasks finish.
@@ -671,12 +674,14 @@ replace an earlier one.
 
 **Example of the broken rule:** `ReadImage` discarded the warnings of its crop helper (PR #1765); `ReadImageStack`
 dropped the warnings of its substeps, and QuickSurfaceMesh its winding warnings (PR #1767). Issue #1868 lists sub-call
-results and warnings discarded in 22 filters.
+results and warnings discarded in 22 filters. In issue #2042, `MergeResults` selected success from the combined error
+count, losing an empty failure through image-transfer accumulation and the public filter completion path.
 
 **Why:** a dropped warning hides a changed result from the user; a dropped error turns a failure into a success.
 
 **What to look for:** a sub-result whose `.value()` is used and whose warnings disappear; `return {}` after a call that
-returned a `Result`; a new `Result` that replaces accumulated warnings.
+returned a `Result`; a new `Result` that replaces accumulated warnings; a merger that reconstructs validity from
+the number of error records rather than the input discriminators.
 
 **Pattern to use:**
 
