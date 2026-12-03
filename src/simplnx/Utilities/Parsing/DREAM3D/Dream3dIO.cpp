@@ -1775,7 +1775,7 @@ static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx
           auto result = ReadLegacyStatsDataArray(dataStructure, groupReader, parentId);
           if(metadata != nullptr && result.valid())
           {
-            metadata->legacyStatisticsIds.emplace(DataPath({parent.getName(), amName, childName}), result.value());
+            metadata->legacy_statistics_ids.emplace(DataPath({parent.getName(), amName, childName}), result.value());
           }
           PrependWarnings(result, warnings);
           daResults.push_back(ConvertResult(std::move(result)));

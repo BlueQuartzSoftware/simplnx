@@ -525,7 +525,7 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: InValid Filter Execut
 
 TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeLargestCrossSectionsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeLargestCrossSectionsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeLargestCrossSectionsFilter>::uuid);

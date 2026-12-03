@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace nx::core::unit_test::ArrayComparison
+namespace nx::core::unit_test::array_comparison
 {
 inline constexpr int32 k_InjectedReadError = -98781;
 inline constexpr int32 k_InjectedReadWarning = 98782;
@@ -49,4 +49,4 @@ public:
     return result;
   }
 };
-} // namespace nx::core::unit_test::ArrayComparison
+} // namespace nx::core::unit_test::array_comparison

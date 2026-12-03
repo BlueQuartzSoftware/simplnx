@@ -628,7 +628,7 @@ TEST_CASE("SimplnxCore::ReadHDF5DatasetFilter Filter")
 
 TEST_CASE("SimplnxCore::ReadHDF5DatasetFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ReadHDF5DatasetFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ReadHDF5DatasetFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadHDF5DatasetFilter>::uuid);

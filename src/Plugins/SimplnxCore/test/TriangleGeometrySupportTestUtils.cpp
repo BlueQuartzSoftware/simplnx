@@ -6,7 +6,7 @@
 
 namespace fs = std::filesystem;
 
-namespace nx::core::TriangleGeometrySupportTest
+namespace nx::core::triangle_geometry_support_test
 {
 namespace
 {
@@ -120,4 +120,4 @@ SupportSaveFile::~SupportSaveFile() noexcept
   std::error_code error;
   fs::remove(path, error);
 }
-} // namespace nx::core::TriangleGeometrySupportTest
+} // namespace nx::core::triangle_geometry_support_test

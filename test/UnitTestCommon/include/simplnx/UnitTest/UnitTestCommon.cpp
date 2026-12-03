@@ -225,9 +225,9 @@ void SetGridDimensionsAndCellData(IGridGeometry* grid, const SizeVec3Type& dimen
 {
   REQUIRE(grid != nullptr);
   grid->setDimensions(dimensions);
-  auto* cellData = AttributeMatrix::Create(grid->getDataStructureRef(), "Cell Data", cellShape, grid->getId());
-  REQUIRE(cellData != nullptr);
-  grid->setCellData(*cellData);
+  auto* cellDataPtr = AttributeMatrix::Create(grid->getDataStructureRef(), "Cell Data", cellShape, grid->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  grid->setCellData(*cellDataPtr);
 }
 
 void RequireCellTupleCountError(const Result<OutputActions>& result, int32 expectedCode, const DataPath& path, usize tuples, std::string_view geometryMessage)
@@ -1113,34 +1113,34 @@ void CompareArrays(const IArray* generatedArrayPtr, const IArray* exemplarArrayP
   switch(generatedArrayPtr->getArrayType())
   {
   case IArray::ArrayType::DataArray: {
-    const auto* generated = dynamic_cast<const IDataArray*>(generatedArrayPtr);
-    const auto* exemplar = dynamic_cast<const IDataArray*>(exemplarArrayPtr);
-    REQUIRE(generated != nullptr);
-    REQUIRE(exemplar != nullptr);
-    const DataType type = generated->getDataType();
-    REQUIRE(type == exemplar->getDataType());
+    const auto* generatedPtr = dynamic_cast<const IDataArray*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const IDataArray*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    const DataType type = generatedPtr->getDataType();
+    REQUIRE(type == exemplarPtr->getDataType());
     if(expectedType.has_value())
     {
       REQUIRE(type == *expectedType);
     }
-    ExecuteDataFunction(CompareArraysFunctor{}, type, *exemplar, *generated);
+    ExecuteDataFunction(CompareArraysFunctor{}, type, *exemplarPtr, *generatedPtr);
     return;
   }
   case IArray::ArrayType::NeighborListArray: {
-    const auto* generated = dynamic_cast<const INeighborList*>(generatedArrayPtr);
-    const auto* exemplar = dynamic_cast<const INeighborList*>(exemplarArrayPtr);
-    REQUIRE(generated != nullptr);
-    REQUIRE(exemplar != nullptr);
-    const auto comparison = EvaluateNeighborLists(exemplar, generated, expectedType.value_or(exemplar->getDataType()));
+    const auto* generatedPtr = dynamic_cast<const INeighborList*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const INeighborList*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    const auto comparison = EvaluateNeighborLists(exemplarPtr, generatedPtr, expectedType.value_or(exemplarPtr->getDataType()));
     SIMPLNX_RESULT_REQUIRE_VALID(comparison);
     return;
   }
   case IArray::ArrayType::StringArray: {
-    const auto* generated = dynamic_cast<const StringArray*>(generatedArrayPtr);
-    const auto* exemplar = dynamic_cast<const StringArray*>(exemplarArrayPtr);
-    REQUIRE(generated != nullptr);
-    REQUIRE(exemplar != nullptr);
-    CompareStringArrays(*exemplar, *generated);
+    const auto* generatedPtr = dynamic_cast<const StringArray*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const StringArray*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    CompareStringArrays(*exemplarPtr, *generatedPtr);
     return;
   }
   default:

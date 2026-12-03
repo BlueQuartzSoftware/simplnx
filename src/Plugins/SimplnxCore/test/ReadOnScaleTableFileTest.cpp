@@ -675,7 +675,7 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: Header Cache Refreshes", "[S
 
 TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ReadOnScaleTableFileFilter]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ReadOnScaleTableFileFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadOnScaleTableFileFilter>::uuid);

@@ -6,7 +6,7 @@
 
 #include <array>
 
-namespace nx::core::unit_test::FeatureNeighbors
+namespace nx::core::unit_test::feature_neighbors
 {
 struct InputPaths
 {
@@ -27,4 +27,4 @@ inline constexpr usize k_LastFullChunkTuple = k_TailTuple - 1;
 
 /** @brief Gives each boundary feature a single neighbor with identity orientation and verifies the HDF5 input stores. */
 void CreateChunkTailInputs(DataStructure& dataStructure, const InputPaths& paths, uint32 crystalStructure, const std::array<float32, 4>& lastFullChunkQuat, const std::array<float32, 4>& tailQuat);
-} // namespace nx::core::unit_test::FeatureNeighbors
+} // namespace nx::core::unit_test::feature_neighbors

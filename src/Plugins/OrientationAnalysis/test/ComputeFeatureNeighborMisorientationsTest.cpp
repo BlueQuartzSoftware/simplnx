@@ -48,7 +48,7 @@ const DataPath k_ImageGeomPath = DataPath({k_GeomName});
 const DataPath k_FeatureDataPath = k_ImageGeomPath.createChildPath("FeatureData");
 const DataPath k_EnsembleDataPath = k_ImageGeomPath.createChildPath("EnsembleData");
 
-const FeatureNeighbors::InputPaths k_InputPaths(k_FeatureDataPath, k_EnsembleDataPath);
+const feature_neighbors::InputPaths k_InputPaths(k_FeatureDataPath, k_EnsembleDataPath);
 
 const std::string k_MisorientationListOutName = "MisorientationListOut";
 const std::string k_AvgMisorientationsOutName = "AvgMisorientationsOut";
@@ -93,7 +93,7 @@ FixtureData CreateScaffold(usize numFeatures, usize numCrystalStructures)
   td.crystal_structures = UInt32ArrayType::Create(td.ds, k_InputPaths.crystal_structures.getTargetName(), crystalStructuresStore, td.ensemble_am->getId());
 
   // Default: feature 0 sentinel; all other features phase=0 (unassigned); identity quats.
-  FeatureNeighbors::InitializeFeatures(*td.feature_phases, *td.avg_quats, *td.neighbor_list);
+  feature_neighbors::InitializeFeatures(*td.feature_phases, *td.avg_quats, *td.neighbor_list);
   // Default crystal structures: index 0 sentinel; index 1 Cubic_High; subsequent left as zeros to be set by caller.
   (*td.crystal_structures)[0] = 999u;
   if(numCrystalStructures > 1)
@@ -208,7 +208,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: Pre
 TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: SIMPL Backwards Compatibility",
           "[OrientationAnalysis][ComputeFeatureNeighborMisorientationsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeFeatureNeighborMisorientationsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeFeatureNeighborMisorientationsFilter>::uuid);
@@ -489,8 +489,8 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: gen
 
   const unit_test::PreferencesSentinel preferencesSentinel(DataStorageMode::ForceOutOfCore, 1);
   DataStructure dataStructure;
-  FeatureNeighbors::CreateChunkTailInputs(dataStructure, analytical_fixtures::k_InputPaths, ebsdlib::CrystalStructure::Cubic_High, analytical_fixtures::QuatFromPhi1Deg(15.0F),
-                                          analytical_fixtures::QuatFromPhi1Deg(30.0F));
+  feature_neighbors::CreateChunkTailInputs(dataStructure, analytical_fixtures::k_InputPaths, ebsdlib::CrystalStructure::Cubic_High, analytical_fixtures::QuatFromPhi1Deg(15.0F),
+                                           analytical_fixtures::QuatFromPhi1Deg(30.0F));
   const DataPath misalignmentListPath = analytical_fixtures::k_FeatureDataPath.createChildPath(analytical_fixtures::k_MisorientationListOutName);
   const DataPath avgMisalignmentsPath = analytical_fixtures::k_FeatureDataPath.createChildPath(analytical_fixtures::k_AvgMisorientationsOutName);
 
@@ -508,15 +508,15 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: gen
   const auto& avgMisalignments = dataStructure.getDataRefAs<Float32ArrayType>(avgMisalignmentsPath);
   REQUIRE(avgMisalignments.getDataStoreRef().getDataFormat() == "HDF5-OOC");
 
-  const auto lastFullChunkValues = misalignmentList.at(FeatureNeighbors::k_LastFullChunkTuple);
+  const auto lastFullChunkValues = misalignmentList.at(feature_neighbors::k_LastFullChunkTuple);
   REQUIRE(lastFullChunkValues.size() == 1);
   REQUIRE(lastFullChunkValues[0] == Approx(15.0F).margin(1.0E-3F));
-  REQUIRE(avgMisalignments[FeatureNeighbors::k_LastFullChunkTuple] == Approx(15.0F).margin(1.0E-3F));
+  REQUIRE(avgMisalignments[feature_neighbors::k_LastFullChunkTuple] == Approx(15.0F).margin(1.0E-3F));
 
-  const auto tailValues = misalignmentList.at(FeatureNeighbors::k_TailTuple);
+  const auto tailValues = misalignmentList.at(feature_neighbors::k_TailTuple);
   REQUIRE(tailValues.size() == 1);
   REQUIRE(tailValues[0] == Approx(30.0F).margin(1.0E-3F));
-  REQUIRE(avgMisalignments[FeatureNeighbors::k_TailTuple] == Approx(30.0F).margin(1.0E-3F));
+  REQUIRE(avgMisalignments[feature_neighbors::k_TailTuple] == Approx(30.0F).margin(1.0E-3F));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

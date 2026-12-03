@@ -837,7 +837,7 @@ TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Output Path Is A File", "[S
 
 TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteOnScaleTableFileFilter]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "WriteOnScaleTableFileFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<WriteOnScaleTableFileFilter>::uuid);

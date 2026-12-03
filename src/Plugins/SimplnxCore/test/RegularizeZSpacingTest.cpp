@@ -116,7 +116,7 @@ DataStructure CreateFeatureRegularizeFixture()
     (*featureIdsPtr)[z] = static_cast<int32>(z + 1);
   }
 
-  ImageGeometryFeatureTest::AddFourFeatureData(dataStructure, *imageGeomPtr, 1);
+  image_geometry_feature_test::AddFourFeatureData(dataStructure, *imageGeomPtr, 1);
   return dataStructure;
 }
 
@@ -598,7 +598,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: real HDF5 slice-copy oracle", 
 
 TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: SIMPL Backwards Compatibility", "[SimplnxCore][RegularizeZSpacingFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "RegularizeZSpacingFilter.json";
   Arguments args;
@@ -1012,7 +1012,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Feature AM nested alias regres
   auto ds = CreateFeatureRegularizeFixture();
   const DataPath sourcePath({"Image"});
   const DataPath outputPath({"Regularized"});
-  const auto originalPtr = ImageGeometryFeatureTest::AddNestedFeatureAlias(ds, sourcePath);
+  const auto originalPtr = image_geometry_feature_test::AddNestedFeatureAlias(ds, sourcePath);
   auto args = MakeFeatureRegularizeArgs(clear, renumber);
   if(selectNested)
   {
@@ -1021,10 +1021,10 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Feature AM nested alias regres
   RegularizeZSpacingFilter filter;
   auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  ImageGeometryFeatureTest::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
+  image_geometry_feature_test::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  ImageGeometryFeatureTest::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, originalPtr);
+  image_geometry_feature_test::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, originalPtr);
 }
 
 TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Reject nonnumeric Feature Ids", "[SimplnxCore][RegularizeZSpacingFilter][ClearFeatureAM]")
@@ -1066,7 +1066,7 @@ TEST_CASE("SimplnxCore::RegularizeZSpacingFilter: Reject another geometry elemen
   const auto featurePath = DataPath({"Image", "Cell Feature Data"});
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
-  const auto& otherPtr = ImageGeometryFeatureTest::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
+  const auto& otherPtr = image_geometry_feature_test::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
   RegularizeZSpacingFilter filter;
   auto result = filter.preflight(ds, MakeFeatureRegularizeArgs(true, false));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);

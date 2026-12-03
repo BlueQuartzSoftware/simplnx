@@ -60,7 +60,7 @@ TEST_CASE("SimplnxCore::WriteSPParksSitesFilter: Single File Valid", "[SimplnxCo
 
 TEST_CASE("SimplnxCore::WriteSPParksSitesFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteSPParksSitesFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "WriteSPParksSitesFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<WriteSPParksSitesFilter>::uuid);

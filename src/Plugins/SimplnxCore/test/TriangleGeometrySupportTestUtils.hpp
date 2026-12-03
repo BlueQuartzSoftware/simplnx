@@ -18,7 +18,7 @@ namespace nx::core
 class Arguments;
 class IFilter;
 
-namespace TriangleGeometrySupportTest
+namespace triangle_geometry_support_test
 {
 inline const DataPath k_MeshGeomPath({"Triangles"});
 inline const DataPath k_MeshFacePath = k_MeshGeomPath.createChildPath("FaceData");
@@ -102,5 +102,5 @@ public:
 
   const std::filesystem::path path;
 };
-} // namespace TriangleGeometrySupportTest
+} // namespace triangle_geometry_support_test
 } // namespace nx::core

@@ -10,7 +10,7 @@ namespace
 {
 const DataPath k_InputGeometryPath({"Image Geometry"});
 
-DataPath RunItkRampFilter(DataStructure& ds, PointwiseFilterRunner& runFilter)
+DataPath RunItkRampFilter(DataStructure& ds, PointwiseFilterRunnerType& runFilter)
 {
   const auto readInput = ip_golden::ReadInputImage(ds, ip_golden::InputPath("Ramp-Zero-One-Float.nrrd"), k_InputGeometryPath, "CellData", "Input");
   SIMPLNX_RESULT_REQUIRE_VALID(readInput);
@@ -18,7 +18,7 @@ DataPath RunItkRampFilter(DataStructure& ds, PointwiseFilterRunner& runFilter)
 }
 } // namespace
 
-void CheckItkRampBaseline(PointwiseFilterRunner& runFilter, std::string_view baselineFile, float64 tolerance)
+void CheckItkRampBaseline(PointwiseFilterRunnerType& runFilter, std::string_view baselineFile, float64 tolerance)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -34,7 +34,7 @@ void CheckItkRampBaseline(PointwiseFilterRunner& runFilter, std::string_view bas
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
-void CheckItkRampMd5(PointwiseFilterRunner& runFilter, std::string_view expectedHash)
+void CheckItkRampMd5(PointwiseFilterRunnerType& runFilter, std::string_view expectedHash)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);

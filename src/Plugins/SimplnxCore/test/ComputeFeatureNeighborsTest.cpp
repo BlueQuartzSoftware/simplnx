@@ -617,17 +617,17 @@ void CheckNeighborIdsAndAreas(const DataStructure& dataStructure, const DataPath
     unit_test::CompareNeighborLists<float32>(dataStructure, expectedAreasPath, actualAreasPath, unit_test::NeighborListOrder::Ordered);
   }
 
-  const auto* actualIds = dataStructure.getDataAs<Int32NeighborListType>(actualIdsPath);
-  const auto* actualAreas = dataStructure.getDataAs<Float32NeighborListType>(actualAreasPath);
-  REQUIRE(actualIds != nullptr);
-  REQUIRE(actualAreas != nullptr);
-  REQUIRE(actualAreas->getNumberOfTuples() == actualIds->getNumberOfTuples());
-  for(usize featureId = 0; featureId < actualIds->getNumberOfTuples(); ++featureId)
+  const auto* actualIdsPtr = dataStructure.getDataAs<Int32NeighborListType>(actualIdsPath);
+  const auto* actualAreasPtr = dataStructure.getDataAs<Float32NeighborListType>(actualAreasPath);
+  REQUIRE(actualIdsPtr != nullptr);
+  REQUIRE(actualAreasPtr != nullptr);
+  REQUIRE(actualAreasPtr->getNumberOfTuples() == actualIdsPtr->getNumberOfTuples());
+  for(usize featureId = 0; featureId < actualIdsPtr->getNumberOfTuples(); ++featureId)
   {
     CAPTURE(featureId);
-    const auto neighbors = actualIds->at(featureId);
-    REQUIRE(actualAreas->getIListStoreRef().getListSize(featureId) == neighbors.size());
-    CHECK(std::adjacent_find(neighbors.begin(), neighbors.end(), std::greater_equal<int32>{}) == neighbors.end());
+    const auto neighbors = actualIdsPtr->at(featureId);
+    REQUIRE(actualAreasPtr->getIListStoreRef().getListSize(featureId) == neighbors.size());
+    CHECK(std::ranges::adjacent_find(neighbors, std::greater_equal<int32>{}) == neighbors.end());
   }
 }
 
@@ -1260,7 +1260,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Legacy: SmallIn100", "[Si
 
 TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeFeatureNeighborsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeFeatureNeighborsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeFeatureNeighborsFilter>::uuid);

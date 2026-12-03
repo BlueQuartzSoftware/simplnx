@@ -619,11 +619,11 @@ template <typename T>
 void CompareArrays(const DataStructure& dataStructure, const DataPath& exemplaryDataPath, const DataPath& computedPath)
 {
   CAPTURE(exemplaryDataPath.toString(), computedPath.toString());
-  const auto* expected = dataStructure.getDataAs<IDataArray>(exemplaryDataPath);
-  const auto* actual = dataStructure.getDataAs<IDataArray>(computedPath);
-  REQUIRE(expected != nullptr);
-  REQUIRE(actual != nullptr);
-  const auto result = EvaluateNumericArrays(*expected, *actual, GetDataType<T>(), 0, std::nullopt, NumericTolerance::Exclusive);
+  const auto* expectedPtr = dataStructure.getDataAs<IDataArray>(exemplaryDataPath);
+  const auto* actualPtr = dataStructure.getDataAs<IDataArray>(computedPath);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(actualPtr != nullptr);
+  const auto result = EvaluateNumericArrays(*expectedPtr, *actualPtr, GetDataType<T>(), 0, std::nullopt, NumericTolerance::Exclusive);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 

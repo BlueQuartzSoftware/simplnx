@@ -739,7 +739,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometr
   DataStructure dataStructure;
   const DataPath srcGeomPath({"Geom"});
   const DataPath destGeomPath({"Geom Out"});
-  ImageGeometryFeatureTest::CreateImageWithGeometryNameInChildren(dataStructure);
+  image_geometry_feature_test::CreateImageWithGeometryNameInChildren(dataStructure);
   RotateSampleRefFrameFilter filter;
   Arguments args;
   args.insertOrAssign(RotateSampleRefFrameFilter::k_ClearFeatureAttributeMatrix_Key, std::make_any<BoolParameter::ValueType>(false));
@@ -751,13 +751,13 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometr
 
   SECTION("Declared recursive paths keep child names")
   {
-    ImageGeometryFeatureTest::CheckChildNamesInCopyAction(preflightResult.output_actions.value(), srcGeomPath, destGeomPath);
+    image_geometry_feature_test::CheckChildNamesInCopyAction(preflightResult.output_actions.value(), srcGeomPath, destGeomPath);
   }
   SECTION("Copied objects keep child names")
   {
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-    ImageGeometryFeatureTest::CheckCopiedChildNames(dataStructure, destGeomPath);
+    image_geometry_feature_test::CheckCopiedChildNames(dataStructure, destGeomPath);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1165,7 +1165,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Feature AM nested alias regr
   auto ds = CreateFeatureRotateFixture();
   const DataPath sourcePath({"Input"});
   const DataPath outputPath({"Output"});
-  const auto original = ImageGeometryFeatureTest::AddNestedFeatureAlias(ds, sourcePath);
+  const auto original = image_geometry_feature_test::AddNestedFeatureAlias(ds, sourcePath);
   auto args = MakeFeatureRotateArgs(clear);
   if(selectNested)
   {
@@ -1174,10 +1174,10 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Feature AM nested alias regr
   RotateSampleRefFrameFilter filter;
   auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  ImageGeometryFeatureTest::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
+  image_geometry_feature_test::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  ImageGeometryFeatureTest::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, original);
+  image_geometry_feature_test::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, original);
 }
 
 TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Reject another geometry element Feature AM", "[SimplnxCore][RotateSampleRefFrameFilter][ClearFeatureAM]")
@@ -1187,7 +1187,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Reject another geometry elem
   const auto featurePath = DataPath({"Input", "Cell Feature Data"});
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
-  const auto& otherPtr = ImageGeometryFeatureTest::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
+  const auto& otherPtr = image_geometry_feature_test::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
   RotateSampleRefFrameFilter filter;
   auto result = filter.preflight(ds, MakeFeatureRotateArgs(true));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);

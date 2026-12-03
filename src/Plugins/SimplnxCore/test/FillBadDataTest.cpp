@@ -102,9 +102,9 @@ void CheckFillExemplar(std::string_view fixture, int32 minDefectSize, bool store
   const DataPath cellPath = geometryPath.createChildPath("CellData");
   const auto idsPath = cellPath.createChildPath("FeatureIds");
   const auto phasesPath = cellPath.createChildPath("Phases");
-  const auto* inputIds = dataStructure.getDataAs<Int32ArrayType>(idsPath);
-  REQUIRE(inputIds != nullptr);
-  scope.requireExpectedStore(*inputIds);
+  const auto* inputIdsPtr = dataStructure.getDataAs<Int32ArrayType>(idsPath);
+  REQUIRE(inputIdsPtr != nullptr);
+  scope.requireExpectedStore(*inputIdsPtr);
 
   FillBadDataFilter filter;
   Arguments args;
@@ -122,13 +122,13 @@ void CheckFillExemplar(std::string_view fixture, int32 minDefectSize, bool store
   for(const auto& path : {idsPath, phasesPath})
   {
     CAPTURE(path.toString());
-    const auto* reference = expected.getDataAs<Int32ArrayType>(path);
-    const auto* actual = dataStructure.getDataAs<Int32ArrayType>(path);
-    REQUIRE(reference != nullptr);
-    REQUIRE(actual != nullptr);
-    REQUIRE(actual->getTupleShape() == reference->getTupleShape());
-    REQUIRE(actual->getComponentShape() == reference->getComponentShape());
-    unit_test::CompareDataArrays<int32>(*reference, *actual);
+    const auto* referencePtr = expected.getDataAs<Int32ArrayType>(path);
+    const auto* actualPtr = dataStructure.getDataAs<Int32ArrayType>(path);
+    REQUIRE(referencePtr != nullptr);
+    REQUIRE(actualPtr != nullptr);
+    REQUIRE(actualPtr->getTupleShape() == referencePtr->getTupleShape());
+    REQUIRE(actualPtr->getComponentShape() == referencePtr->getComponentShape());
+    unit_test::CompareDataArrays<int32>(*referencePtr, *actualPtr);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -264,7 +264,7 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Preflight Feature Data Modification W
   args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
 
   const auto preflightResult = filter.preflight(dataStructure, args);
-  CellDataAliasTest::CheckFeatureDataWarning(preflightResult);
+  cell_data_alias_test::CheckFeatureDataWarning(preflightResult);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -346,19 +346,19 @@ TEST_CASE("SimplnxCore::FillBadData::AllBadData_TerminatesWithoutHang", "[Core][
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
   CHECK(sawNoDonorWarning == expectWarning);
-  const auto* finalIds = dataStructure.getDataAs<Int32ArrayType>(kFeatureIdsPath);
-  const auto* finalPhases = dataStructure.getDataAs<Int32ArrayType>(kPhasesPath);
-  REQUIRE(finalIds != nullptr);
-  REQUIRE(finalPhases != nullptr);
-  REQUIRE(finalIds->getNumberOfTuples() == 9);
-  REQUIRE(finalPhases->getNumberOfTuples() == 9);
-  REQUIRE(finalIds->getNumberOfComponents() == 1);
-  REQUIRE(finalPhases->getNumberOfComponents() == 1);
+  const auto* finalIdsPtr = dataStructure.getDataAs<Int32ArrayType>(kFeatureIdsPath);
+  const auto* finalPhasesPtr = dataStructure.getDataAs<Int32ArrayType>(kPhasesPath);
+  REQUIRE(finalIdsPtr != nullptr);
+  REQUIRE(finalPhasesPtr != nullptr);
+  REQUIRE(finalIdsPtr->getNumberOfTuples() == 9);
+  REQUIRE(finalPhasesPtr->getNumberOfTuples() == 9);
+  REQUIRE(finalIdsPtr->getNumberOfComponents() == 1);
+  REQUIRE(finalPhasesPtr->getNumberOfComponents() == 1);
   for(usize index = 0; index < 9; ++index)
   {
     CAPTURE(index);
-    CHECK((*finalIds)[index] == expectedId);
-    CHECK((*finalPhases)[index] == 1);
+    CHECK((*finalIdsPtr)[index] == expectedId);
+    CHECK((*finalPhasesPtr)[index] == 1);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -415,33 +415,33 @@ TEST_CASE("SimplnxCore::FillBadData: real HDF5 cross-slice defect oracle", "[Sim
   const auto after = GetAlgorithmPathExecutionCounts();
   REQUIRE(after.out_of_core_on_out_of_core_store == before.out_of_core_on_out_of_core_store + 1);
   REQUIRE(after.in_core == before.in_core);
-  const auto* finalIds = dataStructure.getDataAs<Int32ArrayType>(featureIdsPath);
-  const auto* finalPhases = dataStructure.getDataAs<Int32ArrayType>(phasesPath);
-  const auto* finalPayload = dataStructure.getDataAs<Float32ArrayType>(payloadPath);
-  REQUIRE(finalIds != nullptr);
-  REQUIRE(finalPhases != nullptr);
-  REQUIRE(finalPayload != nullptr);
-  REQUIRE(finalIds->getNumberOfTuples() == 125);
-  REQUIRE(finalIds->getNumberOfComponents() == 1);
-  REQUIRE(finalPhases->getNumberOfTuples() == 125);
-  REQUIRE(finalPhases->getNumberOfComponents() == 1);
-  REQUIRE(finalPayload->getNumberOfTuples() == 125);
-  REQUIRE(finalPayload->getNumberOfComponents() == 2);
+  const auto* finalIdsPtr = dataStructure.getDataAs<Int32ArrayType>(featureIdsPath);
+  const auto* finalPhasesPtr = dataStructure.getDataAs<Int32ArrayType>(phasesPath);
+  const auto* finalPayloadPtr = dataStructure.getDataAs<Float32ArrayType>(payloadPath);
+  REQUIRE(finalIdsPtr != nullptr);
+  REQUIRE(finalPhasesPtr != nullptr);
+  REQUIRE(finalPayloadPtr != nullptr);
+  REQUIRE(finalIdsPtr->getNumberOfTuples() == 125);
+  REQUIRE(finalIdsPtr->getNumberOfComponents() == 1);
+  REQUIRE(finalPhasesPtr->getNumberOfTuples() == 125);
+  REQUIRE(finalPhasesPtr->getNumberOfComponents() == 1);
+  REQUIRE(finalPayloadPtr->getNumberOfTuples() == 125);
+  REQUIRE(finalPayloadPtr->getNumberOfComponents() == 2);
   for(usize voxelIdx = 0; voxelIdx < 125; voxelIdx++)
   {
     const bool retainedDefect = voxelIdx == 37 || voxelIdx == 62 || voxelIdx == 87;
     INFO("voxel " << voxelIdx);
-    REQUIRE((*finalIds)[voxelIdx] == (retainedDefect ? 0 : 1));
-    REQUIRE((*finalPhases)[voxelIdx] == (retainedDefect ? (newPhase ? 2 : 0) : 1));
-    REQUIRE((*finalPayload)[voxelIdx * 2] == (retainedDefect ? -5.0F : 7.0F));
-    REQUIRE((*finalPayload)[voxelIdx * 2 + 1] == (retainedDefect ? -6.0F : -2.0F));
+    REQUIRE((*finalIdsPtr)[voxelIdx] == (retainedDefect ? 0 : 1));
+    REQUIRE((*finalPhasesPtr)[voxelIdx] == (retainedDefect ? (newPhase ? 2 : 0) : 1));
+    REQUIRE((*finalPayloadPtr)[voxelIdx * 2] == (retainedDefect ? -5.0F : 7.0F));
+    REQUIRE((*finalPayloadPtr)[voxelIdx * 2 + 1] == (retainedDefect ? -6.0F : -2.0F));
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("SimplnxCore::FillBadDataFilter: SIMPL Backwards Compatibility", "[SimplnxCore][FillBadDataFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "FillBadDataFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<FillBadDataFilter>::uuid);
@@ -626,48 +626,48 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Strict Feature Ids", "[SimplnxCore][F
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  const auto& cells = CellDataAliasTest::BuildStrictInput(dataStructure);
+  const auto& cells = cell_data_alias_test::BuildStrictInput(dataStructure);
 
   FillBadDataFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(FillBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_StrictGeometry));
-  args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_StrictIds));
+  args.insertOrAssign(FillBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_StrictGeometry));
+  args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_StrictIds));
   args.insertOrAssign(FillBadDataFilter::k_StoreAsNewPhase_Key, std::make_any<bool>(false));
 
   int32 expectedCode = 0;
   SECTION("Correct Cell Attribute Matrix")
   {
-    args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{CellDataAliasTest::k_StrictIds}));
+    args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_StrictIds}));
   }
   SECTION("Feature Ids in another Attribute Matrix with the same tuple shape")
   {
-    args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_OtherValues));
+    args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_OtherValues));
     expectedCode = -16501;
   }
   SECTION("Ignored array in another Attribute Matrix")
   {
-    args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{CellDataAliasTest::k_OtherValues}));
+    args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_OtherValues}));
     expectedCode = -16503;
   }
   SECTION("Modified Cell Phases in another Attribute Matrix")
   {
     args.insertOrAssign(FillBadDataFilter::k_StoreAsNewPhase_Key, std::make_any<bool>(true));
-    args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_OtherValues));
+    args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_OtherValues));
     expectedCode = -16502;
   }
   SECTION("Unused Cell Phases in another Attribute Matrix")
   {
-    args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_OtherValues));
+    args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_OtherValues));
   }
   SECTION("Modified Cell Phases in the Cell Attribute Matrix")
   {
-    const auto phasesPath = CellDataAliasTest::k_StrictCells.createChildPath("Phases");
+    const auto phasesPath = cell_data_alias_test::k_StrictCells.createChildPath("Phases");
     REQUIRE(Int32ArrayType::Create(dataStructure, "Phases", std::make_shared<DataStore<int32>>(cells.getShape(), ShapeType{1}, 1), cells.getId()) != nullptr);
     args.insertOrAssign(FillBadDataFilter::k_StoreAsNewPhase_Key, std::make_any<bool>(true));
     args.insertOrAssign(FillBadDataFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(phasesPath));
   }
   const auto result = filter.preflight(dataStructure, args);
-  CellDataAliasTest::CheckStrictPreflight(result, expectedCode);
+  cell_data_alias_test::CheckStrictPreflight(result, expectedCode);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -678,23 +678,23 @@ TEST_CASE("SimplnxCore::FillBadDataFilter: Ignored Array Cell AM Alias", "[Simpl
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
   DataStructure dataStructure;
-  CellDataAliasTest::BuildAliasInput(dataStructure);
+  cell_data_alias_test::BuildAliasInput(dataStructure);
 
   // The connected pair of zero IDs stays at the threshold and fills one cell below it.
   const auto [minimumSize, expectedIds] = GENERATE(table<int32, std::vector<int32>>({{2, {1, 0, 0, 1}}, {3, {1, 1, 1, 1}}}));
   CAPTURE(minimumSize);
   FillBadDataFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(FillBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_AliasGeometry));
-  args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(CellDataAliasTest::k_AliasCells.createChildPath("Ids")));
-  args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{CellDataAliasTest::k_AliasCells.createChildPath("Ignored")}));
+  args.insertOrAssign(FillBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_AliasGeometry));
+  args.insertOrAssign(FillBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_AliasCells.createChildPath("Ids")));
+  args.insertOrAssign(FillBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_AliasCells.createChildPath("Ignored")}));
   args.insertOrAssign(FillBadDataFilter::k_StoreAsNewPhase_Key, std::make_any<bool>(false));
   args.insertOrAssign(FillBadDataFilter::k_MinAllowedDefectSize_Key, std::make_any<int32>(minimumSize));
   const auto preflight = filter.preflight(dataStructure, args);
-  CellDataAliasTest::CheckAliasPreflight(preflight);
+  cell_data_alias_test::CheckAliasPreflight(preflight);
   const auto execute = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
-  CellDataAliasTest::CheckAliasOutput(dataStructure, expectedIds);
+  cell_data_alias_test::CheckAliasOutput(dataStructure, expectedIds);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

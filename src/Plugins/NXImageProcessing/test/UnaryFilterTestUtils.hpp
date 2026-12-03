@@ -194,11 +194,11 @@ inline DataPath RunPointwiseFilter(DataStructure& dataStructure, const DataPath&
   return inputPath.replaceName("Output");
 }
 
-using PointwiseFilterRunner = DataPath(DataStructure&, const DataPath&);
+using PointwiseFilterRunnerType = DataPath(DataStructure&, const DataPath&);
 
 /** @brief Compares the filter's output for Ramp-Zero-One-Float.nrrd with the specified ITK baseline image. */
-void CheckItkRampBaseline(PointwiseFilterRunner& runFilter, std::string_view baselineFile, float64 tolerance);
+void CheckItkRampBaseline(PointwiseFilterRunnerType& runFilter, std::string_view baselineFile, float64 tolerance);
 
 /** @brief Compares the filter's output for Ramp-Zero-One-Float.nrrd with the specified ITK MD5 hash. */
-void CheckItkRampMd5(PointwiseFilterRunner& runFilter, std::string_view expectedHash);
+void CheckItkRampMd5(PointwiseFilterRunnerType& runFilter, std::string_view expectedHash);
 } // namespace ip_test

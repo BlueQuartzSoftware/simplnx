@@ -2897,14 +2897,14 @@ TEST_CASE("simplnx::Array exemplar comparison accepts matching arrays and option
   const DataPath computedPath({"Computed"});
   for(const auto& path : {referencePath, computedPath})
   {
-    const auto* matrix = AttributeMatrix::Create(data, path.getTargetName(), {1});
-    REQUIRE(matrix != nullptr);
-    const auto parent = matrix->getId();
+    const auto* matrixPtr = AttributeMatrix::Create(data, path.getTargetName(), {1});
+    REQUIRE(matrixPtr != nullptr);
+    const auto parent = matrixPtr->getId();
     REQUIRE(Int32ArrayType::Create(data, "Count", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), parent) != nullptr);
     REQUIRE(StringArray::CreateWithValues(data, "Label", {1}, {"seven"}, parent) != nullptr);
-    auto* list = Int32NeighborListType::Create(data, "Neighbors", {1}, parent);
-    REQUIRE(list != nullptr);
-    list->setList(0, std::vector<int32>{2, 5});
+    auto* listPtr = Int32NeighborListType::Create(data, "Neighbors", {1}, parent);
+    REQUIRE(listPtr != nullptr);
+    listPtr->setList(0, std::vector<int32>{2, 5});
   }
   unit_test::CompareExemplarToGenerateAttributeMatrix(data, referencePath, data, computedPath, true);
 
@@ -2917,33 +2917,33 @@ TEST_CASE("simplnx::Array exemplar comparison accepts matching arrays and option
 TEST_CASE("simplnx::Array exemplar comparison detects mismatched array categories", "[simplnx][ArrayExemplarComparison][!shouldfail]")
 {
   DataStructure data;
-  const auto* reference = AttributeMatrix::Create(data, "Reference", {1});
-  const auto* computed = AttributeMatrix::Create(data, "Computed", {1});
-  REQUIRE(reference != nullptr);
-  REQUIRE(computed != nullptr);
-  REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), reference->getId()) != nullptr);
-  REQUIRE(StringArray::CreateWithValues(data, "Values", {1}, {"7"}, computed->getId()) != nullptr);
+  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", {1});
+  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", {1});
+  REQUIRE(referencePtr != nullptr);
+  REQUIRE(computedPtr != nullptr);
+  REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), referencePtr->getId()) != nullptr);
+  REQUIRE(StringArray::CreateWithValues(data, "Values", {1}, {"7"}, computedPtr->getId()) != nullptr);
   unit_test::CompareExemplarToGenerateAttributeMatrix(data, DataPath({"Reference"}), data, DataPath({"Computed"}), true);
 }
 
 TEST_CASE("simplnx::Array exemplar comparison detects mismatched numeric types", "[simplnx][ArrayExemplarComparison][!shouldfail]")
 {
   DataStructure data;
-  const auto* reference = AttributeMatrix::Create(data, "Reference", {1});
-  const auto* computed = AttributeMatrix::Create(data, "Computed", {1});
-  REQUIRE(reference != nullptr);
-  REQUIRE(computed != nullptr);
-  REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), reference->getId()) != nullptr);
-  REQUIRE(UInt32ArrayType::Create(data, "Values", std::make_shared<DataStore<uint32>>(ShapeType{1}, ShapeType{1}, 7), computed->getId()) != nullptr);
+  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", {1});
+  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", {1});
+  REQUIRE(referencePtr != nullptr);
+  REQUIRE(computedPtr != nullptr);
+  REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), referencePtr->getId()) != nullptr);
+  REQUIRE(UInt32ArrayType::Create(data, "Values", std::make_shared<DataStore<uint32>>(ShapeType{1}, ShapeType{1}, 7), computedPtr->getId()) != nullptr);
   unit_test::CompareExemplarToGeneratedData(data, data, DataPath({"Computed"}), "Reference");
 }
 
 TEST_CASE("simplnx::Array exemplar comparison detects mismatched neighbor list types", "[simplnx][ArrayExemplarComparison][!shouldfail]")
 {
   DataStructure data;
-  const auto* reference = Int32NeighborListType::Create(data, "Reference", {1});
-  const auto* computed = Float32NeighborListType::Create(data, "Computed", {1});
-  REQUIRE(reference != nullptr);
-  REQUIRE(computed != nullptr);
-  unit_test::CompareArrays<int32>(computed, reference);
+  const auto* referencePtr = Int32NeighborListType::Create(data, "Reference", {1});
+  const auto* computedPtr = Float32NeighborListType::Create(data, "Computed", {1});
+  REQUIRE(referencePtr != nullptr);
+  REQUIRE(computedPtr != nullptr);
+  unit_test::CompareArrays<int32>(computedPtr, referencePtr);
 }

@@ -35,9 +35,9 @@ constexpr int32 k_UnsupportedPathImportPolicyError = -51;
 void AppendSubtree(const DataObject& object, const DataPath& path, std::vector<DataPath>& selected)
 {
   selected.push_back(path);
-  if(const auto* group = dynamic_cast<const BaseGroup*>(&object); group != nullptr)
+  if(const auto* groupPtr = dynamic_cast<const BaseGroup*>(&object); groupPtr != nullptr)
   {
-    for(const auto& [id, child] : *group)
+    for(const auto& [id, child] : *groupPtr)
     {
       AppendSubtree(*child, path.createChildPath(child->getName()), selected);
     }
@@ -58,32 +58,32 @@ std::set<DataObject::IdType> GeometryArrayIds(const IGeometry& geometry)
     }
   };
   add(geometry.getElementSizesId());
-  if(const auto* grid = dynamic_cast<const RectGridGeom*>(&geometry); grid != nullptr)
+  if(const auto* gridPtr = dynamic_cast<const RectGridGeom*>(&geometry); gridPtr != nullptr)
   {
-    add(grid->getXBoundsId());
-    add(grid->getYBoundsId());
-    add(grid->getZBoundsId());
+    add(gridPtr->getXBoundsId());
+    add(gridPtr->getYBoundsId());
+    add(gridPtr->getZBoundsId());
   }
-  if(const auto* nodes = dynamic_cast<const INodeGeometry0D*>(&geometry); nodes != nullptr)
+  if(const auto* nodesPtr = dynamic_cast<const INodeGeometry0D*>(&geometry); nodesPtr != nullptr)
   {
-    add(nodes->getVertexListId());
+    add(nodesPtr->getVertexListId());
   }
-  if(const auto* edges = dynamic_cast<const INodeGeometry1D*>(&geometry); edges != nullptr)
+  if(const auto* edgesPtr = dynamic_cast<const INodeGeometry1D*>(&geometry); edgesPtr != nullptr)
   {
-    add(edges->getEdgeListId());
-    add(edges->getElementContainingVertId());
-    add(edges->getElementNeighborsId());
-    add(edges->getElementCentroidsId());
+    add(edgesPtr->getEdgeListId());
+    add(edgesPtr->getElementContainingVertId());
+    add(edgesPtr->getElementNeighborsId());
+    add(edgesPtr->getElementCentroidsId());
   }
-  if(const auto* faces = dynamic_cast<const INodeGeometry2D*>(&geometry); faces != nullptr)
+  if(const auto* facesPtr = dynamic_cast<const INodeGeometry2D*>(&geometry); facesPtr != nullptr)
   {
-    add(faces->getFaceListId());
-    add(faces->getUnsharedEdgesId());
+    add(facesPtr->getFaceListId());
+    add(facesPtr->getUnsharedEdgesId());
   }
-  if(const auto* cells = dynamic_cast<const INodeGeometry3D*>(&geometry); cells != nullptr)
+  if(const auto* cellsPtr = dynamic_cast<const INodeGeometry3D*>(&geometry); cellsPtr != nullptr)
   {
-    add(cells->getPolyhedronListId());
-    add(cells->getUnsharedFacesId());
+    add(cellsPtr->getPolyhedronListId());
+    add(cellsPtr->getUnsharedFacesId());
   }
   return ids;
 }
@@ -98,7 +98,7 @@ std::vector<DataPath> SelectLegacyPaths(const dream3d::NeutralMetadataHandout& m
   }
   const std::unordered_set<std::string> excluded(selection.legacy_excluded_containers.begin(), selection.legacy_excluded_containers.end());
   std::set<DataObject::IdType> selectedStatistics;
-  for(const auto& [proxyPath, groupId] : metadata.legacyStatisticsIds)
+  for(const auto& [proxyPath, groupId] : metadata.legacy_statistics_ids)
   {
     if(checked.contains(proxyPath.toString()))
     {
@@ -121,15 +121,15 @@ std::vector<DataPath> SelectLegacyPaths(const dream3d::NeutralMetadataHandout& m
       AppendSubtree(*root, containerPath, selected);
       continue;
     }
-    const auto* container = dynamic_cast<const BaseGroup*>(root.get());
-    if(container == nullptr)
+    const auto* containerPtr = dynamic_cast<const BaseGroup*>(root.get());
+    if(containerPtr == nullptr)
     {
       continue;
     }
     selected.push_back(containerPath);
-    const auto* geometry = dynamic_cast<const IGeometry*>(container);
-    const auto topology = geometry != nullptr ? GeometryArrayIds(*geometry) : std::set<DataObject::IdType>{};
-    for(const auto& [childId, child] : *container)
+    const auto* geometryPtr = dynamic_cast<const IGeometry*>(containerPtr);
+    const auto topology = geometryPtr != nullptr ? GeometryArrayIds(*geometryPtr) : std::set<DataObject::IdType>{};
+    for(const auto& [childId, child] : *containerPtr)
     {
       const auto childPath = containerPath.createChildPath(child->getName());
       if(selectedStatistics.contains(childId))
@@ -142,13 +142,13 @@ std::vector<DataPath> SelectLegacyPaths(const dream3d::NeutralMetadataHandout& m
         selected.push_back(childPath);
         continue;
       }
-      const auto* matrix = dynamic_cast<const AttributeMatrix*>(child.get());
-      if(matrix == nullptr || !checked.contains(childPath.toString()))
+      const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(child.get());
+      if(matrixPtr == nullptr || !checked.contains(childPath.toString()))
       {
         continue;
       }
       selected.push_back(childPath);
-      for(const auto& [arrayId, array] : *matrix)
+      for(const auto& [arrayId, array] : *matrixPtr)
       {
         auto arrayPath = childPath.createChildPath(array->getName());
         if(checked.contains(arrayPath.toString()))

@@ -246,7 +246,7 @@ struct MisorientationRotationConverter
     {
       // The legacy converter places the angle first. Fixed Misorientation stores it after the three axis components.
       auto& rotation = result.value();
-      std::rotate(rotation.begin(), rotation.begin() + 1, rotation.end());
+      std::ranges::rotate(rotation, rotation.begin() + 1);
     }
     return result;
   }

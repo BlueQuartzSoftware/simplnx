@@ -4,7 +4,7 @@
 
 namespace nx::core::feature_removal_test
 {
-namespace StrictFeatureIds
+namespace strict_feature_ids
 {
 template <FeatureValue T>
 ParentIds BuildInput(DataStructure& dataStructure)
@@ -29,7 +29,7 @@ ParentIds BuildInput(DataStructure& dataStructure)
   auto* externalFeaturesPtr = AttributeMatrix::Create(dataStructure, "External Features", {4}, elsewherePtr->getId());
   REQUIRE(externalFeaturesPtr != nullptr);
   REQUIRE(unit_test::CreateTestDataArray<T>(dataStructure, "Feature Values", {4}, {1}, externalFeaturesPtr->getId()) != nullptr);
-  return {cellsPtr->getId(), elsewherePtr->getId()};
+  return {.cells = cellsPtr->getId(), .elsewhere = elsewherePtr->getId()};
 }
 
 template ParentIds BuildInput<int32>(DataStructure&);
@@ -55,9 +55,9 @@ void CheckPreflight(const IFilter::PreflightResult& result, int32 expectedCode, 
     CHECK(result.output_actions.errors().front().message.find(k_GeometryPath.toString()) != std::string::npos);
   }
 }
-} // namespace StrictFeatureIds
+} // namespace strict_feature_ids
 
-namespace SharedCellPaths
+namespace shared_cell_paths
 {
 template <FeatureValue T>
 void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureValues)
@@ -134,9 +134,9 @@ void CheckCompaction(const DataStructure& dataStructure)
   CHECK(values[3] == 13);
 
   const DataPath featurePath = k_FeatureValuesPath.getParent();
-  const auto* features = dataStructure.getDataAs<AttributeMatrix>(featurePath);
-  REQUIRE(features != nullptr);
-  CHECK(features->getNumberOfTuples() == 2);
+  const auto* featuresPtr = dataStructure.getDataAs<AttributeMatrix>(featurePath);
+  REQUIRE(featuresPtr != nullptr);
+  CHECK(featuresPtr->getNumberOfTuples() == 2);
   CHECK(ReadInt32(dataStructure, featurePath.createChildPath("Marker")) == std::vector<int32>{0, 11});
   CHECK(ReadInt32(dataStructure, DataPath({"Earlier Parent", "External Marker"})) == std::vector<int32>{90, 91, 92});
 }
@@ -145,33 +145,33 @@ void CheckIgnoredValues(const DataStructure& dataStructure)
 {
   CHECK(ReadInt32(dataStructure, k_CellPath.createChildPath("Ignored")) == std::vector<int32>{100, 101, 102, 103});
 }
-} // namespace SharedCellPaths
+} // namespace shared_cell_paths
 
 std::string GetStaleArrayReport(const IFilter::PreflightResult& result, usize expectedCount)
 {
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  const IFilter::PreflightValue* report = nullptr;
+  const IFilter::PreflightValue* reportPtr = nullptr;
   usize reportCount = 0;
   for(const auto& value : result.output_values)
   {
     if(value.name == "Stale Arrays")
     {
       ++reportCount;
-      report = &value;
+      reportPtr = &value;
     }
   }
   REQUIRE(reportCount == expectedCount);
-  return report == nullptr ? std::string{} : report->value;
+  return reportPtr == nullptr ? std::string{} : reportPtr->value;
 }
 
 std::vector<int32> ReadInt32(const DataStructure& dataStructure, const DataPath& path)
 {
   CAPTURE(path.toString());
-  const auto* array = dataStructure.getDataAs<Int32ArrayType>(path);
-  REQUIRE(array != nullptr);
-  REQUIRE(array->getNumberOfComponents() == 1);
-  std::vector<int32> values(array->getNumberOfTuples());
-  const auto result = array->getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(values.data(), values.size()));
+  const auto* arrayPtr = dataStructure.getDataAs<Int32ArrayType>(path);
+  REQUIRE(arrayPtr != nullptr);
+  REQUIRE(arrayPtr->getNumberOfComponents() == 1);
+  std::vector<int32> values(arrayPtr->getNumberOfTuples());
+  const auto result = arrayPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   return values;
 }

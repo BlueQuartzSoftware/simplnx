@@ -155,7 +155,7 @@ TEST_CASE("CoreFilterTest:CreateDataGroupFilter")
 
 TEST_CASE("SimplnxCore::CreateDataGroupFilter: SIMPL Backwards Compatibility", "[SimplnxCore][CreateDataGroupFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "CreateDataGroupFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<CreateDataGroupFilter>::uuid);

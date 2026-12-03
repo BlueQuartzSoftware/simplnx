@@ -127,7 +127,7 @@ uint64 HashStore(const AbstractDataStore<T>& store)
 template <typename T>
 concept FeatureValue = std::is_same_v<T, int32> || std::is_same_v<T, bool>;
 
-namespace StrictFeatureIds
+namespace strict_feature_ids
 {
 inline const DataPath k_GeometryPath({"Strict Geometry"});
 inline const DataPath k_CellPath = k_GeometryPath.createChildPath("Cells");
@@ -136,16 +136,16 @@ inline const DataPath k_OtherValuesPath = k_GeometryPath.createChildPath("Other 
 
 struct ParentIds
 {
-  DataObject::IdType Cells;
-  DataObject::IdType Elsewhere;
+  DataObject::IdType cells;
+  DataObject::IdType elsewhere;
 };
 
 template <FeatureValue T>
 ParentIds BuildInput(DataStructure& dataStructure);
 void CheckPreflight(const IFilter::PreflightResult& result, int32 expectedCode, const DataPath& offendingPath);
-} // namespace StrictFeatureIds
+} // namespace strict_feature_ids
 
-namespace SharedCellPaths
+namespace shared_cell_paths
 {
 inline const DataPath k_GeometryPath({"Alias Geometry"});
 inline const DataPath k_CellPath = k_GeometryPath.createChildPath("Cells");
@@ -157,7 +157,7 @@ void BuildInput(DataStructure& dataStructure, const std::array<T, 3>& featureVal
 void CheckCompaction(const DataStructure& dataStructure);
 void CheckIgnoredValues(const DataStructure& dataStructure);
 void CheckModifiedPaths(const IFilter::PreflightResult& preflight);
-} // namespace SharedCellPaths
+} // namespace shared_cell_paths
 
 std::string GetStaleArrayReport(const IFilter::PreflightResult& result, usize expectedCount = 1);
 std::vector<int32> ReadInt32(const DataStructure& dataStructure, const DataPath& path);

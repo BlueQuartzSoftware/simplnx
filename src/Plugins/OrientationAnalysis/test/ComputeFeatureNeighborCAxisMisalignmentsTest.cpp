@@ -38,7 +38,7 @@ const DataPath k_EnsembleDataPath = k_ImageGeomPath.createChildPath("CellEnsembl
 
 const std::string k_FeatureIdsName = "FeatureIds";
 const std::string k_CellPhasesName = "Phases";
-const FeatureNeighbors::InputPaths k_InputPaths(k_FeatureDataPath, k_EnsembleDataPath);
+const feature_neighbors::InputPaths k_InputPaths(k_FeatureDataPath, k_EnsembleDataPath);
 
 const std::string k_CAxisMisalignmentListOutName = "CAxisMisalignmentList";
 const std::string k_AvgCAxisMisalignmentsOutName = "AvgCAxisMisalignments";
@@ -108,7 +108,7 @@ FixtureData CreateScaffold(usize nX, usize ny, usize nz, usize numFeatures, usiz
     (*td.feature_ids)[i] = 1;
     (*td.cell_phases)[i] = 1;
   }
-  FeatureNeighbors::InitializeFeatures(*td.feature_phases, *td.avg_quats, *td.neighbor_list);
+  feature_neighbors::InitializeFeatures(*td.feature_phases, *td.avg_quats, *td.neighbor_list);
   (*td.crystal_structures)[0] = 999u;
   return td;
 }
@@ -265,7 +265,7 @@ FixtureData BuildRealisticMicrostructure()
 TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborCAxisMisalignmentsFilter: SIMPL Backwards Compatibility",
           "[OrientationAnalysis][ComputeFeatureNeighborCAxisMisalignmentsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeFeatureNeighborCAxisMisalignmentsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeFeatureNeighborCAxisMisalignmentsFilter>::uuid);
@@ -657,8 +657,8 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborCAxisMisalignmentsFilter: 
 
   const unit_test::PreferencesSentinel preferencesSentinel(DataStorageMode::ForceOutOfCore, 1);
   DataStructure dataStructure;
-  FeatureNeighbors::CreateChunkTailInputs(dataStructure, analytical_fixtures::k_InputPaths, ebsdlib::CrystalStructure::Hexagonal_High, analytical_fixtures::QuatFromPhiDeg(15.0F),
-                                          analytical_fixtures::QuatFromPhiDeg(30.0F));
+  feature_neighbors::CreateChunkTailInputs(dataStructure, analytical_fixtures::k_InputPaths, ebsdlib::CrystalStructure::Hexagonal_High, analytical_fixtures::QuatFromPhiDeg(15.0F),
+                                           analytical_fixtures::QuatFromPhiDeg(30.0F));
   const DataPath misalignmentListPath = analytical_fixtures::k_FeatureDataPath.createChildPath(analytical_fixtures::k_CAxisMisalignmentListOutName);
   const DataPath avgMisalignmentsPath = analytical_fixtures::k_FeatureDataPath.createChildPath(analytical_fixtures::k_AvgCAxisMisalignmentsOutName);
 
@@ -676,15 +676,15 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborCAxisMisalignmentsFilter: 
   const auto& avgMisalignments = dataStructure.getDataRefAs<Float32ArrayType>(avgMisalignmentsPath);
   REQUIRE(avgMisalignments.getDataStoreRef().getDataFormat() == "HDF5-OOC");
 
-  const auto lastFullChunkValues = misalignmentList.at(FeatureNeighbors::k_LastFullChunkTuple);
+  const auto lastFullChunkValues = misalignmentList.at(feature_neighbors::k_LastFullChunkTuple);
   REQUIRE(lastFullChunkValues.size() == 1);
   REQUIRE(lastFullChunkValues[0] == Approx(15.0F).margin(1.0E-3F));
-  REQUIRE(avgMisalignments[FeatureNeighbors::k_LastFullChunkTuple] == Approx(15.0F).margin(1.0E-3F));
+  REQUIRE(avgMisalignments[feature_neighbors::k_LastFullChunkTuple] == Approx(15.0F).margin(1.0E-3F));
 
-  const auto tailValues = misalignmentList.at(FeatureNeighbors::k_TailTuple);
+  const auto tailValues = misalignmentList.at(feature_neighbors::k_TailTuple);
   REQUIRE(tailValues.size() == 1);
   REQUIRE(tailValues[0] == Approx(30.0F).margin(1.0E-3F));
-  REQUIRE(avgMisalignments[FeatureNeighbors::k_TailTuple] == Approx(30.0F).margin(1.0E-3F));
+  REQUIRE(avgMisalignments[feature_neighbors::k_TailTuple] == Approx(30.0F).margin(1.0E-3F));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

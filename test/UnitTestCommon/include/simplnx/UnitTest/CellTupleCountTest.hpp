@@ -26,10 +26,10 @@ template <typename T>
 DataPath CreateCellTupleCountInput(DataStructure& dataStructure, const ShapeType& tupleShape, T initialValue)
 {
   const DataPath path({"Other Data", "Values"});
-  auto* matrix = AttributeMatrix::Create(dataStructure, path[0], tupleShape);
-  REQUIRE(matrix != nullptr);
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, path[0], tupleShape);
+  REQUIRE(matrixPtr != nullptr);
   auto store = std::make_shared<DataStore<T>>(tupleShape, ShapeType{1}, initialValue);
-  REQUIRE(DataArray<T>::Create(dataStructure, path[1], std::move(store), matrix->getId()) != nullptr);
+  REQUIRE(DataArray<T>::Create(dataStructure, path[1], std::move(store), matrixPtr->getId()) != nullptr);
   return path;
 }
 

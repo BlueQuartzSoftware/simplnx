@@ -14,7 +14,7 @@ class ImageGeom;
 struct OutputActions;
 class VertexGeom;
 
-namespace ImageGeometryFeatureTest
+namespace image_geometry_feature_test
 {
 /** @brief Creates a 4 x 4 x 1 image whose cell in column x has Feature Id x + 1. */
 DataStructure CreateFourColumnImage();
@@ -41,5 +41,5 @@ VertexGeom& ShareFeatureMatrixWithVertexGeometry(DataStructure& ds, const Attrib
 void CreateImageWithGeometryNameInChildren(DataStructure& ds);
 void CheckChildNamesInCopyAction(const OutputActions& actions, const DataPath& srcGeomPath, const DataPath& destGeomPath);
 void CheckCopiedChildNames(const DataStructure& ds, const DataPath& destGeomPath);
-} // namespace ImageGeometryFeatureTest
+} // namespace image_geometry_feature_test
 } // namespace nx::core

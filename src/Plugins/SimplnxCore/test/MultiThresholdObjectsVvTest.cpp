@@ -8,7 +8,6 @@
 #include <cmath>
 
 #include <catch2/catch.hpp>
-#include <cmath>
 #include <filesystem>
 #include <limits>
 
@@ -977,15 +976,15 @@ TEMPLATE_TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - 
   if constexpr(std::is_integral_v<TestType> && sizeof(TestType) == 8)
   {
     // The first invalid integer is an exact power of two. The preceding double fits.
-    constexpr float64 firstInvalid = std::is_signed_v<TestType> ? 0x1p63 : 0x1p64;
+    constexpr float64 k_FirstInvalid = std::is_signed_v<TestType> ? 0x1p63 : 0x1p64;
     SECTION("Largest representable input is valid")
     {
-      value = std::nextafter(firstInvalid, 0.0);
+      value = std::nextafter(k_FirstInvalid, 0.0);
       valid = true;
     }
     SECTION("One past integer maximum")
     {
-      value = firstInvalid;
+      value = k_FirstInvalid;
     }
   }
   else
@@ -1400,7 +1399,7 @@ TEST_CASE("SimplnxCore::MultiThresholdObjectsFilter V&V: SIMPL Nested Set Conver
 
 TEST_CASE("SimplnxCore::MultiThresholdObjectsFilter V&V: SIMPL Backwards Compatibility", "[SimplnxCore][MultiThresholdObjectsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const auto fixture = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "MultiThresholdObjectsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixture, FilterTraits<MultiThresholdObjectsFilter>::uuid);

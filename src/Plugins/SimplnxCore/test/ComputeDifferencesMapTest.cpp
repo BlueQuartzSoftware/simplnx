@@ -105,7 +105,7 @@ TEST_CASE("SimplnxCore::ComputeDifferencesMapFilter: Test Algorithm", "[ComputeD
 
 TEST_CASE("SimplnxCore::ComputeDifferencesMapFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeDifferencesMapFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeDifferencesMapFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeDifferencesMapFilter>::uuid);

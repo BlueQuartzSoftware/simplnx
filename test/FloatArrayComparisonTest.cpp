@@ -20,9 +20,9 @@ using namespace nx::core;
 
 namespace
 {
-using unit_test::ArrayComparison::k_InjectedReadError;
-using unit_test::ArrayComparison::k_InjectedReadWarning;
-using unit_test::ArrayComparison::RecordingStore;
+using unit_test::array_comparison::k_InjectedReadError;
+using unit_test::array_comparison::k_InjectedReadWarning;
+using unit_test::array_comparison::RecordingStore;
 
 const DataPath k_ExemplarPath({"Exemplar"});
 const DataPath k_ComputedPath({"Computed"});
@@ -444,23 +444,23 @@ TEMPLATE_TEST_CASE("simplnx::Numeric array comparison uses exact integer and boo
 {
   DataStructure ds;
   const TestType high = std::numeric_limits<TestType>::max();
-  auto* exemplar = DataArray<TestType>::Create(ds, "Exemplar", std::make_shared<DataStore<TestType>>(2, high));
-  auto* computed = DataArray<TestType>::Create(ds, "Computed", std::make_shared<DataStore<TestType>>(2, high));
-  REQUIRE(exemplar != nullptr);
-  REQUIRE(computed != nullptr);
-  exemplar->setValue(0, std::numeric_limits<TestType>::lowest());
-  computed->setValue(0, std::numeric_limits<TestType>::lowest());
+  auto* exemplarPtr = DataArray<TestType>::Create(ds, "Exemplar", std::make_shared<DataStore<TestType>>(2, high));
+  auto* computedPtr = DataArray<TestType>::Create(ds, "Computed", std::make_shared<DataStore<TestType>>(2, high));
+  REQUIRE(exemplarPtr != nullptr);
+  REQUIRE(computedPtr != nullptr);
+  exemplarPtr->setValue(0, std::numeric_limits<TestType>::lowest());
+  computedPtr->setValue(0, std::numeric_limits<TestType>::lowest());
   unit_test::CompareArrays<TestType>(ds, k_ExemplarPath, k_ComputedPath);
-  unit_test::CompareDataArrays<TestType>(*exemplar, *computed);
+  unit_test::CompareDataArrays<TestType>(*exemplarPtr, *computedPtr);
   SECTION("Adjacent high values")
   {
-    computed->setValue(1, static_cast<TestType>(high - 1));
+    computedPtr->setValue(1, static_cast<TestType>(high - 1));
   }
   SECTION("Opposite limits")
   {
-    computed->setValue(0, high);
+    computedPtr->setValue(0, high);
   }
-  const auto result = unit_test::EvaluateNumericArrays(*exemplar, *computed, GetDataType<TestType>());
+  const auto result = unit_test::EvaluateNumericArrays(*exemplarPtr, *computedPtr, GetDataType<TestType>());
   RequireFullComparisonError(result, -90074);
 }
 
@@ -469,16 +469,16 @@ TEST_CASE("simplnx::Numeric array comparison reads the requested flat suffix in 
   DataStructure ds;
   auto left = std::make_shared<RecordingStore<float64>>(ShapeType{20002}, ShapeType{2}, 3.0);
   auto right = std::make_shared<RecordingStore<float64>>(ShapeType{20002}, ShapeType{2}, 3.0);
-  auto* exemplar = Float64ArrayType::Create(ds, "Exemplar", left);
-  auto* computed = Float64ArrayType::Create(ds, "Computed", right);
-  REQUIRE(exemplar != nullptr);
-  REQUIRE(computed != nullptr);
+  auto* exemplarPtr = Float64ArrayType::Create(ds, "Exemplar", left);
+  auto* computedPtr = Float64ArrayType::Create(ds, "Computed", right);
+  REQUIRE(exemplarPtr != nullptr);
+  REQUIRE(computedPtr != nullptr);
   right->setValue(2, -3.0); // Start at the second component of tuple 1.
   const std::vector<std::pair<usize, usize>> fullReads{{3, 40000}, {40003, 1}};
   const std::vector<std::pair<usize, usize>> firstRead{{3, 40000}};
   SECTION("Equal suffix through the public wrapper")
   {
-    unit_test::CompareDataArrays<float64>(*exemplar, *computed, 3);
+    unit_test::CompareDataArrays<float64>(*exemplarPtr, *computedPtr, 3);
     CHECK(left->reads == fullReads);
     CHECK(right->reads == fullReads);
   }
@@ -486,7 +486,7 @@ TEST_CASE("simplnx::Numeric array comparison reads the requested flat suffix in 
   {
     right->setValue(3, 4.0);
     left->failing_read_call = 2;
-    RequireFullComparisonError(unit_test::EvaluateNumericArrays(*exemplar, *computed, DataType::float64, 3), -90074);
+    RequireFullComparisonError(unit_test::EvaluateNumericArrays(*exemplarPtr, *computedPtr, DataType::float64, 3), -90074);
     CHECK(left->reads == firstRead);
     CHECK(right->reads == firstRead);
   }
@@ -496,7 +496,7 @@ TEST_CASE("simplnx::Numeric array comparison reads the requested flat suffix in 
     (failExemplar ? left : right)->failing_read_call = 2;
     left->warn_on_read = true;
     right->warn_on_read = true;
-    const auto result = unit_test::EvaluateNumericArrays(*exemplar, *computed, DataType::float64, 3);
+    const auto result = unit_test::EvaluateNumericArrays(*exemplarPtr, *computedPtr, DataType::float64, 3);
     RequireFullComparisonError(result, k_InjectedReadError);
     REQUIRE(result.warnings().size() == (failExemplar ? 3 : 4));
     for(const auto& warning : result.warnings())

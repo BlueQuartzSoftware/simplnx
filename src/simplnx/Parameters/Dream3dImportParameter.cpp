@@ -361,7 +361,7 @@ Result<> ReadProxyChildren(const nlohmann::json& proxy, const DataPath& parent, 
         return MakeErrorResult(-6, fmt::format("The SIMPL selection Flag for '{}' must be numeric. Found '{}'.", path.toString(), flag->dump()));
       }
       const auto value = flag->get<float64>();
-      if(!(value >= 0 && value <= 255 && value == std::trunc(value)))
+      if(value < 0 || value > 255 || value != std::trunc(value))
       {
         return MakeErrorResult(-7, fmt::format("The SIMPL selection Flag for '{}' must be an integer from 0 to 255. Found '{}'.", path.toString(), flag->dump()));
       }

@@ -1428,7 +1428,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::StrictFeatureIds;
+  namespace Fixture = feature_removal_test::strict_feature_ids;
   const auto parents = Fixture::BuildInput<bool>(dataStructure);
 
   RemoveFlaggedFeaturesFilter filter;
@@ -1459,7 +1459,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
   }
   SECTION("Feature array under a plain DataGroup")
   {
-    REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Ungrouped Features", {4}, {1}, parents.Elsewhere) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Ungrouped Features", {4}, {1}, parents.elsewhere) != nullptr);
     offendingPath = DataPath({"Elsewhere", "Ungrouped Features"});
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -9895;
@@ -1472,7 +1472,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
   }
   SECTION("Feature Ids through a shared Cell Attribute Matrix")
   {
-    REQUIRE(dataStructure.setAdditionalParent(parents.Cells, parents.Elsewhere));
+    REQUIRE(dataStructure.setAdditionalParent(parents.cells, parents.elsewhere));
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Elsewhere", "Cells", "Ids"})));
   }
   SECTION("Ignored array in a second Attribute Matrix")
@@ -1500,7 +1500,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selec
   const bool useAliasForIds = GENERATE(false, true);
   CAPTURE(useAliasForIds);
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::SharedCellPaths;
+  namespace Fixture = feature_removal_test::shared_cell_paths;
   Fixture::BuildInput<bool>(dataStructure, {false, false, true});
 
   RemoveFlaggedFeaturesFilter filter;
@@ -1524,7 +1524,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selec
 
 TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: SIMPL Backwards Compatibility", "[SimplnxCore][RemoveFlaggedFeaturesFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "RemoveFlaggedFeaturesFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<RemoveFlaggedFeaturesFilter>::uuid);

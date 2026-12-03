@@ -9,7 +9,7 @@ namespace nx::core
 {
 class AttributeMatrix;
 
-namespace CellDataAliasTest
+namespace cell_data_alias_test
 {
 inline const DataPath k_StrictGeometry({"Strict Geometry"});
 inline const DataPath k_StrictCells = k_StrictGeometry.createChildPath("Cell Data");
@@ -26,5 +26,5 @@ void BuildAliasInput(DataStructure& dataStructure);
 void CheckAliasPreflight(const IFilter::PreflightResult& result);
 void CheckAliasOutput(const DataStructure& dataStructure, const std::vector<int32>& expectedIds);
 void CheckFeatureDataWarning(const IFilter::PreflightResult& result);
-} // namespace CellDataAliasTest
+} // namespace cell_data_alias_test
 } // namespace nx::core

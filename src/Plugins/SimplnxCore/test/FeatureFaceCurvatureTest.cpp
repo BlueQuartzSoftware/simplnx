@@ -23,7 +23,7 @@
 #include <vector>
 
 using namespace nx::core;
-using namespace nx::core::TriangleGeometrySupportTest;
+using namespace nx::core::triangle_geometry_support_test;
 namespace fs = std::filesystem;
 
 namespace

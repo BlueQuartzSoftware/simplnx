@@ -580,7 +580,7 @@ TEST_CASE("SimplnxCore::ReadRawBinaryFilter(Case9_NoAMNoTupleDims)", "[SimplnxCo
 
 TEST_CASE("SimplnxCore::ReadRawBinaryFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ReadRawBinaryFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ReadRawBinaryFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadRawBinaryFilter>::uuid);

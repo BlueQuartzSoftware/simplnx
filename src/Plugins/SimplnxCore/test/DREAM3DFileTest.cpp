@@ -1814,7 +1814,7 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: Include List warns for missing paths"
 
 TEST_CASE("SimplnxCore::ReadDREAM3DFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ReadDREAM3DFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ReadDREAM3DFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ReadDREAM3DFilter>::uuid);
@@ -1839,9 +1839,9 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: empty SIMPL proxy reads all container
 
 TEST_CASE("SimplnxCore::ReadDREAM3DFilter: reads native import parameter versions 1 and 2", "[SimplnxCore][ReadDREAM3DFilter][BackwardsCompatibility]")
 {
-  using Policy = Dream3dImportParameter::PathImportPolicy;
+  using PolicyType = Dream3dImportParameter::PathImportPolicy;
   uint64 version = 1;
-  Policy expected = Policy::All;
+  PolicyType expected = PolicyType::All;
   std::vector<DataPath> expectedPaths;
   nlohmann::json value = {{"file_path", "scan.dream3d"}, {"data_paths", nlohmann::json::array()}};
 
@@ -1852,13 +1852,13 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: reads native import parameter version
   SECTION("Version 1 with selected paths includes each subtree")
   {
     value["data_paths"] = {"Scan/Faces"};
-    expected = Policy::IncludeList;
+    expected = PolicyType::IncludeList;
     expectedPaths = {DataPath({"Scan", "Faces"})};
   }
   SECTION("Version 2 preserves the explicit policy")
   {
     version = 2;
-    expected = GENERATE(Policy::All, Policy::IncludeList, Policy::ExcludeList);
+    expected = GENERATE(PolicyType::All, PolicyType::IncludeList, PolicyType::ExcludeList);
     value["path_import_policy"] = static_cast<uint8>(expected);
     value["data_paths"] = {"Scan/Faces"};
     expectedPaths = {DataPath({"Scan", "Faces"})};
@@ -2001,24 +2001,24 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: replay SIMPL selections after the inp
   DataStructure imported;
   REQUIRE(reloaded.value().execute(imported, false));
 
-  const auto* mesh = imported.getDataAs<TriangleGeom>(DataPath({"Scan"}));
-  REQUIRE(mesh != nullptr);
-  const auto* vertices = imported.getDataAs<Float32ArrayType>(DataPath({"Scan", "SharedVertexList"}));
-  REQUIRE(vertices != nullptr);
-  REQUIRE(mesh->getVertices() == vertices);
-  REQUIRE(vertices->getSize() == 9);
-  CHECK((*vertices)[3] == 4.0F);
-  CHECK((*vertices)[7] == 2.0F);
-  const auto* triangles = imported.getDataAs<UInt64ArrayType>(DataPath({"Scan", "SharedTriList"}));
-  REQUIRE(triangles != nullptr);
-  REQUIRE(mesh->getFaces() == triangles);
-  REQUIRE(triangles->getSize() == 3);
-  CHECK((*triangles)[0] == 2);
-  CHECK((*triangles)[1] == 0);
-  CHECK((*triangles)[2] == 1);
-  const auto* confidence = imported.getDataAs<Int32ArrayType>(DataPath({"Scan", "Faces", "Confidence"}));
-  REQUIRE(confidence != nullptr);
-  CHECK((*confidence)[0] == 17);
+  const auto* meshPtr = imported.getDataAs<TriangleGeom>(DataPath({"Scan"}));
+  REQUIRE(meshPtr != nullptr);
+  const auto* verticesPtr = imported.getDataAs<Float32ArrayType>(DataPath({"Scan", "SharedVertexList"}));
+  REQUIRE(verticesPtr != nullptr);
+  REQUIRE(meshPtr->getVertices() == verticesPtr);
+  REQUIRE(verticesPtr->getSize() == 9);
+  CHECK((*verticesPtr)[3] == 4.0F);
+  CHECK((*verticesPtr)[7] == 2.0F);
+  const auto* trianglesPtr = imported.getDataAs<UInt64ArrayType>(DataPath({"Scan", "SharedTriList"}));
+  REQUIRE(trianglesPtr != nullptr);
+  REQUIRE(meshPtr->getFaces() == trianglesPtr);
+  REQUIRE(trianglesPtr->getSize() == 3);
+  CHECK((*trianglesPtr)[0] == 2);
+  CHECK((*trianglesPtr)[1] == 0);
+  CHECK((*trianglesPtr)[2] == 1);
+  const auto* confidencePtr = imported.getDataAs<Int32ArrayType>(DataPath({"Scan", "Faces", "Confidence"}));
+  REQUIRE(confidencePtr != nullptr);
+  CHECK((*confidencePtr)[0] == 17);
   CHECK_FALSE(imported.containsData(DataPath({"Scan", "Faces", "Phases"})));
   CHECK_FALSE(imported.containsData(DataPath({"Scan", "Faces", "AddedArray"})));
   CHECK_FALSE(imported.containsData(DataPath({"Scan", "Faces", "RetiredArray"})));
@@ -2026,20 +2026,20 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: replay SIMPL selections after the inp
   CHECK_FALSE(imported.containsData(DataPath({"Scan", "AddedMatrix"})));
   CHECK(imported.containsData(DataPath({"Scan", "EmptySelection"})));
   CHECK_FALSE(imported.containsData(DataPath({"Scan", "EmptySelection", "AddedArray"})));
-  const auto* geometryOnly = imported.getDataAs<VertexGeom>(DataPath({"GeometryOnly"}));
-  REQUIRE(geometryOnly != nullptr);
-  REQUIRE(geometryOnly->getVertices() != nullptr);
-  CHECK((*geometryOnly->getVertices())[0] == 8.0F);
+  const auto* geometryOnlyPtr = imported.getDataAs<VertexGeom>(DataPath({"GeometryOnly"}));
+  REQUIRE(geometryOnlyPtr != nullptr);
+  REQUIRE(geometryOnlyPtr->getVertices() != nullptr);
+  CHECK((*geometryOnlyPtr->getVertices())[0] == 8.0F);
   CHECK_FALSE(imported.containsData(DataPath({"GeometryOnly", "AddedMatrix"})));
   CHECK_FALSE(imported.containsData(DataPath({"IgnoredContainer"})));
-  const auto* added = imported.getDataAs<Int32ArrayType>(DataPath({"AddedContainer", "Measurements", "Counts"}));
-  REQUIRE(added != nullptr);
-  CHECK((*added)[0] == 47);
+  const auto* addedPtr = imported.getDataAs<Int32ArrayType>(DataPath({"AddedContainer", "Measurements", "Counts"}));
+  REQUIRE(addedPtr != nullptr);
+  CHECK((*addedPtr)[0] == 47);
 }
 
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteDREAM3DFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "WriteDREAM3DFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<WriteDREAM3DFilter>::uuid);
@@ -2526,18 +2526,18 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: SIMPL selection controls relocated v7
   SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
   CHECK(imported.containsData(DataPath({"StatsContainer", "StatsAM"})));
   CHECK(imported.containsData(DataPath({"StatsContainer", "Statistics"})) == checked);
-  const auto* values = imported.getDataAs<Float32ArrayType>(DataPath({"StatsContainer", "Statistics", "Values_Mean"}));
+  const auto* valuesPtr = imported.getDataAs<Float32ArrayType>(DataPath({"StatsContainer", "Statistics", "Values_Mean"}));
   if(checked)
   {
-    REQUIRE(values != nullptr);
-    REQUIRE(values->getSize() == 3);
-    CHECK((*values)[0] == 4.0F);
-    CHECK((*values)[1] == 5.0F);
-    CHECK((*values)[2] == 6.0F);
+    REQUIRE(valuesPtr != nullptr);
+    REQUIRE(valuesPtr->getSize() == 3);
+    CHECK((*valuesPtr)[0] == 4.0F);
+    CHECK((*valuesPtr)[1] == 5.0F);
+    CHECK((*valuesPtr)[2] == 6.0F);
   }
   else
   {
-    CHECK(values == nullptr);
+    CHECK(valuesPtr == nullptr);
   }
 }
 

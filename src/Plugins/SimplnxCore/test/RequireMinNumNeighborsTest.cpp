@@ -1112,7 +1112,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Strict Feature Ids", "[Sim
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::StrictFeatureIds;
+  namespace Fixture = feature_removal_test::strict_feature_ids;
   const auto parents = Fixture::BuildInput<int32>(dataStructure);
 
   RequireMinNumNeighborsFilter filter;
@@ -1140,7 +1140,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Strict Feature Ids", "[Sim
   }
   SECTION("Feature array under a plain DataGroup")
   {
-    REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ungrouped Features", {4}, {1}, parents.Elsewhere) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ungrouped Features", {4}, {1}, parents.elsewhere) != nullptr);
     offendingPath = DataPath({"Elsewhere", "Ungrouped Features"});
     args.insertOrAssign(RequireMinNumNeighborsFilter::k_NumNeighborsPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -55574;
@@ -1153,7 +1153,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Strict Feature Ids", "[Sim
   }
   SECTION("Feature Ids through a shared Cell Attribute Matrix")
   {
-    REQUIRE(dataStructure.setAdditionalParent(parents.Cells, parents.Elsewhere));
+    REQUIRE(dataStructure.setAdditionalParent(parents.cells, parents.elsewhere));
     args.insertOrAssign(RequireMinNumNeighborsFilter::k_FeatureIdsPath_Key, std::make_any<DataPath>(DataPath({"Elsewhere", "Cells", "Ids"})));
   }
   SECTION("Ignored array in a second Attribute Matrix")
@@ -1178,7 +1178,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Shared Cell Paths and Sele
   const bool useAliasForIds = GENERATE(false, true);
   CAPTURE(useAliasForIds);
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::SharedCellPaths;
+  namespace Fixture = feature_removal_test::shared_cell_paths;
   Fixture::BuildInput<int32>(dataStructure, {0, 3, 1});
 
   RequireMinNumNeighborsFilter filter;
@@ -1200,7 +1200,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Shared Cell Paths and Sele
 
 TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: SIMPL Backwards Compatibility", "[SimplnxCore][RequireMinNumNeighborsFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "RequireMinNumNeighborsFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<RequireMinNumNeighborsFilter>::uuid);

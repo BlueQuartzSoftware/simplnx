@@ -610,7 +610,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Strict Feature Ids", "[S
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::StrictFeatureIds;
+  namespace Fixture = feature_removal_test::strict_feature_ids;
   const auto parents = Fixture::BuildInput<int32>(dataStructure);
 
   KeepRemoveRankedFeaturesFilter filter;
@@ -639,7 +639,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Strict Feature Ids", "[S
   }
   SECTION("Feature array under a plain DataGroup")
   {
-    REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ungrouped Features", {4}, {1}, parents.Elsewhere) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ungrouped Features", {4}, {1}, parents.elsewhere) != nullptr);
     offendingPath = DataPath({"Elsewhere", "Ungrouped Features"});
     args.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_RankingArrayPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -78127;
@@ -652,7 +652,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Strict Feature Ids", "[S
   }
   SECTION("Feature Ids through a shared Cell Attribute Matrix")
   {
-    REQUIRE(dataStructure.setAdditionalParent(parents.Cells, parents.Elsewhere));
+    REQUIRE(dataStructure.setAdditionalParent(parents.cells, parents.elsewhere));
     args.insertOrAssign(KeepRemoveRankedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Elsewhere", "Cells", "Ids"})));
   }
   SECTION("Ignored array in a second Attribute Matrix")
@@ -677,7 +677,7 @@ TEST_CASE("SimplnxCore::KeepRemoveRankedFeaturesFilter: Shared Cell Paths and Se
   const bool useAliasForIds = GENERATE(false, true);
   CAPTURE(useAliasForIds);
   DataStructure dataStructure;
-  namespace Fixture = feature_removal_test::SharedCellPaths;
+  namespace Fixture = feature_removal_test::shared_cell_paths;
   Fixture::BuildInput<int32>(dataStructure, {0, 3, 1});
 
   KeepRemoveRankedFeaturesFilter filter;

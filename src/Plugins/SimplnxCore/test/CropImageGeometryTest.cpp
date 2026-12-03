@@ -665,7 +665,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: real OOC stores preserve cropped valu
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF preflight", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   REQUIRE(AttributeMatrix::Create(dataStructure, "Other Feature Data", {5}, dataStructure.getId(DataPath({"Image"}))) != nullptr);
   CropImageGeometryFilter filter;
   auto result = filter.preflight(dataStructure, MakeFeatureCropArgs(true, false));
@@ -691,7 +691,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF prefligh
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF preflight", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   auto result = filter.preflight(dataStructure, MakeFeatureCropArgs(false, false));
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
@@ -707,7 +707,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF preflight", "[Simplnx
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF ignores stored renumber", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   Arguments args = MakeFeatureCropArgs(false, true);
   args.insertOrAssign(CropImageGeometryFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cell Data", "DoesNotExist"})));
@@ -722,7 +722,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF ignores stored renumb
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: StrictFeatureIds preflight", "[SimplnxCore][CropImageGeometryFilter][StrictFeatureIds]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   const auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(DataPath({"Image"}));
   REQUIRE(imageGeomPtr != nullptr);
   const auto* cellDataPtr = imageGeomPtr->getCellData();
@@ -765,7 +765,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: StrictFeatureIds preflight", "[
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON Feature AM errors", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   // An Attribute Matrix that is not a child of "Image".
   REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", std::vector<usize>{5}) != nullptr);
   CropImageGeometryFilter filter;
@@ -797,7 +797,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON Feature AM errors", "[
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF execute", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   auto result = filter.execute(dataStructure, MakeFeatureCropArgs(true, false));
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
@@ -829,7 +829,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF execute"
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber ON execute", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   auto result = filter.execute(dataStructure, MakeFeatureCropArgs(true, true));
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
@@ -856,7 +856,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber ON execute",
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Feature AM unchanged", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   const bool renumber = GENERATE(false, true);
   CAPTURE(renumber);
@@ -910,7 +910,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON in place", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   CropImageGeometryFilter filter;
   Arguments args = MakeFeatureCropArgs(true, true);
   args.insertOrAssign(CropImageGeometryFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(true));
@@ -2282,7 +2282,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Z Physical Bounds", "[Simp
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: SIMPL Backwards Compatibility", "[SimplnxCore][CropImageGeometryFilter][BackwardsCompatibility]")
 {
-  const auto version = GENERATE("6_4", "6_5");
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
   CAPTURE(version);
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "CropImageGeometryFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<CropImageGeometryFilter>::uuid);
@@ -2304,7 +2304,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: Child names containing the geometry n
   DataStructure dataStructure;
   const DataPath srcGeomPath({"Geom"});
   const DataPath destGeomPath({"Geom Out"});
-  ImageGeometryFeatureTest::CreateImageWithGeometryNameInChildren(dataStructure);
+  image_geometry_feature_test::CreateImageWithGeometryNameInChildren(dataStructure);
   CropImageGeometryFilter filter;
   Arguments args;
   args.insertOrAssign(CropImageGeometryFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(srcGeomPath));
@@ -2318,13 +2318,13 @@ TEST_CASE("SimplnxCore::CropImageGeometry: Child names containing the geometry n
 
   SECTION("Declared recursive paths keep child names")
   {
-    ImageGeometryFeatureTest::CheckChildNamesInCopyAction(preflightResult.output_actions.value(), srcGeomPath, destGeomPath);
+    image_geometry_feature_test::CheckChildNamesInCopyAction(preflightResult.output_actions.value(), srcGeomPath, destGeomPath);
   }
   SECTION("Copied objects keep child names")
   {
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-    ImageGeometryFeatureTest::CheckCopiedChildNames(dataStructure, destGeomPath);
+    image_geometry_feature_test::CheckCopiedChildNames(dataStructure, destGeomPath);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -2585,24 +2585,24 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Feature AM nested alias regress
   unit_test::LoadPlugins();
   const bool clear = GENERATE(true, false);
   const bool renumber = GENERATE(false, true);
-  auto ds = ImageGeometryFeatureTest::CreateFourColumnImage();
+  auto ds = image_geometry_feature_test::CreateFourColumnImage();
   const DataPath sourcePath({"Image"});
   const DataPath outputPath({"Cropped"});
-  const auto original = ImageGeometryFeatureTest::AddNestedFeatureAlias(ds, sourcePath);
+  const auto original = image_geometry_feature_test::AddNestedFeatureAlias(ds, sourcePath);
   auto args = MakeFeatureCropArgs(clear, renumber);
   CropImageGeometryFilter filter;
   auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  ImageGeometryFeatureTest::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
+  image_geometry_feature_test::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  ImageGeometryFeatureTest::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, original);
+  image_geometry_feature_test::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, original);
 }
 
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Feature AM selected through second parent", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  DataStructure dataStructure = ImageGeometryFeatureTest::CreateFourColumnImage();
+  DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   const bool renumber = GENERATE(false, true);
   auto* parentPtr = DataGroup::Create(dataStructure, "Alias");
   REQUIRE(parentPtr != nullptr);
@@ -2678,7 +2678,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: SIMPL conversion uses voxel bou
   CHECK(args.value<std::vector<uint64>>(CropImageGeometryFilter::k_MaxVoxel_Key) == std::vector<uint64>{3, 2, 0});
 
   unit_test::LoadPlugins();
-  auto ds = ImageGeometryFeatureTest::CreateFourColumnImage();
+  auto ds = image_geometry_feature_test::CreateFourColumnImage();
   auto result = CropImageGeometryFilter().execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* croppedPtr = ds.getDataAs<ImageGeom>(DataPath({"Cropped"}));
@@ -2689,11 +2689,11 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: SIMPL conversion uses voxel bou
 TEST_CASE("SimplnxCore::CropImageGeometryFilter: Reject another geometry element Feature AM", "[SimplnxCore][CropImageGeometryFilter][ClearFeatureAM]")
 {
   unit_test::LoadPlugins();
-  auto ds = ImageGeometryFeatureTest::CreateFourColumnImage();
+  auto ds = image_geometry_feature_test::CreateFourColumnImage();
   const auto featurePath = DataPath({"Image", "Cell Feature Data"});
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
-  const auto& otherPtr = ImageGeometryFeatureTest::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
+  const auto& otherPtr = image_geometry_feature_test::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
   CropImageGeometryFilter filter;
   auto result = filter.preflight(ds, MakeFeatureCropArgs(true, false));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);

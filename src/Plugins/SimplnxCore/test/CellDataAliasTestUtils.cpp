@@ -6,7 +6,7 @@
 
 #include <array>
 
-namespace nx::core::CellDataAliasTest
+namespace nx::core::cell_data_alias_test
 {
 AttributeMatrix& BuildStrictInput(DataStructure& dataStructure)
 {
@@ -58,10 +58,10 @@ void BuildAliasInput(DataStructure& dataStructure)
   auto* ignoredPtr = Int32ArrayType::Create(dataStructure, "Ignored", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 0), cellsPtr->getId());
   REQUIRE(idsPtr != nullptr);
   REQUIRE(ignoredPtr != nullptr);
-  constexpr std::array<int32, 4> originalIds{1, 0, 0, 1};
+  constexpr std::array<int32, 4> k_OriginalIds{1, 0, 0, 1};
   for(usize index = 0; index < 4; index++)
   {
-    (*idsPtr)[index] = originalIds[index];
+    (*idsPtr)[index] = k_OriginalIds[index];
     (*ignoredPtr)[index] = static_cast<int32>(10 * (index + 1));
   }
 }
@@ -88,4 +88,4 @@ void CheckFeatureDataWarning(const IFilter::PreflightResult& result)
   CHECK(feature_removal_test::HasWarningCode(result.output_actions.warnings(), -14600));
   CHECK(std::ranges::any_of(result.output_values, [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
 }
-} // namespace nx::core::CellDataAliasTest
+} // namespace nx::core::cell_data_alias_test
