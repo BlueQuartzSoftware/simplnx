@@ -6,10 +6,8 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
-#include "simplnx/Parameters/CreateColorMapParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
-#include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 
 #include <filesystem>
 #include <span>
@@ -51,29 +49,6 @@ void CreateScalarImage(DataStructure& dataStructure, const DataPath& path, const
 }
 
 /**
- * @brief Applies distinct spacing and origin on each axis for plane-mapping checks.
- * @param dataStructure Contains the test geometry named Image Geometry.
- */
-void SetGeometry(DataStructure& dataStructure);
-
-/**
- * @brief Checks the persisted geometry and its length unit.
- * @param dataStructure Contains the reloaded geometry.
- * @param dimensions Supplies the expected XYZ dimensions.
- */
-void CheckGeometry(const DataStructure& dataStructure, const SizeVec3Type& dimensions);
-
-/**
- * @brief Reads typed scalars after checking the logical layout and backing store.
- * @param dataStructure Contains the source or imported array.
- * @param path Identifies the expected Float32 array.
- * @param shape Supplies the expected tuple shape.
- * @param storage Specifies the expected store type.
- * @return The scalar values in tuple order.
- */
-std::vector<float32> ReadSamples(const DataStructure& dataStructure, const DataPath& path, const ShapeType& shape, IDataStore::StoreType storage);
-
-/**
  * @brief Checks the physical HDF5 dataset type and full dimensions.
  * @param file Identifies the backing file.
  * @param datasetPath Identifies the dataset inside the file.
@@ -81,15 +56,6 @@ std::vector<float32> ReadSamples(const DataStructure& dataStructure, const DataP
  * @param type Specifies the on-disk primitive type.
  */
 void CheckDataset(const std::filesystem::path& file, const std::string& datasetPath, const ShapeType& shape, DataType type);
-
-/**
- * @brief Checks the saved array without using the DataStructure reader.
- * @param file Identifies the saved DREAM3D file.
- * @param path Identifies its Float32 array.
- * @param shape Supplies the expected tuple dimensions.
- * @param expected Supplies all expected scalar values.
- */
-void CheckSavedSamples(const std::filesystem::path& file, const DataPath& path, const ShapeType& shape, const std::vector<float32>& expected);
 
 /**
  * @brief Builds arguments for an unmodified raw XY slice export.
@@ -110,73 +76,4 @@ Arguments WriteArguments(const DataPath& input, const std::filesystem::path& out
  */
 template <class T>
 std::vector<T> Decode(const std::filesystem::path& path, usize width, usize height, usize components = 1);
-
-/**
- * @brief Supplies reference quantitative samples for the save and export cases.
- * @param pattern Selects the principal cosine angles, principal sine angles or tangents.
- * @return Six Float32 samples ordered over two XY slices.
- */
-std::vector<float32> QuantitativeSamples(usize pattern);
-
-/**
- * @brief Checks exported Float32 slices, projected metadata and the optional display image.
- * @param output Identifies the test output directory.
- * @param expected Supplies six quantitative reference samples.
- * @param storage Specifies the expected backing for the re-read MHA image.
- * @param checkDisplay Enables TIFF and PNG checks for the principal cosine angles.
- */
-void CheckQuantitativeSlices(const std::filesystem::path& output, const std::vector<float32>& expected, IDataStore::StoreType storage, bool checkDisplay);
-
-/**
- * @brief Saves and reloads quantitative values before exporting them on the selected writer route.
- * @tparam Scope Verifies algorithm dispatch for each writer call.
- * @param output Receives the DREAM3D file, raw slices and display images.
- * @param pattern Selects the quantitative sample sequence.
- * @param storage Specifies the required source and reloaded store type.
- * @param resolver Selects storage on reload. Null selects the process default.
- * @param scope Selects and checks the writer route.
- */
-template <class Scope>
-void CheckQuantitativeRoundTrip(const std::filesystem::path& output, usize pattern, IDataStore::StoreType storage, std::shared_ptr<const IDataStoreFormatResolver> resolver, Scope& scope)
-{
-  const auto expected = QuantitativeSamples(pattern);
-  const DataPath path({"Image Geometry", "CellData", pattern == 2 ? "Tangent" : "Radians"});
-  const ShapeType shape{2, 1, 3};
-  DataStructure source;
-  CreateScalarImage<float32>(source, path, shape, expected);
-  SetGeometry(source);
-  REQUIRE((ReadSamples(source, path, shape, storage) == expected));
-  const auto file = output / "quantitative.dream3d";
-  const auto saved = dream3d::WriteFile(file, source);
-  SIMPLNX_RESULT_REQUIRE_VALID(saved);
-  CheckSavedSamples(file, path, shape, expected);
-  auto loaded = dream3d::LoadDataStructure(file, std::move(resolver));
-  SIMPLNX_RESULT_REQUIRE_VALID(loaded);
-  auto& reloaded = loaded.value();
-  CheckGeometry(reloaded, {3, 1, 2});
-  REQUIRE((ReadSamples(reloaded, path, shape, storage) == expected));
-
-  const WriteImageFilter writer;
-  const auto write = [&](const Arguments& args) {
-    const auto preflight = writer.preflight(reloaded, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-    const auto result = scope.executeFilter(writer, reloaded, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-    REQUIRE(result.result.warnings().empty());
-  };
-  write(WriteArguments(path, output / "raw.mha"));
-  if(pattern == 0)
-  {
-    write(WriteArguments(path, output / "raw.tif"));
-    auto args = WriteArguments(path, output / "display.png");
-    args.insertOrAssign(WriteImageFilter::k_CreateColorTable_Key, std::make_any<bool>(true));
-    args.insertOrAssign(WriteImageFilter::k_SelectedPreset_Key, std::make_any<CreateColorMapParameter::ValueType>("Grayscale"));
-    write(args);
-  }
-  CheckQuantitativeSlices(output, expected, storage, pattern == 0);
-  REQUIRE((ReadSamples(reloaded, path, shape, storage) == expected));
-  REQUIRE((ReadSamples(source, path, shape, storage) == expected));
-  unit_test::CheckArraysInheritTupleDims(source);
-  unit_test::CheckArraysInheritTupleDims(reloaded);
-}
 } // namespace write_image_test
