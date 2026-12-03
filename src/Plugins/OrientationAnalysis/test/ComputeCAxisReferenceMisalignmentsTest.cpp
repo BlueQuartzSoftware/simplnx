@@ -5,6 +5,7 @@
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
@@ -710,25 +711,29 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: output name 
   REQUIRE(ds.getDataRefAs<IDataArray>(k_Quats.replaceName(inputName)).getNumberOfComponents() == (inputName == "Quats" ? 4 : 1));
 }
 
-TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: preflight rejects string array selections", "[OrientationAnalysis][ComputeCAxisReferenceMisalignments]")
+TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: preflight rejects selections that are not DataArrays", "[OrientationAnalysis][ComputeCAxisReferenceMisalignments]")
 {
   auto ds = MakeData({{0, 30, 0}, {0, 45, 0}}, {2});
   REQUIRE_NOTHROW(ds.getDataRefAs<AttributeMatrix>(k_Quats.getParent()));
   const auto parentId = ds.getDataRefAs<AttributeMatrix>(k_Quats.getParent()).getId();
   const DataPath stringsPath({"Orientations", "Strings"});
   REQUIRE(StringArray::CreateWithValues(ds, stringsPath.getTargetName(), {2}, {"a", "b"}, parentId) != nullptr);
-  // Each row selects the StringArray for one input.
+  const DataPath neighborListPath({"Orientations", "Neighbors"});
+  REQUIRE(NeighborList<float32>::Create(ds, neighborListPath.getTargetName(), ShapeType{2}, parentId) != nullptr);
+  // Each row gives the selected array that is not a DataArray and the array kind the error must report.
+  const auto [selectedPath, kindName] = GENERATE_COPY(std::make_pair(stringsPath, std::string("StringArray")), std::make_pair(neighborListPath, std::string("NeighborListArray")));
+  // Each row selects that array for one input.
   const auto inputKey = GENERATE(std::string(FilterType::k_QuatsArrayPath_Key), std::string(FilterType::k_PhasesArrayPath_Key), std::string(FilterType::k_MaskArrayPath_Key),
                                  std::string(FilterType::k_CrystalStructuresArrayPath_Key));
-  CAPTURE(inputKey);
+  CAPTURE(kindName, inputKey);
   const bool useMask = inputKey == FilterType::k_MaskArrayPath_Key;
   auto args = MakeArgs({0, 0, 1}, useMask);
-  args.insertOrAssign(inputKey, std::make_any<DataPath>(stringsPath));
+  args.insertOrAssign(inputKey, std::make_any<DataPath>(selectedPath));
   IFilter::PreflightResult result;
   REQUIRE_NOTHROW(result = FilterType().preflight(ds, args));
   REQUIRE(result.output_actions.invalid());
   REQUIRE(result.output_actions.errors().size() == 1);
   REQUIRE(result.output_actions.errors()[0].code == filter_parameter::constants::k_ValidateArrayTypeError);
-  REQUIRE(result.output_actions.errors()[0].message.find("has kind StringArray") != std::string::npos);
+  REQUIRE(result.output_actions.errors()[0].message.find("has kind " + kindName) != std::string::npos);
   REQUIRE(ds.getDataAs<Float32ArrayType>(k_Output) == nullptr);
 }
