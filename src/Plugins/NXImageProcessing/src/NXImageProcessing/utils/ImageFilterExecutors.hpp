@@ -197,9 +197,9 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteBinaryMorphologyCompositeImageFilter(Da
  *        mode). @p op / @p fullyConnected pick direction + connectivity; @p height feeds the HMaxima/HMinima
  *        markers (ignored by the border markers). When @p differenceFromInput is true (HConvex: the h-dome), the
  *        reconstruction result is subtracted from the input in place after reconstruction (output = input -
- *        reconstruction). Output type == input type (SameAsInputType). The caller's preflight must have enforced a
- *        scalar input (@ref PreflightImageFilter requireScalar=true) and, for the height markers, a finite
- *        @p height. The marker offset uses floating-point arithmetic.
+ *        reconstruction). Output type == input type (SameAsInputType). The input parameter must declare a scalar
+ *        component shape, and the caller's preflight must have enforced a finite @p height for the height markers.
+ *        The marker offset uses floating-point arithmetic.
  * @param dataStructure Owns the selected arrays and geometry.
  * @param imageGeomPath Image geometry used for dimensions.
  * @param inputArrayPath Scalar input image and reconstruction mask.

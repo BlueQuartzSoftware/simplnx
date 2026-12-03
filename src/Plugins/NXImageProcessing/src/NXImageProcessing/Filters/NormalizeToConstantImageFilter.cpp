@@ -80,7 +80,7 @@ Parameters NormalizeToConstantImageFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
                                                              GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{},
+  params.insert(std::make_unique<ArraySelectionParameter>(k_InputImageDataPath_Key, "Input Cell Data", "The image data that will be processed by this filter.", DataPath{}, GetDataArrayOnlyTypes(),
                                                           nx::core::image_processing::GetScalarNumericTypes()));
   params.insertSeparator(Parameters::Separator{"Output Cell Data"});
   params.insert(std::make_unique<DataObjectNameParameter>(k_OutputImageArrayName_Key, "Output Cell Data",
@@ -104,7 +104,7 @@ IFilter::PreflightResult NormalizeToConstantImageFilter::preflightImpl(const Dat
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions =
-      image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::AlwaysFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> NormalizeToConstantImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,

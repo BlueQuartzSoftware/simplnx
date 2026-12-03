@@ -302,6 +302,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
             -67453, fmt::format("**Feature Ids** DataArray '{}' must be in {} of the selected geometry '{}'. Select an array from that Attribute Matrix.", featureIdsPath.toString(),
                                 imageGeomPtr != nullptr ? "the selected Cell Attribute Matrix" : "a Vertex, Edge, Face, or Polyhedron Attribute Matrix", pSelectedGeometryPathValue.toString()));
       }
+      // This exported helper has direct callers that bypass the filter's parameter validation, so it checks the type itself.
       const auto* featureIdsPtr = dataStructure.getDataAs<Int32ArrayType>(featureIdsPath);
       if(featureIdsPtr == nullptr || featureIdsPtr->getNumberOfComponents() != 1)
       {

@@ -3,6 +3,7 @@
 #include "simplnx/Common/Numbers.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
@@ -62,7 +63,7 @@ Result<> MakeArrayTypeError(const DataStructure& dataStructure, const DataPath& 
 }
 
 /**
- * @brief Checks that an array has exactly the required component shape.
+ * @brief Checks that an array's component shape is compatible with the required shape (the same number of components).
  * @param array Array to check.
  * @param path Path of the array, for the message.
  * @param label User-facing name of the input, for the message.
@@ -72,10 +73,10 @@ Result<> MakeArrayTypeError(const DataStructure& dataStructure, const DataPath& 
  */
 Result<> ValidateComponentShape(const IDataArray& array, const DataPath& path, std::string_view label, const ShapeType& componentShape, int32 errorCode)
 {
-  if(array.getComponentShape() != componentShape)
+  if(!IsComponentShapeCompatible(array.getComponentShape(), {componentShape}))
   {
-    return MakeErrorResult(errorCode, fmt::format("{} array '{}' has component shape {{{}}}, but component shape {{{}}} is required. Select an array with component shape {{{}}}.", label,
-                                                  path.toString(), fmt::join(array.getComponentShape(), ", "), fmt::join(componentShape, ", "), fmt::join(componentShape, ", ")));
+    return MakeErrorResult(errorCode, fmt::format("{} array '{}' has component shape {}, but component shape {} is required. {}", label, path.toString(),
+                                                  FormatComponentShape(array.getComponentShape()), FormatComponentShape(componentShape), k_ComponentShapeCompatibilityNote));
   }
   return {};
 }
@@ -151,6 +152,25 @@ Result<> ComputeCAxisReferenceMisalignments::ValidateReferenceDirection(const st
     return MakeErrorResult(k_InvalidReferenceDirectionError,
                            fmt::format("Reference Direction [{}, {}, {}] must contain finite components and have length greater than {}. Enter a nonzero sample-frame direction, such as [0, 0, 1].",
                                        referenceDirection[0], referenceDirection[1], referenceDirection[2], k_MinReferenceDirectionNorm));
+  }
+  return {};
+}
+
+// -----------------------------------------------------------------------------
+Result<> ComputeCAxisReferenceMisalignments::ValidateInputTupleCounts(const DataStructure& dataStructure, const ComputeCAxisReferenceMisalignmentsInputValues& inputValues)
+{
+  const auto& quatsPath = inputValues.quats_array_path;
+  const auto& phasesPath = inputValues.phases_array_path;
+  const usize quatsTupleCount = dataStructure.getDataRefAs<IDataArray>(quatsPath).getNumberOfTuples();
+
+  if(auto result = ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(phasesPath), phasesPath, "Phases", quatsPath, quatsTupleCount, k_TupleCountMismatchError); result.invalid())
+  {
+    return result;
+  }
+  if(inputValues.use_mask)
+  {
+    const auto& maskPath = inputValues.mask_array_path;
+    return ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(maskPath), maskPath, "Mask", quatsPath, quatsTupleCount, k_TupleCountMismatchError);
   }
   return {};
 }

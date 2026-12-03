@@ -4,6 +4,7 @@
 
 #include "NXImageProcessing/Filters/ClosingByReconstructionImageFilter.hpp"
 
+#include "UnaryFilterTestUtils.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/StructuringElement.hpp"
 
@@ -180,4 +181,9 @@ TEST_CASE("NXImageProcessing::ClosingByReconstructionImageFilter: 2D out-of-plan
   const bool fullyConnected = GENERATE(false, true);
   CAPTURE(radiusZ, preserveIntensities, fullyConnected);
   rt::RequireZOnlyAnnulus2DPassthrough<ClosingByReconstructionImageFilter>(scope, radiusZ, preserveIntensities, fullyConnected);
+}
+
+TEST_CASE("NXImageProcessing::ClosingByReconstructionImageFilter: preflight rejects a non-scalar input", "[NXImageProcessing][ClosingByReconstructionImageFilter]")
+{
+  ip_test::RequirePreflightRejectsNonScalarInput<ClosingByReconstructionImageFilter, float32>();
 }

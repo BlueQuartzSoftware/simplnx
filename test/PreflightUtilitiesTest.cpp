@@ -4,6 +4,7 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/Geometry/GeometryTransformation.hpp"
@@ -102,6 +103,57 @@ TEST_CASE("simplnx::PreflightGeometryTransformation: rejects node matrices witho
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors().front().code == -82019);
   REQUIRE(result.output_actions.errors().front().message.find("Matrix") != std::string::npos);
+}
+
+TEST_CASE("simplnx::PreflightGeometryTransformation: rejects renumbering Feature Ids that are not single-component int32", "[simplnx][PreflightGeometryTransformation]")
+{
+  // Direct callers bypass the filter's parameter validation, so the helper returns an error instead of throwing.
+  const std::string idsKind = GENERATE(std::string("StringArray"), std::string("float32"), std::string("int32 x 2"));
+  CAPTURE(idsKind);
+  DataStructure dataStructure;
+  auto* geometryPtr = TriangleGeom::Create(dataStructure, "Geometry");
+  REQUIRE(geometryPtr != nullptr);
+  auto* verticesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Vertices", {3}, {3}, geometryPtr->getId());
+  auto* facesPtr = DataArray<IGeometry::MeshIndexType>::CreateWithStore<DataStore<IGeometry::MeshIndexType>>(dataStructure, "Faces", {1}, {3}, geometryPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  REQUIRE(facesPtr != nullptr);
+  (*facesPtr)[1] = 1;
+  (*facesPtr)[2] = 2;
+  geometryPtr->setVertices(*verticesPtr);
+  geometryPtr->setFaceList(*facesPtr);
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {1}, geometryPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "FeatureData", {2}, geometryPtr->getId()) != nullptr);
+  if(idsKind == "StringArray")
+  {
+    REQUIRE(StringArray::CreateWithValues(dataStructure, "Ids", {1}, {"1"}, faceDataPtr->getId()) != nullptr);
+  }
+  else if(idsKind == "float32")
+  {
+    REQUIRE(Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Ids", {1}, {1}, faceDataPtr->getId()) != nullptr);
+  }
+  else
+  {
+    REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Ids", {1}, {2}, faceDataPtr->getId()) != nullptr);
+  }
+
+  ApplyTransformationToGeometryInputValues inputValues{};
+  inputValues.selected_geometry_path = DataPath({"Geometry"});
+  inputValues.transformation_selection = detail::k_TranslationIdx;
+  inputValues.translation = {1.0F, 0.0F, 0.0F};
+  inputValues.scale = {1.0F, 1.0F, 1.0F};
+  inputValues.rotation = {0.0F, 0.0F, 1.0F, 0.0F};
+  inputValues.clear_feature_attribute_matrix = true;
+  inputValues.renumber_features = true;
+  inputValues.feature_attribute_matrix_path = DataPath({"Geometry", "FeatureData"});
+  inputValues.feature_ids_path = DataPath({"Geometry", "FaceData", "Ids"});
+  IFilter::PreflightResult result;
+  REQUIRE_NOTHROW(result = PreflightGeometryTransformation(dataStructure, inputValues));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == -67455);
+  CHECK(result.output_actions.errors().front().message.find("Geometry/FaceData/Ids") != std::string::npos);
 }
 
 TEST_CASE("simplnx::PreflightColorToGrayScale: rejects arrays with no components", "[simplnx][PreflightColorToGrayScale]")

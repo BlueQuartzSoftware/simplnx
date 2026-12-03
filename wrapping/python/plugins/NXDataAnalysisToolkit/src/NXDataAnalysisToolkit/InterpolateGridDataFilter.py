@@ -47,9 +47,9 @@ class InterpolateGridDataFilter:
     params.insert(nx.Float32Parameter(InterpolateGridDataFilter.FILL_VALUE, 'Fill Value', 'The value to use for points outside of the convex hull of the input points.  This option has no effect for the "Nearest" interpolation method.', 0.0))
     params.insert(nx.BoolParameter(InterpolateGridDataFilter.RESCALE_POINTS_TO_UNIT_CUBE, 'Rescale Points To Unit Cube', 'Rescale points to unit cube before performing interpolation. This is useful if some of the input dimensions have incommensurable units and differ by many orders of magnitude.', False))
     params.insert(nx.Parameters.Separator("Required Data Objects"))
-    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.INPUT_POINTS_ARRAY_PATH, 'Input Points Array', 'This dataset contains coordinates where you have known values.', nx.DataPath(), {nx.DataType.float32, nx.DataType.float64}, [[2], [3]]))
-    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.INPUT_DATA_ARRAY_PATH, 'Input Data Array', 'This dataset contains the measurements or data values corresponding to each point in your Input Points array.', nx.DataPath(), nx.get_all_data_types()))
-    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.TARGET_POINTS_ARRAY_PATH, 'Target Points Array', 'This dataset contains coordinates where you want to estimate or predict the values based on your input dataset. These points can be, and often are, different from your input points.', nx.DataPath(), {nx.DataType.float32, nx.DataType.float64}, [[2], [3]]))
+    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.INPUT_POINTS_ARRAY_PATH, 'Input Points Array', 'This dataset contains coordinates where you have known values.', nx.DataPath(), {nx.IArray.ArrayType.DataArray}, {nx.DataType.float32, nx.DataType.float64}, [[2], [3]]))
+    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.INPUT_DATA_ARRAY_PATH, 'Input Data Array', 'This dataset contains the measurements or data values corresponding to each point in your Input Points array.', nx.DataPath(), {nx.IArray.ArrayType.DataArray}, nx.get_all_data_types()))
+    params.insert(nx.ArraySelectionParameter(InterpolateGridDataFilter.TARGET_POINTS_ARRAY_PATH, 'Target Points Array', 'This dataset contains coordinates where you want to estimate or predict the values based on your input dataset. These points can be, and often are, different from your input points.', nx.DataPath(), {nx.IArray.ArrayType.DataArray}, {nx.DataType.float32, nx.DataType.float64}, [[2], [3]]))
     params.insert(nx.Parameters.Separator("Created Data Objects"))
     params.insert(nx.ArrayCreationParameter(InterpolateGridDataFilter.INTERPOLATED_DATA_ARRAY_PATH, 'Interpolated Data Array', 'The output array of interpolated values corresponding to each of the target points specified in the Target Points array. This array provides the estimated values at the new points, based on the method of interpolation chosen and the Input Data array provided.', nx.DataPath("Interpolated Data")))
 
@@ -81,8 +81,15 @@ class InterpolateGridDataFilter:
     input_points_array_str = 'x'.join(str(num) for num in input_points_array.tdims)
     input_data_array_str = 'x'.join(str(num) for num in input_data_array.tdims)
     if input_pts_array_size != input_data_array_size:
-      return nx.IFilter.PreflightResult(nx.OutputActions(), [nx.Error(-1000, f"Array '{str(input_pts_arr_path)}' has tuple dimensions {input_points_array_str} ({input_pts_array_size} tuples) and array '{str(input_data_arr_path)}' has tuple dimensions {input_data_array_str} ({input_data_array_size} tuples).  The total number of tuples for these two arrays should be the same ({input_pts_array_size} != {input_data_array_size}).")])
+      return nx.IFilter.PreflightResult(errors=[nx.Error(-1000, f"Array '{str(input_pts_arr_path)}' has tuple dimensions {input_points_array_str} ({input_pts_array_size} tuples) and array '{str(input_data_arr_path)}' has tuple dimensions {input_data_array_str} ({input_data_array_size} tuples).  The total number of tuples for these two arrays should be the same ({input_pts_array_size} != {input_data_array_size}).")])
     
+    # The parameters compare component counts, so {2} and {1, 2} both describe 2D points. The two point sets must
+    # have the same number of coordinates.
+    input_coordinate_count = math.prod(input_points_array.cdims)
+    target_coordinate_count = math.prod(target_points_array.cdims)
+    if input_coordinate_count != target_coordinate_count:
+      return nx.IFilter.PreflightResult(errors=[nx.Error(-1002, f"Array '{str(input_pts_arr_path)}' has {input_coordinate_count} coordinates per point and array '{str(target_pts_arr_path)}' has {target_coordinate_count} coordinates per point. Both point arrays must have the same number of coordinates.")])
+
     # data_type: nx.DataType = from_numpy_dtype(input_data_array.dtype)
     # if input_data_array.data_type is None:
     #   return nx.IFilter.PreflightResult(nx.OutputActions(), [nx.Error(-1001, f"Array '{str(input_data_arr_path)}' has an unexpected data type ({input_data_array.dtype.name}).")])
@@ -129,7 +136,17 @@ class InterpolateGridDataFilter:
 
     message_handler(nx.IFilter.Message(nx.IFilter.Message.Type.Info, f'Interpolating Grid Data...'))
 
-    interpolated_data_view[:] = griddata(points=input_pts_view, values=input_data_view, xi=target_points_view, method=method_str, fill_value=fill_value, rescale=rescale_pts)
+    # SciPy expects one row per point. Reshape the views so that an equivalent component shape, such as {1, 2} or
+    # {2, 1} for 2D points, and multidimensional tuple shapes give the same rows as {2}. The values keep their
+    # component shape, and the result is reshaped to the allocated output (target tuple shape + value component shape).
+    source_point_count = math.prod(input_pts_array.tdims)
+    target_point_count = math.prod(target_points_array.tdims)
+    points = np.reshape(input_pts_view, (source_point_count, math.prod(input_pts_array.cdims)))
+    target_points = np.reshape(target_points_view, (target_point_count, math.prod(target_points_array.cdims)))
+    values = np.reshape(input_data_view, (source_point_count, *input_data_array.cdims))
+
+    interpolated_values = griddata(points=points, values=values, xi=target_points, method=method_str, fill_value=fill_value, rescale=rescale_pts)
+    interpolated_data_view[:] = np.reshape(interpolated_values, interpolated_data_view.shape)
 
     return nx.Result()
 

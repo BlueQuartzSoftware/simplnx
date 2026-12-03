@@ -75,15 +75,15 @@ Parameters VerifyTriangleWindingFilter::parameters() const
 
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Face Data"});
-  params.insert(std::make_unique<ArraySelectionParameter>(k_LabelsPath_Key, "Face labels or Region Ids Array",
-                                                          "The path to the face labels or region ids array, **MUST** reside in target surface mesh (Triangle Geom)", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypeSetType{DataType::int32}));
+  params.insert(std::make_unique<ArraySelectionParameter>(
+      k_LabelsPath_Key, "Face labels or Region Ids Array", "The path to the face labels or region ids array, **MUST** reside in target surface mesh (Triangle Geom)", DataPath{},
+      GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{1}, {2}}));
 
   params.insertSeparator(Parameters::Separator{"Optional"});
   params.insertLinkableParameter(
       std::make_unique<BoolParameter>(k_RepairNormals_Key, "Repair Triangle Normals", "If enabled, the triangle normals will be recomputed if the triangle normals exist", true));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_TriangleNormalsPath_Key, "Triangle Normals Array", "The path to the triangle normals array", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypeSetType{DataType::float64}, ArraySelectionParameter::AllowedComponentShapesType{{3}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_TriangleNormalsPath_Key, "Triangle Normals Array", "The path to the triangle normals array", DataPath{}, GetDataArrayOnlyTypes(),
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::float64}, ArraySelectionParameter::AllowedComponentShapesType{{3}}));
 
   params.linkParameters(k_RepairNormals_Key, k_TriangleNormalsPath_Key, true);
 
@@ -113,13 +113,6 @@ IFilter::PreflightResult VerifyTriangleWindingFilter::preflightImpl(const DataSt
     return MakePreflightErrorResult(-25741, fmt::format("Error trying to locate parent TriangleGeometry on path {}", pLabelsPath.toString()));
   }
 
-  usize numComp = dataStructure.getDataAs<IDataArray>(pLabelsPath)->getNumberOfComponents();
-  if(numComp != 1 && numComp != 2)
-  {
-    return MakePreflightErrorResult(
-        -25742, fmt::format("Input labels array must be 1 component (Region Ids) or 2 component (Face Labels). Supplied array {} has {} components.", pLabelsPath.getTargetName(), numComp));
-  }
-
   if(filterArgs.value<BoolParameter::ValueType>(k_RepairNormals_Key))
   {
     nx::core::Result<OutputActions> resultOutputActions;
@@ -128,29 +121,18 @@ IFilter::PreflightResult VerifyTriangleWindingFilter::preflightImpl(const DataSt
 
     const auto* triangleGeomPtr = dataStructure.getDataAs<INodeGeometry2D>(targetGeomResult.value());
 
-    const auto* existingNormalsPtr = dataStructure.getDataAs<Float64ArrayType>(pNormalsArrayPath);
-    if(existingNormalsPtr != nullptr)
-    {
-      if(existingNormalsPtr->getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces() || existingNormalsPtr->getNumberOfComponents() != 3)
-      {
-        resultOutputActions.value().appendAction(std::make_unique<RenameDataAction>(pNormalsArrayPath, ::k_TempName));
-        resultOutputActions.value().appendAction(
-            std::make_unique<CreateArrayAction>(nx::core::DataType::float64, std::vector<usize>{triangleGeomPtr->getNumberOfFaces()}, std::vector<usize>{3}, pNormalsArrayPath));
-        resultOutputActions.value().appendDeferredAction(std::make_unique<DeleteDataAction>(pNormalsArrayPath.getParent().createChildPath(::k_TempName)));
-      }
-
-      resultOutputActions.value().appendDataObjectModificationNotification(pNormalsArrayPath, DataObjectModification::ModifiedType::Modified);
-      return {.output_actions = std::move(resultOutputActions)};
-    }
-    const auto* existingObjectPtr = dataStructure.getDataAs<DataObject>(pNormalsArrayPath);
-    if(existingObjectPtr != nullptr)
+    // The normals parameter guarantees a float64 DataArray with three components. Replace it when its tuple count does not match the faces.
+    const auto& existingNormals = dataStructure.getDataRefAs<Float64ArrayType>(pNormalsArrayPath);
+    if(existingNormals.getNumberOfTuples() != triangleGeomPtr->getNumberOfFaces())
     {
       resultOutputActions.value().appendAction(std::make_unique<RenameDataAction>(pNormalsArrayPath, ::k_TempName));
       resultOutputActions.value().appendAction(
           std::make_unique<CreateArrayAction>(nx::core::DataType::float64, std::vector<usize>{triangleGeomPtr->getNumberOfFaces()}, std::vector<usize>{3}, pNormalsArrayPath));
       resultOutputActions.value().appendDeferredAction(std::make_unique<DeleteDataAction>(pNormalsArrayPath.getParent().createChildPath(::k_TempName)));
-      return {.output_actions = std::move(resultOutputActions)};
     }
+
+    resultOutputActions.value().appendDataObjectModificationNotification(pNormalsArrayPath, DataObjectModification::ModifiedType::Modified);
+    return {.output_actions = std::move(resultOutputActions)};
   }
 
   return {};

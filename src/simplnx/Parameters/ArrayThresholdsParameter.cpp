@@ -2,7 +2,7 @@
 
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
-#include "simplnx/Utilities/StringUtilities.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
@@ -98,30 +98,11 @@ Result<> ArrayThresholdsParameter::validatePath(const DataStructure& dataStructu
     return nx::core::MakeErrorResult(nx::core::filter_parameter::constants::k_ValidateTypeError, fmt::format("{}Object at path '{}' must be a DataArray.", prefix, dataPath.toString()));
   }
 
-  if(!m_RequiredComponentShapes.empty())
+  if(!IsComponentShapeCompatible(dataArrayPtr->getComponentShape(), m_RequiredComponentShapes))
   {
-    std::string compStr;
-    bool foundMatch = false;
-    for(const auto& compShape : m_RequiredComponentShapes)
-    {
-      if(compShape == dataArrayPtr->getComponentShape())
-      {
-        foundMatch = true;
-        break;
-      }
-      compStr += string_utilities::Number(compShape[0]);
-      for(usize i = 1; i < compShape.size(); ++i)
-      {
-        compStr += " x " + string_utilities::Number(compShape[i]);
-      }
-      compStr += " or ";
-    }
-    if(!foundMatch)
-    {
-      compStr.erase(compStr.size() - 4); // Remove trailing " or "
-      return nx::core::MakeErrorResult<>(nx::core::filter_parameter::constants::k_ValidateTupleShapeValue,
-                                         fmt::format("{}Object at path '{}' must have a component shape of {}.", prefix, dataPath.toString(), compStr));
-    }
+    return nx::core::MakeErrorResult<>(nx::core::filter_parameter::constants::k_ValidateTupleShapeValue,
+                                       fmt::format("{}Array at path '{}' has component shape {}. Required component shape: {}. {}", prefix, dataPath.toString(),
+                                                   FormatComponentShape(dataArrayPtr->getComponentShape()), FormatComponentShapes(m_RequiredComponentShapes), k_ComponentShapeCompatibilityNote));
   }
 
   return {};

@@ -4,7 +4,9 @@
 #include "simplnx/Filter/FilterHandle.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
+#include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/DataObjectUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
@@ -173,48 +175,62 @@ static bool CheckVectorPrimitive(std::ostream& rstStream, const nx::core::AnyPar
 }
 
 /**
- *
- * @param rstStream
- * @param paramValue
- * @return
+ * @brief Writes the declared array kinds, element types and component shapes of an array selection parameter.
+ * @param rstStream The stream that receives the notes.
+ * @param parameter An ArraySelectionParameter or a MultiArraySelectionParameter.
+ */
+template <class ArraySelectionParameterType>
+static void WriteArraySelectionNotes(std::ostream& rstStream, const ArraySelectionParameterType& parameter)
+{
+  const auto arrayKinds = nx::core::IArray::StringListFromArrayType(parameter.allowedArrayTypes());
+  rstStream << "Allowed Array Kinds: " << fmt::format("{}", fmt::join(arrayKinds, ", "));
+  const auto allowedDataTypes = parameter.allowedDataTypes();
+  if(!allowedDataTypes.empty())
+  {
+    std::vector<std::string> elementTypes;
+    for(const auto dataType : allowedDataTypes)
+    {
+      elementTypes.push_back(nx::core::DataTypeToString(dataType).str());
+    }
+    rstStream << ". Allowed Element Types: " << fmt::format("{}", fmt::join(elementTypes, ", "));
+  }
+  const auto compShapes = parameter.requiredComponentShapes();
+  if(!compShapes.empty())
+  {
+    rstStream << ". Comp. Shape: " << nx::core::FormatComponentShapes(compShapes) << ". " << nx::core::k_ComponentShapeCompatibilityNote;
+  }
+}
+
+/**
+ * @brief Writes the table row of an ArraySelectionParameter or a MultiArraySelectionParameter with its declared restrictions.
+ * @param rstStream The stream that receives the row.
+ * @param paramValue The parameter to document.
+ * @return True when the parameter is an array selection parameter and the row was written.
  */
 static bool CheckArraySelectionParameter(std::ostream& rstStream, const nx::core::AnyParameterType& paramValue)
 {
-  static const std::set<nx::core::Uuid> param = {nx::core::Uuid::FromString("ab047a7f-f9ab-4e6f-99b5-610e7b69fc5b").value()};
+  const auto* singlePtr = dynamic_cast<const ArraySelectionParameter*>(paramValue.get());
+  const auto* multiPtr = dynamic_cast<const MultiArraySelectionParameter*>(paramValue.get());
+  if(singlePtr == nullptr && multiPtr == nullptr)
+  {
+    return false;
+  }
 
   std::string paramTypeName = ParameterNamesByUuid[paramValue->uuid()];
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "simplnx.", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Parameter", "");
   paramTypeName = nx::core::string_utilities::Replace(paramTypeName, "Selection", " Selection");
-  const ArraySelectionParameter* paramPtr = dynamic_cast<const ArraySelectionParameter*>(paramValue.get());
-  if(paramPtr != nullptr)
+  rstStream << "| " << paramValue->humanName() << " | " << paramTypeName << " | ";
+  if(singlePtr != nullptr)
   {
-    rstStream << "| " << paramValue->humanName() << " | " << paramTypeName << " | Allowed Types: ";
-    auto allowedTypes = paramPtr->allowedTypes();
-    int i = 0;
-    for(const auto& allowedType : allowedTypes)
-    {
-      rstStream << nx::core::DataTypeToString(allowedType).str();
-      i++;
-      if(i != allowedTypes.size())
-      {
-        rstStream << ", ";
-      }
-    }
-    auto compShapes = paramPtr->requiredComponentShapes();
-    if(!compShapes.empty())
-    {
-      rstStream << " Comp. Shape: ";
-    }
-    for(const auto& compShape : compShapes)
-    {
-      rstStream << fmt::format("{}", fmt::join(compShape, ","));
-    }
-    rstStream << " | " << paramValue->helpText() << " |\n";
-    return true;
+    WriteArraySelectionNotes(rstStream, *singlePtr);
   }
-
-  return false;
+  else
+  {
+    WriteArraySelectionNotes(rstStream, *multiPtr);
+  }
+  rstStream << " | " << paramValue->helpText() << " |\n";
+  return true;
 }
 
 static bool CheckGeometrySelectionParameter(std::ostream& rstStream, const nx::core::AnyParameterType& paramValue)

@@ -3,6 +3,7 @@
 #include "UnaryFilterTestUtils.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/MaskEngine.hpp"
@@ -256,7 +257,7 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight guards (Outside Value r
     buildInt8(dataStructure, 2);
     auto result = filter.preflight(dataStructure, makeArgs(0.0));
     REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().front().code == -8105);
+    REQUIRE(result.output_actions.errors().front().code == filter_parameter::constants::k_ValidateTupleShapeValue);
   }
 }
 
@@ -266,7 +267,7 @@ namespace
 // 0 / nonzeroValue) under one geometry, for the integer-mask-type execute coverage below. The filter supports
 // uint8/uint16/uint32 masks; only uint8 was exercised elsewhere, so this covers the uint16 and uint32 paths.
 template <class MaskT>
-void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzeroValue)
+void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzeroValue, const ShapeType& maskComponentShape = {1})
 {
   const ShapeType cellShape = {dim, dim, dim};
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
@@ -284,7 +285,7 @@ void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzero
   {
     inRef.setValue(i, static_cast<float32>(i + 1));
   }
-  auto maskStore = data_store_utilities::CreateDataStore<MaskT>(dataStructure, DataPath({"Image Geometry", "CellData", "Mask"}), cellShape, {1});
+  auto maskStore = data_store_utilities::CreateDataStore<MaskT>(dataStructure, DataPath({"Image Geometry", "CellData", "Mask"}), cellShape, maskComponentShape);
   auto* maskArrayPtr = DataArray<MaskT>::Create(dataStructure, "Mask", maskStore, cellAmPtr->getId());
   auto& maskRef = maskArrayPtr->getDataStoreRef();
   for(usize t = 0; t < numTuples; ++t)
@@ -296,7 +297,7 @@ void BuildTypedMaskInputs(DataStructure& dataStructure, usize dim, MaskT nonzero
 // Runs MaskImageFilter with a mask of element type MaskT and asserts the keep/discard semantics directly
 // (mask != 0 -> keep the input value; mask == 0 -> the Outside Value), the same rule the engine applies.
 template <class MaskT>
-void RunMaskTypeKeepDiscard(MaskT nonzeroValue)
+void RunMaskTypeKeepDiscard(MaskT nonzeroValue, const ShapeType& maskComponentShape = {1})
 {
   unit_test::LoadPlugins();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -304,7 +305,7 @@ void RunMaskTypeKeepDiscard(MaskT nonzeroValue)
   const float64 outsideValue = -7.0;
 
   DataStructure dataStructure;
-  BuildTypedMaskInputs<MaskT>(dataStructure, k_Dim, nonzeroValue);
+  BuildTypedMaskInputs<MaskT>(dataStructure, k_Dim, nonzeroValue, maskComponentShape);
 
   MaskImageFilter filter;
   Arguments args;
@@ -336,16 +337,19 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: uint16 mask keep/discard", "[NXIm
   RunMaskTypeKeepDiscard<uint16>(uint16{40000}); // nonzero beyond the uint8 range, exercising the uint16 mask path
 }
 
+TEST_CASE("NXImageProcessing::MaskImageFilter: scalar mask with component shape {1, 1}", "[NXImageProcessing][MaskImageFilter]")
+{
+  // A one-component mask read from a file can carry the shape {1, 1}; it is the same scalar mask as {1}.
+  RunMaskTypeKeepDiscard<uint8>(uint8{1}, ShapeType{1, 1});
+}
+
 TEST_CASE("NXImageProcessing::MaskImageFilter: uint32 mask keep/discard", "[NXImageProcessing][MaskImageFilter]")
 {
   RunMaskTypeKeepDiscard<uint32>(uint32{3000000000U}); // nonzero beyond the uint16 range, exercising the uint32 mask path
 }
 
-// Additional preflight guards not covered by the Outside-Value / mask-component test above: the mask must be
-// uint8/uint16/uint32 (a valid-but-wrong integer type -> -8100), and must have the same tuple count as the
-// input (-8101). The mask param is restricted to integer scalar types, so int32 passes parameter validation
-// yet trips the filter's uint8/uint16/uint32-only guard.
-TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type (-8100) and tuple mismatch (-8101)", "[NXImageProcessing][MaskImageFilter]")
+// The mask selection accepts uint8, uint16, or uint32. The filter compares its tuple count to the image.
+TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type and tuple mismatch (-8101)", "[NXImageProcessing][MaskImageFilter]")
 {
   unit_test::LoadPlugins();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -362,7 +366,7 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type
 
   MaskImageFilter filter;
 
-  SECTION("wrong mask type (int32) -> -8100")
+  SECTION("wrong mask type (int32)")
   {
     DataStructure dataStructure;
     const ShapeType cellShape = {2, 2, 2};
@@ -379,7 +383,7 @@ TEST_CASE("NXImageProcessing::MaskImageFilter: Preflight rejects wrong mask type
 
     auto result = filter.preflight(dataStructure, makeArgs());
     REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().front().code == -8100);
+    REQUIRE(result.output_actions.errors().front().code == filter_parameter::constants::k_ValidateAllowedTypeError);
   }
 
   SECTION("mask/input tuple mismatch -> -8101")
