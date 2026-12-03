@@ -34,7 +34,7 @@ const DataPath k_FeatureIdsPath = k_CellDataPath.createChildPath("FeatureIds");
 const DataPath k_MaskPath = k_CellDataPath.createChildPath("Mask");
 const DataPath k_PhasesPath = k_CellDataPath.createChildPath("Phases");
 const DataPath k_EulerAnglesPath = k_CellDataPath.createChildPath("EulerAngles");
-constexpr StringLiteral k_SeedArrayName = "PottsModel SeedValue";
+constexpr StringLiteralType k_SeedArrayName = "PottsModel SeedValue";
 
 struct TestData
 {
@@ -51,7 +51,7 @@ std::vector<int32> CreateRandomFeatureIds(usize count, int32 maximumFeatureId, u
   return values;
 }
 
-TestData CreateTestData(const SizeVec3& dimensions, const std::vector<int32>& featureIds)
+TestData CreateTestData(const SizeVec3Type& dimensions, const std::vector<int32>& featureIds)
 {
   TestData testData;
   testData.inputFeatureIds = featureIds;
@@ -62,8 +62,8 @@ TestData CreateTestData(const SizeVec3& dimensions, const std::vector<int32>& fe
   auto* cellData = AttributeMatrix::Create(testData.dataStructure, k_CellDataPath.getTargetName(), cellShape, imageGeom->getId());
   imageGeom->setCellData(*cellData);
 
-  auto featureIdsStore = DataStoreUtilities::CreateDataStore<int32>(testData.dataStructure, k_FeatureIdsPath, cellShape, {1});
-  auto* featureIdsArray = Int32Array::Create(testData.dataStructure, k_FeatureIdsPath.getTargetName(), featureIdsStore, cellData->getId());
+  auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(testData.dataStructure, k_FeatureIdsPath, cellShape, {1});
+  auto* featureIdsArray = Int32ArrayType::Create(testData.dataStructure, k_FeatureIdsPath.getTargetName(), featureIdsStore, cellData->getId());
   REQUIRE(featureIdsArray != nullptr);
   REQUIRE(featureIds.size() == featureIdsArray->getNumberOfTuples());
   std::copy(featureIds.cbegin(), featureIds.cend(), featureIdsArray->begin());
@@ -76,12 +76,12 @@ void AddGrainConstantCellData(DataStructure& dataStructure, const ShapeType& tup
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath));
   const auto& cellData = dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath);
 
-  auto phasesStore = DataStoreUtilities::CreateDataStore<int32>(dataStructure, k_PhasesPath, tupleShape, {1});
-  auto* phases = Int32Array::Create(dataStructure, k_PhasesPath.getTargetName(), phasesStore, cellData.getId());
+  auto phasesStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_PhasesPath, tupleShape, {1});
+  auto* phases = Int32ArrayType::Create(dataStructure, k_PhasesPath.getTargetName(), phasesStore, cellData.getId());
   REQUIRE(phases != nullptr);
 
-  auto eulerAnglesStore = DataStoreUtilities::CreateDataStore<float32>(dataStructure, k_EulerAnglesPath, tupleShape, {3});
-  auto* eulerAngles = Float32Array::Create(dataStructure, k_EulerAnglesPath.getTargetName(), eulerAnglesStore, cellData.getId());
+  auto eulerAnglesStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_EulerAnglesPath, tupleShape, {3});
+  auto* eulerAngles = Float32ArrayType::Create(dataStructure, k_EulerAnglesPath.getTargetName(), eulerAnglesStore, cellData.getId());
   REQUIRE(eulerAngles != nullptr);
 
   for(usize cellIndex = 0; cellIndex < featureIds.size(); cellIndex++)
@@ -112,8 +112,8 @@ Arguments CreateArguments(int32 iterations = 10, float64 temperature = 273.0, bo
 
 std::vector<int32> CopyFeatureIds(const DataStructure& dataStructure)
 {
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32Array>(k_FeatureIdsPath));
-  const auto& featureIds = dataStructure.getDataRefAs<Int32Array>(k_FeatureIdsPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
+  const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
   return {featureIds.cbegin(), featureIds.cend()};
 }
 
@@ -148,16 +148,16 @@ usize CountDistinctNonzeroIds(const std::vector<int32>& featureIds)
 
 void RequireCellDataMatchesFeatureIds(const DataStructure& dataStructure, bool checkEulerAngles)
 {
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32Array>(k_FeatureIdsPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32Array>(k_PhasesPath));
-  const auto& featureIds = dataStructure.getDataRefAs<Int32Array>(k_FeatureIdsPath);
-  const auto& phases = dataStructure.getDataRefAs<Int32Array>(k_PhasesPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath));
+  const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
+  const auto& phases = dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath);
 
-  const Float32Array* eulerAngles = nullptr;
+  const Float32ArrayType* eulerAngles = nullptr;
   if(checkEulerAngles)
   {
-    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath));
-    eulerAngles = &dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath));
+    eulerAngles = &dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath);
   }
 
   for(usize cellIndex = 0; cellIndex < featureIds.getNumberOfTuples(); cellIndex++)
@@ -176,7 +176,7 @@ void RequireCellDataMatchesFeatureIds(const DataStructure& dataStructure, bool c
 template <typename T>
 void AddMask(DataStructure& dataStructure, const ShapeType& tupleShape, const std::vector<uint8>& maskValues)
 {
-  auto maskStore = DataStoreUtilities::CreateDataStore<T>(dataStructure, k_MaskPath, tupleShape, {1});
+  auto maskStore = data_store_utilities::CreateDataStore<T>(dataStructure, k_MaskPath, tupleShape, {1});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath));
   auto* mask = DataArray<T>::Create(dataStructure, k_MaskPath.getTargetName(), maskStore, dataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath).getId());
   REQUIRE(mask != nullptr);
@@ -191,14 +191,14 @@ void RequirePreflightError(const DataStructure& dataStructure, const Arguments& 
 {
   PottsModelFilter filter;
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-  REQUIRE(preflightResult.outputActions.errors()[0].code == expectedCode);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == expectedCode);
 }
 } // namespace
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   SECTION("Iterations must be positive")
   {
@@ -219,8 +219,8 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
   SECTION("Feature IDs must be in image cell data")
   {
     DataStructure dataStructure;
-    auto featureIdsStore = DataStoreUtilities::CreateDataStore<int32>(dataStructure, DataPath({"FeatureIds"}), {4, 4, 1}, {1});
-    REQUIRE(Int32Array::Create(dataStructure, "FeatureIds", featureIdsStore) != nullptr);
+    auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"FeatureIds"}), {4, 4, 1}, {1});
+    REQUIRE(Int32ArrayType::Create(dataStructure, "FeatureIds", featureIdsStore) != nullptr);
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
     RequirePreflightError(dataStructure, args, -72002);
@@ -229,8 +229,8 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
   SECTION("Mask must be in image cell data")
   {
     auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 1));
-    auto maskStore = DataStoreUtilities::CreateDataStore<uint8>(testData.dataStructure, DataPath({"Mask"}), {4, 4, 1}, {1});
-    REQUIRE(UInt8Array::Create(testData.dataStructure, "Mask", maskStore) != nullptr);
+    auto maskStore = data_store_utilities::CreateDataStore<uint8>(testData.dataStructure, DataPath({"Mask"}), {4, 4, 1}, {1});
+    REQUIRE(UInt8ArrayType::Create(testData.dataStructure, "Mask", maskStore) != nullptr);
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_UseMask_Key, std::make_any<bool>(true));
     args.insertOrAssign(PottsModelFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Mask"})));
@@ -244,8 +244,8 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
     maskImageGeom->setDimensions({2, 2, 1});
     auto* maskCellData = AttributeMatrix::Create(testData.dataStructure, "CellData", {1, 2, 2}, maskImageGeom->getId());
     maskImageGeom->setCellData(*maskCellData);
-    auto maskStore = DataStoreUtilities::CreateDataStore<uint8>(testData.dataStructure, DataPath({"MaskGeometry", "CellData", "Mask"}), {1, 2, 2}, {1});
-    REQUIRE(UInt8Array::Create(testData.dataStructure, "Mask", maskStore, maskCellData->getId()) != nullptr);
+    auto maskStore = data_store_utilities::CreateDataStore<uint8>(testData.dataStructure, DataPath({"MaskGeometry", "CellData", "Mask"}), {1, 2, 2}, {1});
+    REQUIRE(UInt8ArrayType::Create(testData.dataStructure, "Mask", maskStore, maskCellData->getId()) != nullptr);
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_UseMask_Key, std::make_any<bool>(true));
     args.insertOrAssign(PottsModelFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"MaskGeometry", "CellData", "Mask"})));
@@ -262,21 +262,21 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Preflight Errors", "[SimplnxCore][Pott
   {
     auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 1));
     const DataPath outsideArrayPath({"OutsideArray"});
-    auto outsideArrayStore = DataStoreUtilities::CreateDataStore<float32>(testData.dataStructure, outsideArrayPath, {16}, {1});
-    REQUIRE(Float32Array::Create(testData.dataStructure, outsideArrayPath.getTargetName(), outsideArrayStore) != nullptr);
+    auto outsideArrayStore = data_store_utilities::CreateDataStore<float32>(testData.dataStructure, outsideArrayPath, {16}, {1});
+    REQUIRE(Float32ArrayType::Create(testData.dataStructure, outsideArrayPath.getTargetName(), outsideArrayStore) != nullptr);
     auto args = CreateArguments();
     args.insertOrAssign(PottsModelFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{outsideArrayPath}));
     PottsModelFilter filter;
     auto preflightResult = filter.preflight(testData.dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-    REQUIRE(preflightResult.outputActions.errors()[0].code == -72007);
-    REQUIRE(preflightResult.outputActions.errors()[0].message.find(outsideArrayPath.toString()) != std::string::npos);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -72007);
+    REQUIRE(preflightResult.output_actions.errors()[0].message.find(outsideArrayPath.toString()) != std::string::npos);
   }
 }
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Execute Error With No Eligible Cells", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   auto testData = CreateTestData({4, 4, 1}, std::vector<int32>(16, 0));
 
   PottsModelFilter filter;
@@ -287,7 +287,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Execute Error With No Eligible Cells",
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Deterministic Seed", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_CellCount = 32 * 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 89421);
   auto first = CreateTestData({32, 32, 1}, inputFeatureIds);
@@ -306,13 +306,13 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Deterministic Seed", "[SimplnxCore][Po
   const uint64 checksum = ComputeFeatureIdsChecksum(firstOutput);
   INFO("FeatureIds FNV-1a checksum: " << checksum);
   REQUIRE(checksum == 11889281029680066244ULL);
-  REQUIRE_NOTHROW(first.dataStructure.getDataRefAs<UInt64Array>(DataPath({k_SeedArrayName})));
-  REQUIRE(first.dataStructure.getDataRefAs<UInt64Array>(DataPath({k_SeedArrayName}))[0] == 12345);
+  REQUIRE_NOTHROW(first.dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({k_SeedArrayName})));
+  REQUIRE(first.dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({k_SeedArrayName}))[0] == 12345);
 }
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Progress Feedback", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 64;
   constexpr usize k_CellCount = k_Dimension * k_Dimension * k_Dimension;
   constexpr int32 k_Iterations = 120;
@@ -375,12 +375,12 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Progress Feedback", "[SimplnxCore][Pot
   INFO("Example iteration message: " << exampleIterationMessage);
   REQUIRE(exampleIterationMessage.starts_with("Iteration "));
   REQUIRE(exampleIterationMessage.find(" of ") != std::string::npos);
-  UnitTest::CheckArraysInheritTupleDims(testData.dataStructure);
+  unit_test::CheckArraysInheritTupleDims(testData.dataStructure);
 }
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Timing", "[.PottsTiming]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 128;
   constexpr usize k_CellCount = k_Dimension * k_Dimension * k_Dimension;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 2000, 57291);
@@ -396,7 +396,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Timing", "[.PottsTiming]")
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 16;
   const ShapeType tupleShape = {1, k_Dimension, k_Dimension};
   const auto inputFeatureIds = CreateRandomFeatureIds(k_Dimension * k_Dimension, 20, 61927);
@@ -412,15 +412,15 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[Si
 
     REQUIRE(CopyFeatureIds(testData.dataStructure) != inputFeatureIds);
     RequireCellDataMatchesFeatureIds(testData.dataStructure, true);
-    UnitTest::CheckArraysInheritTupleDims(testData.dataStructure);
+    unit_test::CheckArraysInheritTupleDims(testData.dataStructure);
   }
 
   SECTION("Ignored arrays retain their input tuples")
   {
     auto testData = CreateTestData({k_Dimension, k_Dimension, 1}, inputFeatureIds);
     AddGrainConstantCellData(testData.dataStructure, tupleShape, inputFeatureIds);
-    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath));
-    const auto& inputEulerAnglesArray = testData.dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath);
+    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath));
+    const auto& inputEulerAnglesArray = testData.dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath);
     const std::vector<float32> inputEulerAngles(inputEulerAnglesArray.cbegin(), inputEulerAnglesArray.cend());
 
     auto args = CreateArguments(5, 273.0, false, 12345);
@@ -431,11 +431,11 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[Si
 
     REQUIRE(CopyFeatureIds(testData.dataStructure) != inputFeatureIds);
     RequireCellDataMatchesFeatureIds(testData.dataStructure, false);
-    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath));
-    const auto& outputEulerAnglesArray = testData.dataStructure.getDataRefAs<Float32Array>(k_EulerAnglesPath);
+    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath));
+    const auto& outputEulerAnglesArray = testData.dataStructure.getDataRefAs<Float32ArrayType>(k_EulerAnglesPath);
     const std::vector<float32> outputEulerAngles(outputEulerAnglesArray.cbegin(), outputEulerAnglesArray.cend());
     REQUIRE(std::memcmp(outputEulerAngles.data(), inputEulerAngles.data(), inputEulerAngles.size() * sizeof(float32)) == 0);
-    UnitTest::CheckArraysInheritTupleDims(testData.dataStructure);
+    unit_test::CheckArraysInheritTupleDims(testData.dataStructure);
   }
 
   SECTION("The mask array remains unchanged")
@@ -456,17 +456,17 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Cell Data Follows Accepted Spin", "[Si
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
     REQUIRE(CopyFeatureIds(testData.dataStructure) != inputFeatureIds);
-    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<UInt8Array>(k_MaskPath));
-    const auto& outputMask = testData.dataStructure.getDataRefAs<UInt8Array>(k_MaskPath);
+    REQUIRE_NOTHROW(testData.dataStructure.getDataRefAs<UInt8ArrayType>(k_MaskPath));
+    const auto& outputMask = testData.dataStructure.getDataRefAs<UInt8ArrayType>(k_MaskPath);
     REQUIRE(std::vector<uint8>(outputMask.cbegin(), outputMask.cend()) == maskValues);
     RequireCellDataMatchesFeatureIds(testData.dataStructure, true);
-    UnitTest::CheckArraysInheritTupleDims(testData.dataStructure);
+    unit_test::CheckArraysInheritTupleDims(testData.dataStructure);
   }
 }
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Coarsening", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_CellCount = 32 * 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 72631);
   auto testData = CreateTestData({32, 32, 1}, inputFeatureIds);
@@ -483,7 +483,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Coarsening", "[SimplnxCore][PottsModel
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Three-Dimensional Execution", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_CellCount = 16 * 16 * 16;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_CellCount, 200, 65390);
 
@@ -508,7 +508,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Three-Dimensional Execution", "[Simpln
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Zero Feature IDs Remain Unchanged", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   auto inputFeatureIds = CreateRandomFeatureIds(32 * 32, 100, 45190);
   for(usize index = 0; index < inputFeatureIds.size(); index += 17)
   {
@@ -531,7 +531,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: Zero Feature IDs Remain Unchanged", "[
 
 TEST_CASE("SimplnxCore::PottsModelFilter: Masked Cells Remain Unchanged", "[SimplnxCore][PottsModelFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   constexpr usize k_Dimension = 32;
   const auto inputFeatureIds = CreateRandomFeatureIds(k_Dimension * k_Dimension, 100, 18274);
   std::vector<uint8> maskValues(inputFeatureIds.size(), 1);
@@ -602,7 +602,7 @@ TEST_CASE("SimplnxCore::PottsModelFilter: FromSIMPLJson", "[SimplnxCore][PottsMo
 TEST_CASE("SimplnxCore::PottsModelFilter: SIMPL Backwards Compatibility", "[SimplnxCore][PottsModelFilter][BackwardsCompatibility]")
 {
   auto app = Application::GetOrCreateInstance();
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   auto filterList = app->getFilterList();
 
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "PottsModelFilter.json";

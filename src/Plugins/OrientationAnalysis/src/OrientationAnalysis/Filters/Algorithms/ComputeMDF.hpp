@@ -12,11 +12,11 @@
 
 namespace nx::core
 {
-inline constexpr StringLiteral k_MDFArrayName = "MDF";
-inline constexpr StringLiteral k_AngleDistributionAMName = "Angle Distribution";
-inline constexpr StringLiteral k_AnglesArrayName = "Angles";
-inline constexpr StringLiteral k_MDFDensityArrayName = "MDF Density";
-inline constexpr StringLiteral k_RandomDensityArrayName = "Random Density";
+inline constexpr StringLiteralType k_MDFArrayName = "MDF";
+inline constexpr StringLiteralType k_AngleDistributionAMName = "Angle Distribution";
+inline constexpr StringLiteralType k_AnglesArrayName = "Angles";
+inline constexpr StringLiteralType k_MDFDensityArrayName = "MDF Density";
+inline constexpr StringLiteralType k_RandomDensityArrayName = "Random Density";
 
 inline std::string PhaseGroupName(int32 p)
 {

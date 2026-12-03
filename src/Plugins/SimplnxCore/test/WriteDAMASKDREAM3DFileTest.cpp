@@ -48,7 +48,7 @@ const DataPath k_OutputPhaseNamesPath = k_OutputEnsembleDataPath.createChildPath
 template <typename T>
 DataArray<T>& CreateArray(DataStructure& dataStructure, const DataPath& path, const ShapeType& tupleShape, const ShapeType& componentShape, const std::vector<T>& values, DataObject::IdType parentId)
 {
-  auto store = DataStoreUtilities::CreateDataStore<T>(dataStructure, path, tupleShape, componentShape);
+  auto store = data_store_utilities::CreateDataStore<T>(dataStructure, path, tupleShape, componentShape);
   auto* array = DataArray<T>::Create(dataStructure, path.getTargetName(), store, parentId);
   REQUIRE(array != nullptr);
   REQUIRE(values.size() == array->getSize());
@@ -62,8 +62,8 @@ DataStructure CreateDataStructure()
   auto* imageGeom = ImageGeom::Create(dataStructure, k_SourceGeomPath.getTargetName());
   REQUIRE(imageGeom != nullptr);
   imageGeom->setDimensions({2, 2, 1});
-  imageGeom->setSpacing({2.0F, 3.0F, 4.0F});
-  imageGeom->setOrigin({5.0F, 6.0F, 7.0F});
+  REQUIRE(imageGeom->setSpacing({2.0F, 3.0F, 4.0F}).valid());
+  REQUIRE(imageGeom->setOrigin({5.0F, 6.0F, 7.0F}).valid());
   imageGeom->setUnits(IGeometry::LengthUnit::Micrometer);
 
   const ShapeType cellShape = {1, 2, 2};
@@ -110,7 +110,7 @@ Arguments CreateArguments(const fs::path& outputFile, ChoicesParameter::ValueTyp
 
 DataStructure ReadOutput(const fs::path& outputFile)
 {
-  auto readResult = DREAM3D::ReadFile(outputFile);
+  auto readResult = dream3d::ReadFile(outputFile);
   SIMPLNX_RESULT_REQUIRE_VALID(readResult);
   return std::move(readResult.value().second);
 }
@@ -119,7 +119,7 @@ void CheckGeometry(const DataStructure& outputDataStructure)
 {
   REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<ImageGeom>(k_OutputGeomPath));
   const auto& outputGeom = outputDataStructure.getDataRefAs<ImageGeom>(k_OutputGeomPath);
-  REQUIRE(outputGeom.getDimensions() == SizeVec3(2, 2, 1));
+  REQUIRE(outputGeom.getDimensions() == SizeVec3Type(2, 2, 1));
   REQUIRE(outputGeom.getUnits() == IGeometry::LengthUnit::Meter);
   REQUIRE(outputGeom.getSpacing()[0] == Approx(2.0e-6));
   REQUIRE(outputGeom.getSpacing()[1] == Approx(3.0e-6));
@@ -132,7 +132,7 @@ void CheckGeometry(const DataStructure& outputDataStructure)
 
 TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Pointwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   DataStructure dataStructure = CreateDataStructure();
   const fs::path outputDir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile";
   fs::create_directories(outputDir);
@@ -144,17 +144,17 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Pointwise Export
   args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_UseCompression_Key, std::make_any<bool>(true));
   args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_CompressionLevel_Key, std::make_any<int32>(5));
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataStructure outputDataStructure = ReadOutput(outputFile);
   CheckGeometry(outputDataStructure);
-  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Float32Array>(k_OutputCellEulerPath));
-  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32Array>(k_OutputCellPhasesPath));
+  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Float32ArrayType>(k_OutputCellEulerPath));
+  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputCellPhasesPath));
   REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<StringArray>(k_OutputPhaseNamesPath));
-  UnitTest::CompareDataArrays<float32>(dataStructure.getDataRefAs<Float32Array>(k_SourceCellEulerPath), outputDataStructure.getDataRefAs<Float32Array>(k_OutputCellEulerPath));
-  UnitTest::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32Array>(k_SourceCellPhasesPath), outputDataStructure.getDataRefAs<Int32Array>(k_OutputCellPhasesPath));
+  unit_test::CompareDataArrays<float32>(dataStructure.getDataRefAs<Float32ArrayType>(k_SourceCellEulerPath), outputDataStructure.getDataRefAs<Float32ArrayType>(k_OutputCellEulerPath));
+  unit_test::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32ArrayType>(k_SourceCellPhasesPath), outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputCellPhasesPath));
   REQUIRE(outputDataStructure.getDataRefAs<StringArray>(k_OutputPhaseNamesPath).values() == std::vector<std::string>{"Unknown", "Ferrite", "Austenite"});
   REQUIRE_FALSE(outputDataStructure.containsData(k_OutputFeatureIdsPath));
   REQUIRE_FALSE(outputDataStructure.containsData(k_OutputFeatureDataPath));
@@ -162,15 +162,15 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Pointwise Export
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(k_SourceGeomPath));
   const auto& sourceGeom = dataStructure.getDataRefAs<ImageGeom>(k_SourceGeomPath);
-  REQUIRE(sourceGeom.getSpacing() == FloatVec3(2.0F, 3.0F, 4.0F));
-  REQUIRE(sourceGeom.getOrigin() == FloatVec3(5.0F, 6.0F, 7.0F));
+  REQUIRE(sourceGeom.getSpacing() == FloatVec3Type(2.0F, 3.0F, 4.0F));
+  REQUIRE(sourceGeom.getOrigin() == FloatVec3Type(5.0F, 6.0F, 7.0F));
   REQUIRE(sourceGeom.getUnits() == IGeometry::LengthUnit::Micrometer);
-  UnitTest::CheckArraysInheritTupleDims(outputDataStructure);
+  unit_test::CheckArraysInheritTupleDims(outputDataStructure);
 }
 
 TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Grainwise Export", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   DataStructure dataStructure = CreateDataStructure();
   const fs::path outputDir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile";
   fs::create_directories(outputDir);
@@ -180,28 +180,28 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Canonical Grainwise Export
   const WriteDAMASKDREAM3DFileFilter filter;
   Arguments args = CreateArguments(outputFile, 1, false);
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataStructure outputDataStructure = ReadOutput(outputFile);
   CheckGeometry(outputDataStructure);
-  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32Array>(k_OutputFeatureIdsPath));
-  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Float32Array>(k_OutputFeatureEulerPath));
-  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32Array>(k_OutputFeaturePhasesPath));
-  UnitTest::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32Array>(k_SourceFeatureIdsPath), outputDataStructure.getDataRefAs<Int32Array>(k_OutputFeatureIdsPath));
-  UnitTest::CompareDataArrays<float32>(dataStructure.getDataRefAs<Float32Array>(k_SourceFeatureEulerPath), outputDataStructure.getDataRefAs<Float32Array>(k_OutputFeatureEulerPath));
-  UnitTest::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32Array>(k_SourceFeaturePhasesPath), outputDataStructure.getDataRefAs<Int32Array>(k_OutputFeaturePhasesPath));
+  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputFeatureIdsPath));
+  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Float32ArrayType>(k_OutputFeatureEulerPath));
+  REQUIRE_NOTHROW(outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputFeaturePhasesPath));
+  unit_test::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32ArrayType>(k_SourceFeatureIdsPath), outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputFeatureIdsPath));
+  unit_test::CompareDataArrays<float32>(dataStructure.getDataRefAs<Float32ArrayType>(k_SourceFeatureEulerPath), outputDataStructure.getDataRefAs<Float32ArrayType>(k_OutputFeatureEulerPath));
+  unit_test::CompareDataArrays<int32>(dataStructure.getDataRefAs<Int32ArrayType>(k_SourceFeaturePhasesPath), outputDataStructure.getDataRefAs<Int32ArrayType>(k_OutputFeaturePhasesPath));
   REQUIRE_FALSE(outputDataStructure.containsData(k_OutputCellEulerPath));
   REQUIRE_FALSE(outputDataStructure.containsData(k_OutputCellPhasesPath));
   REQUIRE_FALSE(outputDataStructure.containsData(k_OutputEnsembleDataPath));
   REQUIRE_FALSE(outputDataStructure.containsData(k_SourceUnrelatedPath));
-  UnitTest::CheckArraysInheritTupleDims(outputDataStructure);
+  unit_test::CheckArraysInheritTupleDims(outputDataStructure);
 }
 
 TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[SimplnxCore][WriteDAMASKDREAM3DFileFilter]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
   const WriteDAMASKDREAM3DFileFilter filter;
   const fs::path outputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteDAMASKDREAM3DFile" / "invalid.dream3d";
 
@@ -211,20 +211,20 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[Simpl
     dataStructure.getDataRefAs<ImageGeom>(k_SourceGeomPath).setDimensions({5, 1, 1});
     Arguments args = CreateArguments(outputFile, 0, false);
     auto preflightResult = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-    REQUIRE(preflightResult.outputActions.errors()[0].code == -12105);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -12105);
   }
 
   SECTION("Feature Tuple Count")
   {
     DataStructure dataStructure = CreateDataStructure();
-    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32Array>(k_SourceFeaturePhasesPath));
-    auto resizeResult = dataStructure.getDataRefAs<Int32Array>(k_SourceFeaturePhasesPath).resizeTuples({2});
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_SourceFeaturePhasesPath));
+    auto resizeResult = dataStructure.getDataRefAs<Int32ArrayType>(k_SourceFeaturePhasesPath).resizeTuples({2});
     SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
     Arguments args = CreateArguments(outputFile, 1, false);
     auto preflightResult = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-    REQUIRE(preflightResult.outputActions.errors()[0].code == -12103);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -12103);
   }
 
   SECTION("Compression Level")
@@ -234,8 +234,8 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[Simpl
     args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_UseCompression_Key, std::make_any<bool>(true));
     args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_CompressionLevel_Key, std::make_any<int32>(0));
     auto preflightResult = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-    REQUIRE(preflightResult.outputActions.errors()[0].code == -12101);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -12101);
   }
 
   SECTION("Unknown Units Scale")
@@ -245,7 +245,7 @@ TEST_CASE("SimplnxCore::WriteDAMASKDREAM3DFileFilter: Preflight Errors", "[Simpl
     Arguments args = CreateArguments(outputFile, 0, false);
     args.insertOrAssign(WriteDAMASKDREAM3DFileFilter::k_ScaleToMeters_Key, std::make_any<float64>(0.0));
     auto preflightResult = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.outputActions);
-    REQUIRE(preflightResult.outputActions.errors()[0].code == -12104);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -12104);
   }
 }

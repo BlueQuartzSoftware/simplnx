@@ -32,17 +32,17 @@ ComputeMDF::~ComputeMDF() noexcept = default;
 Result<> ComputeMDF::operator()()
 {
   const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->ImageGeometryPath);
-  SizeVec3 dims = imageGeom.getDimensions();
-  FloatVec3 spacing = imageGeom.getSpacing();
+  SizeVec3Type dims = imageGeom.getDimensions();
+  FloatVec3Type spacing = imageGeom.getSpacing();
 
-  const auto& eulerAnglesRef = m_DataStructure.getDataRefAs<Float32Array>(m_InputValues->CellEulerAnglesArrayPath).getDataStoreRef();
-  const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32Array>(m_InputValues->CellPhasesArrayPath).getDataStoreRef();
-  const auto& featureIdsRef = m_DataStructure.getDataRefAs<Int32Array>(m_InputValues->FeatureIdsArrayPath).getDataStoreRef();
-  const auto& crystalStructuresRef = m_DataStructure.getDataRefAs<UInt32Array>(m_InputValues->CrystalStructuresArrayPath).getDataStoreRef();
+  const auto& eulerAnglesRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->CellEulerAnglesArrayPath).getDataStoreRef();
+  const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->CellPhasesArrayPath).getDataStoreRef();
+  const auto& featureIdsRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->FeatureIdsArrayPath).getDataStoreRef();
+  const auto& crystalStructuresRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->CrystalStructuresArrayPath).getDataStoreRef();
 
   std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
   const usize numEnsembles = crystalStructuresRef.getNumberOfTuples();
-  const double halfwidth = static_cast<double>(m_InputValues->HalfwidthDegrees) * Constants::k_PiOver180D;
+  const double halfwidth = static_cast<double>(m_InputValues->HalfwidthDegrees) * constants::k_PiOver180D;
 
   // One misorientation KDE per valid ensemble/phase (ensemble 0 is the unused "invalid" phase).
   std::vector<std::unique_ptr<ebsdlib::MisorientationKDE>> kdes(numEnsembles);
@@ -109,7 +109,7 @@ Result<> ComputeMDF::operator()()
   for(usize ensembleIndex = 1; ensembleIndex < numEnsembles; ensembleIndex++)
   {
     DataPath phaseGroupPath = m_InputValues->OutputGroupPath.createChildPath(PhaseGroupName(static_cast<int32>(ensembleIndex)));
-    auto& mdfArrayRef = m_DataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath(k_MDFArrayName));
+    auto& mdfArrayRef = m_DataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath(k_MDFArrayName));
     ebsdlib::MisorientationKDE& kde = *kdes[ensembleIndex];
     kde.finalize();
 
@@ -120,9 +120,9 @@ Result<> ComputeMDF::operator()()
     }
 
     DataPath angleAMPath = phaseGroupPath.createChildPath(k_AngleDistributionAMName);
-    auto& anglesRef = m_DataStructure.getDataRefAs<Float64Array>(angleAMPath.createChildPath(k_AnglesArrayName)).getDataStoreRef();
-    auto& mdfDensityRef = m_DataStructure.getDataRefAs<Float64Array>(angleAMPath.createChildPath(k_MDFDensityArrayName)).getDataStoreRef();
-    auto& randomDensityRef = m_DataStructure.getDataRefAs<Float64Array>(angleAMPath.createChildPath(k_RandomDensityArrayName)).getDataStoreRef();
+    auto& anglesRef = m_DataStructure.getDataRefAs<Float64ArrayType>(angleAMPath.createChildPath(k_AnglesArrayName)).getDataStoreRef();
+    auto& mdfDensityRef = m_DataStructure.getDataRefAs<Float64ArrayType>(angleAMPath.createChildPath(k_MDFDensityArrayName)).getDataStoreRef();
+    auto& randomDensityRef = m_DataStructure.getDataRefAs<Float64ArrayType>(angleAMPath.createChildPath(k_RandomDensityArrayName)).getDataStoreRef();
 
     if(kde.totalWeight() <= 0.0)
     {
@@ -132,7 +132,7 @@ Result<> ComputeMDF::operator()()
       auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->NumCurvePoints));
       for(usize i = 0; i < curve.Angles.size(); i++)
       {
-        anglesRef[i] = curve.Angles[i] * Constants::k_180OverPiD;
+        anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;
         randomDensityRef[i] = curve.RandomDensity[i];
         mdfDensityRef[i] = 0.0;
       }
@@ -161,7 +161,7 @@ Result<> ComputeMDF::operator()()
     auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->NumCurvePoints));
     for(usize i = 0; i < curve.Angles.size(); i++)
     {
-      anglesRef[i] = curve.Angles[i] * Constants::k_180OverPiD;
+      anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;
       mdfDensityRef[i] = curve.Density[i];
       randomDensityRef[i] = curve.RandomDensity[i];
     }

@@ -68,8 +68,8 @@ Parameters PottsModelFilter::parameters() const
   Parameters params;
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Int32Parameter>(k_Iterations_Key, "Iterations", "Number of Monte Carlo iterations. The value must be greater than zero.", 100));
-  params.insert(std::make_unique<Float64Parameter>(k_Temperature_Key, "Temperature", "Simulation temperature in kelvin. The value must be greater than zero.", 273.0));
+  params.insert(std::make_unique<Int32ParameterType>(k_Iterations_Key, "Iterations", "Number of Monte Carlo iterations. The value must be greater than zero.", 100));
+  params.insert(std::make_unique<Float64ParameterType>(k_Temperature_Key, "Temperature", "Simulation temperature in kelvin. The value must be greater than zero.", 273.0));
   params.insert(std::make_unique<BoolParameter>(k_PeriodicBoundaries_Key, "Periodic Boundaries", "Whether the image boundaries wrap to the opposite side.", false));
 
   params.insertSeparator(Parameters::Separator{"Random Number Seed Parameters"});
@@ -82,14 +82,16 @@ Parameters PottsModelFilter::parameters() const
 
   params.insertSeparator(Parameters::Separator{"Optional Data Mask"});
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseMask_Key, "Use Mask", "Whether to restrict site selection and neighborhoods to mask-true cells.", false));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask", "Boolean or uint8 mask that selects participating cells.", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::boolean, DataType::uint8}, ArraySelectionParameter::AllowedComponentShapes{{1}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask", "Boolean or uint8 mask that selects participating cells.", DataPath{}, GetDataArrayOnlyTypes(),
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::boolean, DataType::uint8}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.insert(std::make_unique<MultiArraySelectionParameter>(k_IgnoredDataArrayPaths_Key, "Attribute Arrays to Ignore", "Cell arrays that keep their current tuple values when a cell changes spin.",
-                                                               MultiArraySelectionParameter::ValueType{}, MultiArraySelectionParameter::AllowedTypes{IArray::ArrayType::DataArray}, GetAllDataTypes()));
+                                                               MultiArraySelectionParameter::ValueType{}, MultiArraySelectionParameter::AllowedArrayTypesType{IArray::ArrayType::DataArray},
+                                                               GetAllDataTypes()));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsArrayPath_Key, "Feature IDs", "Int32 cell array that contains the spin IDs. The filter modifies this array in place.", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::int32}, ArraySelectionParameter::AllowedComponentShapes{{1}}));
+                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::int32},
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.linkParameters(k_UseSeed_Key, k_SeedValue_Key, true);
   params.linkParameters(k_UseMask_Key, k_MaskArrayPath_Key, true);
@@ -107,7 +109,7 @@ IFilter::VersionType PottsModelFilter::parametersVersion() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::UniquePointer PottsModelFilter::clone() const
+IFilter::UniquePointerType PottsModelFilter::clone() const
 {
   return std::make_unique<PottsModelFilter>();
 }
@@ -151,7 +153,7 @@ IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& da
                                                 featureIdsArrayPath.toString(), imageDimensions[0], imageDimensions[1], imageDimensions[2]));
   }
 
-  const auto& featureIds = dataStructure.getDataRefAs<Int32Array>(featureIdsArrayPath);
+  const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(featureIdsArrayPath);
   for(const DataPath& ignoredDataArrayPath : ignoredDataArrayPaths)
   {
     if(ignoredDataArrayPath.getParent() != cellAttributeMatrixPath)
@@ -188,7 +190,7 @@ IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& da
   {
     modifiedArrayExclusions.push_back(maskArrayPath);
   }
-  AppendDataObjectModifications(dataStructure, resultOutputActions.value().modifiedActions, cellAttributeMatrixPath, modifiedArrayExclusions);
+  AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, cellAttributeMatrixPath, modifiedArrayExclusions);
 
   return {std::move(resultOutputActions)};
 }
@@ -203,7 +205,7 @@ Result<> PottsModelFilter::executeImpl(DataStructure& dataStructure, const Argum
     seed = static_cast<std::mt19937_64::result_type>(std::chrono::steady_clock::now().time_since_epoch().count());
   }
 
-  dataStructure.getDataRefAs<UInt64Array>(DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}))[0] = seed;
+  dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}))[0] = seed;
 
   PottsModelInputValues inputValues;
   inputValues.Iterations = filterArgs.value<int32>(k_Iterations_Key);
@@ -220,15 +222,15 @@ Result<> PottsModelFilter::executeImpl(DataStructure& dataStructure, const Argum
 
 namespace
 {
-namespace SIMPL
+namespace simpl
 {
-constexpr StringLiteral k_IterationsKey = "Iterations";
-constexpr StringLiteral k_TemperatureKey = "Temperature";
-constexpr StringLiteral k_PeriodicBoundariesKey = "PeriodicBoundaries";
-constexpr StringLiteral k_UseMaskKey = "UseMask";
-constexpr StringLiteral k_MaskArrayPathKey = "MaskArrayPath";
-constexpr StringLiteral k_FeatureIdsArrayPathKey = "FeatureIdsArrayPath";
-} // namespace SIMPL
+constexpr StringLiteralType k_IterationsKey = "Iterations";
+constexpr StringLiteralType k_TemperatureKey = "Temperature";
+constexpr StringLiteralType k_PeriodicBoundariesKey = "PeriodicBoundaries";
+constexpr StringLiteralType k_UseMaskKey = "UseMask";
+constexpr StringLiteralType k_MaskArrayPathKey = "MaskArrayPath";
+constexpr StringLiteralType k_FeatureIdsArrayPathKey = "FeatureIdsArrayPath";
+} // namespace simpl
 } // namespace
 
 Result<Arguments> PottsModelFilter::FromSIMPLJson(const nlohmann::json& json)
@@ -239,12 +241,12 @@ Result<Arguments> PottsModelFilter::FromSIMPLJson(const nlohmann::json& json)
   args.insertOrAssign(k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
 
   std::vector<Result<>> results;
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::IntFilterParameterConverter<int32>>(args, json, SIMPL::k_IterationsKey, k_Iterations_Key));
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::DoubleFilterParameterConverter>(args, json, SIMPL::k_TemperatureKey, k_Temperature_Key));
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::BooleanFilterParameterConverter>(args, json, SIMPL::k_PeriodicBoundariesKey, k_PeriodicBoundaries_Key));
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::LinkedBooleanFilterParameterConverter>(args, json, SIMPL::k_UseMaskKey, k_UseMask_Key));
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::DataArraySelectionFilterParameterConverter>(args, json, SIMPL::k_MaskArrayPathKey, k_MaskArrayPath_Key));
-  results.push_back(SIMPLConversion::ConvertParameter<SIMPLConversion::DataArraySelectionFilterParameterConverter>(args, json, SIMPL::k_FeatureIdsArrayPathKey, k_FeatureIdsArrayPath_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::IntFilterParameterConverter<int32>>(args, json, simpl::k_IterationsKey, k_Iterations_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DoubleFilterParameterConverterType>(args, json, simpl::k_TemperatureKey, k_Temperature_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::BooleanFilterParameterConverter>(args, json, simpl::k_PeriodicBoundariesKey, k_PeriodicBoundaries_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::LinkedBooleanFilterParameterConverter>(args, json, simpl::k_UseMaskKey, k_UseMask_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DataArraySelectionFilterParameterConverter>(args, json, simpl::k_MaskArrayPathKey, k_MaskArrayPath_Key));
+  results.push_back(simpl_conversion::ConvertParameter<simpl_conversion::DataArraySelectionFilterParameterConverter>(args, json, simpl::k_FeatureIdsArrayPathKey, k_FeatureIdsArrayPath_Key));
 
   Result<> conversionResult = MergeResults(std::move(results));
   return ConvertResultTo<Arguments>(std::move(conversionResult), std::move(args));

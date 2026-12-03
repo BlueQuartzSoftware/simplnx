@@ -13,14 +13,14 @@ using namespace nx::core;
 
 namespace
 {
-constexpr StringLiteral k_DataContainerName = "DataContainer";
-constexpr StringLiteral k_CellDataName = "CellData";
-constexpr StringLiteral k_CellFeatureDataName = "CellFeatureData";
-constexpr StringLiteral k_CellEnsembleDataName = "CellEnsembleData";
-constexpr StringLiteral k_EulerAnglesName = "EulerAngles";
-constexpr StringLiteral k_PhasesName = "Phases";
-constexpr StringLiteral k_FeatureIdsName = "FeatureIds";
-constexpr StringLiteral k_PhaseNameName = "PhaseName";
+constexpr StringLiteralType k_DataContainerName = "DataContainer";
+constexpr StringLiteralType k_CellDataName = "CellData";
+constexpr StringLiteralType k_CellFeatureDataName = "CellFeatureData";
+constexpr StringLiteralType k_CellEnsembleDataName = "CellEnsembleData";
+constexpr StringLiteralType k_EulerAnglesName = "EulerAngles";
+constexpr StringLiteralType k_PhasesName = "Phases";
+constexpr StringLiteralType k_FeatureIdsName = "FeatureIds";
+constexpr StringLiteralType k_PhaseNameName = "PhaseName";
 
 struct AddSharedArray
 {
@@ -76,14 +76,20 @@ Result<> WriteDAMASKDREAM3DFile::operator()()
   }
 
   outputGeom->setDimensions(sourceGeom.getDimensions());
-  const FloatVec3 sourceSpacing = sourceGeom.getSpacing();
-  const FloatVec3 sourceOrigin = sourceGeom.getOrigin();
+  const FloatVec3Type sourceSpacing = sourceGeom.getSpacing();
+  const FloatVec3Type sourceOrigin = sourceGeom.getOrigin();
   const auto scale = static_cast<float32>(m_InputValues->ScaleToMeters);
-  outputGeom->setSpacing({sourceSpacing[0] * scale, sourceSpacing[1] * scale, sourceSpacing[2] * scale});
-  outputGeom->setOrigin({sourceOrigin[0] * scale, sourceOrigin[1] * scale, sourceOrigin[2] * scale});
+  if(auto result = outputGeom->setSpacing({sourceSpacing[0] * scale, sourceSpacing[1] * scale, sourceSpacing[2] * scale}); result.invalid())
+  {
+    return result;
+  }
+  if(auto result = outputGeom->setOrigin({sourceOrigin[0] * scale, sourceOrigin[1] * scale, sourceOrigin[2] * scale}); result.invalid())
+  {
+    return result;
+  }
   outputGeom->setUnits(IGeometry::LengthUnit::Meter);
 
-  const SizeVec3 dimensions = sourceGeom.getDimensions();
+  const SizeVec3Type dimensions = sourceGeom.getDimensions();
   const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
   auto* cellData = AttributeMatrix::Create(outputDataStructure, k_CellDataName.str(), cellShape, outputGeom->getId());
   if(cellData == nullptr)
@@ -155,9 +161,9 @@ Result<> WriteDAMASKDREAM3DFile::operator()()
   AtomicFile atomicFile = std::move(atomicFileResult.value());
 
   m_MessageHandler.sendInfoMessage(fmt::format("Writing canonical DAMASK DREAM3D file '{}'.", m_InputValues->OutputFile.string()));
-  HDF5::DataStructureWriter::WriteOptions writeOptions;
-  writeOptions.compressionLevel = m_InputValues->UseCompression ? m_InputValues->CompressionLevel : 0;
-  result = DREAM3D::WriteFile(atomicFile.tempFilePath(), outputDataStructure, Pipeline{}, false, writeOptions);
+  hdf5::DataStructureWriter::WriteOptions writeOptions;
+  writeOptions.compression_level = m_InputValues->UseCompression ? m_InputValues->CompressionLevel : 0;
+  result = dream3d::WriteFile(atomicFile.tempFilePath(), outputDataStructure, Pipeline{}, false, writeOptions);
   if(result.invalid() || m_ShouldCancel)
   {
     return result;
