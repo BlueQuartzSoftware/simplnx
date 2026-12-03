@@ -47,7 +47,7 @@ public:
    * @param mask Optional mask that restricts valid neighbors.
    * @param generator Random generator shared with site selection.
    */
-  SpinLattice(const ImageGeom& imageGeometry, float64 temperature, bool periodicBoundaries, DataArray<int32>& featureIds, const MaskCompareUtilities::MaskCompare* mask, std::mt19937_64& generator)
+  SpinLattice(const ImageGeom& imageGeometry, float64 temperature, bool periodicBoundaries, DataArray<int32>& featureIds, const mask_compare_utilities::MaskCompare* mask, std::mt19937_64& generator)
   : m_Temperature(temperature)
   , m_PeriodicBoundaries(periodicBoundaries)
   , m_FeatureIds(featureIds)
@@ -231,7 +231,7 @@ private:
   float64 m_KT = 0.0;
   bool m_PeriodicBoundaries = false;
   DataArray<int32>& m_FeatureIds;
-  const MaskCompareUtilities::MaskCompare* m_Mask = nullptr;
+  const mask_compare_utilities::MaskCompare* m_Mask = nullptr;
   std::mt19937_64& m_Generator;
   std::uniform_real_distribution<float64> m_AcceptanceDistribution{0.0, 1.0};
   Neighborhood m_Neighborhood;
@@ -260,10 +260,10 @@ Result<> PottsModel::operator()()
   auto& featureIds = m_DataStructure.getDataRefAs<DataArray<int32>>(m_InputValues->FeatureIdsArrayPath);
   const usize totalCells = featureIds.getNumberOfTuples();
 
-  std::unique_ptr<MaskCompareUtilities::MaskCompare> mask;
+  std::unique_ptr<mask_compare_utilities::MaskCompare> mask;
   if(m_InputValues->UseMask)
   {
-    mask = MaskCompareUtilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->MaskArrayPath);
+    mask = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->MaskArrayPath);
   }
 
   auto excludedArrayPaths = m_InputValues->IgnoredDataArrayPaths;

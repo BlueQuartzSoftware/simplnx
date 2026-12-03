@@ -25,15 +25,15 @@ public:
   ComputeMDFFilter& operator=(ComputeMDFFilter&&) noexcept = delete;
 
   // Parameter Keys
-  static constexpr StringLiteral k_ImageGeometryPath_Key = "input_image_geometry_path";
-  static constexpr StringLiteral k_CellEulerAnglesArrayPath_Key = "cell_euler_angles_array_path";
-  static constexpr StringLiteral k_CellPhasesArrayPath_Key = "cell_phases_array_path";
-  static constexpr StringLiteral k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
-  static constexpr StringLiteral k_CrystalStructuresArrayPath_Key = "crystal_structures_array_path";
-  static constexpr StringLiteral k_Halfwidth_Key = "kernel_halfwidth_degrees";
-  static constexpr StringLiteral k_NumCurvePoints_Key = "number_of_curve_points";
-  static constexpr StringLiteral k_UseAreaWeights_Key = "weight_by_boundary_area";
-  static constexpr StringLiteral k_OutputGroupPath_Key = "output_group_path";
+  static constexpr StringLiteralType k_ImageGeometryPath_Key = "input_image_geometry_path";
+  static constexpr StringLiteralType k_CellEulerAnglesArrayPath_Key = "cell_euler_angles_array_path";
+  static constexpr StringLiteralType k_CellPhasesArrayPath_Key = "cell_phases_array_path";
+  static constexpr StringLiteralType k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
+  static constexpr StringLiteralType k_CrystalStructuresArrayPath_Key = "crystal_structures_array_path";
+  static constexpr StringLiteralType k_Halfwidth_Key = "kernel_halfwidth_degrees";
+  static constexpr StringLiteralType k_NumCurvePoints_Key = "number_of_curve_points";
+  static constexpr StringLiteralType k_UseAreaWeights_Key = "weight_by_boundary_area";
+  static constexpr StringLiteralType k_OutputGroupPath_Key = "output_group_path";
 
   /**
    * @brief Returns the name of the filter.
@@ -83,7 +83,7 @@ public:
    * @brief Returns a copy of the filter.
    * @return
    */
-  UniquePointer clone() const override;
+  UniquePointerType clone() const override;
 
 protected:
   /**

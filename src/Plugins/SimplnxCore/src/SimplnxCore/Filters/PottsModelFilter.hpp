@@ -31,16 +31,16 @@ public:
   PottsModelFilter& operator=(PottsModelFilter&&) noexcept = delete;
 
   // Parameter Keys
-  static constexpr StringLiteral k_Iterations_Key = "iterations";
-  static constexpr StringLiteral k_Temperature_Key = "temperature";
-  static constexpr StringLiteral k_PeriodicBoundaries_Key = "periodic_boundaries";
-  static constexpr StringLiteral k_UseSeed_Key = "use_seed";
-  static constexpr StringLiteral k_SeedValue_Key = "seed_value";
-  static constexpr StringLiteral k_SeedArrayName_Key = "seed_array_name";
-  static constexpr StringLiteral k_UseMask_Key = "use_mask";
-  static constexpr StringLiteral k_MaskArrayPath_Key = "mask_array_path";
-  static constexpr StringLiteral k_IgnoredDataArrayPaths_Key = "ignored_data_array_paths";
-  static constexpr StringLiteral k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
+  static constexpr StringLiteralType k_Iterations_Key = "iterations";
+  static constexpr StringLiteralType k_Temperature_Key = "temperature";
+  static constexpr StringLiteralType k_PeriodicBoundaries_Key = "periodic_boundaries";
+  static constexpr StringLiteralType k_UseSeed_Key = "use_seed";
+  static constexpr StringLiteralType k_SeedValue_Key = "seed_value";
+  static constexpr StringLiteralType k_SeedArrayName_Key = "seed_array_name";
+  static constexpr StringLiteralType k_UseMask_Key = "use_mask";
+  static constexpr StringLiteralType k_MaskArrayPath_Key = "mask_array_path";
+  static constexpr StringLiteralType k_IgnoredDataArrayPaths_Key = "ignored_data_array_paths";
+  static constexpr StringLiteralType k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
 
   /**
    * @brief Converts legacy SIMPL JSON values to simplnx arguments.
@@ -95,7 +95,7 @@ public:
    * @brief Creates a new filter instance.
    * @return New filter instance.
    */
-  UniquePointer clone() const override;
+  UniquePointerType clone() const override;
 
 protected:
   /**

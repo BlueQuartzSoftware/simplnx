@@ -33,12 +33,12 @@ DataStructure CreateDataStructure()
   imageGeom->setDimensions({4, 4, 1});
 
   auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {16}, imageGeom->getId());
-  UnitTest::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {16}, {3}, cellAM->getId());
-  UnitTest::CreateTestDataArray<int32>(dataStructure, "Phases", {16}, {1}, cellAM->getId());
-  UnitTest::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {16}, {1}, cellAM->getId());
+  unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {16}, {3}, cellAM->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {16}, {1}, cellAM->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {16}, {1}, cellAM->getId());
 
   auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = UnitTest::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
+  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
   (*crystalStructures)[0] = 999;
   (*crystalStructures)[1] = 1;
 
@@ -58,11 +58,11 @@ DataStructure CreateBicrystalDataStructure(bool splitFeatures)
 
   const usize numCells = 64;
   auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeom->getId());
-  auto* eulerAngles = UnitTest::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
-  auto* phases = UnitTest::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
-  auto* featureIds = UnitTest::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
+  auto* eulerAngles = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
+  auto* phases = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
+  auto* featureIds = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
 
-  const auto fortyFiveDegrees = static_cast<float32>(45.0 * Constants::k_PiOver180D);
+  const auto fortyFiveDegrees = static_cast<float32>(45.0 * constants::k_PiOver180D);
   for(usize y = 0; y < 8; y++)
   {
     for(usize x = 0; x < 8; x++)
@@ -78,7 +78,7 @@ DataStructure CreateBicrystalDataStructure(bool splitFeatures)
   }
 
   auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = UnitTest::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
+  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
   (*crystalStructures)[0] = 999;
   (*crystalStructures)[1] = 1;
 
@@ -101,14 +101,14 @@ DataStructure CreateSigma3TwinDataStructure()
 
   const usize numCells = 64;
   auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeom->getId());
-  auto* eulerAngles = UnitTest::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
-  auto* phases = UnitTest::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
-  auto* featureIds = UnitTest::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
+  auto* eulerAngles = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
+  auto* phases = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
+  auto* featureIds = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
 
   // Feature 1: a deliberately non-identity, non-symmetric orientation.
   const ebsdlib::QuatD quat1 = ebsdlib::EulerDType(0.3, 0.4, 0.5).toQuaternion();
   // Sigma3 twin misorientation: 60 degrees about [111].
-  const double sixtyDegrees = 60.0 * Constants::k_PiOver180D;
+  const double sixtyDegrees = 60.0 * constants::k_PiOver180D;
   const double invSqrt3 = 1.0 / std::sqrt(3.0);
   const double s = std::sin(sixtyDegrees / 2.0);
   const ebsdlib::QuatD twinMiso(invSqrt3 * s, invSqrt3 * s, invSqrt3 * s, std::cos(sixtyDegrees / 2.0));
@@ -133,7 +133,7 @@ DataStructure CreateSigma3TwinDataStructure()
   }
 
   auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = UnitTest::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
+  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
   (*crystalStructures)[0] = 999;
   (*crystalStructures)[1] = 1;
 
@@ -154,8 +154,8 @@ Arguments CreateBicrystalArgs(float32 halfwidth, int32 numCurvePoints)
   args.insertOrAssign(ComputeMDFFilter::k_FeatureIdsArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(cellDataPath.createChildPath("FeatureIds")));
   args.insertOrAssign(ComputeMDFFilter::k_CrystalStructuresArrayPath_Key,
                       std::make_any<ArraySelectionParameter::ValueType>(imageGeomPath.createChildPath("Cell Ensemble Data").createChildPath("CrystalStructures")));
-  args.insertOrAssign(ComputeMDFFilter::k_Halfwidth_Key, std::make_any<Float32Parameter::ValueType>(halfwidth));
-  args.insertOrAssign(ComputeMDFFilter::k_NumCurvePoints_Key, std::make_any<Int32Parameter::ValueType>(numCurvePoints));
+  args.insertOrAssign(ComputeMDFFilter::k_Halfwidth_Key, std::make_any<Float32ParameterType::ValueType>(halfwidth));
+  args.insertOrAssign(ComputeMDFFilter::k_NumCurvePoints_Key, std::make_any<Int32ParameterType::ValueType>(numCurvePoints));
   args.insertOrAssign(ComputeMDFFilter::k_UseAreaWeights_Key, std::make_any<BoolParameter::ValueType>(false));
   args.insertOrAssign(ComputeMDFFilter::k_OutputGroupPath_Key, std::make_any<DataGroupCreationParameter::ValueType>(outputGroupPath));
   return args;
@@ -164,7 +164,7 @@ Arguments CreateBicrystalArgs(float32 halfwidth, int32 numCurvePoints)
 
 TEST_CASE("OrientationAnalysis::ComputeMDF: Preflight", "[OrientationAnalysis][ComputeMDF]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateDataStructure();
 
@@ -183,13 +183,13 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Preflight", "[OrientationAnalysis][C
   args.insertOrAssign(ComputeMDFFilter::k_CellPhasesArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(phasesPath));
   args.insertOrAssign(ComputeMDFFilter::k_FeatureIdsArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(featureIdsPath));
   args.insertOrAssign(ComputeMDFFilter::k_CrystalStructuresArrayPath_Key, std::make_any<ArraySelectionParameter::ValueType>(crystalStructuresPath));
-  args.insertOrAssign(ComputeMDFFilter::k_Halfwidth_Key, std::make_any<Float32Parameter::ValueType>(5.0f));
-  args.insertOrAssign(ComputeMDFFilter::k_NumCurvePoints_Key, std::make_any<Int32Parameter::ValueType>(13));
+  args.insertOrAssign(ComputeMDFFilter::k_Halfwidth_Key, std::make_any<Float32ParameterType::ValueType>(5.0f));
+  args.insertOrAssign(ComputeMDFFilter::k_NumCurvePoints_Key, std::make_any<Int32ParameterType::ValueType>(13));
   args.insertOrAssign(ComputeMDFFilter::k_UseAreaWeights_Key, std::make_any<BoolParameter::ValueType>(false));
   args.insertOrAssign(ComputeMDFFilter::k_OutputGroupPath_Key, std::make_any<DataGroupCreationParameter::ValueType>(outputGroupPath));
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
@@ -199,12 +199,12 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Preflight", "[OrientationAnalysis][C
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("Angle Distribution").createChildPath("MDF Density")));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputGroupPath.createChildPath("Phase-1").createChildPath("Angle Distribution").createChildPath("Random Density")));
 
-  UnitTest::CheckArraysInheritTupleDims(dataStructure);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnalysis][ComputeMDF]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateBicrystalDataStructure(true);
 
@@ -212,7 +212,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   Arguments args = CreateBicrystalArgs(10.0f, 200);
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
@@ -225,7 +225,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   // the SAME quaternion convention as the algorithm (miso = q1 * q2.conjugate()).
   auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
   ebsdlib::LaueOps::Pointer cubicOps = orientationOps[1];
-  const double fortyFiveDegrees = 45.0 * Constants::k_PiOver180D;
+  const double fortyFiveDegrees = 45.0 * constants::k_PiOver180D;
   ebsdlib::QuatD quat1 = ebsdlib::EulerDType(0.0, 0.0, 0.0).toQuaternion();
   ebsdlib::QuatD quat2 = ebsdlib::EulerDType(fortyFiveDegrees, 0.0, 0.0).toQuaternion();
   ebsdlib::QuatD misoQuat = quat1 * quat2.conjugate();
@@ -234,8 +234,8 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   REQUIRE(expectedMdfSize == 5832);
 
   // 1. MDF array resized to the CubicOps MDF size.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF")));
-  const auto& mdfArray = dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF")));
+  const auto& mdfArray = dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF"));
   REQUIRE(mdfArray.getNumberOfTuples() == expectedMdfSize);
 
   // 2. argmax(MDF) equals the independently computed bin.
@@ -262,10 +262,10 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   REQUIRE(canonicalPeakBin == expectedBin);
 
   // 3. The measured "MDF Density" curve peaks near 45 degrees (Angles are in DEGREES).
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Angles")));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density")));
-  const auto& anglesArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Angles"));
-  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Angles")));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density")));
+  const auto& anglesArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Angles"));
+  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density"));
 
   usize densityArgMax = 0;
   float64 densityMax = mdfDensityArray[0];
@@ -281,8 +281,8 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   REQUIRE(std::abs(anglesArray[densityArgMax] - 45.0) <= 2.0 * curveStep);
 
   // 4. The random (Mackenzie) reference distribution has unit mean.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Random Density")));
-  const auto& randomDensityArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Random Density"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Random Density")));
+  const auto& randomDensityArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Random Density"));
   float64 randomSum = 0.0;
   for(usize i = 0; i < randomDensityArray.getNumberOfTuples(); i++)
   {
@@ -291,7 +291,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   const float64 randomMean = randomSum / static_cast<float64>(randomDensityArray.getNumberOfTuples());
   REQUIRE(std::abs(randomMean - 1.0) < 1.0e-6);
 
-  UnitTest::CheckArraysInheritTupleDims(dataStructure);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 // Regression test for the misorientation-frame bug (topic/compute-mdf): ComputeMDF originally
@@ -304,7 +304,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
 // the angle curve peaks near 60, clearly distinct from the ~45 degree random-reference peak.
 TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[OrientationAnalysis][ComputeMDF]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateSigma3TwinDataStructure();
 
@@ -312,7 +312,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   Arguments args = CreateBicrystalArgs(10.0f, 200);
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
@@ -325,8 +325,8 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   ebsdlib::LaueOps::Pointer cubicOps = orientationOps[1];
 
   // 1. The MDF array peak bin, folded to the fundamental zone, is a 60 degree / <111> misorientation.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF")));
-  const auto& mdfArray = dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF")));
+  const auto& mdfArray = dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF"));
   usize mdfArgMax = 0;
   float64 mdfMax = mdfArray[0];
   for(usize i = 1; i < mdfArray.getNumberOfTuples(); i++)
@@ -340,7 +340,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   double binCenterSeed[3] = {0.5, 0.5, 0.5};
   ebsdlib::RodriguesDType peakRod = cubicOps->determineRodriguesVector(binCenterSeed, static_cast<int>(mdfArgMax));
   ebsdlib::AxisAngleDType peakAxisAngle = peakRod.toAxisAngle();
-  const double peakAngleDeg = peakAxisAngle[3] * Constants::k_180OverPiD;
+  const double peakAngleDeg = peakAxisAngle[3] * constants::k_180OverPiD;
   INFO("MDF peak angle (deg): " << peakAngleDeg << " axis (" << peakAxisAngle[0] << ", " << peakAxisAngle[1] << ", " << peakAxisAngle[2] << ")");
   // The ~5 degree MDF-bin gridify shifts the peak by a couple degrees; allow a modest band.
   REQUIRE(peakAngleDeg > 56.0);
@@ -354,10 +354,10 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   // 2. The measured angle-distribution curve peaks near 60 degrees, NOT at the ~45 degree
   //    Mackenzie (random-reference) maximum. This is the assertion that fails for the buggy
   //    crystal-frame misorientation (which yields an approximately-random, ~45 degree, curve).
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Angles")));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density")));
-  const auto& anglesArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Angles"));
-  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Angles")));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density")));
+  const auto& anglesArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Angles"));
+  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density"));
   usize densityArgMax = 0;
   float64 densityMax = mdfDensityArray[0];
   for(usize i = 1; i < mdfDensityArray.getNumberOfTuples(); i++)
@@ -372,7 +372,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   REQUIRE(anglesArray[densityArgMax] > 53.0);
   REQUIRE(anglesArray[densityArgMax] < 63.0);
 
-  UnitTest::CheckArraysInheritTupleDims(dataStructure);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 // Regression test for the crystal-structure guard seam: LaueOps::GetAllOrientationOps() returns
@@ -387,13 +387,13 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
 // instead of a thrown exception.
 TEST_CASE("OrientationAnalysis::ComputeMDF: unsupported crystal structure returns clean error, not a throw", "[OrientationAnalysis][ComputeMDF]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateDataStructure();
 
   DataPath crystalStructuresPath = DataPath({"ImageGeom"}).createChildPath("Cell Ensemble Data").createChildPath("CrystalStructures");
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32Array>(crystalStructuresPath));
-  auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32Array>(crystalStructuresPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath));
+  auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath);
   // Ensemble 0 stays 999 (the unused "invalid" phase, never dereferenced). Ensemble 1 is set to
   // 11, the duplicate-OrthoRhombicOps seam value described above.
   REQUIRE(crystalStructuresRef[0] == 999);
@@ -403,19 +403,19 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: unsupported crystal structure return
   Arguments args = CreateBicrystalArgs(10.0f, 200);
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors().size() == 1);
   REQUIRE(executeResult.result.errors()[0].code == -96510);
 
-  UnitTest::CheckArraysInheritTupleDims(dataStructure);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeMDF: no boundaries warns and zero-fills", "[OrientationAnalysis][ComputeMDF]")
 {
-  UnitTest::LoadPlugins();
+  unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateBicrystalDataStructure(false);
 
@@ -423,7 +423,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: no boundaries warns and zero-fills",
   Arguments args = CreateBicrystalArgs(10.0f, 200);
 
   auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.outputActions);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
   // Execution must SUCCEED even though there are no feature boundaries.
   auto executeResult = filter.execute(dataStructure, args);
@@ -434,24 +434,24 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: no boundaries warns and zero-fills",
   DataPath angleDistPath = phaseGroupPath.createChildPath("Angle Distribution");
 
   // MDF array is all zeros.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF")));
-  const auto& mdfArray = dataStructure.getDataRefAs<Float64Array>(phaseGroupPath.createChildPath("MDF"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF")));
+  const auto& mdfArray = dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF"));
   for(usize i = 0; i < mdfArray.getNumberOfTuples(); i++)
   {
     REQUIRE(mdfArray[i] == 0.0);
   }
 
   // Measured "MDF Density" is zero everywhere.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density")));
-  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("MDF Density"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density")));
+  const auto& mdfDensityArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("MDF Density"));
   for(usize i = 0; i < mdfDensityArray.getNumberOfTuples(); i++)
   {
     REQUIRE(mdfDensityArray[i] == 0.0);
   }
 
   // The random (Mackenzie) reference distribution is still populated with unit mean.
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Random Density")));
-  const auto& randomDensityArray = dataStructure.getDataRefAs<Float64Array>(angleDistPath.createChildPath("Random Density"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Random Density")));
+  const auto& randomDensityArray = dataStructure.getDataRefAs<Float64ArrayType>(angleDistPath.createChildPath("Random Density"));
   float64 randomSum = 0.0;
   for(usize i = 0; i < randomDensityArray.getNumberOfTuples(); i++)
   {
@@ -460,5 +460,5 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: no boundaries warns and zero-fills",
   const float64 randomMean = randomSum / static_cast<float64>(randomDensityArray.getNumberOfTuples());
   REQUIRE(std::abs(randomMean - 1.0) < 1.0e-6);
 
-  UnitTest::CheckArraysInheritTupleDims(dataStructure);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

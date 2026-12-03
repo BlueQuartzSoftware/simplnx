@@ -52,25 +52,27 @@ Parameters ComputeMDFFilter::parameters() const
   Parameters params;
 
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float32Parameter>(k_Halfwidth_Key, "Kernel Halfwidth (Degrees)",
-                                                   "Halfwidth of the de la Vallee Poussin kernel used for the density estimate. MTEX default is 10 degrees.", 10.0f));
-  params.insert(std::make_unique<Int32Parameter>(k_NumCurvePoints_Key, "Number of Curve Points", "Number of points in the output angle-distribution curves", 200));
+  params.insert(std::make_unique<Float32ParameterType>(k_Halfwidth_Key, "Kernel Halfwidth (Degrees)",
+                                                       "Halfwidth of the de la Vallee Poussin kernel used for the density estimate. MTEX default is 10 degrees.", 10.0f));
+  params.insert(std::make_unique<Int32ParameterType>(k_NumCurvePoints_Key, "Number of Curve Points", "Number of points in the output angle-distribution curves", 200));
   params.insert(
       std::make_unique<BoolParameter>(k_UseAreaWeights_Key, "Weight by Boundary Face Area", "Weight each boundary segment by its face area instead of equally (MTEX default is equal weights)", false));
 
   params.insertSeparator(Parameters::Separator{"Required Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_ImageGeometryPath_Key, "Image Geometry", "The geometry whose cells are scanned for feature boundaries", DataPath{},
-                                                             GeometrySelectionParameter::AllowedTypes{IGeometry::Type::Image}));
+                                                             GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
   params.insert(std::make_unique<ArraySelectionParameter>(k_CellEulerAnglesArrayPath_Key, "Euler Angles", "Three angles defining the orientation of the Cell in Bunge convention (Z-X-Z)", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::float32}, ArraySelectionParameter::AllowedComponentShapes{{3}}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_CellPhasesArrayPath_Key, "Phases", "Specifies to which Ensemble each Cell belongs", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::int32}, ArraySelectionParameter::AllowedComponentShapes{{1}}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsArrayPath_Key, "Feature Ids", "Specifies to which Feature each Cell belongs", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::int32}, ArraySelectionParameter::AllowedComponentShapes{{1}}));
+                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::float32},
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{3}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_CellPhasesArrayPath_Key, "Phases", "Specifies to which Ensemble each Cell belongs", DataPath{}, GetDataArrayOnlyTypes(),
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsArrayPath_Key, "Feature Ids", "Specifies to which Feature each Cell belongs", DataPath{}, GetDataArrayOnlyTypes(),
+                                                          ArraySelectionParameter::AllowedDataTypesType{DataType::int32}, ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Required Input Ensemble Data"});
   params.insert(std::make_unique<ArraySelectionParameter>(k_CrystalStructuresArrayPath_Key, "Crystal Structures", "Enumeration representing the crystal structure for each Ensemble", DataPath{},
-                                                          ArraySelectionParameter::AllowedTypes{DataType::uint32}, ArraySelectionParameter::AllowedComponentShapes{{1}}));
+                                                          GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::uint32},
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
 
   params.insertSeparator(Parameters::Separator{"Output Data"});
   params.insert(std::make_unique<DataGroupCreationParameter>(k_OutputGroupPath_Key, "Output MDF Data Group", "Newly created DataGroup holding the per-phase MDF results", DataPath({"MDF Data"})));
@@ -85,7 +87,7 @@ IFilter::VersionType ComputeMDFFilter::parametersVersion() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::UniquePointer ComputeMDFFilter::clone() const
+IFilter::UniquePointerType ComputeMDFFilter::clone() const
 {
   return std::make_unique<ComputeMDFFilter>();
 }
@@ -111,7 +113,7 @@ IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& da
     return {MakeErrorResult<OutputActions>(-96501, fmt::format("Number of curve points must be at least 2, got {}", pNumCurvePointsValue))};
   }
 
-  const auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32Array>(pCrystalStructuresArrayPathValue);
+  const auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
   usize numEnsembles = crystalStructuresRef.getNumberOfTuples();
   if(numEnsembles < 2)
   {

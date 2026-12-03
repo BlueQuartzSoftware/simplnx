@@ -22,19 +22,19 @@ public:
   WriteDAMASKDREAM3DFileFilter& operator=(const WriteDAMASKDREAM3DFileFilter&) = delete;
   WriteDAMASKDREAM3DFileFilter& operator=(WriteDAMASKDREAM3DFileFilter&&) noexcept = delete;
 
-  static constexpr StringLiteral k_OutputFile_Key = "output_file";
-  static constexpr StringLiteral k_UseCompression_Key = "use_compression";
-  static constexpr StringLiteral k_CompressionLevel_Key = "compression_level";
-  static constexpr StringLiteral k_Representation_Key = "representation_index";
-  static constexpr StringLiteral k_WritePhaseNames_Key = "write_phase_names";
-  static constexpr StringLiteral k_ScaleToMeters_Key = "scale_to_meters";
-  static constexpr StringLiteral k_ImageGeometryPath_Key = "image_geometry_path";
-  static constexpr StringLiteral k_CellEulerAnglesArrayPath_Key = "cell_euler_angles_array_path";
-  static constexpr StringLiteral k_CellPhasesArrayPath_Key = "cell_phases_array_path";
-  static constexpr StringLiteral k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
-  static constexpr StringLiteral k_FeatureEulerAnglesArrayPath_Key = "feature_euler_angles_array_path";
-  static constexpr StringLiteral k_FeaturePhasesArrayPath_Key = "feature_phases_array_path";
-  static constexpr StringLiteral k_PhaseNamesArrayPath_Key = "phase_names_array_path";
+  static constexpr StringLiteralType k_OutputFile_Key = "output_file";
+  static constexpr StringLiteralType k_UseCompression_Key = "use_compression";
+  static constexpr StringLiteralType k_CompressionLevel_Key = "compression_level";
+  static constexpr StringLiteralType k_Representation_Key = "representation_index";
+  static constexpr StringLiteralType k_WritePhaseNames_Key = "write_phase_names";
+  static constexpr StringLiteralType k_ScaleToMeters_Key = "scale_to_meters";
+  static constexpr StringLiteralType k_ImageGeometryPath_Key = "image_geometry_path";
+  static constexpr StringLiteralType k_CellEulerAnglesArrayPath_Key = "cell_euler_angles_array_path";
+  static constexpr StringLiteralType k_CellPhasesArrayPath_Key = "cell_phases_array_path";
+  static constexpr StringLiteralType k_FeatureIdsArrayPath_Key = "feature_ids_array_path";
+  static constexpr StringLiteralType k_FeatureEulerAnglesArrayPath_Key = "feature_euler_angles_array_path";
+  static constexpr StringLiteralType k_FeaturePhasesArrayPath_Key = "feature_phases_array_path";
+  static constexpr StringLiteralType k_PhaseNamesArrayPath_Key = "phase_names_array_path";
 
   std::string name() const override;
   std::string className() const override;
@@ -43,7 +43,7 @@ public:
   std::vector<std::string> defaultTags() const override;
   Parameters parameters() const override;
   VersionType parametersVersion() const override;
-  UniquePointer clone() const override;
+  UniquePointerType clone() const override;
 
 protected:
   /**

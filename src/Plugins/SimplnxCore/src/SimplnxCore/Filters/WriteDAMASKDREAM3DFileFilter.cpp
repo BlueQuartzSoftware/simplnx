@@ -143,34 +143,35 @@ std::vector<std::string> WriteDAMASKDREAM3DFileFilter::defaultTags() const
 Parameters WriteDAMASKDREAM3DFileFilter::parameters() const
 {
   Parameters params;
-  const ArraySelectionParameter::AllowedTypes floatTypes = {DataType::float32, DataType::float64};
-  const ArraySelectionParameter::AllowedTypes integerTypes = {DataType::int8, DataType::int16, DataType::int32, DataType::int64, DataType::uint8, DataType::uint16, DataType::uint32, DataType::uint64};
+  const ArraySelectionParameter::AllowedDataTypesType floatTypes = {DataType::float32, DataType::float64};
+  const ArraySelectionParameter::AllowedDataTypesType integerTypes = {DataType::int8,  DataType::int16,  DataType::int32,  DataType::int64,
+                                                                      DataType::uint8, DataType::uint16, DataType::uint32, DataType::uint64};
 
   params.insertSeparator(Parameters::Separator{"Representation"});
-  params.insertLinkableParameter(
-      std::make_unique<ChoicesParameter>(k_Representation_Key, "Material Representation", "Write cell-level or segmented feature-level data.", 0, ChoicesParameter::Choices{"Pointwise", "Grainwise"}));
+  params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_Representation_Key, "Material Representation", "Write cell-level or segmented feature-level data.", 0,
+                                                                    ChoicesParameter::ChoicesType{"Pointwise", "Grainwise"}));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_WritePhaseNames_Key, "Write Phase Names", "Write the selected phase names with DAMASK's canonical name.", false));
 
   params.insertSeparator(Parameters::Separator{"Input Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_ImageGeometryPath_Key, "Input Image Geometry", "The Image Geometry to export.", DataPath{},
-                                                             GeometrySelectionParameter::AllowedTypes{IGeometry::Type::Image}));
-  params.insert(std::make_unique<Float64Parameter>(k_ScaleToMeters_Key, "Scale to Meters", "The scale for Unknown or Unspecified geometry units.", 1.0));
+                                                             GeometrySelectionParameter::AllowedTypeSetType{IGeometry::Type::Image}));
+  params.insert(std::make_unique<Float64ParameterType>(k_ScaleToMeters_Key, "Scale to Meters", "The scale for Unknown or Unspecified geometry units.", 1.0));
 
   params.insertSeparator(Parameters::Separator{"Pointwise Input"});
-  params.insert(std::make_unique<ArraySelectionParameter>(k_CellEulerAnglesArrayPath_Key, "Cell Euler Angles", "The Bunge Euler angles in radians for each cell.", DataPath{}, floatTypes,
-                                                          ArraySelectionParameter::AllowedComponentShapes{{3}}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_CellPhasesArrayPath_Key, "Cell Phases", "The phase index for each cell.", DataPath{}, integerTypes,
-                                                          ArraySelectionParameter::AllowedComponentShapes{{1}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_CellEulerAnglesArrayPath_Key, "Cell Euler Angles", "The Bunge Euler angles in radians for each cell.", DataPath{}, GetDataArrayOnlyTypes(),
+                                                          floatTypes, ArraySelectionParameter::AllowedComponentShapesType{{3}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_CellPhasesArrayPath_Key, "Cell Phases", "The phase index for each cell.", DataPath{}, GetDataArrayOnlyTypes(), integerTypes,
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.linkParameters(k_Representation_Key, k_CellEulerAnglesArrayPath_Key, std::make_any<ChoicesParameter::ValueType>(0));
   params.linkParameters(k_Representation_Key, k_CellPhasesArrayPath_Key, std::make_any<ChoicesParameter::ValueType>(0));
 
   params.insertSeparator(Parameters::Separator{"Grainwise Input"});
-  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsArrayPath_Key, "Feature Ids", "The segmented feature index for each cell.", DataPath{}, integerTypes,
-                                                          ArraySelectionParameter::AllowedComponentShapes{{1}}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureEulerAnglesArrayPath_Key, "Feature Euler Angles", "The Bunge Euler angles in radians for each feature.", DataPath{}, floatTypes,
-                                                          ArraySelectionParameter::AllowedComponentShapes{{3}}));
-  params.insert(std::make_unique<ArraySelectionParameter>(k_FeaturePhasesArrayPath_Key, "Feature Phases", "The phase index for each feature.", DataPath{}, integerTypes,
-                                                          ArraySelectionParameter::AllowedComponentShapes{{1}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureIdsArrayPath_Key, "Feature Ids", "The segmented feature index for each cell.", DataPath{}, GetDataArrayOnlyTypes(), integerTypes,
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_FeatureEulerAnglesArrayPath_Key, "Feature Euler Angles", "The Bunge Euler angles in radians for each feature.", DataPath{},
+                                                          GetDataArrayOnlyTypes(), floatTypes, ArraySelectionParameter::AllowedComponentShapesType{{3}}));
+  params.insert(std::make_unique<ArraySelectionParameter>(k_FeaturePhasesArrayPath_Key, "Feature Phases", "The phase index for each feature.", DataPath{}, GetDataArrayOnlyTypes(), integerTypes,
+                                                          ArraySelectionParameter::AllowedComponentShapesType{{1}}));
   params.linkParameters(k_Representation_Key, k_FeatureIdsArrayPath_Key, std::make_any<ChoicesParameter::ValueType>(1));
   params.linkParameters(k_Representation_Key, k_FeatureEulerAnglesArrayPath_Key, std::make_any<ChoicesParameter::ValueType>(1));
   params.linkParameters(k_Representation_Key, k_FeaturePhasesArrayPath_Key, std::make_any<ChoicesParameter::ValueType>(1));
@@ -183,7 +184,7 @@ Parameters WriteDAMASKDREAM3DFileFilter::parameters() const
   params.insert(std::make_unique<FileSystemPathParameter>(k_OutputFile_Key, "Output DREAM3D File", "The canonical DREAM3D file for DAMASK's importer.", fs::path("damask.dream3d"),
                                                           FileSystemPathParameter::ExtensionsType{".dream3d"}, FileSystemPathParameter::PathType::OutputFile, false));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseCompression_Key, "Use HDF5 Compression", "Apply gzip compression to numeric datasets.", true));
-  params.insert(std::make_unique<Int32Parameter>(k_CompressionLevel_Key, "Compression Level (1-9)", "The gzip compression level.", 5));
+  params.insert(std::make_unique<Int32ParameterType>(k_CompressionLevel_Key, "Compression Level (1-9)", "The gzip compression level.", 5));
   params.linkParameters(k_UseCompression_Key, k_CompressionLevel_Key, true);
 
   return params;
@@ -194,7 +195,7 @@ IFilter::VersionType WriteDAMASKDREAM3DFileFilter::parametersVersion() const
   return 1;
 }
 
-IFilter::UniquePointer WriteDAMASKDREAM3DFileFilter::clone() const
+IFilter::UniquePointerType WriteDAMASKDREAM3DFileFilter::clone() const
 {
   return std::make_unique<WriteDAMASKDREAM3DFileFilter>();
 }
@@ -273,12 +274,12 @@ IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataS
   }
 
   const float32 scale = static_cast<float32>(scaleResult.value());
-  const FloatVec3 spacing = imageGeom.getSpacing() * scale;
-  const FloatVec3 origin = imageGeom.getOrigin() * scale;
+  const FloatVec3Type spacing = imageGeom.getSpacing() * scale;
+  const FloatVec3Type origin = imageGeom.getOrigin() * scale;
   std::vector<PreflightValue> updatedValues;
   updatedValues.push_back(
       {"Canonical Output", representation == 0 ? "DataContainer/CellData/{EulerAngles, Phases}" : "DataContainer/CellData/FeatureIds and DataContainer/CellFeatureData/{EulerAngles, Phases}"});
-  updatedValues.push_back({"Output Geometry in Meters", GeometryHelpers::Description::GenerateGeometryInfo(imageGeom.getDimensions(), spacing, origin, IGeometry::LengthUnit::Meter)});
+  updatedValues.push_back({"Output Geometry in Meters", geometry_helpers::description::GenerateGeometryInfo(imageGeom.getDimensions(), spacing, origin, IGeometry::LengthUnit::Meter)});
   return {Result<OutputActions>{}, std::move(updatedValues)};
 }
 

@@ -82,7 +82,7 @@ namespace fs = std::filesystem;
 namespace
 {
 /**
- * @namespace Constants
+ * @namespace constants
  * @brief Provides temporary DREAM3D file names for this test translation unit.
  */
 namespace constants
@@ -1373,11 +1373,11 @@ TEST_CASE("WriteDREAM3DFilter:Unwritable DataObject Type", "[ReadDREAM3DFilter][
   std::lock_guard<std::mutex> lock(MDataMutex);
 
   // The subject of this test is the write-failure contract, not GridMontage: when
-  // DREAM3D::WriteFile returns invalid, the AtomicFile must never be committed, so the write
+  // dream3d::WriteFile returns invalid, the AtomicFile must never be committed, so the write
   // fails *and* leaves no file behind at the destination path.
   //
   // GridMontage is merely a convenient way to reach that path. Its GridMontageIO class is never
-  // registered by HDF5::DataIOManager::addCoreFactories(), so DataStructureWriter cannot resolve
+  // registered by hdf5::DataIOManager::addCoreFactories(), so DataStructureWriter cannot resolve
   // a factory for it and fails with error -5. That is current behavior only: montage support in
   // SIMPLNX is an open design question, and this test deliberately makes no claim about how
   // montages ought to behave. If montages later become writable, re-point this test at another

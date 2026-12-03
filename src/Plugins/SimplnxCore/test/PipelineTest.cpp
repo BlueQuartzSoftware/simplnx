@@ -97,7 +97,7 @@ public:
   Parameters parameters() const override
   {
     Parameters params;
-    params.insert(std::make_unique<Float32Parameter>(k_LegacyValueKey, "Legacy Value", "A value used to verify legacy conversion behavior.", k_LegacyDefaultValue));
+    params.insert(std::make_unique<Float32ParameterType>(k_LegacyValueKey, "Legacy Value", "A value used to verify legacy conversion behavior.", k_LegacyDefaultValue));
     return params;
   }
 
@@ -106,7 +106,7 @@ public:
     return 1;
   }
 
-  UniquePointer clone() const override
+  UniquePointerType clone() const override
   {
     return std::make_unique<LegacyConversionTestFilter>();
   }
