@@ -146,7 +146,7 @@ bool ConvertFiniteDifferenceOutputBuffer(nonstd::span<const Real> input, nonstd:
 }
 
 template <class T>
-Result<> CopyCurvatureFlowInput(const AbstractDataStore<T>& input, AbstractDataStore<T>& output, const std::atomic_bool& shouldCancel, const FiniteDifferenceArrayPaths& paths)
+Result<> CopyFiniteDifferenceInput(const AbstractDataStore<T>& input, AbstractDataStore<T>& output, const std::atomic_bool& shouldCancel, const FiniteDifferenceArrayPaths& paths)
 {
   constexpr usize k_BufferBytes = usize{1024} * 1024;
   const usize capacity = std::min(input.getSize(), k_BufferBytes / sizeof(T));
@@ -1266,16 +1266,24 @@ inline void ThrottleProgress(ThrottledMessageHandler& progressThrottle, uint32 i
   }
 }
 
-template <class ResultT>
-std::string DescribeFiniteDifferenceResultError(const Result<ResultT>& result)
+namespace detail
 {
-  if(result.errors().empty())
+/**
+ * @brief Adds scratch operation context to an invalid provider result.
+ * @param result Failed provider result whose diagnostics are retained.
+ * @param context Description of the scratch operation.
+ * @return The same failure with operation context on its errors.
+ */
+template <class T>
+Result<T> AddFiniteDifferenceScratchContext(Result<T> result, std::string_view context)
+{
+  for(auto& error : result.errors())
   {
-    return "provider returned an unspecified error";
+    error.message += context;
   }
-  const Error& error = result.errors().front();
-  return fmt::format("{} (provider code {})", error.message, error.code);
+  return result;
 }
+} // namespace detail
 
 inline Result<std::unique_ptr<ITemporaryRecordStore>> CreateFiniteDifferenceScratchStore(const TemporaryRecordStoreConfig& config)
 {
@@ -1284,8 +1292,7 @@ inline Result<std::unique_ptr<ITemporaryRecordStore>> CreateFiniteDifferenceScra
     auto result = data_store_utilities::CreateTemporaryRecordStore(config);
     if(result.invalid())
     {
-      auto error = MakeErrorResult(-8637, fmt::format("Finite-difference failed to create scratch storage: {}", DescribeFiniteDifferenceResultError(result)));
-      return ConvertInvalidResult<std::unique_ptr<ITemporaryRecordStore>>(MergeResults(std::move(error), ConvertResult(std::move(result))));
+      return detail::AddFiniteDifferenceScratchContext(std::move(result), " While creating finite-difference scratch storage.");
     }
     if(result.value() == nullptr)
     {
@@ -1320,8 +1327,7 @@ public:
       auto result = m_Store.read(static_cast<uint64>(valueOffset), static_cast<uint64>(values.size()), bytes, m_ShouldCancel);
       if(result.invalid())
       {
-        auto error = MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record read failed: {}", DescribeFiniteDifferenceResultError(result)));
-        return MergeResults(std::move(error), ConvertResult(std::move(result)));
+        return ConvertResult(detail::AddFiniteDifferenceScratchContext(std::move(result), " While reading finite-difference scratch storage."));
       }
       if(result.value() != values.size())
       {
@@ -1331,7 +1337,7 @@ public:
       return ConvertResult(std::move(result));
     } catch(const std::exception& exception)
     {
-      return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC read failed: {}", exception.what()));
+      return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record read failed: {}", exception.what()));
     }
   }
 
@@ -1347,13 +1353,12 @@ public:
       Result<> result = m_Store.write(static_cast<uint64>(valueOffset), static_cast<uint64>(values.size()), bytes, m_ShouldCancel);
       if(result.invalid())
       {
-        auto error = MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record write failed: {}", DescribeFiniteDifferenceResultError(result)));
-        return MergeResults(std::move(error), std::move(result));
+        return detail::AddFiniteDifferenceScratchContext(std::move(result), " While writing finite-difference scratch storage.");
       }
       return result;
     } catch(const std::exception& exception)
     {
-      return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record OOC write failed: {}", exception.what()));
+      return MakeErrorResult(-8638, fmt::format("Finite-difference fixed-record write failed: {}", exception.what()));
     }
   }
 
@@ -2155,7 +2160,7 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
   {
     if(timeStep == 0.0 || numberOfIterations == 0)
     {
-      return detail::CopyCurvatureFlowInput(inStore, outStore, shouldCancel, paths);
+      return detail::CopyFiniteDifferenceInput(inStore, outStore, shouldCancel, paths);
     }
   }
 

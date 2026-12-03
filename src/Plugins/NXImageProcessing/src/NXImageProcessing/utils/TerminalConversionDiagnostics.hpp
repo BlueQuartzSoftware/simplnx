@@ -31,7 +31,7 @@ inline Result<> ReportTerminalImageConversion(const TerminalConversionState& sta
   const std::string_view partial = state.partial() ? " Partial count from the inspected output." : "";
   if(state.nonFiniteCount() != 0)
   {
-    const auto location = state.nonFiniteCount() == 1 ? fmt::format(" at flat value index {}", state.nonFiniteIndex()) : "";
+    const auto location = state.nonFiniteCount() == 1 ? fmt::format(" at flat value index {}", state.nonFiniteIndex()) : fmt::format(" (lowest flat value index {})", state.nonFiniteIndex());
     Result<> error = MakeErrorResult(nonFiniteCode, fmt::format("{} computed {} nonfinite {}{} for integer output.{} {}", filterName, state.nonFiniteCount(),
                                                                 state.nonFiniteCount() == 1 ? "value" : "values", location, partial, nonFiniteAdvice));
     result = MergeResults(std::move(result), std::move(error));

@@ -20,7 +20,7 @@ The input must be a single-component integer or floating-point array. The output
 
 For integer output, each final value must be finite. The filter truncates toward zero, then clips to the output type's range. For UInt8, 93.75 becomes 93, −0.5 becomes 0, and −1.5 clips to 0. A single warning reports how many values clipped. Clipping can create plateaus that change downstream masks and segmentation. Check those results and reduce **Time Step** if the evolution is unstable.
 
-An integer output that encounters a nonfinite computed value produces an error. The error gives the count and, for a single rejected value, its flat output index. Discard the output after a conversion error, cancellation or failed transfer. It can contain both completed blocks and untouched values. A partial count means the filter stopped before it inspected every output value.
+An integer output that encounters a nonfinite computed value produces an error. The error gives the count, the lowest rejected flat output index, and the output type. Discard the output after a conversion error, cancellation or failed transfer. It can contain both completed blocks and untouched values. A partial count means the filter stopped before it inspected every output value.
 
 Floating-point output preserves NaNs and signed infinities. Float32 values just beyond the largest finite magnitude can still round to that limit. At the IEEE overflow midpoint they round to signed infinity. Float64 output retains the working value. For Int64 and UInt64, active evolution can lose integer detail beyond 2⁵³. A zero time step or zero iterations copies the native input values exactly after preflight.
 
@@ -36,7 +36,7 @@ During active evolution of a 3D image with an out-of-core input or output, the s
 
 ### Time Step
 
-The interval between updates. Use a finite, nonnegative value. The default is 0.05.
+The interval between updates. Preflight rejects negative values, NaN, and infinity. Zero copies the input exactly. The default is 0.05.
 
 ### Number Of Iterations
 

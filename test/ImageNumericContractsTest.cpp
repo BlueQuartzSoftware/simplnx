@@ -50,14 +50,17 @@ TEMPLATE_TEST_CASE("Image terminal conversion: exact integer bounds", "[simplnx]
 {
   using image_processing::ConvertTerminalImageValue;
   using image_processing::TerminalImageConversionStatus;
+  using image_processing::detail::SaturateCastFromDouble;
   TestType output = 7;
   REQUIRE((ConvertTerminalImageValue(93.75, output) == TerminalImageConversionStatus::Valid));
   REQUIRE((output == TestType{93}));
+  REQUIRE((SaturateCastFromDouble<TestType>(93.75) == TestType{93}));
   REQUIRE((ConvertTerminalImageValue(-0.5, output) == TerminalImageConversionStatus::Valid));
   REQUIRE((output == TestType{0}));
   const float64 upper = std::ldexp(1.0, std::numeric_limits<TestType>::digits);
   REQUIRE((ConvertTerminalImageValue(upper, output) == TerminalImageConversionStatus::Clipped));
   REQUIRE((output == std::numeric_limits<TestType>::max()));
+  REQUIRE((SaturateCastFromDouble<TestType>(upper) == std::numeric_limits<TestType>::max()));
   const float64 previous = std::nextafter(upper, 0.0);
   REQUIRE((ConvertTerminalImageValue(previous, output) == TerminalImageConversionStatus::Valid));
   if constexpr(std::numeric_limits<TestType>::digits <= std::numeric_limits<float64>::digits)
@@ -91,6 +94,9 @@ TEMPLATE_TEST_CASE("Image terminal conversion: exact integer bounds", "[simplnx]
     REQUIRE((ConvertTerminalImageValue(-1.5, output) == TerminalImageConversionStatus::Clipped));
     REQUIRE((output == TestType{0}));
   }
+  REQUIRE((SaturateCastFromDouble<TestType>(std::numeric_limits<float64>::quiet_NaN()) == TestType{0}));
+  REQUIRE((SaturateCastFromDouble<TestType>(std::numeric_limits<float64>::infinity()) == std::numeric_limits<TestType>::max()));
+  REQUIRE((SaturateCastFromDouble<TestType>(-std::numeric_limits<float64>::infinity()) == std::numeric_limits<TestType>::lowest()));
   for(const float64 value : {std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity()})
   {
     output = 7;
@@ -113,18 +119,18 @@ TEST_CASE("Image terminal conversion: a single rejection reports its image index
   REQUIRE_FALSE(state.partial());
 }
 
-TEST_CASE("Image terminal conversion: a rejected resident block preserves every destination value", "[simplnx][ImageNumericContracts]")
+TEST_CASE("Image terminal conversion: reports the lowest rejected resident index", "[simplnx][ImageNumericContracts]")
 {
-  const std::array<float32, 3> rejected{1, std::numeric_limits<float32>::infinity(), 3};
-  const std::array<float32, 2> good{4, 5};
+  const std::array<float32, 3> earlier{1, std::numeric_limits<float32>::infinity(), 3};
+  const std::array<float32, 2> later{4, std::numeric_limits<float32>::quiet_NaN()};
   std::array<int32, 5> output{71, 72, 73, 74, 75};
   const std::atomic_bool cancelled = false;
   image_processing::detail::TerminalConversionState state(output.size());
   auto destination = nonstd::span<int32>(output);
-  image_processing::detail::ConvertResidentTerminalImageBuffer<int32, float32>(rejected, destination.first(3), 0, state, cancelled);
-  image_processing::detail::ConvertResidentTerminalImageBuffer<int32, float32>(good, destination.subspan(3), 3, state, cancelled);
-  REQUIRE((output == std::array<int32, 5>{71, 72, 73, 4, 5}));
-  REQUIRE((state.nonFiniteCount() == 1));
+  image_processing::detail::ConvertResidentTerminalImageBuffer<int32, float32>(later, destination.subspan(3), 3, state, cancelled);
+  image_processing::detail::ConvertResidentTerminalImageBuffer<int32, float32>(earlier, destination.first(3), 0, state, cancelled);
+  REQUIRE((output == std::array<int32, 5>{1, 72, 3, 4, 75}));
+  REQUIRE((state.nonFiniteCount() == 2));
   REQUIRE((state.nonFiniteIndex() == 1));
   REQUIRE_FALSE(state.partial());
 }

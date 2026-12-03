@@ -45,7 +45,8 @@ Parameters CurvatureFlowImageFilter::parameters() const
 {
   Parameters params;
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float64ParameterType>(k_TimeStep_Key, "Time Step", "The finite, nonnegative interval between updates. Zero copies the input exactly.", 0.05));
+  params.insert(std::make_unique<Float64ParameterType>(k_TimeStep_Key, "Time Step", "The finite, nonnegative interval between updates. Zero copies the input exactly.", 0.05,
+                                                       Float64ParameterType::BoundsType::NonNegative()));
   params.insert(std::make_unique<UInt32ParameterType>(k_NumberOfIterations_Key, "Number Of Iterations", "The number of update iterations. Zero copies the input exactly.", 5u));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});

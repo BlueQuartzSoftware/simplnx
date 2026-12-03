@@ -12,6 +12,7 @@
 #include "simplnx/Filter/Actions/DeleteDataAction.hpp"
 #include "simplnx/Filter/Actions/RenameDataAction.hpp"
 #include "simplnx/Filter/Output.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageIntegerConversion.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/MemoryUtilities.hpp"
 
@@ -145,43 +146,6 @@ struct FloatingScalar
 
 namespace detail
 {
-/**
- * @brief Narrow a computed @c float64 to output element type @c U without undefined behavior. For an integer U
- *        the value is CLAMPED (saturated) to U's representable range before the cast: a pointwise filter's
- *        Float64 output bound (e.g. a default OutputMaximum of 255) can exceed a narrow output type (int8), and
- *        a direct @c static_cast<U> of an out-of-range double is UB. The exclusive power-of-two upper bound
- *        (2^(bits-1) signed / 2^bits unsigned, via std::ldexp) makes the range test exact even at 64-bit widths,
- *        and NaN maps to 0 (no meaningful integer). For a floating-point U any finite double casts by ordinary
- *        rounding (out-of-range -> +/-inf), so no clamp is applied.
- */
-template <class U>
-inline U SaturateCastFromDouble(float64 v)
-{
-  if constexpr(std::is_integral_v<U>)
-  {
-    if(std::isnan(v))
-    {
-      return U{0};
-    }
-    constexpr int k_Bits = 8 * static_cast<int>(sizeof(U));
-    const float64 lowestExact = static_cast<float64>(std::numeric_limits<U>::lowest());
-    const float64 upperExclusive = std::is_signed_v<U> ? std::ldexp(1.0, k_Bits - 1) : std::ldexp(1.0, k_Bits);
-    if(v < lowestExact)
-    {
-      return std::numeric_limits<U>::lowest();
-    }
-    if(v >= upperExclusive)
-    {
-      return std::numeric_limits<U>::max();
-    }
-    return static_cast<U>(v);
-  }
-  else
-  {
-    return static_cast<U>(v);
-  }
-}
-
 /**
  * @brief Validate a single Float64 @p value that will be narrowed to an INTEGER pixel type (element-type name
  *        @p typeName, representable range [@p lowest, @p highest]): a non-finite value is rejected with

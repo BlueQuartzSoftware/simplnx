@@ -27,6 +27,7 @@
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -537,7 +538,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: streamed and ping-pong t
     REQUIRE((result.errors().front().code == -28802));
     REQUIRE((result.errors().size() == 1));
     REQUIRE((result.errors().front().message.find("2 nonfinite values") != std::string::npos));
-    REQUIRE((result.errors().front().message.find("index") == std::string::npos));
+    REQUIRE((result.errors().front().message.find("lowest flat value index 4") != std::string::npos));
     REQUIRE((result.errors().front().message.find("Partial") == std::string::npos));
     REQUIRE((output.writeCount() == 0));
     for(usize index = 0; index < output.getSize(); ++index)
@@ -982,6 +983,20 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: preflight guards", "[NXI
     const auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     REQUIRE(result.output_actions.errors().front().code == filter_parameter::constants::k_ValidateTupleShapeValue);
+  }
+  SECTION("a negative Time Step fails preflight even with zero iterations")
+  {
+    DataStructure dataStructure;
+    const DataPath inputPath = rt::BuildImageFromPattern<uint8>(dataStructure, 3, 3, 1, std::vector<uint8>(9, 0));
+    const CurvFilterType filter;
+    const auto negative = filter.preflight(dataStructure, MakeCurvatureFlowArgs(inputPath, {.time_step = -0.05, .iterations = 0u}));
+    SIMPLNX_RESULT_REQUIRE_INVALID(negative.output_actions);
+    REQUIRE(negative.output_actions.errors().size() == 1);
+    REQUIRE(negative.output_actions.errors().front().code == k_NumberBelowLowerBound);
+    REQUIRE(negative.output_actions.errors().front().message.find("Time Step") != std::string::npos);
+
+    const auto zero = filter.preflight(dataStructure, MakeCurvatureFlowArgs(inputPath, {.time_step = 0.0, .iterations = 0u}));
+    SIMPLNX_RESULT_REQUIRE_VALID(zero.output_actions);
   }
   SECTION("scalar input creates a SameAsInputType output")
   {
