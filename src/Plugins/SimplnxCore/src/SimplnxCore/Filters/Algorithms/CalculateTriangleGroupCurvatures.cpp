@@ -43,6 +43,7 @@
 
 #include <Eigen/Dense>
 
+#include <cmath>
 #include <limits>
 
 namespace nx::core
@@ -315,6 +316,7 @@ void CalculateTriangleGroupCurvatures::operator()() const
       size_t rows = patchCentroids->getNumberOfTuples();
       Eigen::MatrixXd a(rows, cols);
       Eigen::VectorXd b(rows);
+      usize usableRows = 0;
       double x = 0.0;
       double y = 0.0;
       double z = 0.0;
@@ -335,26 +337,43 @@ void CalculateTriangleGroupCurvatures::operator()() const
           a(m + rows * 6) = y * y * y;
         }
         b[m] = z; // The Z Values
+        if(m != 0 && a.row(m).allFinite() && !a.row(m).isZero(0.0) && std::isfinite(z))
+        {
+          ++usableRows;
+        }
       }
 
+      // Translation makes the seed row zero. Each coefficient needs a usable neighbor row.
+      if(usableRows < cols)
+      {
+        markOutputsInvalid(triId);
+        continue;
+      }
+
+      // Enough usable rows do not make the fit unique: neighbors on one line (3 coefficients), or on two parallel
+      // lines (7 coefficients), leave a null space, and the solver would return arbitrary curvatures. Scale each
+      // column to unit norm so the rank test does not depend on the length unit of the centroids, then require full
+      // rank. The threshold sqrt(epsilon) also rejects patches that are degenerate up to rounding noise.
+      const Eigen::VectorXd columnNorms = a.colwise().norm().transpose();
+      if(!columnNorms.allFinite() || (columnNorms.array() == 0.0).any())
+      {
+        markOutputsInvalid(triId);
+        continue;
+      }
+      const Eigen::VectorXd columnScale = columnNorms.cwiseInverse();
+      Eigen::ColPivHouseholderQR<Eigen::MatrixXd> qr(a * columnScale.asDiagonal());
+      qr.setThreshold(std::sqrt(std::numeric_limits<double>::epsilon()));
+      if(qr.rank() < static_cast<Eigen::Index>(cols))
+      {
+        markOutputsInvalid(triId);
+        continue;
+      }
+      const Eigen::VectorXd sln1 = columnScale.cwiseProduct(qr.solve(b));
+
+      // The first three coefficients (A, B, C) form the Weingarten matrix. The principal curvatures and principal
+      // directions are its eigenvalues and eigenvectors. The cubic coefficients of the normals fit are not used.
       Eigen::Matrix2d weingarten;
-
-      if(!m_UseNormalsForCurveFitting)
-      {
-        using Vector3dType = Eigen::Matrix<double, k_NoNormals, 1>;
-        Vector3dType sln1 = a.colPivHouseholderQr().solve(b);
-        // Now that we have the A, B, C constants we can solve the Eigen value/vector problem
-        // to get the principal curvatures and principal directions.
-        weingarten << sln1(0), sln1(1), sln1(1), sln1(2);
-      }
-      else
-      {
-        using Vector7dType = Eigen::Matrix<double, k_UseNormals, 1>;
-        Vector7dType sln1 = a.colPivHouseholderQr().solve(b);
-        // Now that we have the A, B, C, D, E, F & G constants we can solve the Eigen value/vector problem
-        // to get the principal curvatures and principal directions.
-        weingarten << sln1(0), sln1(1), sln1(1), sln1(2);
-      }
+      weingarten << sln1(0), sln1(1), sln1(1), sln1(2);
 
       if(computeWeingartenMatrix)
       {

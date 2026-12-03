@@ -8,8 +8,10 @@
 #include "NXImageProcessing/utils/NrrdUtilities.hpp"
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Common/Uuid.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
@@ -23,6 +25,7 @@
 
 #include <tiffio.h>
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -786,34 +789,16 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: MultiPage_TIFF_RGB_Then_Grayscale
   args.insertOrAssign(ReadImageFilter::k_ImageDataType_Key, ChoicesParameter::ValueType{1});
   ReadImageFilter filter;
   DataStructure dataStructure;
+  // Page 1 has 1 component and page 0 has 3, so the page-layout check rejects the file
+  // before any output exists. Execute repeats the check, so no pixel is ever copied.
   auto preflight = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors()[0].code == -50579);
   IFilter::ExecuteResult execute;
   REQUIRE_NOTHROW(execute = filter.execute(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(execute.result);
-  REQUIRE(execute.result.errors()[0].code == -2007); // The page-layout check must reject page 1, not another error path.
-  REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geomPath).getDimensions() == SizeVec3Type{k_Width, k_Height, 2});
-
-  // Oracle: page 0 has 3*2*3 = 18 white components (255, or 65535 after conversion).
-  // Page 1 supplies only 3 bytes per row, but the RGB destination needs 3*3 = 9.
-  // Reject that segment before copying any bytes; its 18 destination components must
-  // retain their initial zero values. This detects a late error even without a sanitizer.
-  const auto checkPixels = [](const auto& pixels, auto white) {
-    REQUIRE(pixels.getSize() == 36);
-    for(usize i = 0; i < 18; ++i)
-    {
-      REQUIRE(pixels[i] == white);
-      REQUIRE(pixels[18 + i] == 0);
-    }
-  };
-  if(convertData)
-  {
-    checkPixels(dataStructure.getDataRefAs<UInt16ArrayType>(arrayPath), uint16_t{65535});
-  }
-  else
-  {
-    checkPixels(dataStructure.getDataRefAs<UInt8ArrayType>(arrayPath), uint8_t{255});
-  }
+  REQUIRE(execute.result.errors()[0].code == -50579);
+  CHECK(dataStructure.getData(arrayPath) == nullptr);
 }
 
 TEST_CASE("NXImageProcessing::ReadImageFilter: Nrrd_Scalar3D", "[NXImageProcessing][ReadImageFilter]")
@@ -1671,4 +1656,306 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: NRRD unknown spacing uses one and
 
   unit_test::SetReaderGeometryOverrides(args, {1, 2, 3}, {4, 5, 6});
   unit_test::RequireReaderGeometryExecution(filter, args, geometry, {1, 2, 3}, {4, 5, 6});
+}
+
+namespace
+{
+// Appends one 2x2 page. A component count of 0 leaves out the SamplesPerPixel tag and writes 1 sample per pixel.
+template <typename T>
+void WriteLayoutPage(TIFF* tiff, nx::core::uint16 components, nx::core::uint16 format, const std::vector<T>& pixels)
+{
+  const nx::core::uint16 storedComponents = components == 0 ? 1 : components;
+  REQUIRE(pixels.size() == usize{4} * storedComponents);
+  REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, 2) == 1);
+  REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, 2) == 1);
+  if(components != 0)
+  {
+    REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, components) == 1);
+  }
+  REQUIRE(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, static_cast<nx::core::uint16>(sizeof(T) * 8)) == 1);
+  if(format != 0) // Exercise TIFF's default unsigned sample format too.
+  {
+    REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLEFORMAT, format) == 1);
+  }
+  REQUIRE(TIFFSetField(tiff, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
+  REQUIRE(TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, components == 4 ? PHOTOMETRIC_RGB : PHOTOMETRIC_MINISBLACK) == 1);
+  if(components == 4)
+  {
+    nx::core::uint16 extra = EXTRASAMPLE_UNASSALPHA;
+    REQUIRE(TIFFSetField(tiff, TIFFTAG_EXTRASAMPLES, 1, &extra) == 1);
+  }
+  for(nx::core::uint32 row = 0; row < 2; ++row)
+  {
+    REQUIRE(TIFFWriteScanline(tiff, const_cast<T*>(pixels.data() + row * 2 * storedComponents), row, 0) == 1);
+  }
+  REQUIRE(TIFFWriteDirectory(tiff) == 1);
+}
+
+// A TIFF path that is unique to one test run and is removed when the test ends, also when an assertion fails.
+class ScopedLayoutTiffPath
+{
+public:
+  explicit ScopedLayoutTiffPath(const std::string& stem)
+  : m_Path(ReadImageOutputDir() / fmt::format("{}_{}.tif", stem, Uuid::GenerateV4().str()))
+  {
+  }
+
+  ~ScopedLayoutTiffPath() noexcept
+  {
+    std::error_code errorCode;
+    fs::remove(m_Path, errorCode);
+  }
+
+  ScopedLayoutTiffPath(const ScopedLayoutTiffPath&) = delete;
+  ScopedLayoutTiffPath(ScopedLayoutTiffPath&&) = delete;
+  ScopedLayoutTiffPath& operator=(const ScopedLayoutTiffPath&) = delete;
+  ScopedLayoutTiffPath& operator=(ScopedLayoutTiffPath&&) = delete;
+
+  const fs::path& path() const
+  {
+    return m_Path;
+  }
+
+private:
+  fs::path m_Path;
+};
+} // namespace
+
+TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout", "[NXImageProcessing][ReadImageFilter]")
+{
+  const ScopedLayoutTiffPath tiffPath("page_layout");
+  const fs::path& path = tiffPath.path();
+  bool mismatch = true;
+  std::string expectedPhrase = "page 0 is";
+  {
+    std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
+    REQUIRE(tiff != nullptr);
+    SECTION("RGBA uint8 versus grayscale float32")
+    {
+      WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+    }
+    SECTION("uint16 versus int16")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, 0, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::int16>(tiff.get(), 1, SAMPLEFORMAT_INT, {-1, -2, -3, -4});
+    }
+    SECTION("uint16 versus a page without SamplesPerPixel")
+    {
+      // TIFF defaults the missing tag to 1, but the reader requires it, as it does on page 0.
+      expectedPhrase = "SamplesPerPixel";
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 0, SAMPLEFORMAT_UINT, {11, 12, 13, 14});
+    }
+    SECTION("identical uint16 layouts")
+    {
+      mismatch = false;
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, 0, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {11, 12, 13, 14});
+    }
+  }
+  DataStructure ds;
+  ReadImageFilter filter;
+  const DataPath geomPath({"Layout"});
+  const auto args = MakeReadImageNrrdArgs(path, geomPath, "Cell Data", "Pixels");
+  if(mismatch)
+  {
+    const auto preflight = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+    const auto& error = preflight.output_actions.errors().front();
+    REQUIRE(error.code == -50579);
+    REQUIRE(error.message.find(path.string()) != std::string::npos);
+    REQUIRE(error.message.find("page 1 is") != std::string::npos);
+    REQUIRE(error.message.find("page 0 is") != std::string::npos);
+    REQUIRE(error.message.find(expectedPhrase) != std::string::npos);
+    REQUIRE(ds.getDataAs<ImageGeom>(geomPath) == nullptr); // Preflight rejects before output creation.
+  }
+  else
+  {
+    const auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    const auto arrayPath = geomPath.createChildPath("Cell Data").createChildPath("Pixels");
+    REQUIRE_NOTHROW(ds.getDataRefAs<UInt16ArrayType>(arrayPath));
+    const auto& array = ds.getDataRefAs<UInt16ArrayType>(arrayPath);
+    const std::array<nx::core::uint16, 8> expected = {1, 2, 3, 4, 11, 12, 13, 14};
+    REQUIRE(array.getSize() == expected.size());
+    for(usize i = 0; i < expected.size(); ++i)
+    {
+      REQUIRE(array[i] == expected[i]);
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout_SinglePageOnly", "[NXImageProcessing][ReadImageFilter]")
+{
+  // Read Image Stack reads only page 0 of each file. Pages it never reads must not be validated.
+  const ScopedLayoutTiffPath tiffPath("page_layout_single_page");
+  const fs::path& path = tiffPath.path();
+  {
+    std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
+    REQUIRE(tiff != nullptr);
+    WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255});
+    WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+  }
+  DataStructure ds;
+  ReadImageFilter filter;
+  filter.setReadSinglePageOnly(true);
+  const DataPath geomPath({"Layout"});
+  const auto args = MakeReadImageNrrdArgs(path, geomPath, "Cell Data", "Pixels");
+  const auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto arrayPath = geomPath.createChildPath("Cell Data").createChildPath("Pixels");
+  REQUIRE_NOTHROW(ds.getDataRefAs<UInt8ArrayType>(arrayPath));
+  const auto& array = ds.getDataRefAs<UInt8ArrayType>(arrayPath);
+  REQUIRE(array.getNumberOfComponents() == 4);
+  const std::array<nx::core::uint8, 16> expected = {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255};
+  REQUIRE(array.getSize() == expected.size());
+  for(usize i = 0; i < expected.size(); ++i)
+  {
+    CAPTURE(i);
+    REQUIRE(array[i] == expected[i]);
+  }
+  const auto& warnings = result.result.warnings();
+  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.message.find("reading only the first page") != std::string::npos; }));
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout_ZCrop", "[NXImageProcessing][ReadImageFilter]")
+{
+  // A Z crop decodes only the pages inside the crop. Page 0 sets the output type and component count,
+  // so each decoded page must match page 0, and pages outside the crop are not checked.
+  const ScopedLayoutTiffPath tiffPath("page_layout_zcrop");
+  const fs::path& path = tiffPath.path();
+  CropGeometryParameter::ValueType crop;
+  crop.type = CropGeometryParameter::CropValues::TypeEnum::VoxelSubvolume;
+  crop.crop_x = false;
+  crop.crop_y = false;
+  crop.crop_z = true;
+  bool expectError = false;
+  std::vector<nx::core::uint16> expected;
+  {
+    std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
+    REQUIRE(tiff != nullptr);
+    SECTION("Different page after the crop is not checked")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {11, 12, 13, 14});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+      crop.z_bound_voxels = {0, 1};
+      expected = {1, 2, 3, 4, 11, 12, 13, 14};
+    }
+    SECTION("Different page before a one-page crop is not checked")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {21, 22, 23, 24});
+      crop.z_bound_voxels = {2, 2};
+      expected = {21, 22, 23, 24};
+    }
+    SECTION("Physical crop skips a different page before the crop")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {21, 22, 23, 24});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {31, 32, 33, 34});
+      // Default TIFF origin 0 and spacing 1: Z [2.5, 3.5] selects pages 2 and 3.
+      crop.type = CropGeometryParameter::CropValues::TypeEnum::PhysicalSubvolume;
+      crop.z_bound_physical = {2.5f, 3.5f};
+      expected = {21, 22, 23, 24, 31, 32, 33, 34};
+    }
+    SECTION("Different page inside the crop is rejected")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {21, 22, 23, 24});
+      crop.z_bound_voxels = {0, 1};
+      expectError = true;
+    }
+    SECTION("Cropped pages that differ from page 0 are rejected")
+    {
+      // The output type comes from page 0, so matching cropped pages are not enough.
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::int16>(tiff.get(), 1, SAMPLEFORMAT_INT, {-1, -2, -3, -4});
+      WriteLayoutPage<nx::core::int16>(tiff.get(), 1, SAMPLEFORMAT_INT, {-5, -6, -7, -8});
+      crop.z_bound_voxels = {1, 2};
+      expectError = true;
+    }
+    SECTION("One-page crop that differs from page 0 is rejected")
+    {
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {1, 2, 3, 4});
+      WriteLayoutPage<nx::core::uint16>(tiff.get(), 1, SAMPLEFORMAT_UINT, {11, 12, 13, 14});
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+      crop.z_bound_voxels = {2, 2};
+      expectError = true;
+    }
+  }
+  DataStructure ds;
+  ReadImageFilter filter;
+  const DataPath geomPath({"Layout"});
+  const auto args = MakeReadImageNrrdArgs(path, geomPath, "Cell Data", "Pixels", crop);
+  if(expectError)
+  {
+    const auto preflight = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+    const auto& error = preflight.output_actions.errors().front();
+    REQUIRE(error.code == -50579);
+    REQUIRE(error.message.find("page 0 is") != std::string::npos);
+    REQUIRE(ds.getDataAs<ImageGeom>(geomPath) == nullptr);
+  }
+  else
+  {
+    const auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    const auto arrayPath = geomPath.createChildPath("Cell Data").createChildPath("Pixels");
+    REQUIRE_NOTHROW(ds.getDataRefAs<UInt16ArrayType>(arrayPath));
+    const auto& array = ds.getDataRefAs<UInt16ArrayType>(arrayPath);
+    REQUIRE(array.getSize() == expected.size());
+    for(usize i = 0; i < expected.size(); ++i)
+    {
+      CAPTURE(i);
+      REQUIRE(array[i] == expected[i]);
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageFilter: TIFF_PageLayout changed after preflight", "[NXImageProcessing][ReadImageFilter]")
+{
+  // Execute checks the page layouts of the file again when it reads it, because the file can change after preflight.
+  const ScopedLayoutTiffPath tiffPath("page_layout_execute");
+  const auto writeFile = [&tiffPath](bool mismatch) {
+    std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(tiffPath.path().string().c_str(), "w"), TIFFClose);
+    REQUIRE(tiff != nullptr);
+    // Both page 1 layouts use 4 bytes per pixel, so only the layout check can tell them apart.
+    WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255});
+    if(mismatch)
+    {
+      WriteLayoutPage<float32>(tiff.get(), 1, SAMPLEFORMAT_IEEEFP, {1, 2, 3, 4});
+    }
+    else
+    {
+      WriteLayoutPage<nx::core::uint8>(tiff.get(), 4, SAMPLEFORMAT_UINT, {13, 14, 15, 255, 16, 17, 18, 255, 19, 20, 21, 255, 22, 23, 24, 255});
+    }
+  };
+  writeFile(false);
+
+  // Preflight inside execute() sees two matching pages. The algorithm sends "Reading image file" before it opens the
+  // file, so the handler replaces page 1 at that point.
+  bool rewritten = false;
+  const IFilter::MessageHandler messageHandler{[&](const IFilter::Message& message) {
+    if(!rewritten && message.message.find("Reading image file") != std::string::npos)
+    {
+      writeFile(true);
+      rewritten = true;
+    }
+  }};
+  DataStructure ds;
+  const ReadImageFilter filter;
+  const auto args = MakeReadImageNrrdArgs(tiffPath.path(), DataPath({"Layout"}), "Cell Data", "Pixels");
+  const auto result = filter.execute(ds, args, nullptr, messageHandler);
+  REQUIRE(rewritten);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().front().code == -50579);
+  REQUIRE(result.result.errors().front().message.find("page 1 is 1-component float32, page 0 is 4-component uint8") != std::string::npos);
 }

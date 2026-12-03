@@ -344,8 +344,6 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Single triangle face", "[Sim
     args.insertOrAssign(outputKeys[i], std::make_any<DataPath>(facePath.createChildPath("Output" + std::to_string(i))));
   }
   FeatureFaceCurvatureFilter filter;
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
@@ -363,6 +361,201 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Single triangle face", "[Sim
     }
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+namespace
+{
+constexpr float64 k_PatchRadius = 10.0;
+using PatchSampleType = std::array<float64, 2>;
+
+/**
+ * @brief Runs the filter on a one-ring patch that samples the paraboloid z = -(x*x + y*y) / (2R).
+ * @param samples The (x, y) centroid of each triangle. Sample 0 is the evaluated seed triangle.
+ * @param useNormals Selects the 7-coefficient fit instead of the 3-coefficient fit.
+ * @param optionalOutputs Also requests the Gaussian, mean, Weingarten and principal direction outputs.
+ * @param zNoise Optional offset added to the z value of each centroid, to model rounding of the vertex coordinates.
+ * @return The data structure after execute. Output i is FaceData/Output<i>.
+ *
+ * All triangles share vertex 0, so the one-ring patch of the seed contains every triangle. At (0, 0) the normal is
+ * +Z and both signed principal curvatures are +1/R, and the quadratic fit is exact.
+ */
+DataStructure ExecutePatchFit(const std::vector<PatchSampleType>& samples, bool useNormals, bool optionalOutputs, const std::vector<float64>& zNoise = {})
+{
+  const usize faceCount = samples.size();
+  DataStructure dataStructure;
+  auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
+  REQUIRE(geomPtr != nullptr);
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {faceCount}, geomPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geomPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices", std::make_unique<DataStore<float32>>(ShapeType{2 * faceCount + 1}, ShapeType{3}, 0.0F), geomPtr->getId());
+  auto* facesPtr = DataArray<IGeometry::MeshIndexType>::Create(dataStructure, "Faces", std::make_unique<DataStore<IGeometry::MeshIndexType>>(ShapeType{faceCount}, ShapeType{3}, 0), geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  REQUIRE(facesPtr != nullptr);
+  geomPtr->setVertices(*verticesPtr);
+  geomPtr->setFaceList(*facesPtr);
+  auto* labelsPtr = Int32ArrayType::Create(dataStructure, "Labels", std::make_unique<DataStore<int32>>(ShapeType{faceCount}, ShapeType{2}, 1), faceDataPtr->getId());
+  auto* idsPtr = Int32ArrayType::Create(dataStructure, "Ids", std::make_unique<DataStore<int32>>(ShapeType{faceCount}, ShapeType{1}, 1), faceDataPtr->getId());
+  auto* normalsPtr = Float64ArrayType::Create(dataStructure, "Normals", std::make_unique<DataStore<float64>>(ShapeType{faceCount}, ShapeType{3}, 0.0), faceDataPtr->getId());
+  auto* centroidsPtr = Float64ArrayType::Create(dataStructure, "Centroids", std::make_unique<DataStore<float64>>(ShapeType{faceCount}, ShapeType{3}, 0.0), faceDataPtr->getId());
+  REQUIRE(labelsPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  REQUIRE(normalsPtr != nullptr);
+  REQUIRE(centroidsPtr != nullptr);
+
+  verticesPtr->setComponent(0, 2, 1.0F);
+  for(usize t = 0; t < faceCount; ++t)
+  {
+    const float64 x = samples[t][0];
+    const float64 y = samples[t][1];
+    const float64 z = -(x * x + y * y) / (2.0 * k_PatchRadius);
+    // Distinct vertices give each triangle the supplied centroid, including seed 0.
+    verticesPtr->setComponent(2 * t + 1, 0, static_cast<float32>(3.0 * x + 1.0));
+    verticesPtr->setComponent(2 * t + 1, 1, static_cast<float32>(3.0 * y + 1.0));
+    verticesPtr->setComponent(2 * t + 1, 2, static_cast<float32>(3.0 * z - 0.5));
+    verticesPtr->setComponent(2 * t + 2, 0, -1.0F);
+    verticesPtr->setComponent(2 * t + 2, 1, -1.0F);
+    verticesPtr->setComponent(2 * t + 2, 2, -0.5F);
+    facesPtr->setComponent(t, 1, 2 * t + 1);
+    facesPtr->setComponent(t, 2, 2 * t + 2);
+    labelsPtr->setComponent(t, 1, 2);
+    const float64 length = std::sqrt(1.0 + (x * x + y * y) / (k_PatchRadius * k_PatchRadius));
+    normalsPtr->setComponent(t, 0, x / (k_PatchRadius * length));
+    normalsPtr->setComponent(t, 1, y / (k_PatchRadius * length));
+    normalsPtr->setComponent(t, 2, 1.0 / length);
+    centroidsPtr->setComponent(t, 0, x);
+    centroidsPtr->setComponent(t, 1, y);
+    centroidsPtr->setComponent(t, 2, zNoise.empty() ? z : z + zNoise[t]);
+  }
+
+  const DataPath geomPath({"Triangles"});
+  const DataPath facePath = geomPath.createChildPath("FaceData");
+  Arguments args;
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_TriangleGeomPath_Key, std::make_any<DataPath>(geomPath));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceAttribMatrixPath_Key, std::make_any<DataPath>(facePath));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_NeighborhoodRing_Key, std::make_any<int32>(1));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_UseFaceNormals_Key, std::make_any<bool>(useNormals));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputePrincipalDirection_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeGaussianCurvature_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeMeanCurvaturePath_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeWeingartenMatrix_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceLabelsPath_Key, std::make_any<DataPath>(facePath.createChildPath("Labels")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FeatureFaceIdsPath_Key, std::make_any<DataPath>(facePath.createChildPath("Ids")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceNormalsPath_Key, std::make_any<DataPath>(facePath.createChildPath("Normals")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceCentroidsPath_Key, std::make_any<DataPath>(facePath.createChildPath("Centroids")));
+  const std::array outputKeys = {FeatureFaceCurvatureFilter::k_PrincipalCurvature1Path_Key, FeatureFaceCurvatureFilter::k_PrincipalCurvature2Path_Key,
+                                 FeatureFaceCurvatureFilter::k_GaussianCurvaturePath_Key,   FeatureFaceCurvatureFilter::k_MeanCurvaturePath_Key,
+                                 FeatureFaceCurvatureFilter::k_WeingartenMatrixPath_Key,    FeatureFaceCurvatureFilter::k_PrincipalDirection1Path_Key,
+                                 FeatureFaceCurvatureFilter::k_PrincipalDirection2Path_Key};
+  for(usize i = 0; i < outputKeys.size(); ++i)
+  {
+    args.insertOrAssign(outputKeys[i], std::make_any<DataPath>(facePath.createChildPath("Output" + std::to_string(i))));
+  }
+  FeatureFaceCurvatureFilter filter;
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  return dataStructure;
+}
+
+/**
+ * @brief Checks the requested outputs of seed triangle 0 against the paraboloid of ExecutePatchFit().
+ * @param expectSolvable True: the closed-form 1/R curvatures. False: NaN in every requested component.
+ */
+void CheckSeedFit(const DataStructure& dataStructure, bool optionalOutputs, bool expectSolvable)
+{
+  const DataPath facePath({"Triangles", "FaceData"});
+  for(usize i = 0; i < (optionalOutputs ? 7 : 2); ++i)
+  {
+    const auto* outputPtr = dataStructure.getDataAs<Float64ArrayType>(facePath.createChildPath("Output" + std::to_string(i)));
+    REQUIRE(outputPtr != nullptr);
+    for(usize c = 0; c < outputPtr->getNumberOfComponents(); ++c)
+    {
+      CAPTURE(i, c);
+      const float64 value = outputPtr->getDataStoreRef().getComponentValue(0, c);
+      if(!expectSolvable)
+      {
+        CHECK(std::isnan(value));
+      }
+      else if(i < 4)
+      {
+        const float64 expected = i == 2 ? 1.0 / (k_PatchRadius * k_PatchRadius) : 1.0 / k_PatchRadius;
+        // Exact polynomial fit at the origin, with absolute roundoff tolerance.
+        CHECK(value == Approx(expected).margin(1.0e-10));
+      }
+      else if(i == 4)
+      {
+        CHECK(value == Approx(c == 0 || c == 3 ? -1.0 / k_PatchRadius : 0.0).margin(1.0e-10));
+      }
+      else
+      {
+        CHECK(std::isfinite(value));
+      }
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Patch solvability", "[SimplnxCore][FeatureFaceCurvatureFilter][PatchSolvability]")
+{
+  const bool useNormals = GENERATE(false, true);
+  const bool optionalOutputs = GENERATE(false, true);
+  const usize nonSeedCount = GENERATE(1, 2, 3, 6, 7, 8);
+  const bool duplicateSeed = GENERATE(false, true);
+  CAPTURE(useNormals, optionalOutputs, nonSeedCount, duplicateSeed);
+
+  // These neighbors are in general position, so the row count alone decides whether the fit is unique.
+  const std::array<PatchSampleType, 9> spread = {{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {-1, 1}, {2, 1}, {1, 2}, {-1, 2}, {2, -1}}};
+  std::vector<PatchSampleType> samples(spread.begin(), spread.begin() + static_cast<std::ptrdiff_t>(nonSeedCount + 1));
+  if(duplicateSeed)
+  {
+    samples.push_back(spread[0]);
+  }
+
+  const DataStructure dataStructure = ExecutePatchFit(samples, useNormals, optionalOutputs);
+  CheckSeedFit(dataStructure, optionalOutputs, nonSeedCount >= (useNormals ? 7 : 3));
+}
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Rank-deficient patch", "[SimplnxCore][FeatureFaceCurvatureFilter][PatchSolvability]")
+{
+  const bool optionalOutputs = GENERATE(false, true);
+  CAPTURE(optionalOutputs);
+
+  SECTION("Neighbors on one line through the seed")
+  {
+    // Every centroid has y = 0 in the local frame, so the xy and y*y coefficients have no data.
+    const bool useNormals = GENERATE(false, true);
+    CAPTURE(useNormals);
+    const std::vector<PatchSampleType> samples = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {-1, 0}, {-2, 0}, {-3, 0}, {4, 0}, {-4, 0}};
+    CheckSeedFit(ExecutePatchFit(samples, useNormals, optionalOutputs), optionalOutputs, false);
+  }
+
+  // A one-triangle-wide strip: the seed line y = 0 and a parallel line y = 1. The cubic y*(y-1)*x is zero at every
+  // centroid, so the 7-coefficient fit has a null space. The 3-coefficient fit is unique on the same strip.
+  const std::vector<PatchSampleType> strip = {{0, 0}, {1, 0}, {2, 0}, {-1, 0}, {-2, 0}, {0, 1}, {1, 1}, {2, 1}, {-1, 1}, {-2, 1}};
+  SECTION("Two parallel lines with face normals")
+  {
+    CheckSeedFit(ExecutePatchFit(strip, true, optionalOutputs), optionalOutputs, false);
+  }
+  SECTION("Two parallel lines without face normals")
+  {
+    CheckSeedFit(ExecutePatchFit(strip, false, optionalOutputs), optionalOutputs, true);
+  }
+  SECTION("Two parallel lines with face normals, within rounding of the strip")
+  {
+    // Offsets of about 1e-6 in y (float32 rounding of coordinates near 10) and 1e-9 in z leave a strip with rounding
+    // noise. Eigen's default rank threshold accepts this patch as full rank, and the fitted y*y coefficient is then
+    // about 1e3 instead of -0.1.
+    std::vector<PatchSampleType> noisyStrip = strip;
+    std::vector<float64> zNoise(strip.size(), 0.0);
+    for(usize t = 1; t < noisyStrip.size(); ++t)
+    {
+      auto& sample = noisyStrip[t];
+      sample[1] += sample[1] == 0.0 ? 0.0 : 1.0e-6 * (1.0 + sample[0] * sample[0]);
+      zNoise[t] = (t % 2 == 0 ? 1.0e-9 : -1.0e-9);
+    }
+    CheckSeedFit(ExecutePatchFit(noisyStrip, true, optionalOutputs, zNoise), optionalOutputs, false);
+  }
 }
 
 namespace
@@ -1016,4 +1209,192 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Neighborhood count boundarie
     }
     unit_test::CheckArraysInheritTupleDims(ds);
   }
+}
+
+namespace
+{
+void CheckMultiFeatureCurvature(bool diskBacked, bool optionalOutputs)
+{
+  const unit_test::PreferencesSentinel preferences(diskBacked ? DataStorageMode::ForceOutOfCore : DataStorageMode::ForceInCore, 1);
+  constexpr usize k_FeatureCount = 8;
+  constexpr usize k_FacesPerFeature = 9;
+  constexpr usize k_FaceCount = k_FeatureCount * k_FacesPerFeature;
+  const DataPath geomPath({"Triangles"});
+  const DataPath facePath = geomPath.createChildPath("FaceData");
+  DataStructure dataStructure;
+  auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
+  REQUIRE(geomPtr != nullptr);
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {k_FaceCount}, geomPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geomPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto* verticesPtr = Float32ArrayType::Create(dataStructure, "Vertices",
+                                               data_store_utilities::CreateDataStore<float32>(dataStructure, geomPath.createChildPath("Vertices"), {k_FeatureCount * 19}, {3}), geomPtr->getId());
+  auto* facesPtr = DataArray<IGeometry::MeshIndexType>::Create(
+      dataStructure, "Faces", data_store_utilities::CreateDataStore<IGeometry::MeshIndexType>(dataStructure, geomPath.createChildPath("Faces"), {k_FaceCount}, {3}), geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  REQUIRE(facesPtr != nullptr);
+  geomPtr->setVertices(*verticesPtr);
+  geomPtr->setFaceList(*facesPtr);
+  auto* labelsPtr =
+      Int32ArrayType::Create(dataStructure, "Labels", data_store_utilities::CreateDataStore<int32>(dataStructure, facePath.createChildPath("Labels"), {k_FaceCount}, {2}), faceDataPtr->getId());
+  auto* idsPtr = Int32ArrayType::Create(dataStructure, "Ids", data_store_utilities::CreateDataStore<int32>(dataStructure, facePath.createChildPath("Ids"), {k_FaceCount}, {1}), faceDataPtr->getId());
+  auto* normalsPtr =
+      Float64ArrayType::Create(dataStructure, "Normals", data_store_utilities::CreateDataStore<float64>(dataStructure, facePath.createChildPath("Normals"), {k_FaceCount}, {3}), faceDataPtr->getId());
+  auto* centroidsPtr = Float64ArrayType::Create(dataStructure, "Centroids", data_store_utilities::CreateDataStore<float64>(dataStructure, facePath.createChildPath("Centroids"), {k_FaceCount}, {3}),
+                                                faceDataPtr->getId());
+  REQUIRE(labelsPtr != nullptr);
+  REQUIRE(idsPtr != nullptr);
+  REQUIRE(normalsPtr != nullptr);
+  REQUIRE(centroidsPtr != nullptr);
+  for(usize f = 0; f < k_FeatureCount; ++f)
+  {
+    const usize base = f * 19;
+    verticesPtr->setComponent(base, 0, 0.0F);
+    verticesPtr->setComponent(base, 1, 0.0F);
+    verticesPtr->setComponent(base, 2, static_cast<float32>(f));
+    for(usize t = 0; t < k_FacesPerFeature; ++t)
+    {
+      const usize face = f * k_FacesPerFeature + t;
+      const float64 x = 1.0 + static_cast<float64>(t % 3);
+      const usize row = t / 3; // integer row index 0, 1, 2
+      const float64 y = 1.0 + static_cast<float64>(row * row);
+      // Each feature is a disjoint patch of the plane z=f. All nine triangles
+      // share a vertex, have centroid (x,y,f), and normal +Z.
+      for(usize side = 0; side < 2; ++side)
+      {
+        const float64 sign = side == 0 ? 1.0 : -1.0;
+        verticesPtr->setComponent(base + 2 * t + 1 + side, 0, static_cast<float32>(1.5 * x + sign * y));
+        verticesPtr->setComponent(base + 2 * t + 1 + side, 1, static_cast<float32>(1.5 * y - sign * x));
+        verticesPtr->setComponent(base + 2 * t + 1 + side, 2, static_cast<float32>(f));
+      }
+      facesPtr->setComponent(face, 0, base);
+      facesPtr->setComponent(face, 1, base + 2 * t + 1);
+      facesPtr->setComponent(face, 2, base + 2 * t + 2);
+      labelsPtr->setComponent(face, 0, static_cast<int32>(2 * f + 1));
+      labelsPtr->setComponent(face, 1, static_cast<int32>(2 * f + 2));
+      idsPtr->setComponent(face, 0, static_cast<int32>(f + 1));
+      normalsPtr->setComponent(face, 0, 0.0);
+      normalsPtr->setComponent(face, 1, 0.0);
+      normalsPtr->setComponent(face, 2, 1.0);
+      centroidsPtr->setComponent(face, 0, x);
+      centroidsPtr->setComponent(face, 1, y);
+      centroidsPtr->setComponent(face, 2, static_cast<float64>(f));
+    }
+  }
+  for(const IDataArray* arrayPtr : std::array<const IDataArray*, 6>{verticesPtr, facesPtr, labelsPtr, idsPtr, normalsPtr, centroidsPtr})
+  {
+    REQUIRE((arrayPtr->getIDataStoreRef().getStoreType() == IDataStore::StoreType::OutOfCore) == diskBacked);
+    if(diskBacked)
+    {
+      REQUIRE(arrayPtr->getIDataStoreRef().getDataFormat() == "HDF5-OOC");
+    }
+  }
+  // Run the algorithm on output arrays that already hold a sentinel. The expected curvatures of a plane are 0, the
+  // same value an unwritten store returns, so the sentinel makes every lost or skipped write fail the checks below.
+  constexpr float64 k_Sentinel = 999.0;
+  constexpr usize k_OutputCount = 7;
+  const std::array<usize, k_OutputCount> outputComponents = {1, 1, 1, 1, 4, 3, 3};
+  std::array<DataPath, k_OutputCount> outputPaths;
+  for(usize i = 0; i < k_OutputCount; ++i)
+  {
+    outputPaths[i] = facePath.createChildPath("Output" + std::to_string(i));
+    if(i >= 2 && !optionalOutputs)
+    {
+      continue;
+    }
+    auto* outputPtr = Float64ArrayType::Create(dataStructure, outputPaths[i].getTargetName(),
+                                               data_store_utilities::CreateDataStore<float64>(dataStructure, outputPaths[i], {k_FaceCount}, {outputComponents[i]}), faceDataPtr->getId());
+    REQUIRE(outputPtr != nullptr);
+    outputPtr->fill(k_Sentinel);
+  }
+  FeatureFaceCurvatureInputValues inputValues;
+  inputValues.n_ring_count = 1;
+  inputValues.use_normals_for_curve_fitting = true;
+  inputValues.triangle_geom_path = geomPath;
+  inputValues.surface_mesh_face_labels_path = facePath.createChildPath("Labels");
+  inputValues.surface_mesh_feature_face_ids_path = facePath.createChildPath("Ids");
+  inputValues.surface_mesh_face_normals_path = facePath.createChildPath("Normals");
+  inputValues.surface_mesh_triangle_centroids_path = facePath.createChildPath("Centroids");
+  inputValues.surface_mesh_principal_curvature1_path = outputPaths[0];
+  inputValues.surface_mesh_principal_curvature1s_path = outputPaths[0];
+  inputValues.surface_mesh_principal_curvature2s_path = outputPaths[1];
+  inputValues.surface_mesh_gaussian_curvatures_path = outputPaths[2];
+  inputValues.surface_mesh_mean_curvatures_path = outputPaths[3];
+  inputValues.surface_mesh_weingarten_matrix_path = outputPaths[4];
+  inputValues.surface_mesh_principal_direction1s_path = outputPaths[5];
+  inputValues.surface_mesh_principal_direction2s_path = outputPaths[6];
+  // This existing status message is emitted only when tasks are queued to TBB.
+  // It witnesses the gate decision without relying on a race corrupting data.
+  std::atomic_bool queued = false;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.message.find("Feature Faces to the work queue") != std::string::npos)
+    {
+      queued = true;
+    }
+  }};
+  const std::atomic_bool shouldCancel = false;
+  const auto result = FeatureFaceCurvature(dataStructure, handler, shouldCancel, &inputValues)();
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+#ifdef SIMPLNX_ENABLE_MULTICORE
+  CHECK(queued.load() == !diskBacked);
+#else
+  CHECK_FALSE(queued.load());
+#endif
+  for(usize i = 0; i < (optionalOutputs ? k_OutputCount : 2); ++i)
+  {
+    const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(outputPaths[i]);
+    REQUIRE((output.getDataStoreRef().getStoreType() == IDataStore::StoreType::OutOfCore) == diskBacked);
+    if(diskBacked)
+    {
+      REQUIRE(output.getDataStoreRef().getDataFormat() == "HDF5-OOC");
+    }
+    for(usize t = 0; t < k_FaceCount; ++t)
+    {
+      CAPTURE(i, t);
+      if(i < 5)
+      {
+        // Independent oracle: a plane has zero Hessian, hence zero principal,
+        // Gaussian and mean curvatures and a zero Weingarten matrix everywhere.
+        for(usize c = 0; c < output.getNumberOfComponents(); ++c)
+        {
+          CHECK(output.getDataStoreRef().getComponentValue(t, c) == Approx(0.0).margin(1.0e-12));
+        }
+      }
+      else
+      {
+        // Repeated eigenvalues do not define a unique direction. Both returned
+        // directions must still be unit vectors in the plane (up to sign).
+        const float64 x = output.getDataStoreRef().getComponentValue(t, 0);
+        const float64 y = output.getDataStoreRef().getComponentValue(t, 1);
+        CHECK(x * x + y * y == Approx(1.0).margin(1.0e-12));
+        CHECK(output.getDataStoreRef().getComponentValue(t, 2) == Approx(0.0).margin(1.0e-12));
+      }
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: multi-feature planes", "[SimplnxCore][FeatureFaceCurvatureFilter]")
+{
+  // Storage-aware array creation and the storage preferences need the application, not the plugins.
+  REQUIRE(Application::GetOrCreateInstance() != nullptr);
+  const bool optionalOutputs = GENERATE(false, true);
+  CheckMultiFeatureCurvature(false, optionalOutputs);
+}
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: multi-feature planes with real OOC stores", "[SimplnxCore][FeatureFaceCurvatureFilter][OOC]")
+{
+  unit_test::LoadPlugins();
+  if(!data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
+  {
+#if SIMPLNX_TEST_ALGORITHM_PATH == 1
+    FAIL("The OOC-only build must register HDF5-OOC storage.");
+#else
+    WARN("Real-store body requires an OOC-enabled build.");
+    return;
+#endif
+  }
+  const bool optionalOutputs = GENERATE(false, true);
+  CheckMultiFeatureCurvature(true, optionalOutputs);
 }

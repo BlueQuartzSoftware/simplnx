@@ -2614,3 +2614,83 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: Kernel Radius layout before allo
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }
+
+TEMPLATE_TEST_CASE("NXImageProcessing::Grayscale morphology: 2D out-of-plane Annulus passthrough", "[NXImageProcessing][MorphologyEngine]", GrayscaleDilateImageFilter, GrayscaleErodeImageFilter,
+                   GrayscaleMorphologicalOpeningImageFilter, GrayscaleMorphologicalClosingImageFilter, MorphologicalGradientImageFilter, WhiteTopHatImageFilter, BlackTopHatImageFilter)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const uint32 radiusZ = GENERATE(0, 1, 2);
+  CAPTURE(radiusZ);
+  DataStructure ds;
+  const DataPath inputPath = morph_test::BuildMorphologyImage<uint8>(ds, 7, 3, 1);
+  TestType filter;
+  Arguments args;
+  args.insertOrAssign(TestType::k_InputImageGeomPath_Key, std::make_any<DataPath>(inputPath.getParent().getParent()));
+  args.insertOrAssign(TestType::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
+  args.insertOrAssign(TestType::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
+  morph_test::DefaultKernelParamSetter<TestType>()(args, static_cast<uint64>(morph_test::KernelType::Annulus), {0, 0, radiusZ});
+  if constexpr(std::is_same_v<TestType, GrayscaleMorphologicalOpeningImageFilter> || std::is_same_v<TestType, GrayscaleMorphologicalClosingImageFilter> ||
+               std::is_same_v<TestType, WhiteTopHatImageFilter> || std::is_same_v<TestType, BlackTopHatImageFilter>)
+  {
+    args.insertOrAssign(TestType::k_SafeBorder_Key, std::make_any<bool>(GENERATE(false, true)));
+  }
+  auto result = scope.executeFilter(filter, ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  args.insertOrAssign(TestType::k_OutputImageArrayName_Key, std::make_any<std::string>("Empty"));
+  morph_test::DefaultKernelParamSetter<TestType>()(args, static_cast<uint64>(morph_test::KernelType::Annulus), {0, 0, 0});
+  auto emptyResult = scope.executeFilter(filter, ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(emptyResult.result);
+  const UInt8ArrayType* emptyPtr = nullptr;
+  REQUIRE_NOTHROW(emptyPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Empty")));
+  const UInt8ArrayType* inputPtr = nullptr;
+  const UInt8ArrayType* outputPtr = nullptr;
+  REQUIRE_NOTHROW(inputPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath));
+  REQUIRE_NOTHROW(outputPtr = &ds.getDataRefAs<UInt8ArrayType>(inputPath.replaceName("Output")));
+  for(usize i = 0; i < 21; ++i)
+  {
+    CAPTURE(i);
+    REQUIRE((*outputPtr)[i] == (*emptyPtr)[i]);
+    if constexpr(std::is_same_v<TestType, MorphologicalGradientImageFilter> || std::is_same_v<TestType, WhiteTopHatImageFilter> || std::is_same_v<TestType, BlackTopHatImageFilter>)
+    {
+      REQUIRE((*outputPtr)[i] == 0);
+    }
+    else
+    {
+      REQUIRE((*outputPtr)[i] == (*inputPtr)[i]);
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(ds);
+}
+
+TEST_CASE("NXImageProcessing::MorphologyEngine: 2D out-of-plane Annulus composite pipeline", "[NXImageProcessing][MorphologyEngine]")
+{
+  const bool safeBorder = GENERATE(false, true);
+  const auto firstOp = GENERATE(MorphOp::Erode, MorphOp::Dilate);
+  const auto outputMode = GENERATE(image_processing::detail::MorphologyCompositeOutputMode::Morphology, image_processing::detail::MorphologyCompositeOutputMode::OriginalMinusMorphology,
+                                   image_processing::detail::MorphologyCompositeOutputMode::MorphologyMinusOriginal);
+  const uint32 radiusZ = GENERATE(0, 1, 2);
+  CAPTURE(safeBorder, firstOp, outputMode, radiusZ);
+  const SizeVec3Type dims{7, 3, 1};
+  std::vector<uint8> values(21);
+  for(usize i = 0; i < values.size(); ++i)
+  {
+    values[i] = static_cast<uint8>(3 + (i * 17) % 251);
+  }
+  auto input = MakeStore(values, 7, 3, 1);
+  auto output = MakeStore(std::vector<uint8>(21, 99), 7, 3, 1);
+  const auto se = MakeStructuringElement(KernelType::Annulus, {0, 0, static_cast<int32>(radiusZ)});
+  auto bytes = CalculateMorphologyCompositePipelineWorkingMemoryBytes<uint8>(dims, se, safeBorder);
+  SIMPLNX_RESULT_REQUIRE_VALID(bytes);
+  const std::atomic_bool shouldCancel = false;
+  auto result =
+      ApplyMorphologyCompositePipeline<uint8>(input, output, dims, se, firstOp, firstOp == MorphOp::Erode ? MorphOp::Dilate : MorphOp::Erode, safeBorder, outputMode, shouldCancel, bytes.value());
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  for(usize i = 0; i < values.size(); ++i)
+  {
+    CAPTURE(i);
+    const uint8 expected = outputMode == image_processing::detail::MorphologyCompositeOutputMode::Morphology ? values[i] : 0;
+    REQUIRE(output.getValue(i) == expected);
+  }
+}
