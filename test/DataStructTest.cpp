@@ -9,6 +9,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
+#include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/DataStructure/Geometry/HexahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry3D.hpp"
@@ -24,6 +25,7 @@
 #include "simplnx/DataStructure/Messaging/DataRemovedMessage.hpp"
 #include "simplnx/DataStructure/ScalarData.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -42,6 +44,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -3283,4 +3286,120 @@ TEST_CASE("CopyDataObjectExcludingAction: preserves destination under an exclude
   CHECK(dataStructure.getData(DataPath({"Source", "Feature"})) == excludedPtr);
   CHECK(dataStructure.getData(DataPath({"Target", "Feature"})) == excludedPtr);
   CHECK(excludedPtr->getParentIds() == parents);
+}
+
+TEST_CASE("StringArray deepCopy preserves independent values", "[simplnx][DataStructure][StringArray]")
+{
+  DataStructure dataStructure;
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
+  REQUIRE(copiedObject != nullptr);
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->values() == std::vector<std::string>{"a", "b"});
+  (*copyPtr)[0] = "z";
+  REQUIRE((*copyPtr)[0] == "z");
+  REQUIRE((*originalPtr)[0] == "a");
+  (*originalPtr)[1] = "y";
+  REQUIRE((*originalPtr)[1] == "y");
+  REQUIRE((*copyPtr)[1] == "b");
+}
+
+TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simplnx][DataStructure][StringArray]")
+{
+  DataStructure dataStructure;
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"", ""});
+  REQUIRE(originalPtr != nullptr);
+  originalPtr->setStore(std::make_shared<EmptyStringStore>(ShapeType{2}));
+  REQUIRE(originalPtr->isPlaceholder());
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
+  REQUIRE(copiedObject != nullptr);
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->isPlaceholder());
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  // A shared placeholder would also change the shape of the original.
+  REQUIRE(copyPtr->resizeTuples(ShapeType{5}).valid());
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{5});
+  REQUIRE(originalPtr->getTupleShape() == ShapeType{2});
+}
+
+TEST_CASE("StringStore rejects mismatched tuple shape", "[simplnx][StringStore][DataStruct]")
+{
+  REQUIRE_THROWS_AS((StringStore({"one"}, ShapeType{2})), std::invalid_argument);
+  REQUIRE_NOTHROW((StringStore({"one", "two"}, ShapeType{2})));
+  REQUIRE_NOTHROW((StringStore({"one"}, ShapeType{})));
+  REQUIRE_NOTHROW((StringStore({}, ShapeType{0})));
+  DataStructure dataStructure;
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Bad", {2}, {"one"}) == nullptr);
+  REQUIRE(StringArray::Import(dataStructure, "BadImport", {2}, 1234, {"one"}) == nullptr);
+  REQUIRE(dataStructure.getAllDataPaths().empty());
+}
+
+TEST_CASE("StringStore rejects an overflowing tuple shape and checks zero dimensions", "[simplnx][StringStore][DataStruct]")
+{
+  // 2^63 * 2 wraps to zero in usize, so an unchecked product accepts an empty string list.
+  const usize half = usize{1} << (std::numeric_limits<usize>::digits - 1);
+  REQUIRE_THROWS_AS((StringStore({}, ShapeType{half, 2})), std::invalid_argument);
+  DataStructure dataStructure;
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Overflow", ShapeType{half, 2}, {}) == nullptr);
+  REQUIRE(StringArray::Import(dataStructure, "OverflowImport", ShapeType{half, 2}, 1234, {}) == nullptr);
+  REQUIRE(dataStructure.getAllDataPaths().empty());
+
+  // A zero dimension gives zero tuples, even when another dimension is very large.
+  REQUIRE_NOTHROW((StringStore({}, ShapeType{0, 3})));
+  REQUIRE_NOTHROW((StringStore({}, ShapeType{half, 2, 0})));
+  REQUIRE_THROWS_AS((StringStore({"one"}, ShapeType{0, 3})), std::invalid_argument);
+}
+
+TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][DataStructure][StringArray]")
+{
+  DataStructure dataStructure;
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
+  originalPtr->setStore(nullptr);
+  REQUIRE(originalPtr->isPlaceholder());
+  REQUIRE(originalPtr->deepCopy(DataPath({"Copy"})) == nullptr);
+  REQUIRE_FALSE(dataStructure.containsData(DataPath({"Copy"})));
+}
+
+TEST_CASE("StringArray factories use only the characters of a bounded name view", "[simplnx][DataStructure][StringArray]")
+{
+  // The view covers "Wanted" and leaves "Trailing" outside it.
+  const std::string buffer = "WantedTrailing";
+  const std::string_view name(buffer.data(), 6);
+  const DataPath expectedPath({"Wanted"});
+
+  SECTION("CreateWithValues")
+  {
+    DataStructure dataStructure;
+    REQUIRE(StringArray::CreateWithValues(dataStructure, name, {1}, {"a"}) != nullptr);
+    REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);
+  }
+  SECTION("Import")
+  {
+    DataStructure dataStructure;
+    REQUIRE(StringArray::Import(dataStructure, name, {1}, 1234, {"a"}) != nullptr);
+    REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);
+  }
+  SECTION("CreateWithStore without an import ID")
+  {
+    DataStructure dataStructure;
+    REQUIRE(StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3})) != nullptr);
+    auto* arrayPtr = dataStructure.getDataAs<StringArray>(expectedPath);
+    REQUIRE(arrayPtr != nullptr);
+    REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  }
+  SECTION("CreateWithStore with an import ID")
+  {
+    DataStructure dataStructure;
+    auto* createdPtr = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3}), DataObject::IdType{1234});
+    REQUIRE(createdPtr != nullptr);
+    REQUIRE(createdPtr->getId() == 1234);
+    REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);
+  }
 }

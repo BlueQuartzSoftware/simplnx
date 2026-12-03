@@ -4,6 +4,7 @@
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
@@ -16,6 +17,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <string>
+#include <vector>
 
 using namespace nx::core;
 namespace fs = std::filesystem;
@@ -270,5 +273,33 @@ TEST_CASE("SimplnxCore::CopyDataObject: Recursive paths use the new parent", "[S
   REQUIRE(dataStructure.getDataAs<DataGroup>(DataPath({"OldParent", "A_copy", "child"})) == nullptr);
   REQUIRE(dataStructure.getDataAs<DataGroup>(sourcePath) == groupPtr);
   REQUIRE(dataStructure.getDataAs<DataGroup>(sourcePath.createChildPath("child")) == childPtr);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent values", "[SimplnxCore][CopyDataObjectFilter][StringArray]")
+{
+  DataStructure dataStructure;
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
+  CopyDataObjectFilter filter;
+  Arguments args;
+  args.insert(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>(MultiPathSelectionParameter::ValueType{DataPath({"Original"})}));
+  args.insert(CopyDataObjectFilter::k_UseNewParent_Key, std::make_any<bool>(false));
+  args.insert(CopyDataObjectFilter::k_NewPathSuffix_Key, std::make_any<std::string>("_COPY"));
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Original_COPY"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->values() == std::vector<std::string>{"a", "b"});
+  (*copyPtr)[0] = "z";
+  REQUIRE((*copyPtr)[0] == "z");
+  REQUIRE((*originalPtr)[0] == "a");
+  (*originalPtr)[1] = "y";
+  REQUIRE((*originalPtr)[1] == "y");
+  REQUIRE((*copyPtr)[1] == "b");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
