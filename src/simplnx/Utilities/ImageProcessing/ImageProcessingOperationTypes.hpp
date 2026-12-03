@@ -5,13 +5,13 @@
 namespace nx::core::image_processing
 {
 /**
- * @enum ConnectedComponentLabelLimitHandling
- * @brief Controls how Connected Component and Watershed From Markers handle labels that cannot retain their identity in uint32.
+ * @enum LabelConversionHandling
+ * @brief Controls how label algorithms handle IDs that do not fit their uint32 labels.
  */
-enum class ConnectedComponentLabelLimitHandling : uint8
+enum class LabelConversionHandling : uint8
 {
-  Error = 0,                ///< Stops when a label would change.
-  WarnAndContinueLegacy = 1 ///< Reports changed labels and continues with legacy uint32 conversion.
+  Error = 0,                ///< Stops at the first label that would change.
+  WarnAndContinueLegacy = 1 ///< Warns and uses the legacy conversion.
 };
 
 /**

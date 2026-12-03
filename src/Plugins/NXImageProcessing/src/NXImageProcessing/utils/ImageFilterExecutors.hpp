@@ -405,7 +405,7 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteApproximateSignedDistanceMapImageFilter
  */
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteConnectedComponentImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath,
                                                                        bool fullyConnected, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
-                                                                       ConnectedComponentLabelLimitHandling labelLimitHandling = ConnectedComponentLabelLimitHandling::Error);
+                                                                       LabelConversionHandling labelLimitHandling = LabelConversionHandling::Error);
 
 /**
  * @brief Execute the (ITK-free) ZeroCrossing filter: marks the voxels closest to sign changes (zero crossings) among
@@ -465,11 +465,6 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteThresholdMaximumConnectedComponentsImag
                                                                                         uint8 outsideValue, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler);
 
 /**
- * @brief Selects how the watershed handles native marker IDs changed by uint32 conversion.
- */
-using MarkerIdConversionHandling = ConnectedComponentLabelLimitHandling;
-
-/**
  * @brief Floods a scalar grayscale image from integer markers.
  * @param dataStructure Contains both inputs and the preflight-created output.
  * @param imageGeomPath Defines the common image grid.
@@ -489,7 +484,7 @@ using MarkerIdConversionHandling = ConnectedComponentLabelLimitHandling;
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteMorphologicalWatershedFromMarkersImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
                                                                                       const DataPath& markerArrayPath, const DataPath& outputArrayPath, bool markWatershedLine, bool fullyConnected,
                                                                                       const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
-                                                                                      MarkerIdConversionHandling conversionHandling = MarkerIdConversionHandling::Error);
+                                                                                      LabelConversionHandling conversionHandling = LabelConversionHandling::Error);
 
 /**
  * @brief Execute the (ITK-free, out-of-core) MorphologicalWatershed filter: the ITK composite (HMinima ->

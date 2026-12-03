@@ -594,7 +594,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: deterministic + tall-Z s
   REQUIRE(countResult.valid());
   REQUIRE(countResult.value() == maxLabel);
   REQUIRE(countPolicy.has_value());
-  CHECK((*countPolicy == ConnectedComponentLabelLimitHandling::Error));
+  CHECK((*countPolicy == LabelConversionHandling::Error));
 }
 
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: grouped three-dimensional replay preserves labels and transfer bounds", "[NXImageProcessing][ConnectedComponentEngine][WorkingMemory]")
@@ -1153,7 +1153,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: small legacy zero and re
 {
   // Literal wrapped IDs in a tiny real uint32 union-find. This is not a 2^32-entry forest execution.
   const IFilter::MessageHandler handler;
-  image_processing::detail::ConnectedComponentLabelState state(ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy, handler);
+  image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   image_processing::detail::CcUnionFind forest(state);
   for(uint32 expectedLabel = 1; expectedLabel <= 3; ++expectedLabel)
   {
@@ -1187,7 +1187,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: tiled zero-neighbor cons
   ConnectedComponentZeroPreviousRowStore provisionalStore;
   image_processing::detail::ConnectedComponentProvisionalStore provisional(provisionalStore);
   const IFilter::MessageHandler handler;
-  image_processing::detail::ConnectedComponentLabelState state(ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy, handler);
+  image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   image_processing::detail::CcUnionFind forest(state);
   const usize tileFixedBytes = 2 * sizeof(uint32);
   const usize targetBytes = tileFixedBytes + sizeof(int32) + (2 * sizeof(uint32));
@@ -1242,7 +1242,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: capacity warning context
     return;
   }
   const IFilter::MessageHandler handler;
-  image_processing::detail::ConnectedComponentLabelState state(ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy, handler);
+  image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   const auto labelResult = state.labelFor(static_cast<usize>(4294967296ULL));
   SIMPLNX_RESULT_REQUIRE_VALID(labelResult);
   auto delivered = MergeResults(MakeWarningVoidResult(8793, "Delivered child warning."), MakeErrorResult(-8794, "Delivered later transfer failure."));
@@ -1280,7 +1280,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: seeded warning context s
   AbstractDataStore<uint32>& outputStore = failCopy ? static_cast<AbstractDataStore<uint32>&>(failedOutputStore) : successfulOutputStore;
   usize warnings = 0;
   const IFilter::MessageHandler handler{[&warnings](const IFilter::Message& message) { warnings += static_cast<usize>(message.type == IFilter::Message::Type::Warning); }};
-  image_processing::detail::ConnectedComponentLabelState state(ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy, handler);
+  image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   // Seed only production warning context using a native metadata boundary; the actual image remains tiny.
   const auto boundaryResult = state.labelFor(static_cast<usize>(4294967296ULL));
   SIMPLNX_RESULT_REQUIRE_VALID(boundaryResult);
@@ -1319,7 +1319,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: seeded warning context s
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: allocation addressability and I/O failures remain errors under both policies",
           "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
-  const auto handling = GENERATE(ConnectedComponentLabelLimitHandling::Error, ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy);
+  const auto handling = GENERATE(LabelConversionHandling::Error, LabelConversionHandling::WarnAndContinueLegacy);
   const auto fault = GENERATE(ConnectedComponentReadFaultType::Error, ConnectedComponentReadFaultType::BadAllocOnce, ConnectedComponentReadFaultType::LengthError);
   std::atomic_bool shouldCancel{false};
   const ConnectedComponentFaultInputStore inputStore(ShapeType{1, 2, 3}, fault, shouldCancel);

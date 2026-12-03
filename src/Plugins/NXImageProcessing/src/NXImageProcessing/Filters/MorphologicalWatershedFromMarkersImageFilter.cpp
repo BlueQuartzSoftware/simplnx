@@ -59,7 +59,7 @@ Parameters MorphologicalWatershedFromMarkersImageFilter::parameters() const
   params.insert(std::make_unique<ChoicesParameter>(k_MarkerIdConversionHandling_Key, "Marker ID Conversion Handling",
                                                    "Error (default) stops before flooding if conversion changes a marker ID. Choose Warn and Continue only to reproduce legacy results, "
                                                    "which can remove or rename seeds, merge basins and change region measurements.",
-                                                   to_underlying(image_processing::MarkerIdConversionHandling::Error), ChoicesParameter::ChoicesType{"Error", "Warn and Continue (Legacy Behavior)"}));
+                                                   to_underlying(image_processing::LabelConversionHandling::Error), ChoicesParameter::ChoicesType{"Error", "Warn and Continue (Legacy Behavior)"}));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
@@ -159,15 +159,9 @@ Result<> MorphologicalWatershedFromMarkersImageFilter::executeImpl(DataStructure
 
   auto markWatershedLine = filterArgs.value<bool>(k_MarkWatershedLine_Key);
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
-  const auto conversionHandling = static_cast<image_processing::MarkerIdConversionHandling>(filterArgs.value<ChoicesParameter::ValueType>(k_MarkerIdConversionHandling_Key));
+  const auto conversionHandling = static_cast<image_processing::LabelConversionHandling>(filterArgs.value<ChoicesParameter::ValueType>(k_MarkerIdConversionHandling_Key));
 
-  auto result = image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, imageGeomPath, selectedInputArray, markerArrayPath, outputArrayPath, markWatershedLine,
-                                                                                      fullyConnected, shouldCancel, messageHandler, conversionHandling);
-  // IFilter::execute currently replaces a successful result on cancellation, dropping its warnings (simplnx #1987).
-  if(shouldCancel && result.valid() && !result.warnings().empty())
-  {
-    return MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
-  }
-  return result;
+  return image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, imageGeomPath, selectedInputArray, markerArrayPath, outputArrayPath, markWatershedLine, fullyConnected,
+                                                                               shouldCancel, messageHandler, conversionHandling);
 }
 } // namespace nx::core

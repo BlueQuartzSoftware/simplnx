@@ -124,7 +124,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: version 1 arguments
 
   const auto loaded = filter.fromJson(legacy);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
-  REQUIRE(loaded.value().value<ChoicesParameter::ValueType>(key) == to_underlying(image_processing::ConnectedComponentLabelLimitHandling::Error));
+  REQUIRE(loaded.value().value<ChoicesParameter::ValueType>(key) == to_underlying(image_processing::LabelConversionHandling::Error));
   REQUIRE(loaded.warnings().size() == 1);
   CHECK(loaded.warnings().front().code == -5432);
   CHECK(loaded.warnings().front().message.find(key) != std::string::npos);
@@ -171,7 +171,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies prese
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto observed = image_processing::detail::TakeConnectedComponentPolicyForTesting();
   REQUIRE(observed.has_value());
-  const auto expectedPolicy = handling == 0 ? image_processing::ConnectedComponentLabelLimitHandling::Error : image_processing::ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy;
+  const auto expectedPolicy = handling == 0 ? image_processing::LabelConversionHandling::Error : image_processing::LabelConversionHandling::WarnAndContinueLegacy;
   REQUIRE(*observed == expectedPolicy);
   REQUIRE(executeResult.result.warnings().empty());
   const DataPath outputPath = inputPath.replaceName("Output");

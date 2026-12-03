@@ -30,6 +30,86 @@ namespace detail
 namespace
 {
 /**
+ * @brief Writes flooded labels in the native marker type. A zero label remains zero.
+ * @param src Contains the flooded uint32 labels in a distinct scratch store.
+ * @param dataStructure Contains the preflight-created output array.
+ * @param dstPath Selects the output array of the same size as the scratch store.
+ * @param shouldCancel Requests a stop between batches. Completed output batches remain written.
+ * @return Transfer diagnostics, including warnings preceding failure or cancellation. Cancellation alone leaves the result valid.
+ */
+Result<> NarrowUInt32StoreToIntegerArray(const AbstractDataStore<uint32>& src, DataStructure& dataStructure, const DataPath& dstPath, const std::atomic_bool& shouldCancel)
+{
+  const auto& dstArray = dataStructure.getDataRefAs<IDataArray>(dstPath);
+  return IntegerOnly::Dispatch(dstArray.getDataType(), [&]<class D>() -> Result<> {
+    AbstractDataStore<D>& destination = dataStructure.getDataRefAs<DataArray<D>>(dstPath).getDataStoreRef();
+    const usize total = src.getSize();
+    Result<> accumulated;
+    try
+    {
+      std::vector<uint32> encodedValues(std::min(k_MarkerChunkValues, total));
+      std::vector<D> outputValues(std::min(k_MarkerChunkValues, total));
+      for(usize start = 0; start < total;)
+      {
+        if(shouldCancel)
+        {
+          return accumulated;
+        }
+        const usize count = std::min(k_MarkerChunkValues, total - start);
+        AccumulateTransferResult(accumulated, src.copyIntoBuffer(start, nonstd::span<uint32>(encodedValues.data(), count)));
+        if(accumulated.invalid())
+        {
+          return accumulated;
+        }
+        for(usize index = 0; index < count; ++index)
+        {
+          outputValues[index] = static_cast<D>(encodedValues[index]);
+        }
+        AccumulateTransferResult(accumulated, destination.copyFromBuffer(start, nonstd::span<const D>(outputValues.data(), count)));
+        if(accumulated.invalid())
+        {
+          return accumulated;
+        }
+        start += count; // count <= total - start, including the final short chunk.
+      }
+      return accumulated;
+    } catch(const std::bad_alloc&)
+    {
+      return MergeResults(std::move(accumulated), MakeWatershedAllocationError());
+    }
+  });
+}
+
+/**
+ * @brief Encodes the native marker maximum for the out-of-bounds neighbor value.
+ * @param markerType Integer element type of the marker array.
+ * @return The native maximum converted to uint32. An in-bounds seed with this value remains valid.
+ */
+uint32 MarkerTypeMaxAsUInt32(DataType markerType)
+{
+  switch(markerType)
+  {
+  case DataType::int8:
+    return static_cast<uint32>(std::numeric_limits<int8>::max());
+  case DataType::uint8:
+    return static_cast<uint32>(std::numeric_limits<uint8>::max());
+  case DataType::int16:
+    return static_cast<uint32>(std::numeric_limits<int16>::max());
+  case DataType::uint16:
+    return static_cast<uint32>(std::numeric_limits<uint16>::max());
+  case DataType::int32:
+    return static_cast<uint32>(std::numeric_limits<int32>::max());
+  case DataType::uint32:
+    return static_cast<uint32>(std::numeric_limits<uint32>::max());
+  case DataType::int64:
+    return static_cast<uint32>(std::numeric_limits<int64>::max());
+  case DataType::uint64:
+    return static_cast<uint32>(std::numeric_limits<uint64>::max());
+  default:
+    return std::numeric_limits<uint32>::max();
+  }
+}
+
+/**
  * @struct MorphologicalWatershedFromMarkersExecuteFn
  * @brief Dispatches the flood on the grayscale type after marker conversion and retains the diagnostics from each phase.
  */
@@ -44,7 +124,7 @@ struct MorphologicalWatershedFromMarkersExecuteFn
   bool fully_connected;
   const std::atomic_bool& should_cancel;
   const IFilter::MessageHandler& message_handler;
-  MarkerIdConversionHandling conversionHandling = MarkerIdConversionHandling::Error;
+  LabelConversionHandling conversion_handling;
 
   template <class T> // T = grayscale type
   Result<> operator()() const
@@ -68,7 +148,7 @@ struct MorphologicalWatershedFromMarkersExecuteFn
         return MakeErrorResult(-79010, "MorphologicalWatershedFromMarkers: failed to allocate a uint32 scratch store.");
       }
 
-      accumulated = WidenIntegerArrayToUInt32(data_structure, marker_array_path, *markerU32, should_cancel, conversionHandling);
+      accumulated = WidenIntegerArrayToUInt32(data_structure, marker_array_path, *markerU32, should_cancel, conversion_handling);
       if(accumulated.invalid() || should_cancel)
       {
         return accumulated;
@@ -84,10 +164,7 @@ struct MorphologicalWatershedFromMarkersExecuteFn
       return MergeResults(std::move(accumulated), std::move(restoreResult));
     } catch(const std::bad_alloc&)
     {
-      return MergeResults(
-          std::move(accumulated),
-          MakeErrorResult(-79045, "Morphological watershed could not allocate working storage for this volume. Resident execution requires its global working set in RAM; out-of-core execution "
-                                  "requires bounded buffers and external temporary records."));
+      return MergeResults(std::move(accumulated), MakeWatershedAllocationError());
     }
   }
 };
@@ -258,14 +335,22 @@ struct MorphologicalWatershedExecuteFn
 // -----------------------------------------------------------------------------
 Result<> ExecuteMorphologicalWatershedFromMarkersImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& markerArrayPath,
                                                              const DataPath& outputArrayPath, bool markWatershedLine, bool fullyConnected, const std::atomic_bool& shouldCancel,
-                                                             const IFilter::MessageHandler& messageHandler, MarkerIdConversionHandling conversionHandling)
+                                                             const IFilter::MessageHandler& messageHandler, LabelConversionHandling conversionHandling)
 {
   using TypeSetPolicyType = AllNumeric;
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
   const DataType inputType = inputArray.getDataType();
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
-  detail::MorphologicalWatershedFromMarkersExecuteFn executeFn{dataStructure,     inputArrayPath, markerArrayPath, outputArrayPath, imageGeom.getDimensions(),
-                                                               markWatershedLine, fullyConnected, shouldCancel,    messageHandler,  conversionHandling};
+  const detail::MorphologicalWatershedFromMarkersExecuteFn executeFn{.data_structure = dataStructure,
+                                                                     .input_array_path = inputArrayPath,
+                                                                     .marker_array_path = markerArrayPath,
+                                                                     .output_array_path = outputArrayPath,
+                                                                     .dims = imageGeom.getDimensions(),
+                                                                     .mark_watershed_line = markWatershedLine,
+                                                                     .fully_connected = fullyConnected,
+                                                                     .should_cancel = shouldCancel,
+                                                                     .message_handler = messageHandler,
+                                                                     .conversion_handling = conversionHandling};
   return TypeSetPolicyType::Dispatch(inputType, executeFn);
 }
 

@@ -50,7 +50,7 @@ std::pair<nx::core::DataPath, nx::core::DataPath> BuildGrayscaleAndMarker(nx::co
   REQUIRE(cellId.has_value());
   auto store = data_store_utilities::CreateDataStore<TMarker>(dataStructure, markerPath, ShapeType{dimZ, dimY, dimX}, ShapeType{1});
   REQUIRE((store != nullptr));
-  REQUIRE((DataArray<TMarker>::Create(dataStructure, markerPath.getTargetName(), store, *cellId) != nullptr));
+  REQUIRE((DataArray<TMarker>::Create(dataStructure, markerPath.getTargetName(), store, cellId) != nullptr));
   constexpr usize k_ChunkValues = 65536;
   for(usize start = 0; start < markers.size();)
   {

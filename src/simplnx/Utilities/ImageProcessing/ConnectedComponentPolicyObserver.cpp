@@ -8,19 +8,19 @@ namespace nx::core::image_processing::detail
 {
 namespace
 {
-std::optional<ConnectedComponentLabelLimitHandling>& LastLabelPolicy() noexcept
+std::optional<LabelConversionHandling>& LastLabelPolicy() noexcept
 {
-  static thread_local std::optional<ConnectedComponentLabelLimitHandling> lastPolicy;
+  static thread_local std::optional<LabelConversionHandling> lastPolicy;
   return lastPolicy;
 }
 } // namespace
 
-void RecordConnectedComponentPolicyForTesting(ConnectedComponentLabelLimitHandling handling) noexcept
+void RecordConnectedComponentPolicyForTesting(LabelConversionHandling handling) noexcept
 {
   LastLabelPolicy() = handling;
 }
 
-std::optional<ConnectedComponentLabelLimitHandling> TakeConnectedComponentPolicyForTesting() noexcept
+std::optional<LabelConversionHandling> TakeConnectedComponentPolicyForTesting() noexcept
 {
   return std::exchange(LastLabelPolicy(), std::nullopt);
 }

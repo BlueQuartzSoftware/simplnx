@@ -47,12 +47,12 @@ namespace detail
  * @brief Records the effective label policy in the calling test thread when the label state is constructed.
  * @param handling Policy supplied to the newly constructed label state.
  */
-SIMPLNX_EXPORT void RecordConnectedComponentPolicyForTesting(ConnectedComponentLabelLimitHandling handling) noexcept;
+SIMPLNX_EXPORT void RecordConnectedComponentPolicyForTesting(LabelConversionHandling handling) noexcept;
 /**
  * @brief Returns and clears the policy last recorded on this thread. An empty value means no state was constructed.
  * @return The last observed policy, or an empty value when there was no observation.
  */
-SIMPLNX_EXPORT std::optional<ConnectedComponentLabelLimitHandling> TakeConnectedComponentPolicyForTesting() noexcept;
+SIMPLNX_EXPORT std::optional<LabelConversionHandling> TakeConnectedComponentPolicyForTesting() noexcept;
 #endif
 using ProgressCallbackType = std::function<void(usize)>;
 using BeginProgressPhaseCallbackType = std::function<void(std::string_view, usize)>;
@@ -468,7 +468,7 @@ private:
 class ConnectedComponentLabelState
 {
 public:
-  ConnectedComponentLabelState(ConnectedComponentLabelLimitHandling handling, const IFilter::MessageHandler& messageHandler)
+  ConnectedComponentLabelState(LabelConversionHandling handling, const IFilter::MessageHandler& messageHandler)
   : m_Handling(handling)
   , m_MessageHandler(messageHandler)
   {
@@ -486,7 +486,7 @@ public:
   {
     if(candidate > std::numeric_limits<uint32>::max())
     {
-      if(m_Handling == ConnectedComponentLabelLimitHandling::Error)
+      if(m_Handling == LabelConversionHandling::Error)
       {
         return MakeErrorResult<uint32>(
             k_ProvisionalLabelOverflow,
@@ -518,7 +518,7 @@ public:
   }
 
 private:
-  ConnectedComponentLabelLimitHandling m_Handling;
+  LabelConversionHandling m_Handling;
   const IFilter::MessageHandler& m_MessageHandler;
   bool m_WarningIssued = false;
   Result<> m_Warnings;
@@ -1634,7 +1634,7 @@ Result<> LabelConnectedComponentsImpl(const AbstractDataStore<T>& inStore, Abstr
 template <class T, class Pred>
 Result<> LabelConnectedComponents(const AbstractDataStore<T>& inStore, AbstractDataStore<uint32>& outStore, const SizeVec3Type& dims, const Pred& pred, bool fullyConnected,
                                   const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, usize target2DBytes = detail::k_ConnectedComponent2DTargetBytes,
-                                  ConnectedComponentLabelLimitHandling labelLimitHandling = ConnectedComponentLabelLimitHandling::Error)
+                                  LabelConversionHandling labelLimitHandling = LabelConversionHandling::Error)
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
   std::mutex progressMutex;
@@ -1690,7 +1690,7 @@ Result<uint32> CountConnectedComponents(const AbstractDataStore<T>& inStore, con
       return {};
     }
     const IFilter::MessageHandler messageHandler;
-    detail::ConnectedComponentLabelState labelState(ConnectedComponentLabelLimitHandling::Error, messageHandler);
+    detail::ConnectedComponentLabelState labelState(LabelConversionHandling::Error, messageHandler);
     detail::CcUnionFind unionFind(labelState);
     std::vector<uint64> sizeByLabel; // sizeByLabel[provisional label] = total run length for that (pre-union) label
     Result<> pass1Result =

@@ -53,7 +53,7 @@ Parameters ConnectedComponentImageFilter::parameters() const
   params.insert(std::make_unique<ChoicesParameter>(
       k_ProvisionalLabelLimitHandling_Key, "Provisional Label Limit Handling",
       "Error (default) stops if a provisional label would exceed 4,294,967,295. Warn and Continue allows labels to wrap, which can remove foreground or merge objects and make counts incorrect.",
-      to_underlying(image_processing::ConnectedComponentLabelLimitHandling::Error), ChoicesParameter::ChoicesType{"Error", "Warn and Continue (Legacy Behavior)"}));
+      to_underlying(image_processing::LabelConversionHandling::Error), ChoicesParameter::ChoicesType{"Error", "Warn and Continue (Legacy Behavior)"}));
 
   params.insertSeparator(Parameters::Separator{"Input Cell Data"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_InputImageGeomPath_Key, "Image Geometry", "Select the Image Geometry Group from the DataStructure.", DataPath({"Image Geometry"}),
@@ -98,7 +98,7 @@ Result<> ConnectedComponentImageFilter::executeImpl(DataStructure& dataStructure
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   auto fullyConnected = filterArgs.value<bool>(k_FullyConnected_Key);
-  const auto labelLimitHandling = static_cast<image_processing::ConnectedComponentLabelLimitHandling>(filterArgs.value<ChoicesParameter::ValueType>(k_ProvisionalLabelLimitHandling_Key));
+  const auto labelLimitHandling = static_cast<image_processing::LabelConversionHandling>(filterArgs.value<ChoicesParameter::ValueType>(k_ProvisionalLabelLimitHandling_Key));
 
   return image_processing::ExecuteConnectedComponentImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, fullyConnected, shouldCancel, messageHandler, labelLimitHandling);
 }
