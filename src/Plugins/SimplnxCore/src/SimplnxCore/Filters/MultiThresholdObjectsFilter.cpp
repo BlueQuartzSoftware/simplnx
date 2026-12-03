@@ -59,7 +59,7 @@ struct CheckCustomValueInBounds
   {
     // For integer masks, a fraction above the maximum is outside the allowed range even if it would truncate to the maximum.
     const float64 upperValue = std::is_integral_v<T> ? std::ceil(customValue) : customValue;
-    if((std::is_integral_v<T> && std::isnan(customValue)) || ExceedsLowestOf<T>(customValue) || ExceedsMaxOf<T>(upperValue))
+    if(ExceedsLowestOf<T>(customValue) || ExceedsMaxOf<T>(upperValue))
     {
       return MakeErrorResult(-100, "Custom value is outside the bounds of the chosen data type!");
     }

@@ -2,6 +2,7 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <cmath>
@@ -1000,12 +1001,9 @@ TEMPLATE_TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - 
       value = std::nextafter(maximum, std::numeric_limits<float64>::infinity());
     }
   }
-  if constexpr(std::is_integral_v<TestType>)
+  SECTION("NaN is rejected by the parameter")
   {
-    SECTION("NaN cannot be stored in an integer mask")
-    {
-      value = std::numeric_limits<float64>::quiet_NaN();
-    }
+    value = std::numeric_limits<float64>::quiet_NaN();
   }
 
   MultiThresholdObjectsFilter filter;
@@ -1033,8 +1031,9 @@ TEMPLATE_TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - 
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
     REQUIRE(preflight.output_actions.errors().size() == 1);
-    CHECK(preflight.output_actions.errors().front().code ==
-          (customTrue ? MultiThresholdObjectsFilter::ErrorCodes::CustomTrueOutOfBounds : MultiThresholdObjectsFilter::ErrorCodes::CustomFalseOutOfBounds));
+    // The parameter rejects values that are not finite before the filter checks the mask type range.
+    const int64 rangeCode = customTrue ? MultiThresholdObjectsFilter::ErrorCodes::CustomTrueOutOfBounds : MultiThresholdObjectsFilter::ErrorCodes::CustomFalseOutOfBounds;
+    CHECK(preflight.output_actions.errors().front().code == (std::isfinite(value) ? rangeCode : int64{k_NumberNotFinite}));
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
