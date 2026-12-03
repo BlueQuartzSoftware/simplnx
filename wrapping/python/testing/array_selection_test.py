@@ -59,7 +59,7 @@ class ArraySelectionTest(unittest.TestCase):
 
     def test_initialize_data_rejects_boolean_and_accepts_integer_and_float(self):
         image_path = nx.DataPath(["Image"])
-        self.apply_action(nx.CreateImageGeometryAction(image_path, [2, 2, 2], [0, 0, 0], [1, 1, 1], "Cells"))
+        self.apply_action(nx.CreateImageGeometryAction(image_path, [2, 2, 2], [0, 0, 0], [1, 1, 1], "Cells", nx.IGeometry.LengthUnit.Micrometer))
         integer = self.create_array(nx.DataType.int32, [2, 2, 2], "Image", "Cells", "Integer")
         floating = self.create_array(nx.DataType.float32, [2, 2, 2], "Image", "Cells", "Float")
         boolean = self.create_array(nx.DataType.boolean, [2, 2, 2], "Image", "Cells", "Boolean")

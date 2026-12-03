@@ -778,7 +778,7 @@ TEST_CASE("SimplnxCore::RegularGridSampleSurfaceMeshFilter: Sampling boundary co
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{1, 1, 1});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{1, 1, 1});
-  auto geometry = CreateImageGeometryAction(DataPath({"Existing"}), {1, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data").apply(ds, IDataAction::Mode::Execute);
+  auto geometry = CreateImageGeometryAction(DataPath({"Existing"}), {1, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(geometry);
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_UseExistingGeometry_Key, uint64{1});
   args.insertOrAssign(RegularGridSampleSurfaceMeshFilter::k_ExistingImageGeomPath_Key, DataPath({"Existing"}));
