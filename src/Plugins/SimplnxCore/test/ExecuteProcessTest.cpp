@@ -216,7 +216,7 @@ TEST_CASE("SimplnxCore::ExecuteProcessFilter: Process output is logged exactly o
   std::stringstream buffer;
   buffer << processOutputFile.rdbuf();
   std::string logContent = buffer.str();
-  logContent.erase(std::remove(logContent.begin(), logContent.end(), '\r'), logContent.end());
+  std::erase(logContent, '\r');
   CHECK(logContent == expectedOutput);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

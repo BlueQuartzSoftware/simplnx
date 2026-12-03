@@ -407,16 +407,16 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Scan vector geometry below an A
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  auto* sliceGeom = EdgeGeom::Create(dataStructure, "Slice Geometry");
-  REQUIRE(sliceGeom != nullptr);
-  auto* edgeData = AttributeMatrix::Create(dataStructure, "Edge Data", {1}, sliceGeom->getId());
-  REQUIRE(edgeData != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {1}, {1}, edgeData->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {1}, {1}, edgeData->getId()) != nullptr);
+  auto* sliceGeomPtr = EdgeGeom::Create(dataStructure, "Slice Geometry");
+  REQUIRE(sliceGeomPtr != nullptr);
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {1}, sliceGeomPtr->getId());
+  REQUIRE(edgeDataPtr != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {1}, {1}, edgeDataPtr->getId()) != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {1}, {1}, edgeDataPtr->getId()) != nullptr);
 
-  auto* image = DataGroup::Create(dataStructure, "Image");
-  REQUIRE(image != nullptr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", {1}, image->getId()) != nullptr);
+  auto* imagePtr = DataGroup::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId()) != nullptr);
 
   // The parent path 'Image/Cell Data/Sub' of the scan vector geometry needs a DataGroup inside an Attribute Matrix
   const DataPath hatchPath({"Image", "Cell Data", "Sub", "X"});
@@ -462,28 +462,28 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
   }
 
   DataStructure dataStructure;
-  auto* geom = EdgeGeom::Create(dataStructure, "Polygon");
-  REQUIRE(geom != nullptr);
-  auto* vertices = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {4}, {3}, geom->getId());
-  REQUIRE(vertices != nullptr);
-  geom->setVertices(*vertices);
+  auto* geomPtr = EdgeGeom::Create(dataStructure, "Polygon");
+  REQUIRE(geomPtr != nullptr);
+  auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {4}, {3}, geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  geomPtr->setVertices(*verticesPtr);
   for(usize i = 0; i < inputVertices.size(); i++)
   {
-    (*vertices)[i] = inputVertices[i];
+    (*verticesPtr)[i] = inputVertices[i];
   }
-  auto* edges = IGeometry::MeshIndexArrayType::CreateWithStore<DataStore<IGeometry::MeshIndexType>>(dataStructure, "Edges", {4}, {2}, geom->getId());
-  REQUIRE(edges != nullptr);
-  geom->setEdgeList(*edges);
+  auto* edgesPtr = IGeometry::MeshIndexArrayType::CreateWithStore<DataStore<IGeometry::MeshIndexType>>(dataStructure, "Edges", {4}, {2}, geomPtr->getId());
+  REQUIRE(edgesPtr != nullptr);
+  geomPtr->setEdgeList(*edgesPtr);
   for(usize i = 0; i < 4; i++)
   {
-    (*edges)[2 * i] = reverseEdges ? (i + 1) % 4 : i;
-    (*edges)[2 * i + 1] = reverseEdges ? i : (i + 1) % 4;
+    (*edgesPtr)[2 * i] = reverseEdges ? (i + 1) % 4 : i;
+    (*edgesPtr)[2 * i + 1] = reverseEdges ? i : (i + 1) % 4;
   }
-  auto* edgeData = AttributeMatrix::Create(dataStructure, "Edge Data", {4}, geom->getId());
-  REQUIRE(edgeData != nullptr);
-  geom->setEdgeAttributeMatrix(*edgeData);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {4}, {1}, edgeData->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {4}, {1}, edgeData->getId()) != nullptr);
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {4}, geomPtr->getId());
+  REQUIRE(edgeDataPtr != nullptr);
+  geomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {4}, {1}, edgeDataPtr->getId()) != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {4}, {1}, edgeDataPtr->getId()) != nullptr);
 
   Arguments args;
   args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, std::make_any<float32>(1.0f));
@@ -498,12 +498,12 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
   CreateAMScanPathsFilter filter;
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  const auto* output = dataStructure.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
-  REQUIRE(output != nullptr);
-  REQUIRE(output->getNumberOfEdges() == expectedVertices.size() / 6);
-  REQUIRE(output->getNumberOfVertices() == expectedVertices.size() / 3);
-  const auto& outputVertices = output->getVerticesRef();
-  const auto& outputEdges = output->getEdgesRef();
+  const auto* outputPtr = dataStructure.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
+  REQUIRE(outputPtr != nullptr);
+  REQUIRE(outputPtr->getNumberOfEdges() == expectedVertices.size() / 6);
+  REQUIRE(outputPtr->getNumberOfVertices() == expectedVertices.size() / 3);
+  const auto& outputVertices = outputPtr->getVerticesRef();
+  const auto& outputEdges = outputPtr->getEdgesRef();
   for(usize i = 0; i < expectedVertices.size(); i++)
   {
     CAPTURE(i);

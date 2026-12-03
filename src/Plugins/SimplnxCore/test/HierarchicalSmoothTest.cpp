@@ -646,40 +646,42 @@ MeshPaths BuildInlineMesh(DataStructure& dataStructure, const std::vector<F64Vec
 {
   const usize numVertices = coords.size();
   const usize numFaces = connectivity.size() / 3;
-  auto* geom = TriangleGeom::Create(dataStructure, "Patches");
-  REQUIRE(geom != nullptr);
-  auto* vertexData = AttributeMatrix::Create(dataStructure, "Vertex Data", {numVertices}, geom->getId());
-  auto* faceData = AttributeMatrix::Create(dataStructure, "Face Data", {numFaces}, geom->getId());
-  REQUIRE(vertexData != nullptr);
-  REQUIRE(faceData != nullptr);
-  geom->setVertexAttributeMatrix(*vertexData);
-  geom->setFaceAttributeMatrix(*faceData);
-  auto* vertices = unit_test::CreateTestDataArray<float32>(dataStructure, TriangleGeom::k_SharedVertexListName, {numVertices}, {3}, geom->getId());
-  auto* faces = unit_test::CreateTestDataArray<uint64>(dataStructure, TriangleGeom::k_SharedFacesListName, {numFaces}, {3}, geom->getId());
-  auto* nodeTypes = unit_test::CreateTestDataArray<int8>(dataStructure, "Node Type", {numVertices}, {1}, vertexData->getId());
-  auto* labels = unit_test::CreateTestDataArray<int32>(dataStructure, "Face Labels", {numFaces}, {2}, faceData->getId());
-  geom->setVertices(*vertices);
-  geom->setFaceList(*faces);
+  auto* geomPtr = TriangleGeom::Create(dataStructure, "Patches");
+  REQUIRE(geomPtr != nullptr);
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {numVertices}, geomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {numFaces}, geomPtr->getId());
+  REQUIRE(vertexDataPtr != nullptr);
+  REQUIRE(faceDataPtr != nullptr);
+  geomPtr->setVertexAttributeMatrix(*vertexDataPtr);
+  geomPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, TriangleGeom::k_SharedVertexListName, {numVertices}, {3}, geomPtr->getId());
+  auto* facesPtr = unit_test::CreateTestDataArray<uint64>(dataStructure, TriangleGeom::k_SharedFacesListName, {numFaces}, {3}, geomPtr->getId());
+  auto* nodeTypesPtr = unit_test::CreateTestDataArray<int8>(dataStructure, "Node Type", {numVertices}, {1}, vertexDataPtr->getId());
+  auto* labelsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Face Labels", {numFaces}, {2}, faceDataPtr->getId());
+  geomPtr->setVertices(*verticesPtr);
+  geomPtr->setFaceList(*facesPtr);
   for(usize v = 0; v < numVertices; v++)
   {
     for(usize axis = 0; axis < 3; axis++)
     {
-      (*vertices)[v * 3 + axis] = static_cast<float32>(coords[v][axis]);
+      (*verticesPtr)[v * 3 + axis] = static_cast<float32>(coords[v][axis]);
     }
-    (*nodeTypes)[v] = types[v];
+    (*nodeTypesPtr)[v] = types[v];
   }
   for(usize i = 0; i < connectivity.size(); i++)
   {
-    (*faces)[i] = connectivity[i];
+    (*facesPtr)[i] = connectivity[i];
   }
   for(usize f = 0; f < numFaces; f++)
   {
-    (*labels)[f * 2] = 1;
-    (*labels)[f * 2 + 1] = 2;
+    (*labelsPtr)[f * 2] = 1;
+    (*labelsPtr)[f * 2 + 1] = 2;
   }
   const DataPath geomPath({"Patches"});
-  return MeshPaths{geomPath, geomPath.createChildPath("Vertex Data").createChildPath("Node Type"), geomPath.createChildPath("Face Data").createChildPath("Face Labels"),
-                   geomPath.createChildPath(TriangleGeom::k_SharedVertexListName)};
+  return MeshPaths{.triangle_geom = geomPath,
+                   .node_type = geomPath.createChildPath("Vertex Data").createChildPath("Node Type"),
+                   .face_labels = geomPath.createChildPath("Face Data").createChildPath("Face Labels"),
+                   .vertices = geomPath.createChildPath(TriangleGeom::k_SharedVertexListName)};
 }
 } // namespace
 
@@ -709,12 +711,12 @@ TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Later free boundary loops are 
   std::vector<int8> types(4, node_type::k_QuadPoint);
   std::vector<uint64> connectivity = {0, 1, 2, 0, 2, 3};
   constexpr std::array<float64, 2> k_ZOffsets = {0.0, 8.0};
-  for(usize loop = 0; loop < k_ZOffsets.size(); loop++)
+  for(const float64 zOffset : k_ZOffsets)
   {
     const usize first = coords.size();
     for(usize v = 0; v < triangle.size(); v++)
     {
-      coords.push_back({triangle[v][0], triangle[v][1], triangle[v][2] + k_ZOffsets[loop]});
+      coords.push_back({triangle[v][0], triangle[v][1], triangle[v][2] + zOffset});
       types.push_back(triangleTypes[v]);
       connectivity.push_back(first + v);
     }

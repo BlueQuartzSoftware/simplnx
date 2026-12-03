@@ -344,8 +344,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D 64-bit integer edge interpolation
   {
     TestType corner0;
     TestType others;
-    float64 isoVal;
-    TestType isoAsT;
+    float64 iso_val;
+    TestType iso_as_t;
     std::array<std::array<float32, 3>, 3> vertices;
   };
   // The filter receives the Contour Value as float64 and converts it with static_cast<T>.
@@ -389,8 +389,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D 64-bit integer edge interpolation
   const usize caseIndex = GENERATE(range(usize{0}, usize{6}));
   CAPTURE(caseIndex);
   const EdgeCase& edgeCase = cases[caseIndex];
-  REQUIRE(static_cast<TestType>(edgeCase.isoVal) == edgeCase.isoAsT);
-  REQUIRE(static_cast<float64>(edgeCase.isoAsT) == edgeCase.isoVal);
+  REQUIRE(static_cast<TestType>(edgeCase.iso_val) == edgeCase.iso_as_t);
+  REQUIRE(static_cast<float64>(edgeCase.iso_as_t) == edgeCase.iso_val);
 
   unit_test::AlgorithmTestScope algorithmTestScope(scenario);
   DataStructure dataStructure;
@@ -409,7 +409,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D 64-bit integer edge interpolation
 
   FlyingEdges3DFilter filter;
   Arguments args;
-  args.insertOrAssign(FlyingEdges3DFilter::k_IsoVal_Key, std::make_any<float64>(edgeCase.isoVal));
+  args.insertOrAssign(FlyingEdges3DFilter::k_IsoVal_Key, std::make_any<float64>(edgeCase.iso_val));
   args.insertOrAssign(FlyingEdges3DFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
   args.insertOrAssign(FlyingEdges3DFilter::k_SelectedDataArrayPath_Key, std::make_any<DataPath>(DataPath({"Image", "Cell Data", "Values"})));
   args.insertOrAssign(FlyingEdges3DFilter::k_CreatedTriangleGeometryPath_Key, std::make_any<DataPath>(DataPath({"Contour"})));

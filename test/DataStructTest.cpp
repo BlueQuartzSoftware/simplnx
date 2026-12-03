@@ -3511,10 +3511,10 @@ TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[D
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  auto* image = ImageGeom::Create(dataStructure, "Image");
-  REQUIRE(image != nullptr);
-  auto* cellData = AttributeMatrix::Create(dataStructure, "Cell Data", {1}, image->getId());
-  REQUIRE(cellData != nullptr);
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
 
   const DataPath path({"Image", "Cell Data", "Sub", "X"});
   auto result = dataStructure.makePath(path);
@@ -3522,5 +3522,5 @@ TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[D
   REQUIRE(result.errors().front().code == -10004);
   REQUIRE_FALSE(dataStructure.containsData(path));
   REQUIRE_FALSE(dataStructure.containsData(path.getParent()));
-  REQUIRE(dataStructure.getDataAs<AttributeMatrix>(DataPath({"Image", "Cell Data"})) == cellData);
+  REQUIRE(dataStructure.getDataAs<AttributeMatrix>(DataPath({"Image", "Cell Data"})) == cellDataPtr);
 }

@@ -263,12 +263,12 @@ std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlon
     // The first input instance precedes all copies, including signed zeros.
     return lhs < rhs;
   };
-  if(const auto* store = dynamic_cast<const DataStore<float32>*>(&vertexList); vertexList.getStoreType() == IDataStore::StoreType::InMemory && store != nullptr)
+  if(const auto* storePtr = dynamic_cast<const DataStore<float32>*>(&vertexList); vertexList.getStoreType() == IDataStore::StoreType::InMemory && storePtr != nullptr)
   {
     // This resident buffer stays alive and unchanged until the synchronous sort joins.
     // Workers read only the buffer, never the store API.
-    const float32* data = store->data();
-    const auto residentCompare = [data, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(data, lhs, rhs); };
+    const float32* dataPtr = storePtr->data();
+    const auto residentCompare = [dataPtr, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(dataPtr, lhs, rhs); };
 #ifdef SIMPLNX_ENABLE_MULTICORE
     tbb::parallel_sort(sorted.begin(), sorted.end(), residentCompare);
 #else

@@ -1239,7 +1239,7 @@ private:
     uint8 i0 = util::k_EdgeVertices[edge][0];
     uint8 i1 = util::k_EdgeVertices[edge][1];
 
-    const float64 weight = difference(isoVals[i0], m_IsoVal) / difference(isoVals[i0], isoVals[i1]);
+    const float64 weight = Difference(isoVals[i0], m_IsoVal) / Difference(isoVals[i0], isoVals[i1]);
     return interpolate(pts[i0], pts[i1], weight);
   }
 
@@ -1252,7 +1252,7 @@ private:
    * Integer values are subtracted exactly as a uint64 magnitude, then converted. Converting
    * 64-bit values first can round two different values to the same float64.
    */
-  static float64 difference(T from, T to)
+  static float64 Difference(T from, T to)
   {
     if constexpr(std::is_integral_v<T>)
     {
