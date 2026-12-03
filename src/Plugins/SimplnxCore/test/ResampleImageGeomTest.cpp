@@ -1646,7 +1646,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Pipeline provisional spacing", 
       CHECK(std::isfinite(output.getSpacing()[0]));
       CHECK(output.getSpacing()[0] == Approx(2e38F));
       REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"})));
-      CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"}))[0] == 7);
+      // The center of the one output cell lies beyond the far edge of the input, so it takes the last input cell.
+      CHECK(ds.getDataRefAs<Int32ArrayType>(DataPath({"Resampled", "Cell Data", "Marker"}))[0] == 9);
     }
   }
 }

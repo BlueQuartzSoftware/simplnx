@@ -2056,7 +2056,8 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact resampling pixel oracl
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   if(minimum)
   {
-    CheckResamplingDomainStack(ds, {1, 1, 2}, {2, 1, 1}, {7, 11});
+    // The one output pixel per slice samples at its center, on the edge between the two input pixels, and takes the second pixel.
+    CheckResamplingDomainStack(ds, {1, 1, 2}, {2, 1, 1}, {9, 13});
   }
   else
   {
