@@ -6,78 +6,127 @@ NXImageProcessing (IO)
 
 ## Description
 
-Writes a 2D image or a series of 2D slices from an **Image Geometry**. The output filename extension selects the encoder. Use raw output to keep quantitative pixel values, or enable *Create Color Table* to export a color preview.
+Writes a 2D image or a series of 2D slices from a 3D **Image Geometry**. This **Filter** does not depend on ITK. It uses stb_image_write for PNG/JPEG/BMP files, libtiff for TIFF files, and zlib for compressed MHA files.
 
-### Raw pixel formats
+The following output file formats are supported:
 
-With *Create Color Table* off (the default), preflight checks the input type and number of components against the output format.
+- PNG (via stb)
+- JPEG / JPG (via stb)
+- BMP (via stb)
+- TIFF / TIF (via libtiff)
+- MHA / MetaImage (compressed, attached pixel data)
 
-| Output format | Accepted pixel types | Input components per pixel |
-| --- | --- | --- |
-| PNG, JPEG/JPG, BMP | uint8 | 1, 3, 4 |
-| TIFF/TIF | uint8, uint16, float32 | 1, 3, 4 |
-| MHA (MetaImage) | int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, float64 | 1, 2, 3, 4, 10, 11, 36 |
+### Pixel Data Type Support By Format
 
-Use TIFF or MHA for raw float32 measurements and MHA for raw float64 measurements. These floating-point exports preserve finite values, NaN and the sign of each infinity, including when *Use Mask Array* is on. MHA stores the selected plane's origin and spacing with its compressed pixel data.
+When *Create Color Table* is **disabled**, the filter writes the **Data Array**'s own pixel values directly, and the chosen output file format constrains which data types can be written. This is validated during preflight, so an unsupported combination is reported as an error before the filter runs rather than failing partway through writing:
 
-For a single-component floating-point input, enable *Create Color Table* to write an RGB PNG. PNG preserves the color bytes. JPEG uses lossy compression and drops the alpha channel of a four-component input.
+| Output Format             | Backend | Supported Data Types      |
+|----------------------------|---------|----------------------------|
+| PNG / JPG / JPEG / BMP     | stb     | uint8                       |
+| TIFF / TIF                  | libtiff | uint8, uint16, float32      |
+| MHA                         | zlib    | int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, float64 |
 
-### Inline color table
+For example, writing a float32 array directly to a `.png` file fails preflight, since PNG supports only uint8 pixel data. The same array can be written to TIFF or MHA. If PNG is required, enable *Create Color Table* to write a uint8 RGB image.
 
-Enable *Create Color Table* and choose a color scheme under *Select Preset...*. The input must have one numeric component per pixel. The writer accepts all ten pixel types listed for MHA and sends three uint8 components (red, green, blue) per pixel to the encoder.
+MHA output supports the component counts accepted by the ITK writer: 1, 2, 3, 4, 10, 11, and 36. MHA files also store the origin and spacing for the selected output plane. Other formats use only the component counts supported by their backend.
 
-The writer finds the smallest and largest **finite** values across the entire volume, including finite values excluded by a mask. Every slice uses that same range. The finite minimum maps to the first preset color. When the range spans two or more values, the finite maximum maps to the last color.
+If an existing pipeline contains the ITK Write Image filter UUID, the NXImageProcessing plugin maps that UUID to this **Filter** when ITKImageProcessing is not available. When ITKImageProcessing is available, the original ITK **Filter** remains registered.
 
-An unmasked NaN, positive infinity or negative infinity receives the first preset color. That color is black for *Grayscale* and white for *X Ray*. If all finite values are equal, they also receive this color. An image containing only nonfinite values exports successfully without a nonfinite-data warning. The first color alone cannot distinguish a valid minimum from a nonfinite value.
+If the input array represents a 3D volume, the filter will output a series of slices along one of the orthogonal axes. The options are to produce XY slices along the Z axis, XZ slices along the Y axis, or YZ slices along the X axis. The output files will be numbered sequentially starting at the *Index Offset* and ending at *Index Offset + (dim - 1)* for the chosen axis. For example, if the Z axis has 117 dimensions and *Index Offset* is 0, 117 XY image files will be produced and numbered 000 through 116. If the volume produces only a single slice, no index is appended and the file is written with exactly the user-specified name.
 
-The writer keeps integer differences exact before computing the color fraction. With *Grayscale* and uint32 input `[0, 8421505, 16777217]`, the middle pixel in a lossless PNG has RGB `(127, 127, 127)`. The same preset and input give `(128, 128, 128)` in the array produced by [Create Color Map](../SimplnxCore/CreateColorMapFilter.md).
+Writes are performed through an `AtomicFile`, so partially-written slices from an aborted run will not corrupt existing output files.
 
-### Masked pixels
+### Plane
 
-Enable *Use Mask Array* to select a *Mask Array* and *Masked Color (RGB)*. The switch is independent of *Create Color Table*. Masking affects the output pixels only in color-table mode.
+The *Plane* parameter controls which orthogonal plane is used when writing a 3D volume as a series of 2D image slices:
 
-Use a single-component boolean or uint8 mask with the same tuple shape `[Z, Y, X]` as the input image. A mask with the same tuple count but a different shape can pass preflight and fail during the write. A false or zero mask value selects the masked color for that pixel, even when the intensity is NaN or infinite. A true or nonzero value selects the preset color for the intensity. The default masked color is black. Choose a distinct color to make excluded pixels visible.
+- **XY [0]**: Write image slices along the XY plane (normal to Z axis).
+- **XZ [1]**: Write image slices along the XZ plane (normal to Y axis).
+- **YZ [2]**: Write image slices along the YZ plane (normal to X axis).
 
-![Fig. 1. Two Grayscale PNG exports of the same eight input intensities, printed below the pixels. With the mask off, zero and nonfinite values appear black. With the mask on, pixels 3, 4, 7 and 8 appear red. The two pixels with intensity 4 stay white.](Images/WriteImage_MaskedGrayscale.png)
+### Index Formatting
 
-### Plane, filenames and orientation
+The *Total Number of Index Digits* and *Fill Character* parameters control the numeric suffix applied to each slice filename. For example, 3 total digits with a fill character of `0` produces `slice_000.tif`, `slice_001.tif`, etc. These parameters have no effect when only a single slice is written, since single-slice output does not receive an index suffix.
 
-*Plane* selects the order of the slice series. **XY** steps along Z, **XZ** along Y and **YZ** along X. A single slice uses the exact output filename. A series appends the slice index to the filename stem, starting at *Index Offset*. With an offset of 0, *Total Number of Index Digits* set to 3 and *Fill Character* set to `0`, an eight-slice series runs from `section_preview_000.tif` through `section_preview_007.tif`.
+### Flip Output Image (Optional)
 
-*Flip About X Axis* reverses the row order in each output image. *Flip About Y Axis* reverses the pixel order within each row. The default, *None*, preserves the original order.
+The *Flip Output Image* option optionally mirrors each image immediately before it is written to disk:
 
-Each encoded slice replaces its destination atomically. If a later slice fails or the export is cancelled, earlier completed files can remain in the output folder.
+- **None**: No flip is applied (default).
+- **Flip About X Axis**: Reverses the row order, mirroring the image top-to-bottom.
+- **Flip About Y Axis**: Reverses the pixel order within each row, mirroring the image left-to-right.
 
-### Physical scale bar
+The flip is applied uniformly to every image the filter writes: it works with both the raw-pixel-write path and the color-table path (see *Inline Color Table* below), and applies to slices generated from any of the three *Plane* selections (XY, XZ, YZ).
 
-*Add Physical Scale Bar* adds a white band below the image containing a black bar and its physical length. The band is 8% of the slice height, rounded to the nearest pixel, with a minimum of 24 pixels. Preflight reports the padded image size. The writer flips the image data before adding the band, so the bar stays upright.
+This option only affects the written image files. The input Image Geometry and its data arrays in the DataStructure are left unmodified.
 
-The scale bar requires positive, finite spacing along the horizontal axis. The labeled physical length is at most one quarter of the slice width and is rounded to the nearest pixel for drawing. Metric lengths use a readable SI prefix, other named units retain their geometry label, and an unspecified unit displays the number alone.
+### Inline Color Table (Optional)
 
-The scale bar produces 8-bit RGB output. Use a uint8 input with 1, 3 or 4 components, or enable *Create Color Table* for a single-component input. For a four-component input the scale-bar image uses the RGB channels and drops alpha.
+Enabling *Create Color Table* converts a single-component **Data Array** to an RGB image using the selected color preset. With the same input values, preset and mask settings, including the masked color, the RGB values before encoding match those from [Create Color Map](../SimplnxCore/CreateColorMapFilter.md). To write that filter's RGB array directly, turn *Create Color Table* off in Write Image.
 
-### Required input sources
+- *Select Preset...* chooses the color preset (for example grayscale, rainbow, or jet) that is applied to the array's values.
+- When *Create Color Table* is enabled, the **Input Image Data Array** must be a single-component numeric array, but it may be **any** numeric type: int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, or float64. This is wider than the type restrictions that apply when writing an array's raw pixel values directly (see *Pixel Data Type Support By Format* above), since color-table mode always produces a uint8 RGB image regardless of the input array's type. If the selected array has more than one component, the filter will fail during preflight.
+- Colorization uses bounded source groups and writes one RGB slice at a time. Every slice uses the same range, from the smallest to the largest finite value in the input. Finite values at masked pixels contribute to the range.
+- When the finite minimum and maximum differ, unmasked pixels at those values use the first and last preset colors. If a preset has more than one color at its last position, the maximum uses the last entry.
+- Unmasked NaN and infinity use the first preset color. If all finite values are equal, unmasked finite pixels also use the first preset color.
 
-Select an **Image Geometry** and a matching **Cell Data** array. These can come from [Read Image](ReadImageFilter.md), [Read Images [3D Stack]](ReadImageStackFilter.md) or an upstream filter that computes an image array.
+*Use Mask Array* is a separate, top-level toggle (it is not nested under *Create Color Table*) that assigns a fixed color to "bad" voxels instead of coloring them from the preset:
 
-Saved pipelines that name the original ITK Write Image filter use it when ITKImageProcessing is available. Otherwise NXImageProcessing uses this filter in its place.
+- *Mask Array* selects a single-component boolean or uint8 array with the same tuple shape `[Z, Y, X]` as the input image. A mask with the same tuple count and a different shape can pass preflight and fail during the write.
+- A false or zero mask value selects *Masked Color (RGB)*, including at a pixel with NaN or infinity. A true or nonzero mask value selects the preset color for that pixel's intensity.
+- The mask affects the output only when *Create Color Table* is enabled.
+
+### Add Physical Scale Bar (Optional)
+
+When *Add Physical Scale Bar* is enabled, each written image is extended with a white band below the
+image data containing a black scale bar and a length label (for example `100 µm`). The bar is
+left-justified in the band with the label on the same line to its right. The image pixels are
+never covered — the band is appended, so the written image is taller than the Image Geometry's slice
+dimensions by the band height (8% of the image height, minimum 24 pixels). The preflight output reports
+the padded size.
+
+- **Bar length**: chosen automatically as the largest "nice" value (1, 2 or 5 times a power of ten)
+  that spans no more than 25% of the physical image width, computed from the Image Geometry's spacing
+  along the written image's horizontal axis.
+- **Units**: taken from the Image Geometry's length unit and rescaled to the most readable SI prefix
+  (a spacing expressed in meters that yields a 0.0001 m bar is labeled `100 µm`). Non-metric units
+  (inch, foot, ...) are labeled as-is. If the geometry's unit is *Unspecified*, the label shows only
+  the number.
+- **Output format**: the written image is always 8-bit RGB when the scale bar is enabled. The input
+  must be an 8-bit array with 1 (grayscale), 3 (RGB) or 4 (RGBA, alpha is dropped) components, or
+  *Create Color Table* must be enabled (which already produces RGB). Other inputs fail preflight.
+- **Interaction with *Flip Output Image***: the flip applies to the image data only; the band and its
+  bar remain upright at the bottom of the written file.
+
+### Required Input Sources
+
+- **Image Data** -- a `uint8` (or `uint16`/`float32` for TIFF) **Cell Data** array on an **Image Geometry**, produced by an image reader such as [Read Image](ReadImageFilter.md) / [Read Images [3D Stack]](ReadImageStackFilter.md), or by any upstream image-processing filter.
 
 ## Algorithm
 
-Both storage paths use the same finite range, mask priority and color sampling. Color-table mode scans scalar values in pages of at most 1 MiB, then converts and writes one RGB slice at a time.
+The filter selects an algorithm from the storage type of the input **Data Array** and the optional mask. Both algorithms produce the same files and preserve the same cancellation, flip, color-table, scale-bar, and atomic-write behavior.
 
-- **In memory.** When the image and any selected mask are resident, the writer reads one XY, XZ or YZ slice from each required array.
-- **Out of core.** When the image or selected mask is disk-backed, the writer reads XY slices individually. For XZ and YZ, it can read adjacent slices together within its working-memory grant. The preferred group size is 64 MiB, or one slice if larger. It writes each slice in the same order as the in-memory path.
+### In-Core Path
+
+`WriteImageDirect` runs when all applicable arrays use in-memory storage. The algorithm uses the original per-slice extraction path. This path preserves the lowest measured in-memory execution time.
+
+The algorithm reads one selected XY, XZ, or YZ slice. It converts the slice to the required byte layout and writes the slice before it reads the next slice. Color-table output first scans the scalar array in fixed pages to calculate the finite normalization range. It then colorizes one source slice and its optional mask at a time.
+
+### Out-of-Core Path
+
+`WriteImageScanline` runs when the input array or optional mask uses out-of-core storage. The algorithm uses caller-owned buffers with the rectangular extent API. The storage backend does not create a returned vector for each extent.
+
+XY slices match the default out-of-core Z-slice chunk shape. The algorithm reads one XY slice per extent to prevent unnecessary chunk scatter. For XZ and YZ output, the algorithm groups adjacent output slices into a source slab. The slab size uses an active working-memory reservation with a preferred limit of 64 MiB. If one slice exceeds this limit, the algorithm processes one slice at a time.
+
+The algorithm keeps the grouped source slab and one output slice in memory. A color-table mask shares the same slab plan. The algorithm performs store I/O on one thread and checks cancellation between output slices.
 
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
 
-Bookmark 19 imports eight numbered serial sections and writes **Section Intensity** as a raw XY TIFF series. [Serial-Section Stack Reconstruction](https://github.com/BlueQuartzSoftware/simplnx/blob/develop/src/Plugins/NXImageProcessing/pipelines/19_Serial-Section_Stack_Reconstruction/19_Serial-Section_Stack_Reconstruction.md)
-
 ## License & Copyright
 
-Please see the description file distributed with this **Plugin**
+Please see the description file distributed with this plugin.
 
 ## DREAM3D-NX Help
 

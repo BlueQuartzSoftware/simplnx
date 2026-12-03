@@ -17,7 +17,6 @@
 #include "simplnx/Utilities/ImageIO/ImageIOFactory.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOUtilities.hpp"
 #include "simplnx/Utilities/ImageIO/ImageMetadata.hpp"
-#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 #include "simplnx/Utilities/ScaleBarRenderer.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
@@ -271,7 +270,7 @@ struct WriteDirectVolumeFunctor
    * @param shouldCancel Stops processing between output slices.
    * @param writeSlice Writes one packed output slice.
    * @param reportRows Optional synchronous callback for completed output rows.
-   * @return The accumulated warnings and the first transfer or writer error.
+   * @return Error from the image writer.
    */
   template <typename T>
   Result<> operator()(const IDataArray& dataArray, usize planeIndex, usize dimX, usize dimY, usize dimZ, usize sliceCount, usize sliceW, usize sliceH, usize numComponents,
@@ -295,12 +294,11 @@ struct WriteDirectVolumeFunctor
     std::unique_ptr<T[]> groupValues = std::make_unique<T[]>(slicesPerGroup * sliceValueCount);
     std::vector<uint8> sliceBuffer(sliceValueCount * (std::is_same_v<T, bool> ? 1 : sizeof(T)));
 
-    Result<> status;
-    for(usize firstSlice = 0; firstSlice < sliceCount;)
+    for(usize firstSlice = 0; firstSlice < sliceCount; firstSlice += slicesPerGroup)
     {
       if(shouldCancel)
       {
-        return status;
+        return {};
       }
 
       const usize groupSliceCount = std::min(slicesPerGroup, sliceCount - firstSlice);
@@ -308,28 +306,25 @@ struct WriteDirectVolumeFunctor
       const Extent groupExtent = CreateSliceGroupExtent(planeIndex, firstSlice, groupSliceCount, dimX, dimY, dimZ);
       // A failed read leaves the group buffer holding stale or uninitialized values.
       // Stop here so the writer never commits those values as image pixels.
-      image_processing::AccumulateTransferResult(status, dataStore.readExtentIntoBuffer(groupExtent, nonstd::span<T>(groupValues.get(), groupValueCount)));
-      if(status.invalid())
+      if(Result<> result = dataStore.readExtentIntoBuffer(groupExtent, nonstd::span<T>(groupValues.get(), groupValueCount)); result.invalid())
       {
-        return status;
+        return result;
       }
 
       for(usize localSliceIndex = 0; localSliceIndex < groupSliceCount; ++localSliceIndex)
       {
         if(shouldCancel)
         {
-          return status;
+          return {};
         }
         CopySliceFromGroup(nonstd::span<const T>(groupValues.get(), groupValueCount), sliceBuffer, localSliceIndex, groupSliceCount, planeIndex, dimX, dimY, dimZ, numComponents, reportRows);
-        image_processing::AccumulateTransferResult(status, writeSlice(sliceBuffer, firstSlice + localSliceIndex));
-        if(status.invalid())
+        if(Result<> result = writeSlice(sliceBuffer, firstSlice + localSliceIndex); result.invalid())
         {
-          return status;
+          return result;
         }
       }
-      firstSlice += groupSliceCount;
     }
-    return status;
+    return {};
   }
 };
 
@@ -382,11 +377,11 @@ struct ColorizeVolumeFunctor
    * @param writeSlice Writes one packed RGB output slice.
    * @param reportRange Optional callback for completed range-scan samples.
    * @param reportRows Optional callback for completed output rows.
-   * @return Transfer and writer diagnostics in execution order.
+   * @return The first transfer or writer failure, or success.
    */
   template <typename T>
   Result<> operator()(const IDataArray& dataArrayRef, usize planeIndex, usize dimX, usize dimY, usize dimZ, const write_image_color::SliceExtentsType& sliceExtents, const DataPath& dataArrayPath,
-                      const std::vector<float32>& binPoints, const std::vector<float32>& controlPoints, const IDataArray* maskArray, const std::vector<uint8>& invalidColor,
+                      const std::vector<float64>& binPoints, const std::vector<float32>& controlPoints, const IDataArray* maskArray, const std::vector<uint8>& invalidColor,
                       const std::atomic_bool& shouldCancel, const std::function<Result<>(std::vector<uint8>&, usize)>& writeSlice, const std::function<void(usize, usize)>& reportRange,
                       const std::function<void(usize, usize)>& reportRows)
   {
@@ -397,10 +392,9 @@ struct ColorizeVolumeFunctor
       return ConvertResult(std::move(rangeResult));
     }
     const auto [minimum, maximum] = rangeResult.value();
-    Result<> status = ConvertResult(std::move(rangeResult));
     if(shouldCancel)
     {
-      return status;
+      return {};
     }
     const auto& dataStore = dataArrayRef.template getIDataStoreRefAs<AbstractDataStore<T>>();
     const usize pixelCount = sliceW * sliceH;
@@ -412,12 +406,10 @@ struct ColorizeVolumeFunctor
     const usize slicesPerGroup = CalculateSlicesPerGroup(planeIndex, sliceCount, groupSliceBytes, workingMemory.sizeBytes());
     if(slicesPerGroup == 0)
     {
-      return MergeResults(
-          std::move(status),
-          MakeErrorResult(-27026,
-                          fmt::format("Write Image cannot reserve one source slice for array '{}'. The scalar and mask buffers require {} bytes, but the working-memory manager granted {} bytes. "
-                                      "Increase the cache memory budget or reduce the image slice dimensions.",
-                                      dataArrayPath.toString(), groupSliceBytes, workingMemory.sizeBytes())));
+      return MakeErrorResult(-27026,
+                             fmt::format("Write Image cannot reserve one source slice for array '{}'. The scalar and mask buffers require {} bytes, but the working-memory manager granted {} bytes. "
+                                         "Increase the cache memory budget or reduce the image slice dimensions.",
+                                         dataArrayPath.toString(), groupSliceBytes, workingMemory.sizeBytes()));
     }
 
     std::vector<T> groupValues(slicesPerGroup * pixelCount);
@@ -441,7 +433,7 @@ struct ColorizeVolumeFunctor
     {
       if(shouldCancel)
       {
-        return status;
+        return {};
       }
 
       const usize groupSliceCount = std::min(slicesPerGroup, sliceCount - firstSlice);
@@ -449,27 +441,22 @@ struct ColorizeVolumeFunctor
       const Extent groupExtent = CreateSliceGroupExtent(planeIndex, firstSlice, groupSliceCount, dimX, dimY, dimZ);
       // A failed read leaves the group buffers holding stale or uninitialized values.
       // Stop here so the writer never commits those values as image pixels.
-      image_processing::AccumulateTransferResult(status, dataStore.readExtentIntoBuffer(groupExtent, nonstd::span<T>(groupValues.data(), groupValueCount)));
-      if(status.invalid())
+      if(Result<> result = dataStore.readExtentIntoBuffer(groupExtent, nonstd::span<T>(groupValues.data(), groupValueCount)); result.invalid())
       {
-        return status;
+        return result;
       }
       if(booleanMaskValues != nullptr)
       {
-        image_processing::AccumulateTransferResult(
-            status, maskArray->getIDataStoreRefAs<AbstractDataStore<bool>>().readExtentIntoBuffer(groupExtent, nonstd::span<bool>(booleanMaskValues.get(), groupValueCount)));
-        if(status.invalid())
+        if(Result<> result = maskArray->getIDataStoreRefAs<AbstractDataStore<bool>>().readExtentIntoBuffer(groupExtent, nonstd::span<bool>(booleanMaskValues.get(), groupValueCount)); result.invalid())
         {
-          return status;
+          return result;
         }
       }
       else if(uint8MaskValues != nullptr)
       {
-        image_processing::AccumulateTransferResult(
-            status, maskArray->getIDataStoreRefAs<AbstractDataStore<uint8>>().readExtentIntoBuffer(groupExtent, nonstd::span<uint8>(uint8MaskValues.get(), groupValueCount)));
-        if(status.invalid())
+        if(Result<> result = maskArray->getIDataStoreRefAs<AbstractDataStore<uint8>>().readExtentIntoBuffer(groupExtent, nonstd::span<uint8>(uint8MaskValues.get(), groupValueCount)); result.invalid())
         {
-          return status;
+          return result;
         }
       }
 
@@ -477,14 +464,14 @@ struct ColorizeVolumeFunctor
       {
         if(shouldCancel)
         {
-          return status;
+          return {};
         }
 
         for(usize row = 0; row < sliceH; ++row)
         {
           if(shouldCancel)
           {
-            return status;
+            return {};
           }
           for(usize col = 0; col < sliceW; ++col)
           {
@@ -501,8 +488,8 @@ struct ColorizeVolumeFunctor
             }
 
             const T sourceValue = groupValues[groupValueIndex];
-            const float32 nValue = write_image_color::Normalize(sourceValue, minimum, maximum);
-            const std::array<uint8, 3> rgb = write_image_color::ComputeRgb(binPoints, nValue, controlPoints);
+            const float64 normalizedValue = color_table_utilities::NormalizeValue(sourceValue, minimum, maximum);
+            const std::array<uint8, 3> rgb = color_table_utilities::ComputeRgbFromControlPoints(normalizedValue, binPoints, controlPoints, binPoints.size());
             sliceBuffer[dst + 0] = rgb[0];
             sliceBuffer[dst + 1] = rgb[1];
             sliceBuffer[dst + 2] = rgb[2];
@@ -513,15 +500,14 @@ struct ColorizeVolumeFunctor
           }
         }
 
-        image_processing::AccumulateTransferResult(status, writeSlice(sliceBuffer, firstSlice + localSliceIndex));
-        if(status.invalid())
+        if(Result<> result = writeSlice(sliceBuffer, firstSlice + localSliceIndex); result.invalid())
         {
-          return status;
+          return result;
         }
       }
       firstSlice += groupSliceCount;
     }
-    return status;
+    return {};
   }
 };
 } // namespace
@@ -694,12 +680,12 @@ Result<> WriteImageScanline::operator()()
     {
       m_MessageHandler.sendInfoMessage("Encoding image file");
     }
-    auto writeResult = MergeResults(ConvertResult(std::move(atomicFileResult)), imageIO->writePixelData(atomicFile.tempFilePath(), *writeBufferPtr, metadata));
+    auto writeResult = imageIO->writePixelData(atomicFile.tempFilePath(), *writeBufferPtr, metadata);
     if(writeResult.invalid())
     {
       return writeResult;
     }
-    auto commitResult = MergeResults(std::move(writeResult), atomicFile.commit());
+    auto commitResult = atomicFile.commit();
     if(commitResult.valid())
     {
       progressThrottle.updateCount(slice + 1);
@@ -729,10 +715,10 @@ Result<> WriteImageScanline::operator()()
     {
       return MakeErrorResult(-27022, fmt::format("Preset '{}' must define at least 2 control colors", m_InputValues.preset_name));
     }
-    std::vector<float32> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
+    std::vector<float64> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
     if(Result<> paletteResult = write_image_color::ValidatePalette(controlPoints, binPoints); paletteResult.invalid())
     {
-      return MergeResults(ConvertResult(std::move(controlPointsResult)), std::move(paletteResult));
+      return paletteResult;
     }
 
     const IDataArray* maskArrayPtr = nullptr;
@@ -741,10 +727,9 @@ Result<> WriteImageScanline::operator()()
       maskArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues.mask_array_path);
     }
 
-    auto colorResult =
-        ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, m_InputValues.image_data_array_path, binPoints,
-                                  controlPoints, maskArrayPtr, m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
-    return MergeResults(ConvertResult(std::move(controlPointsResult)), std::move(colorResult));
+    return ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, m_InputValues.image_data_array_path, binPoints,
+                                     controlPoints, maskArrayPtr, m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange,
+                                     reportRows);
   }
 
   return ExecuteDataFunction(WriteDirectVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceCount, sliceW, sliceH, nComp, m_InputValues.image_data_array_path,

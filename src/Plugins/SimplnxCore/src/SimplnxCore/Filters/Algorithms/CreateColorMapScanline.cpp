@@ -57,7 +57,7 @@ struct GenerateColorArrayScanlineFunctor
   {
     const int numControlColors = static_cast<int>(controlPoints.size() / k_ControlPointCompSize);
 
-    std::vector<float32> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
+    std::vector<float64> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
 
     const auto& inputStore = dataStructure.getDataRefAs<DataArray<ScalarType>>(inputValues->selected_data_array_path).getDataStoreRef();
     auto& colorStore = dataStructure.getDataRefAs<UInt8ArrayType>(inputValues->rgb_array_path).getDataStoreRef();
@@ -78,9 +78,7 @@ struct GenerateColorArrayScanlineFunctor
     auto boolMaskBuffer = hasBoolMask ? std::make_unique<bool[]>(k_ChunkTuples) : nullptr;
     auto uint8MaskBuffer = hasUInt8Mask ? std::make_unique<uint8[]>(k_ChunkTuples) : nullptr;
 
-    ScalarType arrayMin{};
-    ScalarType arrayMax{};
-    bool initializedRange = false;
+    color_table_utilities::FiniteScalarRange<ScalarType> range;
     // The first pass fixes the typed range without materializing the source array.
     {
       for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
@@ -97,24 +95,9 @@ struct GenerateColorArrayScanlineFunctor
           return readResult;
         }
 
-        usize index = 0;
-        if(!initializedRange)
+        for(usize index = 0; index < count; ++index)
         {
-          arrayMin = inputBuffer[0];
-          arrayMax = inputBuffer[0];
-          initializedRange = true;
-          index = 1;
-        }
-        for(; index < count; index++)
-        {
-          if(inputBuffer[index] < arrayMin)
-          {
-            arrayMin = inputBuffer[index];
-          }
-          if(inputBuffer[index] > arrayMax)
-          {
-            arrayMax = inputBuffer[index];
-          }
+          range.add(inputBuffer[index]);
         }
       }
     }
@@ -125,6 +108,7 @@ struct GenerateColorArrayScanlineFunctor
       return {};
     }
 
+    const auto [arrayMin, arrayMax] = range.values();
     // The second pass maps values and writes complete RGB chunks.
     {
       for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
@@ -170,7 +154,7 @@ struct GenerateColorArrayScanlineFunctor
             continue;
           }
 
-          const float32 normalizedValue = color_table_utilities::NormalizeValue(inputBuffer[index], arrayMin, arrayMax);
+          const float64 normalizedValue = color_table_utilities::NormalizeValue(inputBuffer[index], arrayMin, arrayMax);
           const std::array<uint8, 3> rgb = color_table_utilities::ComputeRgbFromControlPoints(normalizedValue, binPoints, controlPoints, static_cast<usize>(numControlColors));
           colorBuffer[colorIndex] = rgb[0];
           colorBuffer[colorIndex + 1] = rgb[1];

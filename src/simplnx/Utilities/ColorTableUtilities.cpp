@@ -13,25 +13,6 @@ using namespace nx::core;
 namespace
 {
 constexpr nx::core::usize k_ControlPointCompSize = 4;
-
-nx::core::usize FindRightBinIndex(nx::core::float32 nValue, const std::vector<nx::core::float32>& binPoints)
-{
-  nx::core::usize min = 0;
-  nx::core::usize max = binPoints.size() - 1;
-  while(min < max)
-  {
-    const nx::core::usize middle = (min + max) / 2;
-    if(nValue > binPoints[middle])
-    {
-      min = middle + 1;
-    }
-    else
-    {
-      max = middle;
-    }
-  }
-  return min;
-}
 } // namespace
 
 /* *****************************************************************************
@@ -264,21 +245,21 @@ std::string color_table_utilities::GetDefaultRGBPresetName()
   return {};
 }
 
-std::vector<float32> color_table_utilities::NormalizeBinPoints(const std::vector<float32>& controlPoints)
+std::vector<float64> color_table_utilities::NormalizeBinPoints(const std::vector<float32>& controlPoints)
 {
   const usize numControlColors = controlPoints.size() / k_ControlPointCompSize;
-  std::vector<float32> binPoints;
+  std::vector<float64> binPoints;
   binPoints.reserve(numControlColors);
   for(usize i = 0; i < numControlColors; i++)
   {
     binPoints.push_back(controlPoints[i * k_ControlPointCompSize]);
   }
-  const float32 binMin = binPoints[0];
-  const float32 binMax = binPoints[binPoints.size() - 1];
+  const float64 binMin = binPoints.front();
+  const float64 binMax = binPoints.back();
   if(binMax == binMin)
   {
     // Single control color or all-equal A-values: avoid a 0/0 divide and map every bin point to 0.0F.
-    std::ranges::fill(binPoints, 0.0F);
+    std::ranges::fill(binPoints, 0.0);
     return binPoints;
   }
   for(auto& binPoint : binPoints)
@@ -288,33 +269,36 @@ std::vector<float32> color_table_utilities::NormalizeBinPoints(const std::vector
   return binPoints;
 }
 
-std::array<uint8, 3> color_table_utilities::ComputeRgbFromControlPoints(float32 nValue, const std::vector<float32>& binPoints, const std::vector<float32>& controlPoints, usize numControlColors)
+std::array<uint8, 3> color_table_utilities::ComputeRgbFromControlPoints(float64 normalizedValue, const std::vector<float64>& binPoints, const std::vector<float32>& controlPoints,
+                                                                        usize numControlColors)
 {
-  int rightBinIndex = static_cast<int>(FindRightBinIndex(nValue, binPoints));
-  int leftBinIndex = rightBinIndex - 1;
-  if(leftBinIndex < 0)
+  const usize last = numControlColors - 1;
+  usize left = 0;
+  usize right = 0;
+  float64 fraction = 0.0;
+  if(normalizedValue >= 1.0)
   {
-    leftBinIndex = 0;
-    rightBinIndex = 1;
+    left = last;
+    right = last;
+  }
+  else if(normalizedValue > 0.0 && last > 0)
+  {
+    const auto bound = std::ranges::lower_bound(binPoints, normalizedValue);
+    right = std::clamp(static_cast<usize>(bound - binPoints.begin()), usize{1}, last);
+    left = right - 1;
+    const float64 low = binPoints[left];
+    const float64 high = binPoints[right];
+    if(high > low)
+    {
+      fraction = std::clamp((normalizedValue - low) / (high - low), 0.0, 1.0);
+    }
   }
 
-  float32 currFraction = 0.0F;
-  if(static_cast<usize>(rightBinIndex) < binPoints.size())
+  std::array<uint8, 3> rgb{};
+  for(usize channel = 0; channel < rgb.size(); ++channel)
   {
-    currFraction = (nValue - binPoints[leftBinIndex]) / (binPoints[rightBinIndex] - binPoints[leftBinIndex]);
+    const float64 scaled = (controlPoints[(left * k_ControlPointCompSize) + channel + 1] * (1.0 - fraction) + controlPoints[(right * k_ControlPointCompSize) + channel + 1] * fraction) * 255.0;
+    rgb[channel] = static_cast<uint8>(std::clamp(std::isnan(scaled) ? 0.0 : scaled, 0.0, 255.0));
   }
-  else
-  {
-    currFraction = (nValue - binPoints[leftBinIndex]) / (1 - binPoints[leftBinIndex]);
-  }
-
-  leftBinIndex = std::min(leftBinIndex, static_cast<int>(numControlColors) - 1);
-
-  const uint8 redVal =
-      static_cast<uint8>((controlPoints[leftBinIndex * k_ControlPointCompSize + 1] * (1.0 - currFraction) + controlPoints[rightBinIndex * k_ControlPointCompSize + 1] * currFraction) * 255);
-  const uint8 greenVal =
-      static_cast<uint8>((controlPoints[leftBinIndex * k_ControlPointCompSize + 2] * (1.0 - currFraction) + controlPoints[rightBinIndex * k_ControlPointCompSize + 2] * currFraction) * 255);
-  const uint8 blueVal =
-      static_cast<uint8>((controlPoints[leftBinIndex * k_ControlPointCompSize + 3] * (1.0 - currFraction) + controlPoints[rightBinIndex * k_ControlPointCompSize + 3] * currFraction) * 255);
-  return {redVal, greenVal, blueVal};
+  return rgb;
 }

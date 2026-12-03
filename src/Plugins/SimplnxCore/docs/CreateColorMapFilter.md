@@ -9,10 +9,9 @@ Core (Image)
 This **Filter** generates a color table array for a given 1-component input array.  Each element of the input array
 is normalized and converted to a color based on where the value falls in the spectrum of the selected color preset.
 
-The user can apply an optional data mask and then set the RGB values (0-255) that will be used if the data mask has a FALSE
-value.
+The smallest and largest finite values set the color range. Finite values at masked elements contribute to the range. When the finite minimum and maximum differ, unmasked elements at those values use the first and last preset colors. If a preset has more than one color at its last position, the maximum uses the last entry.
 
-With the same preset, [Write Image](../NXImageProcessing/WriteImageFilter.md) can produce different RGB values for wide integer inputs because the two filters calculate the color fraction at different precision.
+Unmasked NaN and infinity use the first preset color. If all finite values are equal, unmasked finite elements also use the first preset color. With *Use Mask Array* enabled, a false or zero mask value selects *Masked Color (RGB)* even when the input is NaN or infinity. Each color channel takes a value from 0 to 255.
 
 ### Required Input Sources
 
