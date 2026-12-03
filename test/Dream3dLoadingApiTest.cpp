@@ -2008,9 +2008,9 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray rejects Attribute Matrix count 
   auto loaded = dream3d::LoadDataStructure(fileGuard.path);
   if(loaded.valid())
   {
-    auto* array = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
-    REQUIRE(array != nullptr);
-    INFO("Import incorrectly succeeded with " << array->getNumberOfTuples() << " string tuples in a 2-tuple Attribute Matrix");
+    auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
+    REQUIRE(arrayPtr != nullptr);
+    INFO("Import incorrectly succeeded with " << arrayPtr->getNumberOfTuples() << " string tuples in a 2-tuple Attribute Matrix");
     FAIL("Expected legacy string count mismatch error -4210430");
   }
   SIMPLNX_RESULT_REQUIRE_INVALID(loaded);
@@ -2042,11 +2042,11 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray matching Attribute Matrix count
   const bool preflight = GENERATE(true, false);
   auto loaded = preflight ? dream3d::LoadDataStructure(fileGuard.path) : dream3d::ImportDataStructureFromFile(fileGuard.path, false);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
-  auto* array = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
-  REQUIRE(array != nullptr);
-  REQUIRE(array->getNumberOfTuples() == 2);
-  REQUIRE(array->getTupleShape() == ShapeType{2});
-  REQUIRE(array->values() == std::vector<std::string>{"alpha", "beta"});
+  auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"StringContainer", "StringAM", "Strings"}));
+  REQUIRE(arrayPtr != nullptr);
+  REQUIRE(arrayPtr->getNumberOfTuples() == 2);
+  REQUIRE(arrayPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta"});
   unit_test::CheckArraysInheritTupleDims(loaded.value());
 }
 
@@ -2055,18 +2055,18 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   unit_test::LoadPlugins();
   ScopedTempFile fileGuard{CreateLegacyStringCountFile("LegacyStringCount_DataGroup.dream3d", {"alpha", "beta", "gamma"})};
   DataStructure dataStructure;
-  auto* container = DataGroup::Create(dataStructure, "StringContainer");
-  REQUIRE(container != nullptr);
-  auto* group = DataGroup::Create(dataStructure, "StringAM", container->getId());
-  REQUIRE(group != nullptr);
-  REQUIRE(StringArray::CreateWithStore(dataStructure, "Strings", std::make_shared<EmptyStringStore>(ShapeType{2}), std::nullopt, group->getId()) != nullptr);
+  auto* containerPtr = DataGroup::Create(dataStructure, "StringContainer");
+  REQUIRE(containerPtr != nullptr);
+  auto* groupPtr = DataGroup::Create(dataStructure, "StringAM", containerPtr->getId());
+  REQUIRE(groupPtr != nullptr);
+  REQUIRE(StringArray::CreateWithStore(dataStructure, "Strings", std::make_shared<EmptyStringStore>(ShapeType{2}), std::nullopt, groupPtr->getId()) != nullptr);
   auto reader = hdf5::FileIO::ReadFile(fileGuard.path);
   REQUIRE(reader.isValid());
   const DataPath path({"StringContainer", "StringAM", "Strings"});
   auto result = dream3d::detail::MaterializeImportedPaths(dataStructure, reader, {path});
   SIMPLNX_RESULT_REQUIRE_VALID(result);
-  auto* array = dataStructure.getDataAs<StringArray>(path);
-  REQUIRE(array != nullptr);
-  REQUIRE(array->getTupleShape() == ShapeType{3});
-  REQUIRE(array->values() == std::vector<std::string>{"alpha", "beta", "gamma"});
+  auto* arrayPtr = dataStructure.getDataAs<StringArray>(path);
+  REQUIRE(arrayPtr != nullptr);
+  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->values() == std::vector<std::string>{"alpha", "beta", "gamma"});
 }

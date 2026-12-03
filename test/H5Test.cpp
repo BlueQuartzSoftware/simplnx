@@ -2105,16 +2105,16 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
 
   auto loaded = dream3d::LoadDataStructure(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
-  auto* array = loaded.value().getDataAs<StringArray>(DataPath({"Strings"}));
-  REQUIRE(array != nullptr);
-  REQUIRE(array->getTupleShape() == ShapeType{3});
-  REQUIRE(array->values() == std::vector<std::string>{"a", "b", "c"});
+  auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"Strings"}));
+  REQUIRE(arrayPtr != nullptr);
+  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->values() == std::vector<std::string>{"a", "b", "c"});
 
   auto metadata = dream3d::LoadDataStructureMetadata(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(metadata);
-  auto* placeholder = metadata.value().getDataAs<StringArray>(DataPath({"Strings"}));
-  REQUIRE(placeholder != nullptr);
-  REQUIRE(placeholder->getTupleShape() == ShapeType{3});
+  auto* placeholderPtr = metadata.value().getDataAs<StringArray>(DataPath({"Strings"}));
+  REQUIRE(placeholderPtr != nullptr);
+  REQUIRE(placeholderPtr->getTupleShape() == ShapeType{3});
 }
 
 TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute", "[simplnx][H5][StringStore]")

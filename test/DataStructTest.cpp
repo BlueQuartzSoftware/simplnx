@@ -3291,41 +3291,41 @@ TEST_CASE("CopyDataObjectExcludingAction: preserves destination under an exclude
 TEST_CASE("StringArray deepCopy preserves independent values", "[simplnx][DataStructure][StringArray]")
 {
   DataStructure dataStructure;
-  auto* original = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
-  REQUIRE(original != nullptr);
-  auto copiedObject = original->deepCopy(DataPath({"Copy"}));
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
   REQUIRE(copiedObject != nullptr);
-  auto* copy = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
-  REQUIRE(copy != nullptr);
-  REQUIRE(copy != original);
-  REQUIRE(copy->getTupleShape() == ShapeType{2});
-  REQUIRE(copy->values() == std::vector<std::string>{"a", "b"});
-  (*copy)[0] = "z";
-  REQUIRE((*copy)[0] == "z");
-  REQUIRE((*original)[0] == "a");
-  (*original)[1] = "y";
-  REQUIRE((*original)[1] == "y");
-  REQUIRE((*copy)[1] == "b");
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->values() == std::vector<std::string>{"a", "b"});
+  (*copyPtr)[0] = "z";
+  REQUIRE((*copyPtr)[0] == "z");
+  REQUIRE((*originalPtr)[0] == "a");
+  (*originalPtr)[1] = "y";
+  REQUIRE((*originalPtr)[1] == "y");
+  REQUIRE((*copyPtr)[1] == "b");
 }
 
 TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simplnx][DataStructure][StringArray]")
 {
   DataStructure dataStructure;
-  auto* original = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"", ""});
-  REQUIRE(original != nullptr);
-  original->setStore(std::make_shared<EmptyStringStore>(ShapeType{2}));
-  REQUIRE(original->isPlaceholder());
-  auto copiedObject = original->deepCopy(DataPath({"Copy"}));
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"", ""});
+  REQUIRE(originalPtr != nullptr);
+  originalPtr->setStore(std::make_shared<EmptyStringStore>(ShapeType{2}));
+  REQUIRE(originalPtr->isPlaceholder());
+  auto copiedObject = originalPtr->deepCopy(DataPath({"Copy"}));
   REQUIRE(copiedObject != nullptr);
-  auto* copy = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
-  REQUIRE(copy != nullptr);
-  REQUIRE(copy != original);
-  REQUIRE(copy->isPlaceholder());
-  REQUIRE(copy->getTupleShape() == ShapeType{2});
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Copy"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->isPlaceholder());
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
   // A shared placeholder would also change the shape of the original.
-  REQUIRE(copy->resizeTuples(ShapeType{5}).valid());
-  REQUIRE(copy->getTupleShape() == ShapeType{5});
-  REQUIRE(original->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->resizeTuples(ShapeType{5}).valid());
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{5});
+  REQUIRE(originalPtr->getTupleShape() == ShapeType{2});
 }
 
 TEST_CASE("StringStore rejects mismatched tuple shape", "[simplnx][StringStore][DataStruct]")
@@ -3359,11 +3359,11 @@ TEST_CASE("StringStore rejects an overflowing tuple shape and checks zero dimens
 TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][DataStructure][StringArray]")
 {
   DataStructure dataStructure;
-  auto* original = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
-  REQUIRE(original != nullptr);
-  original->setStore(nullptr);
-  REQUIRE(original->isPlaceholder());
-  REQUIRE(original->deepCopy(DataPath({"Copy"})) == nullptr);
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
+  originalPtr->setStore(nullptr);
+  REQUIRE(originalPtr->isPlaceholder());
+  REQUIRE(originalPtr->deepCopy(DataPath({"Copy"})) == nullptr);
   REQUIRE_FALSE(dataStructure.containsData(DataPath({"Copy"})));
 }
 
@@ -3390,16 +3390,16 @@ TEST_CASE("StringArray factories use only the characters of a bounded name view"
   {
     DataStructure dataStructure;
     REQUIRE(StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3})) != nullptr);
-    auto* array = dataStructure.getDataAs<StringArray>(expectedPath);
-    REQUIRE(array != nullptr);
-    REQUIRE(array->getTupleShape() == ShapeType{3});
+    auto* arrayPtr = dataStructure.getDataAs<StringArray>(expectedPath);
+    REQUIRE(arrayPtr != nullptr);
+    REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
   }
   SECTION("CreateWithStore with an import ID")
   {
     DataStructure dataStructure;
-    auto* created = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3}), DataObject::IdType{1234});
-    REQUIRE(created != nullptr);
-    REQUIRE(created->getId() == 1234);
+    auto* createdPtr = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(ShapeType{3}), DataObject::IdType{1234});
+    REQUIRE(createdPtr != nullptr);
+    REQUIRE(createdPtr->getId() == 1234);
     REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);
   }
 }

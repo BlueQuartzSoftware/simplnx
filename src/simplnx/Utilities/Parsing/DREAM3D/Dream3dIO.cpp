@@ -905,7 +905,7 @@ namespace
  * @param stringCount Number of strings read from the file.
  * @return Error -4210430 if the counts differ. Otherwise, a valid result.
  */
-Result<> validateLegacyStringCount(const AttributeMatrix* attributeMatrix, const std::string& arrayName, usize stringCount)
+Result<> ValidateLegacyStringCount(const AttributeMatrix* attributeMatrix, const std::string& arrayName, usize stringCount)
 {
   if(attributeMatrix != nullptr && stringCount != attributeMatrix->getNumberOfTuples())
   {
@@ -940,7 +940,7 @@ static Result<> ReadLegacyStringArray(DataStructure& dataStructure, const nx::co
   else
   {
     const std::vector<std::string> strings = dataArrayReader.readAsVectorOfStrings();
-    auto countResult = validateLegacyStringCount(dataStructure.getDataAs<AttributeMatrix>(parentId), daName, strings.size());
+    auto countResult = ValidateLegacyStringCount(dataStructure.getDataAs<AttributeMatrix>(parentId), daName, strings.size());
     if(countResult.invalid())
     {
       return countResult;
@@ -963,7 +963,7 @@ static Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, c
   }
 
   const std::vector<std::string> strings = dataArrayReader.readAsVectorOfStrings();
-  auto countResult = validateLegacyStringCount(dataStructure.getDataAs<AttributeMatrix>(dataPath.getParent()), existingArrayPtr->getName(), strings.size());
+  auto countResult = ValidateLegacyStringCount(dataStructure.getDataAs<AttributeMatrix>(dataPath.getParent()), existingArrayPtr->getName(), strings.size());
   if(countResult.invalid())
   {
     return countResult;

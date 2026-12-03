@@ -279,8 +279,8 @@ TEST_CASE("SimplnxCore::CopyDataObject: Recursive paths use the new parent", "[S
 TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent values", "[SimplnxCore][CopyDataObjectFilter][StringArray]")
 {
   DataStructure dataStructure;
-  auto* original = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
-  REQUIRE(original != nullptr);
+  auto* originalPtr = StringArray::CreateWithValues(dataStructure, "Original", {2}, {"a", "b"});
+  REQUIRE(originalPtr != nullptr);
   CopyDataObjectFilter filter;
   Arguments args;
   args.insert(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>(MultiPathSelectionParameter::ValueType{DataPath({"Original"})}));
@@ -290,16 +290,16 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter: StringArray copy has independent v
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  auto* copy = dataStructure.getDataAs<StringArray>(DataPath({"Original_COPY"}));
-  REQUIRE(copy != nullptr);
-  REQUIRE(copy != original);
-  REQUIRE(copy->getTupleShape() == ShapeType{2});
-  REQUIRE(copy->values() == std::vector<std::string>{"a", "b"});
-  (*copy)[0] = "z";
-  REQUIRE((*copy)[0] == "z");
-  REQUIRE((*original)[0] == "a");
-  (*original)[1] = "y";
-  REQUIRE((*original)[1] == "y");
-  REQUIRE((*copy)[1] == "b");
+  auto* copyPtr = dataStructure.getDataAs<StringArray>(DataPath({"Original_COPY"}));
+  REQUIRE(copyPtr != nullptr);
+  REQUIRE(copyPtr != originalPtr);
+  REQUIRE(copyPtr->getTupleShape() == ShapeType{2});
+  REQUIRE(copyPtr->values() == std::vector<std::string>{"a", "b"});
+  (*copyPtr)[0] = "z";
+  REQUIRE((*copyPtr)[0] == "z");
+  REQUIRE((*originalPtr)[0] == "a");
+  (*originalPtr)[1] = "y";
+  REQUIRE((*originalPtr)[1] == "y");
+  REQUIRE((*copyPtr)[1] == "b");
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
