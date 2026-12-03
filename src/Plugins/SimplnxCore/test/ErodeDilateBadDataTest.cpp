@@ -1,3 +1,5 @@
+#include "CellDataAliasTestUtils.hpp"
+
 #include "SimplnxCore/Filters/Algorithms/ErodeDilateBadData.hpp"
 #include "SimplnxCore/Filters/ErodeDilateBadDataFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
@@ -5,16 +7,12 @@
 #include <algorithm>
 #include <catch2/catch.hpp>
 
-#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
-#include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
@@ -263,42 +261,14 @@ DataStructure CreateTestData()
  */
 void CheckPathIgnored(const DataStructure& dataStructure)
 {
-  const DataStructure exemplarStructure = CreateTestData();
-
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_DataPath));
-  const auto& dataStore = dataStructure.getDataRefAs<Int32ArrayType>(k_DataPath).getDataStoreRef();
-  REQUIRE_NOTHROW(exemplarStructure.getDataRefAs<Int32ArrayType>(k_DataPath));
-  const auto& exemplarStore = exemplarStructure.getDataRefAs<Int32ArrayType>(k_DataPath).getDataStoreRef();
-
-  REQUIRE(dataStore.size() == exemplarStore.size());
-
-  for(usize i = 0; i < dataStore.size(); i++)
+  const auto* ignoredPtr = dataStructure.getDataAs<Int32ArrayType>(k_DataPath);
+  REQUIRE(ignoredPtr != nullptr);
+  REQUIRE(ignoredPtr->getNumberOfTuples() == k_NumTuples);
+  REQUIRE(ignoredPtr->getNumberOfComponents() == 1);
+  for(usize i = 0; i < k_NumTuples; ++i)
   {
-    REQUIRE(dataStore[i] == exemplarStore[i]);
+    CHECK((*ignoredPtr)[i] == static_cast<int32>(i));
   }
-}
-
-/**
- * @brief Verifies that the filter actually modified FeatureIds. Without this, a "the ignored array was left
- * alone" assertion would also pass for a filter that never ran at all.
- */
-void CheckFeatureIdsModified(const DataStructure& dataStructure)
-{
-  const DataStructure exemplarStructure = CreateTestData();
-
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_ImageFeatureIdsPath));
-  const auto& dataStore = dataStructure.getDataRefAs<Int32ArrayType>(k_ImageFeatureIdsPath).getDataStoreRef();
-  REQUIRE_NOTHROW(exemplarStructure.getDataRefAs<Int32ArrayType>(k_ImageFeatureIdsPath));
-  const auto& exemplarStore = exemplarStructure.getDataRefAs<Int32ArrayType>(k_ImageFeatureIdsPath).getDataStoreRef();
-
-  REQUIRE(dataStore.size() == exemplarStore.size());
-
-  bool anyValueChanged = false;
-  for(usize i = 0; i < dataStore.size() && !anyValueChanged; i++)
-  {
-    anyValueChanged = dataStore[i] != exemplarStore[i];
-  }
-  REQUIRE(anyValueChanged);
 }
 
 /**
@@ -331,28 +301,40 @@ void CheckOutput(const DataStructure& dataStructure, ChoicesParameter::ValueType
   }
 }
 
-void RunFilter(DataStructure& dataStructure, ChoicesParameter::ValueType operation, int32 numIterations, const DirectionType& directions, const DataPath& geometryPath, const DataPath& featureIdsPath)
+Arguments MakeErodeDilateArgs(ChoicesParameter::ValueType operation, int32 numIterations, const DirectionType& directions, const DataPath& geometryPath, const DataPath& featureIdsPath,
+                              const MultiArraySelectionParameter::ValueType& ignoredPaths = {})
 {
-  const ErodeDilateBadDataFilter filter;
   Arguments args;
 
-  // Create default Parameters for the filter.
   args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(operation));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(numIterations));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(directions[0]));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(directions[1]));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(directions[2]));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(ignoredPaths));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
+  return args;
+}
 
-  // Preflight the filter and check result
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
+void RunFilter(DataStructure& dataStructure, const Arguments& args)
+{
+  const ErodeDilateBadDataFilter filter;
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto execute = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
+}
 
-  // Execute the filter and check the result
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
+void CheckDirectionalOutputs(ChoicesParameter::ValueType operation)
+{
+  const auto directions = GENERATE(k_XDir, k_YDir, k_ZDir, k_XYDir, k_XZDir, k_YZDir, k_XYZDir);
+  const int32 iterations = GENERATE(1, 2);
+  CAPTURE(directions, iterations);
+  auto dataStructure = CreateTestData();
+  RunFilter(dataStructure, MakeErodeDilateArgs(operation, iterations, directions, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath));
+  CheckOutput(dataStructure, operation, directions, iterations);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
 
@@ -366,28 +348,7 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter(Erode)", "[SimplnxCore][ErodeDi
   auto exemplarFilePath = fs::path(fmt::format("{}/6_6_erode_dilate_test/6_6_erode_dilate_bad_data.dream3d", unit_test::k_TestFilesDir));
   DataStructure dataStructure = LoadDataStructure(exemplarFilePath);
 
-  {
-    const ErodeDilateBadDataFilter filter;
-    Arguments args;
-
-    // Create default Parameters for the filter.
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(k_Erode));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(2));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(true));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(true));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(true));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsDataPath));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(k_InputData));
-
-    // Preflight the filter and check result
-    auto preflightResult = filter.preflight(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
-
-    // Execute the filter and check the result
-    auto executeResult = filter.execute(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
-  }
+  RunFilter(dataStructure, MakeErodeDilateArgs(k_Erode, 2, k_XYZDir, k_InputData, k_FeatureIdsDataPath));
 
 // Write the DataStructure out to the file system
 #ifdef SIMPLNX_WRITE_TEST_OUTPUT
@@ -406,54 +367,14 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter(Erode) Expanded", "[SimplnxCore
 {
   unit_test::LoadPlugins();
 
-  bool dirX = GENERATE(true, false);
-  bool dirY = GENERATE(true, false);
-  bool dirZ = GENERATE(true, false);
-  int32 numIterations = GENERATE(1, 2);
-
-  const DirectionType directions = {dirX, dirY, dirZ};
-  const ChoicesParameter::ValueType operation = nx::core::detail::k_ErodeIndex;
-
-  // At least one direction is required; preflight rejects the all-off combination. See the No Direction test.
-  if(!dirX && !dirY && !dirZ)
-  {
-    SUCCEED("at least one direction is required");
-    return;
-  }
-
-  DataStructure dataStructure = CreateTestData();
-
-  RunFilter(dataStructure, operation, numIterations, directions, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath);
-  CheckOutput(dataStructure, operation, directions, numIterations);
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  CheckDirectionalOutputs(nx::core::detail::k_ErodeIndex);
 }
 
 TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter(Dilate) Expanded", "[SimplnxCore][ErodeDilateBadDataFilter]")
 {
   unit_test::LoadPlugins();
 
-  bool dirX = GENERATE(true, false);
-  bool dirY = GENERATE(true, false);
-  bool dirZ = GENERATE(true, false);
-  int32 numIterations = GENERATE(1, 2);
-
-  const DirectionType directions = {dirX, dirY, dirZ};
-  const ChoicesParameter::ValueType operation = nx::core::detail::k_DilateIndex;
-
-  // At least one direction is required; preflight rejects the all-off combination. See the No Direction test.
-  if(!dirX && !dirY && !dirZ)
-  {
-    SUCCEED("at least one direction is required");
-    return;
-  }
-
-  DataStructure dataStructure = CreateTestData();
-
-  RunFilter(dataStructure, operation, numIterations, directions, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath);
-  CheckOutput(dataStructure, operation, directions, numIterations);
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  CheckDirectionalOutputs(nx::core::detail::k_DilateIndex);
 }
 
 TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter Ignored Path", "[SimplnxCore][ErodeDilateBadDataFilter]")
@@ -461,37 +382,18 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter Ignored Path", "[SimplnxCore][E
   unit_test::LoadPlugins();
 
   DataStructure dataStructure = CreateTestData();
-  const DirectionType directions = {true, true, true};
   const ChoicesParameter::ValueType operation = GENERATE(k_Dilate, k_Erode);
-  const int32 numIterations = 1;
+  RunFilter(dataStructure, MakeErodeDilateArgs(operation, 1, k_XYZDir, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath, {k_DataPath}));
 
-  const DataPath ignoredPath = k_DataPath;
-
-  const ErodeDilateBadDataFilter filter;
-  Arguments args;
-
-  // Create default Parameters for the filter.
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(operation));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(numIterations));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(directions[0]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(directions[1]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(directions[2]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_ImageFeatureIdsPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{ignoredPath}));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({k_ImageGeometry})));
-
-  // Preflight the filter and check result
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-
-  // Execute the filter and check the result
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-
-  // The ignored array must come through untouched, and the filter must have actually done work -- without
-  // the second check the first one would also pass for a filter that never ran.
   CheckPathIgnored(dataStructure);
-  CheckFeatureIdsModified(dataStructure);
+  const auto& expectedIds = operation == k_Dilate ? k_ExemplarFeatureIdsDilateXYZ1 : k_ExemplarFeatureIdsErodeXYZ1;
+  const auto* actualIdsPtr = dataStructure.getDataAs<Int32ArrayType>(k_ImageFeatureIdsPath);
+  REQUIRE(actualIdsPtr != nullptr);
+  REQUIRE(actualIdsPtr->getSize() == expectedIds.size());
+  for(usize i = 0; i < expectedIds.size(); ++i)
+  {
+    CHECK((*actualIdsPtr)[i] == expectedIds[i]);
+  }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -503,23 +405,10 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: Preflight Feature Data Modific
   DataStructure dataStructure = CreateTestData();
 
   const ErodeDilateBadDataFilter filter;
-  Arguments args;
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(k_Dilate));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(1));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_ImageFeatureIdsPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({k_ImageGeometry})));
+  const auto args = MakeErodeDilateArgs(k_Dilate, 1, k_XYZDir, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath);
 
   const auto preflightResult = filter.preflight(dataStructure, args);
-  REQUIRE(preflightResult.output_actions.valid());
-  const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::ranges::any_of(warnings, [](const auto& warning) { return warning.code == -14600; }));
-  const auto& outputValues = preflightResult.output_values;
-  REQUIRE(std::ranges::any_of(outputValues, [](const auto& value) { return value.name == "Feature Data Modification Warning"; }));
-
+  cell_data_alias_test::CheckFeatureDataWarning(preflightResult);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -533,17 +422,7 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter No Direction", "[SimplnxCore][E
   const int32 numIterations = GENERATE(1, 2);
 
   const ErodeDilateBadDataFilter filter;
-  Arguments args;
-
-  // Create default Parameters for the filter.
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(operation));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(numIterations));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(directions[0]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(directions[1]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(directions[2]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_ImageFeatureIdsPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({k_ImageGeometry})));
+  const auto args = MakeErodeDilateArgs(operation, numIterations, directions, DataPath({k_ImageGeometry}), k_ImageFeatureIdsPath);
 
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
@@ -568,17 +447,7 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter No Dimensions", "[SimplnxCore][
   imageGeomPtr->setDimensions(SizeVec3Type());
 
   const ErodeDilateBadDataFilter filter;
-  Arguments args;
-
-  // Create default Parameters for the filter.
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_Operation_Key, std::make_any<ChoicesParameter::ValueType>(operation));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(numIterations));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_XDirOn_Key, std::make_any<bool>(directions[0]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_YDirOn_Key, std::make_any<bool>(directions[1]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_ZDirOn_Key, std::make_any<bool>(directions[2]));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(k_ImageFeatureIdsPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{}));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geomPath));
+  const auto args = MakeErodeDilateArgs(operation, numIterations, directions, geomPath, k_ImageFeatureIdsPath);
 
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
@@ -593,57 +462,30 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: Strict Feature Ids", "[Simplnx
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  const DataPath geometryPath({"Strict Geometry"});
-  const DataPath cellPath = geometryPath.createChildPath("Cell Data");
-  const DataPath featureIdsPath = cellPath.createChildPath("Feature Ids");
-  const DataPath otherPath = geometryPath.createChildPath("Other Data").createChildPath("Other Values");
-  const ShapeType shape{1, 2, 2};
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({2, 2, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", shape, imageGeomPtr->getId());
-  REQUIRE(cellsPtr != nullptr);
-  imageGeomPtr->setCellData(*cellsPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId()) != nullptr);
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Data", shape, imageGeomPtr->getId());
-  REQUIRE(otherPtr != nullptr);
-  REQUIRE(Int32ArrayType::Create(dataStructure, "Feature Ids", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), cellsPtr->getId()) != nullptr);
-  REQUIRE(Int32ArrayType::Create(dataStructure, "Other Values", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 1), otherPtr->getId()) != nullptr);
+  cell_data_alias_test::BuildStrictInput(dataStructure);
 
   ErodeDilateBadDataFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(featureIdsPath));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_StrictGeometry));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_StrictIds));
 
   int32 expectedCode = 0;
   SECTION("Correct Cell Attribute Matrix")
   {
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{featureIdsPath}));
+    args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_StrictIds}));
   }
   SECTION("Feature Ids in another Attribute Matrix with the same tuple shape")
   {
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(otherPath));
+    args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_OtherValues));
     expectedCode = -14605;
   }
   SECTION("Ignored array in another Attribute Matrix")
   {
-    args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{otherPath}));
+    args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_OtherValues}));
     expectedCode = -14604;
   }
   const auto result = filter.preflight(dataStructure, args);
-  if(expectedCode == 0)
-  {
-    REQUIRE(result.output_actions.valid());
-  }
-  else
-  {
-    REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors().front().code == expectedCode);
-    CHECK(result.output_actions.errors().front().message.find(otherPath.toString()) != std::string::npos);
-    CHECK(result.output_actions.errors().front().message.find(cellPath.toString()) != std::string::npos);
-    CHECK(result.output_actions.errors().front().message.find(geometryPath.toString()) != std::string::npos);
-  }
+  cell_data_alias_test::CheckStrictPreflight(result, expectedCode);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -651,96 +493,36 @@ TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: Ignored Array Cell AM Alias", 
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  const DataPath geometryPath({"Alias Test Geometry"});
-  const DataPath cellPath = geometryPath.createChildPath("Cells");
-  const DataPath ignoredPath = cellPath.createChildPath("Ignored");
-  const DataPath aliasCellPath({"Alternate Parent", "Cells"});
-  const ShapeType shape{1, 1, 4};
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
-  REQUIRE(cellsPtr != nullptr);
-  imageGeomPtr->setCellData(*cellsPtr);
-  auto* alternateParentPtr = DataGroup::Create(dataStructure, "Alternate Parent");
-  REQUIRE(alternateParentPtr != nullptr);
-  REQUIRE(dataStructure.setAdditionalParent(cellsPtr->getId(), alternateParentPtr->getId()));
-  REQUIRE(imageGeomPtr->getCellDataPath() == cellPath);
-  auto* idsPtr = Int32ArrayType::Create(dataStructure, "Ids", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 0), cellsPtr->getId());
-  auto* ignoredPtr = Int32ArrayType::Create(dataStructure, "Ignored", std::make_shared<DataStore<int32>>(shape, ShapeType{1}, 0), cellsPtr->getId());
-  REQUIRE(idsPtr != nullptr);
-  REQUIRE(ignoredPtr != nullptr);
-  const std::vector<int32> originalIds{1, 0, 0, 1};
-  for(usize index = 0; index < 4; index++)
-  {
-    (*idsPtr)[index] = originalIds[index];
-    (*ignoredPtr)[index] = static_cast<int32>(10 * (index + 1));
-  }
+  cell_data_alias_test::BuildAliasInput(dataStructure);
+
   ErodeDilateBadDataFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(aliasCellPath.createChildPath("Ids")));
-  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{aliasCellPath.createChildPath("Ignored")}));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_AliasGeometry));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(cell_data_alias_test::k_AliasCells.createChildPath("Ids")));
+  args.insertOrAssign(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key,
+                      std::make_any<std::vector<DataPath>>(std::vector<DataPath>{cell_data_alias_test::k_AliasCells.createChildPath("Ignored")}));
   args.insertOrAssign(ErodeDilateBadDataFilter::k_NumIterations_Key, std::make_any<int32>(1));
   const auto preflight = filter.preflight(dataStructure, args);
-  REQUIRE(preflight.output_actions.valid());
-  for(const auto& modification : preflight.output_actions.value().modified_actions)
-  {
-    CHECK(modification.modified_path != ignoredPath);
-  }
+  cell_data_alias_test::CheckAliasPreflight(preflight);
   const auto execute = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
-  bool idsChanged = false;
-  for(usize index = 0; index < 4; index++)
-  {
-    CHECK((*ignoredPtr)[index] == static_cast<int32>(10 * (index + 1)));
-    idsChanged = idsChanged || (*idsPtr)[index] != originalIds[index];
-  }
-  CHECK(idsChanged);
+  cell_data_alias_test::CheckAliasOutput(dataStructure, {0, 0, 0, 0});
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("SimplnxCore::ErodeDilateBadDataFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ErodeDilateBadDataFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ErodeDilateBadDataFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ErodeDilateBadDataFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ErodeDilateBadDataFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<ChoicesParameter::ValueType>(ErodeDilateBadDataFilter::k_Operation_Key) == k_Dilate);
-      CHECK(args.value<int32>(ErodeDilateBadDataFilter::k_NumIterations_Key) == 5);
-      CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_XDirOn_Key) == true);
-      CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_YDirOn_Key) == true);
-      CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_ZDirOn_Key) == true);
-      CHECK(args.value<DataPath>(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      // Complex type (MultiDataArraySelectionFilterParameterConverter) - verified by successful pipeline loading
-    }
-  }
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ErodeDilateBadDataFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ErodeDilateBadDataFilter>::uuid);
+  CHECK(args.value<ChoicesParameter::ValueType>(ErodeDilateBadDataFilter::k_Operation_Key) == k_Dilate);
+  CHECK(args.value<int32>(ErodeDilateBadDataFilter::k_NumIterations_Key) == 5);
+  CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_XDirOn_Key) == true);
+  CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_YDirOn_Key) == true);
+  CHECK(args.value<bool>(ErodeDilateBadDataFilter::k_ZDirOn_Key) == true);
+  CHECK(args.value<DataPath>(ErodeDilateBadDataFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(ErodeDilateBadDataFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<std::vector<DataPath>>(ErodeDilateBadDataFilter::k_IgnoredDataArrayPaths_Key) ==
+        std::vector<DataPath>{DataPath({"DataContainer", "CellData", "Confidence"}), DataPath({"DataContainer", "CellData", "Intensity"})});
 }

@@ -1,4 +1,3 @@
-#include "ItkGoldenTestUtils.hpp"
 #include "UnaryFilterTestUtils.hpp"
 
 #include "NXImageProcessing/Filters/AsinImageFilter.hpp"
@@ -204,34 +203,5 @@ TEST_CASE("NXImageProcessing::AsinImageFilter: asin of |x|>1 is NaN (domain edge
 // -----------------------------------------------------------------------------
 TEST_CASE("NXImageProcessing::AsinImageFilter: ITK real-image golden (defaults)", "[NXImageProcessing][ItkGolden][AsinImageFilter]")
 {
-  unit_test::LoadPlugins();
-  const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
-
-  const DataPath geom({"Image Geometry"});
-  const DataPath input = geom.createChildPath("CellData").createChildPath("Input");
-  const DataPath output = geom.createChildPath("CellData").createChildPath("Output");
-
-  DataStructure dataStructure;
-  const auto readInput = ip_golden::ReadInputImage(dataStructure, ip_golden::InputPath("Ramp-Zero-One-Float.nrrd"), geom, "CellData", "Input");
-  SIMPLNX_RESULT_REQUIRE_VALID(readInput);
-
-  Arguments args;
-  args.insertOrAssign(AsinImageFilter::k_InputImageGeomPath_Key, std::make_any<DataPath>(geom));
-  args.insertOrAssign(AsinImageFilter::k_InputImageDataPath_Key, std::make_any<DataPath>(input));
-  args.insertOrAssign(AsinImageFilter::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
-  AsinImageFilter filter;
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-
-  // DURABLE golden: baseline compare @ 0.01.
-  const DataPath bGeom({"Baseline Geometry"});
-  const auto readBaseline = ip_golden::ReadInputImage(dataStructure, ip_golden::BaselinePath("BasicFilters_AsinImageFilter_defaults.nrrd"), bGeom, "CellData", "Baseline");
-  SIMPLNX_RESULT_REQUIRE_VALID(readBaseline);
-  const DataPath baseline = bGeom.createChildPath("CellData").createChildPath("Baseline");
-  const auto compareResult = ip_golden::CompareImages(dataStructure, bGeom, baseline, geom, output, 0.01);
-  SIMPLNX_RESULT_REQUIRE_VALID(compareResult);
-
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  ip_test::CheckItkRampBaseline(ip_test::RunPointwiseFilter<AsinImageFilter>, "BasicFilters_AsinImageFilter_defaults.nrrd", 0.01);
 }

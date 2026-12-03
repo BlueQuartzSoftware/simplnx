@@ -18,6 +18,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   AvizoWriterTest.cpp
   ArrayCalculatorTest.cpp
   ChangeAngleRepresentationTest.cpp
+  CellDataAliasTestUtils.cpp
   CombineAttributeArraysTest.cpp
   CombineNodeBasedGeometriesTest.cpp
   CombineStlFilesTest.cpp
@@ -90,11 +91,13 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ExtractPipelineToFileTest.cpp
   ExtractTripleLinesTest.cpp
   ExtractVertexGeometryTest.cpp
+  FeatureRemovalTestUtils.cpp
   FeatureFaceCurvatureTest.cpp
   FillBadDataTest.cpp
   FlyingEdges3DTest.cpp
   HierarchicalSmoothTest.cpp
   IdentifyDuplicateVerticesTest.cpp
+  ImageGeometryFeatureTestUtils.cpp
   IdentifySampleTest.cpp
   ImageGeomTest.cpp
   ImageIOTest.cpp
@@ -159,6 +162,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   SurfaceNetsVvTest.cpp
   TriangleCentroidTest.cpp
   TriangleDihedralAngleFilterTest.cpp
+  TriangleGeometrySupportTestUtils.cpp
   TriangleNormalFilterTest.cpp
   UncertainRegularGridSampleSurfaceMeshTest.cpp
   RepairTriangleWindingTransferTest.cpp

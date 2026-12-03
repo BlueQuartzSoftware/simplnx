@@ -493,6 +493,21 @@ DataStructure LoadDataStructure(const fs::path& filepath);
 void LoadPlugins();
 
 /**
+ * @brief Loads a single-filter SIMPL fixture and returns its converted arguments.
+ * @param fixturePath Legacy pipeline JSON file.
+ * @param expectedFilter Expected simplnx filter UUID.
+ */
+Arguments LoadSIMPLConversionArguments(const fs::path& fixturePath, Uuid expectedFilter);
+
+/**
+ * @brief Loads the checked SIMPL pipeline for tests that also preflight it.
+ * @param fixturePath Legacy pipeline JSON file.
+ * @param expectedFilter Expected simplnx filter UUID.
+ * @param args Receives the converted filter arguments.
+ */
+Pipeline LoadSIMPLConversionPipeline(const fs::path& fixturePath, Uuid expectedFilter, Arguments& args);
+
+/**
  * @brief Writes a DataStructure to a .dream3d file and requires success.
  * @param dataStructure DataStructure to write.
  * @param filepath Destination file path.
@@ -524,6 +539,22 @@ void CompareImageGeometry(const DataStructure& dataStructure, const DataPath& ex
  */
 bool CompareIGeometry(const IGeometry* geom1, const IGeometry* geom2);
 
+/** @brief Controls whether a difference exactly equal to EPSILON is accepted. */
+enum class NumericTolerance
+{
+  Inclusive,
+  Exclusive
+};
+
+/**
+ * @brief Compares equal tuple and component counts, allowing different dimension factorizations.
+ * @param start First flat element, or first tuple when a component is selected.
+ * @param component Optional component index. Component comparisons reject paired NaNs; whole-array comparisons accept them.
+ * @return The first read failure or mismatch. Integral values compare exactly.
+ */
+Result<> EvaluateNumericArrays(const IDataArray& exemplar, const IDataArray& computed, DataType expectedType, usize start = 0, std::optional<usize> component = std::nullopt,
+                               NumericTolerance tolerance = NumericTolerance::Inclusive);
+
 /**
  * @brief Compares two IDataArray objects in bounded blocks.
  *
@@ -539,62 +570,8 @@ bool CompareIGeometry(const IGeometry* geom1, const IGeometry* geom2);
 template <typename T>
 void CompareDataArrays(const IDataArray& left, const IDataArray& right, usize start = 0)
 {
-  const auto& oldDataStore = left.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  const auto& newDataStore = right.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  const usize totalSize = oldDataStore.getSize();
-  INFO(fmt::format("Input Data Array:'{}'  Output DataArray: '{}' bad comparison", left.getName(), right.getName()));
-  REQUIRE(totalSize == newDataStore.getSize());
-
-  constexpr usize k_ChunkSize = 40000;
-  auto oldBuf = std::make_unique<T[]>(k_ChunkSize);
-  auto newBuf = std::make_unique<T[]>(k_ChunkSize);
-
-  bool failed = false;
-  usize failIndex = 0;
-  T failOld = {};
-  T failNew = {};
-
-  for(usize offset = start; offset < totalSize && !failed; offset += k_ChunkSize)
-  {
-    const usize count = std::min(k_ChunkSize, totalSize - offset);
-    auto oldDataStoreReadResult = oldDataStore.copyIntoBuffer(offset, nonstd::span<T>(oldBuf.get(), count));
-    SIMPLNX_RESULT_REQUIRE_VALID(oldDataStoreReadResult);
-    auto newDataStoreReadResult = newDataStore.copyIntoBuffer(offset, nonstd::span<T>(newBuf.get(), count));
-    SIMPLNX_RESULT_REQUIRE_VALID(newDataStoreReadResult);
-
-    for(usize i = 0; i < count; i++)
-    {
-      const T oldVal = oldBuf[i];
-      const T newVal = newBuf[i];
-      if(oldVal != newVal)
-      {
-        if constexpr(std::is_floating_point_v<T>)
-        {
-          // Two NaN values represent the same missing result for this test helper.
-          if(std::isnan(oldVal) && std::isnan(newVal))
-          {
-            continue;
-          }
-          float32 diff = std::fabs(static_cast<float32>(oldVal - newVal));
-          if(diff <= k_Epsilon)
-          {
-            continue;
-          }
-        }
-        failed = true;
-        failIndex = offset + i;
-        failOld = oldVal;
-        failNew = newVal;
-        break;
-      }
-    }
-  }
-
-  if(failed)
-  {
-    UNSCOPED_INFO(fmt::format("index=: {}  oldValue != newValue. {} != {}", failIndex, failOld, failNew));
-  }
-  REQUIRE(!failed);
+  const auto result = EvaluateNumericArrays(left, right, GetDataType<T>(), start);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 
 /**
@@ -627,61 +604,8 @@ struct CompareArraysFunctor
 template <typename T>
 void CompareDataArraysByComponent(const IDataArray& left, const IDataArray& right, const usize startTuple = 0, const usize component = 0)
 {
-  const auto& oldDataStore = left.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  const auto& newDataStore = right.template getIDataStoreRefAs<AbstractDataStore<T>>();
-  usize tupleCount = oldDataStore.getNumberOfTuples();
-  usize componentCount = oldDataStore.getNumberOfComponents();
-  INFO(fmt::format("Input Data Array:'{}'  Output DataArray: '{}' bad comparison", left.getName(), right.getName()));
-  REQUIRE(startTuple < tupleCount);
-  REQUIRE(component < componentCount);
-
-  constexpr usize k_ChunkTuples = 40000;
-  const usize chunkElements = k_ChunkTuples * componentCount;
-  auto oldBuf = std::make_unique<T[]>(chunkElements);
-  auto newBuf = std::make_unique<T[]>(chunkElements);
-
-  bool failed = false;
-  usize failTuple = 0;
-  T failOld = {};
-  T failNew = {};
-
-  for(usize tStart = startTuple; tStart < tupleCount && !failed; tStart += k_ChunkTuples)
-  {
-    const usize tCount = std::min(k_ChunkTuples, tupleCount - tStart);
-    const usize elemCount = tCount * componentCount;
-    auto oldDataStoreReadResult = oldDataStore.copyIntoBuffer(tStart * componentCount, nonstd::span<T>(oldBuf.get(), elemCount));
-    SIMPLNX_RESULT_REQUIRE_VALID(oldDataStoreReadResult);
-    auto newDataStoreReadResult = newDataStore.copyIntoBuffer(tStart * componentCount, nonstd::span<T>(newBuf.get(), elemCount));
-    SIMPLNX_RESULT_REQUIRE_VALID(newDataStoreReadResult);
-
-    for(usize t = 0; t < tCount; t++)
-    {
-      const T oldVal = oldBuf[t * componentCount + component];
-      const T newVal = newBuf[t * componentCount + component];
-      if(oldVal != newVal)
-      {
-        if constexpr(std::is_floating_point_v<T>)
-        {
-          float32 diff = std::fabs(static_cast<float32>(oldVal - newVal));
-          if(diff <= k_Epsilon)
-          {
-            continue;
-          }
-        }
-        failed = true;
-        failTuple = tStart + t;
-        failOld = oldVal;
-        failNew = newVal;
-        break;
-      }
-    }
-  }
-
-  if(failed)
-  {
-    UNSCOPED_INFO(fmt::format("tuple=: {}  component=: {}  oldValue != newValue. {} != {}", failTuple, component, failOld, failNew));
-  }
-  REQUIRE(!failed);
+  const auto result = EvaluateNumericArrays(left, right, GetDataType<T>(), startTuple, component);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 
 /**
@@ -694,57 +618,13 @@ void CompareDataArraysByComponent(const IDataArray& left, const IDataArray& righ
 template <typename T>
 void CompareArrays(const DataStructure& dataStructure, const DataPath& exemplaryDataPath, const DataPath& computedPath)
 {
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(exemplaryDataPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(computedPath));
-  INFO(fmt::format("Exemplary Data Array:'{}'\n  Computed DataArray: '{}'\n   bad comparison", exemplaryDataPath.toString(), computedPath.toString()));
-
-  const auto& exemplaryDataArray = dataStructure.getDataRefAs<DataArray<T>>(exemplaryDataPath);
-  const auto& computedDataArray = dataStructure.getDataRefAs<DataArray<T>>(computedPath);
-  REQUIRE(exemplaryDataArray.getNumberOfTuples() == computedDataArray.getNumberOfTuples());
-
-  const auto& oldStore = exemplaryDataArray.getDataStoreRef();
-  const auto& newStore = computedDataArray.getDataStoreRef();
-  const usize totalSize = oldStore.getSize();
-
-  constexpr usize k_ChunkSize = 40000;
-  auto oldBuf = std::make_unique<T[]>(k_ChunkSize);
-  auto newBuf = std::make_unique<T[]>(k_ChunkSize);
-
-  bool failed = false;
-  usize failIndex = 0;
-  T failOld = {};
-  T failNew = {};
-
-  for(usize offset = 0; offset < totalSize && !failed; offset += k_ChunkSize)
-  {
-    const usize count = std::min(k_ChunkSize, totalSize - offset);
-    auto oldStoreReadResult = oldStore.copyIntoBuffer(offset, nonstd::span<T>(oldBuf.get(), count));
-    SIMPLNX_RESULT_REQUIRE_VALID(oldStoreReadResult);
-    auto newStoreReadResult = newStore.copyIntoBuffer(offset, nonstd::span<T>(newBuf.get(), count));
-    SIMPLNX_RESULT_REQUIRE_VALID(newStoreReadResult);
-
-    for(usize i = 0; i < count; i++)
-    {
-      if(oldBuf[i] != newBuf[i])
-      {
-        float32 diff = std::fabs(static_cast<float32>(oldBuf[i] - newBuf[i]));
-        if(diff >= k_Epsilon)
-        {
-          failed = true;
-          failIndex = offset + i;
-          failOld = oldBuf[i];
-          failNew = newBuf[i];
-          break;
-        }
-      }
-    }
-  }
-
-  if(failed)
-  {
-    UNSCOPED_INFO(fmt::format("index=: {}  oldValue != newValue. {} != {}", failIndex, failOld, failNew));
-  }
-  REQUIRE(!failed);
+  CAPTURE(exemplaryDataPath.toString(), computedPath.toString());
+  const auto* expectedPtr = dataStructure.getDataAs<IDataArray>(exemplaryDataPath);
+  const auto* actualPtr = dataStructure.getDataAs<IDataArray>(computedPath);
+  REQUIRE(expectedPtr != nullptr);
+  REQUIRE(actualPtr != nullptr);
+  const auto result = EvaluateNumericArrays(*expectedPtr, *actualPtr, GetDataType<T>(), 0, std::nullopt, NumericTolerance::Exclusive);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 
 /**
@@ -893,160 +773,53 @@ void CompareFloatArraysWithNans(const DataStructure& dataStructure, const DataPa
   REQUIRE(comparison.matches);
 }
 
+/** @brief Ordered comparisons retain each slot's association with its input neighbor. */
+enum class NeighborListOrder
+{
+  Unordered,
+  Ordered
+};
+
+enum class NeighborListNaNs
+{
+  Reject,
+  Match,
+  Ignore
+};
+
 /**
- * @brief Compares two floating-point NeighborList arrays without depending on list order.
- * @tparam T Specifies the floating-point element type.
- * @param dataStructure Contains both lists.
- * @param exemplaryDataPath Exemplar NeighborList path.
- * @param computedPath Computed NeighborList path.
- * @param epsilon Exclusive absolute-difference limit.
- * @param checkNans True to compare NaN positions; false to omit values where either list has NaN.
+ * @brief Compares row lengths and values. Unordered comparisons sort local row copies, with NaNs last.
+ * @param epsilon Exclusive absolute tolerance for unequal floating-point values. Integers compare exactly.
+ * @param nans Match requires NaNs in corresponding slots. Ignore skips slots containing either NaN.
  */
+Result<> EvaluateNeighborLists(const INeighborList* exemplar, const INeighborList* computed, DataType expectedType, NeighborListOrder order = NeighborListOrder::Unordered, float64 epsilon = k_Epsilon,
+                               NeighborListNaNs nans = NeighborListNaNs::Reject);
+
+/** @brief Checks two floating-point neighbor lists after sorting each row, using the specified NaN policy. */
 template <typename T>
 void CompareNeighborListFloatArraysWithNans(const DataStructure& dataStructure, const DataPath& exemplaryDataPath, const DataPath& computedPath, const T& epsilon = k_Epsilon, bool checkNans = true)
 {
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(exemplaryDataPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(computedPath));
-
-  const auto& exemplaryList = dataStructure.getDataRefAs<NeighborList<T>>(exemplaryDataPath);
-  const auto& computedNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(computedPath);
-  REQUIRE(computedNeighborList.getNumberOfTuples() == exemplaryList.getNumberOfTuples());
-
-  for(usize i = 0; i < exemplaryList.getNumberOfTuples(); i++)
-  {
-    auto exemplary = exemplaryList.getList(i);
-    auto computed = computedNeighborList.getList(i);
-    if(exemplary.size() != 0 && computed.size() != 0)
-    {
-      REQUIRE(exemplary.size() == computed.size());
-      std::sort(exemplary.begin(), exemplary.end());
-      std::sort(computed.begin(), computed.end());
-      for(usize j = 0; j < exemplary.size(); ++j)
-      {
-        auto exemplaryVal = exemplary.at(j);
-        auto computedVal = computed.at(j);
-        if(!checkNans && (std::isnan(computedVal) || std::isnan(exemplaryVal)))
-        {
-          continue;
-        }
-        if(std::isnan(exemplaryVal) && std::isnan(computedVal))
-        {
-          // Two NaN values represent the same missing result for this test helper.
-          continue;
-        }
-        if(exemplaryVal != computedVal)
-        {
-          float32 diff = std::fabs(static_cast<float32>(exemplaryVal - computedVal));
-          INFO(fmt::format("Bad Neighborlist Comparison\n  Exemplary NeighborList:'{}'  size:{}\n  Computed NeighborList: '{}' size:{} ", exemplaryDataPath.toString(), exemplary.size(),
-                           computedPath.toString(), computed.size()));
-          INFO(fmt::format("  NeighborList {}, Index {} Exemplary Value: {} Computed Value: {}", i, j, exemplaryVal, computedVal))
-
-          REQUIRE(diff < epsilon);
-          break;
-        }
-      }
-    }
-  }
+  static_assert(std::is_floating_point_v<T>);
+  CAPTURE(exemplaryDataPath.toString(), computedPath.toString());
+  const auto result = EvaluateNeighborLists(dataStructure.getDataAs<INeighborList>(exemplaryDataPath), dataStructure.getDataAs<INeighborList>(computedPath), GetDataType<T>(),
+                                            NeighborListOrder::Unordered, epsilon, checkNans ? NeighborListNaNs::Match : NeighborListNaNs::Ignore);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 
-/**
- * @brief Compares two NeighborList objects without depending on list order.
- * @tparam T Specifies the list element type.
- * @param exemplaryData Non-null exemplar list.
- * @param computedData Non-null computed list.
- * @note The helper reports Boolean lists as unsupported without failing the test.
- */
+/** @brief Checks neighbor lists of type T. The default compares each row as an unordered multiset. */
 template <typename T>
-void CompareNeighborLists(const INeighborList* exemplaryData, const INeighborList* computedData)
+void CompareNeighborLists(const INeighborList* exemplar, const INeighborList* computed, NeighborListOrder order = NeighborListOrder::Unordered)
 {
-  if constexpr(std::is_same_v<T, bool>)
-  {
-    INFO("Invalid data type (bool) for NeighborList array. Cannot compare values.")
-  }
-  else
-  {
-    const auto* generatedListArrayPtr = dynamic_cast<const NeighborList<T>*>(computedData);
-    const auto* exemplarListArrayPtr = dynamic_cast<const NeighborList<T>*>(exemplaryData);
-    REQUIRE(generatedListArrayPtr != nullptr);
-    REQUIRE(exemplarListArrayPtr != nullptr);
-    const auto& computedList = *generatedListArrayPtr;
-    const auto& exemplaryList = *exemplarListArrayPtr;
-
-    REQUIRE(computedList.getNumberOfTuples() == exemplaryList.getNumberOfTuples());
-
-    for(usize i = 0; i < exemplaryList.getNumberOfTuples(); i++)
-    {
-      auto exemplary = exemplaryList.getList(i);
-      auto computed = computedList.getList(i);
-      if(exemplary.size() != 0 && computed.size() != 0)
-      {
-        REQUIRE(exemplary.size() == computed.size());
-        std::sort(exemplary.begin(), exemplary.end());
-        std::sort(computed.begin(), computed.end());
-        for(usize j = 0; j < exemplary.size(); ++j)
-        {
-          auto exemplaryVal = exemplary.at(j);
-          auto computedVal = computed.at(j);
-          if(exemplaryVal != computedVal)
-          {
-            float32 diff = std::fabs(static_cast<float32>(exemplaryVal - computedVal));
-            INFO(fmt::format("Bad Neighborlist Comparison\n  Exemplary NeighborList:'{}'  size:{}\n  Computed NeighborList: '{}' size:{} ", exemplaryList.getDataPaths()[0].toString(),
-                             exemplary.size(), computedList.getDataPaths()[0].toString(), computed.size()));
-            INFO(fmt::format("  NeighborList {}, Index {} Exemplary Value: {} Computed Value: {}", i, j, exemplaryVal, computedVal))
-
-            REQUIRE(diff < k_Epsilon);
-            break;
-          }
-        }
-      }
-    }
-  }
+  const auto result = EvaluateNeighborLists(exemplar, computed, GetDataType<T>(), order);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
 }
 
-/**
- * @brief Compares two NeighborList objects that are stored in one DataStructure.
- * @tparam T Specifies the list element type.
- * @param dataStructure Contains both lists.
- * @param exemplaryDataPath Exemplar NeighborList path.
- * @param computedPath Computed NeighborList path.
- */
+/** @brief Checks two neighbor lists at the given paths and reports both paths on failure. */
 template <typename T>
-void CompareNeighborLists(const DataStructure& dataStructure, const DataPath& exemplaryDataPath, const DataPath& computedPath)
+void CompareNeighborLists(const DataStructure& dataStructure, const DataPath& exemplaryDataPath, const DataPath& computedPath, NeighborListOrder order = NeighborListOrder::Unordered)
 {
-  // DataPath exemplaryDataPath = featureGroup.createChildPath("SurfaceFeatures");
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(exemplaryDataPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(computedPath));
-
-  const auto& exemplaryList = dataStructure.getDataRefAs<NeighborList<T>>(exemplaryDataPath);
-  const auto& computedNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(computedPath);
-  REQUIRE(computedNeighborList.getNumberOfTuples() == exemplaryList.getNumberOfTuples());
-
-  for(usize i = 0; i < exemplaryList.getNumberOfTuples(); i++)
-  {
-    auto exemplary = exemplaryList.getList(i);
-    auto computed = computedNeighborList.getList(i);
-    if(exemplary.size() != 0 && computed.size() != 0)
-    {
-      INFO(fmt::format("Bad Neighborlist Comparison\n  Exemplary NeighborList:'{}'  size:{}\n  Computed NeighborList: '{}' size:{} ", exemplaryDataPath.toString(), exemplary.size(),
-                       computedPath.toString(), computed.size()));
-      REQUIRE(exemplary.size() == computed.size());
-      std::sort(exemplary.begin(), exemplary.end());
-      std::sort(computed.begin(), computed.end());
-      for(usize j = 0; j < exemplary.size(); ++j)
-      {
-        auto exemplaryVal = exemplary.at(j);
-        auto computedVal = computed.at(j);
-        if(exemplaryVal != computedVal)
-        {
-          float32 diff = std::fabs(static_cast<float32>(exemplaryVal - computedVal));
-          INFO(fmt::format("  NeighborList {}, Index {} Exemplary Value: {} Computed Value: {}", i, j, exemplaryVal, computedVal));
-
-          REQUIRE(diff < k_Epsilon);
-          break;
-        }
-      }
-    }
-  }
+  CAPTURE(exemplaryDataPath.toString(), computedPath.toString());
+  CompareNeighborLists<T>(dataStructure.getDataAs<INeighborList>(exemplaryDataPath), dataStructure.getDataAs<INeighborList>(computedPath), order);
 }
 
 /**
@@ -1130,63 +903,18 @@ void CompareDynamicListArrays(const DataStructure& dataStructure, const DataPath
 }
 
 /**
- * @brief Compares two IArray objects after validating their runtime array and value types.
- * @tparam T Specifies the dispatched numeric element type.
- * @param generatedArray Non-null computed array.
- * @param exemplarArray Non-null exemplar array.
- * @note A type mismatch writes a diagnostic and returns without failing the test.
+ * @brief Checks the array categories and element types before comparing values.
+ * @param generatedArray Computed array.
+ * @param exemplarArray Reference array.
+ * @param expectedType Optional numeric element type required by an explicitly typed caller.
  */
+void CompareArrays(const IArray* generatedArray, const IArray* exemplarArray, std::optional<DataType> expectedType = {});
+
+/** @brief Requires the supplied numeric element type when comparing DataArrays and NeighborLists. */
 template <typename T>
 void CompareArrays(const IArray* generatedArray, const IArray* exemplarArray)
 {
-  const IArray::ArrayType arrayType = generatedArray->getArrayType();
-  const IArray::ArrayType exemplarArrayType = exemplarArray->getArrayType();
-  if(arrayType != exemplarArrayType)
-  {
-    std::cout << fmt::format("Generated array {} and exemplar array {} do not have the same array type: {} vs {}. Data Will not be compared.", generatedArray->getName(), exemplarArray->getName(),
-                             fmt::underlying(arrayType), fmt::underlying(exemplarArrayType))
-              << '\n';
-    return;
-  }
-
-  DataType type = DataType::int8;
-  if(arrayType == IArray::ArrayType::DataArray)
-  {
-    const auto* generatedDataArrayPtr = dynamic_cast<const IDataArray*>(generatedArray);
-    const auto* exemplarDataArrayPtr = dynamic_cast<const IDataArray*>(exemplarArray);
-    type = generatedDataArrayPtr->getDataType();
-    DataType exemplarType = exemplarDataArrayPtr->getDataType();
-
-    if(type != exemplarType)
-    {
-      std::cout << fmt::format("DataArray {} and {} do not have the same type: {} vs {}. Data Will not be compared.", generatedDataArrayPtr->getName(), exemplarDataArrayPtr->getName(),
-                               fmt::underlying(type), fmt::underlying(exemplarType))
-                << '\n';
-      return;
-    }
-    CompareDataArrays<T>(*exemplarDataArrayPtr, *generatedDataArrayPtr);
-  }
-  if(arrayType == IArray::ArrayType::NeighborListArray)
-  {
-    const auto* generatedDataArrayPtr = dynamic_cast<const INeighborList*>(generatedArray);
-    const auto* exemplarDataArrayPtr = dynamic_cast<const INeighborList*>(exemplarArray);
-    type = generatedDataArrayPtr->getDataType();
-    DataType exemplarType = exemplarDataArrayPtr->getDataType();
-    if(type != exemplarType)
-    {
-      std::cout << fmt::format("NeighborList {} and {} do not have the same type: {} vs {}. Data Will not be compared.", generatedDataArrayPtr->getName(), exemplarDataArrayPtr->getName(),
-                               fmt::underlying(type), fmt::underlying(exemplarType))
-                << '\n';
-      return;
-    }
-    CompareNeighborLists<T>(exemplarDataArrayPtr, generatedDataArrayPtr);
-  }
-  if(arrayType == IArray::ArrayType::StringArray)
-  {
-    const auto* generatedDataArrayPtr = dynamic_cast<const StringArray*>(generatedArray);
-    const auto* exemplarDataArrayPtr = dynamic_cast<const StringArray*>(exemplarArray);
-    CompareStringArrays(*exemplarDataArrayPtr, *generatedDataArrayPtr);
-  }
+  CompareArrays(generatedArray, exemplarArray, GetDataType<T>());
 }
 
 /**

@@ -1,15 +1,20 @@
 #include "UnitTestCommon.hpp"
 
+#include "CellTupleCountTest.hpp"
 #include "ReaderGeometryTest.hpp"
 
 #include "simplnx/DataStructure/IDataStore.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
 
 #include <zlib.h>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <stdexcept>
 
@@ -36,6 +41,207 @@ bool VolumeSupportsPosixRename(const fs::path& directory)
 }
 #endif
 
+namespace
+{
+template <typename T>
+bool NeighborValuesEqual(T expected, T actual, float64 epsilon, NeighborListNaNs nans)
+{
+  if constexpr(std::is_floating_point_v<T>)
+  {
+    if(std::isnan(expected) || std::isnan(actual))
+    {
+      return nans == NeighborListNaNs::Ignore || (nans == NeighborListNaNs::Match && std::isnan(expected) && std::isnan(actual));
+    }
+    return expected == actual || std::abs(static_cast<float64>(expected) - static_cast<float64>(actual)) < epsilon;
+  }
+  return expected == actual;
+}
+
+template <typename T>
+void SortNeighborRow(std::vector<T>& row)
+{
+  // std::less on floats with NaNs does not provide the strict weak ordering that sort requires.
+  std::sort(row.begin(), row.end(), [](T a, T b) {
+    if constexpr(std::is_floating_point_v<T>)
+    {
+      if(std::isnan(b))
+      {
+        return !std::isnan(a);
+      }
+    }
+    return a < b;
+  });
+}
+} // namespace
+
+Result<> EvaluateNumericArrays(const IDataArray& exemplar, const IDataArray& computed, DataType expectedType, usize start, std::optional<usize> component, NumericTolerance tolerance)
+{
+  if(exemplar.getDataType() != expectedType || computed.getDataType() != expectedType)
+  {
+    return MakeErrorResult(-90071, fmt::format("Expected two {} arrays. '{}' has type {} and '{}' has type {}.", DataTypeToString(expectedType), exemplar.getName(),
+                                               DataTypeToString(exemplar.getDataType()), computed.getName(), DataTypeToString(computed.getDataType())));
+  }
+  const usize tuples = exemplar.getNumberOfTuples();
+  const usize components = exemplar.getNumberOfComponents();
+  const usize size = exemplar.getSize();
+  if(tuples != computed.getNumberOfTuples() || components != computed.getNumberOfComponents() || size != computed.getSize())
+  {
+    return MakeErrorResult(-90072, fmt::format("'{}' has {} tuples, {} components and {} values. '{}' has {} tuples, {} components and {} values.", exemplar.getName(), tuples, components, size,
+                                               computed.getName(), computed.getNumberOfTuples(), computed.getNumberOfComponents(), computed.getSize()));
+  }
+  if(component.has_value() && (*component >= components || start >= tuples))
+  {
+    return MakeErrorResult(-90073, fmt::format("Cannot compare tuple {} and component {} in '{}' with {} tuples and {} components.", start, *component, exemplar.getName(), tuples, components));
+  }
+  if(!component.has_value() && start > size)
+  {
+    return MakeErrorResult(-90073, fmt::format("Start index {} exceeds the {} values in '{}'.", start, size, exemplar.getName()));
+  }
+
+  const usize stride = component.has_value() ? components : 1;
+  const usize count = component.has_value() ? tuples - start : size - start;
+  if(count == 0)
+  {
+    return {};
+  }
+  // A bulk read spans the selected values in this batch, including any intervening components.
+  // When one tuple is wider than the buffer, read only the selected element of that tuple.
+  constexpr usize k_MaxBufferValues = 40000;
+  const usize batchCapacity = std::min(count, 1 + (k_MaxBufferValues - 1) / stride);
+  const usize bufferSize = 1 + (batchCapacity - 1) * stride;
+
+  return ExecuteDataFunction(
+      [&]<class T>() -> Result<> {
+        const auto& expectedStore = exemplar.getIDataStoreRefAs<AbstractDataStore<T>>();
+        const auto& actualStore = computed.getIDataStoreRefAs<AbstractDataStore<T>>();
+        auto expectedBuffer = std::make_unique_for_overwrite<T[]>(bufferSize);
+        auto actualBuffer = std::make_unique_for_overwrite<T[]>(bufferSize);
+        Result<> result;
+        usize offset = component.has_value() ? start * stride + *component : start;
+        usize remaining = count;
+        while(true)
+        {
+          const usize batch = std::min(remaining, batchCapacity);
+          const usize spanSize = 1 + (batch - 1) * stride;
+          auto read = [&](const AbstractDataStore<T>& store, T* buffer) {
+            auto readResult = store.copyIntoBuffer(offset, nonstd::span<T>(buffer, spanSize));
+            std::move(readResult.warnings().begin(), readResult.warnings().end(), std::back_inserter(result.warnings()));
+            if(readResult.invalid())
+            {
+              result.expected = nonstd::make_unexpected(std::move(readResult.errors()));
+              return false;
+            }
+            return true;
+          };
+          if(!read(expectedStore, expectedBuffer.get()) || !read(actualStore, actualBuffer.get()))
+          {
+            return result;
+          }
+
+          for(usize i = 0; i < batch; ++i)
+          {
+            const T expected = expectedBuffer[i * stride];
+            const T actual = actualBuffer[i * stride];
+            if(expected == actual)
+            {
+              continue;
+            }
+            if constexpr(std::is_floating_point_v<T>)
+            {
+              if(!component.has_value() && std::isnan(expected) && std::isnan(actual))
+              {
+                continue;
+              }
+              const float64 difference = std::abs(static_cast<float64>(expected) - static_cast<float64>(actual));
+              if(tolerance == NumericTolerance::Inclusive ? difference <= k_Epsilon : difference < k_Epsilon)
+              {
+                continue;
+              }
+            }
+            const usize index = offset + i * stride;
+            return MergeResults(std::move(result), MakeErrorResult(-90074, fmt::format("Array mismatch at index {} (tuple {}, component {}): '{}' expected {}, '{}' contained {}.", index,
+                                                                                       index / components, index % components, exemplar.getName(), expected, computed.getName(), actual)));
+          }
+          remaining -= batch;
+          if(remaining == 0)
+          {
+            return result;
+          }
+          offset += batch * stride;
+        }
+      },
+      expectedType);
+}
+
+Result<> EvaluateNeighborLists(const INeighborList* exemplar, const INeighborList* computed, DataType expectedType, NeighborListOrder order, float64 epsilon, NeighborListNaNs nans)
+{
+  if(exemplar == nullptr || computed == nullptr)
+  {
+    return MakeErrorResult(-90061, "Neighbor-list comparison requires both an exemplar and a computed list.");
+  }
+  if(expectedType == DataType::boolean || exemplar->getDataType() != expectedType || computed->getDataType() != expectedType)
+  {
+    return MakeErrorResult(-90062, fmt::format("Expected two {} neighbor lists. Exemplar '{}' has type {} and computed '{}' has type {}.", DataTypeToString(expectedType), exemplar->getName(),
+                                               DataTypeToString(exemplar->getDataType()), computed->getName(), DataTypeToString(computed->getDataType())));
+  }
+  const usize tupleCount = exemplar->getNumberOfTuples();
+  if(tupleCount != computed->getNumberOfTuples())
+  {
+    return MakeErrorResult(-90063, fmt::format("Exemplar '{}' has {} tuples and computed '{}' has {}.", exemplar->getName(), tupleCount, computed->getName(), computed->getNumberOfTuples()));
+  }
+
+  return ExecuteNeighborFunction(
+      [&]<class T>() -> Result<> {
+        const auto& left = dynamic_cast<const NeighborList<T>&>(*exemplar);
+        const auto& right = dynamic_cast<const NeighborList<T>&>(*computed);
+        for(usize tuple = 0; tuple < tupleCount; ++tuple)
+        {
+          auto expected = left.at(tuple);
+          auto actual = right.at(tuple);
+          if(expected.size() != actual.size())
+          {
+            return MakeErrorResult(-90064, fmt::format("Neighbor-list tuple {}: '{}' has {} entries, '{}' has {}.", tuple, left.getName(), expected.size(), right.getName(), actual.size()));
+          }
+          if(order == NeighborListOrder::Unordered)
+          {
+            SortNeighborRow(expected);
+            SortNeighborRow(actual);
+          }
+          for(usize slot = 0; slot < expected.size(); ++slot)
+          {
+            if(!NeighborValuesEqual(expected[slot], actual[slot], epsilon, nans))
+            {
+              return MakeErrorResult(-90065,
+                                     fmt::format("Neighbor-list tuple {}, slot {}: '{}' expected {}, '{}' contained {}.", tuple, slot, left.getName(), expected[slot], right.getName(), actual[slot]));
+            }
+          }
+        }
+        return {};
+      },
+      expectedType);
+}
+
+void SetGridDimensionsAndCellData(IGridGeometry* grid, const SizeVec3Type& dimensions, const ShapeType& cellShape)
+{
+  REQUIRE(grid != nullptr);
+  grid->setDimensions(dimensions);
+  auto* cellDataPtr = AttributeMatrix::Create(grid->getDataStructureRef(), "Cell Data", cellShape, grid->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  grid->setCellData(*cellDataPtr);
+}
+
+void RequireCellTupleCountError(const Result<OutputActions>& result, int32 expectedCode, const DataPath& path, usize tuples, std::string_view geometryMessage)
+{
+  CAPTURE(expectedCode, path.toString(), tuples, geometryMessage);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  const auto& error = result.errors().front();
+  REQUIRE(error.code == expectedCode);
+  REQUIRE(error.message.find(path.toString()) != std::string::npos);
+  REQUIRE(error.message.find(fmt::format("has {} tuples", tuples)) != std::string::npos);
+  REQUIRE(error.message.find(geometryMessage) != std::string::npos);
+}
+
 void RequireBadReaderMetadata(const IFilter& filter, const Arguments& args, const std::filesystem::path& file, bool spacing)
 {
   DataStructure dataStructure;
@@ -57,6 +263,31 @@ void RequireDiskBackedStore(const IDataArray& array)
   REQUIRE((backingPath != metadata.cend()));
   REQUIRE_FALSE(backingPath->second.empty());
   REQUIRE(fs::is_regular_file(fs::path(backingPath->second)));
+}
+
+Arguments LoadSIMPLConversionArguments(const fs::path& fixturePath, Uuid expectedFilter)
+{
+  Arguments args;
+  LoadSIMPLConversionPipeline(fixturePath, expectedFilter, args);
+  return args;
+}
+
+Pipeline LoadSIMPLConversionPipeline(const fs::path& fixturePath, Uuid expectedFilter, Arguments& args)
+{
+  CAPTURE(fixturePath.string());
+  LoadPlugins();
+  auto result = Pipeline::FromSIMPLFile(fixturePath);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& pipeline = result.value();
+  REQUIRE(pipeline.size() == 1);
+  const auto* nodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(0));
+  REQUIRE(nodePtr != nullptr);
+  const auto* filterPtr = nodePtr->getFilter();
+  REQUIRE(filterPtr != nullptr);
+  REQUIRE(filterPtr->uuid() == expectedFilter);
+  CHECK(nodePtr->getComments().empty());
+  args = nodePtr->getArguments();
+  return std::move(result.value());
 }
 
 DataStructure LoadDataStructure(const fs::path& filepath)
@@ -535,6 +766,16 @@ void CompareStringArrays(const StringArray& exemplar, const StringArray& compute
 // -----------------------------------------------------------------------------
 void CompareDataStructures(const DataStructure& dataStructureA, const DataStructure& dataStructureB, const DataPath& parentGroup)
 {
+  // Derived edges and faces exist only after a filter generates them. Both meshes must agree on their presence.
+  const auto compareDerivedTopology = [](DataObject::OptionalIdType idA, const auto* listAPtr, DataObject::OptionalIdType idB, const auto* listBPtr) {
+    REQUIRE(idA.has_value() == idB.has_value());
+    if(idA.has_value())
+    {
+      REQUIRE(listAPtr != nullptr);
+      REQUIRE(listBPtr != nullptr);
+      CompareDataArrays<uint64>(*listAPtr, *listBPtr);
+    }
+  };
   try
   {
     std::vector<std::string> childrenNamesA;
@@ -613,12 +854,8 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomAPtr->getVertices() != nullptr);
         REQUIRE(geomBPtr->getVertices() != nullptr);
         CompareDataArrays<float32>(geomAPtr->getVerticesRef(), geomBPtr->getVerticesRef());
-        REQUIRE(geomAPtr->getEdges() != nullptr);
-        REQUIRE(geomBPtr->getEdges() != nullptr);
-        CompareDataArrays<uint64>(geomAPtr->getEdgesRef(), geomBPtr->getEdgesRef());
-        REQUIRE(geomAPtr->getFaces() != nullptr);
-        REQUIRE(geomBPtr->getFaces() != nullptr);
-        CompareDataArrays<uint64>(geomAPtr->getFacesRef(), geomBPtr->getFacesRef());
+        compareDerivedTopology(geomAPtr->getEdgeListId(), geomAPtr->getEdges(), geomBPtr->getEdgeListId(), geomBPtr->getEdges());
+        compareDerivedTopology(geomAPtr->getFaceListId(), geomAPtr->getFaces(), geomBPtr->getFaceListId(), geomBPtr->getFaces());
         REQUIRE(geomAPtr->getPolyhedra() != nullptr);
         REQUIRE(geomBPtr->getPolyhedra() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getPolyhedraRef(), geomBPtr->getPolyhedraRef());
@@ -636,9 +873,7 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         REQUIRE(geomAPtr->getVertices() != nullptr);
         REQUIRE(geomBPtr->getVertices() != nullptr);
         CompareDataArrays<float32>(geomAPtr->getVerticesRef(), geomBPtr->getVerticesRef());
-        REQUIRE(geomAPtr->getEdges() != nullptr);
-        REQUIRE(geomBPtr->getEdges() != nullptr);
-        CompareDataArrays<uint64>(geomAPtr->getEdgesRef(), geomBPtr->getEdgesRef());
+        compareDerivedTopology(geomAPtr->getEdgeListId(), geomAPtr->getEdges(), geomBPtr->getEdgeListId(), geomBPtr->getEdges());
         REQUIRE(geomAPtr->getFaces() != nullptr);
         REQUIRE(geomBPtr->getFaces() != nullptr);
         CompareDataArrays<uint64>(geomAPtr->getFacesRef(), geomBPtr->getFacesRef());
@@ -685,99 +920,67 @@ void CompareDataStructures(const DataStructure& dataStructureA, const DataStruct
         break;
       }
       }
+    }
 
-      for(usize i = 0; i < childrenNamesA.size(); ++i)
+    REQUIRE(childrenNamesA == childrenNamesB);
+    for(const auto& childName : childrenNamesA)
+    {
+      const DataPath childPath = parentGroup.createChildPath(childName);
+      CAPTURE(childPath.toString());
+      const DataObject* objectAPtr = dataStructureA.getData(childPath);
+      const DataObject* objectBPtr = dataStructureB.getData(childPath);
+      REQUIRE(objectAPtr != nullptr);
+      REQUIRE(objectBPtr != nullptr);
+
+      const DataObject::Type objectADataObjectType = objectAPtr->getDataObjectType();
+      REQUIRE(objectADataObjectType == objectBPtr->getDataObjectType());
+
+      switch(objectADataObjectType)
       {
-        // std::cout << "DEBUG TEST: child A name = " << childrenNamesA[i] << "\tchild B name = " << childrenNamesB[i];
-        INFO(fmt::format("DEBUG TEST: child A name = '{}'\tchild B name = '{}'", childrenNamesA[i], childrenNamesB[i]));
-        REQUIRE(childrenNamesA[i] == childrenNamesB[i]);
-
-        DataPath childPath = parentGroup.createChildPath(childrenNamesA[i]);
-        const DataObject* objectAPtr = dataStructureA.getData(childPath);
-        const DataObject* objectBPtr = dataStructureB.getData(childPath);
-        REQUIRE(objectAPtr != nullptr);
-        REQUIRE(objectBPtr != nullptr);
-
-        const DataObject::Type objectADataObjectType = objectAPtr->getDataObjectType();
-        REQUIRE(objectADataObjectType == objectBPtr->getDataObjectType());
-
-        switch(objectADataObjectType)
-        {
-        case nx::core::DataObject::Type::DynamicListArray: {
-          // This recursive helper does not compare DynamicListArray objects.
-          break;
-        }
-        case nx::core::DataObject::Type::ScalarData: {
-          // This recursive helper reports ScalarData objects without comparing values.
-          std::cout << objectAPtr->getTypeName() << ": " << objectAPtr->getName() << '\n';
-          break;
-        }
-        case nx::core::DataObject::Type::AbstractMontage: {
-          // This recursive helper does not compare AbstractMontage objects.
-          break;
-        }
-        case nx::core::DataObject::Type::IDataArray:
-        case nx::core::DataObject::Type::DataArray: {
-          const auto* dataArrayAPtr = dynamic_cast<const IDataArray*>(objectAPtr);
-          const auto* dataArrayBPtr = dynamic_cast<const IDataArray*>(objectBPtr);
-          REQUIRE(dataArrayAPtr != nullptr);
-          REQUIRE(dataArrayBPtr != nullptr);
-          REQUIRE(dataArrayAPtr->getDataType() == dataArrayBPtr->getDataType());
-          // std::cout << "DEBUG TEST: data array A DataType = " << DataTypeToString(dataArrayA->getDataType()) << "\tdata array B DataType = " << DataTypeToString(dataArrayB->getDataType());
-          INFO(fmt::format("DEBUG TEST: data array A DataType = {}\tdata array B DataType = {}", DataTypeToString(dataArrayAPtr->getDataType()), DataTypeToString(dataArrayBPtr->getDataType())));
-
-          ExecuteDataFunction(CompareArraysFunctor{}, dataArrayAPtr->getDataType(), *dataArrayAPtr, *dataArrayBPtr);
-
-          break;
-        }
-        case nx::core::DataObject::Type::StringArray: {
-          const auto* stringArrayAPtr = dynamic_cast<const StringArray*>(objectAPtr);
-          const auto* stringArrayBPtr = dynamic_cast<const StringArray*>(objectBPtr);
-          REQUIRE(stringArrayAPtr != nullptr);
-          REQUIRE(stringArrayBPtr != nullptr);
-          CompareStringArrays(*stringArrayAPtr, *stringArrayBPtr);
-          break;
-        }
-        case nx::core::DataObject::Type::INeighborList:
-        case nx::core::DataObject::Type::NeighborList: {
-          const auto* neighborlistAPtr = dynamic_cast<const INeighborList*>(objectAPtr);
-          const auto* neighborlistBPtr = dynamic_cast<const INeighborList*>(objectBPtr);
-          REQUIRE(neighborlistAPtr != nullptr);
-          REQUIRE(neighborlistBPtr != nullptr);
-          // std::cout << "DEBUG TEST: neighborlist array A DataType = " << DataTypeToString(neighborlistA->getDataType()) << "\tneighborlist B DataType = " <<
-          // DataTypeToString(neighborlistB->getDataType());
-          INFO(fmt::format("DEBUG TEST: NeighborList A DataType = {}\tNeighborList B DataType = {}", DataTypeToString(neighborlistAPtr->getDataType()),
-                           DataTypeToString(neighborlistBPtr->getDataType())));
-          REQUIRE(neighborlistAPtr->getDataType() == neighborlistBPtr->getDataType());
-
-          ExecuteDataFunction(CompareNeighborListsFunctor{}, neighborlistAPtr->getDataType(), neighborlistAPtr, neighborlistBPtr);
-
-          break;
-        }
-        case nx::core::DataObject::Type::VertexGeom:
-        case nx::core::DataObject::Type::EdgeGeom:
-        case nx::core::DataObject::Type::RectGridGeom:
-        case nx::core::DataObject::Type::ImageGeom:
-        case nx::core::DataObject::Type::INodeGeometry2D:
-        case nx::core::DataObject::Type::QuadGeom:
-        case nx::core::DataObject::Type::TriangleGeom:
-        case nx::core::DataObject::Type::INodeGeometry3D:
-        case nx::core::DataObject::Type::HexahedralGeom:
-        case nx::core::DataObject::Type::TetrahedralGeom:
-        case nx::core::DataObject::Type::AttributeMatrix:
-        case nx::core::DataObject::Type::DataGroup:
-        case nx::core::DataObject::Type::BaseGroup: {
-          CompareDataStructures(dataStructureA, dataStructureB, childPath);
-          break;
-        }
-        default: {
-          auto underlyingDataType = to_underlying(objectADataObjectType);
-          std::cout << "Missing DataType: " << underlyingDataType << '\n';
-          INFO(fmt::format("Object at path ({}) has unhandled type ({})", childPath.toString(), underlyingDataType));
-          REQUIRE(false);
-          break;
-        }
-        }
+      case nx::core::DataObject::Type::DynamicListArray: {
+        // This recursive helper does not compare DynamicListArray objects.
+        break;
+      }
+      case nx::core::DataObject::Type::ScalarData: {
+        // This recursive helper reports ScalarData objects without comparing values.
+        std::cout << objectAPtr->getTypeName() << ": " << objectAPtr->getName() << '\n';
+        break;
+      }
+      case nx::core::DataObject::Type::AbstractMontage: {
+        // This recursive helper does not compare AbstractMontage objects.
+        break;
+      }
+      case nx::core::DataObject::Type::IDataArray:
+      case nx::core::DataObject::Type::DataArray:
+      case nx::core::DataObject::Type::StringArray:
+      case nx::core::DataObject::Type::INeighborList:
+      case nx::core::DataObject::Type::NeighborList: {
+        CompareArrays(dynamic_cast<const IArray*>(objectBPtr), dynamic_cast<const IArray*>(objectAPtr));
+        break;
+      }
+      case nx::core::DataObject::Type::VertexGeom:
+      case nx::core::DataObject::Type::EdgeGeom:
+      case nx::core::DataObject::Type::RectGridGeom:
+      case nx::core::DataObject::Type::ImageGeom:
+      case nx::core::DataObject::Type::INodeGeometry2D:
+      case nx::core::DataObject::Type::QuadGeom:
+      case nx::core::DataObject::Type::TriangleGeom:
+      case nx::core::DataObject::Type::INodeGeometry3D:
+      case nx::core::DataObject::Type::HexahedralGeom:
+      case nx::core::DataObject::Type::TetrahedralGeom:
+      case nx::core::DataObject::Type::AttributeMatrix:
+      case nx::core::DataObject::Type::DataGroup:
+      case nx::core::DataObject::Type::BaseGroup: {
+        CompareDataStructures(dataStructureA, dataStructureB, childPath);
+        break;
+      }
+      default: {
+        auto underlyingDataType = to_underlying(objectADataObjectType);
+        std::cout << "Missing DataType: " << underlyingDataType << '\n';
+        INFO(fmt::format("Object at path ({}) has unhandled type ({})", childPath.toString(), underlyingDataType));
+        REQUIRE(false);
+        break;
+      }
       }
     }
   } catch(std::exception& e)
@@ -901,16 +1104,59 @@ void AddImageGeometry(DataStructure& dataStructure, const SizeVec3Type& imageGeo
 }
 
 // -----------------------------------------------------------------------------
+void CompareArrays(const IArray* generatedArrayPtr, const IArray* exemplarArrayPtr, std::optional<DataType> expectedType)
+{
+  REQUIRE(generatedArrayPtr != nullptr);
+  REQUIRE(exemplarArrayPtr != nullptr);
+  CAPTURE(generatedArrayPtr->getName(), generatedArrayPtr->getTypeName(), exemplarArrayPtr->getName(), exemplarArrayPtr->getTypeName());
+  REQUIRE(generatedArrayPtr->getArrayType() == exemplarArrayPtr->getArrayType());
+  switch(generatedArrayPtr->getArrayType())
+  {
+  case IArray::ArrayType::DataArray: {
+    const auto* generatedPtr = dynamic_cast<const IDataArray*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const IDataArray*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    const DataType type = generatedPtr->getDataType();
+    REQUIRE(type == exemplarPtr->getDataType());
+    if(expectedType.has_value())
+    {
+      REQUIRE(type == *expectedType);
+    }
+    ExecuteDataFunction(CompareArraysFunctor{}, type, *exemplarPtr, *generatedPtr);
+    return;
+  }
+  case IArray::ArrayType::NeighborListArray: {
+    const auto* generatedPtr = dynamic_cast<const INeighborList*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const INeighborList*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    const auto comparison = EvaluateNeighborLists(exemplarPtr, generatedPtr, expectedType.value_or(exemplarPtr->getDataType()));
+    SIMPLNX_RESULT_REQUIRE_VALID(comparison);
+    return;
+  }
+  case IArray::ArrayType::StringArray: {
+    const auto* generatedPtr = dynamic_cast<const StringArray*>(generatedArrayPtr);
+    const auto* exemplarPtr = dynamic_cast<const StringArray*>(exemplarArrayPtr);
+    REQUIRE(generatedPtr != nullptr);
+    REQUIRE(exemplarPtr != nullptr);
+    CompareStringArrays(*exemplarPtr, *generatedPtr);
+    return;
+  }
+  default:
+    FAIL(fmt::format("Unsupported array category {}.", fmt::underlying(generatedArrayPtr->getArrayType())));
+  }
+}
+
+// -----------------------------------------------------------------------------
 void CompareExemplarToGenerateAttributeMatrix(const DataStructure& exemplarDataStructure, const DataPath& exemplarAttributeMatrix, const DataStructure& computedDataStructure,
                                               const DataPath& computedAttributeMatrix, bool allMustMatch)
 {
   const auto& exemplarAttrMatr = exemplarDataStructure.getDataRefAs<AttributeMatrix>(exemplarAttributeMatrix);
-  // std::vector<DataPath> selectedCellArrays;
 
   // Each exemplar child selects the corresponding computed array by name.
   for(const auto& exemplarArrayPath : exemplarAttrMatr)
   {
-
     DataPath exemplarDataArrayPath = exemplarAttributeMatrix.createChildPath(exemplarArrayPath.second->getName());
     DataPath computedDataArrayPath = computedAttributeMatrix.createChildPath(exemplarArrayPath.second->getName());
     INFO(fmt::format("Exemplar Array:'{}'  Computed Array: '{}'", exemplarDataArrayPath.toString(), computedDataArrayPath.toString()));
@@ -919,82 +1165,11 @@ void CompareExemplarToGenerateAttributeMatrix(const DataStructure& exemplarDataS
     const auto* computedArrayPtr = computedDataStructure.getDataAs<IArray>(computedDataArrayPath);
 
     // Optional mode omits arrays that are absent from either DataStructure.
-    if(nullptr == exemplarArrayPtr && !allMustMatch)
+    if(!allMustMatch && (exemplarArrayPtr == nullptr || computedArrayPtr == nullptr))
     {
       continue;
     }
-    if(nullptr == computedArrayPtr && !allMustMatch)
-    {
-      continue;
-    }
-
-    if(allMustMatch)
-    {
-      REQUIRE(exemplarArrayPtr != nullptr);
-      REQUIRE(computedArrayPtr != nullptr);
-    }
-
-    DataType type = DataType::int8;
-    const IArray::ArrayType arrayType = computedArrayPtr->getArrayType();
-    if(arrayType == IArray::ArrayType::DataArray)
-    {
-      type = exemplarDataStructure.getDataRefAs<IDataArray>(exemplarDataArrayPath).getDataType();
-    }
-    if(arrayType == IArray::ArrayType::NeighborListArray)
-    {
-      type = exemplarDataStructure.getDataRefAs<INeighborList>(exemplarDataArrayPath).getDataType();
-    }
-
-    switch(type)
-    {
-    case DataType::boolean: {
-      nx::core::unit_test::CompareArrays<bool>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int8: {
-      nx::core::unit_test::CompareArrays<int8>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int16: {
-      nx::core::unit_test::CompareArrays<int16>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int32: {
-      nx::core::unit_test::CompareArrays<int32>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int64: {
-      nx::core::unit_test::CompareArrays<int64>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint8: {
-      nx::core::unit_test::CompareArrays<uint8>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint16: {
-      nx::core::unit_test::CompareArrays<uint16>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint32: {
-      nx::core::unit_test::CompareArrays<uint32>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint64: {
-      nx::core::unit_test::CompareArrays<uint64>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::float32: {
-      nx::core::unit_test::CompareArrays<float32>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::float64: {
-      nx::core::unit_test::CompareArrays<float64>(computedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    default: {
-      throw std::runtime_error("Invalid DataType");
-    }
-    }
+    CompareArrays(computedArrayPtr, exemplarArrayPtr);
   }
 }
 
@@ -1025,67 +1200,8 @@ void CompareExemplarToGeneratedData(const DataStructure& dataStructure, const Da
       continue;
     }
 
-    DataType type = DataType::int8;
-    const IArray::ArrayType arrayType = generatedArrayPtr->getArrayType();
-    if(arrayType == IArray::ArrayType::DataArray)
-    {
-      type = dataStructure.getDataRefAs<IDataArray>(cellArrayPath).getDataType();
-    }
-    if(arrayType == IArray::ArrayType::NeighborListArray)
-    {
-      type = dataStructure.getDataRefAs<INeighborList>(cellArrayPath).getDataType();
-    }
-
-    switch(type)
-    {
-    case DataType::boolean: {
-      nx::core::unit_test::CompareArrays<bool>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int8: {
-      nx::core::unit_test::CompareArrays<int8>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int16: {
-      nx::core::unit_test::CompareArrays<int16>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int32: {
-      nx::core::unit_test::CompareArrays<int32>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::int64: {
-      nx::core::unit_test::CompareArrays<int64>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint8: {
-      nx::core::unit_test::CompareArrays<uint8>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint16: {
-      nx::core::unit_test::CompareArrays<uint16>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint32: {
-      nx::core::unit_test::CompareArrays<uint32>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::uint64: {
-      nx::core::unit_test::CompareArrays<uint64>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::float32: {
-      nx::core::unit_test::CompareArrays<float32>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    case DataType::float64: {
-      nx::core::unit_test::CompareArrays<float64>(generatedArrayPtr, exemplarArrayPtr);
-      break;
-    }
-    default: {
-      throw std::runtime_error("Invalid DataType");
-    }
-    }
+    CAPTURE(cellArrayPath.toString(), exemplarDataArrayPath.toString());
+    CompareArrays(generatedArrayPtr, exemplarArrayPtr);
   }
 }
 

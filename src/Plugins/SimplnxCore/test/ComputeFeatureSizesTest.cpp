@@ -3,15 +3,13 @@
 #include "SimplnxCore/Filters/ComputeFeatureSizesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
-#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -1453,46 +1451,17 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: Legacy: Small IN100 Test", "[Simpln
 
 TEST_CASE("SimplnxCore::ComputeFeatureSizesFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeFeatureSizesFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ComputeFeatureSizesFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ComputeFeatureSizesFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ComputeFeatureSizesFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<bool>(ComputeFeatureSizesFilter::k_SaveElementSizes_Key) == true);
-      CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_GeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
-      CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_EquivalentDiametersName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_NumElementsName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_VolumesName_Key) == "TestName");
-    }
-  }
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeFeatureSizesFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeFeatureSizesFilter>::uuid);
+  CHECK(args.value<bool>(ComputeFeatureSizesFilter::k_SaveElementSizes_Key) == true);
+  CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_GeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<DataPath>(ComputeFeatureSizesFilter::k_CellFeatureAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
+  CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_EquivalentDiametersName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_NumElementsName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureSizesFilter::k_VolumesName_Key) == "TestName");
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureSizes: Geometry cell tuple count", "[SimplnxCore][ComputeFeatureSizes][TupleCount]")
@@ -1510,19 +1479,12 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: Geometry cell tuple count", "[Simpl
   {
     gridGeomPtr = ImageGeom::Create(dataStructure, "Grid");
   }
-  REQUIRE(gridGeomPtr != nullptr);
-  gridGeomPtr->setDimensions({4, 3, 1});
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 3, 4}, gridGeomPtr->getId());
-  REQUIRE(cellAMPtr != nullptr);
-  gridGeomPtr->setCellData(*cellAMPtr);
+  unit_test::SetGridDimensionsAndCellData(gridGeomPtr, {4, 3, 1}, {1, 3, 4});
 
   // Equal counts remain valid in another Attribute Matrix with a different tuple shape.
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
-  REQUIRE(otherAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{tuples}, ShapeType{1}, 0), otherAMPtr->getId()) != nullptr);
-  const DataPath inputPath({"Other Data", "Values"});
+  const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);
 
   FilterType filter;
   Arguments args;
@@ -1539,12 +1501,6 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: Geometry cell tuple count", "[Simpl
   }
   else
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    const auto& errorRef = result.output_actions.errors()[0];
-    REQUIRE(errorRef.code == -74771);
-    REQUIRE(errorRef.message.find(inputPath.toString()) != std::string::npos);
-    REQUIRE(errorRef.message.find(fmt::format("has {} tuples", tuples)) != std::string::npos);
-    REQUIRE(errorRef.message.find("'Grid' has 12 cells") != std::string::npos);
+    unit_test::RequireCellTupleCountError(result.output_actions, -74771, inputPath, tuples, "'Grid' has 12 cells");
   }
 }

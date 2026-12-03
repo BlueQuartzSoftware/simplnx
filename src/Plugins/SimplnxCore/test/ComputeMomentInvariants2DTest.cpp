@@ -27,9 +27,8 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -441,48 +440,19 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: InValid Filter Executio
 
 TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeMomentInvariants2DFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ComputeMomentInvariants2DFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ComputeMomentInvariants2DFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ComputeMomentInvariants2DFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_ImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureRectArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<bool>(ComputeMomentInvariants2DFilter::k_NormalizeMomentInvariants_Key) == true);
-      CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
-      CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_Omega1ArrayName_Key) == "TestArray");
-      CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_Omega2ArrayName_Key) == "TestArray");
-      CHECK(args.value<bool>(ComputeMomentInvariants2DFilter::k_SaveCentralMoments_Key) == true);
-      CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_CentralMomentsArrayName_Key) == "TestArray");
-    }
-  }
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeMomentInvariants2DFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeMomentInvariants2DFilter>::uuid);
+  CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_ImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureRectArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<bool>(ComputeMomentInvariants2DFilter::k_NormalizeMomentInvariants_Key) == true);
+  CHECK(args.value<DataPath>(ComputeMomentInvariants2DFilter::k_FeatureAttributeMatrixPath_Key) == DataPath({"DataContainer", "CellData"}));
+  CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_Omega1ArrayName_Key) == "TestArray");
+  CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_Omega2ArrayName_Key) == "TestArray");
+  CHECK(args.value<bool>(ComputeMomentInvariants2DFilter::k_SaveCentralMoments_Key) == true);
+  CHECK(args.value<std::string>(ComputeMomentInvariants2DFilter::k_CentralMomentsArrayName_Key) == "TestArray");
 }
 
 TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Geometry cell tuple count", "[SimplnxCore][ComputeMomentInvariants2DFilter][TupleCount]")
@@ -490,19 +460,12 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Geometry cell tuple cou
   using FilterType = ComputeMomentInvariants2DFilter;
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Grid");
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({4, 3, 1});
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1, 3, 4}, imageGeomPtr->getId());
-  REQUIRE(cellAMPtr != nullptr);
-  imageGeomPtr->setCellData(*cellAMPtr);
+  unit_test::SetGridDimensionsAndCellData(imageGeomPtr, {4, 3, 1}, {1, 3, 4});
 
   // Equal counts remain valid in another Attribute Matrix with a different tuple shape.
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
-  REQUIRE(otherAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{tuples}, ShapeType{1}, 0), otherAMPtr->getId()) != nullptr);
-  const DataPath inputPath({"Other Data", "Values"});
+  const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);
 
   FilterType filter;
   Arguments args;
@@ -521,12 +484,6 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Geometry cell tuple cou
   }
   else
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    const auto& errorRef = result.output_actions.errors()[0];
-    REQUIRE(errorRef.code == -9511);
-    REQUIRE(errorRef.message.find(inputPath.toString()) != std::string::npos);
-    REQUIRE(errorRef.message.find(fmt::format("has {} tuples", tuples)) != std::string::npos);
-    REQUIRE(errorRef.message.find("'Grid' has 12 cells") != std::string::npos);
+    unit_test::RequireCellTupleCountError(result.output_actions, -9511, inputPath, tuples, "'Grid' has 12 cells");
   }
 }

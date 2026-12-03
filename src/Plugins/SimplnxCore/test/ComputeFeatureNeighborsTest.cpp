@@ -6,14 +6,15 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include <algorithm>
 #include <catch2/catch.hpp>
 #include <filesystem>
+#include <functional>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -604,6 +605,33 @@ DataStructure Create3DDataStructure()
 }
 
 /**
+ * @brief Checks the ascending neighbor IDs and the shared area at each corresponding index.
+ * An empty expectedAreasPath checks only the area list lengths for the legacy fixture.
+ */
+void CheckNeighborIdsAndAreas(const DataStructure& dataStructure, const DataPath& expectedIdsPath, const DataPath& actualIdsPath, const DataPath& actualAreasPath,
+                              const DataPath& expectedAreasPath = {})
+{
+  unit_test::CompareNeighborLists<int32>(dataStructure, expectedIdsPath, actualIdsPath, unit_test::NeighborListOrder::Ordered);
+  if(!expectedAreasPath.empty())
+  {
+    unit_test::CompareNeighborLists<float32>(dataStructure, expectedAreasPath, actualAreasPath, unit_test::NeighborListOrder::Ordered);
+  }
+
+  const auto* actualIdsPtr = dataStructure.getDataAs<Int32NeighborListType>(actualIdsPath);
+  const auto* actualAreasPtr = dataStructure.getDataAs<Float32NeighborListType>(actualAreasPath);
+  REQUIRE(actualIdsPtr != nullptr);
+  REQUIRE(actualAreasPtr != nullptr);
+  REQUIRE(actualAreasPtr->getNumberOfTuples() == actualIdsPtr->getNumberOfTuples());
+  for(usize featureId = 0; featureId < actualIdsPtr->getNumberOfTuples(); ++featureId)
+  {
+    CAPTURE(featureId);
+    const auto neighbors = actualIdsPtr->at(featureId);
+    REQUIRE(actualAreasPtr->getIListStoreRef().getListSize(featureId) == neighbors.size());
+    CHECK(std::ranges::adjacent_find(neighbors, std::greater_equal<int32>{}) == neighbors.end());
+  }
+}
+
+/**
  * @brief Executes ComputeFeatureNeighbors and compares each requested output.
  * @param dataStructure Contains a generated fixture and its exemplar arrays.
  * @param testBoundaryCells True to create and compare BoundaryCells.
@@ -647,9 +675,7 @@ void ExecuteFilter(DataStructure& dataStructure, bool testBoundaryCells, bool te
 
   unit_test::CompareArrays<int32>(dataStructure, k_ExemplarNumNeighborsPath, k_NumNeighborsPath);
 
-  unit_test::CompareNeighborLists<int32>(dataStructure, k_ExemplarNeighborsListPath, k_NeighborsListPath);
-
-  unit_test::CompareNeighborLists<float32>(dataStructure, k_ExemplarSSAListPath, k_SSAListPath);
+  CheckNeighborIdsAndAreas(dataStructure, k_ExemplarNeighborsListPath, k_NeighborsListPath, k_SSAListPath, k_ExemplarSSAListPath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1219,10 +1245,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Legacy: SmallIn100", "[Si
     unit_test::CompareArrays<int32>(dataStructure, exemplaryDataPath, cellFeatureAttributeMatrixPath.createChildPath(numNeighborName));
 
     exemplaryDataPath = featureGroup.createChildPath("NeighborList");
-    unit_test::CompareNeighborLists<int32>(dataStructure, exemplaryDataPath, cellFeatureAttributeMatrixPath.createChildPath(neighborListName));
-
-    // This shared input has a stale shared-area exemplar, so this case omits that array.
-    // Generated fixtures in this file validate the shared-area calculation independently.
+    // The legacy shared-area values are stale. The generated fixtures supply analytical areas for each neighbor.
+    CheckNeighborIdsAndAreas(dataStructure, exemplaryDataPath, cellFeatureAttributeMatrixPath.createChildPath(neighborListName),
+                             cellFeatureAttributeMatrixPath.createChildPath(sharedSurfaceAreaListName));
   }
 
 // The optional output supports manual inspection of the generated neighbor arrays.
@@ -1235,49 +1260,20 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Legacy: SmallIn100", "[Si
 
 TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: SIMPL Backwards Compatibility", "[SimplnxCore][ComputeFeatureNeighborsFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "ComputeFeatureNeighborsFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "ComputeFeatureNeighborsFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<ComputeFeatureNeighborsFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<bool>(ComputeFeatureNeighborsFilter::k_StoreBoundary_Key) == true);
-      CHECK(args.value<bool>(ComputeFeatureNeighborsFilter::k_StoreSurface_Key) == true);
-      CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_FeatureIdsPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_CellFeaturesPath_Key) == DataPath({"DataContainer", "CellData"}));
-      CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_BoundaryCellsName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_NumNeighborsName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_NeighborListName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_SharedSurfaceAreaName_Key) == "TestName");
-      CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_SurfaceFeaturesName_Key) == "TestName");
-    }
-  }
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "ComputeFeatureNeighborsFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<ComputeFeatureNeighborsFilter>::uuid);
+  CHECK(args.value<bool>(ComputeFeatureNeighborsFilter::k_StoreBoundary_Key) == true);
+  CHECK(args.value<bool>(ComputeFeatureNeighborsFilter::k_StoreSurface_Key) == true);
+  CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_FeatureIdsPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<DataPath>(ComputeFeatureNeighborsFilter::k_CellFeaturesPath_Key) == DataPath({"DataContainer", "CellData"}));
+  CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_BoundaryCellsName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_NumNeighborsName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_NeighborListName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_SharedSurfaceAreaName_Key) == "TestName");
+  CHECK(args.value<std::string>(ComputeFeatureNeighborsFilter::k_SurfaceFeaturesName_Key) == "TestName");
 }
 
 TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Geometry cell tuple count", "[SimplnxCore][ComputeFeatureNeighborsFilter][TupleCount]")
@@ -1285,20 +1281,13 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Geometry cell tuple count
   using FilterType = ComputeFeatureNeighborsFilter;
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({2, 3, 2});
+  unit_test::SetGridDimensionsAndCellData(imageGeomPtr, {2, 3, 2}, {2, 3, 2});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{2, 3, 2}, imageGeomPtr->getId());
-  REQUIRE(cellAMPtr != nullptr);
-  imageGeomPtr->setCellData(*cellAMPtr);
 
   // Matching arrays remain valid outside the geometry's Cell Attribute Matrix, with a different tuple shape.
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
-  REQUIRE(otherAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{tuples}, ShapeType{1}, 0), otherAMPtr->getId()) != nullptr);
-  const DataPath inputPath({"Other Data", "Values"});
+  const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);
 
   FilterType filter;
   Arguments args;
@@ -1314,12 +1303,6 @@ TEST_CASE("SimplnxCore::ComputeFeatureNeighborsFilter: Geometry cell tuple count
   }
   else
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    const auto& errorRef = result.output_actions.errors()[0];
-    REQUIRE(errorRef.code == -24501);
-    REQUIRE(errorRef.message.find(inputPath.toString()) != std::string::npos);
-    REQUIRE(errorRef.message.find(fmt::format("has {} tuples", tuples)) != std::string::npos);
-    REQUIRE(errorRef.message.find("'Image' has 12 cells") != std::string::npos);
+    unit_test::RequireCellTupleCountError(result.output_actions, -24501, inputPath, tuples, "'Image' has 12 cells");
   }
 }

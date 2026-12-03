@@ -1,6 +1,9 @@
 #include "ReadDREAM3DFilter.hpp"
 
 #include "simplnx/Common/StringLiteral.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
+#include "simplnx/DataStructure/Geometry/INodeGeometry3D.hpp"
+#include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
 #include "simplnx/DataStructure/IO/HDF5/RectGridGeomIO.hpp"
 #include "simplnx/Filter/Actions/ImportH5ObjectPathsAction.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
@@ -15,16 +18,150 @@
 #include <algorithm>
 #include <fmt/core.h>
 #include <nlohmann/json.hpp>
+#include <set>
+#include <unordered_set>
 #include <utility>
-
-namespace
-{
-constexpr nx::core::int32 k_NoImportPathError = -1;
-constexpr nx::core::int32 k_UnsupportedPathImportPolicyError = -51;
-} // namespace
 
 namespace nx::core
 {
+namespace
+{
+constexpr int32 k_NoImportPathError = -1;
+constexpr int32 k_UnsupportedPathImportPolicyError = -51;
+
+/**
+ * @brief Appends the placements below a newly discovered container or a selected Statistics array.
+ */
+void AppendSubtree(const DataObject& object, const DataPath& path, std::vector<DataPath>& selected)
+{
+  selected.push_back(path);
+  if(const auto* groupPtr = dynamic_cast<const BaseGroup*>(&object); groupPtr != nullptr)
+  {
+    for(const auto& [id, child] : *groupPtr)
+    {
+      AppendSubtree(*child, path.createChildPath(child->getName()), selected);
+    }
+  }
+}
+
+/**
+ * @brief Collects coordinate, connectivity and derived topology arrays represented by the geometry.
+ * Attribute Matrix references obey their own saved selection.
+ */
+std::set<DataObject::IdType> GeometryArrayIds(const IGeometry& geometry)
+{
+  std::set<DataObject::IdType> ids;
+  const auto add = [&ids](DataObject::OptionalIdType id) {
+    if(id.has_value())
+    {
+      ids.insert(*id);
+    }
+  };
+  add(geometry.getElementSizesId());
+  if(const auto* gridPtr = dynamic_cast<const RectGridGeom*>(&geometry); gridPtr != nullptr)
+  {
+    add(gridPtr->getXBoundsId());
+    add(gridPtr->getYBoundsId());
+    add(gridPtr->getZBoundsId());
+  }
+  if(const auto* nodesPtr = dynamic_cast<const INodeGeometry0D*>(&geometry); nodesPtr != nullptr)
+  {
+    add(nodesPtr->getVertexListId());
+  }
+  if(const auto* edgesPtr = dynamic_cast<const INodeGeometry1D*>(&geometry); edgesPtr != nullptr)
+  {
+    add(edgesPtr->getEdgeListId());
+    add(edgesPtr->getElementContainingVertId());
+    add(edgesPtr->getElementNeighborsId());
+    add(edgesPtr->getElementCentroidsId());
+  }
+  if(const auto* facesPtr = dynamic_cast<const INodeGeometry2D*>(&geometry); facesPtr != nullptr)
+  {
+    add(facesPtr->getFaceListId());
+    add(facesPtr->getUnsharedEdgesId());
+  }
+  if(const auto* cellsPtr = dynamic_cast<const INodeGeometry3D*>(&geometry); cellsPtr != nullptr)
+  {
+    add(cellsPtr->getPolyhedronListId());
+    add(cellsPtr->getUnsharedFacesId());
+  }
+  return ids;
+}
+
+std::vector<DataPath> SelectLegacyPaths(const dream3d::NeutralMetadataHandout& metadata, const Dream3dImportParameter::ImportData& selection)
+{
+  std::unordered_set<std::string> checked;
+  checked.reserve(selection.data_paths.size());
+  for(const auto& path : selection.data_paths)
+  {
+    checked.insert(path.toString());
+  }
+  const std::unordered_set<std::string> excluded(selection.legacy_excluded_containers.begin(), selection.legacy_excluded_containers.end());
+  std::set<DataObject::IdType> selectedStatistics;
+  for(const auto& [proxyPath, groupId] : metadata.legacy_statistics_ids)
+  {
+    if(checked.contains(proxyPath.toString()))
+    {
+      selectedStatistics.insert(groupId);
+    }
+  }
+
+  std::vector<DataPath> selected;
+  // Iterate the file hierarchy so saved objects that are no longer in the file disappear from the selection.
+  for(const auto& [id, root] : metadata.data_structure.getDataMap())
+  {
+    const auto& name = root->getName();
+    if(excluded.contains(name))
+    {
+      continue;
+    }
+    const DataPath containerPath({name});
+    if(!checked.contains(name))
+    {
+      AppendSubtree(*root, containerPath, selected);
+      continue;
+    }
+    const auto* containerPtr = dynamic_cast<const BaseGroup*>(root.get());
+    if(containerPtr == nullptr)
+    {
+      continue;
+    }
+    selected.push_back(containerPath);
+    const auto* geometryPtr = dynamic_cast<const IGeometry*>(containerPtr);
+    const auto topology = geometryPtr != nullptr ? GeometryArrayIds(*geometryPtr) : std::set<DataObject::IdType>{};
+    for(const auto& [childId, child] : *containerPtr)
+    {
+      const auto childPath = containerPath.createChildPath(child->getName());
+      if(selectedStatistics.contains(childId))
+      {
+        AppendSubtree(*child, childPath, selected);
+        continue;
+      }
+      if(topology.contains(childId))
+      {
+        selected.push_back(childPath);
+        continue;
+      }
+      const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(child.get());
+      if(matrixPtr == nullptr || !checked.contains(childPath.toString()))
+      {
+        continue;
+      }
+      selected.push_back(childPath);
+      for(const auto& [arrayId, array] : *matrixPtr)
+      {
+        auto arrayPath = childPath.createChildPath(array->getName());
+        if(checked.contains(arrayPath.toString()))
+        {
+          selected.push_back(std::move(arrayPath));
+        }
+      }
+    }
+  }
+  return selected;
+}
+} // namespace
+
 //------------------------------------------------------------------------------
 std::string ReadDREAM3DFilter::name() const
 {
@@ -106,7 +243,11 @@ IFilter::PreflightResult ReadDREAM3DFilter::preflightImpl(const DataStructure& /
   const auto& importedDataStructure = dataStructureResult.value().data_structure;
 
   std::vector<DataPath> selectedPaths;
-  if(importData.import_policy == Dream3dImportParameter::PathImportPolicy::IncludeList)
+  if(importData.import_policy == Dream3dImportParameter::PathImportPolicy::LegacySelection)
+  {
+    selectedPaths = SelectLegacyPaths(dataStructureResult.value(), importData);
+  }
+  else if(importData.import_policy == Dream3dImportParameter::PathImportPolicy::IncludeList)
   {
     for(const auto& dataPath : importData.data_paths)
     {

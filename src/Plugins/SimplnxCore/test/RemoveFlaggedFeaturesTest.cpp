@@ -1,10 +1,11 @@
+#include "FeatureRemovalTestUtils.hpp"
+
 #include "SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
 
-#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -14,8 +15,6 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -34,6 +33,8 @@ using namespace nx::core;
 using namespace nx::core::constants;
 using namespace nx::core::unit_test;
 namespace fs = std::filesystem;
+using nx::core::feature_removal_test::HasWarningCode;
+using nx::core::feature_removal_test::ReadInt32;
 
 /*
  * V&V test suite for RemoveFlaggedFeaturesFilter. See src/Plugins/SimplnxCore/vv/RemoveFlaggedFeaturesFilter.md.
@@ -153,18 +154,6 @@ Arguments MakeArgs(uint64 functionality, bool fill, const std::vector<DataPath>&
   return args;
 }
 
-std::vector<int32> ReadInt32(const DataStructure& dataStructure, const DataPath& path)
-{
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(path));
-  const auto& store = dataStructure.getDataRefAs<Int32ArrayType>(path).getDataStoreRef();
-  std::vector<int32> values(store.getNumberOfTuples());
-  for(usize i = 0; i < values.size(); i++)
-  {
-    values[i] = store[i];
-  }
-  return values;
-}
-
 std::vector<int32> Sequence(int32 start, usize count)
 {
   std::vector<int32> values(count);
@@ -202,11 +191,6 @@ int32 RunExecuteError(DataStructure& dataStructure, const Arguments& args, unit_
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(!executeResult.result.errors().empty());
   return executeResult.result.errors()[0].code;
-}
-
-bool HasWarningCode(const std::vector<Warning>& warnings, int32 code)
-{
-  return std::ranges::any_of(warnings, [code](const Warning& w) { return w.code == code; });
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1444,37 +1428,14 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  const DataPath geometryPath({"Strict Geometry"});
-  const DataPath cellPath = geometryPath.createChildPath("Cells");
-  const DataPath featurePath = geometryPath.createChildPath("Features");
-  const DataPath idsPath = cellPath.createChildPath("Ids");
-  const DataPath otherPath = geometryPath.createChildPath("Other Cells").createChildPath("Other Values");
-  const ShapeType shape{1, 1, 4};
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
-  REQUIRE(cellsPtr != nullptr);
-  imageGeomPtr->setCellData(*cellsPtr);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {4}, imageGeomPtr->getId());
-  REQUIRE(featuresPtr != nullptr);
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Cells", shape, imageGeomPtr->getId());
-  REQUIRE(otherPtr != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", shape, {1}, cellsPtr->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Other Values", shape, {1}, otherPtr->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Feature Values", {4}, {1}, featuresPtr->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Cell Feature Values", shape, {1}, cellsPtr->getId()) != nullptr);
-  auto* elsewherePtr = DataGroup::Create(dataStructure, "Elsewhere");
-  REQUIRE(elsewherePtr != nullptr);
-  auto* externalFeaturesPtr = AttributeMatrix::Create(dataStructure, "External Features", {4}, elsewherePtr->getId());
-  REQUIRE(externalFeaturesPtr != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Feature Values", {4}, {1}, externalFeaturesPtr->getId()) != nullptr);
+  namespace Fixture = feature_removal_test::strict_feature_ids;
+  const auto parents = Fixture::BuildInput<bool>(dataStructure);
 
   RemoveFlaggedFeaturesFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(idsPath));
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(featurePath.createChildPath("Feature Values")));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(Fixture::k_GeometryPath));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(Fixture::k_CellPath.createChildPath("Ids")));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(Fixture::k_FeatureValuesPath));
   const auto operation = GENERATE(uint64{0}, uint64{1}, uint64{2});
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_Functionality_Key, std::make_any<uint64>(operation));
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FillRemovedFeatures_Key, std::make_any<bool>(true));
@@ -1486,7 +1447,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
   }
   SECTION("Feature Ids in a second Attribute Matrix with the same tuple shape")
   {
-    offendingPath = otherPath;
+    offendingPath = Fixture::k_OtherValuesPath;
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -9893;
   }
@@ -1498,51 +1459,35 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids", "[Simp
   }
   SECTION("Feature array under a plain DataGroup")
   {
-    REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Ungrouped Features", {4}, {1}, elsewherePtr->getId()) != nullptr);
+    REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Ungrouped Features", {4}, {1}, parents.elsewhere) != nullptr);
     offendingPath = DataPath({"Elsewhere", "Ungrouped Features"});
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -9895;
   }
   SECTION("Feature array in the Cell Attribute Matrix")
   {
-    offendingPath = cellPath.createChildPath("Cell Feature Values");
+    offendingPath = Fixture::k_CellPath.createChildPath("Cell Feature Values");
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(offendingPath));
     expectedCode = -9895;
   }
   SECTION("Feature Ids through a shared Cell Attribute Matrix")
   {
-    REQUIRE(dataStructure.setAdditionalParent(cellsPtr->getId(), elsewherePtr->getId()));
+    REQUIRE(dataStructure.setAdditionalParent(parents.cells, parents.elsewhere));
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Elsewhere", "Cells", "Ids"})));
   }
   SECTION("Ignored array in a second Attribute Matrix")
   {
-    offendingPath = otherPath;
-    args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{otherPath}));
+    offendingPath = Fixture::k_OtherValuesPath;
+    args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{Fixture::k_OtherValuesPath}));
     expectedCode = operation == 1 ? 0 : -9894;
   }
   SECTION("Unused ignore list with fill disabled")
   {
     args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FillRemovedFeatures_Key, std::make_any<bool>(false));
-    args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{otherPath}));
+    args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key, std::make_any<std::vector<DataPath>>(std::vector<DataPath>{Fixture::k_OtherValuesPath}));
   }
   const auto result = filter.preflight(dataStructure, args);
-  if(expectedCode == 0)
-  {
-    REQUIRE(result.output_actions.valid());
-    for(const auto& modification : result.output_actions.value().modified_actions)
-    {
-      CHECK(modification.modified_path.getParent() != DataPath({"Elsewhere", "Cells"}));
-    }
-  }
-  else
-  {
-    REQUIRE(result.output_actions.invalid());
-    REQUIRE(result.output_actions.errors().size() == 1);
-    CHECK(result.output_actions.errors().front().code == expectedCode);
-    CHECK(result.output_actions.errors().front().message.find(offendingPath.toString()) != std::string::npos);
-    CHECK(result.output_actions.errors().front().message.find(cellPath.toString()) != std::string::npos);
-    CHECK(result.output_actions.errors().front().message.find(geometryPath.toString()) != std::string::npos);
-  }
+  Fixture::CheckPreflight(result, expectedCode, offendingPath);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -1555,138 +1500,40 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selec
   const bool useAliasForIds = GENERATE(false, true);
   CAPTURE(useAliasForIds);
   DataStructure dataStructure;
-  const DataPath geometryPath({"Alias Geometry"});
-  const DataPath cellPath = geometryPath.createChildPath("Cells");
-  const DataPath aliasCellPath({"Earlier Parent", "Cells"});
-  const DataPath featurePath = geometryPath.createChildPath("Features");
-  const ShapeType shape{1, 1, 4};
-  auto* earlierParentPtr = DataGroup::Create(dataStructure, "Earlier Parent");
-  REQUIRE(earlierParentPtr != nullptr);
-  auto* imageGeomPtr = ImageGeom::Create(dataStructure, geometryPath.getTargetName());
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({4, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imageGeomPtr->getId());
-  REQUIRE(cellsPtr != nullptr);
-  imageGeomPtr->setCellData(*cellsPtr);
-  REQUIRE(dataStructure.setAdditionalParent(cellsPtr->getId(), earlierParentPtr->getId()));
-  REQUIRE(imageGeomPtr->getCellDataPath() == cellPath);
-  auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", shape, {1}, cellsPtr->getId());
-  auto* valuesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", shape, {1}, cellsPtr->getId());
-  auto* ignoredPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Ignored", shape, {1}, cellsPtr->getId());
-  REQUIRE(idsPtr != nullptr);
-  REQUIRE(valuesPtr != nullptr);
-  REQUIRE(ignoredPtr != nullptr);
-  const std::vector<int32> originalIds{1, 2, 1, 1};
-  for(usize index = 0; index < 4; index++)
-  {
-    (*idsPtr)[index] = originalIds[index];
-    (*valuesPtr)[index] = static_cast<int32>(10 + index);
-    (*ignoredPtr)[index] = static_cast<int32>(100 + index);
-  }
-
-  // The selected array has another parent; only the selected Feature Attribute Matrix is compacted.
-  auto* featureValuesPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Feature Values", {3}, {1}, earlierParentPtr->getId());
-  auto* externalMarkerPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "External Marker", {3}, {1}, earlierParentPtr->getId());
-  REQUIRE(featureValuesPtr != nullptr);
-  REQUIRE(externalMarkerPtr != nullptr);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {3}, imageGeomPtr->getId());
-  REQUIRE(featuresPtr != nullptr);
-  REQUIRE(dataStructure.setAdditionalParent(featureValuesPtr->getId(), featuresPtr->getId()));
-  auto* markerPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Marker", {3}, {1}, featuresPtr->getId());
-  REQUIRE(markerPtr != nullptr);
-  for(usize index = 0; index < 3; index++)
-  {
-    (*markerPtr)[index] = static_cast<int32>(11 * index);
-    (*externalMarkerPtr)[index] = static_cast<int32>(90 + index);
-  }
-  (*featureValuesPtr)[0] = false;
-  (*featureValuesPtr)[1] = false;
-  (*featureValuesPtr)[2] = true;
+  namespace Fixture = feature_removal_test::shared_cell_paths;
+  Fixture::BuildInput<bool>(dataStructure, {false, false, true});
 
   RemoveFlaggedFeaturesFilter filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>((useAliasForIds ? aliasCellPath : cellPath).createChildPath("Ids")));
-  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(featurePath.createChildPath("Feature Values")));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(Fixture::k_GeometryPath));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>((useAliasForIds ? Fixture::k_AliasCellPath : Fixture::k_CellPath).createChildPath("Ids")));
+  args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key, std::make_any<DataPath>(Fixture::k_FeatureValuesPath));
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_Functionality_Key, std::make_any<uint64>(0));
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_FillRemovedFeatures_Key, std::make_any<bool>(true));
-  const auto ignoreParent = useAliasForIds ? cellPath : aliasCellPath;
+  const auto ignoreParent = useAliasForIds ? Fixture::k_CellPath : Fixture::k_AliasCellPath;
   args.insertOrAssign(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key,
                       std::make_any<std::vector<DataPath>>(std::vector<DataPath>{ignoreParent.createChildPath("Ignored"), ignoreParent.createChildPath("Ids")}));
   const auto preflight = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  bool reportsValues = false;
-  for(const auto& modification : preflight.output_actions.value().modified_actions)
-  {
-    CHECK(modification.modified_path.getParent() != aliasCellPath);
-    reportsValues = reportsValues || modification.modified_path == cellPath.createChildPath("Values");
-  }
-  CHECK(reportsValues);
+  Fixture::CheckModifiedPaths(preflight);
   const auto execute = algorithmTestScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
-  for(usize index = 0; index < 4; index++)
-  {
-    CHECK((*idsPtr)[index] == 1);
-    CHECK((*ignoredPtr)[index] == static_cast<int32>(100 + index));
-    if(index != 1)
-    {
-      CHECK((*valuesPtr)[index] == static_cast<int32>(10 + index));
-    }
-  }
-  CHECK(((*valuesPtr)[1] == 10 || (*valuesPtr)[1] == 12));
-  CHECK(featuresPtr->getNumberOfTuples() == 2);
-  REQUIRE(markerPtr->getNumberOfTuples() == 2);
-  CHECK((*markerPtr)[0] == 0);
-  CHECK((*markerPtr)[1] == 11);
-  REQUIRE(externalMarkerPtr->getNumberOfTuples() == 3);
-  for(usize index = 0; index < 3; index++)
-  {
-    CHECK((*externalMarkerPtr)[index] == static_cast<int32>(90 + index));
-  }
+  Fixture::CheckCompaction(dataStructure);
+  Fixture::CheckIgnoredValues(dataStructure);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: SIMPL Backwards Compatibility", "[SimplnxCore][RemoveFlaggedFeaturesFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "RemoveFlaggedFeaturesFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "RemoveFlaggedFeaturesFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
-  {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<RemoveFlaggedFeaturesFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK(args.value<bool>(RemoveFlaggedFeaturesFilter::k_FillRemovedFeatures_Key) == true);
-      CHECK(args.value<MultiArraySelectionParameter::ValueType>(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key) ==
-            MultiArraySelectionParameter::ValueType{DataPath({"DC", "AM", "DA1"}), DataPath({"DC", "AM", "DA2"})});
-      CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-      CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
-    }
-  }
+  const auto version = GENERATE(as<std::string>{}, "6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "RemoveFlaggedFeaturesFilter.json";
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<RemoveFlaggedFeaturesFilter>::uuid);
+  CHECK(args.value<bool>(RemoveFlaggedFeaturesFilter::k_FillRemovedFeatures_Key) == true);
+  CHECK(args.value<MultiArraySelectionParameter::ValueType>(RemoveFlaggedFeaturesFilter::k_IgnoredDataArrayPaths_Key) ==
+        MultiArraySelectionParameter::ValueType{DataPath({"DC", "AM", "DA1"}), DataPath({"DC", "AM", "DA2"})});
+  CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_CellFeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+  CHECK(args.value<DataPath>(RemoveFlaggedFeaturesFilter::k_FlaggedFeaturesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
 }
 
 TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Stale Arrays", "[SimplnxCore][RemoveFlaggedFeaturesFilter][preflight]")
@@ -1705,19 +1552,13 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Stale Arrays", "[
 
       RemoveFlaggedFeaturesFilter filter;
       auto preflightResult = filter.preflight(dataStructure, MakeArgs(operation, false));
-      SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-      usize staleArrayCount = 0;
-      for(const auto& value : preflightResult.output_values)
+      const auto report = feature_removal_test::GetStaleArrayReport(preflightResult, operation == k_Extract ? 0 : 1);
+      if(operation != k_Extract)
       {
-        if(value.name == "Stale Arrays")
-        {
-          ++staleArrayCount;
-          CHECK(value.value.find(k_FeatureValuePath.toString()) != std::string::npos);
-          CHECK(value.value.find(k_FlaggedFeaturesPath.toString()) != std::string::npos);
-          CHECK(value.value.find(neighborListPath.toString()) == std::string::npos);
-        }
+        CHECK(report.find(k_FeatureValuePath.toString()) != std::string::npos);
+        CHECK(report.find(k_FlaggedFeaturesPath.toString()) != std::string::npos);
+        CHECK(report.find(neighborListPath.toString()) == std::string::npos);
       }
-      CHECK(staleArrayCount == (operation == k_Extract ? 0 : 1));
       unit_test::CheckArraysInheritTupleDims(dataStructure);
     }
   }

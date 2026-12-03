@@ -2198,25 +2198,128 @@ TEST_CASE("HexahedralGeom::findElementSizes rectangular boxes", "[DataStruct][Ge
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("CompareDataStructures")
+TEST_CASE("CompareDataStructures", "[simplnx]")
 {
-  unit_test::LoadPlugins();
-
-  DataStructure dataStructure0 = CreateTestDataStructure();
-  DataStructure dataStructure1 = CreateTestDataStructure();
-
-  unit_test::CompareDataStructures(dataStructure0, dataStructure1);
+  const DataStructure first = CreateTestDataStructure();
+  const DataStructure second = CreateTestDataStructure();
+  unit_test::CompareDataStructures(first, second);
 }
 
-TEST_CASE("CompareDataStructures-fail", "[SimplnxReview][!mayfail]")
+TEST_CASE("CompareDataStructures detects a changed nested array value", "[simplnx][!shouldfail]")
 {
-  unit_test::LoadPlugins();
+  const auto makeData = [](int32 value) {
+    DataStructure data;
+    const auto* groupPtr = DataGroup::Create(data, "Group");
+    auto* arrayPtr = unit_test::CreateTestDataArray<int32>(data, "Values", {1}, {1}, groupPtr->getId());
+    (*arrayPtr)[0] = value;
+    return data;
+  };
+  unit_test::CompareDataStructures(makeData(1), makeData(2));
+}
 
-  DataStructure dataStructure0 = CreateTestDataStructure();
-  DataStructure dataStructure1 = CreateTestDataStructure();
-  dataStructure1.removeData(DataPath({constants::k_ImageGeometry}));
+TEST_CASE("CompareDataStructures detects a missing object", "[simplnx][!shouldfail]")
+{
+  DataStructure first;
+  DataGroup::Create(first, "Group");
+  unit_test::CompareDataStructures(first, DataStructure{});
+}
 
-  unit_test::CompareDataStructures(dataStructure0, dataStructure1);
+TEST_CASE("CompareDataStructures detects a renamed root", "[simplnx][!shouldfail]")
+{
+  DataStructure first;
+  DataStructure second;
+  DataGroup::Create(first, "First");
+  DataGroup::Create(second, "Second");
+  unit_test::CompareDataStructures(first, second);
+}
+
+namespace
+{
+/**
+ * @brief Creates one triangle or one tetrahedron that stores only its vertices and its defining connectivity.
+ * @param volume True: a tetrahedral mesh without edges or faces. False: a triangle mesh without edges.
+ */
+DataStructure CreateMeshWithoutDerivedTopology(bool volume)
+{
+  DataStructure dataStructure;
+  INodeGeometry0D* geomPtr = volume ? static_cast<INodeGeometry0D*>(TetrahedralGeom::Create(dataStructure, "Mesh")) : TriangleGeom::Create(dataStructure, "Mesh");
+  REQUIRE(geomPtr != nullptr);
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {4}, {3}, geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  const std::array<float32, 12> coordinates = {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1};
+  for(usize i = 0; i < coordinates.size(); ++i)
+  {
+    (*verticesPtr)[i] = coordinates[i];
+  }
+  geomPtr->setVertices(*verticesPtr);
+  if(volume)
+  {
+    auto* cellsPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, "Tetrahedra", {1}, {4}, geomPtr->getId());
+    REQUIRE(cellsPtr != nullptr);
+    for(usize i = 0; i < 4; ++i)
+    {
+      (*cellsPtr)[i] = i;
+    }
+    dynamic_cast<TetrahedralGeom*>(geomPtr)->setPolyhedraList(*cellsPtr);
+  }
+  else
+  {
+    auto* facesPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, "Faces", {1}, {3}, geomPtr->getId());
+    REQUIRE(facesPtr != nullptr);
+    for(usize i = 0; i < 3; ++i)
+    {
+      (*facesPtr)[i] = i;
+    }
+    dynamic_cast<TriangleGeom*>(geomPtr)->setFaceList(*facesPtr);
+  }
+  return dataStructure;
+}
+} // namespace
+
+TEST_CASE("CompareDataStructures accepts meshes without generated edges or faces", "[simplnx]")
+{
+  const bool volume = GENERATE(false, true);
+  CAPTURE(volume);
+  const DataStructure first = CreateMeshWithoutDerivedTopology(volume);
+  const DataStructure second = CreateMeshWithoutDerivedTopology(volume);
+  REQUIRE(first.getDataAs<INodeGeometry1D>(DataPath({"Mesh"}))->getEdges() == nullptr);
+  unit_test::CompareDataStructures(first, second);
+}
+
+TEST_CASE("CompareDataStructures detects edges generated on one side only", "[simplnx][!shouldfail]")
+{
+  DataStructure first = CreateMeshWithoutDerivedTopology(false);
+  DataStructure second = CreateMeshWithoutDerivedTopology(false);
+  auto* firstGeomPtr = first.getDataAs<TriangleGeom>(DataPath({"Mesh"}));
+  auto* secondGeomPtr = second.getDataAs<TriangleGeom>(DataPath({"Mesh"}));
+  REQUIRE(firstGeomPtr != nullptr);
+  REQUIRE(secondGeomPtr != nullptr);
+  const Result<> firstEdges = firstGeomPtr->findEdges(true);
+  const Result<> secondEdges = secondGeomPtr->findEdges(true);
+  SIMPLNX_RESULT_REQUIRE_VALID(firstEdges);
+  SIMPLNX_RESULT_REQUIRE_VALID(secondEdges);
+  // Both meshes keep the same children. Only the first geometry stops referring to its edge list.
+  firstGeomPtr->setEdgeListId(std::nullopt);
+  REQUIRE(firstGeomPtr->getEdges() == nullptr);
+  REQUIRE(secondGeomPtr->getEdges() != nullptr);
+  unit_test::CompareDataStructures(first, second);
+}
+
+TEST_CASE("CompareDataStructures rejects a dangling edge reference against an absent one", "[simplnx][!shouldfail]")
+{
+  const DataStructure first = CreateMeshWithoutDerivedTopology(false);
+  DataStructure second = CreateMeshWithoutDerivedTopology(false);
+  second.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(second.getNextId());
+  unit_test::CompareDataStructures(first, second);
+}
+
+TEST_CASE("CompareDataStructures rejects dangling edge references on both meshes", "[simplnx][!shouldfail]")
+{
+  DataStructure first = CreateMeshWithoutDerivedTopology(false);
+  DataStructure second = CreateMeshWithoutDerivedTopology(false);
+  first.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(first.getNextId());
+  second.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).setEdgeListId(second.getNextId());
+  unit_test::CompareDataStructures(first, second);
 }
 
 namespace

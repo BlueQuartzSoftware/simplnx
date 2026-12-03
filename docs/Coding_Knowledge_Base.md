@@ -887,6 +887,11 @@ and `HistogramUtilities.hpp` sort and key floating-point values with `operator<`
 (issue #1874). **Invert Intensity Image** accepts a NaN **Maximum** and writes 0 to every integer pixel (issue #1873).
 The EBSD readers passed unchecked header dimensions and steps to Image Geometry creation (issue #1877).
 
+In #2026, both copies of the MultiThresholdObjects custom-mask test tried values far beyond the integer limits.
+Both passed while preflight accepted NaN for integer masks, as well as `2^63` for int64 and `2^64` for uint64.
+Converting either integer maximum to float64 rounds it up to the first invalid value. Test that exact value
+and the adjacent representable float64 on the valid side.
+
 **Why:** ordered comparisons with NaN are false. Sorting a mixture of NaNs and finite values with ordinary less-than
 comparisons can violate the ordering the sort requires. Converting NaN or infinity to an integer is undefined behavior.
 Guard these operations where they occur.
@@ -1359,21 +1364,34 @@ if(json.contains(SIMPL::k_IgnoredDataArrayPathsKey))
 
 ### Keep the legacy conversions when a filter moves or a plugin is retired
 
-**Rule:** every legacy SIMPL filter UUID has one conversion owner; several legacy UUIDs can map to the same current
-filter. Each mapping has a fixture with non-default values, and its test checks the target filter UUID and the
-converted arguments. When a filter or plugin is retired, move its conversions to the replacement first.
+**Rule:** every legacy SIMPL filter UUID has one conversion owner. Several legacy UUIDs can map to the same current
+filter. Each mapping has a fixture with distinguishable, non-default values. Check the target filter UUID and each
+converted argument against the meaning of the saved field and the parameter that consumes it. When a filter or plugin
+is retired, move its conversions to the replacement first.
 
 **Example of the broken rule:** retiring the ITKImageProcessing plugin dropped its 59 legacy SIMPL filter mappings
 (DiscreteGaussian, ReadImage, WriteImage, ReadImageStack, Median, RescaleIntensity, the morphology filters, ...), and no
 test failed. PR #1752 restored them in `ImageProcessingLegacyUUIDMapping.hpp` and added the coverage test.
 
-**Why:** a missing mapping stops an old pipeline from converting, and a conversion that produces only the defaults loses
-every saved value without an error.
+PR #1476 wired the point-cloud input of `InterpolatePointCloudToRegularGridFilter::FromSIMPLJson()` to the Image
+Geometry and its output grid to the Vertex Geometry. In `AppendImageGeometryFilter::FromSIMPLJson()`, the converter
+chosen in PR #1041 retained the input Attribute Matrix name even though the filter selects a geometry. The append test
+in PR #1588 used one container name for both geometries and omitted the input-path assertion. The rotation test in
+that PR also loaded `RotateEulerRefFrameFilter` without checking its four-component axis-angle value.
 
-**What to look for:** a change that removes or moves a filter or plugin without moving its conversion map and fixtures.
+**Why:** a missing mapping stops an old pipeline from converting. A successful load can still leave a default in place
+or assign the wrong value. Both geometry selections have type `DataPath`, and a path to an Attribute Matrix has the
+same C++ type as a path to its parent geometry.
+
+**What to look for:** a filter move that leaves its conversion map behind, identical fixture values for two inputs,
+and checks that stop after loading the pipeline. Follow each legacy key to the argument the filter actually reads.
+Check the order of vector components, the source and destination of each selection, and the depth of each path.
 
 **Pattern to use:** `src/Plugins/NXImageProcessing/test/SimplConversionCoverageTest.cpp`, which reads the live map,
 requires a fixture for each entry, checks the target UUID and rejects a conversion that produces only defaults.
+For the values themselves, see the SIMPL compatibility cases in `AppendImageGeometryTest.cpp` and
+`RotateEulerRefFrameTest.cpp`. The first supplies separately named containers and Attribute Matrices, then checks
+both geometry paths. The second checks the saved X, Y and Z axis components followed by the angle in degrees.
 
 ---
 
@@ -1397,6 +1415,30 @@ own indexing.
 
 **Pattern to use:** the analytical box geometries and scale-invariance cases in
 `src/Plugins/SimplnxCore/test/ComputeSurfaceAreaToVolumeTest.cpp`.
+
+### Check numeric array structure and nonfinite values before accepting an exemplar match
+
+**Rule:** compare both tuple and component counts before reading. Compare integer values exactly. For floating-point values, check the NaN policy and evaluate the absolute tolerance without narrowing the difference.
+
+**Example of the broken rule:** the `ComputeBoundaryStrengthsFilter` exemplar test passed when a finite F1 output was deliberately replaced with NaN. The same path-based comparator also accepted an extra component in the computed array (#2026).
+
+**Why:** a NaN difference makes `difference >= epsilon` false, and reading only the exemplar's flat element count can skip part of the computed array.
+
+**What to look for:** a comparator checking only a flat size or only a tuple count, narrowing a float64 difference to float32, or subtracting signed integers to check equality.
+
+**Pattern to use:** the shared numeric comparisons in `UnitTestCommon` check counts before bulk reads. If a filter promises a specific multidimensional shape, assert that shape in the filter test as well.
+
+### Compare associated neighbor values in their stored slots
+
+**Rule:** when a neighbor ID identifies the meaning of another list's value at the same index, verify the ID and value together. Check the length of every row, including empty rows.
+
+**Example of the broken rule:** the analytical Compute Feature Neighbors test passed when the shared areas for neighbors 1 and 3 were exchanged. Compute Slip Transmission Metrics also passed when F1 values for two input neighbors were exchanged (#2026).
+
+**Why:** sorting two lists independently discards the association even when both sets of values match their exemplars.
+
+**What to look for:** unordered comparison of parallel arrays, a list-length check skipped when one side is empty, or a comparison that stops at the first difference within tolerance.
+
+**Pattern to use:** check each list in its specified order, as in `ComputeFeatureNeighborsTest.cpp`. When the contract allows arbitrary neighbor order, compare complete (ID, value) pairs keyed by ID.
 
 ### Test every axis and plane
 

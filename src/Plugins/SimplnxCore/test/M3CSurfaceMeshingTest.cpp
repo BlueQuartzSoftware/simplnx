@@ -2,7 +2,6 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "SurfaceMeshingTestUtils.hpp"
 
-#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
@@ -12,8 +11,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
-#include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
@@ -592,26 +590,8 @@ void ExecuteM3CParityCase(DataStructure& dataStructure, AlgorithmTestScope& scop
 
 TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: SIMPL Backwards Compatibility", "[SimplnxCore][M3CSurfaceMeshingFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / "6_5" / "M3CSurfaceMeshingFilter.json";
-
-  auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-  REQUIRE(pipelineResult.valid());
-
-  auto& pipeline = pipelineResult.value();
-  REQUIRE(pipeline.size() == 1);
-
-  auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-  REQUIRE(pipelineFilterPtr != nullptr);
-
-  const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-  REQUIRE(filterPtr != nullptr);
-  REQUIRE(filterPtr->uuid() == FilterTraits<M3CSurfaceMeshingFilter>::uuid);
-
-  const Arguments args = pipelineFilterPtr->getArguments();
+  const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<M3CSurfaceMeshingFilter>::uuid);
   CHECK(args.value<DataPath>(M3CSurfaceMeshingFilter::k_GridGeometryDataPath_Key) == DataPath({"DataContainer"}));
   CHECK(args.value<DataPath>(M3CSurfaceMeshingFilter::k_FeatureIdsArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
   CHECK(args.value<DataPath>(M3CSurfaceMeshingFilter::k_CreatedTriangleGeometryPath_Key) == DataPath({"DataContainer"}));
@@ -1545,20 +1525,13 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[S
   using FilterType = M3CSurfaceMeshingFilter;
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
-  REQUIRE(imageGeomPtr != nullptr);
-  imageGeomPtr->setDimensions({2, 3, 2});
+  unit_test::SetGridDimensionsAndCellData(imageGeomPtr, {2, 3, 2}, {12});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{12}, imageGeomPtr->getId());
-  REQUIRE(cellAMPtr != nullptr);
-  imageGeomPtr->setCellData(*cellAMPtr);
 
   // A matching array is valid outside Cell Data; short and long arrays must fail preflight.
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
-  REQUIRE(otherAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(otherAMPtr->getShape(), ShapeType{1}, 0), otherAMPtr->getId()) != nullptr);
-  const DataPath inputPath({"Other Data", "Values"});
+  const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);
   const bool shortSecondInput = GENERATE(false, true);
   CAPTURE(shortSecondInput);
   auto* secondAMPtr = AttributeMatrix::Create(dataStructure, "Second Data", ShapeType{1, 1, shortSecondInput ? usize{10} : tuples});
@@ -1579,14 +1552,8 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[S
   }
   else
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().size() == 1);
-    const auto& errorRef = result.output_actions.errors()[0];
-    REQUIRE(errorRef.code == -90201);
     const DataPath expectedPath = tuples != 12 ? inputPath : secondPath;
     const usize expectedTuples = tuples != 12 ? tuples : usize{10};
-    REQUIRE(errorRef.message.find(expectedPath.toString()) != std::string::npos);
-    REQUIRE(errorRef.message.find(fmt::format("has {} tuples", expectedTuples)) != std::string::npos);
-    REQUIRE(errorRef.message.find("'Image' has 12 cells") != std::string::npos);
+    unit_test::RequireCellTupleCountError(result.output_actions, -90201, expectedPath, expectedTuples, "'Image' has 12 cells");
   }
 }

@@ -1,3 +1,5 @@
+#include "ImageGeometryFeatureTestUtils.hpp"
+
 #include "SimplnxCore/Filters/Algorithms/RotateSampleRefFrame.hpp"
 #include "SimplnxCore/Filters/RotateSampleRefFrameFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
@@ -12,15 +14,12 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
-#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
-#include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <Eigen/Dense>
 #include <algorithm>
@@ -29,6 +28,7 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -713,52 +713,24 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: real HDF5 1MiB-page permutation or
 
 TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: SIMPL Backwards Compatibility", "[SimplnxCore][RotateSampleRefFrameFilter][BackwardsCompatibility]")
 {
-  auto app = Application::GetOrCreateInstance();
-  unit_test::LoadPlugins();
-  auto* filterListPtr = app->getFilterList();
-
-  const fs::path conversionDir = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion";
-
-  const std::vector<std::pair<std::string, fs::path>> fixtures = {
-      {"SIMPL 6.5 (UUID)", conversionDir / "6_5" / "RotateSampleRefFrameFilter.json"},
-      {"SIMPL 6.4 (Filter_Name)", conversionDir / "6_4" / "RotateSampleRefFrameFilter.json"},
-  };
-
-  for(const auto& [label, fixturePath] : fixtures)
+  const std::string_view version = GENERATE("6_4", "6_5");
+  CAPTURE(version);
+  const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "RotateSampleRefFrameFilter.json";
+  Arguments args;
+  auto pipeline = unit_test::LoadSIMPLConversionPipeline(fixturePath, FilterTraits<RotateSampleRefFrameFilter>::uuid, args);
+  CHECK_FALSE(args.value<BoolParameter::ValueType>(RotateSampleRefFrameFilter::k_ClearFeatureAttributeMatrix_Key));
+  if(version == "6_5")
   {
-    DYNAMIC_SECTION(label)
-    {
-      auto pipelineResult = Pipeline::FromSIMPLFile(fixturePath, filterListPtr);
-      REQUIRE(pipelineResult.valid());
-
-      auto& pipeline = pipelineResult.value();
-      REQUIRE(pipeline.size() == 1);
-
-      auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-      REQUIRE(pipelineFilterPtr != nullptr);
-
-      const IFilter* filterPtr = pipelineFilterPtr->getFilter();
-      REQUIRE(filterPtr != nullptr);
-      REQUIRE(filterPtr->uuid() == FilterTraits<RotateSampleRefFrameFilter>::uuid);
-
-      CHECK(pipelineFilterPtr->getComments().empty());
-
-      const Arguments args = pipelineFilterPtr->getArguments();
-      CHECK_FALSE(args.value<BoolParameter::ValueType>(RotateSampleRefFrameFilter::k_ClearFeatureAttributeMatrix_Key));
-      if(label == "SIMPL 6.5 (UUID)")
-      {
-        CHECK(args.value<ChoicesParameter::ValueType>(RotateSampleRefFrameFilter::k_RotationRepresentation_Key) == 0);
-        // Complex type (DynamicTableFilterParameterConverter) - verified by successful pipeline loading
-        // Complex type (FloatVec3p1FilterParameterConverter) - verified by successful pipeline loading
-      }
-      CHECK(args.value<DataPath>(RotateSampleRefFrameFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
-      DataStructure dataStructure;
-      CreateSequentialImageGeom(dataStructure, "DataContainer", {2, 3, 1});
-      REQUIRE(dataStructure.getDataAs<AttributeMatrix>(DataPath({"DataContainer", "Cell Feature Data"})) == nullptr);
-      CHECK(pipeline.preflight(dataStructure, false));
-      unit_test::CheckArraysInheritTupleDims(dataStructure);
-    }
+    CHECK(args.value<ChoicesParameter::ValueType>(RotateSampleRefFrameFilter::k_RotationRepresentation_Key) == 1);
+    CHECK(args.value<DynamicTableParameter::ValueType>(RotateSampleRefFrameFilter::k_RotationMatrix_Key) == DynamicTableParameter::ValueType{{0, -1, 0, 0}, {1, 0, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}});
   }
+  CHECK(args.value<VectorFloat32ParameterType::ValueType>(RotateSampleRefFrameFilter::k_RotationAxisAngle_Key) == std::vector<float32>{1, -1, 0, 180});
+  CHECK(args.value<DataPath>(RotateSampleRefFrameFilter::k_SelectedImageGeometryPath_Key) == DataPath({"DataContainer"}));
+  DataStructure ds;
+  CreateSequentialImageGeom(ds, "DataContainer", {2, 3, 1});
+  REQUIRE(ds.getDataAs<AttributeMatrix>(DataPath({"DataContainer", "Cell Feature Data"})) == nullptr);
+  CHECK(pipeline.preflight(ds, false));
+  unit_test::CheckArraysInheritTupleDims(ds);
 }
 
 TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometry name are kept", "[SimplnxCore][RotateSampleRefFrame]")
@@ -767,25 +739,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometr
   DataStructure dataStructure;
   const DataPath srcGeomPath({"Geom"});
   const DataPath destGeomPath({"Geom Out"});
-  auto* geomPtr = ImageGeom::Create(dataStructure, "Geom");
-  REQUIRE(geomPtr != nullptr);
-  geomPtr->setDimensions({2, 2, 2});
-  REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* elementAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, geomPtr->getId());
-  REQUIRE(elementAmPtr != nullptr);
-  geomPtr->setCellData(*elementAmPtr);
-  auto* dataPtr = Int32ArrayType::Create(dataStructure, "Data",
-                                         data_store_utilities::CreateDataStore<int32>(dataStructure, elementAmPtr->getDataPaths().front().createChildPath("Data"), elementAmPtr->getShape(), {1}),
-                                         elementAmPtr->getId());
-  REQUIRE(dataPtr != nullptr);
-  dataPtr->fill(7);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Geom Feature Data", {2}, geomPtr->getId());
-  REQUIRE(featureAmPtr != nullptr);
-  auto* valuesPtr = Int32ArrayType::Create(
-      dataStructure, "Geom Values", data_store_utilities::CreateDataStore<int32>(dataStructure, featureAmPtr->getDataPaths().front().createChildPath("Geom Values"), {2}, {1}), featureAmPtr->getId());
-  REQUIRE(valuesPtr != nullptr);
-  valuesPtr->fill(42);
+  image_geometry_feature_test::CreateImageWithGeometryNameInChildren(dataStructure);
   RotateSampleRefFrameFilter filter;
   Arguments args;
   args.insertOrAssign(RotateSampleRefFrameFilter::k_ClearFeatureAttributeMatrix_Key, std::make_any<BoolParameter::ValueType>(false));
@@ -794,35 +748,16 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Child names containing the geometr
   args.insertOrAssign(RotateSampleRefFrameFilter::k_RemoveOriginalGeometry_Key, std::make_any<bool>(false));
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
-  const DataPath copiedAmPath = destGeomPath.createChildPath("Geom Feature Data");
-  const DataPath copiedValuesPath = copiedAmPath.createChildPath("Geom Values");
-  const DataPath renamedAmPath = destGeomPath.createChildPath("Geom Out Feature Data");
 
   SECTION("Declared recursive paths keep child names")
   {
-    const CopyDataObjectAction* copyActionPtr = nullptr;
-    for(const auto& action : preflightResult.output_actions.value().actions)
-    {
-      const auto* candidatePtr = dynamic_cast<const CopyDataObjectAction*>(action.get());
-      if(candidatePtr != nullptr && candidatePtr->path() == srcGeomPath.createChildPath("Geom Feature Data"))
-      {
-        copyActionPtr = candidatePtr;
-        break;
-      }
-    }
-    REQUIRE(copyActionPtr != nullptr);
-    const auto createdPaths = copyActionPtr->getAllCreatedPaths();
-    REQUIRE(std::ranges::find(createdPaths, copiedValuesPath) != createdPaths.end());
-    REQUIRE(std::ranges::find(createdPaths, renamedAmPath.createChildPath("Geom Out Values")) == createdPaths.end());
+    image_geometry_feature_test::CheckChildNamesInCopyAction(preflightResult.output_actions.value(), srcGeomPath, destGeomPath);
   }
   SECTION("Copied objects keep child names")
   {
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-    REQUIRE(dataStructure.getDataAs<AttributeMatrix>(copiedAmPath) != nullptr);
-    REQUIRE(dataStructure.getDataAs<Int32ArrayType>(copiedValuesPath) != nullptr);
-    REQUIRE_FALSE(dataStructure.containsData(renamedAmPath));
-    REQUIRE(dataStructure.getDataAs<Int32ArrayType>(destGeomPath.createChildPath("Cell Data").createChildPath("Data")) != nullptr);
+    image_geometry_feature_test::CheckCopiedChildNames(dataStructure, destGeomPath);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1230,28 +1165,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Feature AM nested alias regr
   auto ds = CreateFeatureRotateFixture();
   const DataPath sourcePath({"Input"});
   const DataPath outputPath({"Output"});
-  const auto featurePath = sourcePath.createChildPath("Cell Feature Data");
-  const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
-  REQUIRE(featuresPtr != nullptr);
-  const auto featureId = featuresPtr->getId();
-  const auto shape = featuresPtr->getShape();
-  const auto countsPath = featurePath.createChildPath("NumElements");
-  const auto& counts = ds.getDataRefAs<Int32ArrayType>(countsPath);
-  std::vector<int32> originalCounts(counts.getSize());
-  for(usize i = 0; i < originalCounts.size(); ++i)
-  {
-    originalCounts[i] = counts[i];
-  }
-  auto* nestedPtr = DataGroup::Create(ds, "Misc", ds.getData(sourcePath)->getId());
-  REQUIRE(nestedPtr != nullptr);
-  auto* keepPtr = unit_test::CreateTestDataArray<int32>(ds, "Keep", {1}, {1}, nestedPtr->getId());
-  REQUIRE(keepPtr != nullptr);
-  (*keepPtr)[0] = 123;
-  REQUIRE(ds.setAdditionalParent(featureId, nestedPtr->getId()));
-  auto* outsidePtr = DataGroup::Create(ds, "Outside");
-  REQUIRE(outsidePtr != nullptr);
-  REQUIRE(ds.setAdditionalParent(nestedPtr->getId(), outsidePtr->getId()));
-  const auto parents = ds.getData(featurePath)->getParentIds();
+  const auto original = image_geometry_feature_test::AddNestedFeatureAlias(ds, sourcePath);
   auto args = MakeFeatureRotateArgs(clear);
   if(selectNested)
   {
@@ -1260,46 +1174,10 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Feature AM nested alias regr
   RotateSampleRefFrameFilter filter;
   auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  bool foundNestedCopy = false;
-  const auto nestedOutputPath = outputPath.createChildPath("Misc").createChildPath("Cell Feature Data");
-  for(const auto& action : preflight.output_actions.value().actions)
-  {
-    const auto* copyPtr = dynamic_cast<const CopyDataObjectAction*>(action.get());
-    if(copyPtr != nullptr && copyPtr->path() == sourcePath.createChildPath("Misc"))
-    {
-      foundNestedCopy = true;
-      bool declaresFeature = false;
-      for(const auto& created : copyPtr->getAllCreatedPaths())
-      {
-        if(created.rebase(nestedOutputPath, DataPath{}).has_value())
-        {
-          declaresFeature = true;
-        }
-      }
-      CHECK(declaresFeature == !clear);
-    }
-  }
-  REQUIRE(foundNestedCopy);
+  image_geometry_feature_test::CheckNestedFeatureCopyAction(preflight.output_actions.value(), sourcePath, outputPath, clear);
   auto result = filter.execute(ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  const auto* outputFeaturesPtr = ds.getDataAs<AttributeMatrix>(outputPath.createChildPath("Cell Feature Data"));
-  REQUIRE(outputFeaturesPtr != nullptr);
-  CHECK(outputFeaturesPtr->getSize() == (clear ? 0 : 3));
-  CHECK((ds.getData(nestedOutputPath) == nullptr) == clear);
-  CHECK(ds.getDataRefAs<Int32ArrayType>(outputPath.createChildPath("Misc").createChildPath("Keep"))[0] == 123);
-  CHECK(ds.getData(featurePath)->getId() == featureId);
-  CHECK(ds.getData(featurePath)->getParentIds() == parents);
-  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getShape() == shape);
-  CHECK(ds.getDataRefAs<AttributeMatrix>(featurePath).getSize() == 3);
-  CHECK(ds.getData(DataPath({"Outside", "Misc", "Cell Feature Data"}))->getId() == featureId);
-  for(usize i = 0; i < originalCounts.size(); ++i)
-  {
-    CHECK(ds.getDataRefAs<Int32ArrayType>(countsPath)[i] == originalCounts[i]);
-    if(!clear)
-    {
-      CHECK(ds.getDataRefAs<Int32ArrayType>(nestedOutputPath.createChildPath("NumElements"))[i] == originalCounts[i]);
-    }
-  }
+  image_geometry_feature_test::CheckNestedFeatureAlias(ds, sourcePath, outputPath, clear, original);
 }
 
 TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Reject another geometry element Feature AM", "[SimplnxCore][RotateSampleRefFrameFilter][ClearFeatureAM]")
@@ -1309,13 +1187,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Reject another geometry elem
   const auto featurePath = DataPath({"Input", "Cell Feature Data"});
   const auto* featuresPtr = ds.getDataAs<AttributeMatrix>(featurePath);
   REQUIRE(featuresPtr != nullptr);
-  auto* otherPtr = VertexGeom::Create(ds, "OtherGeometry");
-  REQUIRE(otherPtr != nullptr);
-  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(ds, "Vertices", {featuresPtr->getNumberOfTuples()}, {3}, otherPtr->getId());
-  REQUIRE(verticesPtr != nullptr);
-  otherPtr->setVertices(*verticesPtr);
-  REQUIRE(ds.setAdditionalParent(featuresPtr->getId(), otherPtr->getId()));
-  otherPtr->setVertexAttributeMatrix(*featuresPtr);
+  const auto& otherPtr = image_geometry_feature_test::ShareFeatureMatrixWithVertexGeometry(ds, *featuresPtr);
   RotateSampleRefFrameFilter filter;
   auto result = filter.preflight(ds, MakeFeatureRotateArgs(true));
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
@@ -1323,6 +1195,6 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrameFilter: Reject another geometry elem
   CHECK(result.output_actions.errors()[0].code == -67460);
   CHECK(result.output_actions.errors()[0].message.find(featurePath.toString()) != std::string::npos);
   CHECK(result.output_actions.errors()[0].message.find("OtherGeometry") != std::string::npos);
-  CHECK(otherPtr->getVertexAttributeMatrix() == featuresPtr);
+  CHECK(otherPtr.getVertexAttributeMatrix() == featuresPtr);
   CHECK(featuresPtr->getSize() > 0);
 }

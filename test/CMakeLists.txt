@@ -82,6 +82,8 @@ set(SIMPLNX_TEST_SRCS
   MemorySafetyTest.cpp
   MessageHandlerTest.cpp
   MontageTest.cpp
+  NeighborListComparisonTest.cpp
+  NumericComponentComparisonTest.cpp
   NeighborUtilitiesTest.cpp
   ParallelChunkCodecTest.cpp
   NxInfoTest.cpp

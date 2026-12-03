@@ -8,7 +8,6 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
-#include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 
 #include <catch2/catch.hpp>
@@ -41,24 +40,6 @@ void RunGradMag(IFilter& filter, DataStructure& dataStructure, const DataPath& i
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 }
 
-// A deterministic non-constant pattern with values in [0, 16], representable in EVERY scalar type (incl. uint8/int8) so
-// the full 10-type parity grid can reuse it. Varies along all three axes so the gradient magnitude is non-trivial.
-template <class T>
-std::vector<T> MakeRamp(usize dx, usize dy, usize dz)
-{
-  std::vector<T> v(dx * dy * dz);
-  for(usize z = 0; z < dz; ++z)
-  {
-    for(usize y = 0; y < dy; ++y)
-    {
-      for(usize x = 0; x < dx; ++x)
-      {
-        v[rt::FlatIndex(x, y, z, dx, dy)] = static_cast<T>((3 * x + 2 * y + z) % 17);
-      }
-    }
-  }
-  return v;
-}
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -73,11 +54,7 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeImageFilter: preflight guards", "
   SECTION("multi-component rejected")
   {
     DataStructure dataStructure;
-    const DataPath scalarPath = rt::BuildImageFromPattern<int32>(dataStructure, 6, 6, 1, std::vector<int32>(36, 0));
-    const DataPath vecPath({"Image Geometry", "CellData", "Vec"});
-    auto vecStore = data_store_utilities::CreateDataStore<int32>(dataStructure, vecPath, {1, 6, 6}, {3});
-    const auto& cellAM = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image Geometry", "CellData"}));
-    DataArray<int32>::Create(dataStructure, "Vec", vecStore, cellAM.getId());
+    const DataPath vecPath = rt::BuildThreeComponentImage(dataStructure);
     const DataPath geomPath = vecPath.getParent().getParent();
     GradMagFilterType filter;
     Arguments args;
@@ -95,7 +72,7 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeImageFilter: preflight guards", "
     CAPTURE(scenario);
     unit_test::AlgorithmTestScope algorithmTestScope(scenario);
     DataStructure dataStructure;
-    const std::vector<uint8> field = MakeRamp<uint8>(6, 6, 1);
+    const std::vector<uint8> field = rt::MakeWrappedRamp<uint8>(6, 6, 1);
     const DataPath inputPath = rt::BuildImageFromPattern<uint8>(dataStructure, 6, 6, 1, field);
     GradMagFilterType filter;
     RunGradMag(filter, dataStructure, inputPath, /*useImageSpacing=*/false, &algorithmTestScope);
@@ -105,7 +82,7 @@ TEST_CASE("NXImageProcessing::GradientMagnitudeImageFilter: preflight guards", "
   SECTION("non-unit spacing is accepted when UseImageSpacing is off")
   {
     DataStructure dataStructure;
-    const std::vector<uint8> field = MakeRamp<uint8>(6, 6, 6);
+    const std::vector<uint8> field = rt::MakeWrappedRamp<uint8>(6, 6, 6);
     const DataPath inputPath = rt::BuildImageFromPattern<uint8>(dataStructure, 6, 6, 6, field);
     REQUIRE(dataStructure.getDataRefAs<ImageGeom>(inputPath.getParent().getParent()).setSpacing(FloatVec3Type{2.0f, 1.0f, 1.0f}).valid());
     GradMagFilterType filter;

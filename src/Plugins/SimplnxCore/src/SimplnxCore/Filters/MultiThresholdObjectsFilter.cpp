@@ -4,6 +4,7 @@
 
 #include "SimplnxCore/Filters/Algorithms/MultiThresholdObjects.hpp"
 
+#include "simplnx/Common/NumericBounds.hpp"
 #include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
@@ -54,22 +55,9 @@ struct CheckCustomValueInBounds
   template <typename T>
   Result<> operator()(float64 customValue)
   {
-    float64 minValue = NAN;
-    float64 maxValue = NAN;
-    if constexpr(std::is_floating_point_v<T>)
-    {
-      // Floating Point Types
-      minValue = static_cast<float64>(-std::numeric_limits<T>::max());
-      maxValue = static_cast<float64>(std::numeric_limits<T>::max());
-    }
-    else
-    {
-      // Everything Else
-      minValue = static_cast<float64>(std::numeric_limits<T>::min());
-      maxValue = static_cast<float64>(std::numeric_limits<T>::max());
-    }
-
-    if(customValue < minValue || customValue > maxValue)
+    // For integer masks, a fraction above the maximum is outside the allowed range even if it would truncate to the maximum.
+    const float64 upperValue = std::is_integral_v<T> ? std::ceil(customValue) : customValue;
+    if(ExceedsLowestOf<T>(customValue) || ExceedsMaxOf<T>(upperValue))
     {
       return MakeErrorResult(-100, "Custom value is outside the bounds of the chosen data type!");
     }

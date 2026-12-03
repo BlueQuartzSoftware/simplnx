@@ -42,24 +42,6 @@ void RunMinMaxCurvatureFlow(IFilter& filter, DataStructure& dataStructure, const
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 }
 
-// A deterministic non-constant pattern with values in [0, 16], varying along all three axes so the curvature-flow
-// update (and the min/max stencil gate) is non-trivial.
-template <class T>
-std::vector<T> MakeRamp(usize dx, usize dy, usize dz)
-{
-  std::vector<T> v(dx * dy * dz);
-  for(usize z = 0; z < dz; ++z)
-  {
-    for(usize y = 0; y < dy; ++y)
-    {
-      for(usize x = 0; x < dx; ++x)
-      {
-        v[rt::FlatIndex(x, y, z, dx, dy)] = static_cast<T>((3 * x + 2 * y + z) % 17);
-      }
-    }
-  }
-  return v;
-}
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -76,7 +58,7 @@ TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: preflight guards",
   {
     // The input selection accepts only floating-point elements.
     DataStructure dataStructure;
-    const std::vector<int32> field = MakeRamp<int32>(6, 6, 1);
+    const std::vector<int32> field = rt::MakeWrappedRamp<int32>(6, 6, 1);
     const DataPath inputPath = rt::BuildImageFromPattern<int32>(dataStructure, 6, 6, 1, field);
     MinMaxFilterType filter;
     Arguments args;
@@ -113,7 +95,7 @@ TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: preflight guards",
   SECTION("scalar float input creates a SameAsInputType output")
   {
     DataStructure dataStructure;
-    const std::vector<float32> field = MakeRamp<float32>(6, 6, 1);
+    const std::vector<float32> field = rt::MakeWrappedRamp<float32>(6, 6, 1);
     const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, 6, 6, 1, field);
     MinMaxFilterType filter;
     RunMinMaxCurvatureFlow(filter, dataStructure, inputPath, 0.05, 5u, 2);
@@ -157,7 +139,7 @@ TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: StencilRadius 0 cl
   constexpr usize k_Dx = 12;
   constexpr usize k_Dy = 12;
   constexpr usize k_Dz = 12;
-  const std::vector<float32> field = MakeRamp<float32>(k_Dx, k_Dy, k_Dz);
+  const std::vector<float32> field = rt::MakeWrappedRamp<float32>(k_Dx, k_Dy, k_Dz);
 
   DataStructure ds0;
   const DataPath input0 = rt::BuildImageFromPattern<float32>(ds0, k_Dx, k_Dy, k_Dz, field);
@@ -208,7 +190,7 @@ TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: zero iterations is
   constexpr usize k_Dy = 8;
   constexpr usize k_Dz = 8;
   DataStructure dataStructure;
-  const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, k_Dx, k_Dy, k_Dz, MakeRamp<float32>(k_Dx, k_Dy, k_Dz));
+  const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, k_Dx, k_Dy, k_Dz, rt::MakeWrappedRamp<float32>(k_Dx, k_Dy, k_Dz));
   MinMaxFilterType filter;
   RunMinMaxCurvatureFlow(filter, dataStructure, inputPath, /*timeStep=*/0.05, /*numberOfIterations=*/0u, /*stencilRadius=*/2);
 
