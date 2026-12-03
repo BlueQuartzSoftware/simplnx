@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <iterator>
 #include <limits>
 #include <numeric>
@@ -139,6 +140,64 @@ Result<> GatherCoordinatePages(const Store& vertices, usize vertexCount, nonstd:
   }
   return result;
 }
+
+/**
+ * @brief Sorts indices with a bottom-up merge sort that checks for cancel while it runs.
+ * @param values Indices to sort. They stay a permutation of the input when the sort stops.
+ * @param less Strict weak order on the indices.
+ * @param shouldCancel Stops the sort; the order of values is then unspecified.
+ *
+ * std::sort cannot stop part way. A store that is read through the accessor, such as an
+ * out-of-core store, would keep reading for the whole sort after a cancel request.
+ * Here at most k_CheckInterval comparisons run after the request.
+ */
+template <class LessT>
+void CancellableMergeSort(std::vector<IGeometry::MeshIndexType>& values, LessT less, const std::atomic_bool& shouldCancel)
+{
+  constexpr usize k_RunSize = 32;
+  constexpr usize k_CheckInterval = 1024;
+  const usize count = values.size();
+  for(usize begin = 0; begin < count; begin += k_RunSize)
+  {
+    if(shouldCancel)
+    {
+      return;
+    }
+    const auto first = values.begin() + static_cast<std::ptrdiff_t>(begin);
+    std::sort(first, first + static_cast<std::ptrdiff_t>(std::min(k_RunSize, count - begin)), less);
+  }
+  if(count <= k_RunSize)
+  {
+    return;
+  }
+
+  std::vector<IGeometry::MeshIndexType> merged(count);
+  usize comparisons = 0;
+  for(usize width = k_RunSize; width < count; width *= 2)
+  {
+    for(usize begin = 0; begin < count; begin += 2 * width)
+    {
+      const usize middle = std::min(begin + width, count);
+      const usize end = std::min(begin + 2 * width, count);
+      usize left = begin;
+      usize right = middle;
+      usize out = begin;
+      while(left < middle && right < end)
+      {
+        // values still holds the complete previous pass, so returning here keeps a permutation.
+        if(++comparisons % k_CheckInterval == 0 && shouldCancel)
+        {
+          return;
+        }
+        merged[out++] = less(values[right], values[left]) ? values[right++] : values[left++];
+      }
+      std::copy(values.begin() + static_cast<std::ptrdiff_t>(left), values.begin() + static_cast<std::ptrdiff_t>(middle), merged.begin() + static_cast<std::ptrdiff_t>(out));
+      out += middle - left;
+      std::copy(values.begin() + static_cast<std::ptrdiff_t>(right), values.begin() + static_cast<std::ptrdiff_t>(end), merged.begin() + static_cast<std::ptrdiff_t>(out));
+    }
+    values.swap(merged);
+  }
+}
 } // namespace
 
 Result<> meshing_utilities::detail::GatherVertexCoordinates(const Float32AbstractDataStoreType& vertices, nonstd::span<const IGeometry::MeshIndexType> indexes, nonstd::span<usize> order,
@@ -219,7 +278,8 @@ std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlon
   else
   {
     // Other stores may mutate internal state even on reads; keep their access serial.
-    std::sort(sorted.begin(), sorted.end(), [&vertexList, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(vertexList, lhs, rhs); });
+    // Their reads can be slow (disk I/O), so this sort stops soon after a cancel request.
+    CancellableMergeSort(sorted, [&vertexList, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(vertexList, lhs, rhs); }, shouldCancel);
   }
   return sorted;
 }

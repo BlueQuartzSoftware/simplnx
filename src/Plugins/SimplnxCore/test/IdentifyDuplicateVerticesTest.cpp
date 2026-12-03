@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -465,4 +466,58 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Ordering uses the wides
   const auto sorted = meshing_utilities::OrderSharedVertices(*geom, std::atomic_bool{false});
   CHECK(sorted.axis == testCase.axis);
   CHECK(sorted.ordering == testCase.ordering);
+}
+
+TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Serial ordering stops after cancel", "[SimplnxCore][IdentifyDuplicateVerticesFilter][P19]")
+{
+  // An OOC-style test double that requests cancel when a chosen number of reads is reached.
+  class CancelingStore : public DataStore<float32>
+  {
+  public:
+    using DataStore<float32>::DataStore;
+    IDataStore::StoreType getStoreType() const override
+    {
+      return IDataStore::StoreType::OutOfCore;
+    }
+    float32 getValue(usize index) const override
+    {
+      if(++Reads == CancelAtRead && CancelPtr != nullptr)
+      {
+        CancelPtr->store(true);
+      }
+      return DataStore<float32>::getValue(index);
+    }
+    mutable usize Reads = 0;
+    usize CancelAtRead = 0;
+    std::atomic_bool* CancelPtr = nullptr;
+  };
+  constexpr usize k_Count = 10000;
+  CancelingStore store({k_Count}, {3}, 0);
+  for(usize i = 0; i < k_Count; ++i)
+  {
+    // Distinct X values in a scrambled order; Y and Z are zero.
+    store.setValue(3 * i, static_cast<float32>((i * 7919) % 10007));
+  }
+
+  std::atomic_bool cancel = false;
+  const auto complete = meshing_utilities::OrderSharedVerticesAlongAxis(meshing_utilities::AxialAlignment::X, store, cancel);
+  const usize totalReads = store.Reads;
+  REQUIRE(std::ranges::is_sorted(complete, [&store](auto lhs, auto rhs) { return store.DataStore<float32>::getValue(3 * lhs) < store.DataStore<float32>::getValue(3 * rhs); }));
+
+  // A request during the first short runs, and two during the merge passes.
+  const usize cancelAtRead = GENERATE_COPY(usize{20}, totalReads / 2, totalReads * 9 / 10);
+  CAPTURE(totalReads, cancelAtRead);
+  store.Reads = 0;
+  store.CancelAtRead = cancelAtRead;
+  store.CancelPtr = &cancel;
+  const auto canceled = meshing_utilities::OrderSharedVerticesAlongAxis(meshing_utilities::AxialAlignment::X, store, cancel);
+  REQUIRE(cancel.load());
+  // The sort checks cancel at least every 1024 comparisons, and each comparison reads at most six values.
+  CHECK(store.Reads - cancelAtRead <= 6 * 1024);
+  CHECK(store.Reads < totalReads);
+  auto permutation = canceled;
+  std::ranges::sort(permutation);
+  std::vector<IGeometry::MeshIndexType> identity(k_Count);
+  std::iota(identity.begin(), identity.end(), 0);
+  CHECK(permutation == identity);
 }
