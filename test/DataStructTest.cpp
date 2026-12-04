@@ -3506,3 +3506,21 @@ TEST_CASE("StringArray factories use only the characters of a bounded name view"
     REQUIRE(dataStructure.getDataAs<StringArray>(expectedPath) != nullptr);
   }
 }
+
+TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[DataStructure][L02]")
+{
+  unit_test::LoadPlugins();
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+
+  const DataPath path({"Image", "Cell Data", "Sub", "X"});
+  auto result = dataStructure.makePath(path);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -10004);
+  REQUIRE_FALSE(dataStructure.containsData(path));
+  REQUIRE_FALSE(dataStructure.containsData(path.getParent()));
+  REQUIRE(dataStructure.getDataAs<AttributeMatrix>(DataPath({"Image", "Cell Data"})) == cellDataPtr);
+}

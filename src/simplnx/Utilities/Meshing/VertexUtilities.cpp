@@ -5,11 +5,19 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
+#include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
 
+#ifdef SIMPLNX_ENABLE_MULTICORE
+#include <tbb/parallel_sort.h>
+#endif
+
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <span>
@@ -133,51 +141,62 @@ Result<> GatherCoordinatePages(const Store& vertices, usize vertexCount, nonstd:
   return result;
 }
 
-// Uses Hoare's method for speed
-IGeometry::MeshIndexType ProcessSection(std::vector<IGeometry::MeshIndexType>& sorted, IGeometry::MeshIndexType begin, IGeometry::MeshIndexType end,
-                                        const INodeGeometry0D::SharedVertexListType::StoreType& vertices, IGeometry::MeshIndexType offset)
+/**
+ * @brief Sorts indices with a bottom-up merge sort that checks for cancel while it runs.
+ * @param values Indices to sort. They stay a permutation of the input when the sort stops.
+ * @param less Strict weak order on the indices.
+ * @param shouldCancel Stops the sort; the order of values is then unspecified.
+ *
+ * std::sort cannot stop part way. A store that is read through the accessor, such as an
+ * out-of-core store, would keep reading for the whole sort after a cancel request.
+ * Here at most k_CheckInterval comparisons run after the request.
+ */
+template <class LessT>
+void CancellableMergeSort(std::vector<IGeometry::MeshIndexType>& values, LessT less, const std::atomic_bool& shouldCancel)
 {
-  const INodeGeometry0D::SharedVertexListType::value_type threshold = vertices[(sorted[begin] * 3) + offset];
-
-  IGeometry::MeshIndexType front = begin;
-  IGeometry::MeshIndexType back = end;
-
-  while(true)
+  constexpr usize k_RunSize = 32;
+  constexpr usize k_CheckInterval = 1024;
+  const usize count = values.size();
+  for(usize begin = 0; begin < count; begin += k_RunSize)
   {
-    while(vertices[(sorted[front] * 3) + offset] < threshold)
+    if(shouldCancel)
     {
-      front++;
+      return;
     }
-
-    while(vertices[(sorted[back] * 3) + offset] > threshold)
-    {
-      back--;
-    }
-
-    if(front >= back)
-    {
-      return back;
-    }
-
-    std::swap(sorted[front], sorted[back]);
-    front++;
-    back--;
+    const auto first = values.begin() + static_cast<std::ptrdiff_t>(begin);
+    std::sort(first, first + static_cast<std::ptrdiff_t>(std::min(k_RunSize, count - begin)), less);
   }
-}
-
-void QuickSortVertices(std::vector<IGeometry::MeshIndexType>& sorted, IGeometry::MeshIndexType begin, IGeometry::MeshIndexType end, const INodeGeometry0D::SharedVertexListType::StoreType& vertices,
-                       IGeometry::MeshIndexType offset, const std::atomic_bool& shouldCancel)
-{
-  if(begin >= end || shouldCancel)
+  if(count <= k_RunSize)
   {
     return;
   }
 
-  IGeometry::MeshIndexType next = ProcessSection(sorted, begin, end, vertices, offset);
-
-  // Recurse
-  QuickSortVertices(sorted, begin, next, vertices, offset, shouldCancel);
-  QuickSortVertices(sorted, next + 1, end, vertices, offset, shouldCancel);
+  std::vector<IGeometry::MeshIndexType> merged(count);
+  usize comparisons = 0;
+  for(usize width = k_RunSize; width < count; width *= 2)
+  {
+    for(usize begin = 0; begin < count; begin += 2 * width)
+    {
+      const usize middle = std::min(begin + width, count);
+      const usize end = std::min(begin + 2 * width, count);
+      usize left = begin;
+      usize right = middle;
+      usize out = begin;
+      while(left < middle && right < end)
+      {
+        // values still holds the complete previous pass, so returning here keeps a permutation.
+        if(++comparisons % k_CheckInterval == 0 && shouldCancel)
+        {
+          return;
+        }
+        merged[out++] = less(values[right], values[left]) ? values[right++] : values[left++];
+      }
+      std::copy(values.begin() + static_cast<std::ptrdiff_t>(left), values.begin() + static_cast<std::ptrdiff_t>(middle), merged.begin() + static_cast<std::ptrdiff_t>(out));
+      out += middle - left;
+      std::copy(values.begin() + static_cast<std::ptrdiff_t>(right), values.begin() + static_cast<std::ptrdiff_t>(end), merged.begin() + static_cast<std::ptrdiff_t>(out));
+    }
+    values.swap(merged);
+  }
 }
 } // namespace
 
@@ -203,17 +222,10 @@ Result<> meshing_utilities::detail::GatherVertexCoordinates(const ITemporaryReco
 
 meshing_utilities::SortedVerticesList meshing_utilities::OrderSharedVertices(const nx::core::INodeGeometry0D& geom, const std::atomic_bool& shouldCancel)
 {
-  const BoundingBox3DfType& bounds = geom.getBoundingBox();
-
-  const FloatVec3Type diff = bounds.sideLengths();
-
-  // Inverse of to_underlying
-  const AxialAlignment axis = static_cast<AxialAlignment>(std::distance(diff.begin(), std::ranges::max_element(diff)));
-
-  // Getting the verts list by ref here for the validation in the ref function
-  const INodeGeometry0D::SharedVertexListType::StoreType& vertexListStore = geom.getVerticesRef().getDataStoreRef();
-
-  return {.axis = axis, .ordering = std::move(OrderSharedVerticesAlongAxis(axis, vertexListStore, shouldCancel))};
+  const FloatVec3Type sideLengths = geom.getBoundingBox().sideLengths();
+  // The first axis wins a tie in extent.
+  const auto axis = static_cast<AxialAlignment>(std::distance(sideLengths.begin(), std::ranges::max_element(sideLengths)));
+  return {.axis = axis, .ordering = OrderSharedVerticesAlongAxis(axis, geom.getVerticesRef().getDataStoreRef(), shouldCancel)};
 }
 
 std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlongAxis(nx::core::meshing_utilities::AxialAlignment axis,
@@ -221,58 +233,67 @@ std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlon
 {
   std::vector<IGeometry::MeshIndexType> sorted(vertexList.getNumberOfTuples());
   std::iota(sorted.begin(), sorted.end(), 0);
+  if(shouldCancel)
+  {
+    return sorted;
+  }
 
-  QuickSortVertices(sorted, 0, sorted.size() - 1, vertexList, to_underlying(axis), shouldCancel);
-
+  const auto compare = [axis](const auto& vertices, IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) {
+    for(usize c = 0; c < 3; ++c)
+    {
+      const usize offset = (static_cast<usize>(axis) + c) % 3;
+      const float32 left = vertices[lhs * 3 + offset];
+      const float32 right = vertices[rhs * 3 + offset];
+      // NaNs follow numbers on each axis to preserve a strict weak order.
+      const bool leftNaN = std::isnan(left);
+      const bool rightNaN = std::isnan(right);
+      if(leftNaN != rightNaN)
+      {
+        return !leftNaN;
+      }
+      if(left < right)
+      {
+        return true;
+      }
+      if(left > right)
+      {
+        return false;
+      }
+    }
+    // The first input instance precedes all copies, including signed zeros.
+    return lhs < rhs;
+  };
+  if(const auto* storePtr = dynamic_cast<const DataStore<float32>*>(&vertexList); vertexList.getStoreType() == IDataStore::StoreType::InMemory && storePtr != nullptr)
+  {
+    // This resident buffer stays alive and unchanged until the synchronous sort joins.
+    // Workers read only the buffer, never the store API.
+    const float32* dataPtr = storePtr->data();
+    const auto residentCompare = [dataPtr, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(dataPtr, lhs, rhs); };
+#ifdef SIMPLNX_ENABLE_MULTICORE
+    tbb::parallel_sort(sorted.begin(), sorted.end(), residentCompare);
+#else
+    std::sort(sorted.begin(), sorted.end(), residentCompare);
+#endif
+  }
+  else
+  {
+    // Other stores may mutate internal state even on reads; keep their access serial.
+    // Their reads can be slow (disk I/O), so this sort stops soon after a cancel request.
+    CancellableMergeSort(sorted, [&vertexList, &compare](IGeometry::MeshIndexType lhs, IGeometry::MeshIndexType rhs) { return compare(vertexList, lhs, rhs); }, shouldCancel);
+  }
   return sorted;
 }
 
 bool meshing_utilities::HasDuplicateVertices(const IGeometry::SharedVertexListType::StoreType& verts, const nx::core::meshing_utilities::SortedVerticesList& sortedVertices)
 {
-  using VertTType = INodeGeometry0D::SharedVertexListType::value_type;
-
-  // Leverage ordering assumptions to speed up duplicate checks
-  std::array<IGeometry::MeshIndexType, 3> offset{};
-
-  switch(sortedVertices.axis)
+  for(usize i = 1; i < sortedVertices.ordering.size(); ++i)
   {
-  case meshing_utilities::AxialAlignment::X: {
-    offset = {0, 1, 2};
-    break;
-  }
-  case meshing_utilities::AxialAlignment::Y: {
-    offset = {1, 2, 0};
-    break;
-  }
-  case meshing_utilities::AxialAlignment::Z: {
-    offset = {2, 1, 0};
-    break;
-  }
-  }
-
-  for(usize i = 1; i < sortedVertices.ordering.size(); i++)
-  {
-    const IGeometry::MeshIndexType prevIndex = sortedVertices.ordering[i - 1] * 3;
-    const IGeometry::MeshIndexType currentIndex = sortedVertices.ordering[i] * 3;
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[0]] - verts[currentIndex + offset[0]]))
+    const IGeometry::MeshIndexType previous = sortedVertices.ordering[i - 1] * 3;
+    const IGeometry::MeshIndexType current = sortedVertices.ordering[i] * 3;
+    if(verts[previous] == verts[current] && verts[previous + 1] == verts[current + 1] && verts[previous + 2] == verts[current + 2])
     {
-      // value on first axis is different; proceed to next iteration
-      continue;
+      return true;
     }
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[1]] - verts[currentIndex + offset[1]]))
-    {
-      // value on second axis is different; proceed to next iteration
-      continue;
-    }
-    if(std::numeric_limits<VertTType>::epsilon() < std::fabs(verts[prevIndex + offset[2]] - verts[currentIndex + offset[2]]))
-    {
-      // value on third axis is different; proceed to next iteration
-      continue;
-    }
-
-    // Duplicate found break
-    return true;
   }
-
   return false;
 }

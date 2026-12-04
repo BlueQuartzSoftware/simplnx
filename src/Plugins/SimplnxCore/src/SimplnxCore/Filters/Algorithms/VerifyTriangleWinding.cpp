@@ -506,6 +506,10 @@ Result<> VerifyTriangleWinding::operator()()
   m_MessageHandler.sendInfoMessage("Checking for duplicates - sorting vertices");
   const meshing_utilities::SortedVerticesList sortedVerticesList =
       meshing_utilities::OrderSharedVertices(m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path), m_ShouldCancel);
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
 
   m_MessageHandler.sendInfoMessage("Checking for duplicates - validating");
   auto& triGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->target_geometry_path);

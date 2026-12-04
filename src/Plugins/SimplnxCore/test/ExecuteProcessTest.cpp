@@ -12,6 +12,7 @@
 #include "SimplnxCore/Filters/Algorithms/ExecuteProcess.hpp"
 #include "SimplnxCore/Filters/ExecuteProcessFilter.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -184,5 +185,38 @@ TEST_CASE("SimplnxCore::ExecuteProcessFilter: Execution captures standard error"
   // The log must therefore hold each marker exactly once.
   CHECK(CountOccurrences(logText, "C01_STDOUT") == 1);
   CHECK(CountOccurrences(logText, "C01_STDERR") == 1);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ExecuteProcessFilter: Process output is logged exactly once", "[SimplnxCore][ExecuteProcessFilter][L16]")
+{
+  unit_test::LoadPlugins();
+
+  const bool blocking = GENERATE(true, false);
+  CAPTURE(blocking);
+  ExecuteProcessFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  const fs::path processOutput = fs::path(unit_test::k_BinaryTestOutputDir.view()) / (blocking ? "L16_blocking.txt" : "L16_nonblocking.txt");
+  // CMake is available on all build/test platforms. A single quoted argument preserves the embedded newline.
+  const std::string testCommand = "cmake -E echo \"L16_unique_first_line\nL16_unique_second_line\"";
+  const std::string expectedOutput = "L16_unique_first_line\nL16_unique_second_line\n";
+  args.insertOrAssign(ExecuteProcessFilter::k_Arguments_Key, std::make_any<StringParameter::ValueType>(testCommand));
+  args.insertOrAssign(ExecuteProcessFilter::k_Blocking_Key, std::make_any<bool>(blocking));
+  args.insertOrAssign(ExecuteProcessFilter::k_Timeout_Key, std::make_any<int32>(5000));
+  args.insertOrAssign(ExecuteProcessFilter::k_OutputLogFile_Key, std::make_any<FileSystemPathParameter::ValueType>(processOutput));
+
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // On Windows the child writes CRLF and the filter's text-mode log adds one more CR. Remove every CR, then compare the
+  // whole file exactly, so a repeated block still fails.
+  std::ifstream processOutputFile(processOutput, std::ios_base::in | std::ios_base::binary);
+  REQUIRE(processOutputFile.is_open());
+  std::stringstream buffer;
+  buffer << processOutputFile.rdbuf();
+  std::string logContent = buffer.str();
+  std::erase(logContent, '\r');
+  CHECK(logContent == expectedOutput);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

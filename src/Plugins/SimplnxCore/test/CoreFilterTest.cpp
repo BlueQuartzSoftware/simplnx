@@ -4,11 +4,14 @@
 
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Core/Application.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -160,4 +163,34 @@ TEST_CASE("SimplnxCore::CreateDataGroupFilter: SIMPL Backwards Compatibility", "
   const fs::path fixturePath = fs::path(nx::core::unit_test::k_SourceDir.view()) / "test" / "simpl_conversion" / version / "CreateDataGroupFilter.json";
   const auto args = unit_test::LoadSIMPLConversionArguments(fixturePath, FilterTraits<CreateDataGroupFilter>::uuid);
   CHECK(args.value<DataPath>(CreateDataGroupFilter::k_DataObjectPath) == DataPath({"DataContainer"}));
+}
+
+TEST_CASE("SimplnxCore::CreateDataGroupFilter rejects a path below an Attribute Matrix", "[SimplnxCore][CreateDataGroupFilter][L02]")
+{
+  unit_test::LoadPlugins();
+  DataStructure dataStructure;
+  auto* imagePtr = DataGroup::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imagePtr->getId()) != nullptr);
+
+  CreateDataGroupFilter filter;
+  Arguments args;
+  const DataPath path({"Image", "Cell Data", "Sub", "X"});
+  args.insert(CreateDataGroupFilter::k_DataObjectPath, std::make_any<DataPath>(path));
+  SECTION("Pipeline preflight applies creation actions")
+  {
+    Pipeline pipeline;
+    auto pipelineFilter = std::make_shared<PipelineFilter>(filter.clone(), args);
+    REQUIRE(pipeline.push_back(pipelineFilter));
+    REQUIRE_FALSE(pipeline.preflight(dataStructure, std::atomic_bool{false}));
+    REQUIRE_FALSE(pipelineFilter->getErrors().empty());
+    REQUIRE(pipelineFilter->getErrors().front().code == -5301);
+  }
+  SECTION("Execute applies creation actions")
+  {
+    auto result = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().front().code == -5301);
+  }
+  REQUIRE_FALSE(dataStructure.containsData(path));
 }

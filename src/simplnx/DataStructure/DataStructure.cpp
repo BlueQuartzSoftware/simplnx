@@ -266,6 +266,11 @@ Result<LinkedPath> DataStructure::makePath(const DataPath& path)
       if(dataPtr == nullptr)
       {
         dataPtr = DataGroup::Create(*this, name, pathIds.back());
+        if(dataPtr == nullptr)
+        {
+          return nx::core::MakeErrorResult<LinkedPath>(-10004,
+                                                       fmt::format("Cannot create DataGroup '{}' in path '{}': parent '{}' does not accept a DataGroup.", name, path.toString(), parentPtr->getName()));
+        }
         createdIds.push_back(dataPtr->getId());
       }
       pathIds.push_back(dataPtr->getId());
