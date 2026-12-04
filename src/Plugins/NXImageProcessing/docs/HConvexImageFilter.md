@@ -60,7 +60,7 @@ If the filter stops with an error or is cancelled, the output array can hold par
 
 ## Example Pipelines
 
-The **Grayscale Surface-Defect Morphology** bookmark uses Height 20 to measure bright features in a defect intensity image. [Example pipeline guide](https://github.com/BlueQuartzSoftware/simplnx/blob/develop/src/Plugins/NXImageProcessing/pipelines/11_Grayscale_Surface-Defect_Morphology/11_Grayscale_Surface-Defect_Morphology.md)
++ 11_Grayscale_Surface-Defect_Morphology.d3dpipeline
 
 ## License & Copyright
 
