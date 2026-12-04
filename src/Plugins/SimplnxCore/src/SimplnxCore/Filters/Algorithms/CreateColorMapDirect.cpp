@@ -159,28 +159,22 @@ template <typename T, typename DataAccess>
 class CreateColorMapImpl
 {
 public:
-  CreateColorMapImpl(DataAccess dataAccess, usize numTuples, const std::vector<float32>& binPoints, const std::vector<float32>& controlPoints, int numControlColors,
+  CreateColorMapImpl(DataAccess dataAccess, usize numTuples, const std::vector<float64>& binPoints, const std::vector<float32>& controlPoints, int numControlColors,
                      const std::vector<uint8>& invalidColor)
   : m_DataAccess(dataAccess)
   , m_BinPoints(binPoints)
-  , m_ArrayMin(m_DataAccess.inputValue(0))
-  , m_ArrayMax(m_DataAccess.inputValue(0))
   , m_NumControlColors(numControlColors)
   , m_ControlPoints(controlPoints)
   , m_InvalidColor(invalidColor)
   {
-    for(usize i = 1; i < numTuples; i++)
+    color_table_utilities::FiniteScalarRange<T> range;
+    for(usize i = 0; i < numTuples; ++i)
     {
-      const T value = m_DataAccess.inputValue(i);
-      if(value < m_ArrayMin)
-      {
-        m_ArrayMin = value;
-      }
-      if(value > m_ArrayMax)
-      {
-        m_ArrayMax = value;
-      }
+      range.add(m_DataAccess.inputValue(i));
     }
+    const auto [minimum, maximum] = range.values();
+    m_ArrayMin = minimum;
+    m_ArrayMax = maximum;
   }
 
   template <typename K>
@@ -196,7 +190,7 @@ public:
         continue;
       }
 
-      const float32 normalizedValue = color_table_utilities::NormalizeValue(m_DataAccess.inputValue(i), m_ArrayMin, m_ArrayMax);
+      const float64 normalizedValue = color_table_utilities::NormalizeValue(m_DataAccess.inputValue(i), m_ArrayMin, m_ArrayMax);
       const std::array<uint8, 3> rgb = color_table_utilities::ComputeRgbFromControlPoints(normalizedValue, m_BinPoints, m_ControlPoints, static_cast<usize>(m_NumControlColors));
       m_DataAccess.setColor(i, rgb[0], rgb[1], rgb[2]);
     }
@@ -224,9 +218,9 @@ public:
 
 private:
   DataAccess m_DataAccess;
-  const std::vector<float32>& m_BinPoints;
-  T m_ArrayMin;
-  T m_ArrayMax;
+  const std::vector<float64>& m_BinPoints;
+  T m_ArrayMin{};
+  T m_ArrayMax{};
   int m_NumControlColors;
   const std::vector<float32>& m_ControlPoints;
   const std::vector<uint8>& m_InvalidColor;
@@ -252,7 +246,7 @@ struct GenerateColorArrayFunctor
     // Control points store scalar position followed by RGB components.
     const usize numControlColors = controlPoints.size() / k_ControlPointCompSize;
 
-    std::vector<float32> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
+    std::vector<float64> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
 
     auto& colorStoreRef = dataStructure.getDataRefAs<UInt8ArrayType>(inputValues->rgb_array_path).getDataStoreRef();
 

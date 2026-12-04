@@ -1,9 +1,10 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include <algorithm>
 #include <any>
 #include <array>
 #include <catch2/catch.hpp>
+#include <cmath>
 #include <filesystem>
-#include <fstream>
 #include <memory>
 
 #include <nonstd/span.hpp>
@@ -20,7 +21,6 @@
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
-#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <limits>
 
@@ -31,22 +31,6 @@ namespace
 {
 const fs::path k_TestFilesDir = fs::path(nx::core::unit_test::k_DREAM3DDataDir.str()) / "TestFiles" / "generate_color_table_test";
 const fs::path k_InputImageFilePath = k_TestFilesDir / "ColorTableTestFile.txt";
-
-const fs::path k_BlackBlueWhitePresetPath = k_TestFilesDir / "BlackBlueWhite.txt";
-const fs::path k_BlackOrangeWhitePresetPath = k_TestFilesDir / "BlackOrangeWhite.txt";
-const fs::path k_BlackBodyRadiationPresetPath = k_TestFilesDir / "BlackBodyRadiation.txt";
-const fs::path k_BlueToYellowPresetPath = k_TestFilesDir / "BlueToYellow.txt";
-const fs::path k_ColdAndHotPresetPath = k_TestFilesDir / "ColdAndHot.txt";
-const fs::path k_GrayscalePresetPath = k_TestFilesDir / "Grayscale.txt";
-const fs::path k_HazePresetPath = k_TestFilesDir / "Haze.txt";
-const fs::path k_HSVPresetPath = k_TestFilesDir / "Hsv.txt";
-const fs::path k_JetPresetPath = k_TestFilesDir / "Jet.txt";
-const fs::path k_RainbowBlendedBlackPresetPath = k_TestFilesDir / "RainbowBlendedBlack.txt";
-const fs::path k_RainbowBlendedGreyPresetPath = k_TestFilesDir / "RainbowBlendedGrey.txt";
-const fs::path k_RainbowBlendedWhitePresetPath = k_TestFilesDir / "RainbowBlendedWhite.txt";
-const fs::path k_RainbowDesaturatedPresetPath = k_TestFilesDir / "RainbowDesaturated.txt";
-const fs::path k_RainbowPresetPath = k_TestFilesDir / "Rainbow.txt";
-const fs::path k_XRayPresetPath = k_TestFilesDir / "XRay.txt";
 
 const std::string k_BlackBlueWhitePresetName = "Black, Blue and White";
 const std::string k_BlackOrangeWhitePresetName = "Black, Orange and White";
@@ -75,6 +59,32 @@ constexpr std::array<std::array<uint8, 3>, 7> k_BenchmarkExpectedColors = {std::
 const DataPath k_BenchmarkInputPath({"Color Map Input"});
 const std::string k_BenchmarkOutputName = "Color Map RGB";
 const DataPath k_BenchmarkOutputPath({k_BenchmarkOutputName});
+
+std::array<uint8, 3> ExpectedColorFromRawPreset(float32 sample, const std::vector<float32>& controls)
+{
+  // The archived inputs span [-1, 1]. Use the original preset positions as the
+  // interpolation domain so the test is independent of the normalized bins.
+  constexpr usize k_ControlSize = 4;
+  const usize last = controls.size() - k_ControlSize;
+  const float64 position = std::lerp(static_cast<float64>(controls.front()), static_cast<float64>(controls[last]), (static_cast<float64>(sample) + 1.0) / 2.0);
+  usize right = k_ControlSize;
+  while(right < last && controls[right] < position)
+  {
+    right += k_ControlSize;
+  }
+  const usize left = right - k_ControlSize;
+  const float64 leftPosition = controls[left];
+  const float64 rightPosition = controls[right];
+  const float64 fraction = (position - leftPosition) / (rightPosition - leftPosition);
+  std::array<uint8, 3> rgb{};
+  for(usize channel = 0; channel < rgb.size(); ++channel)
+  {
+    const float64 low = controls[left + channel + 1];
+    const float64 high = controls[right + channel + 1];
+    rgb[channel] = static_cast<uint8>(std::lerp(low, high, fraction) * 255.0);
+  }
+  return rgb;
+}
 
 std::map<std::string, nlohmann::json> ReadPresets()
 {
@@ -126,97 +136,81 @@ TEST_CASE("SimplnxCore::CreateColorMapFilter: Valid filter execution")
   // Apply the selected color preset.
   const CreateColorMapFilter filter;
   Arguments args;
-  fs::path presetFilePath;
 
   SECTION(k_BlackBlueWhitePresetName)
   {
     REQUIRE(!presetsMap[k_BlackBlueWhitePresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_BlackBlueWhitePresetName));
-    presetFilePath = k_BlackBlueWhitePresetPath;
   }
   SECTION(k_BlackOrangeWhitePresetName)
   {
     REQUIRE(!presetsMap[k_BlackOrangeWhitePresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_BlackOrangeWhitePresetName));
-    presetFilePath = k_BlackOrangeWhitePresetPath;
   }
   SECTION(k_BlackBodyRadiationPresetName)
   {
     REQUIRE(!presetsMap[k_BlackBodyRadiationPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_BlackBodyRadiationPresetName));
-    presetFilePath = k_BlackBodyRadiationPresetPath;
   }
   SECTION(k_BlueToYellowPresetName)
   {
     REQUIRE(!presetsMap[k_BlueToYellowPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_BlueToYellowPresetName));
-    presetFilePath = k_BlueToYellowPresetPath;
   }
   SECTION(k_ColdAndHotPresetName)
   {
     REQUIRE(!presetsMap[k_ColdAndHotPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_ColdAndHotPresetName));
-    presetFilePath = k_ColdAndHotPresetPath;
   }
   SECTION(k_GrayscalePresetName)
   {
     REQUIRE(!presetsMap[k_GrayscalePresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_GrayscalePresetName));
-    presetFilePath = k_GrayscalePresetPath;
   }
   SECTION(k_HazePresetName)
   {
     REQUIRE(!presetsMap[k_HazePresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_HazePresetName));
-    presetFilePath = k_HazePresetPath;
   }
   SECTION(k_HSVPresetName)
   {
     REQUIRE(!presetsMap[k_HSVPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_HSVPresetName));
-    presetFilePath = k_HSVPresetPath;
   }
   SECTION(k_JetPresetName)
   {
     REQUIRE(!presetsMap[k_JetPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_JetPresetName));
-    presetFilePath = k_JetPresetPath;
   }
   SECTION(k_RainbowBlendedBlackPresetName)
   {
     REQUIRE(!presetsMap[k_RainbowBlendedBlackPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_RainbowBlendedBlackPresetName));
-    presetFilePath = k_RainbowBlendedBlackPresetPath;
   }
   SECTION(k_RainbowBlendedGreyPresetName)
   {
     REQUIRE(!presetsMap[k_RainbowBlendedGreyPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_RainbowBlendedGreyPresetName));
-    presetFilePath = k_RainbowBlendedGreyPresetPath;
   }
   SECTION(k_RainbowBlendedWhitePresetName)
   {
     REQUIRE(!presetsMap[k_RainbowBlendedWhitePresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_RainbowBlendedWhitePresetName));
-    presetFilePath = k_RainbowBlendedWhitePresetPath;
   }
   SECTION(k_RainbowDesaturatedPresetName)
   {
     REQUIRE(!presetsMap[k_RainbowDesaturatedPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_RainbowDesaturatedPresetName));
-    presetFilePath = k_RainbowDesaturatedPresetPath;
   }
   SECTION(k_RainbowPresetName)
   {
     REQUIRE(!presetsMap[k_RainbowPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_RainbowPresetName));
-    presetFilePath = k_RainbowPresetPath;
   }
   SECTION(k_XRayPresetName)
   {
     REQUIRE(!presetsMap[k_XRayPresetName].empty());
     args.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<std::string>(k_XRayPresetName));
-    presetFilePath = k_XRayPresetPath;
   }
 
   {
@@ -226,27 +220,36 @@ TEST_CASE("SimplnxCore::CreateColorMapFilter: Valid filter execution")
     IFilter::ExecuteResult executeResult = scope.executeFilter(filter, dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 
-    // Validate the generated colors.
-    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath{{"CI_RGB"}}));
-    const UInt8ArrayType& resultArray = dataStructure.getDataRefAs<UInt8ArrayType>(DataPath{{"CI_RGB"}});
-    const AbstractDataStore<uint8>& resultStore = resultArray.getDataStoreRef();
+    const auto presetName = args.value<std::string>(CreateColorMapFilter::k_SelectedPreset_Key);
+    CAPTURE(presetName);
+    const auto controls = presetsMap.at(presetName).at("RGBPoints").get<std::vector<float32>>();
+    REQUIRE(controls.size() >= 8);
+    REQUIRE(controls.size() % 4 == 0);
+    const DataPath inputPath({constants::k_ConfidenceIndexWithSpaces.str()});
+    const DataPath resultPath({"CI_RGB"});
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(inputPath));
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(resultPath));
+    const auto& inputStore = dataStructure.getDataRefAs<Float32ArrayType>(inputPath).getDataStoreRef();
+    const auto& resultArray = dataStructure.getDataRefAs<UInt8ArrayType>(resultPath);
+    const auto& resultStore = resultArray.getDataStoreRef();
+    REQUIRE(resultArray.getNumberOfComponents() == 3);
+    REQUIRE(resultArray.getNumberOfTuples() == inputStore.getNumberOfTuples());
 
-    std::string buf;
-    std::ifstream inStream(presetFilePath);
-    usize currentLine = 0;
-    while(!inStream.eof())
+    float32 minimum = 1.0F;
+    float32 maximum = -1.0F;
+    for(usize tuple = 0; tuple < inputStore.getNumberOfTuples(); ++tuple)
     {
-      std::getline(inStream, buf);
-      std::vector<std::string> list = string_utilities::Split(buf, ',');
-      for(int i = 0; i < list.size(); i++)
+      const float32 sample = inputStore.getValue(tuple);
+      minimum = std::min(minimum, sample);
+      maximum = std::max(maximum, sample);
+      const auto expected = ExpectedColorFromRawPreset(sample, controls);
+      for(usize channel = 0; channel < expected.size(); ++channel)
       {
-        REQUIRE_NOTHROW(std::stoi(list[i]));
-        const uint8 exemplar = std::stoi(list[i]);
-        const uint8 generated = resultStore.getComponentValue(currentLine, i);
-        REQUIRE(exemplar == generated);
+        REQUIRE(static_cast<int>(resultStore.getComponentValue(tuple, channel)) == static_cast<int>(expected[channel]));
       }
-      currentLine++;
     }
+    CHECK(minimum == -1.0F);
+    CHECK(maximum == 1.0F);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -287,7 +290,7 @@ TEST_CASE("SimplnxCore::ColorTableUtilities: RGB interpolation helpers", "[Simpl
 {
   // Two-color black->white map. Flattened control points: {A, R, G, B} per color.
   const std::vector<float32> twoColor = {0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F};
-  const std::vector<float32> binPoints2 = color_table_utilities::NormalizeBinPoints(twoColor);
+  const auto binPoints2 = color_table_utilities::NormalizeBinPoints(twoColor);
   REQUIRE(binPoints2.size() == 2);
   REQUIRE(binPoints2[0] == Approx(0.0F));
   REQUIRE(binPoints2[1] == Approx(1.0F));
@@ -300,7 +303,7 @@ TEST_CASE("SimplnxCore::ColorTableUtilities: RGB interpolation helpers", "[Simpl
 
   // Three-color map with non-[0,1] A-values -> normalized bin points {0, 0.5, 1}.
   const std::vector<float32> threeColor = {0.0F, 0.0F, 0.0F, 0.0F, 5.0F, 1.0F, 0.0F, 0.0F, 10.0F, 0.0F, 0.0F, 1.0F};
-  const std::vector<float32> binPoints3 = color_table_utilities::NormalizeBinPoints(threeColor);
+  const auto binPoints3 = color_table_utilities::NormalizeBinPoints(threeColor);
   REQUIRE(binPoints3[1] == Approx(0.5F));
   const std::array<uint8, 3> pureRed = color_table_utilities::ComputeRgbFromControlPoints(0.5F, binPoints3, threeColor, 3);
   REQUIRE(pureRed[0] == 255);
@@ -310,6 +313,10 @@ TEST_CASE("SimplnxCore::ColorTableUtilities: RGB interpolation helpers", "[Simpl
   // min == max guard: normalized value is 0.0 regardless of value.
   REQUIRE(color_table_utilities::NormalizeValue<int32>(5, 5, 5) == Approx(0.0F));
   REQUIRE(color_table_utilities::NormalizeValue<float32>(2.0F, 0.0F, 4.0F) == Approx(0.5F));
+
+  CHECK(color_table_utilities::NormalizeValue(false, false, true) == 0.0);
+  CHECK(color_table_utilities::NormalizeValue(true, false, true) == 1.0);
+  CHECK(color_table_utilities::NormalizeValue(true, true, true) == 0.0);
 
   // Negative-min normalization: differences must be handled without signed-integer overflow.
   REQUIRE(color_table_utilities::NormalizeValue<int32>(-8, -8, 7) == Approx(0.0F));
@@ -328,9 +335,29 @@ TEST_CASE("SimplnxCore::ColorTableUtilities: RGB interpolation helpers", "[Simpl
 
   // Degenerate bin points: a single control color must not produce NaN from a 0/0 divide.
   const std::vector<float32> singleColor = {0.5F, 1.0F, 0.0F, 0.0F};
-  const std::vector<float32> binPoints1 = color_table_utilities::NormalizeBinPoints(singleColor);
+  const auto binPoints1 = color_table_utilities::NormalizeBinPoints(singleColor);
   REQUIRE(binPoints1.size() == 1);
   REQUIRE(binPoints1[0] == Approx(0.0F));
+}
+
+TEST_CASE("SimplnxCore::ColorTableUtilities: color map parity samples an exact palette knot", "[SimplnxCore][ColorTableUtilities][WriteImageParity]")
+{
+  const auto controls = color_table_utilities::ExtractControlPoints("Blue Orange (divergent)");
+  SIMPLNX_RESULT_REQUIRE_VALID(controls);
+  const auto bins = color_table_utilities::NormalizeBinPoints(controls.value());
+  // This ratio meets the authored control point exactly before any narrowing of the bins.
+  const auto normalized = color_table_utilities::NormalizeValue(uint32{68595676}, uint32{0}, uint32{136839579});
+  const std::array<uint8, 3> expectedColor{255, 255, 248};
+  CHECK(color_table_utilities::ComputeRgbFromControlPoints(normalized, bins, controls.value(), bins.size()) == expectedColor);
+}
+
+TEST_CASE("SimplnxCore::ColorTableUtilities: color map parity uses the last repeated endpoint", "[SimplnxCore][ColorTableUtilities][WriteImageParity]")
+{
+  // Black to red, with a second blue control at the final position.
+  const std::vector<float32> points{0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F};
+  const auto bins = color_table_utilities::NormalizeBinPoints(points);
+  const std::array<uint8, 3> expectedLastColor{0, 0, 255};
+  CHECK(color_table_utilities::ComputeRgbFromControlPoints(1.0F, bins, points, 3) == expectedLastColor);
 }
 
 TEST_CASE("SimplnxCore::CreateColorMapFilter: SIMPL Backwards Compatibility", "[SimplnxCore][CreateColorMapFilter][BackwardsCompatibility]")

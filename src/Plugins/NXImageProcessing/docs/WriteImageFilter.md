@@ -62,18 +62,19 @@ This option only affects the written image files. The input Image Geometry and i
 
 ### Inline Color Table (Optional)
 
-Enabling *Create Color Table* converts a single-component **Data Array** to an RGB image using a selected color preset immediately before writing, so there is no need to run the Create Color Map **Filter** as a separate step beforehand. The results are identical to running Create Color Map followed by Write Image.
+Enabling *Create Color Table* converts a single-component **Data Array** to an RGB image using the selected color preset. With the same input values, preset and mask settings, including the masked color, the RGB values before encoding match those from [Create Color Map](../SimplnxCore/CreateColorMapFilter.md). To write that filter's RGB array directly, turn *Create Color Table* off in Write Image.
 
 - *Select Preset...* chooses the color preset (for example grayscale, rainbow, or jet) that is applied to the array's values.
 - When *Create Color Table* is enabled, the **Input Image Data Array** must be a single-component numeric array, but it may be **any** numeric type: int8, uint8, int16, uint16, int32, uint32, int64, uint64, float32, or float64. This is wider than the type restrictions that apply when writing an array's raw pixel values directly (see *Pixel Data Type Support By Format* above), since color-table mode always produces a uint8 RGB image regardless of the input array's type. If the selected array has more than one component, the filter will fail during preflight.
-- Colorization uses bounded source groups and writes one RGB slice at a time. The filter never holds a full RGB volume in memory. The filter first computes the minimum and maximum input values while ignoring the mask. It uses this range to normalize each voxel against the preset's control points.
-- If every voxel in the input array has the same value (a constant array), every voxel normalizes to the same value and is colored using the preset's first control color.
+- Colorization uses bounded source groups and writes one RGB slice at a time. Every slice uses the same range, from the smallest to the largest finite value in the input. Finite values at masked pixels contribute to the range.
+- When the finite minimum and maximum differ, unmasked pixels at those values use the first and last preset colors. If a preset has more than one color at its last position, the maximum uses the last entry.
+- Unmasked NaN and infinity use the first preset color. If all finite values are equal, unmasked finite pixels also use the first preset color.
 
 *Use Mask Array* is a separate, top-level toggle (it is not nested under *Create Color Table*) that assigns a fixed color to "bad" voxels instead of coloring them from the preset:
 
-- *Mask Array* selects a boolean or uint8, single-component array that marks each **Voxel** as good (*true* / non-zero) or bad (*false* / zero).
-- *Masked Color (RGB)* is the RGB triplet written for any voxel marked bad by the mask.
-- The mask is only applied when *Create Color Table* is also enabled. If *Create Color Table* is disabled, *Use Mask Array* and *Masked Color (RGB)* have no effect, since the filter writes the raw pixel data unchanged.
+- *Mask Array* selects a single-component boolean or uint8 array with the same tuple shape `[Z, Y, X]` as the input image. A mask with the same tuple count and a different shape can pass preflight and fail during the write.
+- A false or zero mask value selects *Masked Color (RGB)*, including at a pixel with NaN or infinity. A true or nonzero mask value selects the preset color for that pixel's intensity.
+- The mask affects the output only when *Create Color Table* is enabled.
 
 ### Add Physical Scale Bar (Optional)
 
@@ -109,7 +110,7 @@ The filter selects an algorithm from the storage type of the input **Data Array*
 
 `WriteImageDirect` runs when all applicable arrays use in-memory storage. The algorithm uses the original per-slice extraction path. This path preserves the lowest measured in-memory execution time.
 
-The algorithm reads one selected XY, XZ, or YZ slice. It converts the slice to the required byte layout and writes the slice before it reads the next slice. Color-table output first scans the scalar array in fixed pages to calculate the normalization range. It then colorizes one source slice and its optional mask at a time.
+The algorithm reads one selected XY, XZ, or YZ slice. It converts the slice to the required byte layout and writes the slice before it reads the next slice. Color-table output first scans the scalar array in fixed pages to calculate the finite normalization range. It then colorizes one source slice and its optional mask at a time.
 
 ### Out-of-Core Path
 

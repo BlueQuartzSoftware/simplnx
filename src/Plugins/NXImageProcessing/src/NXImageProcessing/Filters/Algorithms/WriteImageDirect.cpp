@@ -1,8 +1,13 @@
 #include "WriteImageDirect.hpp"
 
+#include "WriteImageColorUtilities.hpp"
+
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/Common/Extent.hpp"
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
+#include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
@@ -20,11 +25,13 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -189,58 +196,43 @@ Result<std::vector<uint8>> ReadMaskSlice(const IDataArray* maskArray, const Exte
  */
 struct ColorizeVolumeFunctor
 {
-  // The operation calculates the range in pages and then colorizes bounded slices.
+  /**
+   * @brief Reads the finite range, then writes one RGB slice at a time.
+   * @tparam T Numeric scalar type stored in the array.
+   * @param dataArrayRef Single-component source array.
+   * @param planeIndex Selects XY, XZ, or YZ.
+   * @param dimX Source width in tuples.
+   * @param dimY Source height in tuples.
+   * @param dimZ Source depth in tuples.
+   * @param sliceExtents Output width, height, and number of slices.
+   * @param binPoints Normalized color-control positions.
+   * @param controlPoints Packed position and RGB controls.
+   * @param maskArray Optional Boolean or UInt8 mask.
+   * @param invalidColor RGB channels for excluded pixels.
+   * @param shouldCancel Stops the scan or slice preparation.
+   * @param writeSlice Encodes and installs a completed slice.
+   * @param reportRange Optional callback for completed range-scan samples.
+   * @param reportRows Optional callback for completed output rows.
+   * @return The first transfer or writer failure, or success.
+   */
   template <typename T>
-  Result<> operator()(const IDataArray& dataArrayRef, usize planeIndex, usize dimX, usize dimY, usize dimZ, usize sliceCount, usize sliceW, usize sliceH, const std::vector<float32>& binPoints,
-                      const std::vector<float32>& controlPoints, usize numControlColors, const IDataArray* maskArray, const std::vector<uint8>& invalidColor, const std::atomic_bool& shouldCancel,
-                      const std::function<Result<>(std::vector<uint8>&, usize)>& writeSlice, const std::function<void(usize, usize)>& reportRange = {},
-                      const std::function<void(usize, usize)>& reportRows = {})
+  Result<> operator()(const IDataArray& dataArrayRef, usize planeIndex, usize dimX, usize dimY, usize dimZ, const write_image_color::SliceExtentsType& sliceExtents,
+                      const std::vector<float64>& binPoints, const std::vector<float32>& controlPoints, const IDataArray* maskArray, const std::vector<uint8>& invalidColor,
+                      const std::atomic_bool& shouldCancel, const std::function<Result<>(std::vector<uint8>&, usize)>& writeSlice, const std::function<void(usize, usize)>& reportRange,
+                      const std::function<void(usize, usize)>& reportRows)
   {
+    const auto& [sliceW, sliceH, sliceCount] = sliceExtents;
+    auto rangeResult = write_image_color::ScanRange<T>(dataArrayRef, shouldCancel, reportRange);
+    if(rangeResult.invalid())
+    {
+      return ConvertResult(std::move(rangeResult));
+    }
+    const auto [minimum, maximum] = rangeResult.value();
+    if(shouldCancel)
+    {
+      return {};
+    }
     const auto& dataStore = dataArrayRef.template getIDataStoreRefAs<AbstractDataStore<T>>();
-    const usize numTuples = dataStore.getNumberOfTuples();
-    if(numTuples == 0)
-    {
-      return MakeErrorResult(-27020, "Input array is empty.");
-    }
-
-    // Include masked values to match Create Color Map range semantics.
-    constexpr usize k_TargetPageBytes = 1024 * 1024;
-    const usize pageElements = std::max<usize>(1, std::min(numTuples, k_TargetPageBytes / sizeof(T)));
-    auto valuePage = std::make_unique<T[]>(pageElements);
-    T arrayMin{};
-    T arrayMax{};
-    bool initialized = false;
-    for(usize offset = 0; offset < numTuples; offset += pageElements)
-    {
-      if(shouldCancel)
-      {
-        return {};
-      }
-      const usize count = std::min(pageElements, numTuples - offset);
-      if(Result<> result = dataStore.copyIntoBuffer(offset, nonstd::span<T>(valuePage.get(), count)); result.invalid())
-      {
-        return result;
-      }
-      for(usize i = 0; i < count; ++i)
-      {
-        if(!initialized)
-        {
-          arrayMin = valuePage[i];
-          arrayMax = valuePage[i];
-          initialized = true;
-        }
-        else
-        {
-          arrayMin = std::min(arrayMin, valuePage[i]);
-          arrayMax = std::max(arrayMax, valuePage[i]);
-        }
-      }
-      if(reportRange)
-      {
-        reportRange(offset + count, numTuples);
-      }
-    }
-
     std::vector<uint8> sliceBuffer(sliceW * sliceH * 3);
 
     for(usize slice = 0; slice < sliceCount; ++slice)
@@ -256,7 +248,7 @@ struct ColorizeVolumeFunctor
       {
         return ConvertResult(std::move(sliceResult));
       }
-      const std::vector<T>& sliceValues = sliceResult.value();
+      auto sliceValues = std::move(sliceResult.value());
       const usize pixelCount = sliceW * sliceH;
       if(sliceValues.size() != pixelCount)
       {
@@ -267,7 +259,7 @@ struct ColorizeVolumeFunctor
       {
         return ConvertResult(std::move(maskResult));
       }
-      const std::vector<uint8>& maskValues = maskResult.value();
+      auto maskValues = std::move(maskResult.value());
       if(maskArray != nullptr && maskValues.size() != pixelCount)
       {
         return MakeErrorResult(-27025, fmt::format("Could not bulk-read mask slice {}. Expected {} values but received {}.", slice, pixelCount, maskValues.size()));
@@ -292,8 +284,8 @@ struct ColorizeVolumeFunctor
           }
 
           const T sourceValue = sliceValues[dstPixel];
-          const float32 nValue = color_table_utilities::NormalizeValue(sourceValue, arrayMin, arrayMax);
-          const std::array<uint8, 3> rgb = color_table_utilities::ComputeRgbFromControlPoints(nValue, binPoints, controlPoints, numControlColors);
+          const float64 normalizedValue = color_table_utilities::NormalizeValue(sourceValue, minimum, maximum);
+          const std::array<uint8, 3> rgb = color_table_utilities::ComputeRgbFromControlPoints(normalizedValue, binPoints, controlPoints, binPoints.size());
           sliceBuffer[dst + 0] = rgb[0];
           sliceBuffer[dst + 1] = rgb[1];
           sliceBuffer[dst + 2] = rgb[2];
@@ -304,8 +296,7 @@ struct ColorizeVolumeFunctor
         }
       }
 
-      auto result = writeSlice(sliceBuffer, slice);
-      if(result.invalid())
+      if(Result<> result = writeSlice(sliceBuffer, slice); result.invalid())
       {
         return result;
       }
@@ -368,13 +359,20 @@ Result<> WriteImageDirect::operator()()
   }
 
   const bool addScaleBar = m_InputValues.add_scale_bar;
-  usize bandHeight = 0;
+  const usize bandHeight = addScaleBar ? scale_bar_renderer::ComputeBandHeight(sliceH) : 0;
+  const write_image_color::SliceExtentsType sliceExtents{sliceW, sliceH, sliceCount};
+  if(m_InputValues.create_color_table)
+  {
+    if(auto sizeResult = write_image_color::ValidateSize(sliceExtents, bytesPerComponent, m_InputValues.use_mask, bandHeight); sizeResult.invalid())
+    {
+      return sizeResult;
+    }
+  }
   std::vector<uint8> bandRgb;
   if(addScaleBar)
   {
     FloatVec3Type spacing = imageGeom.getSpacing();
     const float64 unitsPerPixel = static_cast<float64>((m_InputValues.plane_index == 2) ? spacing[1] : spacing[0]);
-    bandHeight = scale_bar_renderer::ComputeBandHeight(sliceH);
     bandRgb = scale_bar_renderer::RenderScaleBarBandRgb(sliceW, sliceH, unitsPerPixel, imageGeom.getUnits());
   }
 
@@ -502,7 +500,7 @@ Result<> WriteImageDirect::operator()()
     {
       return ConvertResult(std::move(controlPointsResult));
     }
-    std::vector<float32> controlPoints = controlPointsResult.value();
+    const auto& controlPoints = controlPointsResult.value();
     if(controlPoints.empty())
     {
       return MakeErrorResult(-27021, fmt::format("No valid control points found for preset '{}'", m_InputValues.preset_name));
@@ -513,8 +511,11 @@ Result<> WriteImageDirect::operator()()
     {
       return MakeErrorResult(-27022, fmt::format("Preset '{}' must define at least 2 control colors", m_InputValues.preset_name));
     }
-    std::vector<float32> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
-    const usize numControlColors = controlPoints.size() / 4;
+    std::vector<float64> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
+    if(Result<> paletteResult = write_image_color::ValidatePalette(controlPoints, binPoints); paletteResult.invalid())
+    {
+      return paletteResult;
+    }
 
     const IDataArray* maskArrayPtr = nullptr;
     if(m_InputValues.use_mask)
@@ -522,8 +523,8 @@ Result<> WriteImageDirect::operator()()
       maskArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues.mask_array_path);
     }
 
-    return ExecuteDataFunction(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceCount, sliceW, sliceH, binPoints, controlPoints, numControlColors,
-                               maskArrayPtr, m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
+    return ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, binPoints, controlPoints, maskArrayPtr,
+                                     m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
   }
 
   // The non-color path preserves typed bytes for one slice at a time.

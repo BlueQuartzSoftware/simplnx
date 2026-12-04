@@ -1,5 +1,8 @@
+#include "WriteImageTestUtilities.hpp"
 #include <catch2/catch.hpp>
+#include <nonstd/span.hpp>
 
+#include "NXImageProcessing/Filters/Algorithms/WriteImageColorUtilities.hpp"
 #include "NXImageProcessing/Filters/ReadImageFilter.hpp"
 #include "NXImageProcessing/Filters/ReadImageStackFilter.hpp"
 #include "NXImageProcessing/Filters/ReadMhaFileFilter.hpp"
@@ -7,11 +10,21 @@
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 #include "SimplnxCore/Filters/CreateColorMapFilter.hpp"
 
+#include "simplnx/Common/Aliases.hpp"
+#include "simplnx/Common/Extent.hpp"
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/Types.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/IDataArray.hpp"
+#include "simplnx/Filter/Arguments.hpp"
+#include "simplnx/Filter/Parameters.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/CreateColorMapParameter.hpp"
@@ -19,18 +32,28 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 
+#include <algorithm>
+#include <any>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <filesystem>
+#include <fmt/format.h>
+#include <fstream>
 #include <iostream>
+#include <limits>
+#include <memory>
 #include <random>
 #include <string>
 #include <system_error>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -328,6 +351,635 @@ IFilter::PreflightResult RunFormatPreflightForType(const std::string& fileName, 
 }
 
 } // namespace
+
+namespace
+{
+template <typename T, usize Size>
+DataPath CreateWriteImageNumericInput(DataStructure& dataStructure, const std::array<T, Size>& values, const ShapeType& shape = {1, 1, Size})
+{
+  const DataPath path({"NumericImage", "CellData", "Input"});
+  write_image_test::CreateScalarImage<T>(dataStructure, path, shape, values);
+  return path;
+}
+
+template <typename T, usize Size>
+DataPath CreateWriteImageNumericMask(DataStructure& dataStructure, const std::array<T, Size>& values)
+{
+  const DataPath cellsPath({"NumericImage", "CellData"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(cellsPath));
+  const auto& cells = dataStructure.getDataRefAs<AttributeMatrix>(cellsPath);
+  auto* maskPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Mask", cells.getShape(), {1}, cells.getId());
+  REQUIRE((maskPtr != nullptr));
+  REQUIRE((maskPtr->getNumberOfTuples() == Size));
+  for(usize index = 0; index < Size; ++index)
+  {
+    maskPtr->getDataStoreRef().setValue(index, values.at(index));
+  }
+  return cellsPath.createChildPath("Mask");
+}
+
+Arguments WriteImageNumericArguments(const fs::path& output, const std::string& preset = "Grayscale", bool useMask = false)
+{
+  const WriteImageFilter filter;
+  Arguments arguments = filter.getDefaultArguments();
+  arguments.insertOrAssign(WriteImageFilter::k_ImageGeomPath_Key, std::make_any<DataPath>(DataPath({"NumericImage"})));
+  arguments.insertOrAssign(WriteImageFilter::k_ImageArrayPath_Key, std::make_any<DataPath>(DataPath({"NumericImage", "CellData", "Input"})));
+  arguments.insertOrAssign(WriteImageFilter::k_FileName_Key, std::make_any<fs::path>(output));
+  arguments.insertOrAssign(WriteImageFilter::k_CreateColorTable_Key, std::make_any<bool>(true));
+  arguments.insertOrAssign(WriteImageFilter::k_SelectedPreset_Key, std::make_any<CreateColorMapParameter::ValueType>(preset));
+  arguments.insertOrAssign(WriteImageFilter::k_UseMask_Key, std::make_any<bool>(useMask));
+  arguments.insertOrAssign(WriteImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"NumericImage", "CellData", "Mask"})));
+  arguments.insertOrAssign(WriteImageFilter::k_InvalidColorValue_Key, std::make_any<std::vector<uint8>>(std::vector<uint8>{10, 20, 30}));
+  return arguments;
+}
+
+std::vector<uint8> ReadWriteImageNumericPng(const fs::path& path, usize width, usize height)
+{
+  return write_image_test::Decode<uint8>(path, width, height, 3);
+}
+
+template <typename T, usize Size>
+void RequireWriteImageGray(unit_test::AlgorithmTestScope& scope, const std::array<T, Size>& values, const std::array<uint8, Size>& expected)
+{
+  DataStructure dataStructure;
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, values);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(inputPath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(inputPath));
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "numeric.png"));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE((result.result.warnings().empty()));
+  const auto bytes = ReadWriteImageNumericPng(output.path() / "numeric.png", Size, 1);
+  for(usize index = 0; index < Size; ++index)
+  {
+    for(usize channel = 0; channel < 3; ++channel)
+    {
+      REQUIRE((bytes.at((index * 3) + channel) == expected.at(index)));
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+void CheckWriteImageColorMapParity(unit_test::AlgorithmTestScope& scope, DataStructure& dataStructure, const DataPath& inputPath, const std::vector<uint8>& expected, bool useMask = false)
+{
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const fs::path path = output.path() / "parity.png";
+  const WriteImageFilter writer;
+  const auto writeResult = scope.executeFilter(writer, dataStructure, WriteImageNumericArguments(path, "Grayscale", useMask));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult.result);
+  CHECK(ReadWriteImageNumericPng(path, expected.size() / 3, 1) == expected);
+
+  const CreateColorMapFilter colorMap;
+  Arguments arguments = colorMap.getDefaultArguments();
+  arguments.insertOrAssign(CreateColorMapFilter::k_SelectedPreset_Key, std::make_any<CreateColorMapParameter::ValueType>("Grayscale"));
+  arguments.insertOrAssign(CreateColorMapFilter::k_SelectedDataArrayPath_Key, std::make_any<DataPath>(inputPath));
+  arguments.insertOrAssign(CreateColorMapFilter::k_RgbArrayPath_Key, std::make_any<std::string>("RGB"));
+  arguments.insertOrAssign(CreateColorMapFilter::k_UseMask_Key, std::make_any<bool>(useMask));
+  if(useMask)
+  {
+    arguments.insertOrAssign(CreateColorMapFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(inputPath.replaceName("Mask")));
+    arguments.insertOrAssign(CreateColorMapFilter::k_InvalidColorValue_Key, std::make_any<std::vector<uint8>>(std::vector<uint8>{10, 20, 30}));
+  }
+  const auto colorResult = scope.executeFilter(colorMap, dataStructure, arguments);
+  SIMPLNX_RESULT_REQUIRE_VALID(colorResult.result);
+  const auto* rgbPtr = dataStructure.getDataAs<UInt8ArrayType>(inputPath.replaceName("RGB"));
+  REQUIRE(rgbPtr != nullptr);
+  REQUIRE(rgbPtr->getNumberOfComponents() == 3);
+  REQUIRE(rgbPtr->getSize() == expected.size());
+  const auto& colorStore = rgbPtr->getDataStoreRef();
+  for(usize index = 0; index < expected.size(); ++index)
+  {
+    CAPTURE(index);
+    CHECK(colorStore.getValue(index) == expected.at(index));
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+template <typename T>
+class WriteImageReadProbeStore : public ExtentCountingDataStore<T>
+{
+public:
+  using ReadRangeType = std::pair<usize, usize>;
+
+  WriteImageReadProbeStore(const ShapeType& shape, bool failFlat, bool failExtent, bool emptyErrors = false)
+  : ExtentCountingDataStore<T>(shape, ShapeType{1}, T{})
+  , m_FailFlat(failFlat)
+  , m_FailExtent(failExtent)
+  , m_EmptyErrors(emptyErrors)
+  {
+  }
+  ~WriteImageReadProbeStore() noexcept override = default;
+  WriteImageReadProbeStore(const WriteImageReadProbeStore&) = delete;
+  WriteImageReadProbeStore(WriteImageReadProbeStore&&) = delete;
+  WriteImageReadProbeStore& operator=(const WriteImageReadProbeStore&) = delete;
+  WriteImageReadProbeStore& operator=(WriteImageReadProbeStore&&) = delete;
+
+  Result<> copyIntoBuffer(usize offset, nonstd::span<T> values) const override
+  {
+    m_FlatReads.emplace_back(offset, values.size());
+    if(m_FailFlat)
+    {
+      return makeReadFailure<void>(-27901, "Controlled Write Image page read failure.");
+    }
+    return DataStore<T>::copyIntoBuffer(offset, values);
+  }
+
+  Result<std::vector<T>> readExtent(const Extent& extent) const override
+  {
+    if(m_FailExtent)
+    {
+      ++m_FailedExtentReads;
+      return makeReadFailure<std::vector<T>>(-27902, "Controlled Write Image slice read failure.");
+    }
+    return ExtentCountingDataStore<T>::readExtent(extent);
+  }
+
+  Result<> readExtentIntoBuffer(const Extent& extent, nonstd::span<T> values) const override
+  {
+    if(m_FailExtent)
+    {
+      ++m_FailedExtentReads;
+      return makeReadFailure<void>(-27902, "Controlled Write Image slice read failure.");
+    }
+    return ExtentCountingDataStore<T>::readExtentIntoBuffer(extent, values);
+  }
+
+  const std::vector<ReadRangeType>& flatReads() const
+  {
+    return m_FlatReads;
+  }
+
+  usize failedExtentReadCount() const
+  {
+    return m_FailedExtentReads;
+  }
+
+private:
+  template <class ValueType>
+  Result<ValueType> makeReadFailure(int32 code, const char* message) const
+  {
+    if(m_EmptyErrors)
+    {
+      Result<ValueType> result;
+      result.expected = nonstd::make_unexpected(std::vector<Error>{});
+      return result;
+    }
+    return MakeErrorResult<ValueType>(code, message);
+  }
+
+  bool m_FailFlat = false;
+  bool m_FailExtent = false;
+  bool m_EmptyErrors = false;
+  mutable std::vector<ReadRangeType> m_FlatReads;
+  mutable usize m_FailedExtentReads = 0;
+};
+} // namespace
+
+TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: native endpoints decode to literal RGB", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]", int8, uint8, int16, uint16,
+                   int32, uint32, int64, uint64, float32, float64)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  RequireWriteImageGray(scope, std::array<TestType, 2>{std::numeric_limits<TestType>::lowest(), std::numeric_limits<TestType>::max()}, std::array<uint8, 2>{0, 255});
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity preserves wide integer endpoint neighbors",
+                   "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]", uint32, uint64)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  constexpr auto k_Maximum = std::numeric_limits<TestType>::max();
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, std::array<TestType, 3>{0, k_Maximum - 1, k_Maximum});
+  // A true interior sample is below the final control even when its fraction rounds to one.
+  CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 254, 254, 254, 255, 255, 255});
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity survives a leading NaN", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, std::array<float32, 5>{std::numeric_limits<float32>::quiet_NaN(), 2, 5, 8, 11});
+  CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 0, 0, 0, 85, 85, 85, 170, 170, 170, 255, 255, 255});
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity honors mask priority and the finite range", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  constexpr float64 k_Infinity = std::numeric_limits<float64>::infinity();
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, std::array<float64, 7>{0, 3, 6, 9, std::numeric_limits<float64>::quiet_NaN(), k_Infinity, -k_Infinity});
+  CreateWriteImageNumericMask(dataStructure, std::array<uint8, 7>{2, 1, 1, 0, 0, 1, 1});
+  // The masked 9 still sets the finite maximum, and the masked NaN gets the mask color.
+  CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 85, 85, 85, 170, 170, 170, 10, 20, 30, 10, 20, 30, 0, 0, 0, 0, 0, 0}, true);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: wide and tiny interiors decode without native range collapse", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const std::array<uint8, 3> expected{0, 127, 255};
+  RequireWriteImageGray(scope, std::array<float32, 3>{-std::numeric_limits<float32>::max(), 0, std::numeric_limits<float32>::max()}, expected);
+  RequireWriteImageGray(scope, std::array<float64, 3>{-std::numeric_limits<float64>::max(), 0, std::numeric_limits<float64>::max()}, expected);
+  constexpr int64 k_Minimum = std::numeric_limits<int64>::min();
+  constexpr int64 k_Maximum = std::numeric_limits<int64>::max();
+  constexpr uint64 k_UnsignedMaximum = std::numeric_limits<uint64>::max();
+  RequireWriteImageGray(scope, std::array<uint32, 3>{0, 8421505, 16777217}, expected);
+  RequireWriteImageGray(scope, std::array<int64, 3>{k_Minimum, k_Minimum + 1, k_Minimum + 2}, expected);
+  RequireWriteImageGray(scope, std::array<int64, 3>{k_Maximum - 2, k_Maximum - 1, k_Maximum}, expected);
+  RequireWriteImageGray(scope, std::array<uint64, 3>{k_UnsignedMaximum - 2, k_UnsignedMaximum - 1, k_UnsignedMaximum}, expected);
+  RequireWriteImageGray(scope, std::array<float64, 3>{0, std::numeric_limits<float64>::min(), 2 * std::numeric_limits<float64>::min()}, expected);
+  RequireWriteImageGray(scope, std::array<float32, 4>{0, 1, 2, 3}, std::array<uint8, 4>{0, 85, 170, 255});
+
+  // The unscaled width rounds to infinity at the overflow midpoint.
+  INFO("Binary64 width at the overflow midpoint");
+  constexpr float64 k_High = 0x1.ffffffffffffep+1023;
+  RequireWriteImageGray(scope, std::array<float64, 3>{-0x1.8p+971, k_High * 0.5, k_High}, expected);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: subnormal double interior has a distinct runtime witness", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const float64 tiny = std::numeric_limits<float64>::denorm_min();
+  const std::array<float64, 3> values{tiny, tiny * 2, tiny * 3};
+  REQUIRE((std::fpclassify(values.at(0)) == FP_SUBNORMAL));
+  REQUIRE((std::fpclassify(values.at(1)) == FP_SUBNORMAL));
+  REQUIRE((std::fpclassify(values.at(2)) == FP_SUBNORMAL));
+  REQUIRE((values.at(0) < values.at(1)));
+  REQUIRE((values.at(1) < values.at(2)));
+  RequireWriteImageGray(scope, values, std::array<uint8, 3>{0, 127, 255});
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: mask first nonfinite and finite masked range decode literally", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool booleanMask = GENERATE(false, true);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure,
+                               std::array<float64, 7>{0, 3, 6, 9, std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity()});
+  if(booleanMask)
+  {
+    CreateWriteImageNumericMask(dataStructure, std::array<bool, 7>{false, true, true, true, false, false, false});
+  }
+  else
+  {
+    CreateWriteImageNumericMask(dataStructure, std::array<uint8, 7>{0, 2, 1, 1, 0, 0, 0});
+  }
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "mask.png", "Grayscale", true));
+
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE((result.result.warnings().empty()));
+  const std::vector<uint8> expected{10, 20, 30, 85, 85, 85, 170, 170, 170, 255, 255, 255, 10, 20, 30, 10, 20, 30, 10, 20, 30};
+
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "mask.png", 7, 1) == expected));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: integer color reads masks only for slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const ShapeType shape{2, 1, 2};
+  DataStructure dataStructure;
+  const DataPath cellsPath = CreateWriteImageNumericInput(dataStructure, std::array<uint8, 4>{0, 3, 6, 9}, shape).getParent();
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(cellsPath));
+  const auto& cells = dataStructure.getDataRefAs<AttributeMatrix>(cellsPath);
+  auto maskStore = std::make_shared<WriteImageReadProbeStore<uint8>>(shape, false, false);
+  maskStore->setValue(0, 1);
+  maskStore->setValue(1, 1);
+  maskStore->setValue(2, 1);
+  REQUIRE((UInt8ArrayType::Create(dataStructure, "Mask", maskStore, cells.getId()) != nullptr));
+
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "integer.png", "Grayscale", true));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  // The masked 9 still sets the maximum, so 3 and 6 map to one and two thirds of the grayscale range.
+  const std::vector<uint8> firstSlice{0, 0, 0, 85, 85, 85};
+  const std::vector<uint8> secondSlice{170, 170, 170, 10, 20, 30};
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "integer_000.png", 2, 1) == firstSlice));
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "integer_001.png", 2, 1) == secondSlice));
+  if(scenario == unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore)
+  {
+    REQUIRE((maskStore->returnedExtentReadCount() == 2));
+    REQUIRE((maskStore->callerProvidedExtentReadCount() == 0));
+  }
+  else
+  {
+    REQUIRE((maskStore->returnedExtentReadCount() == 0));
+    REQUIRE((maskStore->callerProvidedExtentReadCount() == 2));
+    REQUIRE((maskStore->maxCallerProvidedExtentValues() == 2));
+  }
+  REQUIRE((maskStore->flatReads().empty()));
+  REQUIRE((result.result.warnings().empty()));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: nonfinite pixels use the first preset color and the mask takes priority", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool useMask = GENERATE(false, true);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure,
+                               std::array<float64, 5>{std::numeric_limits<float64>::quiet_NaN(), 0, std::numeric_limits<float64>::infinity(), 2, -std::numeric_limits<float64>::infinity()});
+  CreateWriteImageNumericMask(dataStructure, std::array<uint8, 5>{useMask ? uint8{0} : uint8{1}, 1, 1, 1, 1});
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "colors.png", "X Ray", useMask));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE((result.result.warnings().empty()));
+  std::vector<uint8> expected{255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 255, 255, 255};
+  if(useMask)
+  {
+    expected.at(0) = 10;
+    expected.at(1) = 20;
+    expected.at(2) = 30;
+  }
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "colors.png", 5, 1) == expected));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: finite colors survive a leading or later NaN", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageSafeRed]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const float32 nan = std::numeric_limits<float32>::quiet_NaN();
+  RequireWriteImageGray(scope, std::array<float32, 5>{nan, 2, 5, 8, 11}, std::array<uint8, 5>{0, 0, 85, 170, 255});
+  RequireWriteImageGray(scope, std::array<float32, 5>{2, 5, nan, 8, 11}, std::array<uint8, 5>{0, 85, 0, 170, 255});
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: all nonfinite pixels use the first color or the mask color", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool useMask = GENERATE(false, true);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure, std::array<float64, 3>{std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity()});
+  CreateWriteImageNumericMask(dataStructure, std::array<bool, 3>{true, false, true});
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "none.png", "X Ray", useMask));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE((result.result.warnings().empty()));
+  const std::vector<uint8> expected = useMask ? std::vector<uint8>{255, 255, 255, 10, 20, 30, 255, 255, 255} : std::vector<uint8>(9, 255);
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "none.png", 3, 1) == expected));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: finite constants and all finite masked values stay valid", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool allMasked = GENERATE(false, true);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure, std::array<float64, 3>{5, 5, 5});
+  CreateWriteImageNumericMask(dataStructure, std::array<bool, 3>{!allMasked, false, !allMasked});
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "constant.png", "X Ray", true));
+
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE((result.result.warnings().empty()));
+  const std::vector<uint8> expected = allMasked ? std::vector<uint8>{10, 20, 30, 10, 20, 30, 10, 20, 30} : std::vector<uint8>{255, 255, 255, 10, 20, 30, 255, 255, 255};
+
+  REQUIRE((ReadWriteImageNumericPng(output.path() / "constant.png", 3, 1) == expected));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: each plane writes distinct rows and slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const uint64 plane = GENERATE(uint64{0}, uint64{1}, uint64{2});
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure, std::array<float64, 24>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 32}, {2, 3, 4});
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  auto arguments = WriteImageNumericArguments(output.path() / "slice.png");
+  arguments.insertOrAssign(WriteImageFilter::k_Plane_Key, std::make_any<ChoicesParameter::ValueType>(plane));
+  // A 144-byte source group holds two XZ slices or three YZ slices. Each plane has one slice left over.
+  const image_processing::ScopedWorkingMemoryTuningOverride tuning(144);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, arguments);
+
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  // Each pixel has a unique grayscale byte. The tables list the two XY, three XZ and four YZ slices in file order.
+  constexpr std::array<std::array<uint8, 24>, 3> k_Expected{{{0, 7, 15, 23, 31, 39, 47, 55, 63, 71, 79, 87, 95, 103, 111, 119, 127, 135, 143, 151, 159, 167, 175, 255},
+                                                             {0, 7, 15, 23, 95, 103, 111, 119, 31, 39, 47, 55, 127, 135, 143, 151, 63, 71, 79, 87, 159, 167, 175, 255},
+                                                             {0, 31, 63, 95, 127, 159, 7, 39, 71, 103, 135, 167, 15, 47, 79, 111, 143, 175, 23, 55, 87, 119, 151, 255}}};
+  constexpr std::array<usize, 3> k_Widths{4, 4, 3};
+  constexpr std::array<usize, 3> k_Heights{3, 2, 2};
+  const usize slicePixels = k_Widths.at(plane) * k_Heights.at(plane);
+  for(usize slice = 0; slice < k_Expected.at(plane).size() / slicePixels; ++slice)
+  {
+    const auto bytes = ReadWriteImageNumericPng(output.path() / fmt::format("slice_{:03}.png", slice), k_Widths.at(plane), k_Heights.at(plane));
+    for(usize pixel = 0; pixel < slicePixels; ++pixel)
+    {
+      for(usize channel = 0; channel < 3; ++channel)
+      {
+
+        REQUIRE((bytes.at((pixel * 3) + channel) == k_Expected.at(plane).at((slice * slicePixels) + pixel)));
+      }
+    }
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: cancellation during color scan opens no slice", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  CreateWriteImageNumericInput(dataStructure, std::array<float64, 3>{0, 1, 2});
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  std::atomic_bool cancel = false;
+  const IFilter::MessageHandler handler{[&cancel](const IFilter::Message& message) {
+    if(message.message.find("Computing color range") != std::string::npos)
+    {
+      cancel = true;
+    }
+  }};
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "cancel.png"), nullptr, handler, cancel);
+  REQUIRE((cancel.load()));
+
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+
+  REQUIRE((result.result.errors().front().code == -1));
+  REQUIRE((fs::is_empty(output.path())));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: color size and palette guards use actionable results", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  constexpr usize k_Maximum = std::numeric_limits<usize>::max();
+  DataStructure dataStructure;
+  const auto* emptyArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Empty", {0}, {1});
+  REQUIRE((emptyArrayPtr != nullptr));
+  const std::atomic_bool cancel = false;
+  const auto emptyRange = write_image_color::ScanRange<float32>(*emptyArrayPtr, cancel, {});
+  SIMPLNX_RESULT_REQUIRE_INVALID(emptyRange);
+  REQUIRE((emptyRange.errors().front().code == -27020));
+  REQUIRE((emptyRange.errors().front().message.find("Empty") != std::string::npos));
+  const auto empty = write_image_color::ValidateSize({0, 2, 3}, sizeof(float64), false);
+  SIMPLNX_RESULT_REQUIRE_INVALID(empty);
+  REQUIRE((empty.errors().front().code == -27030));
+  const auto& emptyMessage = empty.errors().front().message;
+  CHECK((emptyMessage.find("width 0") != std::string::npos));
+  CHECK((emptyMessage.find("height 2") != std::string::npos));
+  CHECK((emptyMessage.find("slice count 3") != std::string::npos));
+  CHECK((emptyMessage.find("index limit " + std::to_string(k_Maximum)) != std::string::npos));
+  CHECK((emptyMessage.find("positive dimensions") != std::string::npos));
+  const auto large = write_image_color::ValidateSize({k_Maximum, 1, 2}, sizeof(float64), true);
+  SIMPLNX_RESULT_REQUIRE_INVALID(large);
+  REQUIRE((large.errors().front().code == -27032));
+  const auto& largeMessage = large.errors().front().message;
+  CHECK((largeMessage.find("width " + std::to_string(k_Maximum)) != std::string::npos));
+  CHECK((largeMessage.find("height 1") != std::string::npos));
+  CHECK((largeMessage.find("slice count 2") != std::string::npos));
+  CHECK((largeMessage.find("index limit " + std::to_string(k_Maximum)) != std::string::npos));
+  CHECK((largeMessage.find("Reduce the image dimensions") != std::string::npos));
+  const auto padded = write_image_color::ValidateSize({k_Maximum / 3, 1, 1}, sizeof(uint8), false, 1);
+  SIMPLNX_RESULT_REQUIRE_INVALID(padded);
+  REQUIRE((padded.errors().front().code == -27032));
+  const auto invalidPalette = write_image_color::ValidatePalette({0, 0, 0, 0, 1, 1, 1, 1}, {1, 0});
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalidPalette);
+  REQUIRE((invalidPalette.errors().front().code == -27029));
+  const auto descendingPositions = write_image_color::ValidatePalette({1, 0, 0, 0, 0, 1, 1, 1}, {0, 1});
+  SIMPLNX_RESULT_REQUIRE_INVALID(descendingPositions);
+  REQUIRE((descendingPositions.errors().front().code == -27029));
+  REQUIRE((descendingPositions.errors().front().message.find("positions must be in order") != std::string::npos));
+  const auto validPalette = write_image_color::ValidatePalette({0, 0, 0, 0, 1, 1, 1, 1}, {0, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(validPalette);
+  const std::vector<float64> repeatedBins{0, 1, 1};
+  const std::vector<float32> points{0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1};
+  REQUIRE((color_table_utilities::ComputeRgbFromControlPoints(1.0, repeatedBins, points, repeatedBins.size()) == std::array<uint8, 3>{0, 0, 255}));
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: page and slice read failures stop before export", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const usize failure = GENERATE(usize{0}, usize{1}, usize{2});
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, std::array<float64, 3>{0, std::numeric_limits<float64>::quiet_NaN(), 2});
+  const DataPath maskPath = CreateWriteImageNumericMask(dataStructure, std::array<uint8, 3>{1, 1, 1});
+  if(failure != 1)
+  {
+    auto store = std::make_shared<WriteImageReadProbeStore<float64>>(ShapeType{1, 1, 3}, failure == 0, failure == 2);
+    store->setValue(0, 0);
+    store->setValue(1, std::numeric_limits<float64>::quiet_NaN());
+    store->setValue(2, 2);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(inputPath));
+    const auto replace = dataStructure.getDataRefAs<Float64ArrayType>(inputPath).setDataStore(store);
+    SIMPLNX_RESULT_REQUIRE_VALID(replace);
+  }
+  else
+  {
+    auto store = std::make_shared<WriteImageReadProbeStore<uint8>>(ShapeType{1, 1, 3}, false, true);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(maskPath));
+    const auto replace = dataStructure.getDataRefAs<UInt8ArrayType>(maskPath).setDataStore(store);
+    SIMPLNX_RESULT_REQUIRE_VALID(replace);
+  }
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "failure.png", "Grayscale", true));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  CHECK(result.result.errors().front().code == (failure == 0 ? -27901 : -27902));
+  REQUIRE((fs::is_empty(output.path())));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: reads with an empty failure result stop before export", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool useColorTable = GENERATE(false, true);
+  CAPTURE(scenario, useColorTable);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const ShapeType shape{2, 1, 3};
+  DataStructure dataStructure;
+  const DataPath inputPath = CreateWriteImageNumericInput(dataStructure, std::array<uint8, 6>{7, 11, 15, 8, 12, 16}, shape);
+  auto* inputPtr = dataStructure.getDataAs<UInt8ArrayType>(inputPath);
+  REQUIRE(inputPtr != nullptr);
+  auto store = std::make_shared<WriteImageReadProbeStore<uint8>>(shape, useColorTable, !useColorTable, true);
+  const auto replaced = inputPtr->setDataStore(store);
+  SIMPLNX_RESULT_REQUIRE_VALID(replaced);
+
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  auto arguments = WriteImageNumericArguments(output.path() / "failure.png");
+  arguments.insertOrAssign(WriteImageFilter::k_CreateColorTable_Key, std::make_any<bool>(useColorTable));
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, arguments);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(result.result.errors().empty());
+  CHECK(store->flatReads().size() == (useColorTable ? usize{1} : usize{0}));
+  CHECK(store->failedExtentReadCount() == (useColorTable ? usize{0} : usize{1}));
+  CHECK(store->returnedExtentReadCount() == 0);
+  CHECK(store->callerProvidedExtentReadCount() == 0);
+  CHECK(fs::is_empty(output.path()));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: range scan reads bounded scalar pages and defers mask reads to the slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool useMask = GENERATE(false, true);
+  unit_test::AlgorithmTestScope scope(scenario);
+  constexpr usize k_PageByteTarget = usize{1024} * usize{1024};
+  constexpr usize k_PageValues = k_PageByteTarget / sizeof(float64);
+  constexpr usize k_Width = 512;
+  constexpr usize k_Height = (k_PageValues / k_Width) - 1;
+  constexpr usize k_SliceValues = k_Width * k_Height;
+  const ShapeType shape{2, k_Height, k_Width};
+  DataStructure dataStructure;
+  auto* geometryPtr = ImageGeom::Create(dataStructure, "NumericImage");
+  REQUIRE((geometryPtr != nullptr));
+  geometryPtr->setDimensions({k_Width, k_Height, 2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "CellData", shape, geometryPtr->getId());
+  REQUIRE((cellsPtr != nullptr));
+  geometryPtr->setCellData(*cellsPtr);
+  auto store = std::make_shared<WriteImageReadProbeStore<float64>>(shape, false, false);
+  store->setValue(k_SliceValues, std::numeric_limits<float64>::quiet_NaN());
+  store->setValue(k_SliceValues + 1, 1);
+  REQUIRE((Float64ArrayType::Create(dataStructure, "Input", store, cellsPtr->getId()) != nullptr));
+  std::shared_ptr<WriteImageReadProbeStore<uint8>> maskStore;
+  if(useMask)
+  {
+    maskStore = std::make_shared<WriteImageReadProbeStore<uint8>>(shape, false, false);
+    for(usize index = 0; index < 2 * k_SliceValues; ++index)
+    {
+      maskStore->setValue(index, 1);
+    }
+    REQUIRE((UInt8ArrayType::Create(dataStructure, "Mask", maskStore, cellsPtr->getId()) != nullptr));
+  }
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const WriteImageFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, WriteImageNumericArguments(output.path() / "page.png", "Grayscale", useMask));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  using ReadRangeType = WriteImageReadProbeStore<float64>::ReadRangeType;
+  const std::vector<ReadRangeType> expectedReads{{0, k_PageValues}, {k_PageValues, 2 * k_SliceValues - k_PageValues}};
+  CHECK(store->flatReads() == expectedReads);
+  if(useMask)
+  {
+    REQUIRE((maskStore->flatReads().empty()));
+  }
+  const auto bytes = ReadWriteImageNumericPng(output.path() / "page_001.png", k_Width, k_Height);
+  REQUIRE((bytes.at(0) == 0));
+  REQUIRE((bytes.at(3) == 255));
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
 
 TEST_CASE("NXImageProcessing::WriteImageFilter: Write Stack", "[NXImageProcessing][WriteImageFilter]")
 {
@@ -1175,7 +1827,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Inline color table mask and cons
     auto controlPointsResult = color_table_utilities::ExtractControlPoints(presetName);
     SIMPLNX_RESULT_REQUIRE_VALID(controlPointsResult);
     const std::vector<float32> controlPoints = controlPointsResult.value();
-    const std::vector<float32> binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
+    const auto binPoints = color_table_utilities::NormalizeBinPoints(controlPoints);
     const std::array<uint8, 3> expectedColor = color_table_utilities::ComputeRgbFromControlPoints(0.0F, binPoints, controlPoints, controlPoints.size() / 4);
 
     ScopedTempDir constDir(k_BinaryTestOutputDir);
@@ -2131,4 +2783,36 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: rejects a source-group grant sma
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors().front().code == -27026);
   }
+}
+
+TEST_CASE("NXImageProcessing::WriteImageFilter: enabled color and mask settings survive a saved JSON round trip", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
+{
+  const WriteImageFilter writer;
+  const auto defaults = writer.getDefaultArguments();
+  REQUIRE_FALSE(defaults.value<bool>(WriteImageFilter::k_CreateColorTable_Key));
+  REQUIRE_FALSE(defaults.value<bool>(WriteImageFilter::k_UseMask_Key));
+  REQUIRE((defaults.value<std::vector<uint8>>(WriteImageFilter::k_InvalidColorValue_Key) == std::vector<uint8>{0, 0, 0}));
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const auto settings = output.path() / "settings.json";
+  const auto enabled = WriteImageNumericArguments(output.path() / "image.png", "Grayscale", true);
+  {
+    std::ofstream stream(settings);
+    REQUIRE(stream.is_open());
+    stream << writer.toJson(enabled);
+    stream.close();
+    REQUIRE(stream.good());
+  }
+  std::ifstream stream(settings);
+  REQUIRE(stream.is_open());
+  const auto saved = nlohmann::json::parse(stream);
+  REQUIRE((saved.at("parameters_version") == 5));
+  REQUIRE((saved.at("create_color_table") == nlohmann::json{{"version", 1}, {"value", true}}));
+  REQUIRE((saved.at("use_mask") == nlohmann::json{{"version", 1}, {"value", true}}));
+  REQUIRE((saved.at("selected_preset") == nlohmann::json{{"version", 1}, {"value", "Grayscale"}}));
+  REQUIRE((saved.at("mask_array_path") == nlohmann::json{{"version", 1}, {"value", "NumericImage/CellData/Mask"}}));
+  REQUIRE((saved.at("invalid_color_value") == nlohmann::json{{"version", 1}, {"value", {10, 20, 30}}}));
+  const auto restored = writer.fromJson(saved);
+  SIMPLNX_RESULT_REQUIRE_VALID(restored);
+  REQUIRE(restored.warnings().empty());
+  REQUIRE((writer.toJson(restored.value()) == saved));
 }
