@@ -325,16 +325,18 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: a successful 64-bit range read 
     SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
     REQUIRE(result.result.errors().size() == 1);
     REQUIRE(result.result.errors().front().code == -29002);
+    REQUIRE(inputStorePtr->readCount() == 1);
   }
   else
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    // The buffered operation reads the input again after range validation.
+    REQUIRE(inputStorePtr->readCount() == 2);
     const auto* outputPtr = dataStructure.getDataAs<Int64ArrayType>(inputPath.replaceName("Output"));
     REQUIRE(outputPtr != nullptr);
     REQUIRE((*outputPtr)[0] == 25);
     REQUIRE((*outputPtr)[1] == 25);
   }
-  REQUIRE(inputStorePtr->readCount() == 1);
   REQUIRE(result.result.warnings().size() == 1);
   REQUIRE(result.result.warnings().front().code == -102);
   REQUIRE(result.result.warnings().front().message == "Range scan read warning");

@@ -22,6 +22,19 @@ namespace image_integration
 {
 using namespace nx::core;
 
+class StoreExpectation
+{
+public:
+  explicit StoreExpectation(IDataStore::StoreType expectedType);
+  void requireExpectedStore(const IDataArray& array) const;
+
+private:
+  IDataStore::StoreType m_ExpectedType;
+};
+
+DataPath Select(DataStructure& dataStructure, const DataPath& input, float64 lower, float64 upper, const std::string& name);
+DataPath ComputeMaskedMean(DataStructure& dataStructure, const DataPath& input, const DataPath& mask);
+
 void ExecuteChecked(const IFilter& filter, DataStructure& dataStructure, const Arguments& args);
 DataPath ConvertToFloat32(DataStructure& dataStructure, const DataPath& input);
 DataPath Components(DataStructure& dataStructure, const DataPath& input, const std::string& name);
