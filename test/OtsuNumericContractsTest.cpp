@@ -156,6 +156,7 @@ TEST_CASE("Otsu masked labeling: preparation and classification preserve transfe
   {
     Success,
     Fail,
+    EmptyFailure,
     Cancel
   };
   class PreparedOutput : public DataStore<uint8>, public IDataStoreWritePreparation
@@ -175,6 +176,10 @@ TEST_CASE("Otsu masked labeling: preparation and classification preserve transfe
       ++m_Preparations;
       m_ShouldCancel = (m_Mode == Preparation::Cancel);
       auto result = m_Mode == Preparation::Fail ? MakeErrorResult(-39401, "Could not prepare destination") : Result<>{};
+      if(m_Mode == Preparation::EmptyFailure)
+      {
+        result.expected = nonstd::make_unexpected(std::vector<Error>{});
+      }
       result.warnings().push_back({.code = 3, .message = "Preparation warning"});
       return result;
     }
@@ -200,7 +205,7 @@ TEST_CASE("Otsu masked labeling: preparation and classification preserve transfe
     usize m_Preparations = 0;
     usize m_Writes = 0;
   };
-  const auto mode = GENERATE(Preparation::Success, Preparation::Fail, Preparation::Cancel);
+  const auto mode = GENERATE(Preparation::Success, Preparation::Fail, Preparation::EmptyFailure, Preparation::Cancel);
   const CountedInput input(0, 1);
   CountedInput mask(1, 2);
   mask.setValue(3, 0);
@@ -212,6 +217,11 @@ TEST_CASE("Otsu masked labeling: preparation and classification preserve transfe
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE_FALSE(result.errors().empty());
     REQUIRE(result.errors().front().code == -39401);
+  }
+  else if(mode == Preparation::EmptyFailure)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().empty());
   }
   else
   {

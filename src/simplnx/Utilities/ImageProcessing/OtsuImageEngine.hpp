@@ -333,13 +333,15 @@ Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uin
   else
   {
     // First-write setup can need a working-memory grant of its own. Complete it before staging the masked label batches.
-    if(auto* preparationPtr = dynamic_cast<IDataStoreWritePreparation*>(&output); preparationPtr != nullptr)
+    auto preparation = PrepareStoreForWrite(output);
+    if(preparation.invalid())
     {
-      AccumulateTransferResult(result, preparationPtr->prepareForWrite());
-      if(result.invalid() || shouldCancel)
-      {
-        return result;
-      }
+      return MergeResults(std::move(result), std::move(preparation));
+    }
+    AccumulateTransferResult(result, std::move(preparation));
+    if(shouldCancel)
+    {
+      return result;
     }
     const bool external =
         input.getStoreType() == IDataStore::StoreType::OutOfCore || maskPtr->getStoreType() == IDataStore::StoreType::OutOfCore || output.getStoreType() == IDataStore::StoreType::OutOfCore;
