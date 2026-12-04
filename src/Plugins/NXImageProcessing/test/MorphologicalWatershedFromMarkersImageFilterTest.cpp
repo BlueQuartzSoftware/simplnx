@@ -1,18 +1,34 @@
 #include "ItkGoldenTestUtils.hpp"
 #include "ReconstructionFilterTestUtils.hpp"
+#include "WatershedFromMarkersTestUtils.hpp"
 #include "WatershedPreflightTestUtils.hpp"
 
 #include "NXImageProcessing/Filters/MorphologicalWatershedFromMarkersImageFilter.hpp"
+#include "NXImageProcessing/utils/ImageFilterExecutors.hpp"
+#include "NXImageProcessing/utils/WatershedMarkerConversion.hpp"
 
+#include "simplnx/Common/Aliases.hpp"
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/Types.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Core/Application.hpp"
+#include "simplnx/Core/Preferences.hpp"
+#include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/Filter/Parameters.hpp"
+#include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
@@ -22,10 +38,16 @@
 // filter is disabled/broken, so there is no runtime-createable legacy filter to compare against).
 
 #include <catch2/catch.hpp>
+#include <nlohmann/json.hpp>
+#include <nonstd/span.hpp>
 
+#include <algorithm>
+#include <any>
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -33,9 +55,106 @@
 using namespace nx::core;
 namespace rt = recon_test;
 
+Arguments watershed_marker_test::CreateArguments(const DataPath& inputPath, const DataPath& markerPath, bool markWatershedLine, bool fullyConnected, const std::string& outputName)
+{
+  using WsFilterType = MorphologicalWatershedFromMarkersImageFilter;
+  const DataPath geomPath = inputPath.getParent().getParent();
+  Arguments args;
+  args.insertOrAssign(WsFilterType::k_InputImageGeomPath_Key, std::make_any<DataPath>(geomPath));
+  args.insertOrAssign(WsFilterType::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
+  args.insertOrAssign(WsFilterType::k_MarkerImageDataPath_Key, std::make_any<DataPath>(markerPath));
+  args.insertOrAssign(WsFilterType::k_MarkWatershedLine_Key, std::make_any<bool>(markWatershedLine));
+  args.insertOrAssign(WsFilterType::k_FullyConnected_Key, std::make_any<bool>(fullyConnected));
+  args.insertOrAssign(WsFilterType::k_OutputImageArrayName_Key, std::make_any<std::string>(outputName));
+  return args;
+}
+
 namespace
 {
+using watershed_marker_test::BuildGrayscaleAndMarker;
 using WsFilterType = MorphologicalWatershedFromMarkersImageFilter;
+
+template <class T>
+Arguments CreateMarkerLineArguments(DataStructure& dataStructure, const std::vector<T>& markers, bool markWatershedLine, bool fullyConnected)
+{
+  const auto [inputPath, markerPath] = BuildGrayscaleAndMarker<float32, T>(dataStructure, markers.size(), 1, 1, std::vector<float32>(markers.size(), 0.0F), markers);
+  return watershed_marker_test::CreateArguments(inputPath, markerPath, markWatershedLine, fullyConnected);
+}
+
+template <class T>
+void RequireMarkerLine(const std::vector<T>& markers, const std::vector<T>& expected, ChoicesParameter::ValueType handling, bool markWatershedLine, bool fullyConnected, usize changedCount = 0,
+                       std::string_view firstChange = {})
+{
+  DataStructure dataStructure;
+  auto args = CreateMarkerLineArguments<T>(dataStructure, markers, markWatershedLine, fullyConnected);
+  args.insertOrAssign(WsFilterType::k_MarkerIdConversionHandling_Key, std::make_any<ChoicesParameter::ValueType>(handling));
+  const WsFilterType filter;
+  bool enteredFlood = false;
+  bool enteredExternalSeeding = false;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    enteredFlood |= message.message == "Computing Watershed From Markers";
+    enteredExternalSeeding |= message.message == "Seeding Watershed Regions";
+  }};
+  const auto result = filter.execute(dataStructure, args, nullptr, handler);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  if(handling == 0 && changedCount != 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE((result.result.errors().size() == 1));
+    REQUIRE((result.result.errors().front().code == -79073));
+    const auto& message = result.result.errors().front().message;
+    CHECK((message.find("Image Geometry/CellData/Marker") != std::string::npos));
+    CHECK((message.find("first changed marker ID") != std::string::npos));
+    CHECK((message.find("changed marker occurrence(s)") == std::string::npos));
+    CHECK((message.find(firstChange) != std::string::npos));
+    REQUIRE_FALSE(enteredFlood);
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE(enteredFlood);
+  REQUIRE_FALSE(enteredExternalSeeding);
+  REQUIRE((result.result.warnings().size() == (changedCount == 0 ? 0 : 1)));
+  if(changedCount != 0)
+  {
+    REQUIRE((result.result.warnings().front().code == -79074));
+    const auto& message = result.result.warnings().front().message;
+    CHECK((message.find(std::to_string(changedCount) + " changed marker occurrence(s)") != std::string::npos));
+    CHECK((message.find(firstChange) != std::string::npos));
+  }
+  const DataPath outputPath({"Image Geometry", "CellData", "Output"});
+  const IDataArray* outputBasePtr = nullptr;
+  REQUIRE_NOTHROW(outputBasePtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
+  REQUIRE((outputBasePtr->getDataType() == GetDataType<T>()));
+  REQUIRE((outputBasePtr->getTupleShape() == ShapeType{1, 1, markers.size()}));
+  REQUIRE((outputBasePtr->getComponentShape() == ShapeType{1}));
+  REQUIRE((outputBasePtr->getStoreType() == IDataStore::StoreType::InMemory));
+  const DataArray<T>* outputArrayPtr = nullptr;
+  REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<DataArray<T>>(outputPath));
+  REQUIRE((expected.size() == markers.size()));
+  for(usize index = 0; index < expected.size(); ++index)
+  {
+    REQUIRE((outputArrayPtr->getDataStoreRef().getValue(index) == expected.at(index)));
+  }
+}
+
+class FailingMarkerOutputStore : public DataStore<uint64>
+{
+public:
+  FailingMarkerOutputStore()
+  : DataStore<uint64>(ShapeType{1, 1, 3}, ShapeType{1}, uint64{0})
+  {
+  }
+  ~FailingMarkerOutputStore() noexcept override = default;
+  FailingMarkerOutputStore(const FailingMarkerOutputStore&) = delete;
+  FailingMarkerOutputStore(FailingMarkerOutputStore&&) = delete;
+  FailingMarkerOutputStore& operator=(const FailingMarkerOutputStore&) = delete;
+  FailingMarkerOutputStore& operator=(FailingMarkerOutputStore&&) = delete;
+
+  Result<> copyFromBuffer(usize /*start*/, nonstd::span<const uint64> /*buffer*/) override
+  {
+    return MakeErrorResult(-1874152, "Injected marker-watershed write failure.");
+  }
+};
 
 //------------------------------------------------------------------------------
 // A deterministic MARKER (seed) field over the grid, exercising the interesting cases the flood must reproduce:
@@ -76,42 +195,11 @@ std::vector<TLabel> MakeMarkerField(usize dx, usize dy, usize dz)
   return m;
 }
 
-//------------------------------------------------------------------------------
-// Build "Image Geometry"/"CellData" with a scalar grayscale array "Input" (type TInput) and a scalar marker array
-// "Marker" (type TLabel) sharing the grid. Returns {grayscalePath, markerPath}.
-template <class TInput, class TLabel>
-std::pair<DataPath, DataPath> BuildGrayscaleAndMarker(DataStructure& dataStructure, usize dx, usize dy, usize dz, const std::vector<TInput>& gray, const std::vector<TLabel>& markers)
-{
-  const DataPath inputPath = rt::BuildImageFromPattern<TInput>(dataStructure, dx, dy, dz, gray);
-
-  const ShapeType cellShape = {dz, dy, dx};
-  const DataPath markerPath({"Image Geometry", "CellData", "Marker"});
-  auto markerStore = data_store_utilities::CreateDataStore<TLabel>(dataStructure, markerPath, cellShape, {1});
-  const auto& cellAM = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image Geometry", "CellData"}));
-  auto* markerArrayPtr = DataArray<TLabel>::Create(dataStructure, "Marker", markerStore, cellAM.getId());
-  auto& ref = markerArrayPtr->getDataStoreRef();
-  constexpr usize k_ChunkValues = 65536;
-  for(usize start = 0; start < markers.size(); start += k_ChunkValues)
-  {
-    const usize count = std::min(k_ChunkValues, markers.size() - start);
-    Result<> writeResult = ref.copyFromBuffer(start, nonstd::span<const TLabel>(markers.data() + start, count));
-    SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-  }
-  return {inputPath, markerPath};
-}
-
 // Set the standard keys + the two bool params, run preflight + execute, require both succeed.
 void RunWatershed(IFilter& filter, DataStructure& dataStructure, const DataPath& inputPath, const DataPath& markerPath, bool markWatershedLine, bool fullyConnected,
                   const std::string& outputName = "Output")
 {
-  const DataPath geomPath = inputPath.getParent().getParent();
-  Arguments args;
-  args.insertOrAssign(WsFilterType::k_InputImageGeomPath_Key, std::make_any<DataPath>(geomPath));
-  args.insertOrAssign(WsFilterType::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
-  args.insertOrAssign(WsFilterType::k_MarkerImageDataPath_Key, std::make_any<DataPath>(markerPath));
-  args.insertOrAssign(WsFilterType::k_MarkWatershedLine_Key, std::make_any<bool>(markWatershedLine));
-  args.insertOrAssign(WsFilterType::k_FullyConnected_Key, std::make_any<bool>(fullyConnected));
-  args.insertOrAssign(WsFilterType::k_OutputImageArrayName_Key, std::make_any<std::string>(outputName));
+  const auto args = watershed_marker_test::CreateArguments(inputPath, markerPath, markWatershedLine, fullyConnected, outputName);
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   auto executeResult = filter.execute(dataStructure, args);
@@ -145,6 +233,187 @@ std::vector<TLabel> MakeNegativeMarkerField(usize dx, usize dy, usize dz)
   return m;
 }
 } // namespace
+
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker conversion policy defaults to Error", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+{
+  const WsFilterType filter;
+  REQUIRE((filter.parametersVersion() == 2));
+  const Parameters parameters = filter.parameters();
+  const std::string policyKey = "marker_id_conversion_handling_index";
+
+  REQUIRE(parameters.contains(policyKey));
+  const auto* policyPtr = dynamic_cast<const ChoicesParameter*>(parameters.at(policyKey).get());
+  REQUIRE((policyPtr != nullptr));
+  REQUIRE((policyPtr->humanName() == "Marker ID Conversion Handling"));
+  REQUIRE((policyPtr->choices() == ChoicesParameter::ChoicesType{"Error", "Warn and Continue (Legacy Behavior)"}));
+  REQUIRE((policyPtr->defaultIndex() == 0));
+  const Arguments defaultArguments = filter.getDefaultArguments();
+  REQUIRE((defaultArguments.value<ChoicesParameter::ValueType>(policyKey) == 0));
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: native lossless seeds propagate exactly",
+                   "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const auto handling = GENERATE(ChoicesParameter::ValueType{0}, ChoicesParameter::ValueType{1});
+  const bool markWatershedLine = GENERATE(true, false);
+  const bool fullyConnected = GENERATE(false, true);
+  std::vector<TestType> seeds{0, 1};
+  if constexpr(sizeof(TestType) <= sizeof(uint32))
+  {
+    seeds.push_back(std::numeric_limits<TestType>::max());
+    if constexpr(std::is_signed_v<TestType>)
+    {
+      seeds.push_back(std::numeric_limits<TestType>::lowest());
+      seeds.push_back(-1);
+    }
+  }
+  else
+  {
+    seeds.push_back(TestType{4294967295ULL});
+  }
+  for(const TestType seed : seeds)
+  {
+    CAPTURE(seed, handling, markWatershedLine, fullyConnected);
+    RequireMarkerLine<TestType>({seed, 0, 0}, {seed, seed, seed}, handling, markWatershedLine, fullyConnected);
+  }
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: lossy markers have literal legacy flood results",
+                   "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]", int64, uint64)
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const auto handling = GENERATE(ChoicesParameter::ValueType{0}, ChoicesParameter::ValueType{1});
+  const bool markWatershedLine = GENERATE(true, false);
+  const bool fullyConnected = GENERATE(false, true);
+  RequireMarkerLine<TestType>({4294967296ULL, 0, 9}, {9, 9, 9}, handling, markWatershedLine, fullyConnected, 1, "4294967296 restores as 0");
+  RequireMarkerLine<TestType>({1, 0, 4294967297ULL}, {1, 1, 1}, handling, markWatershedLine, fullyConnected, 1, "4294967297 restores as 1");
+
+  constexpr auto k_Maximum = std::numeric_limits<TestType>::max();
+  constexpr std::string_view k_MaximumChange = std::is_signed_v<TestType> ? "9223372036854775807 restores as 4294967295" : "18446744073709551615 restores as 4294967295";
+  RequireMarkerLine<TestType>({k_Maximum, 0, k_Maximum}, {4294967295ULL, 4294967295ULL, 4294967295ULL}, handling, markWatershedLine, fullyConnected, 2, k_MaximumChange);
+  if constexpr(std::is_signed_v<TestType>)
+  {
+    RequireMarkerLine<TestType>({-1, 0, 0}, {4294967295ULL, 4294967295ULL, 4294967295ULL}, handling, markWatershedLine, fullyConnected, 1, "-1 restores as 4294967295");
+    RequireMarkerLine<TestType>({std::numeric_limits<TestType>::lowest(), 0, 0}, {0, 0, 0}, handling, markWatershedLine, fullyConnected, 1, "-9223372036854775808 restores as 0");
+  }
+}
+
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: first lossy marker leaves its batch unwritten",
+          "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  using image_processing::detail::k_MarkerChunkValues;
+  constexpr usize k_ChangedIndex = k_MarkerChunkValues + 1;
+  constexpr usize k_MarkerCount = k_ChangedIndex + 1;
+  std::vector<uint64> markers(k_MarkerCount, 0);
+  markers.front() = 7;
+  markers[k_MarkerChunkValues] = 9;
+  markers[k_ChangedIndex] = 4294967297ULL;
+
+  DataStructure dataStructure;
+  const auto [inputPath, markerPath] = BuildGrayscaleAndMarker<float32, uint64>(dataStructure, k_MarkerCount, 1, 1, std::vector<float32>(k_MarkerCount, 0.0F), markers);
+  DataStore<uint32> destination(ShapeType{1, 1, k_MarkerCount}, ShapeType{1}, uint32{99});
+  const auto result = image_processing::detail::WidenIntegerArrayToUInt32(dataStructure, markerPath, destination, false, image_processing::LabelConversionHandling::Error);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE((result.errors().size() == 1));
+  CHECK((result.errors().front().code == -79073));
+  CHECK((result.errors().front().message.find("flat index " + std::to_string(k_ChangedIndex)) != std::string::npos));
+  CHECK((destination.getValue(0) == 7));
+  CHECK((destination.getValue(k_MarkerChunkValues - 1) == 0));
+  CHECK((destination.getValue(k_MarkerChunkValues) == 99));
+  CHECK((destination.getValue(k_ChangedIndex) == 99));
+}
+
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker warning survives an output write failure",
+          "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure dataStructure;
+  const auto [input, marker] = BuildGrayscaleAndMarker<float32, uint64>(dataStructure, 3, 1, 1, {0.0F, 0.0F, 0.0F}, {4294967297ULL, 0, 0});
+  const auto cellPath = input.getParent();
+  const auto cellId = dataStructure.getId(cellPath);
+  REQUIRE(cellId.has_value());
+  REQUIRE((UInt64ArrayType::Create(dataStructure, "Output", std::make_shared<FailingMarkerOutputStore>(), cellId) != nullptr));
+
+  const auto result = image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, cellPath.getParent(), input, marker, cellPath.createChildPath("Output"), true, false, false,
+                                                                                            IFilter::MessageHandler{}, image_processing::LabelConversionHandling::WarnAndContinueLegacy);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE((result.errors().size() == 1));
+  CHECK((result.errors().front().code == -1874152));
+  REQUIRE((result.warnings().size() == 1));
+  CHECK((result.warnings().front().code == -79074));
+  CHECK((result.warnings().front().message.find("4294967297 restores as 1") != std::string::npos));
+}
+
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: saved policies and version 1 arguments", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+{
+  const WsFilterType filter;
+  const std::string key = WsFilterType::k_MarkerIdConversionHandling_Key.str();
+  auto arguments = filter.getDefaultArguments();
+  SECTION("version 1 supplies Error with a missing-key warning")
+  {
+    auto legacy = filter.toJson(arguments);
+    legacy["parameters_version"] = 1;
+    REQUIRE((legacy.erase(key) == 1));
+    const auto loaded = filter.fromJson(legacy);
+    SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+    REQUIRE((loaded.value().value<ChoicesParameter::ValueType>(key) == 0));
+    REQUIRE((loaded.warnings().size() == 1));
+    CHECK((loaded.warnings().front().code == -5432));
+    CHECK((loaded.warnings().front().message.find(key) != std::string::npos));
+  }
+  SECTION("both choices round-trip in the persisted schema")
+  {
+    const auto choice = GENERATE(ChoicesParameter::ValueType{0}, ChoicesParameter::ValueType{1});
+    arguments.insertOrAssign(key, std::make_any<ChoicesParameter::ValueType>(choice));
+    const auto saved = filter.toJson(arguments);
+    CHECK((saved.at("parameters_version") == 2));
+    CHECK((saved.at(key).at("value") == choice));
+    CHECK((saved.at(key).at("version") == 1));
+    const auto loaded = filter.fromJson(nlohmann::json::parse(saved.dump()));
+    SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+    REQUIRE(loaded.warnings().empty());
+    CHECK((loaded.value().value<ChoicesParameter::ValueType>(key) == choice));
+  }
+}
+
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: omitted policy stops before flooding", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure dataStructure;
+  const auto args = CreateMarkerLineArguments<uint64>(dataStructure, {0, 4294967297ULL, 0}, true, false);
+  const DataPath input({"Image Geometry", "CellData", "Input"});
+  const auto marker = input.getParent().createChildPath("Marker");
+  const auto output = input.getParent().createChildPath("Output");
+  bool enteredFlood = false;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) { enteredFlood |= message.message == "Computing Watershed From Markers"; }};
+  Result<> result;
+  SECTION("omitted filter argument")
+  {
+    result = WsFilterType{}.execute(dataStructure, args, nullptr, handler).result;
+  }
+  SECTION("omitted trailing argument at the exported C++ entry point")
+  {
+    const auto cellId = dataStructure.getId(input.getParent());
+    REQUIRE(cellId.has_value());
+    auto store = data_store_utilities::CreateDataStore<uint64>(dataStructure, output, ShapeType{1, 1, 3}, ShapeType{1});
+    REQUIRE((UInt64ArrayType::Create(dataStructure, output.getTargetName(), store, cellId) != nullptr));
+    result = image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter(dataStructure, input.getParent().getParent(), input, marker, output, true, false, false, handler);
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE((result.errors().size() == 1));
+  REQUIRE((result.errors().front().code == -79073));
+  REQUIRE((result.errors().front().message.find("flat index 1") != std::string::npos));
+  REQUIRE((result.errors().front().message.find("Native ID 4294967297 restores as 1") != std::string::npos));
+  REQUIRE_FALSE(enteredFlood);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
 
 // -----------------------------------------------------------------------------
 // (4) Preflight guards: a multi-component grayscale is rejected; a non-integer (float32) marker is

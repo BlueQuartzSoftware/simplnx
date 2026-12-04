@@ -2,6 +2,9 @@
 
 #include <catch2/catch.hpp>
 
+#include <atomic>
+#include <type_traits>
+
 using namespace nx::core;
 
 TEST_CASE("NXImageProcessing::ImageFilterExecutors: Exported functions link", "[NXImageProcessing][ImageFilterExecutors]")
@@ -62,7 +65,10 @@ TEST_CASE("NXImageProcessing::ImageFilterExecutors: Exported functions link", "[
   REQUIRE(binaryThinningImageFilterPtr != nullptr);
   auto* volatile thresholdMaximumConnectedComponentsImageFilterPtr = &image_processing::ExecuteThresholdMaximumConnectedComponentsImageFilter;
   REQUIRE(thresholdMaximumConnectedComponentsImageFilterPtr != nullptr);
-  auto* volatile morphologicalWatershedFromMarkersImageFilterPtr = &image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter;
+  using MarkerExecutorType = Result<> (*)(DataStructure&, const DataPath&, const DataPath&, const DataPath&, const DataPath&, bool, bool, const std::atomic_bool&, const IFilter::MessageHandler&,
+                                          image_processing::LabelConversionHandling);
+  static_assert(std::is_same_v<decltype(&image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter), MarkerExecutorType>);
+  MarkerExecutorType volatile morphologicalWatershedFromMarkersImageFilterPtr = &image_processing::ExecuteMorphologicalWatershedFromMarkersImageFilter;
   REQUIRE(morphologicalWatershedFromMarkersImageFilterPtr != nullptr);
   auto* volatile morphologicalWatershedImageFilterPtr = &image_processing::ExecuteMorphologicalWatershedImageFilter;
   REQUIRE(morphologicalWatershedImageFilterPtr != nullptr);

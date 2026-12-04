@@ -31,8 +31,8 @@ TEST_CASE("Connected component engine: native provisional label capacity", "[sim
       ++warningMessages;
     }
   }};
-  image_processing::detail::ConnectedComponentLabelState strictState(ConnectedComponentLabelLimitHandling::Error, handler);
-  image_processing::detail::ConnectedComponentLabelState legacyState(ConnectedComponentLabelLimitHandling::WarnAndContinueLegacy, handler);
+  image_processing::detail::ConnectedComponentLabelState strictState(LabelConversionHandling::Error, handler);
+  image_processing::detail::ConnectedComponentLabelState legacyState(LabelConversionHandling::WarnAndContinueLegacy, handler);
   for(usize index = 0; index < candidates.size(); ++index)
   {
     const usize candidate = static_cast<usize>(candidates.at(index));

@@ -28,10 +28,31 @@ Two flooding variants are provided via **Mark Watershed Line**:
 
 ### Notes / Limitations
 
-- The output reproduces the legacy ITK `MorphologicalWatershedFromMarkersImageFilter` exactly, including the label *values*.
-- Internally the flood runs in `uint32`. A marker label of `0xFFFFFFFF` is valid and is handled as a normal in-bounds marker. Labels stored in a wider integer type are narrowed to 32 bits during the flood.
+- The output reproduces the legacy ITK `MorphologicalWatershedFromMarkersImageFilter` including the label *values*, when the marker IDs round-trip through uint32.
+- Internally the flood runs in `uint32`. A marker label of `0xFFFFFFFF` is valid and is handled as a normal in-bounds marker.
 
 This is an ITK-free, out-of-core-capable reimplementation of the legacy ITK Morphological Watershed From Markers Image Filter.
+
+### Marker ID Conversion Handling
+
+The filter converts marker IDs to `uint32` for flooding, then restores the marker type. All 8-, 16-, and 32-bit
+integer values keep their original IDs, including signed negatives. For `int64` and `uint64`, the values that keep
+their IDs range from 0 through 4,294,967,295, inclusive.
+
+- **Error** (default) stops before flooding if an ID changes during conversion. The error identifies the marker array,
+  flat index, original ID, and ID after conversion back to the marker type.
+- **Warn and Continue (Legacy Behavior)** uses the old conversion and continues flooding. It reports how many marker
+  values changed and identifies the first change.
+
+| Original marker in Warn mode | ID after conversion | Effect |
+| --- | --- | --- |
+| `uint64` 4,294,967,296 | 0 | The seed disappears. |
+| `uint64` 4,294,967,297 | 1 | The seed can merge with seed 1. |
+| `int64` −1 | 4,294,967,295 | The seed gets a different label. |
+
+Seed changes can alter basin boundaries, feature counts, and measurements. Saved pipelines without the choice use
+**Error**. Select **Warn and Continue (Legacy Behavior)** only when you intend to keep the old conversion and can accept
+those effects.
 
 ## Algorithm
 
@@ -44,6 +65,8 @@ Eight- and sixteen-bit gray types use ordered gray-level buckets. Each bucket st
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
+
++ 08_Powder_Particle_Watershed_Segmentation.d3dpipeline
 
 ## License & Copyright
 

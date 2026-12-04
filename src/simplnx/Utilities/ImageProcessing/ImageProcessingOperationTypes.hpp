@@ -5,13 +5,13 @@
 namespace nx::core::image_processing
 {
 /**
- * @enum ConnectedComponentLabelLimitHandling
- * @brief Only Connected Component exposes the explicit legacy wrap policy. Other callers keep Error.
+ * @enum LabelConversionHandling
+ * @brief Controls how label algorithms handle IDs that do not fit their uint32 labels.
  */
-enum class ConnectedComponentLabelLimitHandling : uint8
+enum class LabelConversionHandling : uint8
 {
-  Error = 0,                ///< Stops before assigning a provisional ID above UINT32_MAX.
-  WarnAndContinueLegacy = 1 ///< Warns on the first overflow and allows IDs to wrap to zero and repeat.
+  Error = 0,                ///< Stops at the first label that would change.
+  WarnAndContinueLegacy = 1 ///< Warns and uses the legacy conversion.
 };
 
 /**

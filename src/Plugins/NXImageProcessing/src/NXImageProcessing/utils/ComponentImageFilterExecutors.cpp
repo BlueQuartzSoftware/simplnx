@@ -53,7 +53,7 @@ struct ConnectedComponentExecuteFn
   const std::atomic_bool& should_cancel;
   const IFilter::MessageHandler& message_handler;
 
-  ConnectedComponentLabelLimitHandling label_limit_handling;
+  LabelConversionHandling label_limit_handling;
 
   template <class T>
   Result<> operator()() const
@@ -873,7 +873,7 @@ struct ThresholdMaxCCExecuteFn
 
 // -----------------------------------------------------------------------------
 Result<> ExecuteConnectedComponentImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath, const DataPath& outputArrayPath, bool fullyConnected,
-                                              const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, ConnectedComponentLabelLimitHandling labelLimitHandling)
+                                              const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, LabelConversionHandling labelLimitHandling)
 {
   using TypeSetPolicyType = IntegerOnly;
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);

@@ -47,7 +47,7 @@ If the filter stops with an error or is cancelled, the output array can hold par
 
 ## Example Pipelines
 
-The **Powder Particle Watershed Segmentation** bookmark suppresses shallow minima before it creates watershed markers. [Example pipeline guide](https://github.com/BlueQuartzSoftware/simplnx/blob/develop/src/Plugins/NXImageProcessing/pipelines/08_Powder_Particle_Watershed_Segmentation/08_Powder_Particle_Watershed_Segmentation.md)
++ 08_Powder_Particle_Watershed_Segmentation.d3dpipeline
 
 ## License & Copyright
 
