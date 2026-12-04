@@ -4,6 +4,7 @@
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ImageProcessing/GaussianTemporaryStore.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/RecursiveGaussianEngine.hpp"
 
 #include <catch2/catch.hpp>
@@ -125,7 +126,7 @@ TEST_CASE("RecursiveGaussianEngine: options-only terminal conversion checks sign
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
-    REQUIRE(result.errors()[0].code == -23634);
+    REQUIRE(result.errors()[0].code == k_SmoothingGaussianNonFiniteIntegerOutput);
     REQUIRE(result.errors()[0].message.find("1 nonfinite value at flat value index 0") != std::string::npos);
     REQUIRE(result.warnings().empty());
     REQUIRE(output.getValue(0) == -9);
@@ -134,7 +135,7 @@ TEST_CASE("RecursiveGaussianEngine: options-only terminal conversion checks sign
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE(result.warnings().size() == 1);
-    REQUIRE(result.warnings()[0].code == -23635);
+    REQUIRE(result.warnings()[0].code == k_SmoothingGaussianClippedIntegerOutput);
     REQUIRE(result.warnings()[0].message.find("clipped 1 finite value to") != std::string::npos);
     REQUIRE(output.getValue(0) == 2147483647);
   }
@@ -241,8 +242,9 @@ TEST_CASE("RecursiveGaussianEngine: selected tiled transfers keep prior row warn
   const bool write = GENERATE(false, true);
   SmoothingTransferStore<float32> store(8, 0.0F, {.read_at = write ? usize{0} : usize{2}, .write_at = write ? usize{2} : usize{0}});
   std::array<float32, 2> values{1.0F, 2.0F};
-  const Result<> result =
-      write ? image_processing::WriteRecursiveGaussian2DBlock<float32>(store, 4, 0, 0, 2, 1, values) : image_processing::detail::ReadRecursiveGaussian2DBlock<float32>(store, 4, 0, 2, 0, 1, values);
+  const std::atomic_bool shouldCancel{false};
+  const Result<> result = write ? image_processing::WriteRecursiveGaussian2DBlock<float32>(store, 4, 0, 0, 2, 1, values, shouldCancel) :
+                                  image_processing::detail::ReadRecursiveGaussian2DBlock<float32>(store, 4, 0, 2, 0, 1, values, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().front().code == (write ? -23691 : -23690));
   REQUIRE(CountSmoothingWarning(result, write ? -23693 : -23692) == 1);

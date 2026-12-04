@@ -362,21 +362,9 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteLaplacianRecursiveGaussianImageFilter(D
                                                                                const DataPath& outputArrayPath, float64 sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel,
                                                                                const IFilter::MessageHandler& messageHandler);
 
-namespace detail
-{
-/**
- * @brief Checks the Gaussian standard deviation for one filtered axis.
- * @param sigma Standard deviation in image-spacing units.
- * @param axisName Label of the axis.
- * @param imageGeomPath Path of the image geometry associated with the control.
- * @return An error when the standard deviation is nonfinite or nonpositive.
- */
-Result<> ValidateSmoothingGaussianAxisSigma(float64 sigma, std::string_view axisName, const DataPath& imageGeomPath);
-} // namespace detail
-
 /**
  * @brief Smooths a signed scalar array with a separable recursive Gaussian filter. The output has the input type.
- * @pre The input is scalar, Sigma has three components, and X and Y Sigma are finite and positive.
+ * @pre The input is scalar, Sigma has three components, and Sigma is finite and positive on each active axis.
  * @pre The geometry has at least four pixels on each filtered axis.
  * @param dataStructure Contains the geometry, source array and output array.
  * @param imageGeomPath Path to the final geometry used to validate spacing and select active axes.

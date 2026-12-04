@@ -1,7 +1,6 @@
 #include "SmoothingRecursiveGaussianImageFilter.hpp"
 
 #include "NXImageProcessing/utils/ImageFilterExecutors.hpp"
-#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
 
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
@@ -9,14 +8,13 @@
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
-#include <array>
-#include <string_view>
 #include <utility>
 
 using namespace nx::core;
@@ -49,8 +47,8 @@ Parameters SmoothingRecursiveGaussianImageFilter::parameters() const
   Parameters params;
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<VectorFloat64ParameterType>(
-      k_Sigma_Key, "Sigma", "The Gaussian standard deviation in image-spacing units. Each filtered axis requires a positive finite value. A single Z slice uses only X and Y.",
-      std::vector<float64>{1.0, 1.0, 1.0}, std::vector<std::string>{"X", "Y", "Z"}));
+      k_Sigma_Key, "Sigma", "The Gaussian standard deviation in image-spacing units. All three components must be finite and positive. A single Z slice uses only X and Y.",
+      std::vector<float64>{1.0, 1.0, 1.0}, std::vector<std::string>{"X", "Y", "Z"}, NumberBounds<float64>::Positive()));
   params.insert(std::make_unique<BoolParameter>(k_NormalizeAcrossScale_Key, "Normalize Across Scale",
                                                 "Whether to normalize the Gaussian over scale-space (affects derivative magnitude; does not change 0th-order smoothing). Default is Off.", false));
 
@@ -95,17 +93,6 @@ IFilter::PreflightResult SmoothingRecursiveGaussianImageFilter::preflightImpl(co
     return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertResultTo<OutputActions>(std::move(dimCheck), OutputActions{}))};
   }
 
-  const auto sigma = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_Sigma_Key);
-  // X and Y are always filtered. An upstream filter can still change the final Z depth or spacing.
-  constexpr std::array<std::string_view, 2> k_PreflightAxes = {"X", "Y"};
-  for(usize axis = 0; axis < k_PreflightAxes.size(); ++axis)
-  {
-    auto sigmaCheck = image_processing::detail::ValidateSmoothingGaussianAxisSigma(sigma[axis], k_PreflightAxes[axis], imageGeomPath);
-    if(sigmaCheck.invalid())
-    {
-      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertResultTo<OutputActions>(std::move(sigmaCheck), OutputActions{}))};
-    }
-  }
   return {.output_actions = std::move(resultOutputActions)};
 }
 
@@ -120,9 +107,7 @@ Result<> SmoothingRecursiveGaussianImageFilter::executeImpl(DataStructure& dataS
   auto sigma = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_Sigma_Key);
   auto normalizeAcrossScale = filterArgs.value<bool>(k_NormalizeAcrossScale_Key);
 
-  return image_processing::detail::FinishCheckedImageExecution(
-      image_processing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler),
-      shouldCancel);
+  return image_processing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, imageGeomPath, selectedInputArray, outputArrayPath, sigma, normalizeAcrossScale, shouldCancel, messageHandler);
 }
 
 namespace

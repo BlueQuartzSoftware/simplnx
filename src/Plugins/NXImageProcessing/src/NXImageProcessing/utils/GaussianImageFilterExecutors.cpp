@@ -31,18 +31,6 @@ namespace nx::core::image_processing
 {
 namespace detail
 {
-Result<> ValidateSmoothingGaussianAxisSigma(float64 sigma, std::string_view axisName, const DataPath& imageGeomPath)
-{
-  constexpr int32 k_SmoothingGaussianInvalidSigma = -23630;
-  if(!std::isfinite(sigma) || sigma <= 0)
-  {
-    return MakeErrorResult(
-        k_SmoothingGaussianInvalidSigma,
-        fmt::format("Smoothing Recursive Gaussian received Sigma {} for active axis {} of Image Geometry '{}'. Set Sigma to a finite positive value.", sigma, axisName, imageGeomPath.toString()));
-  }
-  return {};
-}
-
 namespace
 {
 /**
@@ -66,7 +54,7 @@ std::unique_ptr<GaussianTemporaryStore<T>> OpenGaussianScratch(usize count, usiz
 
 /**
  * @brief Checks controls that depend on the final geometry before starting the cascade.
- * @details Preflight validates the three-entry Sigma vector and the X and Y components.
+ * @details The Sigma parameter requires three finite positive components.
  * @param sigma Sigma components in X, Y, Z order.
  * @param spacing Spacings on the final image geometry.
  * @param dims Final dimensions that determine whether to use Z.
@@ -75,24 +63,13 @@ std::unique_ptr<GaussianTemporaryStore<T>> OpenGaussianScratch(usize count, usiz
  */
 Result<> ValidateSmoothingGaussianGeometry(const std::vector<float64>& sigma, const FloatVec3Type& spacing, const SizeVec3Type& dims, const DataPath& imageGeomPath)
 {
-  constexpr int32 k_SmoothingGaussianInvalidSpacing = -23631;
-  constexpr int32 k_SmoothingGaussianInvalidScale = -23632;
-  constexpr int32 k_SmoothingGaussianInvalidCoefficients = -23633;
   constexpr std::array<std::string_view, 3> k_AxisNames{"X", "Y", "Z"};
   const usize axisCount = dims[2] > 1 ? 3 : 2;
   for(usize axis = 0; axis < axisCount; ++axis)
   {
-    if(axis == 2)
-    {
-      auto result = ValidateSmoothingGaussianAxisSigma(sigma[axis], k_AxisNames[axis], imageGeomPath);
-      if(result.invalid())
-      {
-        return result;
-      }
-    }
     if(!(spacing[axis] > 1.0e-8))
     {
-      return MakeErrorResult(k_SmoothingGaussianInvalidSpacing,
+      return MakeErrorResult(k_RecursiveGaussianNonPositiveSpacing,
                              fmt::format("Smoothing Recursive Gaussian received spacing {} for active axis {} of Image Geometry '{}'. Use spacing greater than 1e-8.", spacing[axis], k_AxisNames[axis],
                                          imageGeomPath.toString()));
     }
@@ -104,6 +81,7 @@ Result<> ValidateSmoothingGaussianGeometry(const std::vector<float64>& sigma, co
           fmt::format("Smoothing Recursive Gaussian formed effective scale {} on active axis {} of Image Geometry '{}' (Sigma {}, spacing {}). Choose values whose ratio is finite and positive.",
                       scale, k_AxisNames[axis], imageGeomPath.toString(), sigma[axis], spacing[axis]));
     }
+    // Scale normalization affects derivative orders. Order-zero smoothing coefficients are independent of this choice.
     const auto c = ComputeRecursiveGaussianCoefficients(sigma[axis], spacing[axis], 0, false);
     const std::array<float64, 20> values{c.n0, c.n1, c.n2, c.n3, c.d1, c.d2, c.d3, c.d4, c.m1, c.m2, c.m3, c.m4, c.bn1, c.bn2, c.bn3, c.bn4, c.bm1, c.bm2, c.bm3, c.bm4};
     if(!std::ranges::all_of(values, [](float64 value) { return std::isfinite(value); }))
@@ -131,12 +109,11 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian3D(const AbstractDataStore<T>& i
                                                    const FloatVec3Type& spacing, float64 sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel,
                                                    const IFilter::MessageHandler& messageHandler)
 {
-  Result<> accumulated;
   for(uint32 dim = 0; dim < 3; ++dim)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     std::vector<float32> accumulatorPlane(dim == 2 ? dims[0] * dims[1] : 0);
     auto terminalSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) -> Result<> {
@@ -150,10 +127,9 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian3D(const AbstractDataStore<T>& i
         }
         return rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size()));
       }
-      Result<> transfer = rawAccumulator.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size()));
-      if(transfer.invalid() || shouldCancel)
+      if(Result<> result = rawAccumulator.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size())); result.invalid())
       {
-        return transfer;
+        return result;
       }
       for(usize index = 0; index < filteredPlane.size(); ++index)
       {
@@ -164,8 +140,7 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian3D(const AbstractDataStore<T>& i
           accumulatorPlane[index] = static_cast<float32>(std::sqrt(static_cast<double>(accumulatorPlane[index])));
         }
       }
-      AccumulateTransferResult(transfer, rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size())));
-      return transfer;
+      return rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size()));
     };
 
     if(dim < 2)
@@ -174,49 +149,47 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian3D(const AbstractDataStore<T>& i
       const RecursiveGaussianPlaneAxis derivative{.axis = dim, .sigma = sigma, .spacing = static_cast<double>(spacing[dim]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
       const RecursiveGaussianPlaneAxis smoothing{.axis = otherAxis, .sigma = sigma, .spacing = static_cast<double>(spacing[otherAxis]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
       auto workSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) { return work.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size())); };
-      if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<T>(input, dims, derivative, smoothing, shouldCancel, messageHandler, workSink));
-         accumulated.invalid() || shouldCancel)
+      if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(input, dims, derivative, smoothing, shouldCancel, messageHandler, workSink); result.invalid())
       {
-        return accumulated;
+        return result;
       }
-      if(AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<float32>(work, work, dims, 2, sigma, static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler));
-         accumulated.invalid() || shouldCancel)
+      if(Result<> result = RecursiveGaussianAxisPass<float32>(work, work, dims, 2, sigma, static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler); result.invalid())
       {
-        return accumulated;
+        return result;
       }
       if(dim == 0)
       {
-        if(AccumulateTransferResult(accumulated, SetSquaredOverSpacing(rawAccumulator, work, static_cast<double>(spacing[dim]), shouldCancel)); accumulated.invalid() || shouldCancel)
+        if(Result<> result = SetSquaredOverSpacing(rawAccumulator, work, static_cast<double>(spacing[dim]), shouldCancel); result.invalid())
         {
-          return accumulated;
+          return result;
         }
       }
-      else if(AccumulateTransferResult(accumulated, AccumulateSquaredOverSpacing(rawAccumulator, work, static_cast<double>(spacing[dim]), shouldCancel)); accumulated.invalid() || shouldCancel)
+      else if(Result<> result = AccumulateSquaredOverSpacing(rawAccumulator, work, static_cast<double>(spacing[dim]), shouldCancel); result.invalid())
       {
-        return accumulated;
+        return result;
       }
       continue;
     }
 
-    if(AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma, static_cast<double>(spacing[2]), 1, normalizeAcrossScale, shouldCancel, messageHandler));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma, static_cast<double>(spacing[2]), 1, normalizeAcrossScale, shouldCancel, messageHandler); result.invalid())
     {
-      return accumulated;
+      return result;
     }
     const RecursiveGaussianPlaneAxis smoothX{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothY{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, smoothX, smoothY, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, smoothX, smoothY, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
   }
   if constexpr(!std::is_same_v<AccStoreT, AbstractDataStore<float32>>)
   {
-    AccumulateTransferResult(accumulated, MaterializeGaussianTemporaryStore(accumulator, rawAccumulator, shouldCancel));
-    return accumulated;
+    return MaterializeGaussianTemporaryStore(accumulator, rawAccumulator, shouldCancel);
   }
-  return accumulated;
+  else
+  {
+    return {};
+  }
 }
 
 /**
@@ -233,12 +206,11 @@ template <class T, class WorkStoreT, class AccStoreT>
 Result<> ApplyLaplacianRecursiveGaussian3D(const AbstractDataStore<T>& input, AbstractDataStore<float32>& accumulator, AccStoreT& rawAccumulator, WorkStoreT& work, const SizeVec3Type& dims,
                                            const FloatVec3Type& spacing, float64 sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
-  Result<> accumulated;
   for(uint32 dim = 0; dim < 3; ++dim)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const double derivativeSpacing = static_cast<double>(spacing[dim]);
     const double invSpacingSq = 1.0 / (derivativeSpacing * derivativeSpacing);
@@ -252,17 +224,15 @@ Result<> ApplyLaplacianRecursiveGaussian3D(const AbstractDataStore<T>& input, Ab
         }
         return rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size()));
       }
-      Result<> transfer = rawAccumulator.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size()));
-      if(transfer.invalid() || shouldCancel)
+      if(Result<> result = rawAccumulator.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size())); result.invalid())
       {
-        return transfer;
+        return result;
       }
       for(usize index = 0; index < filteredPlane.size(); ++index)
       {
         accumulatorPlane[index] = static_cast<float32>(static_cast<double>(accumulatorPlane[index]) + static_cast<double>(filteredPlane[index]) * invSpacingSq);
       }
-      AccumulateTransferResult(transfer, rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size())));
-      return transfer;
+      return rawAccumulator.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size()));
     };
 
     if(dim < 2)
@@ -271,49 +241,47 @@ Result<> ApplyLaplacianRecursiveGaussian3D(const AbstractDataStore<T>& input, Ab
       const RecursiveGaussianPlaneAxis derivative{.axis = dim, .sigma = sigma, .spacing = static_cast<double>(spacing[dim]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
       const RecursiveGaussianPlaneAxis smoothing{.axis = otherAxis, .sigma = sigma, .spacing = static_cast<double>(spacing[otherAxis]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
       auto workSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) { return work.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size())); };
-      if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<T>(input, dims, derivative, smoothing, shouldCancel, messageHandler, workSink));
-         accumulated.invalid() || shouldCancel)
+      if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(input, dims, derivative, smoothing, shouldCancel, messageHandler, workSink); result.invalid())
       {
-        return accumulated;
+        return result;
       }
-      if(AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<float32>(work, work, dims, 2, sigma, static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler));
-         accumulated.invalid() || shouldCancel)
+      if(Result<> result = RecursiveGaussianAxisPass<float32>(work, work, dims, 2, sigma, static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler); result.invalid())
       {
-        return accumulated;
+        return result;
       }
       if(dim == 0)
       {
-        if(AccumulateTransferResult(accumulated, SetScaledDerivative(rawAccumulator, work, invSpacingSq, shouldCancel)); accumulated.invalid() || shouldCancel)
+        if(Result<> result = SetScaledDerivative(rawAccumulator, work, invSpacingSq, shouldCancel); result.invalid())
         {
-          return accumulated;
+          return result;
         }
       }
-      else if(AccumulateTransferResult(accumulated, AccumulateScaledDerivative(rawAccumulator, work, invSpacingSq, shouldCancel)); accumulated.invalid() || shouldCancel)
+      else if(Result<> result = AccumulateScaledDerivative(rawAccumulator, work, invSpacingSq, shouldCancel); result.invalid())
       {
-        return accumulated;
+        return result;
       }
       continue;
     }
 
-    if(AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma, static_cast<double>(spacing[2]), 2, normalizeAcrossScale, shouldCancel, messageHandler));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma, static_cast<double>(spacing[2]), 2, normalizeAcrossScale, shouldCancel, messageHandler); result.invalid())
     {
-      return accumulated;
+      return result;
     }
     const RecursiveGaussianPlaneAxis smoothX{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothY{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, smoothX, smoothY, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, smoothX, smoothY, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
   }
   if constexpr(!std::is_same_v<AccStoreT, AbstractDataStore<float32>>)
   {
-    AccumulateTransferResult(accumulated, MaterializeGaussianTemporaryStore(accumulator, rawAccumulator, shouldCancel));
-    return accumulated;
+    return MaterializeGaussianTemporaryStore(accumulator, rawAccumulator, shouldCancel);
   }
-  return accumulated;
+  else
+  {
+    return {};
+  }
 }
 
 /**
@@ -378,7 +346,6 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
                                                    CheckpointStoreT& checkpoints, const SizeVec3Type& dims, const FloatVec3Type& spacing, float64 sigma, bool normalizeAcrossScale,
                                                    const detail::RecursiveGaussian2DBufferPlan& plan, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
-  Result<> accumulated;
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered) -> Result<> {
       const double derivativeSpacing = static_cast<double>(spacing[0]);
@@ -392,20 +359,27 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussian2DXYCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussian2DXYCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
+  }
+
+  if(shouldCancel)
+  {
+    return {};
   }
 
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered, nonstd::span<float32> reusable) -> Result<> {
       const double derivativeSpacing = static_cast<double>(spacing[1]);
-      Result<> transfer = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel);
-      if(transfer.invalid() || shouldCancel)
+      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel); result.invalid())
       {
-        return transfer;
+        return result;
+      }
+      if(shouldCancel)
+      {
+        return {};
       }
       for(usize index = 0; index < filtered.size(); ++index)
       {
@@ -413,19 +387,17 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
         reusable[index] = static_cast<float32>(static_cast<double>(reusable[index]) + derivative * derivative);
         reusable[index] = static_cast<float32>(std::sqrt(static_cast<double>(reusable[index])));
       }
-      AccumulateTransferResult(transfer, image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount,
-                                                                                                  nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
-      return transfer;
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussian2DYXCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussian2DYXCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
   }
-  return accumulated;
+  return {};
 }
 
 template <class T, class WorkStoreT, class ContributionStoreT, class CheckpointStoreT>
@@ -433,7 +405,6 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
                                            CheckpointStoreT& checkpoints, const SizeVec3Type& dims, const FloatVec3Type& spacing, float64 sigma, bool normalizeAcrossScale,
                                            const detail::RecursiveGaussian2DBufferPlan& plan, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
-  Result<> accumulated;
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered) -> Result<> {
       const double spacingValue = static_cast<double>(spacing[0]);
@@ -447,39 +418,44 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussian2DXYCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussian2DXYCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
+  }
+
+  if(shouldCancel)
+  {
+    return {};
   }
 
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered, nonstd::span<float32> reusable) -> Result<> {
       const double spacingValue = static_cast<double>(spacing[1]);
       const double invSpacingSq = 1.0 / (spacingValue * spacingValue);
-      Result<> transfer = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel);
-      if(transfer.invalid() || shouldCancel)
+      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel); result.invalid())
       {
-        return transfer;
+        return result;
+      }
+      if(shouldCancel)
+      {
+        return {};
       }
       for(usize index = 0; index < filtered.size(); ++index)
       {
         reusable[index] = static_cast<float32>(static_cast<double>(reusable[index]) + static_cast<double>(filtered[index]) * invSpacingSq);
       }
-      AccumulateTransferResult(transfer, image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount,
-                                                                                                  nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
-      return transfer;
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-    if(AccumulateTransferResult(accumulated, RecursiveGaussian2DYXCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussian2DYXCascadeToSink<T>(input, work, checkpoints, dims, derivative, smoothing, plan, shouldCancel, messageHandler, terminalSink); result.invalid())
     {
-      return accumulated;
+      return result;
     }
   }
-  return accumulated;
+  return {};
 }
 
 /// @brief Dispatched execute body for the GradientMagnitudeRecursiveGaussian filter.
@@ -503,7 +479,6 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
   template <class T>
   Result<> operator()() const
   {
-    Result<> accumulated;
     const auto& inArray = data_structure.getDataRefAs<DataArray<T>>(input_array_path);
     auto& outArray = data_structure.getDataRefAs<DataArray<float32>>(output_array_path);
     const AbstractDataStore<T>& inStore = inArray.getDataStoreRef();
@@ -535,53 +510,50 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
         return MakeErrorResult(-23620, fmt::format("Gradient magnitude recursive Gaussian bounded 2D scratch dimensions overflow for {} x {}.", dims[0], dims[1]));
       }
       checkpointCount = std::max(checkpointCount, detail::RecursiveGaussian2DXBlockCount(dims[0], plan.core_cols));
-      auto checkpointsPtr = OpenGaussianScratch<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel, "checkpoint scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto checkpointResult = detail::CreateGaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel);
+      if(checkpointResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(checkpointResult));
       }
-      auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), workBatchValues, should_cancel, "work scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto workResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), workBatchValues, should_cancel);
+      if(workResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(workResult));
       }
-      auto contributionPtr = OpenGaussianScratch<float32>(inStore.getSize(), workBatchValues, should_cancel, "contribution scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto contributionResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), workBatchValues, should_cancel);
+      if(contributionResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(contributionResult));
       }
-
-      AccumulateTransferResult(accumulated, ApplyGradientMagnitudeRecursiveGaussian2D<T>(inStore, acc, *workPtr, *contributionPtr, *checkpointsPtr, dims, spacing, sigma, normalize_across_scale, plan,
-                                                                                         should_cancel, message_handler));
-      return accumulated;
+      std::unique_ptr<detail::GaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>> checkpoints = std::move(checkpointResult.value());
+      std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(workResult.value());
+      std::unique_ptr<detail::GaussianTemporaryStore<float32>> contribution = std::move(contributionResult.value());
+      return ApplyGradientMagnitudeRecursiveGaussian2D<T>(inStore, acc, *work, *contribution, *checkpoints, dims, spacing, sigma, normalize_across_scale, plan, should_cancel, message_handler);
     }
     if(usePlaneCascade && effDim == 3)
     {
       if(storagePlan.use_temporary_record_store)
       {
-        auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel, "work scratch", accumulated);
-        if(accumulated.invalid() || should_cancel)
+        auto temporaryResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel);
+        if(temporaryResult.invalid())
         {
-          return accumulated;
+          return ConvertResult(std::move(temporaryResult));
         }
-
-        // Raw (non-deflate-backed) full-volume accumulator scratch, created the same way as `workPtr`: every axis
+        std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(temporaryResult.value());
+        // Raw (non-deflate-backed) full-volume accumulator scratch, created the same way as `work`: every axis
         // cascade's Set/Accumulate below targets this instead of the real deflate-backed output store, so the
         // running gradient-magnitude sum never inflates/deflates against `acc`. Only the finished, square-rooted
         // result is streamed into `acc` once, at the end of ApplyGradientMagnitudeRecursiveGaussian3D.
-        auto rawAccumulatorPtr = OpenGaussianScratch<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel, "accumulator scratch", accumulated);
-        if(accumulated.invalid() || should_cancel)
+        auto accumulatorResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel);
+        if(accumulatorResult.invalid())
         {
-          return accumulated;
+          return ConvertResult(std::move(accumulatorResult));
         }
-
-        AccumulateTransferResult(
-            accumulated, ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, *rawAccumulatorPtr, *workPtr, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-        return accumulated;
+        std::unique_ptr<detail::GaussianTemporaryStore<float32>> rawAccumulator = std::move(accumulatorResult.value());
+        return ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, *rawAccumulator, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
       }
       auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
-      AccumulateTransferResult(accumulated, ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-      return accumulated;
+      return ApplyGradientMagnitudeRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
     }
     if(usePlaneCascade)
     {
@@ -590,7 +562,7 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
       {
         if(should_cancel)
         {
-          return accumulated;
+          return {};
         }
 
         auto terminalSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) -> Result<> {
@@ -605,10 +577,9 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
             return acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size()));
           }
 
-          Result<> transfer = acc.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size()));
-          if(transfer.invalid() || should_cancel)
+          if(Result<> result = acc.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size())); result.invalid())
           {
-            return transfer;
+            return result;
           }
           for(usize i = 0; i < filteredPlane.size(); ++i)
           {
@@ -619,20 +590,18 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
               accumulatorPlane[i] = static_cast<float32>(std::sqrt(static_cast<double>(accumulatorPlane[i])));
             }
           }
-          AccumulateTransferResult(transfer, acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size())));
-          return transfer;
+          return acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size()));
         };
 
         const uint32 otherAxis = dim == 0 ? 1u : 0u;
         const RecursiveGaussianPlaneAxis derivative{.axis = dim, .sigma = sigma, .spacing = static_cast<double>(spacing[dim]), .order = 1, .normalize_across_scale = normalize_across_scale};
         const RecursiveGaussianPlaneAxis smoothing{.axis = otherAxis, .sigma = sigma, .spacing = static_cast<double>(spacing[otherAxis]), .order = 0, .normalize_across_scale = normalize_across_scale};
-        if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, derivative, smoothing, should_cancel, message_handler, terminalSink));
-           accumulated.invalid() || should_cancel)
+        if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, derivative, smoothing, should_cancel, message_handler, terminalSink); result.invalid())
         {
-          return accumulated;
+          return result;
         }
       }
-      return accumulated;
+      return {};
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), acc.getStoreType(), acc.getDataFormat());
@@ -644,14 +613,13 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
     {
       if(should_cancel)
       {
-        return accumulated;
+        return {};
       }
       // order-1 derivative along `dim` (reads raw input T)
-      if(AccumulateTransferResult(
-             accumulated, RecursiveGaussianAxisPass<T>(inStore, work, dims, dim, sigma, static_cast<double>(spacing[dim]), /*order=*/1, normalize_across_scale, should_cancel, message_handler));
-         accumulated.invalid() || should_cancel)
+      if(Result<> r = RecursiveGaussianAxisPass<T>(inStore, work, dims, dim, sigma, static_cast<double>(spacing[dim]), /*order=*/1, normalize_across_scale, should_cancel, message_handler);
+         r.invalid())
       {
-        return accumulated;
+        return r;
       }
       // order-0 smoothing along every other axis, in increasing order
       for(uint32 a = 0; a < effDim; ++a)
@@ -660,32 +628,30 @@ struct GradientMagnitudeRecursiveGaussianExecuteFn
         {
           continue;
         }
-        if(AccumulateTransferResult(
-               accumulated, RecursiveGaussianAxisPass<float32>(work, work, dims, a, sigma, static_cast<double>(spacing[a]), /*order=*/0, normalize_across_scale, should_cancel, message_handler));
-           accumulated.invalid() || should_cancel)
+        if(Result<> r = RecursiveGaussianAxisPass<float32>(work, work, dims, a, sigma, static_cast<double>(spacing[a]), /*order=*/0, normalize_across_scale, should_cancel, message_handler);
+           r.invalid())
         {
-          return accumulated;
+          return r;
         }
       }
       // dim 0 OVERWRITES acc (no prior fill needed); later dims accumulate. effDim >= 2 always, so dim 0 always runs and
       // fully writes acc. Set-then-Accumulate is bit-identical to the old Fill(0)+Accumulate for every dim.
       if(dim == 0)
       {
-        if(AccumulateTransferResult(accumulated, SetSquaredOverSpacing(acc, work, static_cast<double>(spacing[dim]), should_cancel)); accumulated.invalid() || should_cancel)
+        if(Result<> r = SetSquaredOverSpacing(acc, work, static_cast<double>(spacing[dim]), should_cancel); r.invalid())
         {
-          return accumulated;
+          return r;
         }
       }
       else
       {
-        if(AccumulateTransferResult(accumulated, AccumulateSquaredOverSpacing(acc, work, static_cast<double>(spacing[dim]), should_cancel)); accumulated.invalid() || should_cancel)
+        if(Result<> r = AccumulateSquaredOverSpacing(acc, work, static_cast<double>(spacing[dim]), should_cancel); r.invalid())
         {
-          return accumulated;
+          return r;
         }
       }
     }
-    AccumulateTransferResult(accumulated, SqrtStoreInPlace(acc, should_cancel));
-    return accumulated;
+    return SqrtStoreInPlace(acc, should_cancel);
   }
 };
 
@@ -720,19 +686,17 @@ Result<> ApplyLaplacianRecursiveGaussianResident(const AbstractDataStore<T>& inp
                                                  const FloatVec3Type& spacing, float64 sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel,
                                                  const IFilter::MessageHandler& messageHandler)
 {
-  Result<> accumulated;
   const uint32 effectiveDimensions = dims[2] > 1 ? 3u : 2u;
   for(uint32 dim = 0; dim < effectiveDimensions; ++dim)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
-    if(AccumulateTransferResult(accumulated,
-                                RecursiveGaussianAxisPass<T>(input, work, dims, dim, sigma, static_cast<double>(spacing[dim]), /*order=*/2, normalizeAcrossScale, shouldCancel, messageHandler));
-       accumulated.invalid() || shouldCancel)
+    if(Result<> result = RecursiveGaussianAxisPass<T>(input, work, dims, dim, sigma, static_cast<double>(spacing[dim]), /*order=*/2, normalizeAcrossScale, shouldCancel, messageHandler);
+       result.invalid())
     {
-      return accumulated;
+      return result;
     }
     for(uint32 axis = 0; axis < effectiveDimensions; ++axis)
     {
@@ -740,28 +704,27 @@ Result<> ApplyLaplacianRecursiveGaussianResident(const AbstractDataStore<T>& inp
       {
         continue;
       }
-      if(AccumulateTransferResult(
-             accumulated, RecursiveGaussianAxisPass<float32>(work, work, dims, axis, sigma, static_cast<double>(spacing[axis]), /*order=*/0, normalizeAcrossScale, shouldCancel, messageHandler));
-         accumulated.invalid() || shouldCancel)
+      if(Result<> result = RecursiveGaussianAxisPass<float32>(work, work, dims, axis, sigma, static_cast<double>(spacing[axis]), /*order=*/0, normalizeAcrossScale, shouldCancel, messageHandler);
+         result.invalid())
       {
-        return accumulated;
+        return result;
       }
     }
     const double derivativeSpacing = static_cast<double>(spacing[dim]);
     const double inverseSpacingSquared = 1.0 / (derivativeSpacing * derivativeSpacing);
     if(dim == 0)
     {
-      if(AccumulateTransferResult(accumulated, SetScaledDerivative(accumulator, work, inverseSpacingSquared, shouldCancel)); accumulated.invalid() || shouldCancel)
+      if(Result<> result = SetScaledDerivative(accumulator, work, inverseSpacingSquared, shouldCancel); result.invalid())
       {
-        return accumulated;
+        return result;
       }
     }
-    else if(AccumulateTransferResult(accumulated, AccumulateScaledDerivative(accumulator, work, inverseSpacingSquared, shouldCancel)); accumulated.invalid() || shouldCancel)
+    else if(Result<> result = AccumulateScaledDerivative(accumulator, work, inverseSpacingSquared, shouldCancel); result.invalid())
     {
-      return accumulated;
+      return result;
     }
   }
-  return accumulated;
+  return {};
 }
 
 /// @brief Dispatched execute body for the LaplacianRecursiveGaussian filter.
@@ -785,7 +748,6 @@ struct LaplacianRecursiveGaussianExecuteFn
   template <class T>
   Result<> operator()() const
   {
-    Result<> accumulated;
     const auto& inArray = data_structure.getDataRefAs<DataArray<T>>(input_array_path);
     auto& outArray = data_structure.getDataRefAs<DataArray<float32>>(output_array_path);
     const AbstractDataStore<T>& inStore = inArray.getDataStoreRef();
@@ -801,10 +763,9 @@ struct LaplacianRecursiveGaussianExecuteFn
       auto allocationResult = detail::ReserveLaplacianRecursiveGaussianResidentWorkingMemory<T>(dims);
       if(allocationResult.invalid())
       {
-        return ConvertResult(std::move(allocationResult));
+        return ConvertInvalidResult<void>(std::move(allocationResult));
       }
       auto allocation = std::move(allocationResult.value());
-      AccumulateTransferResult(accumulated, ConvertResult(std::move(allocationResult)));
       if(allocation.holdsCompleteState())
       {
         try
@@ -812,19 +773,21 @@ struct LaplacianRecursiveGaussianExecuteFn
           DataStore<T> residentInput(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
           DataStore<float32> residentAccumulator(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
           DataStore<float32> residentWork(ShapeType{dims[2], dims[1], dims[0]}, ShapeType{1}, std::nullopt);
-          if(AccumulateTransferResult(accumulated, inStore.copyIntoBuffer(0, residentInput.createSpan())); accumulated.invalid() || should_cancel)
+          if(Result<> result = inStore.copyIntoBuffer(0, residentInput.createSpan()); result.invalid())
           {
-            return accumulated;
+            return result;
           }
-          if(AccumulateTransferResult(
-                 accumulated, ApplyLaplacianRecursiveGaussianResident(residentInput, residentAccumulator, residentWork, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-             accumulated.invalid() || should_cancel)
+          if(Result<> result = ApplyLaplacianRecursiveGaussianResident(residentInput, residentAccumulator, residentWork, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
+             result.invalid())
           {
-            return accumulated;
+            return result;
+          }
+          if(should_cancel)
+          {
+            return {};
           }
           const auto outputSpan = residentAccumulator.createSpan();
-          AccumulateTransferResult(accumulated, acc.copyFromBuffer(0, nonstd::span<const float32>(outputSpan.data(), outputSpan.size())));
-          return accumulated;
+          return acc.copyFromBuffer(0, nonstd::span<const float32>(outputSpan.data(), outputSpan.size()));
         } catch(const std::bad_alloc&)
         {
           // Release the complete-state reservation before entering the raw-record plane-cascade fallback.
@@ -852,53 +815,50 @@ struct LaplacianRecursiveGaussianExecuteFn
         return MakeErrorResult(-23621, fmt::format("Laplacian recursive Gaussian bounded 2D scratch dimensions overflow for {} x {}.", dims[0], dims[1]));
       }
       checkpointCount = std::max(checkpointCount, detail::RecursiveGaussian2DXBlockCount(dims[0], plan.core_cols));
-      auto checkpointsPtr = OpenGaussianScratch<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel, "checkpoint scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto checkpointResult = detail::CreateGaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel);
+      if(checkpointResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(checkpointResult));
       }
-      auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), workBatchValues, should_cancel, "work scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto workResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), workBatchValues, should_cancel);
+      if(workResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(workResult));
       }
-      auto contributionPtr = OpenGaussianScratch<float32>(inStore.getSize(), workBatchValues, should_cancel, "contribution scratch", accumulated);
-      if(accumulated.invalid() || should_cancel)
+      auto contributionResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), workBatchValues, should_cancel);
+      if(contributionResult.invalid())
       {
-        return accumulated;
+        return ConvertResult(std::move(contributionResult));
       }
-
-      AccumulateTransferResult(accumulated, ApplyLaplacianRecursiveGaussian2D<T>(inStore, acc, *workPtr, *contributionPtr, *checkpointsPtr, dims, spacing, sigma, normalize_across_scale, plan,
-                                                                                 should_cancel, message_handler));
-      return accumulated;
+      std::unique_ptr<detail::GaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>> checkpoints = std::move(checkpointResult.value());
+      std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(workResult.value());
+      std::unique_ptr<detail::GaussianTemporaryStore<float32>> contribution = std::move(contributionResult.value());
+      return ApplyLaplacianRecursiveGaussian2D<T>(inStore, acc, *work, *contribution, *checkpoints, dims, spacing, sigma, normalize_across_scale, plan, should_cancel, message_handler);
     }
     if(usePlaneCascade && effDim == 3)
     {
       if(storagePlan.use_temporary_record_store)
       {
-        auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel, "work scratch", accumulated);
-        if(accumulated.invalid() || should_cancel)
+        auto temporaryResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel);
+        if(temporaryResult.invalid())
         {
-          return accumulated;
+          return ConvertResult(std::move(temporaryResult));
         }
-
-        // Raw (non-deflate-backed) full-volume accumulator scratch, created the same way as `workPtr`: every axis
+        std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(temporaryResult.value());
+        // Raw (non-deflate-backed) full-volume accumulator scratch, created the same way as `work`: every axis
         // cascade's Set/Accumulate below targets this instead of the real deflate-backed output store, so the
         // running Laplacian sum never inflates/deflates against `acc`. Only the finished result is streamed into
         // `acc` once, at the end of ApplyLaplacianRecursiveGaussian3D.
-        auto rawAccumulatorPtr = OpenGaussianScratch<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel, "accumulator scratch", accumulated);
-        if(accumulated.invalid() || should_cancel)
+        auto accumulatorResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel);
+        if(accumulatorResult.invalid())
         {
-          return accumulated;
+          return ConvertResult(std::move(accumulatorResult));
         }
-
-        AccumulateTransferResult(accumulated,
-                                 ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, *rawAccumulatorPtr, *workPtr, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-        return accumulated;
+        std::unique_ptr<detail::GaussianTemporaryStore<float32>> rawAccumulator = std::move(accumulatorResult.value());
+        return ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, *rawAccumulator, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
       }
       auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
-      AccumulateTransferResult(accumulated, ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-      return accumulated;
+      return ApplyLaplacianRecursiveGaussian3D<T>(inStore, acc, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
     }
     if(usePlaneCascade)
     {
@@ -907,7 +867,7 @@ struct LaplacianRecursiveGaussianExecuteFn
       {
         if(should_cancel)
         {
-          return accumulated;
+          return {};
         }
         const double derivativeSpacing = static_cast<double>(spacing[dim]);
         const double invSpacingSq = 1.0 / (derivativeSpacing * derivativeSpacing);
@@ -921,35 +881,31 @@ struct LaplacianRecursiveGaussianExecuteFn
             return acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(filteredPlane.data(), filteredPlane.size()));
           }
 
-          Result<> transfer = acc.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size()));
-          if(transfer.invalid() || should_cancel)
+          if(Result<> result = acc.copyIntoBuffer(planeOffset, nonstd::span<float32>(accumulatorPlane.data(), filteredPlane.size())); result.invalid())
           {
-            return transfer;
+            return result;
           }
           for(usize i = 0; i < filteredPlane.size(); ++i)
           {
             accumulatorPlane[i] = static_cast<float32>(static_cast<double>(accumulatorPlane[i]) + static_cast<double>(filteredPlane[i]) * invSpacingSq);
           }
-          AccumulateTransferResult(transfer, acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size())));
-          return transfer;
+          return acc.copyFromBuffer(planeOffset, nonstd::span<const float32>(accumulatorPlane.data(), filteredPlane.size()));
         };
 
         const uint32 otherAxis = dim == 0 ? 1u : 0u;
         const RecursiveGaussianPlaneAxis derivative{.axis = dim, .sigma = sigma, .spacing = static_cast<double>(spacing[dim]), .order = 2, .normalize_across_scale = normalize_across_scale};
         const RecursiveGaussianPlaneAxis smoothing{.axis = otherAxis, .sigma = sigma, .spacing = static_cast<double>(spacing[otherAxis]), .order = 0, .normalize_across_scale = normalize_across_scale};
-        if(AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, derivative, smoothing, should_cancel, message_handler, terminalSink));
-           accumulated.invalid() || should_cancel)
+        if(Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, derivative, smoothing, should_cancel, message_handler, terminalSink); result.invalid())
         {
-          return accumulated;
+          return result;
         }
       }
-      return accumulated;
+      return {};
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), acc.getStoreType(), acc.getDataFormat());
     auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
-    AccumulateTransferResult(accumulated, ApplyLaplacianRecursiveGaussianResident(inStore, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler));
-    return accumulated;
+    return ApplyLaplacianRecursiveGaussianResident(inStore, acc, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
   }
 };
 

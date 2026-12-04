@@ -737,8 +737,7 @@ inline usize RecursiveGaussian2DXBlockCount(usize dimX, usize coreCols)
 }
 
 template <class T, class StoreT>
-Result<> ReadRecursiveGaussian2DBlock(const StoreT& store, usize dimX, usize yBegin, usize rowCount, usize xBegin, usize columnCount, nonstd::span<T> values,
-                                      const std::atomic_bool& shouldCancel = false)
+Result<> ReadRecursiveGaussian2DBlock(const StoreT& store, usize dimX, usize yBegin, usize rowCount, usize xBegin, usize columnCount, nonstd::span<T> values, const std::atomic_bool& shouldCancel)
 {
   Result<> accumulated;
   if(shouldCancel)
@@ -1313,8 +1312,7 @@ Result<> RecursiveGaussian2DYAxisToSink(const SrcStoreT& sourceStore, const Size
 }
 
 template <class T, class StoreT>
-Result<> WriteRecursiveGaussian2DBlock(StoreT& store, usize dimX, usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<const T> values,
-                                       const std::atomic_bool& shouldCancel = false)
+Result<> WriteRecursiveGaussian2DBlock(StoreT& store, usize dimX, usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<const T> values, const std::atomic_bool& shouldCancel)
 {
   Result<> accumulated;
   if(shouldCancel)
@@ -2115,7 +2113,6 @@ Result<> TransformTemporaryGaussianIntoStore(DstStoreT& destination, const Gauss
     return MakeErrorResult(-23612, fmt::format("Gaussian fixed-record transform source contains {} values, but its destination contains {} values.", source.getSize(), total));
   }
   const usize bytesPerValue = sizeof(float32) * (readDestination ? 2 : 1);
-  Result<> accumulated;
   const usize batchValues = std::max<usize>(1, k_PointwiseTargetScratchBytes / bytesPerValue);
   std::vector<float32> sourceBuffer(std::min(batchValues, total));
   std::vector<float32> destinationBuffer(readDestination ? std::min(batchValues, total) : 0);
@@ -2123,36 +2120,33 @@ Result<> TransformTemporaryGaussianIntoStore(DstStoreT& destination, const Gauss
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize count = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, source.copyIntoBuffer(start, nonstd::span<float32>(sourceBuffer.data(), count)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> result = source.copyIntoBuffer(start, nonstd::span<float32>(sourceBuffer.data(), count)); result.invalid())
     {
-      return accumulated;
+      return result;
     }
     float32* outputPtr = sourceBuffer.data();
     if(readDestination)
     {
-      AccumulateTransferResult(accumulated, destination.copyIntoBuffer(start, nonstd::span<float32>(destinationBuffer.data(), count)));
-      if(accumulated.invalid() || shouldCancel)
+      if(Result<> result = destination.copyIntoBuffer(start, nonstd::span<float32>(destinationBuffer.data(), count)); result.invalid())
       {
-        return accumulated;
+        return result;
       }
       outputPtr = destinationBuffer.data();
     }
     if(!TransformRecursiveGaussianBatch(count, shouldCancel, [&](usize index) { outputPtr[index] = transform(outputPtr[index], sourceBuffer[index]); }))
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, destination.copyFromBuffer(start, nonstd::span<const float32>(outputPtr, count)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> result = destination.copyFromBuffer(start, nonstd::span<const float32>(outputPtr, count)); result.invalid())
     {
-      return accumulated;
+      return result;
     }
     start += count;
   }
-  return accumulated;
+  return {};
 }
 } // namespace detail
 
@@ -2198,35 +2192,32 @@ inline Result<> SetSquaredOverSpacing(AbstractDataStore<float32>& dst, const Abs
     return ConvertResult(std::move(planResult));
   }
   const usize batchValues = planResult.value().batch_values;
-  Result<> accumulated = ConvertResult(std::move(planResult));
   std::vector<float32> buf(std::min(batchValues, total));
   for(usize start = 0; start < total;)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize n = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, src.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = src.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     if(!detail::TransformRecursiveGaussianBatch(n, shouldCancel, [&](usize i) {
          const double bd = static_cast<double>(buf[i]) / spacing;
          buf[i] = static_cast<float32>(bd * bd);
        }))
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, dst.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = dst.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     start += n;
   }
-  return accumulated;
+  return {};
 }
 
 // acc[i] = (float32)((double)acc[i] + sqr((double)deriv[i] / spacing)) — GradientMagnitude accumulation.
@@ -2268,41 +2259,37 @@ inline Result<> AccumulateSquaredOverSpacing(AbstractDataStore<float32>& acc, co
     return ConvertResult(std::move(planResult));
   }
   const usize batchValues = planResult.value().batch_values;
-  Result<> accumulated = ConvertResult(std::move(planResult));
   std::vector<float32> a(std::min(batchValues, total));
   std::vector<float32> b(std::min(batchValues, total));
   for(usize start = 0; start < total;)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize n = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, acc.copyIntoBuffer(start, nonstd::span<float32>(a.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = acc.copyIntoBuffer(start, nonstd::span<float32>(a.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
-    AccumulateTransferResult(accumulated, deriv.copyIntoBuffer(start, nonstd::span<float32>(b.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = deriv.copyIntoBuffer(start, nonstd::span<float32>(b.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     if(!detail::TransformRecursiveGaussianBatch(n, shouldCancel, [&](usize i) {
          const double bd = static_cast<double>(b[i]) / spacing;
          a[i] = static_cast<float32>(static_cast<double>(a[i]) + bd * bd);
        }))
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, acc.copyFromBuffer(start, nonstd::span<const float32>(a.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = acc.copyFromBuffer(start, nonstd::span<const float32>(a.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     start += n;
   }
-  return accumulated;
+  return {};
 }
 
 // dst[i] = (float32)((double)src[i] * invSpacingSq) — Laplacian FIRST-axis OVERWRITE (does NOT read dst). Writing the
@@ -2358,32 +2345,29 @@ inline Result<> SetScaledDerivative(AbstractDataStore<float32>& dst, const Abstr
     return ConvertResult(std::move(planResult));
   }
   const usize batchValues = planResult.value().batch_values;
-  Result<> accumulated = ConvertResult(std::move(planResult));
   std::vector<float32> buf(std::min(batchValues, total));
   for(usize start = 0; start < total;)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize n = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, src.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = src.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     if(invSpacingSq != 1.0 && !detail::TransformRecursiveGaussianBatch(n, shouldCancel, [&](usize i) { buf[i] = static_cast<float32>(static_cast<double>(buf[i]) * invSpacingSq); }))
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, dst.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = dst.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     start += n;
   }
-  return accumulated;
+  return {};
 }
 
 // acc[i] = (float32)((double)acc[i] + (double)deriv[i] * invSpacingSq) — Laplacian accumulation.
@@ -2436,25 +2420,22 @@ inline Result<> AccumulateScaledDerivative(AbstractDataStore<float32>& acc, cons
     return ConvertResult(std::move(planResult));
   }
   const usize batchValues = planResult.value().batch_values;
-  Result<> accumulated = ConvertResult(std::move(planResult));
   std::vector<float32> a(std::min(batchValues, total));
   std::vector<float32> b(std::min(batchValues, total));
   for(usize start = 0; start < total;)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize n = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, acc.copyIntoBuffer(start, nonstd::span<float32>(a.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = acc.copyIntoBuffer(start, nonstd::span<float32>(a.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
-    AccumulateTransferResult(accumulated, deriv.copyIntoBuffer(start, nonstd::span<float32>(b.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = deriv.copyIntoBuffer(start, nonstd::span<float32>(b.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     const bool transformed =
         invSpacingSq == 1.0 ?
@@ -2462,16 +2443,15 @@ inline Result<> AccumulateScaledDerivative(AbstractDataStore<float32>& acc, cons
             detail::TransformRecursiveGaussianBatch(n, shouldCancel, [&](usize i) { a[i] = static_cast<float32>(static_cast<double>(a[i]) + static_cast<double>(b[i]) * invSpacingSq); });
     if(!transformed)
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, acc.copyFromBuffer(start, nonstd::span<const float32>(a.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = acc.copyFromBuffer(start, nonstd::span<const float32>(a.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     start += n;
   }
-  return accumulated;
+  return {};
 }
 
 // @p DstStoreT is generalized so the destination may be either the real output store (AbstractDataStore<float32>, the
@@ -2548,32 +2528,29 @@ inline Result<> SqrtStoreInPlace(AbstractDataStore<float32>& store, const std::a
     return ConvertResult(std::move(planResult));
   }
   const usize batchValues = planResult.value().batch_values;
-  Result<> accumulated = ConvertResult(std::move(planResult));
   std::vector<float32> buf(std::min(batchValues, total));
   for(usize start = 0; start < total;)
   {
     if(shouldCancel)
     {
-      return accumulated;
+      return {};
     }
     const usize n = std::min(batchValues, total - start);
-    AccumulateTransferResult(accumulated, store.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = store.copyIntoBuffer(start, nonstd::span<float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     if(!detail::TransformRecursiveGaussianBatch(n, shouldCancel, [&](usize i) { buf[i] = static_cast<float32>(std::sqrt(static_cast<double>(buf[i]))); }))
     {
-      return accumulated;
+      return {};
     }
-    AccumulateTransferResult(accumulated, store.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)));
-    if(accumulated.invalid() || shouldCancel)
+    if(Result<> r = store.copyFromBuffer(start, nonstd::span<const float32>(buf.data(), n)); r.invalid())
     {
-      return accumulated;
+      return r;
     }
     start += n;
   }
-  return accumulated;
+  return {};
 }
 
 /**

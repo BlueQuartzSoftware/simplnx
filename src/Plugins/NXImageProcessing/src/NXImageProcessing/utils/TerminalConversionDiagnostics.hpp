@@ -8,29 +8,12 @@
 
 #include <fmt/format.h>
 
-#include <atomic>
 #include <utility>
 
 namespace nx::core::image_processing::detail
 {
 inline constexpr int32 k_CurvatureFlowNonFiniteIntegerOutput = -28802;
 inline constexpr int32 k_CurvatureFlowClippedIntegerOutput = -28803;
-
-/**
- * @brief Retains completed conversion and transfer warnings when the public filter reports cancellation.
- * @param result Collected execution diagnostics.
- * @param shouldCancel Cancellation flag supplied by the caller.
- * @return Execution diagnostics including cancellation when previous warnings must be delivered.
- */
-inline Result<> FinishCheckedImageExecution(Result<> result, const std::atomic_bool& shouldCancel)
-{
-  // IFilter::execute drops execution warnings when it converts a successful result to cancellation.
-  if(shouldCancel && result.valid() && !result.warnings().empty())
-  {
-    return MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
-  }
-  return result;
-}
 
 /**
  * @brief Adds the Curvature Flow error for nonfinite integer output and warning for finite clipping.

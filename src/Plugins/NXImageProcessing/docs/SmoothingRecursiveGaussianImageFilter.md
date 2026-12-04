@@ -11,17 +11,19 @@ NXImageProcessing (Smoothing)
 Smooths an image with a recursive approximation of a Gaussian filter. Smoothing reduces fine detail and noise.
 
 Select a single-component array of type int8, int16, int32, int64, float32, or float64. The output has the input type and
-array shape. Each filtered axis needs at least four pixels. For a single Z slice, the filter uses only X and Y.
+array shape. Recursive smoothing can produce a small negative overshoot, so the filter requires a signed input type.
+Each filtered axis needs at least four pixels. For a single Z slice, the filter uses only X and Y.
 
 ### Sigma
 
 *Sigma* is the Gaussian standard deviation in image-spacing units. It defaults to 1 along each axis. A larger value
 produces more smoothing along that axis.
 
-Preflight checks that X and Y Sigma are finite and positive. If the final image has more than one Z slice, execution also
-requires a finite, positive Z Sigma. Execution checks the spacing on each filtered axis. Each filtered axis requires spacing greater than
-`1e-8` in image-spacing units. The filter checks that Sigma divided by the spacing gives a finite positive
-scale and finite filter coefficients before smoothing starts. Accuracy can decrease at extreme scales.
+All three Sigma components must be finite and positive. A single Z slice uses only X and Y for smoothing. If a saved 2D
+pipeline has a zero or negative Z Sigma, set Z Sigma to the default of 1. Execution checks the final spacing on each
+filtered axis. Each filtered axis requires spacing greater than `1e-8` in image-spacing units. Before smoothing starts,
+the filter checks that Sigma divided by the spacing gives a finite positive scale and that the filter coefficients
+are finite. Accuracy can decrease at extreme scales.
 
 ### Normalize Across Scale
 
@@ -46,7 +48,7 @@ range if needed. For example, an int8 result of 127.75 becomes 127 without clipp
 reports the total number of clipped values in one warning.
 
 If the calculation produces NaN or infinity, integer output fails. One error gives the number of nonfinite results,
-the output type, and the flat index if exactly one value was found. If conversion stops early, the diagnostics identify
+the output type, and the lowest flat index of a rejected value. If conversion stops early, the diagnostics identify
 partial counts. After an error or cancellation, discard the output. It can contain completed blocks next to untouched values.
 
 Floating-point output retains NaN and infinity. A double value just above the largest finite float32 magnitude can
