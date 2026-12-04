@@ -576,6 +576,38 @@ void RequireOtsuLabels(const DataStructure& dataStructure, const DataPath& input
 } // namespace
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: exact bin edges preserve reference labels", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const bool useMask = GENERATE(false, true);
+  CAPTURE(useMask);
+  std::vector<int32> samples{0, 501, 502, 1003, 1504, 2500};
+  // SimpleITK 2.5.8 gives threshold 1503 and these labels with five bins and one threshold.
+  std::vector<std::optional<uint8>> expected{0, 0, 0, 0, 1, 1};
+  if(useMask)
+  {
+    samples.push_back(16000);
+    expected.emplace_back(uint8{255});
+  }
+
+  DataStructure dataStructure;
+  const auto inputPath = ip_test::BuildScalarValuesImage<int32>(dataStructure, samples);
+  auto args = OtsuArguments(inputPath);
+  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_NumberOfHistogramBins_Key, std::make_any<uint32>(5u));
+  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_LabelOffset_Key, std::make_any<uint8>(0u));
+  if(useMask)
+  {
+    const auto maskPath = CreateOtsuMask(dataStructure, std::array<uint8, 7>{1, 1, 1, 1, 1, 1, 0});
+    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(true));
+    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
+  }
+
+  const auto result = OtsuMultipleThresholdsImageFilter().execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  RequireOtsuLabels(dataStructure, inputPath, expected);
+}
+
 TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: unmasked floats and integers can use all 256 labels", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]",
                    float64, int32)
 {

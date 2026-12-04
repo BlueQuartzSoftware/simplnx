@@ -20,6 +20,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -203,14 +204,24 @@ template <class T, class BoundT>
   }
   else if(value > minValue && minValue != maxValue)
   {
-    const float64 coordinate = (static_cast<float64>(value) - histogram.min) * inverseBinWidth;
-    const float64 lastBin = static_cast<float64>(histogram.counts.size() - 1);
+    const auto sample = static_cast<float64>(value);
+    const float64 coordinate = (sample - histogram.min) * inverseBinWidth;
     if(!std::isfinite(coordinate) || coordinate < 0.0)
     {
       return false;
     }
-    // Narrow only a finite value already inside the bin-index range. Endpoint rounding cannot escape the histogram.
-    bin = coordinate >= lastBin ? histogram.counts.size() - 1 : static_cast<usize>(coordinate);
+
+    const usize lastBin = histogram.counts.size() - 1;
+    // Keep the fast estimate. Compare against the actual half-open edges to correct rounding at a boundary.
+    bin = coordinate >= static_cast<float64>(lastBin) ? lastBin : static_cast<usize>(coordinate);
+    const auto atOrAboveEdge = [&](usize index) { return sample >= histogram.min + static_cast<float64>(index) * histogram.bin_width; };
+    // A native integral sample can round to the histogram minimum even when it exceeds the native bound.
+    // Keep that sample in the first bin if several edges also round to the minimum.
+    if((bin != 0 && !atOrAboveEdge(bin)) || (bin < lastBin && atOrAboveEdge(bin + 1) && sample > histogram.min))
+    {
+      const auto interiorEdges = std::views::iota(usize{1}, histogram.counts.size());
+      bin = static_cast<usize>(std::ranges::partition_point(interiorEdges, atOrAboveEdge) - interiorEdges.begin());
+    }
   }
   histogram.counts[bin] += frequency;
   return true;
