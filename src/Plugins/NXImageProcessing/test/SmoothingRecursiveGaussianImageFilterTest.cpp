@@ -1,3 +1,4 @@
+#include "NXImageProcessing/Filters/SmoothingRecursiveGaussianImageFilter.hpp"
 #include "GaussianTestUtilities.hpp"
 #include "ImageFilterIntegrationTestUtils.hpp"
 #include "ItkGoldenTestUtils.hpp"
@@ -5,10 +6,9 @@
 #include "NXImageProcessing/Filters/GradientMagnitudeRecursiveGaussianImageFilter.hpp"
 #include "NXImageProcessing/Filters/LaplacianRecursiveGaussianImageFilter.hpp"
 #include "NXImageProcessing/utils/ImageFilterExecutors.hpp"
-#include "NXImageProcessing/Filters/SmoothingRecursiveGaussianImageFilter.hpp"
+#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
 #include "ReconstructionFilterTestUtils.hpp"
 #include "UnaryFilterTestUtils.hpp"
-#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
 
 #include "SimplnxCore/Filters/CreateDataArrayFilter.hpp"
 #include "SimplnxCore/Filters/MapPointCloudToRegularGridFilter.hpp"
@@ -585,35 +585,35 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: final activ
   const float32 cutoff = 1e-8F;
   struct AxisCase
   {
-    float32 Spacing;
-    float64 Sigma;
-    int32 Code;
+    float32 spacing;
+    float64 sigma;
+    int32 code;
   };
-  const std::array<AxisCase, 8> cases{{{.Spacing = 1e-9F, .Sigma = 1.0, .Code = -23631},
-                                       {.Spacing = std::nextafter(cutoff, 0.0F), .Sigma = 1.0, .Code = -23631},
-                                       {.Spacing = cutoff, .Sigma = 1.0, .Code = -23631},
-                                       {.Spacing = std::nextafter(cutoff, 1.0F), .Sigma = std::nextafter(cutoff, 1.0F), .Code = 0},
-                                       {.Spacing = 0.5F, .Sigma = std::numeric_limits<float64>::max(), .Code = -23632},
-                                       {.Spacing = std::numeric_limits<float32>::max(), .Sigma = std::numeric_limits<float64>::denorm_min(), .Code = -23632},
-                                       {.Spacing = 1.0F, .Sigma = 1.0e20, .Code = -23633},
-                                       {.Spacing = 1.0F, .Sigma = std::numeric_limits<float64>::denorm_min(), .Code = -23633}}};
+  const std::array<AxisCase, 8> cases{{{.spacing = 1e-9F, .sigma = 1.0, .code = -23631},
+                                       {.spacing = std::nextafter(cutoff, 0.0F), .sigma = 1.0, .code = -23631},
+                                       {.spacing = cutoff, .sigma = 1.0, .code = -23631},
+                                       {.spacing = std::nextafter(cutoff, 1.0F), .sigma = std::nextafter(cutoff, 1.0F), .code = 0},
+                                       {.spacing = 0.5F, .sigma = std::numeric_limits<float64>::max(), .code = -23632},
+                                       {.spacing = std::numeric_limits<float32>::max(), .sigma = std::numeric_limits<float64>::denorm_min(), .code = -23632},
+                                       {.spacing = 1.0F, .sigma = 1.0e20, .code = -23633},
+                                       {.spacing = 1.0F, .sigma = std::numeric_limits<float64>::denorm_min(), .code = -23633}}};
   const auto test = GENERATE_COPY(from_range(cases));
-  CAPTURE(depth, axis, test.Spacing, test.Sigma, test.Code);
+  CAPTURE(depth, axis, test.spacing, test.sigma, test.code);
   DataStructure dataStructure;
   const DataPath input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, depth, std::vector<float32>(16 * depth, 7.0F));
   const auto geometry = input.getParent().getParent();
   FloatVec3Type spacing{1, 1, 1};
-  spacing[axis] = test.Spacing;
+  spacing[axis] = test.spacing;
   const auto setSpacing = dataStructure.getDataRefAs<ImageGeom>(geometry).setSpacing(spacing);
   SIMPLNX_RESULT_REQUIRE_VALID(setSpacing);
   std::vector<float64> sigma{1, 1, 1};
-  sigma[axis] = test.Sigma;
+  sigma[axis] = test.sigma;
   const SmoothFilterType filter;
   const Arguments args = MakeSmoothingArguments(input, sigma);
   const auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = filter.execute(dataStructure, args);
-  if(test.Code == 0)
+  if(test.code == 0)
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     REQUIRE(ReadArray<float32>(dataStructure, input.replaceName("Output")) == std::vector<float32>(16 * depth, 7.0F));
@@ -622,14 +622,14 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: final activ
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().size() == 1);
   const auto& error = result.result.errors().front();
-  REQUIRE(error.code == test.Code);
+  REQUIRE(error.code == test.code);
   REQUIRE(error.message.find(geometry.toString()) != std::string::npos);
   REQUIRE(error.message.find(fmt::format("axis {}", std::string_view{"XYZ"}.at(axis))) != std::string::npos);
-  REQUIRE(error.message.find(fmt::format("spacing {}", test.Spacing)) != std::string::npos);
-  if(test.Code != -23631)
+  REQUIRE(error.message.find(fmt::format("spacing {}", test.spacing)) != std::string::npos);
+  if(test.code != -23631)
   {
-    REQUIRE(error.message.find(fmt::format("Sigma {}", test.Sigma)) != std::string::npos);
-    REQUIRE(error.message.find(fmt::format("effective scale {}", test.Sigma / static_cast<float64>(test.Spacing))) != std::string::npos);
+    REQUIRE(error.message.find(fmt::format("Sigma {}", test.sigma)) != std::string::npos);
+    REQUIRE(error.message.find(fmt::format("effective scale {}", test.sigma / static_cast<float64>(test.spacing))) != std::string::npos);
   }
 }
 
@@ -1002,7 +1002,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: sparse nonf
   constexpr usize k_ValueCount = 20;
   constexpr int8 k_Sentinel = -77;
   const bool interrupted = GENERATE(false, true);
-  SmoothingTransferStore<float32> source(k_ValueCount, 9.0F, {.ReadAt = interrupted ? usize{5} : usize{0}});
+  SmoothingTransferStore<float32> source(k_ValueCount, 9.0F, {.read_at = interrupted ? usize{5} : usize{0}});
   source.setValue(4, 129.0F);
   source.setValue(5, std::numeric_limits<float32>::quiet_NaN());
   source.setValue(6, std::numeric_limits<float32>::infinity());
@@ -1043,8 +1043,8 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: clipping wa
 {
   const usize outcome = GENERATE(usize{0}, usize{1}, usize{2});
   std::atomic_bool shouldCancel{false};
-  const SmoothingTransferStore<float32> source(8, 128.0F, {.ReadAt = outcome == 0 ? usize{2} : usize{0}});
-  SmoothingTransferStore<int8> output(8, int8{0}, {.WriteAt = outcome == 1 ? usize{2} : usize{0}, .CancelOnWritePtr = outcome == 2 ? &shouldCancel : nullptr});
+  const SmoothingTransferStore<float32> source(8, 128.0F, {.read_at = outcome == 0 ? usize{2} : usize{0}});
+  SmoothingTransferStore<int8> output(8, int8{0}, {.write_at = outcome == 1 ? usize{2} : usize{0}, .cancel_on_write_ptr = outcome == 2 ? &shouldCancel : nullptr});
   image_processing::detail::PointwiseExecutionOptions options;
   options.force_buffered = true;
   options.target_scratch_bytes = 5;
@@ -1061,8 +1061,8 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: clipping wa
   using RangesType = std::vector<std::pair<usize, usize>>;
   const RangesType first{{0, 1}};
   const RangesType firstTwo{{0, 1}, {1, 1}};
-  REQUIRE(source.ReadRanges == (outcome == 2 ? first : firstTwo));
-  REQUIRE(output.WriteRanges == (outcome == 1 ? firstTwo : first));
+  REQUIRE(source.readRanges() == (outcome == 2 ? first : firstTwo));
+  REQUIRE(output.writeRanges() == (outcome == 1 ? firstTwo : first));
   REQUIRE(output.getValue(0) == 127);
   for(usize index = 1; index < output.getSize(); ++index)
   {
@@ -1092,7 +1092,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: public canc
   DataStructure dataStructure;
   const DataPath input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, 1, std::vector<float32>(16, 7.0F));
   std::atomic_bool shouldCancel{false};
-  auto storePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F, SmoothingTransferFaults{.ReadAt = failRead ? usize{1} : usize{0}, .CancelOnReadPtr = &shouldCancel});
+  auto storePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F, SmoothingTransferFaults{.read_at = failRead ? usize{1} : usize{0}, .cancel_on_read_ptr = &shouldCancel});
   const auto installed = dataStructure.getDataRefAs<Float32ArrayType>(input).setDataStore(storePtr);
   SIMPLNX_RESULT_REQUIRE_VALID(installed);
   const SmoothFilterType filter;
@@ -1102,7 +1102,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: public canc
   const auto result = scope.executeFilter(filter, dataStructure, args, nullptr, IFilter::MessageHandler{}, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(shouldCancel.load());
-  REQUIRE(storePtr->ReadRanges == std::vector<std::pair<usize, usize>>{{0, 16}});
+  REQUIRE(storePtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
   REQUIRE(result.result.errors().size() == 1);
   REQUIRE(result.result.errors().front().code == (failRead ? -23690 : -1));
   REQUIRE(result.result.warnings().size() == 1);
@@ -1125,13 +1125,13 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: failing out
   const auto inputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F);
   const auto installed = dataStructure.getDataRefAs<Float32ArrayType>(input).setDataStore(inputStorePtr);
   SIMPLNX_RESULT_REQUIRE_VALID(installed);
-  const auto outputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, -3.0F, SmoothingTransferFaults{.WriteAt = 1});
+  const auto outputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, -3.0F, SmoothingTransferFaults{.write_at = 1});
   REQUIRE(Float32ArrayType::Create(dataStructure, output.getTargetName(), outputStorePtr, dataStructure.getDataRefAs<AttributeMatrix>(output.getParent()).getId()) != nullptr);
   const auto result =
       scope.execute([&] { return image_processing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, input.getParent().getParent(), input, output, {1, 1, 1}, false, false, {}); });
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE(inputStorePtr->ReadRanges == std::vector<std::pair<usize, usize>>{{0, 16}});
-  REQUIRE(outputStorePtr->WriteRanges == std::vector<std::pair<usize, usize>>{{0, 16}});
+  REQUIRE(inputStorePtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
+  REQUIRE(outputStorePtr->writeRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
   REQUIRE(result.errors().size() == 1);
   REQUIRE(result.errors().front().code == -23691);
   REQUIRE(result.errors().front().message.find(output.toString()) != std::string::npos);
@@ -1158,13 +1158,13 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: derivative 
   const auto created = action.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(created);
   std::atomic_bool shouldCancel{false};
-  auto inputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F, SmoothingTransferFaults{.CancelOnReadPtr = &shouldCancel});
+  auto inputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F, SmoothingTransferFaults{.cancel_on_read_ptr = &shouldCancel});
   const auto attach = dataStructure.getDataRefAs<Float32ArrayType>(input).setDataStore(inputStorePtr);
   SIMPLNX_RESULT_REQUIRE_VALID(attach);
   const auto executePtr = laplacian ? image_processing::ExecuteLaplacianRecursiveGaussianImageFilter : image_processing::ExecuteGradientMagnitudeRecursiveGaussianImageFilter;
   const auto result = executePtr(dataStructure, input.getParent().getParent(), input, output, 1.0, false, shouldCancel, {});
   CHECK(shouldCancel.load());
-  CHECK(inputStorePtr->ReadRanges == std::vector<std::pair<usize, usize>>{{0, 16}});
+  CHECK(inputStorePtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(result.warnings().size() == 1);
   CHECK(result.warnings().front().code == -23692);
@@ -1183,7 +1183,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: re
   const auto args = image_integration::ImageArguments(filter, input, "Derivative");
   const auto result = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  REQUIRE(inputStorePtr->ReadRanges == std::vector<std::pair<usize, usize>>{{0, 16}, {0, 16}});
+  REQUIRE(inputStorePtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 16}, {0, 16}});
   REQUIRE(result.result.warnings().size() == 2);
   REQUIRE(CountSmoothingWarning(result.result, -23692) == 2);
   for(float32 value : ReadArray<float32>(dataStructure, input.replaceName("Derivative")))

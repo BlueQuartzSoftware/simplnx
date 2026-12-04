@@ -26,28 +26,28 @@ TestTemporaryRecordStore::TestTemporaryRecordStore(uint64 recordSize, uint64 rec
 
 Result<uint64> TestTemporaryRecordStore::read(uint64 recordOffset, uint64 requestedRecordCount, nonstd::span<std::byte> records, const std::atomic_bool& shouldCancel) const
 {
-  read_calls++;
+  m_Counters.read_calls++;
   if(shouldCancel)
   {
     return MakeErrorResult<uint64>(-1, "Scratch read cancelled.");
   }
-  if(CancelOnTransferPtr != nullptr)
+  if(m_Counters.cancel_on_transfer_ptr != nullptr)
   {
-    CancelOnTransferPtr->store(true);
+    m_Counters.cancel_on_transfer_ptr->store(true);
   }
-  if(fail_read || read_calls == FailReadAt)
+  if(m_Counters.fail_read || m_Counters.read_calls == m_Counters.fail_read_at)
   {
     auto result = MakeErrorResult<uint64>(k_ScratchProviderReadFailure, "Injected Gaussian scratch read failure");
-    if(EmitWarnings)
+    if(m_Counters.emit_warnings)
     {
       result.warnings().push_back({.code = k_ScratchReadWarning, .message = fmt::format("read {}", recordOffset)});
     }
     return result;
   }
-  const uint64 returnedRecords = short_read && requestedRecordCount > 0 ? requestedRecordCount - 1 : requestedRecordCount;
+  const uint64 returnedRecords = m_Counters.short_read && requestedRecordCount > 0 ? requestedRecordCount - 1 : requestedRecordCount;
   std::memcpy(records.data(), m_Bytes.data() + static_cast<usize>(recordOffset * m_RecordSize), static_cast<usize>(returnedRecords * m_RecordSize));
   Result<uint64> result{{returnedRecords}};
-  if(EmitWarnings)
+  if(m_Counters.emit_warnings)
   {
     result.warnings().push_back({.code = k_ScratchReadWarning, .message = fmt::format("read {}", recordOffset)});
   }
@@ -56,30 +56,30 @@ Result<uint64> TestTemporaryRecordStore::read(uint64 recordOffset, uint64 reques
 
 Result<> TestTemporaryRecordStore::write(uint64 recordOffset, uint64 recordCount, nonstd::span<const std::byte> records, const std::atomic_bool& shouldCancel)
 {
-  write_calls++;
-  if(observed_write_calls != nullptr)
+  m_Counters.write_calls++;
+  if(m_Counters.observed_write_calls != nullptr)
   {
-    ++(*observed_write_calls);
+    ++(*m_Counters.observed_write_calls);
   }
   if(shouldCancel)
   {
     return MakeErrorResult(-1, "Scratch write cancelled.");
   }
-  if(CancelOnTransferPtr != nullptr)
+  if(m_Counters.cancel_on_transfer_ptr != nullptr)
   {
-    CancelOnTransferPtr->store(true);
+    m_Counters.cancel_on_transfer_ptr->store(true);
   }
-  if(fail_write || write_calls == FailWriteAt)
+  if(m_Counters.fail_write || m_Counters.write_calls == m_Counters.fail_write_at)
   {
     auto result = MakeErrorResult(k_ScratchProviderWriteFailure, "Injected Gaussian scratch write failure");
-    if(EmitWarnings)
+    if(m_Counters.emit_warnings)
     {
       result.warnings().push_back({.code = k_ScratchWriteWarning, .message = fmt::format("write {}", recordOffset)});
     }
     return result;
   }
   std::memcpy(m_Bytes.data() + static_cast<usize>(recordOffset * m_RecordSize), records.data(), static_cast<usize>(recordCount * m_RecordSize));
-  if(EmitWarnings)
+  if(m_Counters.emit_warnings)
   {
     return MakeWarningVoidResult(k_ScratchWriteWarning, fmt::format("write {}", recordOffset));
   }
@@ -90,16 +90,16 @@ Result<std::unique_ptr<ITemporaryRecordStore>> GaussianTestRecordManager::create
 {
   auto storePtr = std::make_unique<TestTemporaryRecordStore>(config.record_size, config.initial_record_count, config.max_records_per_batch);
   ++m_CreatedStores;
-  storePtr->EmitWarnings = contribution_cancel == nullptr;
-  storePtr->FailReadAt = FailReadAt;
-  storePtr->FailWriteAt = FailWriteAt;
+  storePtr->counters().emit_warnings = m_Counters.contribution_cancel == nullptr;
+  storePtr->counters().fail_read_at = m_Counters.fail_read_at;
+  storePtr->counters().fail_write_at = m_Counters.fail_write_at;
   // The 2D derivative opens checkpoints, work, and then its contribution store.
-  if(contribution_cancel != nullptr && m_CreatedStores == 3)
+  if(m_Counters.contribution_cancel != nullptr && m_CreatedStores == 3)
   {
-    storePtr->EmitWarnings = true;
-    storePtr->CancelOnTransferPtr = contribution_cancel;
-    storePtr->observed_write_calls = &contribution_writes;
-    storePtr->FailWriteAt = fail_contribution ? 1 : 0;
+    storePtr->counters().emit_warnings = true;
+    storePtr->counters().cancel_on_transfer_ptr = m_Counters.contribution_cancel;
+    storePtr->counters().observed_write_calls = &m_Counters.contribution_writes;
+    storePtr->counters().fail_write_at = m_Counters.fail_contribution ? 1 : 0;
   }
   Result<std::unique_ptr<ITemporaryRecordStore>> result{{std::move(storePtr)}};
   result.warnings().push_back({.code = k_ScratchCreateWarning, .message = "created Gaussian test records"});

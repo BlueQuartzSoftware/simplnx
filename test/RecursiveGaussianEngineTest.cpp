@@ -34,8 +34,8 @@ TEST_CASE("RecursiveGaussianEngine: scratch provider warnings survive later tran
   auto providerPtr = std::make_shared<GaussianTestRecordManager>();
   registeredPtr = providerPtr;
   const bool failWrite = GENERATE(false, true);
-  providerPtr->FailWriteAt = failWrite ? 2 : 0;
-  providerPtr->FailReadAt = failWrite ? 0 : 2;
+  providerPtr->counters().fail_write_at = failWrite ? 2 : 0;
+  providerPtr->counters().fail_read_at = failWrite ? 0 : 2;
   const std::atomic_bool shouldCancel{false};
   auto created = image_processing::detail::CreateGaussianTemporaryStore<float32>(6, 2, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_VALID(created);
@@ -80,17 +80,17 @@ TEST_CASE("RecursiveGaussianEngine: interrupted scratch transfer keeps the first
   std::atomic_bool shouldCancel{false};
   auto backendPtr = std::make_unique<TestTemporaryRecordStore>(sizeof(float32), 6, 2);
   auto& backendRef = *backendPtr;
-  backendRef.EmitWarnings = true;
-  backendRef.CancelOnTransferPtr = &shouldCancel;
-  backendRef.fail_read = fail;
-  backendRef.fail_write = fail;
+  backendRef.counters().emit_warnings = true;
+  backendRef.counters().cancel_on_transfer_ptr = &shouldCancel;
+  backendRef.counters().fail_read = fail;
+  backendRef.counters().fail_write = fail;
   image_processing::detail::GaussianTemporaryStore<float32> store(std::move(backendPtr), shouldCancel);
 
   std::array<float32, 6> values{7, 8, 9, 10, 11, 12};
   const auto result = read ? store.copyIntoBuffer(0, values) : store.copyFromBuffer(0, values);
   CHECK(shouldCancel.load());
-  CHECK(backendRef.read_calls == (read ? 1 : 0));
-  CHECK(backendRef.write_calls == (read ? 0 : 1));
+  CHECK(backendRef.counters().read_calls == (read ? 1 : 0));
+  CHECK(backendRef.counters().write_calls == (read ? 0 : 1));
   REQUIRE(result.warnings().size() == 1);
   REQUIRE(result.warnings().front().code == (read ? k_ScratchReadWarning : k_ScratchWriteWarning));
   REQUIRE(result.warnings().front().message == (read ? "read 0" : "write 0"));
@@ -239,14 +239,14 @@ TEST_CASE("RecursiveGaussianEngine: selected plane sinks retain successful warni
 TEST_CASE("RecursiveGaussianEngine: selected tiled transfers keep prior row warnings on failure", "[simplnx][RecursiveGaussianEngine][Issue1874]")
 {
   const bool write = GENERATE(false, true);
-  SmoothingTransferStore<float32> store(8, 0.0F, {.ReadAt = write ? usize{0} : usize{2}, .WriteAt = write ? usize{2} : usize{0}});
+  SmoothingTransferStore<float32> store(8, 0.0F, {.read_at = write ? usize{0} : usize{2}, .write_at = write ? usize{2} : usize{0}});
   std::array<float32, 2> values{1.0F, 2.0F};
   const Result<> result =
       write ? image_processing::WriteRecursiveGaussian2DBlock<float32>(store, 4, 0, 0, 2, 1, values) : image_processing::detail::ReadRecursiveGaussian2DBlock<float32>(store, 4, 0, 2, 0, 1, values);
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().front().code == (write ? -23691 : -23690));
   REQUIRE(CountSmoothingWarning(result, write ? -23693 : -23692) == 1);
-  REQUIRE((write ? store.WriteRanges : store.ReadRanges) == std::vector<std::pair<usize, usize>>{{0, 1}, {4, 1}});
+  REQUIRE((write ? store.writeRanges() : store.readRanges()) == std::vector<std::pair<usize, usize>>{{0, 1}, {4, 1}});
   if(write)
   {
     REQUIRE(store.getValue(0) == 1.0F);

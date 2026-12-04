@@ -672,8 +672,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: derivative contr
   const auto restore = MakeScopeGuard([&]() noexcept { managerRef = originalPtr; });
   std::atomic_bool shouldCancel{false};
   auto providerPtr = std::make_shared<GaussianTestRecordManager>();
-  providerPtr->contribution_cancel = &shouldCancel;
-  providerPtr->fail_contribution = failWrite;
+  providerPtr->counters().contribution_cancel = &shouldCancel;
+  providerPtr->counters().fail_contribution = failWrite;
   managerRef = providerPtr;
 
   DataStructure dataStructure;
@@ -686,7 +686,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: derivative contr
   const auto result = filter.execute(dataStructure, args, nullptr, IFilter::MessageHandler{}, shouldCancel);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(shouldCancel.load());
-  CHECK(providerPtr->contribution_writes == 1);
+  CHECK(providerPtr->counters().contribution_writes == 1);
   REQUIRE(result.result.errors().size() == 1);
   CHECK(result.result.errors().front().code == (failWrite ? -23611 : -1));
   if(failWrite)

@@ -53,22 +53,39 @@ public:
     return MakeErrorResult(-7653, "Unexpected Gaussian scratch resize");
   }
 
-  std::atomic_bool* CancelOnTransferPtr = nullptr;
-  mutable usize read_calls = 0;
-  usize write_calls = 0;
-  usize FailReadAt = 0;
-  usize FailWriteAt = 0;
-  bool EmitWarnings = false;
-  bool fail_read = false;
-  bool fail_write = false;
-  usize* observed_write_calls = nullptr;
-  bool short_read = false;
+  /**
+   * @brief Switches and counters that the test sets and reads.
+   */
+  struct Counters
+  {
+    std::atomic_bool* cancel_on_transfer_ptr = nullptr;
+    mutable usize read_calls = 0;
+    usize write_calls = 0;
+    usize fail_read_at = 0;
+    usize fail_write_at = 0;
+    bool emit_warnings = false;
+    bool fail_read = false;
+    bool fail_write = false;
+    usize* observed_write_calls = nullptr;
+    bool short_read = false;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
 
 private:
   uint64 m_RecordSize = 0;
   uint64 m_RecordCount = 0;
   uint64 m_MaxRecordsPerBatch = 0;
   std::vector<std::byte> m_Bytes;
+  Counters m_Counters;
 };
 
 /**
@@ -88,14 +105,31 @@ public:
   }
   Result<std::unique_ptr<ITemporaryRecordStore>> createTemporaryRecordStore(const TemporaryRecordStoreConfig& config) const override;
 
-  usize FailReadAt = 0;
-  usize FailWriteAt = 0;
-  std::atomic_bool* contribution_cancel = nullptr;
-  mutable usize contribution_writes = 0;
-  bool fail_contribution = false;
+  /**
+   * @brief Faults to inject into the created stores and the counters that the test reads.
+   */
+  struct Counters
+  {
+    usize fail_read_at = 0;
+    usize fail_write_at = 0;
+    std::atomic_bool* contribution_cancel = nullptr;
+    mutable usize contribution_writes = 0;
+    bool fail_contribution = false;
+  };
+
+  Counters& counters()
+  {
+    return m_Counters;
+  }
+
+  const Counters& counters() const
+  {
+    return m_Counters;
+  }
 
 private:
   mutable usize m_CreatedStores = 0;
+  Counters m_Counters;
 };
 
 inline constexpr int32 k_ReadFailure = -23690;
@@ -109,10 +143,10 @@ inline constexpr int32 k_WriteWarning = -23693;
  */
 struct SmoothingTransferFaults
 {
-  usize ReadAt = 0;
-  usize WriteAt = 0;
-  std::atomic_bool* CancelOnWritePtr = nullptr;
-  std::atomic_bool* CancelOnReadPtr = nullptr;
+  usize read_at = 0;
+  usize write_at = 0;
+  std::atomic_bool* cancel_on_write_ptr = nullptr;
+  std::atomic_bool* cancel_on_read_ptr = nullptr;
 };
 
 /**
@@ -137,15 +171,15 @@ public:
 
   Result<> copyIntoBuffer(usize offset, nonstd::span<T> values) const override
   {
-    ReadRanges.emplace_back(offset, values.size());
-    if(m_Faults.CancelOnReadPtr != nullptr)
+    m_ReadRanges.emplace_back(offset, values.size());
+    if(m_Faults.cancel_on_read_ptr != nullptr)
     {
-      m_Faults.CancelOnReadPtr->store(true);
+      m_Faults.cancel_on_read_ptr->store(true);
     }
-    if(ReadRanges.size() == m_Faults.ReadAt)
+    if(m_ReadRanges.size() == m_Faults.read_at)
     {
       Result<> result = MakeErrorResult(k_ReadFailure, "Injected smoothing read failure.");
-      if(m_Faults.CancelOnReadPtr != nullptr)
+      if(m_Faults.cancel_on_read_ptr != nullptr)
       {
         result.warnings().push_back({.code = k_ReadWarning, .message = "Injected smoothing read warning."});
       }
@@ -158,24 +192,33 @@ public:
 
   Result<> copyFromBuffer(usize offset, nonstd::span<const T> values) override
   {
-    WriteRanges.emplace_back(offset, values.size());
-    if(WriteRanges.size() == m_Faults.WriteAt)
+    m_WriteRanges.emplace_back(offset, values.size());
+    if(m_WriteRanges.size() == m_Faults.write_at)
     {
       return MakeErrorResult(k_WriteFailure, "Injected smoothing write failure.");
     }
     Result<> result = DataStore<T>::copyFromBuffer(offset, values);
     result.warnings().push_back({.code = k_WriteWarning, .message = "Injected smoothing write warning."});
-    if(m_Faults.CancelOnWritePtr != nullptr)
+    if(m_Faults.cancel_on_write_ptr != nullptr)
     {
-      m_Faults.CancelOnWritePtr->store(true);
+      m_Faults.cancel_on_write_ptr->store(true);
     }
     return result;
   }
 
-  mutable std::vector<std::pair<usize, usize>> ReadRanges;
-  std::vector<std::pair<usize, usize>> WriteRanges;
+  const std::vector<std::pair<usize, usize>>& readRanges() const
+  {
+    return m_ReadRanges;
+  }
+
+  const std::vector<std::pair<usize, usize>>& writeRanges() const
+  {
+    return m_WriteRanges;
+  }
 
 private:
+  mutable std::vector<std::pair<usize, usize>> m_ReadRanges;
+  std::vector<std::pair<usize, usize>> m_WriteRanges;
   SmoothingTransferFaults m_Faults;
 };
 

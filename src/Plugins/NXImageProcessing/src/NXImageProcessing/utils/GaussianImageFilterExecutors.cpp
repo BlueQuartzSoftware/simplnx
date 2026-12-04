@@ -388,7 +388,7 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
         value = static_cast<float32>(derivative * derivative);
       }
       return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()),
-                                                                     shouldCancel);
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -414,7 +414,7 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
         reusable[index] = static_cast<float32>(std::sqrt(static_cast<double>(reusable[index])));
       }
       AccumulateTransferResult(transfer, image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount,
-                                                                                                 nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
+                                                                                                  nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
       return transfer;
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
@@ -443,7 +443,7 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
         value = static_cast<float32>(static_cast<double>(value) * invSpacingSq);
       }
       return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()),
-                                                                     shouldCancel);
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -468,7 +468,7 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
         reusable[index] = static_cast<float32>(static_cast<double>(reusable[index]) + static_cast<double>(filtered[index]) * invSpacingSq);
       }
       AccumulateTransferResult(transfer, image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount,
-                                                                                                 nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
+                                                                                                  nonstd::span<const float32>(reusable.data(), reusable.size()), shouldCancel));
       return transfer;
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
