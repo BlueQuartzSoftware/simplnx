@@ -8,6 +8,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <limits>
 #include <optional>
 #include <string_view>
@@ -16,6 +17,25 @@
 
 using namespace nx::core;
 using namespace nx::core::image_processing;
+
+TEST_CASE("Histogram binning uses half-open interior edges", "[NXImageProcessing][HistogramEngine]")
+{
+  // Width 501 exercises a rounded reciprocal. The shifted range exercises a subtraction that rounds up to an edge.
+  const bool shifted = GENERATE(false, true);
+  const float64 minimum = shifted ? -1.0 : 0.0;
+  const float64 maximum = shifted ? 8.0 : 2500.0;
+  const float64 width = shifted ? 2.0 : 501.0;
+  const float64 firstEdge = shifted ? 1.0 : 501.0;
+  const usize sampleIndex = GENERATE(0, 1, 2);
+  const std::array samples{std::nextafter(firstEdge, minimum), firstEdge, std::nextafter(firstEdge, maximum)};
+  const std::array<usize, 3> expectedBins{0, 1, 1};
+  Histogram histogram{.counts = std::vector<usize>(5), .min = minimum, .max = maximum, .bin_width = width};
+
+  REQUIRE(nx::core::image_processing::detail::TryAccumulateHistogramValue(histogram, 1.0 / width, samples[sampleIndex], minimum, maximum));
+  auto expected = std::vector<usize>(5);
+  expected[expectedBins[sampleIndex]] = 1;
+  REQUIRE(histogram.counts == expected);
+}
 
 namespace
 {
