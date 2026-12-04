@@ -1,4 +1,5 @@
 #include "simplnx/Utilities/ImageProcessing/StreamingStatistics.hpp"
+#include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -6,6 +7,7 @@
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
 
 #include <catch2/catch.hpp>
+#include <nonstd/expected.hpp>
 
 #include <array>
 #include <atomic>
@@ -17,6 +19,7 @@
 #include <numeric>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -56,7 +59,16 @@ public:
     {
       m_Cancel->store(true);
     }
+    if(result.valid() && completedReads <= m_ReadResults.size())
+    {
+      return m_ReadResults.at(completedReads - 1);
+    }
     return result;
+  }
+
+  void setReadResults(std::vector<Result<>> results)
+  {
+    m_ReadResults = std::move(results);
   }
 
   void cancelAfterReadCalls(std::atomic_bool& shouldCancel, usize readCalls)
@@ -83,6 +95,7 @@ private:
   mutable usize m_ActiveReads = 0;
   mutable usize m_MaxConcurrentReads = 0;
   std::atomic_bool* m_Cancel = nullptr;
+  std::vector<Result<>> m_ReadResults;
   usize m_CancelAfterReadCalls = 0;
 };
 
@@ -628,7 +641,7 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max cance
   REQUIRE(execution.used_fixed_block_parallel);
 }
 
-TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does not return a completed batch after cancellation", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
+TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max stops on a failed read and preserves warnings", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")
 {
   constexpr usize k_BlockValues = image_processing::detail::k_ArrayMinMaxBlockValues;
   constexpr usize k_ValueCount = 3 * k_BlockValues + 17;
@@ -642,14 +655,60 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max does 
   const StatisticsCacheBudgetScope budgetScope(4 * k_GrantedBytes);
   const image_processing::ScopedWorkingMemoryTuningOverride workingMemoryOverride(k_GrantedBytes);
   std::atomic_bool shouldCancel{false};
-  oocStore.cancelAfterReadCalls(shouldCancel, 2);
+  enum class ReadOutcome
+  {
+    Cancel,
+    FailureWithError,
+    FailureWithoutError
+  };
+  const auto outcome = GENERATE(ReadOutcome::Cancel, ReadOutcome::FailureWithError, ReadOutcome::FailureWithoutError);
+  CAPTURE(static_cast<int>(outcome));
+  Result<> firstRead;
+  firstRead.warnings().push_back({.code = -102, .message = "First batch warning"});
+  Result<> secondRead;
+  if(outcome == ReadOutcome::FailureWithError)
+  {
+    secondRead = MakeErrorResult(-101, "Second batch read failed");
+  }
+  else if(outcome == ReadOutcome::FailureWithoutError)
+  {
+    secondRead = Result<>{nonstd::make_unexpected(std::vector<Error>{})};
+  }
+  else
+  {
+    oocStore.cancelAfterReadCalls(shouldCancel, 2);
+  }
+  secondRead.warnings().push_back({.code = -103, .message = "Second batch warning"});
+  oocStore.setReadResults({firstRead, secondRead});
   const auto result = image_processing::ComputeArrayMinMax<float32>(oocStore, shouldCancel);
-  SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(shouldCancel.load());
-  REQUIRE(result.value().count == k_ValueCount);
-  REQUIRE(result.value().min == 0.0F);
-  REQUIRE(result.value().max == 0.0F);
+  if(outcome != ReadOutcome::Cancel)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    if(outcome == ReadOutcome::FailureWithoutError)
+    {
+      REQUIRE(result.errors().empty());
+    }
+    else
+    {
+      REQUIRE(result.errors().size() == 1);
+      REQUIRE(result.errors().front().code == -101);
+      REQUIRE(result.errors().front().message == "Second batch read failed");
+    }
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(shouldCancel.load());
+    REQUIRE(result.value().count == k_ValueCount);
+    REQUIRE(result.value().min == 0.0F);
+    REQUIRE(result.value().max == 0.0F);
+  }
   REQUIRE(oocStore.readBatchValues().size() == 2);
+  REQUIRE(result.warnings().size() == 2);
+  REQUIRE(result.warnings().front().code == -102);
+  REQUIRE(result.warnings().front().message == "First batch warning");
+  REQUIRE(result.warnings().back().code == -103);
+  REQUIRE(result.warnings().back().message == "Second batch warning");
 }
 
 TEST_CASE("NXImageProcessing::StreamingStatistics: OOC fixed-block min-max handles an empty store", "[NXImageProcessing][StreamingStatistics][WorkingMemory]")

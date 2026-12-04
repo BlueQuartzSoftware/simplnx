@@ -840,10 +840,15 @@ clamps it to the range of `U`, and reports one warning with the number of clippe
 for an integer output is an error that names the value's index and the output type; it is never written as 0. The
 general rule is in the numeric-correctness reference of `cpp-best-practices`.
 
-**Example of the broken rule:** `SquareImageFilter` casts the computed square straight to integer output. The square
-of a `uint8` value of 16 is 256, which the output type cannot represent. `ExpImageFilter`, `LogImageFilter`, and
-`TanImageFilter` previously cast their computed results straight to integer output. Exp and Log now produce Float64
-for integer input. Tan produces Float32 (issue #1874).
+**Exact integer arithmetic:** A filter can use a wider integer output when its documented contract allows the type
+change and the wider type can hold the exact result. Apply the same type mapping in preflight and execution. When
+an exact result can exceed the widest supported type, check the input bounds before calculating. Document the
+output type and the effect on downstream filters.
+
+**Example of the broken rule:** `ExpImageFilter`, `LogImageFilter`, and `TanImageFilter` previously cast their computed
+results straight to integer output. Exp and Log now produce Float64 for integer input. Tan produces Float32.
+`SquareImageFilter` previously cast the UInt8 square of 16 straight to UInt8. It now returns the exact UInt16 value 256
+and checks the bounds of 64-bit inputs before multiplying (issue #1874).
 
 **Why:** a `static_cast` of NaN or an out-of-range floating-point value to an integer type is undefined behavior.
 
