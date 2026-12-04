@@ -83,7 +83,7 @@ IFilter::PreflightResult LogImageFilter::preflightImpl(const DataStructure& data
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions =
-      image_processing::PreflightFullOverwriteImageFilter<image_processing::AllNumeric, image_processing::IntegerToFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
+      image_processing::PreflightFullOverwriteImageFilter<image_processing::IntegerToFloat64Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
   return {.output_actions = std::move(resultOutputActions)};
 }
 Result<> LogImageFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
