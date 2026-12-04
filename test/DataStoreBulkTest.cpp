@@ -5,7 +5,9 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
+#include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
 
 #include <catch2/catch.hpp>
@@ -19,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -29,6 +32,37 @@ constexpr int32 k_ExtentReadFailure = -91010;
 constexpr int32 k_SourceReadFailure = -91011;
 constexpr int32 k_DestinationWriteFailure = -91012;
 constexpr int32 k_ExtentWarningCode = -91013;
+
+constexpr int32 k_PreparationProbeWarning = -91014;
+constexpr int32 k_PreparationProbeError = -91015;
+
+/**
+ * @class WritePreparationProbe
+ * @brief Supplies a known preparation result to verify helper dispatch and diagnostic forwarding.
+ */
+class WritePreparationProbe final : public DataStore<int32>, public IDataStoreWritePreparation
+{
+public:
+  explicit WritePreparationProbe(Result<> preparationResult)
+  : DataStore<int32>(ShapeType{1}, ShapeType{1}, 0)
+  , m_PreparationResult(std::move(preparationResult))
+  {
+  }
+
+  ~WritePreparationProbe() noexcept override = default;
+  WritePreparationProbe(const WritePreparationProbe&) = delete;
+  WritePreparationProbe(WritePreparationProbe&&) = delete;
+  WritePreparationProbe& operator=(const WritePreparationProbe&) = delete;
+  WritePreparationProbe& operator=(WritePreparationProbe&&) = delete;
+
+  Result<> prepareForWrite() override
+  {
+    return m_PreparationResult;
+  }
+
+private:
+  const Result<> m_PreparationResult;
+};
 
 class TrackingDataStore final : public DataStore<int32>
 {
@@ -128,6 +162,37 @@ void FillTupleValues(DataStore<int32>& store)
   }
 }
 } // namespace
+
+TEST_CASE("DataStore write preparation is an optional capability on the destination", "[simplnx][DataStore][StoreWritePreparation]")
+{
+  SECTION("A store without preparation succeeds")
+  {
+    DataStore<int32> ordinary(ShapeType{1}, ShapeType{1}, 0);
+    const auto result = PrepareStoreForWrite(ordinary);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(result.warnings().empty());
+  }
+
+  SECTION("A participating store forwards a successful warning")
+  {
+    WritePreparationProbe participating(MakeWarningVoidResult(k_PreparationProbeWarning, "Preparation probe called."));
+    const auto result = PrepareStoreForWrite(participating);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(result.warnings().size() == 1);
+    REQUIRE(result.warnings().front().code == k_PreparationProbeWarning);
+  }
+
+  SECTION("A participating store forwards failure and its warning")
+  {
+    auto failure = MakeErrorResult(k_PreparationProbeError, "Preparation probe failed.");
+    failure.warnings().push_back(Warning{.code = k_PreparationProbeWarning, .message = "Preparation probe called."});
+    WritePreparationProbe participating(std::move(failure));
+    const auto result = PrepareStoreForWrite(participating);
+    RequireErrorCode(result, k_PreparationProbeError);
+    REQUIRE(result.warnings().size() == 1);
+    REQUIRE(result.warnings().front().code == k_PreparationProbeWarning);
+  }
+}
 
 TEMPLATE_TEST_CASE("DataStore bulk transfers validate ranges for resident scalar and boolean stores", "[simplnx][DataStore][DataStoreBulk]", int32, bool)
 {

@@ -71,6 +71,7 @@ repository, but contains no code from one.
 - [Concurrency and storage](#concurrency-and-storage)
   - [Lock one mutex around a filter's static header cache](#lock-one-mutex-around-a-filters-static-header-cache)
   - [Write out-of-core stores from one thread](#write-out-of-core-stores-from-one-thread)
+  - [Prepare the destination before reserving write buffers](#prepare-the-destination-before-reserving-write-buffers)
   - [Check shape products before you allocate](#check-shape-products-before-you-allocate)
 - [Error codes and messages](#error-codes-and-messages)
   - [Give every condition its own error code](#give-every-condition-its-own-error-code)
@@ -1264,6 +1265,33 @@ workers call `setValue()`, `setComponent()`, `copyFromBuffer()` or a writable it
 
 **Pattern to use:** compute in worker-owned buffers, join, then write serially; or gate the whole algorithm with
 `requireArraysInMemory()` as `ComputeFZQuaternions` does.
+
+### Prepare the destination before reserving write buffers
+
+**Rule:** if a writer holds a shared working-memory reservation during its first output transfer, prepare the actual
+destination before taking that reservation. Start this sequence only after confirming there is output work to do.
+
+**Example of the broken rule:** masked Otsu labeling and Threshold Maximum Connected Components can reserve output
+buffers before a reopened destination has completed first-write setup. Both operations need memory from the same budget.
+[PR #1888 review](https://github.com/BlueQuartzSoftware/simplnx/pull/1888#pullrequestreview-6046899942) · [issue
+#1874](https://github.com/BlueQuartzSoftware/simplnx/issues/1874)
+
+**Why:** a reopened out-of-core destination can need a temporary memory grant to create a writable copy. A writer can
+consume that same shared budget before the first transfer. The transfer then fails even though setup and writing each
+fit separately.
+
+**What to look for:** a loop holds a working-memory reservation across its first `copyFromBuffer` or extent write. A
+preflight placeholder or a completed read-only scan cannot establish that the execution destination is ready.
+
+**Pattern to use:** check cancellation, then call `PrepareStoreForWrite()` on the execution destination. A store without
+the optional capability succeeds without preparation. Check the preparation result directly before combining its
+diagnostics with earlier diagnostics. Return on failure and preserve that status even when there are zero error
+records. Keep warnings from completed transfers and preparation. Check cancellation again before reserving buffers or
+writing output values. Check each transfer result as usual.
+
+Preparation is synchronous and can change physical backing while preserving logical values. If cancellation arrives
+during preparation, this writer can stop before its first output transfer. Cancellation or failure after a successful
+batch can leave completed batches in the destination.
 
 ### Check shape products before you allocate
 
