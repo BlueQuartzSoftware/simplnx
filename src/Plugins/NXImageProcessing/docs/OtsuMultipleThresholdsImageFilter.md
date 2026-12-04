@@ -50,7 +50,7 @@ The filter reports a numeric error when it detects an unusable histogram range, 
 
 The finite tie tolerance, ordinary threshold search, and Valley Emphasis behavior are retained. **ReturnBinMidpoint** selects a bin midpoint instead of its maximum for the returned threshold. These checks add no automatic normalization or new scientific fitting rule.
 
-By default, **Use Mask Array** is off. Ordinary finite pipelines with valid label intervals and usable histogram and solver arithmetic retain their labels. A finite pipeline can fail if the fitting arithmetic overflows or loses a required distinction between values. Replacing bad intensities upstream adds those replacement values to the histogram. Masking them leaves them out of the fit.
+By default, **Use Mask Array** is off. Corrected binning at interior histogram edges can change fitted thresholds and output labels when you rerun an existing pipeline, even with finite input and **Use Mask Array** off. A finite pipeline can fail if the fitting arithmetic overflows or loses a required distinction between values. Replacing bad intensities upstream adds those replacement values to the histogram. Masking them leaves them out of the fit.
 
 This filter also includes an option to use the valley emphasis algorithm from H.F. Ng, "Automatic thresholding for defect detection", Pattern Recognition Letters, (27): 1644-1649, 2006. The valley emphasis algorithm is particularly effective when the object to be thresholded is small. It is turned off by default; enable it with **Valley Emphasis**.
 
