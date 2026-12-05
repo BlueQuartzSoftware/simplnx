@@ -11,6 +11,7 @@
 
 #include <array>
 #include <atomic>
+#include <string_view>
 #include <vector>
 
 namespace nx::core::image_processing
@@ -362,11 +363,18 @@ NXIMAGEPROCESSING_EXPORT Result<> ExecuteLaplacianRecursiveGaussianImageFilter(D
                                                                                const IFilter::MessageHandler& messageHandler);
 
 /**
- * @brief Execute the SmoothingRecursiveGaussian filter: a separable Gaussian smoothing (per-axis sigma) computed with
- *        the Deriche recursive-Gaussian engine. The output has the SAME type as the input (type-preserving), so this
- *        uses the SignedScalar policy (signed integer + floating point; unsigned excluded because the Deriche IIR has a
- *        small negative overshoot that would underflow an unsigned round-trip). The caller's preflight must have
- *        enforced a scalar input and the >= 4-pixels-per-axis dimension requirement.
+ * @brief Smooths a signed scalar array with a separable recursive Gaussian filter. The output has the input type.
+ * @pre The input is scalar, Sigma has three components, and Sigma is finite and positive on each active axis.
+ * @pre The geometry has at least four pixels on each filtered axis.
+ * @param dataStructure Contains the geometry, source array and output array.
+ * @param imageGeomPath Path to the final geometry used to validate spacing and select active axes.
+ * @param inputArrayPath Path to the signed integer or floating-point input.
+ * @param outputArrayPath Path to the preallocated output of the same type.
+ * @param sigma Gaussian standard deviations in X, Y and Z order.
+ * @param normalizeAcrossScale Scale-normalization setting for the order-zero recurrence.
+ * @param shouldCancel Caller-owned cancellation flag.
+ * @param messageHandler Receives progress messages.
+ * @return Execution diagnostics, including final-conversion and transfer warnings.
  */
 NXIMAGEPROCESSING_EXPORT Result<> ExecuteSmoothingRecursiveGaussianImageFilter(DataStructure& dataStructure, const DataPath& imageGeomPath, const DataPath& inputArrayPath,
                                                                                const DataPath& outputArrayPath, const std::vector<float64>& sigma, bool normalizeAcrossScale,

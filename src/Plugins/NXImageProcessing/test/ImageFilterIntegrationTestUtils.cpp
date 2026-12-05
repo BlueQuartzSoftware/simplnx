@@ -18,12 +18,73 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <any>
+#include <cmath>
 #include <string>
 
 namespace image_integration
 {
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx result assertion macros.
+std::vector<float32> MakeSmoothingSignal(bool isStep)
+{
+  std::vector<float32> signal(64, 4.0F);
+  if(isStep)
+  {
+    for(usize index = 0; index < signal.size(); ++index)
+    {
+      signal[index] = index % 16 < 8 ? 0.0F : 1.0F;
+    }
+  }
+  return signal;
+}
+
+void CheckSmoothingGradient(bool isStep, const std::vector<float32>& values, const std::vector<float32>& edges)
+{
+  REQUIRE(values.size() == 64);
+  REQUIRE(edges.size() == 64);
+  if(isStep)
+  {
+    // Smoothing spreads the edge into both neighboring columns while keeping the dark side on the left.
+    REQUIRE(values[6] > 1.0e-3F);
+    REQUIRE(values[6] < 0.5F);
+    REQUIRE(values[9] > 0.5F);
+    REQUIRE(values[9] < 1.0F - 1.0e-3F);
+  }
+  for(usize row = 0; row < 4; ++row)
+  {
+    const usize rowOffset = row * 16;
+    for(usize column = 0; column < 16; ++column)
+    {
+      const usize index = rowOffset + column;
+      CAPTURE(column, row);
+      REQUIRE(std::isfinite(values[index]));
+      REQUIRE(std::isfinite(edges[index]));
+      if(!isStep)
+      {
+        REQUIRE(values[index] == Approx(4).margin(1.0e-6));
+        REQUIRE(std::abs(edges[index]) <= 1.0e-6);
+      }
+      else
+      {
+        // Reflection/complement and row invariance are independent of the recursive implementation.
+        const usize reflectedIndex = rowOffset + 15 - column;
+        REQUIRE(values[index] + values[reflectedIndex] == Approx(1).margin(1.0e-5));
+        REQUIRE(values[index] == Approx(values[column]).margin(1.0e-5));
+        REQUIRE(edges[index] == Approx(edges[reflectedIndex]).margin(1.0e-5));
+        REQUIRE(edges[index] == Approx(edges[column]).margin(1.0e-5));
+        const usize left = rowOffset + (column == 0 ? 0 : column - 1);
+        const usize right = rowOffset + std::min<usize>(15, column + 1);
+        const float64 expectedGradient = 0.5 * std::abs(static_cast<float64>(values[right]) - values[left]);
+        REQUIRE(edges[index] == Approx(expectedGradient).margin(1.0e-5));
+        REQUIRE(edges[index] <= edges[rowOffset + 7] + 1.0e-5F);
+        REQUIRE(edges[rowOffset + 7] > 0);
+        REQUIRE(edges[rowOffset + 7] == Approx(edges[rowOffset + 8]).margin(1.0e-5));
+      }
+    }
+  }
+}
+
 void ExecuteChecked(const IFilter& filter, DataStructure& dataStructure, const Arguments& args)
 {
   const auto preflight = filter.preflight(dataStructure, args);

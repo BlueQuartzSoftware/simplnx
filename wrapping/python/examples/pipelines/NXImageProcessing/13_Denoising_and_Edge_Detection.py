@@ -79,7 +79,7 @@ result = nximgproc.SmoothingRecursiveGaussianImageFilter.execute(
     input_image_geometry_path=nx.DataPath('Edge Image'),
     normalize_across_scale=False,
     output_array_name='Recursive Gaussian',
-    sigma=[1.0, 1.0, 0.0],
+    sigma=[1.0, 1.0, 1.0],
 )
 simplnx_utilities.check_filter_result(nximgproc.SmoothingRecursiveGaussianImageFilter, result)
 
