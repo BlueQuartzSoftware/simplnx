@@ -880,7 +880,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: float64 out
   DataStructure dataStructure;
   const DataPath inputPath = rt::BuildImageFromPattern<float64>(dataStructure, 4, 4, 1, std::vector<float64>(16, 16777216.25));
   const SmoothFilterType filter;
-  const auto result = algorithmScope.executeFilter(filter, dataStructure, MakeSmoothingArguments(inputPath, {1.0, 1.0, 0.0}));
+  const auto result = algorithmScope.executeFilter(filter, dataStructure, MakeSmoothingArguments(inputPath, {1.0, 1.0, 1.0}));
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const DataPath outputPath = inputPath.replaceName("Output");
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputPath));
