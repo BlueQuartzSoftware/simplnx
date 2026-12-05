@@ -14,9 +14,9 @@ namespace nx::core
  * Iso-brightness contours in the grayscale input image are viewed as a level set, which is evolved by the
  * curvature-based speed function I_t = kappa*|grad(I)| for NumberOfIterations, using a fixed TimeStep. Updates are
  * computed with a Jacobi (frozen-neighborhood) finite-difference iteration and a ZeroFluxNeumann (edge-clamp)
- * boundary condition, streamed via the shared FiniteDifferenceEngine. The input may be ANY scalar type (integer OR
- * floating point); the output has the SAME type as the input (integer output truncates on every iteration's
- * ApplyUpdate, matching ITK). Matches the legacy ITK Curvature Flow Image Filter. Out-of-core capable.
+ * boundary condition. The solver evolves scalar images in Float64 and converts the final values to the input type.
+ * Integer outputs truncate toward zero and clip to their native limits. Nonfinite integer results produce an error.
+ * A zero time step or zero iterations copies the native input values exactly.
  */
 class NXIMAGEPROCESSING_EXPORT CurvatureFlowImageFilter : public IFilter
 {
