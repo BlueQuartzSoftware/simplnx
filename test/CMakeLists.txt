@@ -73,6 +73,8 @@ set(SIMPLNX_TEST_SRCS
   HistogramUtilitiesTest.cpp
   ImageGeometryResampleTest.cpp
   ImageNumericContractsTest.cpp
+  GaussianTestUtilities.cpp
+  RecursiveGaussianEngineTest.cpp
   IntersectionUtilitiesTest.cpp
   StatisticsCalculationsTest.cpp
   RayTest.cpp

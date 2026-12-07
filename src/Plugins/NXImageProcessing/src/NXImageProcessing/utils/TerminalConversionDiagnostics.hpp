@@ -2,48 +2,18 @@
 
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
-#include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
+#include "simplnx/Utilities/ImageProcessing/TerminalImageConversionReport.hpp"
 
 #include <fmt/format.h>
 
-#include <string_view>
 #include <utility>
 
 namespace nx::core::image_processing::detail
 {
 inline constexpr int32 k_CurvatureFlowNonFiniteIntegerOutput = -28802;
 inline constexpr int32 k_CurvatureFlowClippedIntegerOutput = -28803;
-
-/**
- * @brief Formats up to one error and one warning after all terminal workers finish.
- * @param state Combined counts from final conversion.
- * @param result Transfer diagnostics already collected.
- * @param filterName Filter and optional output type to name in diagnostics.
- * @param nonFiniteCode Error code for a rejected integer conversion.
- * @param clippedCode Warning code for clipped integers.
- * @param nonFiniteAdvice Action to take after a rejected conversion.
- * @param clippingAdvice Action to take after clipping.
- * @return Transfer diagnostics with the conversion error or warning, if present.
- */
-inline Result<> ReportTerminalImageConversion(const TerminalConversionState& state, Result<> result, std::string_view filterName, int32 nonFiniteCode, int32 clippedCode,
-                                              std::string_view nonFiniteAdvice, std::string_view clippingAdvice)
-{
-  const std::string_view partial = state.partial() ? " Partial count from the inspected output." : "";
-  if(state.nonFiniteCount() != 0)
-  {
-    const auto location = state.nonFiniteCount() == 1 ? fmt::format(" at flat value index {}", state.nonFiniteIndex()) : fmt::format(" (lowest flat value index {})", state.nonFiniteIndex());
-    Result<> error = MakeErrorResult(nonFiniteCode, fmt::format("{} computed {} nonfinite {}{} for integer output.{} {}", filterName, state.nonFiniteCount(),
-                                                                state.nonFiniteCount() == 1 ? "value" : "values", location, partial, nonFiniteAdvice));
-    result = MergeResults(std::move(result), std::move(error));
-  }
-  if(state.clippedCount() != 0)
-  {
-    result.warnings().push_back({.code = clippedCode,
-                                 .message = fmt::format("{} clipped {} finite {} to the integer output range after truncation.{} {}", filterName, state.clippedCount(),
-                                                        state.clippedCount() == 1 ? "value" : "values", partial, clippingAdvice)});
-  }
-  return result;
-}
 
 /**
  * @brief Adds the Curvature Flow error for nonfinite integer output and warning for finite clipping.
@@ -58,4 +28,23 @@ inline Result<> ReportCurvatureFlowConversion(const TerminalConversionState& sta
                                        "The evolution may be unstable. Reduce Time Step and check downstream masks and segmentation for clipping plateaus.");
 }
 
+/**
+ * @brief Reports the joined clipping and rejection counts for Smoothing Recursive Gaussian.
+ * @tparam T Destination scalar type.
+ * @param state Counts from the inspected output buffers.
+ * @param result Prior execution diagnostics.
+ * @return Execution diagnostics with any nonfinite integer error and clipping warning.
+ */
+template <class T>
+Result<> ReportSmoothingGaussianConversion(const TerminalConversionState& state, Result<> result)
+{
+  if(state.nonFiniteCount() == 0 && state.clippedCount() == 0)
+  {
+    return result;
+  }
+  const auto name = fmt::format("Smoothing Recursive Gaussian (output type '{}')", DataTypeToString(GetDataType<T>()).view());
+  return ReportTerminalImageConversion(state, std::move(result), name, k_SmoothingGaussianNonFiniteIntegerOutput, k_SmoothingGaussianClippedIntegerOutput,
+                                       "Use a floating-point input array to retain nonfinite results.",
+                                       "Review the output before thresholding or segmentation. Use a floating-point input to retain these values.");
+}
 } // namespace nx::core::image_processing::detail

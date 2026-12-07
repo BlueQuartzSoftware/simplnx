@@ -1,30 +1,99 @@
-#include "ItkGoldenTestUtils.hpp"
-#include "ReconstructionFilterTestUtils.hpp"
-
 #include "NXImageProcessing/Filters/SmoothingRecursiveGaussianImageFilter.hpp"
-
+#include "GaussianTestUtilities.hpp"
+#include "ImageFilterIntegrationTestUtils.hpp"
+#include "ItkGoldenTestUtils.hpp"
+#include "NXImageProcessing/Filters/GradientMagnitudeImageFilter.hpp"
+#include "NXImageProcessing/utils/ImageFilterExecutors.hpp"
+#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
+#include "ReconstructionFilterTestUtils.hpp"
 #include "UnaryFilterTestUtils.hpp"
+
+#include "SimplnxCore/Filters/CreateDataArrayFilter.hpp"
+#include "SimplnxCore/Filters/MapPointCloudToRegularGridFilter.hpp"
+#include "SimplnxCore/Filters/ResampleRectGridToImageGeomFilter.hpp"
+
+#include "simplnx/Common/Aliases.hpp"
+#include "simplnx/Common/Array.hpp"
+#include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/Types.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
+#include "simplnx/Core/Application.hpp"
+#include "simplnx/Core/Preferences.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/DataStructure/IDataArray.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
+#include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Filter/Output.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/AlgorithmTestScope.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
+#include "simplnx/Utilities/ImageProcessing/PointwiseEngine.hpp"
+#include "simplnx/Utilities/ImageProcessing/RecursiveGaussianEngine.hpp"
 
 #include <catch2/catch.hpp>
+#include <fmt/format.h>
+#include <nonstd/span.hpp>
 
+#include <algorithm>
+#include <any>
+#include <array>
+#include <atomic>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
+using gaussian_test::CountSmoothingWarning;
+using gaussian_test::SmoothingTransferFaults;
+using gaussian_test::SmoothingTransferStore;
 namespace rt = recon_test;
 
 namespace
 {
 using SmoothFilterType = SmoothingRecursiveGaussianImageFilter;
+Arguments MakeSmoothingArguments(const DataPath& inputPath, const std::vector<float64>& sigma)
+{
+  Arguments args;
+  args.insertOrAssign(SmoothFilterType::k_InputImageGeomPath_Key, std::make_any<DataPath>(inputPath.getParent().getParent()));
+  args.insertOrAssign(SmoothFilterType::k_InputImageDataPath_Key, std::make_any<DataPath>(inputPath));
+  args.insertOrAssign(SmoothFilterType::k_OutputImageArrayName_Key, std::make_any<std::string>("Output"));
+  args.insertOrAssign(SmoothFilterType::k_Sigma_Key, std::make_any<std::vector<float64>>(sigma));
+  args.insertOrAssign(SmoothFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
+  return args;
+}
+
+void RequireSmoothingInput(const DataStructure& dataStructure, const DataPath& inputPath, usize dimZ)
+{
+  const IDataArray* inputArrayPtr = nullptr;
+  REQUIRE_NOTHROW(inputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(inputPath));
+
+  REQUIRE(inputArrayPtr->getDataType() == DataType::float32);
+
+  REQUIRE(inputArrayPtr->getTupleShape() == ShapeType{dimZ, 4, 4});
+
+  REQUIRE(inputArrayPtr->getComponentShape() == ShapeType{1});
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
 // NOTE: the tests below use analytic oracles and ITK's committed baseline image. No live ITK filter runs here.
 
 // A centrally-symmetric radial blob (for the symmetry-preservation check).
@@ -235,7 +304,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: preflight r
     args.insertOrAssign(SmoothFilterType::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
     const auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-    REQUIRE(preflightResult.output_actions.errors().front().code == nx::core::image_processing::k_RecursiveGaussianNonPositiveSigma);
+    REQUIRE(preflightResult.output_actions.errors().front().code == k_NumberBelowLowerBound);
   }
 }
 
@@ -464,3 +533,613 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: preflight r
 {
   ip_test::RequirePreflightRejectsNonScalarInput<SmoothingRecursiveGaussianImageFilter, float32>();
 }
+
+// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 assertions and simplnx result macros.
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: nonpositive and nonfinite X and Y sigma fail preflight", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const usize dimZ = GENERATE(usize{1}, usize{4});
+  const usize axis = GENERATE(usize{0}, usize{1});
+  const float64 invalidSigma = GENERATE(0.0, -1.0, std::numeric_limits<float64>::infinity(), -std::numeric_limits<float64>::infinity(), std::numeric_limits<float64>::quiet_NaN());
+  DataStructure dataStructure;
+  const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, dimZ, std::vector<float32>(16 * dimZ, 1.0F));
+  RequireSmoothingInput(dataStructure, inputPath, dimZ);
+  std::vector<float64> sigma{1.0, 1.0, 1.0};
+  sigma.at(axis) = invalidSigma;
+  const SmoothFilterType filter;
+  const auto preflight = filter.preflight(dataStructure, MakeSmoothingArguments(inputPath, sigma));
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  const auto& error = preflight.output_actions.errors().front();
+  REQUIRE(error.code == (std::isfinite(invalidSigma) ? k_NumberBelowLowerBound : k_NumberNotFinite));
+  REQUIRE(error.message.find(fmt::format("Sigma ({})", std::string_view{"XY"}.at(axis))) != std::string::npos);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: sigma vector length is checked by the parameter", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
+{
+  const auto appPtr = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  DataStructure dataStructure;
+  const DataPath input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, 1, std::vector<float32>(16, 7.0F));
+  const auto result = SmoothFilterType{}.preflight(dataStructure, MakeSmoothingArguments(input, {1.0, 1.0}));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  REQUIRE(result.output_actions.errors().front().code == -1);
+  REQUIRE(result.output_actions.errors().front().message.find("requires size 3. Received size 2") != std::string::npos);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: final active controls are validated before smoothing", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
+{
+  const auto appPtr = Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const usize depth = GENERATE(usize{1}, usize{4});
+  const usize axis = GENERATE_COPY(range(usize{0}, depth == 1 ? usize{2} : usize{3}));
+  const float32 cutoff = 1e-8F;
+  struct AxisCase
+  {
+    float32 spacing;
+    float64 sigma;
+    int32 code;
+  };
+  const std::array<AxisCase, 8> cases{{{.spacing = 1e-9F, .sigma = 1.0, .code = image_processing::k_RecursiveGaussianNonPositiveSpacing},
+                                       {.spacing = std::nextafter(cutoff, 0.0F), .sigma = 1.0, .code = image_processing::k_RecursiveGaussianNonPositiveSpacing},
+                                       {.spacing = cutoff, .sigma = 1.0, .code = image_processing::k_RecursiveGaussianNonPositiveSpacing},
+                                       {.spacing = std::nextafter(cutoff, 1.0F), .sigma = std::nextafter(cutoff, 1.0F), .code = 0},
+                                       {.spacing = 0.5F, .sigma = std::numeric_limits<float64>::max(), .code = image_processing::k_SmoothingGaussianInvalidScale},
+                                       {.spacing = std::numeric_limits<float32>::max(), .sigma = std::numeric_limits<float64>::denorm_min(), .code = image_processing::k_SmoothingGaussianInvalidScale},
+                                       {.spacing = 1.0F, .sigma = 1.0e20, .code = image_processing::k_SmoothingGaussianInvalidCoefficients},
+                                       {.spacing = 1.0F, .sigma = std::numeric_limits<float64>::denorm_min(), .code = image_processing::k_SmoothingGaussianInvalidCoefficients}}};
+  const auto test = GENERATE_COPY(from_range(cases));
+  CAPTURE(depth, axis, test.spacing, test.sigma, test.code);
+  DataStructure dataStructure;
+  const DataPath input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, depth, std::vector<float32>(16 * depth, 7.0F));
+  const auto geometry = input.getParent().getParent();
+  FloatVec3Type spacing{1, 1, 1};
+  spacing[axis] = test.spacing;
+  const auto setSpacing = dataStructure.getDataRefAs<ImageGeom>(geometry).setSpacing(spacing);
+  SIMPLNX_RESULT_REQUIRE_VALID(setSpacing);
+  std::vector<float64> sigma{1, 1, 1};
+  sigma[axis] = test.sigma;
+  const SmoothFilterType filter;
+  const Arguments args = MakeSmoothingArguments(input, sigma);
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  if(test.code == 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE(ReadArray<float32>(dataStructure, input.replaceName("Output")) == std::vector<float32>(16 * depth, 7.0F));
+    return;
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().size() == 1);
+  const auto& error = result.result.errors().front();
+  REQUIRE(error.code == test.code);
+  REQUIRE(error.message.find(geometry.toString()) != std::string::npos);
+  REQUIRE(error.message.find(fmt::format("axis {}", std::string_view{"XYZ"}.at(axis))) != std::string::npos);
+  REQUIRE(error.message.find(fmt::format("spacing {}", test.spacing)) != std::string::npos);
+  if(test.code != image_processing::k_RecursiveGaussianNonPositiveSpacing)
+  {
+    REQUIRE(error.message.find(fmt::format("Sigma {}", test.sigma)) != std::string::npos);
+    REQUIRE(error.message.find(fmt::format("effective scale {}", test.sigma / static_cast<float64>(test.spacing))) != std::string::npos);
+  }
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: a single slice validates Z sigma and ignores Z spacing", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const float64 zSigma = GENERATE(1.0, 8.0, 0.0, -1.0, std::numeric_limits<float64>::quiet_NaN(), std::numeric_limits<float64>::infinity());
+  DataStructure dataStructure;
+  const auto input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, 1, std::vector<float32>(16, 7.0F));
+  const auto spacing = dataStructure.getDataRefAs<ImageGeom>(input.getParent().getParent()).setSpacing({1, 1, 1.0e-9F});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacing);
+  const SmoothFilterType filter;
+  const auto args = MakeSmoothingArguments(input, {1, 1, zSigma});
+  if(!std::isfinite(zSigma) || zSigma <= 0.0)
+  {
+    const auto preflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+    const auto& error = preflight.output_actions.errors().front();
+    REQUIRE(error.code == (std::isfinite(zSigma) ? k_NumberBelowLowerBound : k_NumberNotFinite));
+    REQUIRE(error.message.find("Sigma (Z)") != std::string::npos);
+    return;
+  }
+  image_integration::Execute(filter, dataStructure, args, scope);
+  REQUIRE(image_integration::Read<float32>(dataStructure, input.replaceName("Output"), {1, 4, 4}, scope) == std::vector<float32>(16, 7.0F));
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: mapped point cloud final depth determines active Gaussian axes",
+          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const bool planar = GENERATE(true, false);
+  constexpr float64 k_ExtremeZSigma = 1.0e20;
+  CAPTURE(planar);
+  const DataPath cloudPath({"Points"});
+  const DataPath gridPath({"Grid"});
+  const DataPath signalPath = gridPath.createChildPath("Cells").createChildPath("Signal");
+  DataStructure dataStructure;
+  const CreateVertexGeometryAction createPoints(cloudPath, 4, "Point Data", "Vertices");
+  const auto created = createPoints.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  auto* pointsPtr = dataStructure.getDataAs<VertexGeom>(cloudPath);
+  REQUIRE(pointsPtr != nullptr);
+  pointsPtr->setVertexCoordinate(0, {0.0F, 0.0F, 0.0F});
+  pointsPtr->setVertexCoordinate(1, {4.0F, 0.0F, 0.0F});
+  pointsPtr->setVertexCoordinate(2, {0.0F, 4.0F, 0.0F});
+  pointsPtr->setVertexCoordinate(3, {4.0F, 4.0F, planar ? 0.0F : 4.0F});
+
+  auto map = std::make_unique<MapPointCloudToRegularGridFilter>();
+  auto mapArgs = map->getDefaultArguments();
+  mapArgs.insertOrAssign(MapPointCloudToRegularGridFilter::k_SelectedVertexGeometryPath_Key, cloudPath);
+  mapArgs.insertOrAssign(MapPointCloudToRegularGridFilter::k_CreatedImageGeometryPath_Key, gridPath);
+  mapArgs.insertOrAssign(MapPointCloudToRegularGridFilter::k_GridDimensions_Key, std::vector<int32>{4, 4, 4});
+  mapArgs.insertOrAssign(MapPointCloudToRegularGridFilter::k_CellDataName_Key, std::string("Cells"));
+  auto signal = std::make_unique<CreateDataArrayFilter>();
+  auto signalArgs = signal->getDefaultArguments();
+  signalArgs.insertOrAssign(CreateDataArrayFilter::k_NumericType_Key, NumericType::float32);
+  signalArgs.insertOrAssign(CreateDataArrayFilter::k_DataPath_Key, signalPath);
+  signalArgs.insertOrAssign(CreateDataArrayFilter::k_InitializationValue_Key, std::string("7"));
+  signalArgs.insertOrAssign(CreateDataArrayFilter::k_AdvancedOptions_Key, false);
+
+  Pipeline pipeline;
+  REQUIRE(pipeline.push_back(std::move(map), mapArgs));
+  REQUIRE(pipeline.push_back(std::move(signal), signalArgs));
+  REQUIRE(pipeline.push_back(std::make_unique<SmoothFilterType>(), MakeSmoothingArguments(signalPath, {1.0, 1.0, k_ExtremeZSigma})));
+  const std::atomic_bool shouldCancel{false};
+  auto preflightData = dataStructure;
+  REQUIRE(pipeline.preflight(preflightData, shouldCancel));
+  const auto* provisionalGridPtr = preflightData.getDataAs<ImageGeom>(gridPath);
+  REQUIRE(provisionalGridPtr != nullptr);
+  REQUIRE(provisionalGridPtr->getDimensions() == SizeVec3Type{4, 4, 4});
+
+  const bool executed = pipeline.execute(dataStructure, shouldCancel);
+  const auto* finalGridPtr = dataStructure.getDataAs<ImageGeom>(gridPath);
+  REQUIRE(finalGridPtr != nullptr);
+  if(planar)
+  {
+    REQUIRE(executed);
+    REQUIRE(finalGridPtr->getDimensions() == SizeVec3Type{5, 5, 1});
+    const auto* outputPtr = dataStructure.getDataAs<Float32ArrayType>(signalPath.replaceName("Output"));
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(outputPtr->getSize() == 25);
+    for(usize i = 0; i < outputPtr->getSize(); ++i)
+    {
+      REQUIRE((*outputPtr)[i] == Approx(7.0));
+    }
+  }
+  else
+  {
+    REQUIRE_FALSE(executed);
+    REQUIRE(finalGridPtr->getDimensions() == SizeVec3Type{5, 5, 5});
+    const auto* gaussianNodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(2));
+    REQUIRE(gaussianNodePtr != nullptr);
+    const auto errors = gaussianNodePtr->getErrors();
+    REQUIRE(errors.size() == 1);
+    REQUIRE(errors.front().code == image_processing::k_SmoothingGaussianInvalidCoefficients);
+    REQUIRE(errors.front().message.find("axis Z") != std::string::npos);
+    REQUIRE(errors.front().message.find(fmt::format("Sigma {}", k_ExtremeZSigma)) != std::string::npos);
+    REQUIRE(errors.front().message.find(gridPath.toString()) != std::string::npos);
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: pipeline validates spacing after resampling", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  constexpr float32 k_LargeSpacing = 1.0e20F;
+  constexpr float32 k_SignalValue = 7.0F;
+  const float32 finalSpacing = GENERATE(1e20F, 1.0F, 1.0e-9F);
+  const DataPath rectPath({"Rect Grid"});
+  const DataPath imagePath({"Resampled Image"});
+  const DataPath inputPath = imagePath.createChildPath("Cell Data").createChildPath("Signal");
+  const ShapeType cellShape{1, 4, 4};
+  const SizeVec3Type dimensions{4, 4, 1};
+  DataStructure dataStructure;
+
+  auto* rectGridPtr = RectGridGeom::Create(dataStructure, rectPath.getTargetName());
+  REQUIRE(rectGridPtr != nullptr);
+  rectGridPtr->setDimensions(dimensions);
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", cellShape, rectGridPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  rectGridPtr->setCellData(*cellDataPtr);
+  const std::array<std::string, 3> boundNames{"X Bounds", "Y Bounds", "Z Bounds"};
+  std::array<Float32ArrayType*, 3> bounds{};
+  for(usize axis = 0; axis < bounds.size(); ++axis)
+  {
+    bounds.at(axis) = Float32ArrayType::Create(dataStructure, boundNames.at(axis), std::make_unique<DataStore<float32>>(dimensions[axis] + 1, 0.0F), rectGridPtr->getId());
+    REQUIRE(bounds.at(axis) != nullptr);
+    const float32 axisSpacing = axis < 2 ? finalSpacing : 1.0F;
+    for(usize index = 0; index <= dimensions[axis]; ++index)
+    {
+      bounds.at(axis)->setValue(index, static_cast<float32>(index) * axisSpacing);
+    }
+  }
+  const auto boundsResult = rectGridPtr->setBounds(bounds[0], bounds[1], bounds[2]);
+  SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
+  REQUIRE(Float32ArrayType::Create(dataStructure, "Signal", std::make_unique<DataStore<float32>>(cellShape, ShapeType{1}, k_SignalValue), cellDataPtr->getId()) != nullptr);
+
+  using ResampleFilterType = ResampleRectGridToImageGeomFilter;
+  auto resample = std::make_unique<ResampleFilterType>();
+  auto resampleArgs = resample->getDefaultArguments();
+  resampleArgs.insertOrAssign(ResampleFilterType::k_RectilinearGridPath_Key, rectPath);
+  resampleArgs.insertOrAssign(ResampleFilterType::k_ImageGeometryPath_Key, imagePath);
+  resampleArgs.insertOrAssign(ResampleFilterType::k_ImageGeomCellAttributeMatrixName_Key, std::string("Cell Data"));
+  resampleArgs.insertOrAssign(ResampleFilterType::k_Dimensions_Key, std::vector<int32>{4, 4, 1});
+  resampleArgs.insertOrAssign(ResampleFilterType::k_SelectedDataArrayPaths_Key, std::vector<DataPath>{rectPath.createChildPath("Cell Data").createChildPath("Signal")});
+
+  Pipeline pipeline;
+  REQUIRE(pipeline.push_back(std::move(resample), resampleArgs));
+  REQUIRE(pipeline.push_back(std::make_unique<SmoothFilterType>(), MakeSmoothingArguments(inputPath, {k_LargeSpacing, k_LargeSpacing, 1.0})));
+  const std::atomic_bool shouldCancel{false};
+  auto preflightData = dataStructure;
+  REQUIRE(pipeline.preflight(preflightData, shouldCancel));
+  REQUIRE(preflightData.getDataRefAs<ImageGeom>(imagePath).getSpacing() == FloatVec3Type{1.0F, 1.0F, 1.0F});
+
+  const bool executed = pipeline.execute(dataStructure, shouldCancel);
+  REQUIRE(dataStructure.getDataRefAs<ImageGeom>(imagePath).getSpacing() == FloatVec3Type{finalSpacing, finalSpacing, 1.0F});
+  if(finalSpacing == k_LargeSpacing)
+  {
+    REQUIRE(executed);
+    const auto& output = dataStructure.getDataRefAs<Float32ArrayType>(inputPath.replaceName("Output"));
+    REQUIRE(output.getSize() == 16);
+    for(usize index = 0; index < output.getSize(); ++index)
+    {
+      REQUIRE(output[index] == Approx(k_SignalValue));
+    }
+  }
+  else
+  {
+    REQUIRE_FALSE(executed);
+    const auto* gaussianNodePtr = dynamic_cast<const PipelineFilter*>(pipeline.at(1));
+    REQUIRE(gaussianNodePtr != nullptr);
+    const auto errors = gaussianNodePtr->getErrors();
+    REQUIRE(errors.size() == 1);
+    REQUIRE(errors.front().code == (finalSpacing == 1.0F ? image_processing::k_SmoothingGaussianInvalidCoefficients : image_processing::k_RecursiveGaussianNonPositiveSpacing));
+    REQUIRE(errors.front().message.find(imagePath.toString()) != std::string::npos);
+    REQUIRE(errors.front().message.find("axis X") != std::string::npos);
+  }
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: constants retain type shape and selected endpoint behavior",
+                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", int8, int16, int32, int64, float32, float64)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope algorithmScope(scenario);
+  const usize dimZ = GENERATE(usize{1}, usize{4});
+  const usize endpoint = GENERATE(usize{0}, usize{1}, usize{2});
+  TestType value = TestType{7};
+  if constexpr(std::is_integral_v<TestType>)
+  {
+    if(endpoint == 1)
+    {
+      value = std::numeric_limits<TestType>::max();
+    }
+    if(endpoint == 2)
+    {
+      value = std::numeric_limits<TestType>::lowest();
+    }
+  }
+  else
+  {
+    // A normalized Gaussian preserves DC. The double recurrence may exceed FLT_MAX
+    // by a few double ULPs before each float32 materialization.
+    if(endpoint != 0)
+    {
+      value = endpoint == 1 ? std::numeric_limits<float32>::max() : -std::numeric_limits<float32>::max();
+    }
+  }
+  const bool clips = endpoint == 1 && std::is_integral_v<TestType> && sizeof(TestType) >= sizeof(int32);
+  DataStructure dataStructure;
+  const DataPath inputPath = rt::BuildImageFromPattern<TestType>(dataStructure, 4, 4, dimZ, std::vector<TestType>(16 * dimZ, value));
+  const SmoothFilterType filter;
+  const Arguments args = MakeSmoothingArguments(inputPath, {1.0, 1.0, 1.0});
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.value().actions.size() == 1);
+  const auto* actionPtr = dynamic_cast<const CreateArrayAction*>(preflight.output_actions.value().actions.front().get());
+  REQUIRE(actionPtr != nullptr);
+  REQUIRE(actionPtr->path() == inputPath.replaceName("Output"));
+  REQUIRE(actionPtr->type() == GetDataType<TestType>());
+  REQUIRE(actionPtr->dims() == ShapeType{dimZ, 4, 4});
+  REQUIRE(actionPtr->componentDims() == ShapeType{1});
+  const auto executed = algorithmScope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
+  REQUIRE(executed.result.warnings().size() == (clips ? 1 : 0));
+  REQUIRE(CountSmoothingWarning(executed.result, image_processing::k_SmoothingGaussianClippedIntegerOutput) == (clips ? 1 : 0));
+  if(clips)
+  {
+    const auto& message = executed.result.warnings().front().message;
+    REQUIRE(message.find(fmt::format("clipped {} finite values", 16 * dimZ)) != std::string::npos);
+    REQUIRE(message.find(inputPath.replaceName("Output").toString()) != std::string::npos);
+    REQUIRE(message.find(DataTypeToString(GetDataType<TestType>()).view()) != std::string::npos);
+  }
+  const DataPath outputPath = inputPath.replaceName("Output");
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputPath));
+  const auto& output = dataStructure.getDataRefAs<IDataArray>(outputPath);
+  REQUIRE(output.getDataType() == GetDataType<TestType>());
+  REQUIRE(output.getTupleShape() == ShapeType{dimZ, 4, 4});
+  REQUIRE(output.getComponentShape() == ShapeType{1});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
+  const auto& values = dataStructure.getDataRefAs<DataArray<TestType>>(outputPath).getDataStoreRef();
+  for(usize index = 0; index < values.getSize(); ++index)
+  {
+    REQUIRE(values.getValue(index) == value);
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: float64 output retains float32 interpass precision", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope algorithmScope(scenario);
+  DataStructure dataStructure;
+  const DataPath inputPath = rt::BuildImageFromPattern<float64>(dataStructure, 4, 4, 1, std::vector<float64>(16, 16777216.25));
+  const SmoothFilterType filter;
+  const auto result = algorithmScope.executeFilter(filter, dataStructure, MakeSmoothingArguments(inputPath, {1.0, 1.0, 1.0}));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const DataPath outputPath = inputPath.replaceName("Output");
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputPath));
+  REQUIRE(dataStructure.getDataRefAs<IDataArray>(outputPath).getDataType() == DataType::float64);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
+  const auto& values = dataStructure.getDataRefAs<Float64ArrayType>(outputPath).getDataStoreRef();
+  // Unit DC gain preserves the constant until the required Float32 materialization rounds it to 2^24.
+  for(usize index = 0; index < values.getSize(); ++index)
+  {
+    REQUIRE(values.getValue(index) == 16777216.0);
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: direct and buffered terminal conversion follow literal expectations",
+          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  const bool buffered = GENERATE(false, true);
+  const std::array<float32, 6> input{93.75F, 127.75F, 128.0F, -128.75F, -129.0F, -93.75F};
+  const std::array<int8, 6> expected{93, 127, 127, -128, -128, -93};
+  const usize fixture = GENERATE(usize{0}, usize{1}, usize{2}, usize{3}, usize{4}, usize{5});
+  const DataStore<float32> source(ShapeType{1}, ShapeType{1}, input.at(fixture));
+  DataStore<int8> output(ShapeType{1}, ShapeType{1}, int8{0});
+  image_processing::detail::PointwiseExecutionOptions options;
+  options.force_buffered = buffered;
+  options.target_scratch_bytes = 5;
+  const std::atomic_bool shouldCancel{false};
+  const Result<> result = image_processing::CastFloat32StoreTo<int8>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<int8>, options);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(CountSmoothingWarning(result, image_processing::k_SmoothingGaussianClippedIntegerOutput) == (fixture == 2 || fixture == 4 ? 1 : 0));
+  REQUIRE(output.getValue(0) == expected.at(fixture));
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: floating terminal values retain nonfinite behavior",
+                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", float32, float64)
+{
+  const bool buffered = GENERATE(false, true);
+  DataStore<float32> source(ShapeType{4}, ShapeType{1}, 93.75F);
+  source.setValue(1, std::numeric_limits<float32>::infinity());
+  source.setValue(2, -std::numeric_limits<float32>::infinity());
+  source.setValue(3, std::numeric_limits<float32>::quiet_NaN());
+  DataStore<TestType> output(ShapeType{4}, ShapeType{1}, TestType{0});
+  image_processing::detail::PointwiseExecutionOptions options;
+  options.force_buffered = buffered;
+  options.target_scratch_bytes = 5;
+  const std::atomic_bool shouldCancel{false};
+  const Result<> result = image_processing::CastFloat32StoreTo<TestType>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<TestType>, options);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(result.warnings().empty());
+  REQUIRE(output.getValue(0) == TestType{93.75});
+  REQUIRE(std::isinf(output.getValue(1)));
+  REQUIRE(output.getValue(1) > TestType{0});
+  REQUIRE(std::isinf(output.getValue(2)));
+  REQUIRE(output.getValue(2) < TestType{0});
+  REQUIRE(std::isnan(output.getValue(3)));
+}
+
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: terminal nonfinite integer errors and binary64 boundaries",
+                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", int32, int64)
+{
+  const bool buffered = GENERATE(false, true);
+  const bool nonfinite = GENERATE(false, true);
+  const float32 invalidValue = GENERATE(std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity(), std::numeric_limits<float32>::quiet_NaN());
+  const float32 upper = std::is_same_v<TestType, int32> ? 2147483648.0F : 9223372036854775808.0F;
+  DataStore<float32> source(ShapeType{2}, ShapeType{1}, upper);
+  source.setValue(1, nonfinite ? invalidValue : -upper);
+  DataStore<TestType> output(ShapeType{2}, ShapeType{1}, TestType{0});
+  image_processing::detail::PointwiseExecutionOptions options;
+  options.force_buffered = buffered;
+  options.target_scratch_bytes = 1;
+  const std::atomic_bool shouldCancel{false};
+  const Result<> result = image_processing::CastFloat32StoreTo<TestType>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<TestType>, options);
+  REQUIRE(CountSmoothingWarning(result, image_processing::k_SmoothingGaussianClippedIntegerOutput) == 1);
+  if(nonfinite)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == image_processing::k_SmoothingGaussianNonFiniteIntegerOutput);
+    REQUIRE(result.errors().front().message.find("index 1") != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(output.getValue(0) == std::numeric_limits<TestType>::max());
+    REQUIRE(output.getValue(1) == std::numeric_limits<TestType>::lowest());
+  }
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident conversion counts sparse results across worker blocks",
+          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  constexpr usize k_ValueCount = 8192;
+  constexpr int8 k_Sentinel = -77;
+  DataStore<float32> source(ShapeType{k_ValueCount}, ShapeType{1}, 9.0F);
+  for(const usize index : {usize{3}, usize{4100}, usize{8120}})
+  {
+    source.setValue(index, std::numeric_limits<float32>::infinity());
+  }
+  source.setValue(12, 128.0F);
+  source.setValue(6000, -132.0F);
+  DataStore<int8> output(ShapeType{k_ValueCount}, ShapeType{1}, k_Sentinel);
+  const std::atomic_bool shouldCancel{false};
+  const auto result = image_processing::CastFloat32StoreTo<int8>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<int8>);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  REQUIRE(result.errors().front().code == image_processing::k_SmoothingGaussianNonFiniteIntegerOutput);
+  REQUIRE(result.errors().front().message.find("3 nonfinite values") != std::string::npos);
+  REQUIRE(result.errors().front().message.find("lowest flat value index 3") != std::string::npos);
+  REQUIRE(result.warnings().size() == 1);
+  REQUIRE(result.warnings().front().code == image_processing::k_SmoothingGaussianClippedIntegerOutput);
+  REQUIRE(result.warnings().front().message.find("clipped 2 finite values") != std::string::npos);
+  REQUIRE(output.getValue(3) == k_Sentinel);
+  REQUIRE(output.getValue(4100) == k_Sentinel);
+  REQUIRE(output.getValue(8120) == k_Sentinel);
+  REQUIRE(output.getValue(2000) == 9);
+  REQUIRE(output.getValue(6000) == -128);
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: sparse nonfinite outputs skip failed batches and preserve successful writes",
+          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  constexpr usize k_ValueCount = 20;
+  constexpr int8 k_Sentinel = -77;
+  const bool interrupted = GENERATE(false, true);
+  SmoothingTransferStore<float32> source(k_ValueCount, 9.0F, {.read_at = interrupted ? usize{5} : usize{0}});
+  source.setValue(4, 129.0F);
+  source.setValue(5, std::numeric_limits<float32>::quiet_NaN());
+  source.setValue(6, std::numeric_limits<float32>::infinity());
+  source.setValue(12, -std::numeric_limits<float32>::infinity());
+  source.setValue(14, -131.0F);
+  SmoothingTransferStore<int8> output(k_ValueCount, k_Sentinel);
+  image_processing::detail::PointwiseExecutionOptions options;
+  options.force_buffered = true;
+  options.target_scratch_bytes = 4 * (sizeof(float32) + sizeof(int8));
+  const std::atomic_bool shouldCancel{false};
+  const auto result = image_processing::CastFloat32StoreTo<int8>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<int8>, options);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == (interrupted ? 2 : 1));
+  if(interrupted)
+  {
+    REQUIRE(result.errors().front().code == -23690);
+  }
+  const auto& error = result.errors().back();
+  REQUIRE(error.code == image_processing::k_SmoothingGaussianNonFiniteIntegerOutput);
+  REQUIRE(error.message.find("3 nonfinite values") != std::string::npos);
+  REQUIRE(error.message.find("lowest flat value index 5") != std::string::npos);
+  REQUIRE((error.message.find("Partial") != std::string::npos) == interrupted);
+  REQUIRE(CountSmoothingWarning(result, image_processing::k_SmoothingGaussianClippedIntegerOutput) == 1);
+  const auto clipped = std::ranges::find(result.warnings(), image_processing::k_SmoothingGaussianClippedIntegerOutput, &Warning::code);
+  REQUIRE(clipped->message.find("clipped 2 finite values") != std::string::npos);
+  REQUIRE((clipped->message.find("Partial") != std::string::npos) == interrupted);
+  REQUIRE(CountSmoothingWarning(result, -23693) == (interrupted ? 2 : 3));
+  for(usize index = 0; index < k_ValueCount; ++index)
+  {
+    const usize batch = index / 4;
+    const bool written = batch == 0 || batch == 2 || (batch == 4 && !interrupted);
+    REQUIRE(output.getValue(index) == (written ? 9 : k_Sentinel));
+  }
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: clipping warning survives later transfer failure and cancellation",
+          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  const usize outcome = GENERATE(usize{0}, usize{1}, usize{2});
+  std::atomic_bool shouldCancel{false};
+  const SmoothingTransferStore<float32> source(8, 128.0F, {.read_at = outcome == 0 ? usize{2} : usize{0}});
+  SmoothingTransferStore<int8> output(8, int8{0}, {.write_at = outcome == 1 ? usize{2} : usize{0}, .cancel_on_write_ptr = outcome == 2 ? &shouldCancel : nullptr});
+  image_processing::detail::PointwiseExecutionOptions options;
+  options.force_buffered = true;
+  options.target_scratch_bytes = 5;
+  const Result<> result = image_processing::CastFloat32StoreTo<int8>(source, output, shouldCancel, image_processing::detail::ReportSmoothingGaussianConversion<int8>, options);
+  REQUIRE(CountSmoothingWarning(result, image_processing::k_SmoothingGaussianClippedIntegerOutput) == 1);
+  REQUIRE(result.warnings().size() == (outcome == 1 ? 4 : 3));
+  REQUIRE(result.warnings()[0].code == -23692);
+  REQUIRE(result.warnings()[1].code == -23693);
+  if(outcome == 1)
+  {
+    REQUIRE(result.warnings()[2].code == -23692);
+  }
+  REQUIRE(result.warnings().back().code == image_processing::k_SmoothingGaussianClippedIntegerOutput);
+  using RangesType = std::vector<std::pair<usize, usize>>;
+  const RangesType first{{0, 1}};
+  const RangesType firstTwo{{0, 1}, {1, 1}};
+  REQUIRE(source.readRanges() == (outcome == 2 ? first : firstTwo));
+  REQUIRE(output.writeRanges() == (outcome == 1 ? firstTwo : first));
+  REQUIRE(output.getValue(0) == 127);
+  for(usize index = 1; index < output.getSize(); ++index)
+  {
+    REQUIRE(output.getValue(index) == 0);
+  }
+  const auto clipped = std::ranges::find(result.warnings(), image_processing::k_SmoothingGaussianClippedIntegerOutput, &Warning::code);
+  REQUIRE(clipped->message.find(outcome == 1 ? "clipped 2 finite values" : "clipped 1 finite value") != std::string::npos);
+  REQUIRE(clipped->message.find("Partial") != std::string::npos);
+  if(outcome < 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == (outcome == 0 ? -23690 : -23691));
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(shouldCancel.load());
+  }
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: failing output transfer names the requested destination", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
+{
+  unit_test::AlgorithmTestScope scope(unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
+  DataStructure dataStructure;
+  const DataPath input = rt::BuildImageFromPattern<float32>(dataStructure, 4, 4, 1, std::vector<float32>(16, 7.0F));
+  const DataPath output = input.replaceName("Blur Output");
+  const auto inputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, 7.0F);
+  const auto installed = dataStructure.getDataRefAs<Float32ArrayType>(input).setDataStore(inputStorePtr);
+  SIMPLNX_RESULT_REQUIRE_VALID(installed);
+  const auto outputStorePtr = std::make_shared<SmoothingTransferStore<float32>>(ShapeType{1, 4, 4}, -3.0F, SmoothingTransferFaults{.write_at = 1});
+  REQUIRE(Float32ArrayType::Create(dataStructure, output.getTargetName(), outputStorePtr, dataStructure.getDataRefAs<AttributeMatrix>(output.getParent()).getId()) != nullptr);
+  const auto result =
+      scope.execute([&] { return image_processing::ExecuteSmoothingRecursiveGaussianImageFilter(dataStructure, input.getParent().getParent(), input, output, {1, 1, 1}, false, false, {}); });
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(inputStorePtr->readRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
+  REQUIRE(outputStorePtr->writeRanges() == std::vector<std::pair<usize, usize>>{{0, 16}});
+  REQUIRE(result.errors().size() == 1);
+  REQUIRE(result.errors().front().code == -23691);
+  REQUIRE(result.errors().front().message.find(output.toString()) != std::string::npos);
+  REQUIRE(result.errors().front().message.find("writ") != std::string::npos);
+  REQUIRE(result.errors().front().message.find(input.toString()) == std::string::npos);
+  REQUIRE(result.warnings().size() == 1);
+  REQUIRE(result.warnings().front().code == -23692);
+  REQUIRE(ReadArray<float32>(dataStructure, output) == std::vector<float32>(16, -3.0F));
+}
+
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident integration feeds quantitative gradient",
+          "[NXImageProcessing][ImageFilterIntegration][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const bool step = GENERATE(false, true);
+  CAPTURE(step, scenario);
+  const auto original = image_integration::MakeSmoothingSignal(step);
+  DataStructure dataStructure;
+  const auto input = recon_test::BuildImageFromPattern<float32>(dataStructure, 16, 4, 1, original);
+  image_integration::SetGeometry(dataStructure);
+  REQUIRE(image_integration::Read<float32>(dataStructure, input, {1, 4, 16}, scope) == original);
+  const SmoothingRecursiveGaussianImageFilter filter;
+  auto args = image_integration::ImageArguments(filter, input, "Smoothed");
+  args.insertOrAssign(SmoothingRecursiveGaussianImageFilter::k_Sigma_Key, std::make_any<std::vector<float64>>(std::vector<float64>{1, 1, 1}));
+  args.insertOrAssign(SmoothingRecursiveGaussianImageFilter::k_NormalizeAcrossScale_Key, std::make_any<bool>(false));
+  image_integration::Execute(filter, dataStructure, args, scope);
+  const auto smoothed = input.replaceName("Smoothed");
+  const auto values = image_integration::Read<float32>(dataStructure, smoothed, {1, 4, 16}, scope);
+  const GradientMagnitudeImageFilter gradient;
+  args = image_integration::ImageArguments(gradient, smoothed, "Gradient");
+  args.insertOrAssign(GradientMagnitudeImageFilter::k_UseImageSpacing_Key, std::make_any<bool>(true));
+  image_integration::Execute(gradient, dataStructure, args, scope);
+  const auto edges = image_integration::Read<float32>(dataStructure, input.replaceName("Gradient"), {1, 4, 16}, scope);
+  image_integration::CheckSmoothingGradient(step, values, edges);
+  REQUIRE(image_integration::Read<float32>(dataStructure, smoothed, {1, 4, 16}, scope) == values);
+  REQUIRE(image_integration::Read<float32>(dataStructure, input, {1, 4, 16}, scope) == original);
+  image_integration::CheckGeometry(dataStructure, {16, 4, 1});
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)

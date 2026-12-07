@@ -22,6 +22,9 @@ namespace image_integration
 {
 using namespace nx::core;
 
+std::vector<float32> MakeSmoothingSignal(bool isStep);
+void CheckSmoothingGradient(bool isStep, const std::vector<float32>& smoothed, const std::vector<float32>& gradient);
+
 void ExecuteChecked(const IFilter& filter, DataStructure& dataStructure, const Arguments& args);
 DataPath ConvertToFloat32(DataStructure& dataStructure, const DataPath& input);
 DataPath Components(DataStructure& dataStructure, const DataPath& input, const std::string& name);

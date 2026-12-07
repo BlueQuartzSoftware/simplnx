@@ -8,11 +8,14 @@
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+
+#include <utility>
 
 using namespace nx::core;
 
@@ -43,8 +46,9 @@ Parameters SmoothingRecursiveGaussianImageFilter::parameters() const
 {
   Parameters params;
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<VectorFloat64ParameterType>(k_Sigma_Key, "Sigma", "The standard deviation of the Gaussian along each axis, in the units of image spacing.",
-                                                             std::vector<float64>{1.0, 1.0, 1.0}, std::vector<std::string>{"X", "Y", "Z"}));
+  params.insert(std::make_unique<VectorFloat64ParameterType>(
+      k_Sigma_Key, "Sigma", "The Gaussian standard deviation in image-spacing units. All three components must be finite and positive. A single Z slice uses only X and Y.",
+      std::vector<float64>{1.0, 1.0, 1.0}, std::vector<std::string>{"X", "Y", "Z"}, NumberBounds<float64>::Positive()));
   params.insert(std::make_unique<BoolParameter>(k_NormalizeAcrossScale_Key, "Normalize Across Scale",
                                                 "Whether to normalize the Gaussian over scale-space (affects derivative magnitude; does not change 0th-order smoothing). Default is Off.", false));
 
@@ -86,20 +90,9 @@ IFilter::PreflightResult SmoothingRecursiveGaussianImageFilter::preflightImpl(co
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   if(Result<> dimCheck = image_processing::ValidateSeparableImageDims(imageGeom.getDimensions(), image_processing::k_RecursiveGaussianTooFewPixels); dimCheck.invalid())
   {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(dimCheck), OutputActions{})};
+    return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertResultTo<OutputActions>(std::move(dimCheck), OutputActions{}))};
   }
 
-  auto sigma = filterArgs.value<VectorFloat64ParameterType::ValueType>(k_Sigma_Key);
-  if(Result<> sigmaCheck = image_processing::ValidatePositiveSigma(sigma, imageGeom.getDimensions(), image_processing::k_RecursiveGaussianNonPositiveSigma); sigmaCheck.invalid())
-  {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(sigmaCheck), OutputActions{})};
-  }
-
-  if(Result<> spacingCheck = image_processing::ValidatePositiveSpacing(imageGeom.getSpacing(), imageGeom.getDimensions(), image_processing::k_RecursiveGaussianNonPositiveSpacing, 1e-8);
-     spacingCheck.invalid())
-  {
-    return {.output_actions = ConvertResultTo<OutputActions>(std::move(spacingCheck), OutputActions{})};
-  }
   return {.output_actions = std::move(resultOutputActions)};
 }
 

@@ -4,6 +4,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -62,6 +63,7 @@ public:
     {
       return validation;
     }
+    Result<> accumulated;
     usize copied = 0;
     while(copied < values.size())
     {
@@ -71,21 +73,28 @@ public:
       try
       {
         auto result = m_Store->read(static_cast<uint64>(valueOffset + copied), static_cast<uint64>(count), bytes, m_ShouldCancel);
+        Result<> readResult;
         if(result.invalid())
         {
-          return MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read failed: {}", DescribeGaussianTemporaryStoreError(result)));
+          readResult = MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read failed: {}", DescribeGaussianTemporaryStoreError(result)));
         }
-        if(result.value() != count)
+        else if(result.value() != count)
         {
-          return MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read returned {} of {} values.", result.value(), count));
+          readResult = MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read returned {} of {} values.", result.value(), count));
         }
+        readResult.warnings() = std::move(result.warnings());
+        AccumulateTransferResult(accumulated, std::move(readResult));
       } catch(const std::exception& exception)
       {
-        return MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read failed: {}", exception.what()));
+        AccumulateTransferResult(accumulated, MakeErrorResult(-23610, fmt::format("Gaussian fixed-record scratch read failed: {}", exception.what())));
+      }
+      if(accumulated.invalid() || m_ShouldCancel)
+      {
+        return accumulated;
       }
       copied += count;
     }
-    return {};
+    return accumulated;
   }
 
   Result<> copyFromBuffer(usize valueOffset, nonstd::span<const T> values)
@@ -94,6 +103,7 @@ public:
     {
       return validation;
     }
+    Result<> accumulated;
     usize copied = 0;
     while(copied < values.size())
     {
@@ -105,15 +115,22 @@ public:
         Result<> result = m_Store->write(static_cast<uint64>(valueOffset + copied), static_cast<uint64>(count), bytes, m_ShouldCancel);
         if(result.invalid())
         {
-          return MakeErrorResult(-23611, fmt::format("Gaussian fixed-record scratch write failed: {}", DescribeGaussianTemporaryStoreError(result)));
+          auto error = MakeErrorResult(-23611, fmt::format("Gaussian fixed-record scratch write failed: {}", DescribeGaussianTemporaryStoreError(result)));
+          error.warnings() = std::move(result.warnings());
+          result = std::move(error);
         }
+        AccumulateTransferResult(accumulated, std::move(result));
       } catch(const std::exception& exception)
       {
-        return MakeErrorResult(-23611, fmt::format("Gaussian fixed-record scratch write failed: {}", exception.what()));
+        AccumulateTransferResult(accumulated, MakeErrorResult(-23611, fmt::format("Gaussian fixed-record scratch write failed: {}", exception.what())));
+      }
+      if(accumulated.invalid() || m_ShouldCancel)
+      {
+        return accumulated;
       }
       copied += count;
     }
-    return {};
+    return accumulated;
   }
 
 private:
@@ -144,26 +161,33 @@ Result<std::unique_ptr<GaussianTemporaryStore<T>>> CreateGaussianTemporaryStore(
   config.record_size = sizeof(T);
   config.max_records_per_batch = static_cast<uint64>(maxValuesPerBatch);
   config.initial_record_count = static_cast<uint64>(valueCount);
+  WarningCollectionType warnings;
+  auto createError = [&](std::string message) {
+    auto error = MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, std::move(message));
+    error.warnings() = std::move(warnings);
+    return error;
+  };
   try
   {
     auto result = data_store_utilities::CreateTemporaryRecordStore(config);
+    warnings = std::move(result.warnings());
     if(result.invalid())
     {
-      return MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, fmt::format("Gaussian failed to create fixed-record scratch: {}", DescribeGaussianTemporaryStoreError(result)));
+      return createError(fmt::format("Gaussian failed to create fixed-record scratch: {}", DescribeGaussianTemporaryStoreError(result)));
     }
     std::unique_ptr<ITemporaryRecordStore> store = std::move(result.value());
     if(store == nullptr)
     {
-      return MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, "Gaussian failed to create fixed-record scratch: provider returned a null store");
+      return createError("Gaussian failed to create fixed-record scratch: provider returned a null store");
     }
     if(store->recordSize() != config.record_size || store->recordCount() != config.initial_record_count || store->maxRecordsPerBatch() != config.max_records_per_batch)
     {
-      return MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, "Gaussian failed to create fixed-record scratch: provider returned mismatched store metadata");
+      return createError("Gaussian failed to create fixed-record scratch: provider returned mismatched store metadata");
     }
-    return {std::make_unique<GaussianTemporaryStore<T>>(std::move(store), shouldCancel)};
+    return {{std::make_unique<GaussianTemporaryStore<T>>(std::move(store), shouldCancel)}, std::move(warnings)};
   } catch(const std::exception& exception)
   {
-    return MakeErrorResult<std::unique_ptr<GaussianTemporaryStore<T>>>(-23609, fmt::format("Gaussian failed to create fixed-record scratch: {}", exception.what()));
+    return createError(fmt::format("Gaussian failed to create fixed-record scratch: {}", exception.what()));
   }
 }
 } // namespace nx::core::image_processing::detail

@@ -1,5 +1,9 @@
 #include "NXImageProcessing/utils/ImageFilterExecutors.hpp"
 
+#include "NXImageProcessing/utils/SmoothingRecursiveGaussian2D.hpp"
+#include "NXImageProcessing/utils/TerminalConversionDiagnostics.hpp"
+
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -9,6 +13,7 @@
 #include "simplnx/Utilities/ImageProcessing/RecursiveGaussianEngine.hpp"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <fmt/format.h>
@@ -17,6 +22,7 @@
 #include <nonstd/span.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -27,6 +33,67 @@ namespace detail
 {
 namespace
 {
+/**
+ * @brief Opens Gaussian scratch and appends the provider diagnostics in operation order.
+ * @tparam T Value or checkpoint record type.
+ * @param count Scratch store capacity.
+ * @param batch Maximum records in one transfer.
+ * @param shouldCancel Cancellation flag shared with the scratch store.
+ * @param name Scratch role for a creation failure.
+ * @param accumulated Diagnostics from this and earlier setup operations.
+ * @return The opened scratch store, or null on failure.
+ */
+template <class T>
+std::unique_ptr<GaussianTemporaryStore<T>> OpenGaussianScratch(usize count, usize batch, const std::atomic_bool& shouldCancel, std::string_view name, Result<>& accumulated)
+{
+  auto result = CreateGaussianTemporaryStore<T>(count, batch, shouldCancel);
+  auto storePtr = result.valid() ? std::move(result.value()) : nullptr;
+  AccumulateTransferResult(accumulated, WithRecursiveGaussianContext(ConvertResult(std::move(result)), "creation", name));
+  return storePtr;
+}
+
+/**
+ * @brief Checks controls that depend on the final geometry before starting the cascade.
+ * @details The Sigma parameter requires three finite positive components.
+ * @param sigma Sigma components in X, Y, Z order.
+ * @param spacing Spacings on the final image geometry.
+ * @param dims Final dimensions that determine whether to use Z.
+ * @param imageGeomPath Geometry to identify in a diagnostic.
+ * @return The first invalid active-axis control or coefficient set.
+ */
+Result<> ValidateSmoothingGaussianGeometry(const std::vector<float64>& sigma, const FloatVec3Type& spacing, const SizeVec3Type& dims, const DataPath& imageGeomPath)
+{
+  constexpr std::array<std::string_view, 3> k_AxisNames{"X", "Y", "Z"};
+  const usize axisCount = dims[2] > 1 ? 3 : 2;
+  for(usize axis = 0; axis < axisCount; ++axis)
+  {
+    if(!(spacing[axis] > 1.0e-8))
+    {
+      return MakeErrorResult(k_RecursiveGaussianNonPositiveSpacing,
+                             fmt::format("Smoothing Recursive Gaussian received spacing {} for active axis {} of Image Geometry '{}'. Use spacing greater than 1e-8.", spacing[axis], k_AxisNames[axis],
+                                         imageGeomPath.toString()));
+    }
+    const float64 scale = sigma[axis] / static_cast<float64>(spacing[axis]);
+    if(!std::isfinite(scale) || scale <= 0)
+    {
+      return MakeErrorResult(
+          k_SmoothingGaussianInvalidScale,
+          fmt::format("Smoothing Recursive Gaussian formed effective scale {} on active axis {} of Image Geometry '{}' (Sigma {}, spacing {}). Choose values whose ratio is finite and positive.",
+                      scale, k_AxisNames[axis], imageGeomPath.toString(), sigma[axis], spacing[axis]));
+    }
+    // Scale normalization affects derivative orders. Order-zero smoothing coefficients are independent of this choice.
+    const auto c = ComputeRecursiveGaussianCoefficients(sigma[axis], spacing[axis], 0, false);
+    const std::array<float64, 20> values{c.n0, c.n1, c.n2, c.n3, c.d1, c.d2, c.d3, c.d4, c.m1, c.m2, c.m3, c.m4, c.bn1, c.bn2, c.bn3, c.bn4, c.bm1, c.bm2, c.bm3, c.bm4};
+    if(!std::ranges::all_of(values, [](float64 value) { return std::isfinite(value); }))
+    {
+      return MakeErrorResult(k_SmoothingGaussianInvalidCoefficients, fmt::format("Smoothing Recursive Gaussian formed nonfinite coefficients on active axis {} of Image Geometry '{}' (Sigma {}, "
+                                                                                 "spacing {}, effective scale {}). Choose different Sigma or spacing values.",
+                                                                                 k_AxisNames[axis], imageGeomPath.toString(), sigma[axis], spacing[axis], scale));
+    }
+  }
+  return {};
+}
+
 /**
  * @brief 3-D out-of-core route for GradientMagnitudeRecursiveGaussian. All three axis cascades below read and write
  *        @p rawAccumulator, not @p accumulator: every Set/Accumulate call and the dim-2 terminal sink (which fuses
@@ -217,25 +284,61 @@ Result<> ApplyLaplacianRecursiveGaussian3D(const AbstractDataStore<T>& input, Ab
   }
 }
 
+/**
+ * @brief Publishes one complete final plane, retaining Float32 output directly.
+ * @tparam T Output scalar type.
+ * @param output Destination image store.
+ * @param offset Flat position of the plane.
+ * @param plane Final Float32 values from the fused passes.
+ * @param converted Reusable buffer for a different destination type.
+ * @param state Counts of all inspected final values.
+ * @param shouldCancel Request to stop between conversion blocks.
+ * @param outputName Destination array and type for a write error.
+ * @return Write diagnostics, or a valid result for a rejected plane counted in state.
+ */
+template <class T>
+Result<> WriteSmoothingGaussianPlane(AbstractDataStore<T>& output, usize offset, nonstd::span<float32> plane, std::vector<T>& converted, TerminalConversionState& state,
+                                     const std::atomic_bool& shouldCancel, std::string_view outputName)
+{
+  if constexpr(std::is_same_v<T, float32>)
+  {
+    return WithRecursiveGaussianContext(output.copyFromBuffer(offset, nonstd::span<const float32>(plane.data(), plane.size())), "write", outputName);
+  }
+  else
+  {
+    converted.resize(plane.size());
+    if(!ConvertTerminalImageBuffer<T>(nonstd::span<const float32>(plane.data(), plane.size()), nonstd::span<T>(converted.data(), converted.size()), offset, state, shouldCancel))
+    {
+      return {};
+    }
+    return WithRecursiveGaussianContext(output.copyFromBuffer(offset, nonstd::span<const T>(converted.data(), converted.size())), "write", outputName);
+  }
+}
+
 template <class T, class WorkStoreT>
 Result<> ApplySmoothingRecursiveGaussian3D(const AbstractDataStore<T>& input, AbstractDataStore<T>& output, WorkStoreT& work, const SizeVec3Type& dims, const FloatVec3Type& spacing,
-                                           const std::vector<float64>& sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
+                                           const std::vector<float64>& sigma, bool normalizeAcrossScale, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
+                                           std::string_view inputName, std::string_view outputName)
 {
-  if(Result<> result = RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma[2], static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler); result.invalid())
+  detail::TerminalConversionState conversionState(output.getSize());
+  RecursiveGaussianPassOptions options;
+  options.checked_smoothing = true;
+  Result<> accumulated =
+      RecursiveGaussianAxisPass<T>(input, work, dims, 2, sigma[2], static_cast<double>(spacing[2]), 0, normalizeAcrossScale, shouldCancel, messageHandler, options, inputName, "work scratch");
+  if(accumulated.invalid() || shouldCancel)
   {
-    return result;
+    return accumulated;
   }
-  std::vector<T> outputPlane(dims[0] * dims[1]);
+  std::vector<T> outputPlane;
   auto outputSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) -> Result<> {
-    for(usize index = 0; index < filteredPlane.size(); ++index)
-    {
-      outputPlane[index] = static_cast<T>(filteredPlane[index]);
-    }
-    return output.copyFromBuffer(planeOffset, nonstd::span<const T>(outputPlane.data(), filteredPlane.size()));
+    return WriteSmoothingGaussianPlane(output, planeOffset, filteredPlane, outputPlane, conversionState, shouldCancel, outputName);
   };
-  const RecursiveGaussianPlaneAxis first{.axis = 0, .sigma = sigma[0], .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-  const RecursiveGaussianPlaneAxis second{.axis = 1, .sigma = sigma[1], .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-  return RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, first, second, shouldCancel, messageHandler, outputSink);
+  const RecursiveGaussianPlaneAxis first{
+      .axis = 0, .sigma = sigma[0], .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale, .checked_smoothing = true};
+  const RecursiveGaussianPlaneAxis second{
+      .axis = 1, .sigma = sigma[1], .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale, .checked_smoothing = true};
+  AccumulateTransferResult(accumulated, RecursiveGaussianXYPlaneCascadeToSink<float32>(work, dims, first, second, shouldCancel, messageHandler, outputSink, "work scratch"));
+  return detail::ReportSmoothingGaussianConversion<T>(conversionState, std::move(accumulated));
 }
 
 template <class T, class WorkStoreT, class ContributionStoreT, class CheckpointStoreT>
@@ -251,7 +354,8 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
         const double derivative = static_cast<double>(value) / derivativeSpacing;
         value = static_cast<float32>(derivative * derivative);
       }
-      return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()));
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -261,12 +365,21 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
     }
   }
 
+  if(shouldCancel)
+  {
+    return {};
+  }
+
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered, nonstd::span<float32> reusable) -> Result<> {
       const double derivativeSpacing = static_cast<double>(spacing[1]);
-      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable); result.invalid())
+      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel); result.invalid())
       {
         return result;
+      }
+      if(shouldCancel)
+      {
+        return {};
       }
       for(usize index = 0; index < filtered.size(); ++index)
       {
@@ -274,7 +387,8 @@ Result<> ApplyGradientMagnitudeRecursiveGaussian2D(const AbstractDataStore<T>& i
         reusable[index] = static_cast<float32>(static_cast<double>(reusable[index]) + derivative * derivative);
         reusable[index] = static_cast<float32>(std::sqrt(static_cast<double>(reusable[index])));
       }
-      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()));
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 1, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -299,7 +413,8 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
       {
         value = static_cast<float32>(static_cast<double>(value) * invSpacingSq);
       }
-      return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()));
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -309,19 +424,29 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
     }
   }
 
+  if(shouldCancel)
+  {
+    return {};
+  }
+
   {
     auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered, nonstd::span<float32> reusable) -> Result<> {
       const double spacingValue = static_cast<double>(spacing[1]);
       const double invSpacingSq = 1.0 / (spacingValue * spacingValue);
-      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable); result.invalid())
+      if(Result<> result = detail::ReadRecursiveGaussian2DBlock<float32>(contribution, dims[0], yBegin, rowCount, xBegin, columnCount, reusable, shouldCancel); result.invalid())
       {
         return result;
+      }
+      if(shouldCancel)
+      {
+        return {};
       }
       for(usize index = 0; index < filtered.size(); ++index)
       {
         reusable[index] = static_cast<float32>(static_cast<double>(reusable[index]) + static_cast<double>(filtered[index]) * invSpacingSq);
       }
-      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()));
+      return image_processing::WriteRecursiveGaussian2DBlock<float32>(accumulator, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(reusable.data(), reusable.size()),
+                                                                      shouldCancel);
     };
     const RecursiveGaussianPlaneAxis derivative{.axis = 1, .sigma = sigma, .spacing = static_cast<double>(spacing[1]), .order = 2, .normalize_across_scale = normalizeAcrossScale};
     const RecursiveGaussianPlaneAxis smoothing{.axis = 0, .sigma = sigma, .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
@@ -331,29 +456,6 @@ Result<> ApplyLaplacianRecursiveGaussian2D(const AbstractDataStore<T>& input, Ab
     }
   }
   return {};
-}
-
-template <class T, class WorkStoreT, class CheckpointStoreT>
-Result<> ApplySmoothingRecursiveGaussian2D(const AbstractDataStore<T>& input, AbstractDataStore<T>& output, WorkStoreT& work, CheckpointStoreT& checkpoints, const SizeVec3Type& dims,
-                                           const FloatVec3Type& spacing, const std::vector<float64>& sigma, bool normalizeAcrossScale, const detail::RecursiveGaussian2DBufferPlan& plan,
-                                           const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
-{
-  std::vector<T> outputBuffer;
-  auto terminalSink = [&](usize yBegin, usize xBegin, usize rowCount, usize columnCount, nonstd::span<float32> filtered, nonstd::span<float32>) -> Result<> {
-    if constexpr(std::is_same_v<T, float32>)
-    {
-      return image_processing::WriteRecursiveGaussian2DBlock<float32>(output, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const float32>(filtered.data(), filtered.size()));
-    }
-    outputBuffer.resize(filtered.size());
-    for(usize index = 0; index < filtered.size(); ++index)
-    {
-      outputBuffer[index] = static_cast<T>(filtered[index]);
-    }
-    return image_processing::WriteRecursiveGaussian2DBlock<T>(output, dims[0], yBegin, xBegin, rowCount, columnCount, nonstd::span<const T>(outputBuffer.data(), outputBuffer.size()));
-  };
-  const RecursiveGaussianPlaneAxis smoothY{.axis = 1, .sigma = sigma[1], .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-  const RecursiveGaussianPlaneAxis smoothX{.axis = 0, .sigma = sigma[0], .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalizeAcrossScale};
-  return RecursiveGaussian2DYXCascadeToSink<T>(input, work, checkpoints, dims, smoothY, smoothX, plan, shouldCancel, messageHandler, terminalSink);
 }
 
 /// @brief Dispatched execute body for the GradientMagnitudeRecursiveGaussian filter.
@@ -834,6 +936,9 @@ struct SmoothingRecursiveGaussianExecuteFn
     const AbstractDataStore<T>& inStore = inArray.getDataStoreRef();
     AbstractDataStore<T>& outStore = outArray.getDataStoreRef();
 
+    const std::string inputName = fmt::format("input array '{}'", input_array_path.toString());
+    const std::string outputName = fmt::format("output array '{}' ({})", output_array_path.toString(), DataTypeToString(outArray.getDataType()).view());
+    Result<> accumulated;
     const bool usesOutOfCoreStore = inStore.getStoreType() == IDataStore::StoreType::OutOfCore || outStore.getStoreType() == IDataStore::StoreType::OutOfCore;
     const bool usePlaneCascade = !ForceInCoreAlgorithm() && (usesOutOfCoreStore || ForceOocAlgorithm());
     RecordAlgorithmPathExecution(usePlaneCascade ? AlgorithmPath::OutOfCore : AlgorithmPath::InCore, usesOutOfCoreStore);
@@ -861,49 +966,54 @@ struct SmoothingRecursiveGaussianExecuteFn
         return MakeErrorResult(-23622, fmt::format("Smoothing recursive Gaussian bounded 2D checkpoint dimensions overflow for {} x {}.", dims[0], dims[1]));
       }
       checkpointCount = std::max(checkpointCount, detail::RecursiveGaussian2DXBlockCount(dims[0], plan.core_cols));
-      auto checkpointResult = detail::CreateGaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel);
-      if(checkpointResult.invalid())
+      auto checkpointsPtr = OpenGaussianScratch<detail::RecursiveGaussian2DCheckpoint>(checkpointCount, plan.core_cols, should_cancel, "checkpoint scratch", accumulated);
+      if(accumulated.invalid() || should_cancel)
       {
-        return ConvertResult(std::move(checkpointResult));
+        return accumulated;
       }
-      auto workResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), workBatchValues, should_cancel);
-      if(workResult.invalid())
+      auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), workBatchValues, should_cancel, "work scratch", accumulated);
+      if(accumulated.invalid() || should_cancel)
       {
-        return ConvertResult(std::move(workResult));
+        return accumulated;
       }
-      std::unique_ptr<detail::GaussianTemporaryStore<detail::RecursiveGaussian2DCheckpoint>> checkpoints = std::move(checkpointResult.value());
-      std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(workResult.value());
-      return ApplySmoothingRecursiveGaussian2D<T>(inStore, outStore, *work, *checkpoints, dims, spacing, sigma, normalize_across_scale, plan, should_cancel, message_handler);
+
+      AccumulateTransferResult(accumulated, ApplySmoothingRecursiveGaussian2D<T>(inStore, outStore, *workPtr, *checkpointsPtr, dims, spacing, sigma, normalize_across_scale, plan, should_cancel,
+                                                                                 message_handler, inputName, outputName));
+      return accumulated;
     }
     if(usePlaneCascade && effDim == 3)
     {
       if(storagePlan.use_temporary_record_store)
       {
-        auto temporaryResult = detail::CreateGaussianTemporaryStore<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel);
-        if(temporaryResult.invalid())
+        auto workPtr = OpenGaussianScratch<float32>(inStore.getSize(), dims[0] * dims[1], should_cancel, "work scratch", accumulated);
+        if(accumulated.invalid() || should_cancel)
         {
-          return ConvertResult(std::move(temporaryResult));
+          return accumulated;
         }
-        std::unique_ptr<detail::GaussianTemporaryStore<float32>> work = std::move(temporaryResult.value());
-        return ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
+
+        AccumulateTransferResult(
+            accumulated, ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *workPtr, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler, inputName, outputName));
+        return accumulated;
       }
       auto work = data_store_utilities::CreateDataStoreWithFormat<float32>(storagePlan.working_data_format, inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
-      return ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler);
+      AccumulateTransferResult(accumulated,
+                               ApplySmoothingRecursiveGaussian3D<T>(inStore, outStore, *work, dims, spacing, sigma, normalize_across_scale, should_cancel, message_handler, inputName, outputName));
+      return accumulated;
     }
     if(usePlaneCascade)
     {
-      std::vector<T> outputPlane(dims[0] * dims[1]);
+      std::vector<T> outputPlane;
+      detail::TerminalConversionState conversionState(outStore.getSize());
       auto outputSink = [&](usize planeOffset, nonstd::span<float32> filteredPlane) -> Result<> {
-        for(usize i = 0; i < filteredPlane.size(); ++i)
-        {
-          outputPlane[i] = static_cast<T>(filteredPlane[i]);
-        }
-        return outStore.copyFromBuffer(planeOffset, nonstd::span<const T>(outputPlane.data(), filteredPlane.size()));
+        return WriteSmoothingGaussianPlane(outStore, planeOffset, filteredPlane, outputPlane, conversionState, should_cancel, outputName);
       };
 
-      const RecursiveGaussianPlaneAxis first{.axis = 1, .sigma = sigma[1], .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalize_across_scale};
-      const RecursiveGaussianPlaneAxis second{.axis = 0, .sigma = sigma[0], .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalize_across_scale};
-      return RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, first, second, should_cancel, message_handler, outputSink);
+      const RecursiveGaussianPlaneAxis first{
+          .axis = 1, .sigma = sigma[1], .spacing = static_cast<double>(spacing[1]), .order = 0, .normalize_across_scale = normalize_across_scale, .checked_smoothing = true};
+      const RecursiveGaussianPlaneAxis second{
+          .axis = 0, .sigma = sigma[0], .spacing = static_cast<double>(spacing[0]), .order = 0, .normalize_across_scale = normalize_across_scale, .checked_smoothing = true};
+      Result<> result = RecursiveGaussianXYPlaneCascadeToSink<T>(inStore, dims, first, second, should_cancel, message_handler, outputSink, inputName);
+      return detail::ReportSmoothingGaussianConversion<T>(conversionState, std::move(result));
     }
 
     const std::string format = detail::SelectRecursiveGaussianWorkingDataFormat(inStore.getStoreType(), inStore.getDataFormat(), outStore.getStoreType(), outStore.getDataFormat());
@@ -911,36 +1021,23 @@ struct SmoothingRecursiveGaussianExecuteFn
     auto workPtr = data_store_utilities::CreateDataStoreWithFormat<float32>(format, tupleShape, std::vector<usize>{1}, IDataAction::Mode::Execute);
     AbstractDataStore<float32>& work = *workPtr;
 
-    // Cascade axis order mirrors ITK SmoothingRecursiveGaussian (last axis first, then 0,1,...); order-0 passes commute, so this order only affects float32 rounding, not correctness.
-    std::vector<uint32> axisOrder;
-    axisOrder.push_back(effDim - 1);
-    for(uint32 a = 0; a < effDim - 1; ++a)
+    // ITK order is Y,X for a plane and Z,X,Y for a volume. Each completed pass materializes Float32.
+    RecursiveGaussianPassOptions options;
+    options.checked_smoothing = true;
+    const uint32 firstAxis = effDim - 1;
+    AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<T>(inStore, work, dims, firstAxis, sigma[firstAxis], spacing[firstAxis], 0, normalize_across_scale, should_cancel, message_handler,
+                                                                       options, inputName, "work scratch"));
+    for(uint32 axis = 0; axis < firstAxis && accumulated.valid() && !should_cancel; ++axis)
     {
-      axisOrder.push_back(a);
+      AccumulateTransferResult(accumulated, RecursiveGaussianAxisPass<float32>(work, work, dims, axis, sigma[axis], spacing[axis], 0, normalize_across_scale, should_cancel, message_handler, options,
+                                                                               "work scratch", "work scratch"));
     }
-
-    bool first = true;
-    for(uint32 axis : axisOrder)
+    if(accumulated.invalid() || should_cancel)
     {
-      const double s = sigma[axis];
-      const double sp = static_cast<double>(spacing[axis]);
-      if(first)
-      {
-        if(Result<> r = RecursiveGaussianAxisPass<T>(inStore, work, dims, axis, s, sp, /*order=*/0, normalize_across_scale, should_cancel, message_handler); r.invalid())
-        {
-          return r;
-        }
-        first = false;
-      }
-      else
-      {
-        if(Result<> r = RecursiveGaussianAxisPass<float32>(work, work, dims, axis, s, sp, /*order=*/0, normalize_across_scale, should_cancel, message_handler); r.invalid())
-        {
-          return r;
-        }
-      }
+      return accumulated;
     }
-    return CastFloat32StoreTo<T>(work, outStore, should_cancel);
+    AccumulateTransferResult(accumulated, CastFloat32StoreTo<T>(work, outStore, should_cancel, detail::ReportSmoothingGaussianConversion<T>, {}, "work scratch", outputName));
+    return accumulated;
   }
 };
 
@@ -1053,6 +1150,10 @@ Result<> ExecuteSmoothingRecursiveGaussianImageFilter(DataStructure& dataStructu
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const SizeVec3Type dims = imageGeom.getDimensions();
   const FloatVec3Type spacing = imageGeom.getSpacing();
+  if(auto check = detail::ValidateSmoothingGaussianGeometry(sigma, spacing, dims, imageGeomPath); check.invalid())
+  {
+    return check;
+  }
   detail::SmoothingRecursiveGaussianExecuteFn executeFn{.data_structure = dataStructure,
                                                         .input_array_path = inputArrayPath,
                                                         .output_array_path = outputArrayPath,
@@ -1062,7 +1163,25 @@ Result<> ExecuteSmoothingRecursiveGaussianImageFilter(DataStructure& dataStructu
                                                         .normalize_across_scale = normalizeAcrossScale,
                                                         .should_cancel = shouldCancel,
                                                         .message_handler = messageHandler};
-  return TypeSetPolicyType::Dispatch(inputType, executeFn);
+  auto result = TypeSetPolicyType::Dispatch(inputType, executeFn);
+  if(result.invalid())
+  {
+    for(auto& error : result.errors())
+    {
+      if(error.code == k_SmoothingGaussianNonFiniteIntegerOutput)
+      {
+        error.message += fmt::format(" Output array '{}'.", outputArrayPath.toString());
+      }
+    }
+  }
+  for(auto& warning : result.warnings())
+  {
+    if(warning.code == k_SmoothingGaussianClippedIntegerOutput)
+    {
+      warning.message += fmt::format(" Output array '{}'.", outputArrayPath.toString());
+    }
+  }
+  return result;
 }
 
 // -----------------------------------------------------------------------------
