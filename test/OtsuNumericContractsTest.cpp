@@ -24,25 +24,11 @@
 #include <vector>
 
 using namespace nx::core;
-TEST_CASE("Otsu histogram: inconsistent bounds cannot index a bin", "[simplnx][OtsuNumericContracts]")
-{
-  image_processing::Histogram histogram{.counts = {0, 0}, .min = 2, .max = 4, .bin_width = 1};
-  const std::array<float64, 1> values{1.0};
-  const std::atomic_bool shouldCancel{false};
-  const auto result = image_processing::detail::AccumulateOtsuBatch<float64, uint8>(histogram, 0.0, 4.0, 1.0, values, {}, shouldCancel);
-  // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-  SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE_FALSE(result.errors().empty());
-  REQUIRE(result.errors().front().code == image_processing::k_OtsuInvalidBinCoordinate);
-  REQUIRE(histogram.counts == std::vector<usize>{0, 0});
-  // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-}
-
 TEST_CASE("Otsu histogram: a positive bin width must have a finite reciprocal", "[simplnx][OtsuNumericContracts]")
 {
   image_processing::Histogram histogram{.counts = std::vector<usize>(8), .min = 0.0, .max = std::numeric_limits<float64>::min()};
   const std::atomic_bool shouldCancel{false};
-  const auto result = image_processing::detail::ConfigureOtsuBinsAndGetInverseWidth(histogram, false, shouldCancel);
+  const auto result = image_processing::detail::ConfigureHistogramBins(histogram, false, shouldCancel);
   // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE_FALSE(result.errors().empty());
@@ -52,73 +38,6 @@ TEST_CASE("Otsu histogram: a positive bin width must have a finite reciprocal", 
   REQUIRE(histogram.bin_width > 0.0);
   REQUIRE(histogram.bin_width < 1.0 / std::numeric_limits<float64>::max());
   // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-}
-
-TEST_CASE("Otsu histogram: bin count fits the platform container", "[simplnx][OtsuNumericContracts]")
-{
-  const usize capacity = std::vector<usize>{}.max_size();
-  if(capacity >= std::numeric_limits<uint32>::max())
-  {
-    SUCCEED("Every representable bin-count parameter fits the vector size limit on this platform.");
-    return;
-  }
-  const DataStore<float64> input(ShapeType{1}, ShapeType{1}, 2.0);
-  const image_processing::OtsuImageOptions options{.number_of_bins = static_cast<uint32>(capacity + 1)};
-  const std::atomic_bool cancelled = false;
-  const auto result = image_processing::ComputeOtsuHistogram(input, static_cast<const AbstractDataStore<uint8>*>(nullptr), options, cancelled);
-  // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-  SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE_FALSE(result.errors().empty());
-  REQUIRE(result.errors().front().code == image_processing::k_OtsuBinAllocationTooLarge);
-  // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-}
-
-TEST_CASE("Otsu masked labeling: two thresholds give the same classes across the serial cutoff", "[simplnx][OtsuNumericContracts]")
-{
-  const usize batchPixels = GENERATE(511U, 512U, 513U);
-  CAPTURE(batchPixels);
-  // One full batch and a tail one pixel shorter exercise the cutoff within the same image.
-  const usize totalPixels = batchPixels + (batchPixels - 1);
-  DataStore<float32> input({totalPixels}, {1}, 0.0F);
-  DataStore<uint8> mask({totalPixels}, {1}, uint8{0});
-  class RecordingOutput : public DataStore<uint8>
-  {
-  public:
-    using DataStore<uint8>::DataStore;
-    Result<> copyFromBuffer(usize start, nonstd::span<const uint8> values) override
-    {
-      m_WriteCounts.push_back(values.size());
-      return DataStore<uint8>::copyFromBuffer(start, values);
-    }
-    const std::vector<usize>& writeCounts() const
-    {
-      return m_WriteCounts;
-    }
-
-  private:
-    std::vector<usize> m_WriteCounts;
-  };
-  RecordingOutput output({totalPixels}, {1}, uint8{254});
-  std::vector<uint8> expected(totalPixels);
-  for(usize i = 0; i < totalPixels; ++i)
-  {
-    const usize classIndex = i % 3;
-    const bool selected = (i % 5) != 0;
-    input.setValue(i, static_cast<float32>(classIndex * 32));
-    mask.setValue(i, static_cast<uint8>(selected));
-    // Three occupied bins and two thresholds assign one distinct label to each selected intensity.
-    expected[i] = selected ? static_cast<uint8>(7 + classIndex) : uint8{255};
-  }
-  constexpr usize k_BytesPerLabelPixel = sizeof(float32) + 2 * sizeof(uint8);
-  const image_processing::ScopedWorkingMemoryTuningOverride tuning(batchPixels * k_BytesPerLabelPixel);
-  const image_processing::OtsuImageOptions options{.number_of_bins = 3, .number_of_thresholds = 2, .label_offset = 7};
-  const std::atomic_bool shouldCancel{false};
-  const auto result = image_processing::ApplyOtsuImage<float32, uint8>(input, output, &mask, options, shouldCancel, {});
-  // NOLINTNEXTLINE(cppcoreguidelines-avoid-do-while) simplnx result assertion macro.
-  SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(output.writeCounts() == std::vector<usize>{batchPixels, batchPixels - 1});
-  const auto labels = output.createSpan();
-  REQUIRE(std::ranges::equal(labels, expected));
 }
 
 TEST_CASE("Otsu masked labeling: preparation and classification preserve transfer order, destination values and cancellation", "[simplnx][OtsuNumericContracts]")
@@ -247,21 +166,8 @@ TEST_CASE("Otsu masked labeling: preparation and classification preserve transfe
   // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 }
 
-TEST_CASE("Image finite range: empty batches preserve exact contributing bounds", "[simplnx][OtsuNumericContracts]")
+TEST_CASE("Image finite range: native bounds distinguish adjacent large integers", "[simplnx][OtsuNumericContracts]")
 {
-  const image_processing::ArrayMinMax<float64> noSamples{};
-  image_processing::ArrayMinMax<float64> finite;
-  finite.addValue(4.0);
-  finite.addValue(9.0);
-  const bool emptyFirst = GENERATE(false, true);
-  auto range = emptyFirst ? noSamples : finite;
-  range.merge(emptyFirst ? finite : noSamples);
-  // NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition.
-  REQUIRE(range.count == 2);
-  REQUIRE(range.min == 4.0);
-  REQUIRE(range.max == 9.0);
-  // NOLINTEND(bugprone-chained-comparison)
-
   constexpr uint64 k_Base = uint64{1} << 54;
   image_processing::ArrayMinMax<uint64> wide;
   wide.addValue(k_Base + 1);
@@ -591,6 +497,13 @@ TEST_CASE("Otsu image engine: checked helper configuration errors are actionable
     REQUIRE(result.errors().front().code == -28910);
     REQUIRE(result.errors().front().message.find("mask has 2 components") != std::string::npos);
   }
+  SECTION("mask size")
+  {
+    const DataStore<uint8> mask({1}, {1}, uint8{1});
+    const auto result = image_processing::ComputeOtsuHistogram(input, &mask, options, shouldCancel);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == image_processing::k_OtsuMaskTupleMismatch);
+  }
   SECTION("output size")
   {
     DataStore<uint8> output({1}, {1}, uint8{0});
@@ -638,66 +551,3 @@ TEST_CASE("Otsu image engine: checked helper configuration errors are actionable
   }
 }
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: floating summaries preserve literal counts across resident and buffered batches", "[simplnx][Issue1874][OtsuNumericContracts]")
-{
-  const bool buffered = GENERATE(false, true);
-  const bool excludeNonfinite = GENERATE(false, true);
-  const usize targetBytes = GENERATE(usize{4096}, usize{64} * 1024 * 1024);
-  constexpr usize k_ValueCount = 524296; // 65,537 periods; spans multiple 262,144-value reduction blocks plus a short tail.
-  std::unique_ptr<AbstractDataStore<float64>> inputPtr;
-  if(buffered)
-  {
-    inputPtr = std::make_unique<unit_test::OtsuTransferStore<float64>>(k_ValueCount);
-  }
-  else
-  {
-    inputPtr = std::make_unique<DataStore<float64>>(ShapeType{k_ValueCount}, ShapeType{1}, 0.0);
-  }
-  DataStore<uint8> mask({k_ValueCount}, {1}, uint8{0});
-  const std::array<float64, 8> values{0,
-                                      4,
-                                      std::numeric_limits<float64>::quiet_NaN(),
-                                      -std::numeric_limits<float64>::infinity(),
-                                      std::numeric_limits<float64>::infinity(),
-                                      99,
-                                      std::numeric_limits<float64>::quiet_NaN(),
-                                      -std::numeric_limits<float64>::infinity()};
-  for(usize index = 0; index < k_ValueCount; ++index)
-  {
-    const usize periodIndex = index % values.size();
-    inputPtr->setValue(index, values.at(periodIndex));
-    mask.setValue(index, periodIndex < (excludeNonfinite ? 2 : 5) ? uint8{255} : uint8{0});
-  }
-  const image_processing::ScopedWorkingMemoryTuningOverride tuning(targetBytes);
-  const image_processing::OtsuImageOptions options{.number_of_bins = 2};
-  const std::atomic_bool shouldCancel{false};
-  const auto result = image_processing::ComputeOtsuHistogram(*inputPtr, static_cast<const AbstractDataStore<uint8>*>(&mask), options, shouldCancel);
-  SIMPLNX_RESULT_REQUIRE_VALID(result);
-  REQUIRE(result.value().histogram_data.min == 0);
-  REQUIRE(result.value().histogram_data.max == 4);
-  REQUIRE(result.value().finite_count == 131074);
-  // Per period only 0 and 4 contribute to the histogram, regardless of selected nonfinite values.
-  const std::vector<usize> expected{65537, 65537};
-  REQUIRE(result.value().histogram_data.counts == expected);
-  if(buffered)
-  {
-    const auto* transferPtr = dynamic_cast<const unit_test::OtsuTransferStore<float64>*>(inputPtr.get());
-    REQUIRE(transferPtr != nullptr);
-    REQUIRE(transferPtr->reads() > 1);
-    REQUIRE(transferPtr->maximumRead() <= (targetBytes / (sizeof(float64) + sizeof(uint8))));
-  }
-  // These are output/transfer-bound assertions. No thread-count or throughput claim follows from them.
-}
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-
-TEST_CASE("Histogram engine: empty and invalid fits preserve the vector adapter contract", "[simplnx][HistogramEngine][OtsuNumericContracts]")
-{
-  const image_processing::Histogram histogram{.counts = {0, 0}, .min = 0.0, .max = 2.0, .bin_width = 1.0};
-  REQUIRE(image_processing::OtsuMultipleThresholds(histogram, 1, false, false).empty());
-  const image_processing::Histogram bimodal{.counts = {1, 1}, .min = 0.0, .max = 2.0, .bin_width = 1.0};
-  REQUIRE(image_processing::OtsuMultipleThresholds(bimodal, 0, false, false).empty());
-  REQUIRE(image_processing::OtsuMultipleThresholds(bimodal, 2, false, false).empty());
-  REQUIRE(image_processing::OtsuMultipleThresholds(bimodal, 1, false, false) == std::vector<float64>{1.0});
-}

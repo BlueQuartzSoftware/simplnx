@@ -37,6 +37,8 @@ inline constexpr int32 k_OtsuTooFewBins = -28900;
 inline constexpr int32 k_OtsuInvalidOutputShape = -28902;
 /** @brief Each input tuple must contain a single value. */
 inline constexpr int32 k_OtsuNonScalarStore = -28910;
+/** @brief The mask and the image must have one tuple for each matching pixel. */
+inline constexpr int32 k_OtsuMaskTupleMismatch = -28908;
 
 /**
  * @struct OtsuImageOptions
@@ -64,8 +66,6 @@ struct OtsuHistogramResult
 
 namespace detail
 {
-// Short classified batches avoid parallel scheduling overhead. Intel and AMD Release measurements covered 1, 2, 4 and 8 thresholds at this cutoff.
-inline constexpr usize k_OtsuMaxSerialLabelPixels = 512;
 inline constexpr usize k_OtsuMaximumBatchBytes = 64ULL * 1024ULL * 1024ULL;
 
 struct OtsuBufferPlan
@@ -79,12 +79,11 @@ struct OtsuBufferRequirements
   usize total_values = 0;
   usize bytes_per_value = 1;
   bool uses_external_store = false;
-  usize summary_bytes_per_block = 0;
 };
 
 inline OtsuBufferPlan ReserveOtsuBuffers(const OtsuBufferRequirements& requirements)
 {
-  const auto& [total, bytesPerValue, usesExternalStore, summaryBytesPerBlock] = requirements;
+  const auto& [total, bytesPerValue, usesExternalStore] = requirements;
   OtsuBufferPlan plan;
   const usize usefulBytes = total > std::numeric_limits<usize>::max() / bytesPerValue ? std::numeric_limits<usize>::max() : total * bytesPerValue;
   usize bytes = static_cast<usize>(std::min<uint64>({ResolvePreferredWorkingMemoryBytes(k_OtsuMaximumBatchBytes), k_OtsuMaximumBatchBytes, usefulBytes}));
@@ -95,15 +94,7 @@ inline OtsuBufferPlan ReserveOtsuBuffers(const OtsuBufferRequirements& requireme
   }
   // One tuple is the bounded fallback when the aggregate grant cannot hold a complete tuple.
   plan.values = std::max<usize>(1, std::min(total, bytes / bytesPerValue));
-  if(summaryBytesPerBlock != 0 && plan.values > k_OtsuRangeBlockValues)
-  {
-    // Charge the preliminary summary table before choosing payload size. A smaller payload cannot need more summaries.
-    const usize summaryCount = 1 + ((plan.values - 1) / k_OtsuRangeBlockValues);
-    const usize summaryBytes = summaryCount * summaryBytesPerBlock;
-    plan.values = std::max<usize>(1, std::min(total, (bytes - summaryBytes) / bytesPerValue));
-  }
-  const usize summaryCount = summaryBytesPerBlock != 0 && plan.values > k_OtsuRangeBlockValues ? 1 + ((plan.values - 1) / k_OtsuRangeBlockValues) : 0;
-  plan.reservation.shrinkTo((plan.values * bytesPerValue) + (summaryCount * summaryBytesPerBlock));
+  plan.reservation.shrinkTo(plan.values * bytesPerValue);
   return plan;
 }
 
@@ -180,6 +171,53 @@ Result<> VisitOtsuValues(const AbstractDataStore<T>& input, const AbstractDataSt
 
 } // namespace detail
 
+namespace detail
+{
+template <bool ValidateInputs, class T, class MaskT>
+Result<OtsuHistogramResult> ComputeOtsuHistogramImpl(const AbstractDataStore<T>& input, const AbstractDataStore<MaskT>* maskPtr, const OtsuImageOptions& options, const std::atomic_bool& shouldCancel)
+{
+  static_assert(!std::is_same_v<T, bool> && (std::is_integral_v<T> || std::is_floating_point_v<T>));
+  static_assert(std::is_same_v<MaskT, bool> || std::is_same_v<MaskT, uint8>);
+  if constexpr(ValidateInputs)
+  {
+    if(options.number_of_bins < 2)
+    {
+      return MakeErrorResult<OtsuHistogramResult>(k_OtsuTooFewBins, fmt::format("Otsu histogram bin count is {}. Set Number Of Histogram Bins to at least 2.", options.number_of_bins));
+    }
+    if(input.getNumberOfComponents() != 1)
+    {
+      return MakeErrorResult<OtsuHistogramResult>(k_OtsuNonScalarStore, fmt::format("Otsu input has {} components per tuple. Select a scalar input array.", input.getNumberOfComponents()));
+    }
+    if(maskPtr != nullptr && maskPtr->getNumberOfComponents() != 1)
+    {
+      return MakeErrorResult<OtsuHistogramResult>(k_OtsuNonScalarStore, fmt::format("Otsu mask has {} components per tuple. Select a scalar mask array.", maskPtr->getNumberOfComponents()));
+    }
+    if(maskPtr != nullptr && maskPtr->getNumberOfTuples() != input.getNumberOfTuples())
+    {
+      return MakeErrorResult<OtsuHistogramResult>(
+          k_OtsuMaskTupleMismatch, fmt::format("Mask has {} tuples and input has {}. Select a scalar mask with one value per input tuple.", maskPtr->getNumberOfTuples(), input.getNumberOfTuples()));
+    }
+  }
+  if(shouldCancel)
+  {
+    return {};
+  }
+  OtsuHistogramResult result;
+  result.histogram_data.counts.assign(options.number_of_bins, 0);
+  if(input.getSize() == 0)
+  {
+    return {{std::move(result)}};
+  }
+  const bool external = input.getStoreType() == IDataStore::StoreType::OutOfCore || (maskPtr != nullptr && maskPtr->getStoreType() == IDataStore::StoreType::OutOfCore);
+  const usize bytesPerValue = sizeof(T) + (maskPtr == nullptr ? 0 : sizeof(MaskT));
+  const auto plan = detail::ReserveOtsuBuffers({.total_values = input.getSize(), .bytes_per_value = bytesPerValue, .uses_external_store = external});
+  auto scan = [&](const auto& visitor) { return detail::VisitOtsuValues(input, maskPtr, shouldCancel, plan.values, visitor); };
+  auto status = detail::BuildNativeHistogram<T, MaskT>(result.histogram_data, result.finite_count, shouldCancel, external, plan.reservation.sizeBytes() >= bytesPerValue, scan);
+  return ConvertResultTo(std::move(status), std::move(result));
+}
+
+} // namespace detail
+
 /**
  * @brief Builds a histogram of the finite samples selected by the mask.
  * @tparam T Numeric input value type.
@@ -197,48 +235,8 @@ Result<> VisitOtsuValues(const AbstractDataStore<T>& input, const AbstractDataSt
 template <class T, class MaskT = uint8>
 Result<OtsuHistogramResult> ComputeOtsuHistogram(const AbstractDataStore<T>& input, const AbstractDataStore<MaskT>* maskPtr, const OtsuImageOptions& options, const std::atomic_bool& shouldCancel)
 {
-  static_assert(!std::is_same_v<T, bool> && (std::is_integral_v<T> || std::is_floating_point_v<T>));
-  static_assert(std::is_same_v<MaskT, bool> || std::is_same_v<MaskT, uint8>);
-  if(options.number_of_bins < 2)
-  {
-    return MakeErrorResult<OtsuHistogramResult>(k_OtsuTooFewBins, fmt::format("Otsu histogram bin count is {}. Set Number Of Histogram Bins to at least 2.", options.number_of_bins));
-  }
-  if(static_cast<usize>(options.number_of_bins) > std::vector<usize>{}.max_size())
-  {
-    return MakeErrorResult<OtsuHistogramResult>(k_OtsuBinAllocationTooLarge, "Otsu histogram bin storage exceeds the addressable allocation size. Reduce Number Of Histogram Bins.");
-  }
-  if(input.getNumberOfComponents() != 1)
-  {
-    return MakeErrorResult<OtsuHistogramResult>(k_OtsuNonScalarStore, fmt::format("Otsu input has {} components per tuple. Select a scalar input array.", input.getNumberOfComponents()));
-  }
-  if(maskPtr != nullptr && maskPtr->getNumberOfComponents() != 1)
-  {
-    return MakeErrorResult<OtsuHistogramResult>(k_OtsuNonScalarStore, fmt::format("Otsu mask has {} components per tuple. Select a scalar mask array.", maskPtr->getNumberOfComponents()));
-  }
-  if(maskPtr != nullptr && maskPtr->getNumberOfTuples() != input.getNumberOfTuples())
-  {
-    return MakeErrorResult<OtsuHistogramResult>(
-        -28908, fmt::format("Mask has {} tuples and input has {}. Select a scalar mask with one value per input tuple.", maskPtr->getNumberOfTuples(), input.getNumberOfTuples()));
-  }
-  if(shouldCancel)
-  {
-    return {};
-  }
-  OtsuHistogramResult result;
-  result.histogram_data.counts.assign(options.number_of_bins, 0);
-  if(input.getSize() == 0)
-  {
-    return {{std::move(result)}};
-  }
-  const bool external = input.getStoreType() == IDataStore::StoreType::OutOfCore || (maskPtr != nullptr && maskPtr->getStoreType() == IDataStore::StoreType::OutOfCore);
-  const usize bytesPerValue = sizeof(T) + (maskPtr == nullptr ? 0 : sizeof(MaskT));
-  const auto plan = detail::ReserveOtsuBuffers(
-      {.total_values = input.getSize(), .bytes_per_value = bytesPerValue, .uses_external_store = external, .summary_bytes_per_block = std::is_floating_point_v<T> ? sizeof(ArrayMinMax<T>) : 0});
-  auto scan = [&](const auto& visitor) { return detail::VisitOtsuValues(input, maskPtr, shouldCancel, plan.values, visitor); };
-  auto status = detail::BuildNativeHistogram<T, MaskT>(result.histogram_data, result.finite_count, shouldCancel, external, plan.reservation.sizeBytes() >= bytesPerValue, true, scan);
-  return ConvertResultTo(std::move(status), std::move(result));
+  return detail::ComputeOtsuHistogramImpl<true>(input, maskPtr, options, shouldCancel);
 }
-
 /**
  * @brief Fits finite Otsu thresholds and checks each objective during the cancellable search.
  * @param histogram Selected histogram with usable bounds, bin width, and counts.
@@ -251,7 +249,7 @@ Result<OtsuHistogramResult> ComputeOtsuHistogram(const AbstractDataStore<T>& inp
  */
 inline Result<std::vector<float64>> ComputeCheckedOtsuThresholds(const Histogram& histogram, const OtsuImageOptions& options, const std::atomic_bool& shouldCancel)
 {
-  return detail::ComputeOtsuThresholds(histogram, options.number_of_thresholds, options.valley_emphasis, options.return_bin_midpoint, shouldCancel);
+  return detail::ComputeOtsuThresholds<true>(histogram, options.number_of_thresholds, options.valley_emphasis, options.return_bin_midpoint, shouldCancel);
 }
 
 /**
@@ -272,35 +270,23 @@ uint8 ClassifyOtsuValue(T value, const std::vector<float64>& thresholds, const O
   return static_cast<uint8>(static_cast<usize>(options.label_offset) + index);
 }
 
-/**
- * @brief Fits an Otsu histogram and writes selected classes and an excluded label.
- * @tparam T Numeric input value type.
- * @tparam MaskT Boolean or uint8 selection-mask type.
- * @param input Scalar source image.
- * @param output Scalar uint8 destination with the input value count.
- * @param maskPtr Optional scalar mask with the input tuple count, paired in flat order. Null selects every value.
- * @param options Histogram and class-label controls.
- * @param shouldCancel Requests cancellation during scans, search, and output work.
- * @param messageHandler Receives output-phase progress messages.
- * @return Collected transfer diagnostics or a validation or numeric error.
- * Cancellation retains the valid engine-result convention.
- *
- * @pre The class labels fit in uint8, the threshold count is positive and less than the bin count, and Excluded Label is distinct when used.
- *
- * Only selected finite values contribute to the histogram. Masked labeling uses bounded buffers.
- * A failure or cancellation during labeling can leave some output values written.
- */
-template <class T, class MaskT = uint8>
-Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uint8>& output, const AbstractDataStore<MaskT>* maskPtr, const OtsuImageOptions& options,
-                        const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
+namespace detail
 {
-  if(input.getSize() != output.getSize() || output.getNumberOfComponents() != 1)
+template <bool ValidateInputs, class T, class MaskT>
+Result<> ApplyOtsuImageImpl(const AbstractDataStore<T>& input, AbstractDataStore<uint8>& output, const AbstractDataStore<MaskT>* maskPtr, const OtsuImageOptions& options,
+                            const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
+{
+  if constexpr(ValidateInputs)
   {
-    return MakeErrorResult(k_OtsuInvalidOutputShape,
-                           fmt::format("Otsu input tuple count is {} and component count is {}. Output tuple count is {} and component count is {}. Supply a scalar output with the input tuple count.",
-                                       input.getNumberOfTuples(), input.getNumberOfComponents(), output.getNumberOfTuples(), output.getNumberOfComponents()));
+    if(input.getSize() != output.getSize() || output.getNumberOfComponents() != 1)
+    {
+      return MakeErrorResult(
+          k_OtsuInvalidOutputShape,
+          fmt::format("Otsu input tuple count is {} and component count is {}. Output tuple count is {} and component count is {}. Supply a scalar output with the input tuple count.",
+                      input.getNumberOfTuples(), input.getNumberOfComponents(), output.getNumberOfTuples(), output.getNumberOfComponents()));
+    }
   }
-  auto histogramResult = ComputeOtsuHistogram(input, maskPtr, options, shouldCancel);
+  auto histogramResult = ComputeOtsuHistogramImpl<ValidateInputs>(input, maskPtr, options, shouldCancel);
   if(histogramResult.invalid())
   {
     return ConvertResult(std::move(histogramResult));
@@ -314,7 +300,7 @@ Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uin
   Result<std::vector<float64>> thresholdsResult;
   if(histogramResult.value().finite_count != 0)
   {
-    thresholdsResult = ComputeCheckedOtsuThresholds(histogramResult.value().histogram_data, options, shouldCancel);
+    thresholdsResult = ComputeOtsuThresholds<ValidateInputs>(histogramResult.value().histogram_data, options.number_of_thresholds, options.valley_emphasis, options.return_bin_midpoint, shouldCancel);
   }
   if(thresholdsResult.invalid())
   {
@@ -346,44 +332,14 @@ Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uin
     const bool external =
         input.getStoreType() == IDataStore::StoreType::OutOfCore || maskPtr->getStoreType() == IDataStore::StoreType::OutOfCore || output.getStoreType() == IDataStore::StoreType::OutOfCore;
     auto plan = detail::ReserveOtsuBuffers({.total_values = input.getSize(), .bytes_per_value = sizeof(T) + sizeof(MaskT) + sizeof(uint8), .uses_external_store = external});
-    std::vector<T> values(plan.values);
-    // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays) -- Bulk mask reads require contiguous bool storage when MaskT is bool. std::vector<bool> packs its elements.
-    auto maskValuesPtr = std::make_unique_for_overwrite<MaskT[]>(plan.values);
     std::vector<uint8> labels(plan.values);
     messageHandler.sendInfoMessage("Applying masked Otsu labels in bounded batches");
     ThrottledMessageHandler progress(messageHandler);
     progress.reset(1 + ((input.getSize() - 1) / plan.values), "Applying masked Otsu labels");
-    for(usize start = 0; start < input.getSize();)
-    {
-      if(shouldCancel)
-      {
-        return result;
-      }
-      const usize count = std::min(plan.values, input.getSize() - start);
-      AccumulateTransferResult(result, maskPtr->copyIntoBuffer(start, nonstd::span<MaskT>(maskValuesPtr.get(), count)));
-      if(result.invalid())
-      {
-        return result;
-      }
-      if(shouldCancel)
-      {
-        return result;
-      }
-      AccumulateTransferResult(result, input.copyIntoBuffer(start, nonstd::span<T>(values.data(), count)));
-      if(result.invalid())
-      {
-        return result;
-      }
-      if(shouldCancel)
-      {
-        return result;
-      }
+    usize offset = 0;
+    const auto classifyAndWrite = [&](nonstd::span<const T> values, nonstd::span<const MaskT> mask) -> Result<> {
       ParallelDataAlgorithm algorithm;
-      algorithm.setRange(0, count);
-      if(count <= detail::k_OtsuMaxSerialLabelPixels)
-      {
-        algorithm.setParallelizationEnabled(false);
-      }
+      algorithm.setRange(0, values.size());
       algorithm.execute([&](const Range& range) {
         for(usize i = range.min(); i < range.max(); ++i)
         {
@@ -391,22 +347,50 @@ Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uin
           {
             return;
           }
-          labels[i] = maskValuesPtr[i] ? ClassifyOtsuValue(values[i], thresholds, options) : options.excluded_label;
+          labels[i] = mask[i] ? ClassifyOtsuValue(values[i], thresholds, options) : options.excluded_label;
         }
       });
       if(shouldCancel)
       {
-        return result;
+        return {};
       }
-      AccumulateTransferResult(result, output.copyFromBuffer(start, nonstd::span<const uint8>(labels.data(), count)));
-      if(result.invalid())
+      auto write = output.copyFromBuffer(offset, nonstd::span<const uint8>(labels.data(), values.size()));
+      if(write.valid())
       {
-        return result;
+        offset += values.size();
+        progress.incrementPercent(1, 1);
       }
-      start += count;
-      progress.incrementPercent(1, 1);
-    }
+      return write;
+    };
+    AccumulateTransferResult(result, detail::VisitOtsuValues(input, maskPtr, shouldCancel, plan.values, classifyAndWrite));
   }
   return result;
+}
+
+} // namespace detail
+
+/**
+ * @brief Fits an Otsu histogram and writes selected classes and an excluded label.
+ * @tparam T Numeric input value type.
+ * @tparam MaskT Boolean or uint8 selection-mask type.
+ * @param input Scalar source image.
+ * @param output Scalar uint8 destination with the input value count.
+ * @param maskPtr Optional scalar mask with the input tuple count, paired in flat order. Null selects every value.
+ * @param options Histogram and class-label controls.
+ * @param shouldCancel Requests cancellation during scans, search, and output work.
+ * @param messageHandler Receives output-phase progress messages.
+ * @return Collected transfer diagnostics or a validation or numeric error.
+ * Cancellation retains the valid engine-result convention.
+ *
+ * @pre The class labels fit in uint8, the threshold count is positive and less than the bin count, and Excluded Label is distinct when used.
+ *
+ * Only selected finite values contribute to the histogram. Masked labeling uses bounded buffers.
+ * A failure or cancellation during labeling can leave some output values written.
+ */
+template <class T, class MaskT = uint8>
+Result<> ApplyOtsuImage(const AbstractDataStore<T>& input, AbstractDataStore<uint8>& output, const AbstractDataStore<MaskT>* maskPtr, const OtsuImageOptions& options,
+                        const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
+{
+  return detail::ApplyOtsuImageImpl<true>(input, output, maskPtr, options, shouldCancel, messageHandler);
 }
 } // namespace nx::core::image_processing

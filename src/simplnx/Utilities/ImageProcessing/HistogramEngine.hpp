@@ -1,15 +1,11 @@
 #pragma once
 
-#include "simplnx/Common/Range.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
-#include "simplnx/DataStructure/AbstractDataStore.hpp"
-#include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
 #include "simplnx/Utilities/ImageProcessing/StreamingStatistics.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
-#include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -19,7 +15,6 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <ranges>
 #include <type_traits>
 #include <utility>
@@ -37,8 +32,6 @@ inline constexpr int32 k_OtsuInvalidCandidateObjective = -28952;
 inline constexpr int32 k_OtsuInvalidCandidateValleyObjective = -28953;
 /** @brief The threshold count cannot partition the supplied bins. */
 inline constexpr int32 k_OtsuInvalidThresholdCount = -28901;
-/** @brief The requested bin count exceeds a working container capacity. */
-inline constexpr int32 k_OtsuBinAllocationTooLarge = -28904;
 /** @brief The threshold search received no contributing samples. */
 inline constexpr int32 k_OtsuEmptyHistogram = -28905;
 /** @brief The threshold search received inconsistent histogram geometry. */
@@ -47,8 +40,6 @@ inline constexpr int32 k_OtsuInvalidHistogram = -28906;
 inline constexpr int32 k_OtsuInvalidBinWidth = -28956;
 /** @brief Adjacent bin boundaries or centers coincide at the selected precision. */
 inline constexpr int32 k_OtsuCollapsedBins = -28957;
-/** @brief A finite sample has an unusable bin coordinate. */
-inline constexpr int32 k_OtsuInvalidBinCoordinate = -28958;
 
 /**
  * @struct Histogram
@@ -62,58 +53,8 @@ struct Histogram
   float64 bin_width = 0.0;
 };
 
-/**
- * @struct HistogramScanOptions
- * @brief Controls the transfer size for the generic bulk histogram scan.
- */
-struct HistogramScanOptions
-{
-  static constexpr usize k_DefaultTargetBytes = 64ULL * 1024ULL * 1024ULL;
-  usize target_bytes = k_DefaultTargetBytes;
-};
-
 namespace detail
 {
-template <class T>
-struct HistogramScanBuffer
-{
-  CacheMemoryBudgetManager::WorkingMemoryReservation reservation;
-  usize values = 0;
-};
-
-template <class T>
-HistogramScanBuffer<T> ReserveHistogramScanBuffer(const AbstractDataStore<T>& store, usize totalValues, const HistogramScanOptions& options)
-{
-  usize usefulBytes = 0;
-  if(totalValues > std::numeric_limits<usize>::max() / sizeof(T))
-  {
-    usefulBytes = std::numeric_limits<usize>::max();
-  }
-  else
-  {
-    usefulBytes = totalValues * sizeof(T);
-  }
-  if(store.getStoreType() != IDataStore::StoreType::OutOfCore)
-  {
-    const usize bytes = options.target_bytes == HistogramScanOptions::k_DefaultTargetBytes ? HistogramScanOptions::k_DefaultTargetBytes : options.target_bytes;
-    return {{}, std::max<usize>(1, std::min(totalValues, bytes / sizeof(T)))};
-  }
-  const uint64 preferredBytes =
-      options.target_bytes == HistogramScanOptions::k_DefaultTargetBytes ? ResolveWorkingMemoryFractionBytes(usefulBytes, 1, 4, HistogramScanOptions::k_DefaultTargetBytes) : options.target_bytes;
-  auto reservation = ReserveWorkingMemory(preferredBytes, usefulBytes);
-  const usize grantedBytes = static_cast<usize>(std::min<uint64>(reservation.sizeBytes(), std::numeric_limits<usize>::max()));
-  return {std::move(reservation), std::max<usize>(1, std::min(totalValues, grantedBytes / sizeof(T)))};
-}
-
-inline Histogram InitializeHistogram(usize numBins, float64 min, float64 max)
-{
-  Histogram histogram;
-  histogram.min = min;
-  histogram.max = max;
-  histogram.counts.assign(numBins, 0);
-  return histogram;
-}
-
 template <class T>
 using UnsignedIntegralType = std::make_unsigned_t<T>;
 
@@ -130,7 +71,7 @@ constexpr UnsignedIntegralType<T> IntegralMonotonicKey(T value) noexcept
   return key;
 }
 
-inline Result<float64> ConfigureHistogramBins(Histogram& histogram, bool constant, bool checkBoundaries, const std::atomic_bool& shouldCancel)
+inline Result<float64> ConfigureHistogramBins(Histogram& histogram, bool constant, const std::atomic_bool& shouldCancel)
 {
   if(constant)
   {
@@ -165,10 +106,6 @@ inline Result<float64> ConfigureHistogramBins(Histogram& histogram, bool constan
                                     fmt::format("The reciprocal of histogram bin width {} is not finite for endpoints [{}, {}] and {} bins. Rescale the input or use fewer bins.", histogram.bin_width,
                                                 histogram.min, histogram.max, histogram.counts.size()));
   }
-  if(!checkBoundaries)
-  {
-    return {{inverseBinWidth}};
-  }
   float64 previousBoundary = histogram.min;
   float64 previousMeasurement = histogram.min;
   for(usize bin = 0; bin < histogram.counts.size(); ++bin)
@@ -189,13 +126,8 @@ inline Result<float64> ConfigureHistogramBins(Histogram& histogram, bool constan
   return {{inverseBinWidth}};
 }
 
-inline Result<float64> ConfigureOtsuBinsAndGetInverseWidth(Histogram& histogram, bool nativeConstant, const std::atomic_bool& shouldCancel)
-{
-  return ConfigureHistogramBins(histogram, nativeConstant, true, shouldCancel);
-}
-
 template <class T, class BoundT>
-[[nodiscard]] bool TryAccumulateHistogramValue(Histogram& histogram, float64 inverseBinWidth, T value, BoundT minValue, BoundT maxValue, usize frequency = 1)
+void AccumulateHistogramValue(Histogram& histogram, float64 inverseBinWidth, T value, BoundT minValue, BoundT maxValue, usize frequency = 1)
 {
   usize bin = 0;
   if(value >= maxValue && minValue != maxValue)
@@ -206,11 +138,6 @@ template <class T, class BoundT>
   {
     const auto sample = static_cast<float64>(value);
     const float64 coordinate = (sample - histogram.min) * inverseBinWidth;
-    if(!std::isfinite(coordinate) || coordinate < 0.0)
-    {
-      return false;
-    }
-
     const usize lastBin = histogram.counts.size() - 1;
     // Keep the fast estimate. Compare against the actual half-open edges to correct rounding at a boundary.
     bin = coordinate >= static_cast<float64>(lastBin) ? lastBin : static_cast<usize>(coordinate);
@@ -224,12 +151,6 @@ template <class T, class BoundT>
     }
   }
   histogram.counts[bin] += frequency;
-  return true;
-}
-
-inline Result<> MakeOtsuBinCoordinateError()
-{
-  return MakeErrorResult(k_OtsuInvalidBinCoordinate, "A selected finite value has an unusable histogram coordinate. Rescale the input before binning.");
 }
 
 template <class T, class MaskT>
@@ -246,74 +167,10 @@ Result<> AccumulateOtsuBatch(Histogram& histogram, T minValue, T maxValue, float
     {
       continue;
     }
-    if(!TryAccumulateHistogramValue(histogram, inverseBinWidth, values[i], minValue, maxValue))
-    {
-      return MakeOtsuBinCoordinateError();
-    }
+    AccumulateHistogramValue(histogram, inverseBinWidth, values[i], minValue, maxValue);
   }
   return {};
 }
-inline constexpr usize k_OtsuRangeBlockValues = 262144;
-
-template <class T, class MaskT>
-ArrayMinMax<T> ReduceOtsuFloatingBlock(nonstd::span<const T> values, nonstd::span<const MaskT> maskValues, const std::atomic_bool& shouldCancel)
-{
-  ArrayMinMax<T> summary;
-  for(usize index = 0; index < values.size(); ++index)
-  {
-    if((index % 65536) == 0 && shouldCancel)
-    {
-      return summary;
-    }
-    if(!maskValues.empty() && !maskValues[index])
-    {
-      continue;
-    }
-    const T value = values[index];
-    if(std::isfinite(value))
-    {
-      summary.addValue(value);
-    }
-  }
-  return summary;
-}
-
-template <class T, class MaskT>
-ArrayMinMax<T> ReduceOtsuFloatingRange(nonstd::span<const T> values, nonstd::span<const MaskT> maskValues, const std::atomic_bool& shouldCancel)
-{
-  if(values.size() <= k_OtsuRangeBlockValues)
-  {
-    return ReduceOtsuFloatingBlock(values, maskValues, shouldCancel);
-  }
-  // The caller caps each resident view/owned batch. This table never has one entry per full-image block.
-  const usize blockCount = 1 + ((values.size() - 1) / k_OtsuRangeBlockValues);
-  std::vector<ArrayMinMax<T>> summaries(blockCount);
-  ParallelDataAlgorithm algorithm;
-  algorithm.setRange(0, blockCount);
-  algorithm.execute([&](const Range& range) {
-    for(usize block = range.min(); block < range.max(); ++block)
-    {
-      if(shouldCancel)
-      {
-        return;
-      }
-      const usize start = block * k_OtsuRangeBlockValues;
-      const usize count = std::min(k_OtsuRangeBlockValues, values.size() - start);
-      summaries[block] = ReduceOtsuFloatingBlock(values.subspan(start, count), maskValues.empty() ? nonstd::span<const MaskT>{} : maskValues.subspan(start, count), shouldCancel);
-    }
-  });
-  ArrayMinMax<T> summary;
-  for(const auto& block : summaries)
-  {
-    if(shouldCancel)
-    {
-      return {};
-    }
-    summary.merge(block);
-  }
-  return summary;
-}
-
 inline constexpr usize k_HistogramRingSize = 65536;
 
 template <class T>
@@ -374,20 +231,19 @@ public:
     return !m_Entries.empty();
   }
 
-  Result<> fillBins(Histogram& histogram, float64 inverseWidth, const ArrayMinMax<T>& bounds, const std::atomic_bool& shouldCancel) const
+  void fillBins(Histogram& histogram, float64 inverseWidth, const ArrayMinMax<T>& bounds, const std::atomic_bool& shouldCancel) const
   {
     for(const auto& entry : m_Entries)
     {
       if(shouldCancel)
       {
-        return {};
+        return;
       }
-      if(entry.count != 0 && !TryAccumulateHistogramValue(histogram, inverseWidth, entry.value, bounds.min, bounds.max, entry.count))
+      if(entry.count != 0)
       {
-        return MakeOtsuBinCoordinateError();
+        AccumulateHistogramValue(histogram, inverseWidth, entry.value, bounds.min, bounds.max, entry.count);
       }
     }
-    return {};
   }
 
 private:
@@ -396,28 +252,33 @@ private:
 };
 
 template <class T, class MaskT, class ScanT>
-Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const std::atomic_bool& shouldCancel, bool external, bool payloadGranted, bool checkBoundaries, const ScanT& scan)
+Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const std::atomic_bool& shouldCancel, bool external, bool payloadGranted, const ScanT& scan)
 {
   ArrayMinMax<T> bounds;
   CompactHistogramFrequencies<T> frequencies(external, payloadGranted);
   Result<> status = scan([&](nonstd::span<const T> values, nonstd::span<const MaskT> mask) -> Result<> {
-    if constexpr(std::is_floating_point_v<T>)
+    for(usize index = 0; index < values.size(); ++index)
     {
-      bounds.merge(ReduceOtsuFloatingRange(values, mask, shouldCancel));
-    }
-    else
-    {
-      for(usize index = 0; index < values.size(); ++index)
+      if((index % 65536) == 0 && shouldCancel)
       {
-        if((index % 65536) == 0 && shouldCancel)
+        return {};
+      }
+      if(!mask.empty() && !mask[index])
+      {
+        continue;
+      }
+      const T value = values[index];
+      if constexpr(std::is_floating_point_v<T>)
+      {
+        if(!std::isfinite(value))
         {
-          return {};
+          continue;
         }
-        if(mask.empty() || mask[index])
-        {
-          bounds.addValue(values[index]);
-          frequencies.addValue(values[index], bounds);
-        }
+      }
+      bounds.addValue(value);
+      if constexpr(std::is_integral_v<T>)
+      {
+        frequencies.addValue(value, bounds);
       }
     }
     return {};
@@ -429,9 +290,8 @@ Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const st
   }
   histogram.min = static_cast<float64>(bounds.min);
   histogram.max = static_cast<float64>(bounds.max);
-  // The generic integral API uses its Float64 limits. Otsu distinguishes a native constant from precision loss.
-  const bool constant = checkBoundaries ? bounds.min == bounds.max : histogram.min == histogram.max;
-  if(checkBoundaries && !constant && histogram.min == histogram.max)
+  const bool constant = bounds.min == bounds.max;
+  if(!constant && histogram.min == histogram.max)
   {
     AccumulateTransferResult(
         status, MakeErrorResult(k_OtsuInvalidBinWidth,
@@ -439,7 +299,7 @@ Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const st
                                             bounds.min, bounds.max, histogram.min, histogram.counts.size())));
     return status;
   }
-  auto widthResult = checkBoundaries ? ConfigureOtsuBinsAndGetInverseWidth(histogram, constant, shouldCancel) : ConfigureHistogramBins(histogram, constant, false, shouldCancel);
+  auto widthResult = ConfigureHistogramBins(histogram, constant, shouldCancel);
   if(widthResult.invalid())
   {
     AccumulateTransferResult(status, ConvertResult(std::move(widthResult)));
@@ -458,7 +318,7 @@ Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const st
   }
   if(frequencies.available())
   {
-    AccumulateTransferResult(status, frequencies.fillBins(histogram, inverseWidth, bounds, shouldCancel));
+    frequencies.fillBins(histogram, inverseWidth, bounds, shouldCancel);
   }
   else
   {
@@ -468,131 +328,6 @@ Result<> BuildNativeHistogram(Histogram& histogram, usize& sampleCount, const st
   return status;
 }
 
-// The generic histogram API observes each bulk read, including reads on derived resident stores.
-template <class T, class VisitorT>
-Result<> ScanHistogramValues(const AbstractDataStore<T>& store, usize batchValues, const std::atomic_bool& shouldCancel, const VisitorT& visitor)
-{
-  // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays) -- Bulk reads require contiguous bool storage when T is bool. std::vector<bool> packs its elements.
-  auto buffer = std::make_unique_for_overwrite<T[]>(batchValues);
-  Result<> status;
-  for(usize start = 0; start < store.getSize();)
-  {
-    if(shouldCancel)
-    {
-      break;
-    }
-    const usize count = std::min(batchValues, store.getSize() - start);
-    AccumulateTransferResult(status, store.copyIntoBuffer(start, nonstd::span<T>(buffer.get(), count)));
-    if(status.invalid() || shouldCancel)
-    {
-      break;
-    }
-    AccumulateTransferResult(status, visitor(nonstd::span<const T>(buffer.get(), count), nonstd::span<const uint8>{}));
-    if(status.invalid())
-    {
-      break;
-    }
-    start += count;
-  }
-  return status;
-}
-} // namespace detail
-
-/**
- * @brief Bins every value of @p store into @p numBins uniform bins over [min, max].
- *
- * Values are clamped into range, so @p max lands in the last bin. The byte-capped buffer keeps memory
- * bounded.
- * @tparam T Numeric store value type.
- * @param store Source of the samples.
- * @param numBins Number of uniform bins.
- * @param min Lower limit in input units.
- * @param max Upper limit in input units.
- * @param shouldCancel Requests cancellation between blocks.
- * @param options Transfer size preference.
- * @return Histogram or a transfer or numeric error. Cancellation can return partial counts.
- *
- * The serial bulk I/O, cancel checks, and transfer-error propagation mirror StreamingStatistics.hpp.
- */
-template <class T>
-Result<Histogram> ComputeHistogram(const AbstractDataStore<T>& store, usize numBins, float64 min, float64 max, const std::atomic_bool& shouldCancel, const HistogramScanOptions& options = {})
-{
-  if(numBins > std::vector<usize>{}.max_size())
-  {
-    return MakeErrorResult<Histogram>(k_OtsuBinAllocationTooLarge, "Histogram bin storage exceeds the addressable allocation size. Reduce the bin count.");
-  }
-  Histogram histogram = detail::InitializeHistogram(numBins, min, max);
-  const usize total = store.getSize();
-  if(numBins == 0 || total == 0 || shouldCancel)
-  {
-    return {{std::move(histogram)}};
-  }
-  const bool constant = !(max > min);
-  auto widthResult = detail::ConfigureHistogramBins(histogram, constant, false, shouldCancel);
-  if(widthResult.invalid())
-  {
-    return ConvertInvalidResult<Histogram>(std::move(widthResult));
-  }
-  if(constant)
-  {
-    histogram.counts.front() = total;
-    return {{std::move(histogram)}};
-  }
-  const auto plan = detail::ReserveHistogramScanBuffer<T>(store, total, options);
-  auto status = detail::ScanHistogramValues(store, plan.values, shouldCancel, [&](nonstd::span<const T> values, nonstd::span<const uint8>) -> Result<> {
-    for(usize index = 0; index < values.size(); ++index)
-    {
-      if((index % 65536) == 0 && shouldCancel)
-      {
-        return {};
-      }
-      const float64 value = static_cast<float64>(values[index]);
-      if(std::isfinite(value) && !detail::TryAccumulateHistogramValue(histogram, widthResult.value(), value, min, max))
-      {
-        return detail::MakeOtsuBinCoordinateError();
-      }
-    }
-    return {};
-  });
-  return ConvertResultTo(std::move(status), std::move(histogram));
-}
-
-/**
- * @brief Bins an integer store while finding its native range.
- * @tparam T Non-Boolean integer type.
- * @param store Source of the samples.
- * @param numBins Number of uniform bins.
- * @param shouldCancel Requests cancellation between blocks.
- * @param options Transfer size preference.
- * @return Histogram or a transfer or numeric error. Cancellation can return partial counts.
- *
- * A frequency ring saves one read pass for spans up to 65,535 when the budget covers the ring and the transfer buffer.
- * A wider range or a smaller grant uses a second bounded pass for nonconstant data.
- */
-template <class T>
-Result<Histogram> ComputeIntegralHistogram(const AbstractDataStore<T>& store, usize numBins, const std::atomic_bool& shouldCancel, const HistogramScanOptions& options = {})
-{
-  static_assert(std::is_integral_v<T> && !std::is_same_v<T, bool>, "ComputeIntegralHistogram requires a non-boolean integral type");
-  if(numBins > std::vector<usize>{}.max_size())
-  {
-    return MakeErrorResult<Histogram>(k_OtsuBinAllocationTooLarge, "Histogram bin storage exceeds the addressable allocation size. Reduce the bin count.");
-  }
-  Histogram histogram = detail::InitializeHistogram(numBins, 0.0, 0.0);
-  const usize total = store.getSize();
-  if(numBins == 0 || total == 0 || shouldCancel)
-  {
-    return {{std::move(histogram)}};
-  }
-  const auto plan = detail::ReserveHistogramScanBuffer<T>(store, total, options);
-  auto scan = [&](const auto& visitor) { return detail::ScanHistogramValues(store, plan.values, shouldCancel, visitor); };
-  const bool external = store.getStoreType() == IDataStore::StoreType::OutOfCore;
-  usize sampleCount = 0;
-  auto status = detail::BuildNativeHistogram<T, uint8>(histogram, sampleCount, shouldCancel, external, plan.reservation.sizeBytes() >= sizeof(T), false, scan);
-  return ConvertResultTo(std::move(status), std::move(histogram));
-}
-
-namespace detail
-{
 /**
  * @brief Bit-exact port of itk::Math::FloatAlmostEqual<double> (itkMath.h / itkMathDetail.h, ITK v5.4.4).
  *        Used to reproduce ITK's tie-breaking in the multi-Otsu search so the same bins are selected.
@@ -656,7 +391,8 @@ inline bool OtsuObjectiveIsUsable(float64 globalMean, const OtsuClassStatistics&
   return allowZero || objective != 0.0 || !hasNonzeroTerm;
 }
 
-inline Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histogram, usize numThresholds, bool valleyEmphasis, bool returnBinMidpoint, const std::atomic_bool& shouldCancel)
+template <bool ValidateInputs>
+Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histogram, usize numThresholds, bool valleyEmphasis, bool returnBinMidpoint, const std::atomic_bool& shouldCancel)
 {
   const usize numBins = histogram.counts.size();
   std::vector<float64> thresholds;
@@ -664,13 +400,12 @@ inline Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histo
   {
     return {};
   }
-  if(numThresholds == 0 || numThresholds >= numBins)
+  if constexpr(ValidateInputs)
   {
-    return MakeErrorResult<std::vector<float64>>(k_OtsuInvalidThresholdCount, "Otsu requires a positive threshold count smaller than the number of bins. Adjust the threshold or bin count.");
-  }
-  if(numThresholds + 1 > std::vector<float64>{}.max_size())
-  {
-    return MakeErrorResult<std::vector<float64>>(k_OtsuBinAllocationTooLarge, "Otsu class storage exceeds the addressable allocation size. Reduce the threshold count.");
+    if(numThresholds == 0 || numThresholds >= numBins)
+    {
+      return MakeErrorResult<std::vector<float64>>(k_OtsuInvalidThresholdCount, "Otsu requires a positive threshold count smaller than the number of bins. Adjust the threshold or bin count.");
+    }
   }
   float64 totalCount = 0.0;
   for(usize bin = 0; bin < numBins; ++bin)
@@ -681,15 +416,18 @@ inline Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histo
     }
     totalCount += static_cast<float64>(histogram.counts[bin]);
   }
-  if(totalCount <= 0.0)
+  if constexpr(ValidateInputs)
   {
-    return MakeErrorResult<std::vector<float64>>(k_OtsuEmptyHistogram, "Otsu requires at least one histogram sample. Supply a histogram with selected finite values.");
-  }
-  if(!std::isfinite(histogram.min) || !std::isfinite(histogram.max) || !std::isfinite(histogram.bin_width) || histogram.max < histogram.min || histogram.bin_width < 0.0 ||
-     (histogram.bin_width == 0.0 && histogram.min != histogram.max))
-  {
-    return MakeErrorResult<std::vector<float64>>(k_OtsuInvalidHistogram,
-                                                 "Otsu requires finite ordered bounds and a positive bin width for a nonconstant range. Rebuild the histogram from selected finite values.");
+    if(totalCount <= 0.0)
+    {
+      return MakeErrorResult<std::vector<float64>>(k_OtsuEmptyHistogram, "Otsu requires at least one histogram sample. Supply a histogram with selected finite values.");
+    }
+    if(!std::isfinite(histogram.min) || !std::isfinite(histogram.max) || !std::isfinite(histogram.bin_width) || histogram.max < histogram.min || histogram.bin_width < 0.0 ||
+       (histogram.bin_width == 0.0 && histogram.min != histogram.max))
+    {
+      return MakeErrorResult<std::vector<float64>>(k_OtsuInvalidHistogram,
+                                                   "Otsu requires finite ordered bounds and a positive bin width for a nonconstant range. Rebuild the histogram from selected finite values.");
+    }
   }
   if(histogram.bin_width == 0.0)
   {
@@ -745,10 +483,6 @@ inline Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histo
   std::vector<float64> probabilities;
   if(valleyEmphasis)
   {
-    if(numBins > probabilities.max_size())
-    {
-      return MakeErrorResult<std::vector<float64>>(k_OtsuBinAllocationTooLarge, "Otsu valley probabilities exceed the addressable allocation size. Reduce the bin count or disable Valley Emphasis.");
-    }
     probabilities.resize(numBins);
     for(usize bin = 0; bin < numBins; ++bin)
     {
@@ -933,23 +667,4 @@ inline Result<std::vector<float64>> ComputeOtsuThresholds(const Histogram& histo
 }
 } // namespace detail
 
-/**
- * @brief Fits multiple Otsu thresholds using bin midpoints as measurements, as in ITK v5.4.4.
- * @param histogram Binned counts and their intensity range.
- * @param numThresholds Number of thresholds to fit.
- * @param valleyEmphasis Give more weight to thresholds in bins with fewer samples.
- * @param returnBinMidpoint Return each selected bin's midpoint instead of its upper edge.
- * @return `numThresholds` values in input-intensity units. Returns an empty vector for zero thresholds,
- * insufficient bins, a histogram with no samples, or unusable numeric data.
- */
-inline std::vector<float64> OtsuMultipleThresholds(const Histogram& histogram, usize numThresholds, bool valleyEmphasis, bool returnBinMidpoint)
-{
-  const std::atomic_bool shouldCancel{false};
-  auto result = detail::ComputeOtsuThresholds(histogram, numThresholds, valleyEmphasis, returnBinMidpoint, shouldCancel);
-  if(result.invalid())
-  {
-    return {};
-  }
-  return std::move(result.value());
-}
 } // namespace nx::core::image_processing

@@ -225,6 +225,7 @@ Result<> ApplyPointwiseImpl(const AbstractDataStore<T>& inputStore, AbstractData
 
   const auto* inMemoryInputStorePtr = dynamic_cast<const DataStore<T>*>(&inputStore);
   auto* inMemoryOutputStorePtr = dynamic_cast<DataStore<U>*>(&outputStore);
+  // Test stores derived from DataStore can report a different store type to exercise buffered transfers.
   if(!options.force_buffered && inputStore.getStoreType() == IDataStore::StoreType::InMemory && outputStore.getStoreType() == IDataStore::StoreType::InMemory && inMemoryInputStorePtr != nullptr &&
      inMemoryOutputStorePtr != nullptr)
   {

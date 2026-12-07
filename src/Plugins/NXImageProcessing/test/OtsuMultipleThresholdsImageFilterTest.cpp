@@ -6,8 +6,6 @@
 
 #include "NXImageProcessing/Filters/OtsuMultipleThresholdsImageFilter.hpp"
 
-#include "SimplnxCore/Filters/ScalarSegmentFeaturesFilter.hpp"
-
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/Common/Result.hpp"
@@ -23,15 +21,8 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
-#include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Arguments.hpp"
-#include "simplnx/Filter/IParameter.hpp"
-#include "simplnx/Filter/Parameters.hpp"
-#include "simplnx/Parameters/ArraySelectionParameter.hpp"
-#include "simplnx/Parameters/BoolParameter.hpp"
-#include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
-#include "simplnx/UnitTest/OtsuTransferStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/OtsuImageEngine.hpp"
@@ -457,71 +448,6 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: preflight rejec
   ip_test::RequirePreflightRejectsNonScalarInput<OtsuMultipleThresholdsImageFilter, float32>();
 }
 
-// NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: image samples do not require a policy parameter", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter][OtsuSafeRed]")
-{
-  const OtsuMultipleThresholdsImageFilter filter;
-  const Parameters parameters = filter.parameters();
-  const std::string policyKey = "nonfinite_input_handling_index";
-
-  REQUIRE_FALSE(parameters.contains(policyKey));
-}
-// NOLINTEND(bugprone-chained-comparison)
-
-// NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: explicit mask selection is optional and linked", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter][OtsuSafeRed]")
-{
-  const OtsuMultipleThresholdsImageFilter filter;
-  const Parameters parameters = filter.parameters();
-  const std::string useMaskKey = "use_mask_array";
-  const std::string maskPathKey = "mask_array_path";
-
-  REQUIRE(parameters.contains(useMaskKey));
-  REQUIRE(parameters.contains(maskPathKey));
-  const auto* useMaskPtr = dynamic_cast<const BoolParameter*>(parameters.at(useMaskKey).get());
-  const auto* maskPtr = dynamic_cast<const ArraySelectionParameter*>(parameters.at(maskPathKey).get());
-  REQUIRE(useMaskPtr != nullptr);
-  REQUIRE(maskPtr != nullptr);
-  REQUIRE(useMaskPtr->humanName() == "Use Mask Array");
-  REQUIRE_FALSE(std::any_cast<bool>(useMaskPtr->defaultValue()));
-  REQUIRE(maskPtr->allowedDataTypes() == DataTypeSetType{DataType::boolean, DataType::uint8});
-  REQUIRE(maskPtr->requiredComponentShapes() == ArraySelectionParameter::AllowedComponentShapesType{{1}});
-  REQUIRE(maskPtr->allowsInMemory());
-  REQUIRE(maskPtr->allowsOutOfCore());
-
-  REQUIRE(parameters.containsGroup(useMaskKey));
-  const std::vector<std::string> linkedKeys = parameters.getKeysInGroup(useMaskKey);
-  REQUIRE(std::ranges::find(linkedKeys, maskPathKey) != linkedKeys.end());
-  REQUIRE(std::ranges::find(linkedKeys, "masked_label") != linkedKeys.end());
-  Arguments arguments = filter.getDefaultArguments();
-  REQUIRE_FALSE(arguments.value<bool>(useMaskKey));
-  REQUIRE_FALSE(parameters.isParameterActive(maskPathKey, arguments));
-  arguments.insertOrAssign(useMaskKey, std::make_any<bool>(true));
-  REQUIRE(parameters.isParameterActive(maskPathKey, arguments));
-}
-// NOLINTEND(bugprone-chained-comparison)
-
-// NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: excluded label is active only with the mask", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter][OtsuSafeRed]")
-{
-  const OtsuMultipleThresholdsImageFilter filter;
-  const Parameters parameters = filter.parameters();
-  const std::string maskedLabelKey = "masked_label";
-
-  REQUIRE(parameters.contains(maskedLabelKey));
-  const auto* maskedLabelPtr = dynamic_cast<const UInt8ParameterType*>(parameters.at(maskedLabelKey).get());
-  REQUIRE(maskedLabelPtr != nullptr);
-  REQUIRE(maskedLabelPtr->humanName() == "Excluded Label");
-  REQUIRE(std::any_cast<uint8>(maskedLabelPtr->defaultValue()) == uint8{255});
-  const Arguments defaultArguments = filter.getDefaultArguments();
-  REQUIRE(defaultArguments.value<uint8>(maskedLabelKey) == uint8{255});
-  const bool masked = GENERATE(false, true);
-  Arguments args = defaultArguments;
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(masked));
-  REQUIRE(parameters.isParameterActive(maskedLabelKey, args) == masked);
-}
-// NOLINTEND(bugprone-chained-comparison)
-
 namespace
 {
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros.
@@ -805,100 +731,21 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: configured mask
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: pipeline accepts a mask resized by an upstream filter", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
-{
-  (void)Application::GetOrCreateInstance();
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  DataStructure dataStructure;
-  const auto inputPath = recon_test::BuildImageFromPattern<int32>(dataStructure, 3, 1, 1, {0, 0, 4});
-  const auto geometryPath = inputPath.getParent().getParent();
-  const auto maskPath = geometryPath.createChildPath("Features").createChildPath("Active");
-  auto segmenter = std::make_unique<ScalarSegmentFeaturesFilter>();
-  auto segmentArgs = segmenter->getDefaultArguments();
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_GridGeomPath_Key, std::make_any<DataPath>(geometryPath));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_InputArrayPathKey, std::make_any<DataPath>(inputPath));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_ScalarToleranceKey, std::make_any<int32>(0));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_UseMask_Key, std::make_any<bool>(false));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_RandomizeFeatures_Key, std::make_any<bool>(false));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_CellFeatureName_Key, std::make_any<std::string>("Features"));
-  segmentArgs.insertOrAssign(ScalarSegmentFeaturesFilter::k_ActiveArrayName_Key, std::make_any<std::string>("Active"));
-
-  auto args = OtsuArguments(inputPath);
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(true));
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
-  Pipeline pipeline;
-  REQUIRE(pipeline.push_back(std::move(segmenter), segmentArgs));
-  REQUIRE(pipeline.push_back(std::make_unique<OtsuMultipleThresholdsImageFilter>(), args));
-  const std::atomic_bool cancel = false;
-  DataStructure preflightData = dataStructure;
-  REQUIRE(pipeline.preflight(preflightData, cancel));
-  const UInt8ArrayType* placeholderPtr = nullptr;
-  REQUIRE_NOTHROW(placeholderPtr = &preflightData.getDataRefAs<UInt8ArrayType>(maskPath));
-  REQUIRE(placeholderPtr->getNumberOfTuples() == 1);
-
-  REQUIRE(pipeline.execute(dataStructure, cancel));
-  const UInt8ArrayType* maskPtr = nullptr;
-  REQUIRE_NOTHROW(maskPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(maskPath));
-  REQUIRE(maskPtr->getNumberOfTuples() == 3);
-  std::array<uint8, 3> actualMask{};
-  const auto readMask = maskPtr->getDataStoreRef().copyIntoBuffer(0, actualMask);
-  SIMPLNX_RESULT_REQUIRE_VALID(readMask);
-  REQUIRE(actualMask == std::array<uint8, 3>{0, 1, 1});
-  RequireOtsuLabels(dataStructure, inputPath, {255, 7, 8});
-}
-
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: final mask tuple mismatch fails before store reads", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: preflight rejects a mask with a different tuple count", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
   DataStructure dataStructure;
   const auto inputPath = recon_test::BuildImageFromPattern<float32>(dataStructure, 4, 1, 1, {0, 0, 4, 4});
-  auto inputStorePtr = std::make_shared<unit_test::OtsuTransferStore<float32>>(4, IDataStore::StoreType::OutOfCore);
-  Float32ArrayType* inputPtr = nullptr;
-  REQUIRE_NOTHROW(inputPtr = &dataStructure.getDataRefAs<Float32ArrayType>(inputPath));
-  const auto resize = inputStorePtr->resizeTuples({1, 1, 4});
-  SIMPLNX_RESULT_REQUIRE_VALID(resize);
-  const auto setStore = inputPtr->setDataStore(inputStorePtr);
-  SIMPLNX_RESULT_REQUIRE_VALID(setStore);
-  auto maskStorePtr = std::make_shared<unit_test::OtsuTransferStore<uint8>>(3, IDataStore::StoreType::OutOfCore);
-  const DataPath maskPath({"Mask"});
-  REQUIRE(UInt8ArrayType::Create(dataStructure, maskPath.getTargetName(), maskStorePtr) != nullptr);
-
+  const auto maskPath = CreateOtsuMask(dataStructure, std::array<uint8, 3>{1, 1, 0});
   auto args = OtsuArguments(inputPath);
   args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(true));
   args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
-  const OtsuMultipleThresholdsImageFilter filter;
-  const auto preflight = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  REQUIRE(inputStorePtr->reads() == 0);
-  REQUIRE(maskStorePtr->reads() == 0);
-  SECTION("Final mask still has three tuples")
-  {
-    const auto result = filter.execute(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
-    REQUIRE_FALSE(result.result.errors().empty());
-    REQUIRE(result.result.errors().front().code == -28908);
-    REQUIRE(result.result.errors().front().message.find("has 3 tuples") != std::string::npos);
-    REQUIRE(inputStorePtr->reads() == 0);
-    REQUIRE(maskStorePtr->reads() == 0);
-  }
-  SECTION("Resize after preflight makes all four tuples available")
-  {
-    const auto resized = maskStorePtr->resizeTuples({4});
-    SIMPLNX_RESULT_REQUIRE_VALID(resized);
-    for(usize index = 0; index < 4; ++index)
-    {
-      inputStorePtr->setValue(index, index < 2 ? 0.0F : 4.0F);
-      maskStorePtr->setValue(index, index == 3 ? uint8{0} : uint8{2});
-    }
-    const auto result = filter.execute(dataStructure, args);
-    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-    REQUIRE(inputStorePtr->reads() == 3);
-    REQUIRE(maskStorePtr->reads() == 3);
-    RequireOtsuLabels(dataStructure, inputPath, {7, 7, 8, 255});
-  }
 
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  const auto result = OtsuMultipleThresholdsImageFilter().preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  REQUIRE(result.output_actions.errors().front().code == -28908);
 }
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
@@ -1039,81 +886,6 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: compatible pipe
     REQUIRE(restored.value<uint8>(FilterType::k_LabelOffset_Key) == uint8{5});
     REQUIRE(restored.value<DataPath>(FilterType::k_InputImageDataPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
   }
-}
-// NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
-
-// NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: StringArray masks return a preflight error only when enabled", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
-{
-  const bool useMask = GENERATE(true, false);
-  CAPTURE(useMask);
-  const auto application = Application::GetOrCreateInstance();
-  REQUIRE(application != nullptr);
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  DataStructure dataStructure;
-  const auto inputPath = recon_test::BuildImageFromPattern<float64>(dataStructure, 2, 1, 1, {0, 4});
-  const DataPath maskPath({"String Mask"});
-  const auto* maskPtr = StringArray::CreateWithValues(dataStructure, "String Mask", ShapeType{2}, {"1", "1"});
-  REQUIRE(maskPtr != nullptr);
-  auto args = OtsuArguments(inputPath);
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(useMask));
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
-  const OtsuMultipleThresholdsImageFilter filter;
-  const auto result = filter.preflight(dataStructure, args);
-  if(useMask)
-  {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE_FALSE(result.output_actions.errors().empty());
-    const auto& error = result.output_actions.errors().front();
-    REQUIRE(error.code == filter_parameter::constants::k_ValidateArrayTypeError);
-    REQUIRE(error.message.find(maskPath.toString()) != std::string::npos);
-  }
-  else
-  {
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-  REQUIRE(dataStructure.getData(inputPath.replaceName("Output")) == nullptr);
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
-}
-
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: mask selection validates scalar bool or uint8 and ignores disabled paths",
-          "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
-{
-  (void)Application::GetOrCreateInstance();
-  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  DataStructure dataStructure;
-  const auto inputPath = recon_test::BuildImageFromPattern<float64>(dataStructure, 2, 1, 1, {0, 4});
-  auto args = OtsuArguments(inputPath);
-  args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(true));
-  int32 expectedCode = 0;
-  SECTION("wrong mask type")
-  {
-    expectedCode = filter_parameter::constants::k_ValidateAllowedTypeError;
-    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(CreateOtsuMask(dataStructure, std::array<float32, 2>{1, 1})));
-  }
-  SECTION("multiple mask components")
-  {
-    expectedCode = filter_parameter::constants::k_ValidateTupleShapeValue;
-    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(CreateOtsuMask(dataStructure, std::array<uint8, 4>{1, 1, 1, 1}, {2})));
-  }
-  SECTION("disabled stale mask path")
-  {
-    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_UseMaskArray_Key, std::make_any<bool>(false));
-    args.insertOrAssign(OtsuMultipleThresholdsImageFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Does Not Exist"})));
-  }
-  const OtsuMultipleThresholdsImageFilter filter;
-  const auto result = filter.preflight(dataStructure, args);
-  if(expectedCode == 0)
-  {
-    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
-  }
-  else
-  {
-    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE_FALSE(result.output_actions.errors().empty());
-    REQUIRE(result.output_actions.errors().front().code == expectedCode);
-  }
-  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 

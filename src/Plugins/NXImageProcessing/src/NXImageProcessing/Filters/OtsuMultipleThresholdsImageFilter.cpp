@@ -17,6 +17,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/OtsuImageEngine.hpp"
@@ -36,7 +37,6 @@ namespace
 constexpr int32 k_OtsuClassIntervalOverflow = -8312;
 
 constexpr int32 k_OtsuExcludedLabelCollision = -28907;
-constexpr int32 k_OtsuMaskTupleMismatch = -28908;
 } // namespace
 
 namespace nx::core
@@ -131,6 +131,15 @@ IFilter::PreflightResult OtsuMultipleThresholdsImageFilter::preflightImpl(const 
   const bool useMask = filterArgs.value<bool>(k_UseMaskArray_Key);
   if(useMask)
   {
+    const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
+    if(!CheckArraysHaveSameTupleCount(dataStructure, {selectedInputArray, maskPath}))
+    {
+      const auto maskTuples = dataStructure.getDataRefAs<IDataArray>(maskPath).getNumberOfTuples();
+      const auto inputTuples = dataStructure.getDataRefAs<IDataArray>(selectedInputArray).getNumberOfTuples();
+      return {.output_actions = MakeErrorResult<OutputActions>(image_processing::k_OtsuMaskTupleMismatch,
+                                                               fmt::format("Mask Array '{}' has {} tuples, but input '{}' has {}. Select a scalar mask with one value per input tuple.",
+                                                                           maskPath.toString(), maskTuples, selectedInputArray.toString(), inputTuples))};
+    }
     const uint32 maskedLabel = filterArgs.value<uint8>(k_MaskedLabel_Key);
     if(maskedLabel >= labelOffset && maskedLabel <= lastLabel)
     {
@@ -159,30 +168,17 @@ Result<> OtsuMultipleThresholdsImageFilter::executeImpl(DataStructure& dataStruc
                                                    .valley_emphasis = filterArgs.value<bool>(k_ValleyEmphasis_Key),
                                                    .return_bin_midpoint = filterArgs.value<bool>(k_ReturnBinMidpoint_Key)};
   const auto& inputArrayRef = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  const IDataArray* maskPtr = nullptr;
-  if(filterArgs.value<bool>(k_UseMaskArray_Key))
-  {
-    const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    maskPtr = &dataStructure.getDataRefAs<IDataArray>(maskPath);
-    // Upstream filters can resize arrays during execution. Compare their final counts before reading either store.
-    const auto maskTuples = maskPtr->getNumberOfTuples();
-    const auto inputTuples = inputArrayRef.getNumberOfTuples();
-    if(maskTuples != inputTuples)
-    {
-      return MakeErrorResult(k_OtsuMaskTupleMismatch, fmt::format("Mask Array '{}' has {} tuples, but input '{}' has {}. Select a scalar mask with one value per input tuple.", maskPath.toString(),
-                                                                  maskTuples, selectedInputArray.toString(), inputTuples));
-    }
-  }
-  // Dispatch is synchronous, so the filter arguments and local paths remain live.
+  const IDataArray* maskPtr = filterArgs.value<bool>(k_UseMaskArray_Key) ? &dataStructure.getDataRefAs<IDataArray>(filterArgs.value<DataPath>(k_MaskArrayPath_Key)) : nullptr;
+  // IFilter::execute runs preflight before dispatch. The checked engine entry points serve callers that run without the filter.
   return image_processing::AllNumeric::Dispatch(inputArrayRef.getDataType(), [&]<class T>() -> Result<> {
     const auto& inputStoreRef = dataStructure.getDataRefAs<DataArray<T>>(selectedInputArray).getDataStoreRef();
     auto& outputStoreRef = dataStructure.getDataRefAs<DataArray<uint8>>(outputArrayPath).getDataStoreRef();
     if(maskPtr != nullptr && maskPtr->getDataType() == DataType::boolean)
     {
-      return image_processing::ApplyOtsuImage(inputStoreRef, outputStoreRef, &maskPtr->getIDataStoreRefAs<AbstractDataStore<bool>>(), options, shouldCancel, messageHandler);
+      return image_processing::detail::ApplyOtsuImageImpl<false>(inputStoreRef, outputStoreRef, &maskPtr->getIDataStoreRefAs<AbstractDataStore<bool>>(), options, shouldCancel, messageHandler);
     }
     const auto* maskStorePtr = maskPtr == nullptr ? nullptr : &maskPtr->getIDataStoreRefAs<AbstractDataStore<uint8>>();
-    return image_processing::ApplyOtsuImage(inputStoreRef, outputStoreRef, maskStorePtr, options, shouldCancel, messageHandler);
+    return image_processing::detail::ApplyOtsuImageImpl<false>(inputStoreRef, outputStoreRef, maskStorePtr, options, shouldCancel, messageHandler);
   });
 }
 
