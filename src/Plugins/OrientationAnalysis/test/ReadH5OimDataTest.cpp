@@ -831,3 +831,86 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Dimensions Changed After Pr
   REQUIRE(message.find("first selected scan '" + k_ScanName1 + "' has 4 columns and 3 rows") != std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal", "[OrientationAnalysis][ReadH5OimDataFilter]")
+{
+  // Fit and SEM Signal are optional in an OIM HDF5 file. Remove both from Scan 1 only; Scan 2 keeps them.
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "7_read_oem_ebsd_h5_files_v3.tar.gz", "7_read_oem_ebsd_h5_files_v3");
+  const auto sourceFile = fs::path(fmt::format("{}/7_read_oem_ebsd_h5_files_v3/EdaxOIMData.h5", unit_test::k_TestFilesDir));
+  const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5OimData_OptionalChannels.h5";
+  fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
+  {
+    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    for(const auto& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
+    {
+      const std::string datasetPath = fmt::format("/{}/EBSD/Data/{}", k_ScanName1, name);
+      REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
+    }
+  }
+
+  OEMEbsdScanSelectionParameter::ValueType scanSelections = {.input_file_path = inputFile, .stacking_order = ref_frame_z_dir::k_LowtoHigh, .scan_names = {k_ScanName1}};
+  usize expectedWarnings = 0;
+  SECTION("Missing from every selected scan")
+  {
+    expectedWarnings = 0;
+  }
+  SECTION("Missing from some selected scans")
+  {
+    scanSelections.scan_names = {k_ScanName2, k_ScanName1};
+    expectedWarnings = 2;
+  }
+
+  DataStructure dataStructure;
+  ReadH5OimDataFilter filter;
+  Arguments args;
+  args.insertOrAssign(ReadH5OimDataFilter::k_SelectedScanNames_Key, std::make_any<OEMEbsdScanSelectionParameter::ValueType>(scanSelections));
+  args.insertOrAssign(ReadH5OimDataFilter::k_ZSpacing_Key, std::make_any<float32>(1.0f));
+  args.insertOrAssign(ReadH5OimDataFilter::k_Origin_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>(3, 0.0f)));
+  args.insertOrAssign(ReadH5OimDataFilter::k_ReadPatternData_Key, std::make_any<bool>(false));
+  const DataPath geometryPath({ImageGeom::k_TypeName});
+  args.insertOrAssign(ReadH5OimDataFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
+  args.insertOrAssign(ReadH5OimDataFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(k_CellDataWithSpaces));
+  args.insertOrAssign(ReadH5OimDataFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(k_CellEnsembleDataWithSpaces));
+
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
+  const auto& warnings = preflightResult.output_actions.warnings();
+  REQUIRE(warnings.size() == expectedWarnings);
+  for(const auto& warning : warnings)
+  {
+    REQUIRE(warning.code == -9593);
+    REQUIRE(warning.message.find("1 of the 2 selected scans") != std::string::npos);
+  }
+
+  const auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
+
+  const DataPath cellDataPath = geometryPath.createChildPath(k_CellDataWithSpaces);
+  REQUIRE_FALSE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::Fit)));
+  REQUIRE_FALSE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::SEMSignal)));
+
+  // The required channels are still read, slice by slice in the selected order.
+  constexpr usize k_TuplesPerScan = 186 * 151;
+  const auto& imageQuality = dataStructure.getDataRefAs<Float32ArrayType>(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality));
+  REQUIRE(imageQuality.getNumberOfTuples() == k_TuplesPerScan * scanSelections.scan_names.size());
+  usize slice = 0;
+  for(const auto& scanName : scanSelections.scan_names)
+  {
+    const ebsdlib::H5OIMReader::Pointer reader = ebsdlib::H5OIMReader::New();
+    reader->setFileName(inputFile.string());
+    reader->setHDF5Path(scanName);
+    REQUIRE(reader->readFile() >= 0);
+    const auto* sourceValuesPtr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ang::ImageQuality));
+    REQUIRE(sourceValuesPtr != nullptr);
+    for(usize pixel = 0; pixel < k_TuplesPerScan; pixel++)
+    {
+      CAPTURE(scanName, pixel);
+      REQUIRE(imageQuality[slice * k_TuplesPerScan + pixel] == sourceValuesPtr[pixel]);
+    }
+    slice++;
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+  fs::remove(inputFile);
+}
