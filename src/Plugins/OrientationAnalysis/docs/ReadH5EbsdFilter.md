@@ -73,7 +73,7 @@ Some `.h5ebsd` files do not hold every array that can be selected. For example, 
 
 + When every selected slice holds the array, the filter creates and reads it.
 + When no selected slice holds the array, the filter does not create it, and no warning is reported.
-+ When only some of the selected slices hold the array, preflight reports error `-67503` with the slices that lack it. Deselect the array, or select only slices that hold it.
++ When only some of the selected slices hold the array, preflight reports error `-67503` with the number of slices that lack it and the first of them. Deselect the array, or select only slices that hold it.
 
 % Auto generated parameter table will be inserted here
 

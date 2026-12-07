@@ -105,8 +105,7 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
   {
     const DataPath arrayPath = getInputValues()->cell_attribute_matrix_path.createChildPath(name);
     // Preflight does not create Fit or SEM Signal when a selected scan lacks the dataset.
-    const bool isOptional = name == ebsdlib::Ang::Fit || name == ebsdlib::Ang::SEMSignal;
-    if(isOptional && !getDataStructure().containsData(arrayPath))
+    if(!getDataStructure().containsData(arrayPath))
     {
       continue;
     }

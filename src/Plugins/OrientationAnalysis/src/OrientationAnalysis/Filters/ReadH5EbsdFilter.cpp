@@ -33,26 +33,6 @@ namespace
 {
 constexpr int32 k_CannotOpenFileForArrayCheck = -67502;
 constexpr int32 k_ArrayMissingFromSomeSlices = -67503;
-constexpr usize k_MaxListedSlices = 10;
-
-/**
- * @brief Lists slice numbers for an error message, at most k_MaxListedSlices of them.
- * @param slices The slice numbers.
- * @return The slice numbers separated by commas, followed by '...' when the list was cut.
- */
-std::string ListSlices(const std::vector<int32>& slices)
-{
-  std::string text;
-  for(usize index = 0; index < slices.size() && index < k_MaxListedSlices; ++index)
-  {
-    text += (index == 0 ? "" : ", ") + std::to_string(slices[index]);
-  }
-  if(slices.size() > k_MaxListedSlices)
-  {
-    text += ", ...";
-  }
-  return text;
-}
 } // namespace
 
 namespace nx::core
@@ -262,7 +242,6 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   {
     return MakePreflightErrorResult(k_CannotOpenFileForArrayCheck, fmt::format("Could not open '{}' to check which selected slices hold the selected arrays.", pReadH5EbsdFilterValue.input_file_path));
   }
-  const auto selectedSliceCount = static_cast<usize>(pReadH5EbsdFilterValue.end_slice - pReadH5EbsdFilterValue.start_slice + 1);
 
   std::vector<size_t> cDims = {1ULL};
   for(const auto& name : names)
@@ -280,15 +259,15 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
         missingSlices.push_back(slice);
       }
     }
-    if(missingSlices.size() == selectedSliceCount)
+    if(missingSlices.size() == imageGeomDims[2])
     {
       continue;
     }
     if(!missingSlices.empty())
     {
-      return MakePreflightErrorResult(k_ArrayMissingFromSomeSlices,
-                                      fmt::format("The '{}' array is missing from {} of the {} selected slices in '{}' (slices {}). Deselect the '{}' array or select only slices that hold it.", name,
-                                                  missingSlices.size(), selectedSliceCount, pReadH5EbsdFilterValue.input_file_path, ListSlices(missingSlices), name));
+      return MakePreflightErrorResult(k_ArrayMissingFromSomeSlices, fmt::format("The '{}' array is missing from {} of the {} selected slices in '{}', first from slice {}. Deselect the '{}' array or "
+                                                                                "select only slices that hold it.",
+                                                                                name, missingSlices.size(), imageGeomDims[2], pReadH5EbsdFilterValue.input_file_path, missingSlices.front(), name));
     }
     if(reader->getPointerType(name) == ebsdlib::NumericTypes::Type::Int32)
     {

@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
-#include <list>
 #include <string>
 #include <vector>
 
