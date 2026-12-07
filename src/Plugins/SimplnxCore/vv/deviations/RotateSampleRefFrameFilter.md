@@ -1,14 +1,10 @@
-# Deviations from DREAM3D 6.5.171: RotateSampleRefFrameFilter
+# Deviations from DREAM.3D v6.5.171: RotateSampleRefFrameFilter
 
-This file lists every documented behavioral difference between this SIMPLNX filter and its DREAM3D 6.5.171 equivalent.
+Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation guard, the corrected spacing for rotations that move all three axes, and the Feature Attribute Matrix default. Part 2 records three fixed SIMPLNX defects. All entries use one stable ID sequence and the filter UUID as a permanent reference.
 
-Entries are referenced by stable ID (`RotateSampleRefFrameFilter-D<N>`) from the V&V report and from public migration guidance. The ID is stable across renames; the Filter UUID field is the permanent cross-reference anchor.
+## Part 1 — Differences from DREAM.3D v6.5.171
 
-Legacy equivalent: `RotateSampleRefFrame` (SIMPL UUID `{e25d9b4c-2b37-578c-b1de-cf7032b5ef19}`) in the Sampling plugin. The four isotropic principal-axis fixtures produced identical dimensions and voxel values in simplnx and 6.5.171. D2 verifies the anisotropic three-cycle against an analytical result. See `../comparisons/RotateSampleRefFrameFilter/results.md` for the four A/B fixtures. D3 covers Feature Attribute Matrix clearing; the cell-data comparison is unchanged.
-
----
-
-## RotateSampleRefFrameFilter-D1
+### RotateSampleRefFrameFilter-D1
 
 | Field | Value |
 |---|---|
@@ -16,41 +12,120 @@ Legacy equivalent: `RotateSampleRefFrame` (SIMPL UUID `{e25d9b4c-2b37-578c-b1de-
 | **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
 | **Status** | active |
 
-**Symptom:** For a rotation that does *not* map the voxel grid onto itself — e.g. 45 degrees about Z, or 90 degrees about (111) — DREAM3D 6.5.171 runs and produces an output, whereas SIMPLNX rejects the rotation in preflight with error `-6850` (and rejects slice-by-slice on a slice-reordering rotation with `-6851`). Note the enforced domain is the full octahedral rotation group, so lossless off-principal rotations (180° about (110), 120°/240° about (111)) are *accepted*, not rejected.
+**Symptom:** DREAM.3D v6.5.171 accepts arbitrary rotation angles. SIMPLNX returns `-6850` for rotations outside the proper signed axis permutations and `-6851` when slice-by-slice operation exchanges Z with another axis.
 
-**Root cause:** Algorithmic choice. A reference-frame rotation is only a lossless re-labeling of the voxels when the rotation maps the grid onto itself (a signed axis-permutation / octahedral-group rotation). For any other rotation the nearest-neighbor resample is lossy: it enlarges the bounding box, drops and duplicates voxels, and pads the result with background (0) values — 45° about Z of a 4×3×2 test volume, for example, turns 24 voxels into 50 with 24 introduced zeros. Legacy 6.5.171 performed this lossy resample silently (its documentation only *hedged* that the filter was "verified" for 90/180 about a principal axis). SIMPLNX makes the supported domain an enforced contract via a preflight guard (`RotateSampleRefFrameFilter.cpp`, `IsLosslessGridRotation`), so the arbitrary-rotation path can no longer be reached — arguably a latent-bug fix for a filter whose purpose is a reference-frame rotation.
+**Root cause:** Algorithmic choice. SIMPLNX checks the rotation block for one signed unit entry per row and column and a determinant of +1, within tolerance `1e-4`. This includes 120-degree rotations about (111), as well as principal-axis quarter turns. The slice guard also requires the Z axis to remain on Z. Arbitrary nearest-neighbor rotations can duplicate or omit source cells and introduce zero background. DREAM.3D v6.5.171 has neither guard. DREAM3D-NX v7.4.2 contains both guards.
 
-**Affected users:** Anyone who previously fed a lossy rotation to the legacy filter (an undocumented/unsupported use). The four tested isotropic principal-axis fixtures are unaffected.
+**Affected users:** Users who request arbitrary rotations or combine a slice-axis exchange with slice-by-slice operation. `ReadH5Ebsd` calls this filter in slice-by-slice mode for recommended sample transformations and propagates its errors during import.
 
-**Blast radius — internal callers.** `ReadH5Ebsd` (`ReadH5Ebsd.cpp`) forwards the sample-reference-frame transform stored in the `.h5ebsd` file directly into this filter with slice-by-slice enabled, and propagates preflight errors. If a file's *recommended* sample transform is not a lossless, Z-preserving rotation (for example a stored 90° about X, which trips `-6851`, or any non-group angle, which trips `-6850`), the entire H5EBSD import now fails preflight with an error naming a filter the user never placed. The prior behavior was a silently corrupted (slice-pinned) import, so failing loudly is arguably correct, but the message can be confusing in that context. The practical workaround is to uncheck *Use Recommended Transformations* in `ReadH5Ebsd` (or apply the transform separately). This is called out here so the failure mode is documented rather than surprising.
+**Recommendation:** Trust SIMPLNX for the supported rotations. Use `Apply Transformation To Geometry` for arbitrary resampling. Disable `Use Recommended Transformations` in `ReadH5Ebsd` when the stored transform cannot use slice-by-slice operation, and apply the required transformation separately.
 
-**Recommendation:** Trust SIMPLNX. For an arbitrary rotation with interpolation, use the `Apply Transformation To Geometry` filter, which is designed for lossy resampling rotations (nearest-neighbor or trilinear). The legacy result for a lossy rotation was a silent lossy resample, not a faithful reference-frame rotation. For H5EBSD imports whose recommended transform is lossy, uncheck *Use Recommended Transformations* in `ReadH5Ebsd`.
-
-## RotateSampleRefFrameFilter-D2
-
-- **Filter UUID:** `d2451dc1-a5a1-4ac2-a64d-7991669dcffc`
-- **Status:** active
-- **Symptom:** DREAM3D 6.5.171 errata KI-008 assigns spacing from the wrong source axis for three-cycle rotations. Anisotropic output spacing and dimensions are wrong.
-- **Correction:** Use the source axis and column scale found when classifying the grid rotation. For R(x,y,z)=(z,x,y), spacing (2,3,5) becomes (5,2,3).
-- **Evidence:** The inline analytical regression checks dimensions and every voxel in both Direct and Scanline paths. Both paths failed before the fix. No new legacy binary comparison was run.
-- **Recommendation:** Use the corrected output. Affected anisotropic rotations intentionally differ from DREAM3D 6.5.171.
+**Evidence:** `RotateSampleRefFrameFilter.cpp::IsLosslessGridRotation` and `preflightImpl()` implement the guards. The two rejection tests check `-6850` and `-6851`; the 120-degree fixture checks acceptance and value conservation. Tagged DREAM.3D v6.5.171 source has no equivalent validation. `vv_work:RotateSampleRefFrameFilter/results.md` records four matching principal-axis cases on 2026-07-02; subsequent algorithm changes are listed in the provenance sidecar.
 
 ---
 
-## RotateSampleRefFrameFilter-D3
+### RotateSampleRefFrameFilter-D4
 
-*Added 2026-10-29 for Clear Feature Attribute Matrix.*
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D4` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+
+**Symptom:** For a rotation that moves all three axes, such as 120 degrees about (111), DREAM.3D v6.5.171 gives wrong output spacing and dimensions when the input spacing is anisotropic. SIMPLNX gives the correct spacing and dimensions.
+
+**Root cause:** Bug in DREAM.3D v6.5.171 (Known Issue KI-008), which DREAM3D-NX v7.0.0 through v7.4.2 also had. The output spacing for each axis came from the wrong source axis. The rotation R(x,y,z)=(z,x,y) on a 2×3×4 input with spacing (2,3,5) gave dimensions (7,1,5), spacing (3,5,2) and 35 cells instead of 24. SIMPLNX now classifies the transform as a grid rotation and gives each output axis the spacing and column scale of its source axis, so the result has dimensions (4,2,3) and spacing (5,2,3). Transforms that are not grid rotations keep the earlier spacing rule. The fix is in the shared `ImageRotationUtilities::CreateRotationArgs()`. It will be in the DREAM3D-NX release after v7.4.2.
+
+**Affected users:** Users who rotate an anisotropic Image Geometry with a rotation that moves all three axes. Quarter and half turns about one principal axis, and isotropic inputs, are not affected. The four saved legacy comparison fixtures are isotropic and do not cover this case.
+
+**Recommendation:** Trust SIMPLNX. The DREAM.3D v6.5.171 output has the wrong grid for these rotations.
+
+**Evidence:** `anisotropic three-cycle preserves the voxel grid` checks the dimensions, spacing and every cell value in both algorithm paths on in-memory stores; both paths failed before the fix in PR #1915 (`010b34e67`). The shared-helper tests `ImageRotationUtilities: Scaled three-cycle takes spacing from the scaled source axis` and `ImageRotationUtilities: Uneven scaling keeps the classified source axis`, and `SimplnxCore::ApplyTransformationToGeometryFilter: Uneven scaling keeps the classified source axis`, check the same helper with scaling and a small shear. No new DREAM.3D v6.5.171 binary comparison was run; the legacy source chooses each output spacing from the closest source axis to the rotated axis.
+
+---
+
+### RotateSampleRefFrameFilter-D5
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D5` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+
+**Symptom:** Native DREAM3D-NX pipelines clear the selected Feature Attribute Matrix by default. The output matrix keeps the source tuple shape but has no arrays. DREAM.3D v6.5.171 copied this matrix unchanged.
+
+**Root cause:** Algorithmic choice. A lossless rotation does not change the cell Feature Ids, Feature membership or Feature sizes. Positions and directions in the sample frame, such as Centroids, bounding boxes and AxisEulerAngles, still describe the old frame. The *Clear Feature Attribute Matrix* option (default on) recreates the selected matrix with no arrays, which forces recomputation. Clearing also removes size arrays such as NumElements. No renumbering is needed because no Feature loses cells or disappears. With Clear on, preflight returns `-67441` when the selected matrix is not a direct child of the geometry, `-67442` when it is the Cell Attribute Matrix, and `-67460` when another geometry uses it as element data. Preflight warning `-4041` lists the other Attribute Matrices that are copied unchanged. A converted DREAM.3D 6.x pipeline starts with Clear off.
+
+**Affected users:** Users of native DREAM3D-NX pipelines that use Feature data after this filter. Older native pipelines load with Clear on and need a valid Feature Attribute Matrix selection. A later filter that selects a cleared array fails preflight until the array is recomputed. Shipped pipelines set Clear off to keep their existing behavior. Converted DREAM.3D 6.x pipelines start with Clear off and match DREAM.3D v6.5.171 for Feature data.
+
+**Recommendation:** Trust SIMPLNX. Select the Feature Attribute Matrix and recompute the Feature data that later filters need. If the geometry has no Feature data, or to keep the DREAM.3D v6.5.171 behavior, turn Clear off; copied position and direction values then still describe the old sample frame.
+
+**Evidence:** Michael Jackson chose this default on 2026-10-29. PR #1913 (`098d62054`) adds the option. Ten Feature Attribute Matrix tests in `RotateSampleRefFrameTest.cpp` check both settings, the three errors and the warning; `SIMPL Backwards Compatibility` checks that conversion sets Clear off. A mutation that bypassed the Clear branch made the six Clear-on tests fail, and `Clear OFF copies Feature AM unchanged` and `SIMPL Backwards Compatibility` passed. No new DREAM.3D v6.5.171 binary comparison was run; the cell-data comparison is unchanged.
+
+---
+
+## Part 2 — SIMPLNX defects and behavior changes
+
+### RotateSampleRefFrameFilter-D2
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D2` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. |
+| **Fixed in** | DREAM3D-NX v7.4.2 |
+
+**Symptom:** A rotation with a nonzero input origin placed the output geometry at the wrong origin when the filter used the transform-derived origin.
+
+**Root cause:** Bug. Preflight added the input origin to the minimum corner of the transformed bounding box. That corner already included the input origin. Preflight now assigns the corner directly, so the stored origin agrees with the geometry used for sampling. DREAM.3D v6.5.171 does not add an input origin to an absolute transformed corner and was not affected by this defect.
+
+**Affected users:** Users with a nonzero input origin who use the transform-derived output origin. For a 3×2×1 input at (10,20,0), a 90-degree Z rotation previously stored (-12,30,0) instead of (-22,10,0).
+
+**Recommendation:** Trust SIMPLNX in DREAM3D-NX v7.4.2 or later. The output origin now uses the transformed bounding box once.
+
+**Evidence:** Direct inspection of every release source from `upstream/release/v7.0.0` through `upstream/release/v7.4.1` shows `origin +=` with origin-aware bounds; v7.4.2 assigns the bounds. PR #1651 (`790d9ca18`) contains the fix. `Class 1 - non-zero input origin` checks both origin modes and exact voxel values. Tagged legacy `Source/Plugins/Sampling/SamplingFilters/RotateSampleRefFrame.cpp` constructs coordinates without the input origin and calls `setOrigin(xMin, yMin, zMin)`.
+
+---
+
+### RotateSampleRefFrameFilter-D3
 
 | Field | Value |
 |---|---|
 | **Deviation ID** | `RotateSampleRefFrameFilter-D3` |
 | **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
 | **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
 
-**Symptom:** Native DREAM3D-NX pipelines clear the selected Feature Attribute Matrix by default. The output keeps the source tuple shape with no arrays. DREAM3D 6.5.171 copied this matrix unchanged. The rotation does not change the cell Feature Ids, Feature membership, or the real Feature sizes. Clearing removes every stored Feature array, including size arrays such as NumElements.
+**Symptom:** Copying extra geometry children could change their names or produce an invalid destination path when a child or parent name contained the source geometry name.
 
-**Root cause:** Algorithmic choice (Mike Jackson, 2026-10-29). A lossless rotation preserves Feature membership and sizes. Positions and directions in the sample frame, such as Centroids, bounding boxes, and AxisEulerAngles, still describe the old frame. Clearing forces recomputation. No Renumber option is needed because no Feature loses cells or disappears.
+**Root cause:** Bug. Preflight replaced every occurrence of the geometry name in each complete path string. For example, copying `Geom/Geom Feature Data/Geom Values` to `Geom Out` also changed both child names. `DataPath::rebase()` now changes only the source geometry path prefix, including the declared recursive paths. DREAM.3D v6.5.171 rotates its selected container in place and has no corresponding child-copy path.
 
-**Affected users:** Older native pipelines load with Clear on and need a valid Feature Attribute Matrix selection. A later filter that selects a cleared array fails preflight until it is recomputed. Shipped pipelines explicitly set Clear off to preserve their existing behavior. Converted DREAM.3D 6.x pipelines start with Clear off and still match legacy for Feature data.
+**Affected users:** Users whose geometry has additional children, or parent groups, with names that contain the geometry name. The copied object names or their destination paths could change unexpectedly.
 
-**Recommendation:** Trust SIMPLNX. Select the Feature Attribute Matrix and recompute needed Feature data after rotation. If the geometry has no Feature data, or to preserve legacy behavior, turn Clear off. Copied position and direction values still describe the old sample frame.
+**Recommendation:** Trust SIMPLNX with the fix in the DREAM3D-NX release after v7.4.2. On affected releases, use names that do not repeat the geometry name in parent or child components.
+
+**Evidence:** Each release source from `upstream/release/v7.0.0` through `upstream/release/v7.4.2` uses `StringUtilities::replace()` for copied paths. PR #1765 (`1986127eb`) replaces both sites with `DataPath::rebase()`. `Child names containing the geometry name are kept` checks declared paths and copied objects. Tagged DREAM.3D v6.5.171 source has no corresponding copy operation.
+
+---
+
+### RotateSampleRefFrameFilter-D6
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D6` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. This entry does not compare DREAM.3D v6.5.171, which builds the matrix with a different axis-angle conversion. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** A very large or very small finite rotation axis, such as (0,0,1e20) at 90 degrees, gave a wrong rotation matrix. A zero axis gave a misleading error or an invalid matrix.
+
+**Root cause:** Bug. The filter normalized the Axis-Angle axis in single precision without a check. The squared length of a large axis overflowed and that of a very small axis underflowed. In DREAM3D-NX v7.4.2 the rotation guard then rejected a valid rotation with `-6850`; earlier releases have no guard and rotated with the wrong matrix. SIMPLNX now validates the Axis-Angle value in preflight before the lossless-rotation check: a zero axis returns `-86052`, and the parameter check rejects a nonfinite value with `-86200`. The axis is scaled by its largest component and normalized in double precision. Matrices for ordinary axes are unchanged to within 2e-6. The Rotation Matrix representation ignores the Axis-Angle values.
+
+**Affected users:** Users who enter an unnormalized rotation axis with very large or very small components, or a zero axis. Ordinary axes such as (0,0,1) are not affected.
+
+**Recommendation:** Trust SIMPLNX with the fix in the DREAM3D-NX release after v7.4.2. On affected releases, enter a rotation axis with components near 1.
+
+**Evidence:** PR #1952 (`2029b0a13`) contains the fix. `Axis domain regression`, `Large axis regression`, `Execute invalid axis preserves arrays` and `Inactive axis-angle values` check the errors, the large-axis result and the inactive values. The shared-helper tests `ImageRotationUtilities: Scaled axis regression`, `ImageRotationUtilities: Axis-angle input validation` and `ImageRotationUtilities: Ordinary angle compatibility` check the helper. `upstream/release/v7.0.0` normalizes with `MatrixMath::Normalize3x1<float32>`, and `upstream/release/v7.4.2` normalizes with `FloatVec3::normalize()`.
