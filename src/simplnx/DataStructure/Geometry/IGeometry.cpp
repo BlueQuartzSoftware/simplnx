@@ -241,6 +241,7 @@ std::optional<IGeometry::IdType> IGeometry::deepCopyOwnedChild(const DataPath& c
 
 void IGeometry::copyMembersInto(IGeometry& copy, const DataPath& copyPath)
 {
+  copy.m_Units = m_Units;
   copy.m_ElementSizesId = adoptCopiedChild<Float32ArrayType>(copyPath, k_VoxelSizes);
 }
 
