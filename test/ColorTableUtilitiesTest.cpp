@@ -17,7 +17,7 @@ TEST_CASE("ColorTableUtilities::ColorPreset keeps the License text", "[simplnx][
     const Result<color_table_utilities::ColorPresetsVectorType> presetsResult = color_table_utilities::CacheAllPresets(true, false);
     REQUIRE(presetsResult.valid());
     const color_table_utilities::ColorPresetsVectorType& presetsRef = presetsResult.value();
-    const auto viridisIter = std::find_if(presetsRef.cbegin(), presetsRef.cend(), [](const color_table_utilities::ColorPreset& preset) { return preset.name == "Viridis (matplotlib)"; });
+    const auto viridisIter = std::ranges::find_if(presetsRef, [](const color_table_utilities::ColorPreset& preset) { return preset.name == "Viridis (matplotlib)"; });
     REQUIRE(viridisIter != presetsRef.cend());
     REQUIRE(viridisIter->license == "CC0");
   }
