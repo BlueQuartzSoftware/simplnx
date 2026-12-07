@@ -36,23 +36,7 @@ using namespace nx::core;
 namespace
 {
 constexpr int32 k_OptionalChannelInSomeScans = -9593;
-
-/**
- * @brief Counts the selected scans that hold the dataset '<scan>/EBSD/Data/<name>'.
- * @param filePath The OIM HDF5 file.
- * @param scanNames The selected scans.
- * @param name The dataset name.
- * @return The number of selected scans that hold the dataset.
- */
-usize CountScansWithDataset(const std::filesystem::path& filePath, const std::list<std::string>& scanNames, const std::string& name)
-{
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(filePath);
-  if(!file.isValid())
-  {
-    return 0;
-  }
-  return static_cast<usize>(std::ranges::count_if(scanNames, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
-}
+constexpr int32 k_CannotOpenFileForChannelCheck = -9594;
 } // namespace
 
 namespace nx::core
@@ -250,10 +234,17 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
 
   // Fit and SEM Signal are optional in an OIM HDF5 file. Create each one only when every selected scan holds it,
   // so that no slice of the array is left without data.
+  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pSelectedScanNamesValue.input_file_path);
+  if(!file.isValid())
+  {
+    return MakePreflightErrorResult(k_CannotOpenFileForChannelCheck, fmt::format("Could not open '{}' to check which selected scans hold the '{}' and '{}' datasets.",
+                                                                                 pSelectedScanNamesValue.input_file_path.string(), ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal));
+  }
   std::vector<std::string> skippedChannels;
   for(const std::string& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
   {
-    const usize scanCount = CountScansWithDataset(pSelectedScanNamesValue.input_file_path, pSelectedScanNamesValue.scan_names, name);
+    const auto scanCount = static_cast<usize>(
+        std::ranges::count_if(pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
     if(scanCount == pSelectedScanNamesValue.scan_names.size())
     {
       continue;
