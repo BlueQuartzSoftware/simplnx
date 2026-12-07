@@ -886,7 +886,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Selected array missing from some or 
     SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
     REQUIRE(preflightResult.output_actions.errors()[0].code == -67503);
     CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("'Fit' array is missing from 1 of the 2 selected slices"));
-    CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("first from slice 2"));
+    CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("The first slice without it is 2."));
   }
   SECTION("Missing from every selected slice")
   {

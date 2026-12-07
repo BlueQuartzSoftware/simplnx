@@ -104,7 +104,7 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
   for(const auto& [name, values] : scalarChannels)
   {
     const DataPath arrayPath = getInputValues()->cell_attribute_matrix_path.createChildPath(name);
-    // Preflight does not create Fit or SEM Signal when a selected scan lacks the dataset.
+    // Preflight creates Fit and SEM Signal only when every selected scan holds them. Skip a channel it did not create.
     if(!getDataStructure().containsData(arrayPath))
     {
       continue;

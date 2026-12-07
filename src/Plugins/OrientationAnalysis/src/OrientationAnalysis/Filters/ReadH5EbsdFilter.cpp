@@ -265,8 +265,8 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     }
     if(!missingSlices.empty())
     {
-      return MakePreflightErrorResult(k_ArrayMissingFromSomeSlices, fmt::format("The '{}' array is missing from {} of the {} selected slices in '{}', first from slice {}. Deselect the '{}' array or "
-                                                                                "select only slices that hold it.",
+      return MakePreflightErrorResult(k_ArrayMissingFromSomeSlices, fmt::format("The '{}' array is missing from {} of the {} selected slices in '{}'. The first slice without it is {}. "
+                                                                                "Deselect the '{}' array or select only slices that hold it.",
                                                                                 name, missingSlices.size(), imageGeomDims[2], pReadH5EbsdFilterValue.input_file_path, missingSlices.front(), name));
     }
     if(reader->getPointerType(name) == ebsdlib::NumericTypes::Type::Int32)
