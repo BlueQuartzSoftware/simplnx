@@ -905,8 +905,7 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
     }
     if(provisional != nullptr)
     {
-      if(Result<> r = RecordConnectedComponentCountTransfer(provisional->copyFromBuffer(planeOffset, nonstd::span<const uint32>(provPlane.data(), sliceValues)), countStatusPtr);
-         r.invalid() || (countStatusPtr != nullptr && shouldCancel))
+      if(Result<> r = provisional->copyFromBuffer(planeOffset, nonstd::span<const uint32>(provPlane.data(), sliceValues)); r.invalid())
       {
         return r;
       }
@@ -1266,8 +1265,7 @@ Result<> Pass1TwoDimensionalBlocks(const AbstractDataStore<T>& inStore, Connecte
       {
         return {};
       }
-      if(Result<> result = RecordConnectedComponentCountTransfer(provisional->copyFromBuffer(blockOffset, nonstd::span<const uint32>(provisionalBlock.data(), blockValues)), countStatusPtr);
-         result.invalid() || (countStatusPtr != nullptr && shouldCancel))
+      if(Result<> result = provisional->copyFromBuffer(blockOffset, nonstd::span<const uint32>(provisionalBlock.data(), blockValues)); result.invalid())
       {
         return result;
       }

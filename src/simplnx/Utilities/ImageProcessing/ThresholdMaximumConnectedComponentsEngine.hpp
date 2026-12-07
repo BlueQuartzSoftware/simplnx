@@ -123,7 +123,6 @@ Result<ArrayMinMax<T>> ScanThresholdMaxCC(const AbstractDataStore<T>& input, con
     const bool direct = input.getStoreType() == IDataStore::StoreType::InMemory && residentPtr != nullptr;
     StreamingScanBufferPlan plan;
     usize batchValues = std::min(total, k_ResidentBatchBytes / sizeof(T));
-    usize availableBytes = batchValues * sizeof(T);
     if(!direct)
     {
       auto planResult = CreateStreamingScanBufferPlan(input);
@@ -134,26 +133,14 @@ Result<ArrayMinMax<T>> ScanThresholdMaxCC(const AbstractDataStore<T>& input, con
       plan = std::move(planResult.value());
       AccumulateTransferResult(status, ConvertResult(std::move(planResult)));
       batchValues = std::min(total, plan.batch_values);
-      availableBytes = batchValues * sizeof(T);
     }
-    usize blockCapacity = 1 + ((batchValues - 1) / k_BlockValues);
-    if(blockCapacity <= 1 || blockCapacity > (availableBytes / sizeof(ArrayMinMax<T>)))
-    {
-      blockCapacity = 0;
-    }
-    else if(!direct)
+    const usize blockCapacity = batchValues > k_BlockValues ? 1 + ((batchValues - 1) / k_BlockValues) : 0;
+    if(blockCapacity != 0 && !direct)
     {
       // Charge the bounded summary table before selecting the owned input payload.
       const usize summaryBytes = blockCapacity * sizeof(ArrayMinMax<T>);
-      if(availableBytes - summaryBytes < sizeof(T))
-      {
-        blockCapacity = 0;
-      }
-      else
-      {
-        batchValues = (availableBytes - summaryBytes) / sizeof(T);
-        plan.reservation.shrinkTo((batchValues * sizeof(T)) + summaryBytes);
-      }
+      batchValues = ((batchValues * sizeof(T)) - summaryBytes) / sizeof(T);
+      plan.reservation.shrinkTo((batchValues * sizeof(T)) + summaryBytes);
     }
     std::vector<ArrayMinMax<T>> blocks(blockCapacity);
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays) -- A full transfer overwrites this contiguous buffer, including for bool.

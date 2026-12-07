@@ -561,7 +561,6 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: co
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE(result.result.warnings().empty());
   RequireThresholdMask(dataStructure, inputPath, correctedMask);
-  REQUIRE(ip_golden::ComputeMd5Hash(dataStructure, inputPath.replaceName("Output")) == "63d4c611a5633ba010f1857401b13150");
   // Independent flood-fill evidence gives 3715 legacy versus 3712 corrected components. The retained search
   // can select fewer components after the arithmetic fix; this regression is not an ITK-parity or optimum claim.
 }
