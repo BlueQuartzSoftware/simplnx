@@ -9,7 +9,6 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
-#include "simplnx/Utilities/ImageProcessing/ThresholdMaximumConnectedComponentsEngine.hpp"
 
 using namespace nx::core;
 
@@ -76,14 +75,6 @@ IFilter::PreflightResult ThresholdMaximumConnectedComponentsImageFilter::preflig
   const DataPath outputArrayPath = selectedInputArray.replaceName(outputArrayName);
 
   Result<OutputActions> resultOutputActions = image_processing::PreflightFullOverwriteImageFilter<image_processing::AlwaysUInt8Type>(dataStructure, selectedInputArray, imageGeomPath, outputArrayPath);
-  if(resultOutputActions.valid())
-  {
-    auto cutoffCheck = image_processing::ValidateThresholdMaxCCUpperBoundary(filterArgs.value<float64>(k_UpperBoundary_Key));
-    if(cutoffCheck.invalid())
-    {
-      return {.output_actions = MergeResults(std::move(resultOutputActions), ConvertResultTo<OutputActions>(std::move(cutoffCheck), OutputActions{}))};
-    }
-  }
   return {.output_actions = std::move(resultOutputActions)};
 }
 

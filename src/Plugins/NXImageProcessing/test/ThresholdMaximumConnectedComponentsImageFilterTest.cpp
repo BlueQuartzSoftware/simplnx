@@ -22,6 +22,7 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Filter/Parameters.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 
@@ -259,12 +260,12 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: no
   const auto args = ThresholdArguments(inputPath, {.upper_boundary = cap});
   const auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-  REQUIRE(result.output_actions.errors().front().code == -28610);
+  REQUIRE(result.output_actions.errors().front().code == k_NumberNotFinite);
   REQUIRE(result.output_actions.errors().front().message.find("Upper Boundary") != std::string::npos);
-  REQUIRE(result.output_actions.errors().front().message.find("finite cutoff") != std::string::npos);
+  REQUIRE(result.output_actions.errors().front().message.find("finite number") != std::string::npos);
   const auto execution = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
-  REQUIRE(execution.result.errors().front().code == -28610);
+  REQUIRE(execution.result.errors().front().code == k_NumberNotFinite);
   REQUIRE(dataStructure.getDataAs<IDataArray>(inputPath.replaceName("Output")) == nullptr);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -512,9 +513,9 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: co
   REQUIRE_NOTHROW(inputPtr = &dataStructure.getDataRefAs<Float32ArrayType>(inputPath));
 
   // Independent six-neighbor counts on RA-Float.nrrd give the historical and corrected cutoffs below.
-  constexpr float32 legacyThreshold = 24164.05859375F;
-  constexpr float32 correctedThreshold = 24166.107421875F;
-  constexpr float32 upperBoundary = 65536.0F;
+  constexpr float32 k_LegacyThreshold = 24164.05859375F;
+  constexpr float32 k_CorrectedThreshold = 24166.107421875F;
+  constexpr float32 k_UpperBoundary = 65536.0F;
   std::vector<uint8> legacyMask(inputPtr->getNumberOfTuples());
   std::vector<uint8> correctedMask(inputPtr->getNumberOfTuples());
   usize legacyForeground = 0;
@@ -529,8 +530,8 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: co
     allFinite = allFinite && std::isfinite(value);
     minimum = std::min(minimum, value);
     maximum = std::max(maximum, value);
-    const bool legacyInside = value >= legacyThreshold && value <= upperBoundary;
-    const bool correctedInside = value >= correctedThreshold && value <= upperBoundary;
+    const bool legacyInside = value >= k_LegacyThreshold && value <= k_UpperBoundary;
+    const bool correctedInside = value >= k_CorrectedThreshold && value <= k_UpperBoundary;
     legacyMask[index] = legacyInside ? uint8{1} : uint8{0};
     correctedMask[index] = correctedInside ? uint8{1} : uint8{0};
     legacyForeground += static_cast<usize>(legacyInside);
