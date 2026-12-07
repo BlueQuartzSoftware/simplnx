@@ -842,3 +842,68 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   REQUIRE(result.result.errors()[0].code == expectedCode);
   CHECK_THAT(result.result.errors()[0].message, Catch::Matchers::Contains(expectedText));
 }
+
+TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Selected array missing from some or all selected slices", "[OrientationAnalysis][ReadH5Ebsd]")
+{
+  // Remove Fit from slice 2 only. Slices 1 and 2 then hold Fit in some but not all of the selected slices; slice 2 alone
+  // holds no Fit at all.
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "Small_IN100_h5ebsd.tar.gz", "Small_IN100.h5ebsd");
+  const auto sourceFile = fs::path(fmt::format("{}/Small_IN100.h5ebsd", unit_test::k_TestFilesDir));
+  const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5Ebsd_MissingFit.h5ebsd";
+  fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
+  auto removeInputFile = MakeScopeGuard([&inputFile]() noexcept {
+    std::error_code errorCode;
+    fs::remove(inputFile, errorCode);
+  });
+  {
+    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::string datasetPath = fmt::format("/2/Data/{}", ebsdlib::Ang::Fit);
+    REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
+  }
+
+  ReadH5EbsdFileParameter::ValueType input;
+  input.input_file_path = inputFile.string();
+  input.euler_representation = ebsdlib::AngleRepresentation::Radians;
+  input.use_recommended_transform = false;
+  input.selected_array_names = {ebsdlib::Ang::ConfidenceIndex, constants::k_EulerAngles, ebsdlib::Ang::Fit, ebsdlib::Ang::ImageQuality, constants::k_Phases, ebsdlib::Ang::SEMSignal};
+
+  ReadH5EbsdFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  args.insertOrAssign(ReadH5EbsdFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(constants::k_DataContainerPath));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(constants::k_CellData));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
+
+  SECTION("Missing from some selected slices")
+  {
+    input.start_slice = 1;
+    input.end_slice = 2;
+    args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+
+    const auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -67503);
+    CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("'Fit' array is missing from 1 of the 2 selected slices"));
+    CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("(slices 2)"));
+  }
+  SECTION("Missing from every selected slice")
+  {
+    input.start_slice = 2;
+    input.end_slice = 2;
+    args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+
+    const auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.warnings().empty());
+
+    const auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+    const DataPath cellDataPath = constants::k_DataContainerPath.createChildPath(constants::k_CellData);
+    REQUIRE_FALSE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::Fit)));
+    REQUIRE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::SEMSignal)));
+    REQUIRE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality)));
+  }
+}

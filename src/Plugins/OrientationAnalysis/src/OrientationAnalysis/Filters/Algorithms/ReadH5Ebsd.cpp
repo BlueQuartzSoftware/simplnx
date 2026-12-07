@@ -334,6 +334,26 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
   return {};
 }
 
+/**
+ * @brief Removes the selected arrays that preflight did not create.
+ * @param selectedArrayNames Names selected for import.
+ * @param arrayNames Names of the arrays that map one to one to a dataset in each slice.
+ * @param dataStructure Contains the arrays that preflight created.
+ * @param cellAttributeMatrixPath The cell attribute matrix that holds the created arrays.
+ *
+ * Preflight does not create a selected array that no selected slice holds, so it must not be read or copied.
+ */
+void RemoveArraysNotCreated(std::set<std::string>& selectedArrayNames, const std::vector<std::string>& arrayNames, const nx::core::DataStructure& dataStructure,
+                            const nx::core::DataPath& cellAttributeMatrixPath)
+{
+  for(const auto& arrayName : arrayNames)
+  {
+    if(!dataStructure.containsData(cellAttributeMatrixPath.createChildPath(arrayName)))
+    {
+      selectedArrayNames.erase(arrayName);
+    }
+  }
+}
 } // namespace
 
 ReadH5Ebsd::ReadH5Ebsd(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ReadH5EbsdInputValues* inputValues)
@@ -385,6 +405,8 @@ Result<> ReadH5Ebsd::operator()()
     std::vector<std::string> eulerPhaseArrays = {ebsdlib::Ang::Phi1, ebsdlib::Ang::Phi, ebsdlib::Ang::Phi2, ebsdlib::Ang::PhaseData};
     std::vector<std::string> floatArrays = {ebsdlib::Ang::ImageQuality, ebsdlib::Ang::ConfidenceIndex, ebsdlib::Ang::SEMSignal, ebsdlib::Ang::Fit, ebsdlib::Ang::XPosition, ebsdlib::Ang::YPosition};
     std::vector<std::string> intArrays = {};
+    RemoveArraysNotCreated(mSelectedArrayNames, floatArrays, m_DataStructure, m_InputValues->cell_attribute_matrix_path);
+    RemoveArraysNotCreated(mSelectedArrayNames, intArrays, m_DataStructure, m_InputValues->cell_attribute_matrix_path);
     Result<> result =
         LoadEbsdData<ebsdlib::H5AngVolumeReader, ebsdlib::AngPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays, intArrays);
     if(result.invalid())
@@ -397,6 +419,8 @@ Result<> ReadH5Ebsd::operator()()
     std::vector<std::string> eulerPhaseArrays = {ebsdlib::Ctf::Euler1, ebsdlib::Ctf::Euler2, ebsdlib::Ctf::Euler3, ebsdlib::Ctf::Phase};
     std::vector<std::string> floatArrays = {ebsdlib::Ctf::MAD, ebsdlib::Ctf::X, ebsdlib::Ctf::Y};
     std::vector<std::string> intArrays = {ebsdlib::Ctf::Bands, ebsdlib::Ctf::Error, ebsdlib::Ctf::BC, ebsdlib::Ctf::BS};
+    RemoveArraysNotCreated(mSelectedArrayNames, floatArrays, m_DataStructure, m_InputValues->cell_attribute_matrix_path);
+    RemoveArraysNotCreated(mSelectedArrayNames, intArrays, m_DataStructure, m_InputValues->cell_attribute_matrix_path);
     Result<> result =
         LoadEbsdData<ebsdlib::H5CtfVolumeReader, ebsdlib::CtfPhase>(m_InputValues, m_DataStructure, eulerPhaseArrays, m_MessageHandler, mSelectedArrayNames, dcDims, floatArrays, intArrays);
     if(result.invalid())
