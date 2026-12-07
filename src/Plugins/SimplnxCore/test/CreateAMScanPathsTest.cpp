@@ -16,6 +16,8 @@
 #include "SimplnxCore/Filters/CreateAMScanPathsFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -514,4 +516,88 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
     REQUIRE(outputEdges[i] == i);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatches stay inside separate and subdivided contours", "[SimplnxCore][CreateAMScanPathsFilter]")
+{
+  // The expected hatches are worked out by hand. Hatch rows run at y = 0, 0.5, 1 and so on. A row crosses a
+  // contour edge when y lies in the half-open range [minY, maxY) of that edge, so a row along the bottom of a
+  // contour gets a hatch and a row along the top does not.
+  std::vector<float32> inputVertices;
+  std::vector<IGeometry::MeshIndexType> inputEdges;
+  // Each expected hatch is {y, smaller x, larger x}, and the list is sorted.
+  std::vector<std::array<float32, 3>> expectedHatches;
+  SECTION("Two unit squares on the same hatch rows (issue #1795)")
+  {
+    // A hatch that joins x = 1 to x = 3 crosses the gap between the squares.
+    inputVertices = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 3, 0, 0, 4, 0, 0, 4, 1, 0, 3, 1, 0};
+    inputEdges = {0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4};
+    expectedHatches = {{0.0f, 0.0f, 1.0f}, {0.0f, 3.0f, 4.0f}, {0.5f, 0.0f, 1.0f}, {0.5f, 3.0f, 4.0f}};
+  }
+  SECTION("2x2 square with a vertex at the middle of each vertical side (issue #1149)")
+  {
+    // The row y = 1 passes through both extra vertices and still spans the whole square.
+    inputVertices = {0, 0, 0, 2, 0, 0, 2, 1, 0, 2, 2, 0, 0, 2, 0, 0, 1, 0};
+    inputEdges = {0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0};
+    expectedHatches = {{0.0f, 0.0f, 2.0f}, {0.5f, 0.0f, 2.0f}, {1.0f, 0.0f, 2.0f}, {1.5f, 0.0f, 2.0f}};
+  }
+  const usize numVertices = inputVertices.size() / 3;
+  const usize numEdges = inputEdges.size() / 2;
+
+  DataStructure dataStructure;
+  auto* geomPtr = EdgeGeom::Create(dataStructure, "Polygon");
+  REQUIRE(geomPtr != nullptr);
+  auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {numVertices}, {3}, geomPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  geomPtr->setVertices(*verticesPtr);
+  for(usize i = 0; i < inputVertices.size(); i++)
+  {
+    (*verticesPtr)[i] = inputVertices[i];
+  }
+  auto* edgesPtr = IGeometry::MeshIndexArrayType::CreateWithStore<DataStore<IGeometry::MeshIndexType>>(dataStructure, "Edges", {numEdges}, {2}, geomPtr->getId());
+  REQUIRE(edgesPtr != nullptr);
+  geomPtr->setEdgeList(*edgesPtr);
+  for(usize i = 0; i < inputEdges.size(); i++)
+  {
+    (*edgesPtr)[i] = inputEdges[i];
+  }
+  auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {numEdges}, geomPtr->getId());
+  REQUIRE(edgeDataPtr != nullptr);
+  geomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
+
+  Arguments args;
+  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, std::make_any<float32>(0.5f));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_RotationAngle, std::make_any<float32>(0.0f));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_CADSliceDataContainerPath_Key, std::make_any<DataPath>(DataPath({"Polygon"})));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_CADSliceIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Polygon", "Edge Data", "Slice Ids"})));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_CADRegionIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Polygon", "Edge Data", "Part Number"})));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchDataContainerPath_Key, std::make_any<DataPath>(k_ComputedScanVectorsPath));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchAttributeMatrixName_Key, std::make_any<std::string>(k_EdgeData));
+  args.insertOrAssign(CreateAMScanPathsFilter::k_RegionIdsArrayName_Key, std::make_any<std::string>(k_RegionIdsName));
+
+  CreateAMScanPathsFilter filter;
+  auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* outputPtr = dataStructure.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
+  REQUIRE(outputPtr != nullptr);
+  const auto& outputVertices = outputPtr->getVerticesRef();
+  const auto& outputEdges = outputPtr->getEdgesRef();
+
+  // Sort the computed hatches before the comparison, so the test does not depend on scan order or direction.
+  std::vector<std::array<float32, 3>> computedHatches;
+  for(usize edge = 0; edge < outputPtr->getNumberOfEdges(); edge++)
+  {
+    const usize start = outputEdges[2 * edge];
+    const usize end = outputEdges[2 * edge + 1];
+    const float32 startX = outputVertices[3 * start];
+    const float32 endX = outputVertices[3 * end];
+    const float32 hatchY = outputVertices[3 * start + 1];
+    CAPTURE(edge);
+    REQUIRE(outputVertices[3 * end + 1] == hatchY);
+    computedHatches.push_back({hatchY, std::min(startX, endX), std::max(startX, endX)});
+  }
+  std::ranges::sort(computedHatches);
+  REQUIRE(computedHatches == expectedHatches);
 }
