@@ -1,34 +1,53 @@
 # Otsu Multiple Thresholds Image Filter
 
-Threshold an image using multiple Otsu Thresholds.
-
 ## Group (Subgroup)
 
 NXImageProcessing (Thresholding)
 
 ## Description
 
-This filter creates a labeled image that separates the input image into various classes. The filter computes the thresholds using a multi-Otsu calculator and applies those thresholds to the input image to produce class labels. The **Number Of Histogram Bins** and **Number Of Thresholds** control the calculator. The **Label Offset** is added to every output label so labels can start from a value other than zero.
+This filter separates a scalar image into intensity classes and writes an 8-bit unsigned label for each pixel.
 
-Each output voxel is assigned the index of the class its intensity falls into: the number of thresholds the value exceeds, plus the **Label Offset**. The output is always a `uint8` label image, regardless of the (numeric, single-component) input element type.
+- **Number Of Histogram Bins** sets the number of intensity intervals used to fit the thresholds. **Number Of Thresholds** sets the number of class boundaries. One threshold separates two classes.
+- **Label Offset** sets the first class label. Add the number of thresholds to the offset to find the last class label. The last label must be at most 255.
+- **Valley Emphasis** favors thresholds in sparsely populated intensity intervals. It can help when the object occupies a small part of the image.
+- **ReturnBinMidpoint** uses the midpoint of a threshold bin instead of its upper edge. The thresholds use the units of the input intensities.
 
-The highest possible label is **Label Offset** + **Number Of Thresholds**. Preflight rejects a sum above 255.
+### Input Data Warning
 
-This filter also includes an option to use the valley emphasis algorithm from H.F. Ng, "Automatic thresholding for defect detection", Pattern Recognition Letters, (27): 1644-1649, 2006. The valley emphasis algorithm is particularly effective when the object to be thresholded is small. It is turned off by default; enable it with **Valley Emphasis**.
+NaN values in the input data can lead to undefined behavior. Only finite selected samples contribute to the histogram.
 
-ITK-free, out-of-core-capable reimplementation of the legacy ITK Otsu Multiple Thresholds Image Filter. The histogram and input range are computed with bounded-memory streaming passes, so memory use stays bounded regardless of image size.
+### Mask and excluded labels
+
+Enable **Use Mask Array** to fit the thresholds from part of the image. Select a scalar Boolean or unsigned 8-bit **Mask Array** with one value per input pixel. A zero or false value excludes the pixel. Any nonzero value selects it.
+
+Each excluded pixel receives **Excluded Label**, which defaults to 255. Choose a value outside the ordinary class interval. If the mask excludes every pixel, the filter writes the excluded label throughout the output.
+
+Use the mask or an explicit exclusion rule in downstream measurements that must omit these pixels. A mask can change the thresholds and the labels of selected pixels, as Figure 1 shows.
+
+### Example of a mask changing the fitted classes
+
+Figure 1 shows a crop from the NIST melt-pool frame in the *AM Melt-Pool and Track Inspection* example. The input is the example’s **Sigmoid Contrast** array. Both runs use two thresholds, 128 histogram bins, **Valley Emphasis**, and **Label Offset** 0. The unmasked run fits all 45,720 pixels in the frame. The masked run fits the 1,925 pixels inside the rectangle.
+
+![Fig. 1. The same input crop with labels fitted to the full frame and to a rectangular mask. Blue shades show classes 0, 1, and 2. Purple shows Excluded Label 255.](Images/OtsuMultipleThresholds_MeltPoolMask.png)
+
+Pixels A and B have the same input value of 113.36183081015406. Both receive label 1 without a mask. Pixel A at (143, 40) stays inside the mask and changes to label 2 when the thresholds are fitted again. Pixel B at (157, 20) lies outside the mask and receives label 255. Coordinates are zero-based (column, row) in the full frame.
+
+### Older pipelines
+
+Pipelines saved before the mask options were added load with **Use Mask Array** off. Corrected treatment of samples on bin edges can change thresholds and labels even for finite, unmasked images. Recheck downstream selections and measurements that use these labels.
+
+Very large integer intensities can round to the same value during fitting, and an unusable intensity range can stop the filter with a numeric error.
 
 ## Algorithm
 
-For integral inputs whose observed intensity span is at most 65,535, the filter determines the input range and exact value frequencies in one global scan using a fixed 65,536-entry frequency ring, then populates the requested histogram without rereading the image. Wider integral ranges fall back to a second streaming scan after the range is known. Floating-point inputs retain the statistics scan followed by the histogram scan so their established NaN and range behavior remains unchanged.
-
-The thresholds are calculated from the fixed-size histogram and applied independently to every voxel. Disk-backed global scans use byte-capped buffers of at most 64 MiB, the frequency ring has a fixed size independent of the image volume, and the output pass uses separate bounded input and output buffers. Store transfers remain serial and memory use does not grow with the image volume.
-
-![Otsu multiple-threshold label map.](Images/OtsuThreshold.png)
+The filter groups selected finite intensities into histogram bins. It uses Otsu's method to find thresholds that separate those intensities into classes. A pixel whose intensity equals a threshold goes in the lower class.
 
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
+
+- [AM Melt-Pool and Track Inspection](https://github.com/BlueQuartzSoftware/simplnx/blob/develop/src/Plugins/NXImageProcessing/pipelines/07_AM_Melt-Pool_and_Track_Inspection/07_AM_Melt-Pool_and_Track_Inspection.md)
 
 ## License & Copyright
 

@@ -44,12 +44,28 @@ struct ArrayStatistics
   float64 sigma = 0.0;
 };
 
+/**
+ * @struct ArrayMinMax
+ * @brief Counts the samples in a native range. An empty summary contributes no bounds.
+ * @tparam T Native value type.
+ */
 template <class T>
 struct ArrayMinMax
 {
   usize count = 0;
   T min{};
   T max{};
+
+  /**
+   * @brief Includes one value selected by the caller.
+   * @param value Native sample. The caller applies any mask and nonfinite policy.
+   */
+  void addValue(T value) noexcept
+  {
+    min = count == 0 ? value : std::min(min, value);
+    max = count == 0 ? value : std::max(max, value);
+    ++count;
+  }
 };
 
 namespace detail
