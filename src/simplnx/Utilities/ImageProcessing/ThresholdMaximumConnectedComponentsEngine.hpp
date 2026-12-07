@@ -117,12 +117,12 @@ Result<ArrayMinMax<T>> ScanThresholdMaxCC(const AbstractDataStore<T>& input, con
     {
       return {{summary}};
     }
-    constexpr usize blockValues = 65536;
-    constexpr usize residentBatchBytes = 32ULL * 1024ULL * 1024ULL;
+    constexpr usize k_BlockValues = 65536;
+    constexpr usize k_ResidentBatchBytes = 32ULL * 1024ULL * 1024ULL;
     const auto* residentPtr = dynamic_cast<const DataStore<T>*>(&input);
     const bool direct = input.getStoreType() == IDataStore::StoreType::InMemory && residentPtr != nullptr;
     StreamingScanBufferPlan plan;
-    usize batchValues = std::min(total, residentBatchBytes / sizeof(T));
+    usize batchValues = std::min(total, k_ResidentBatchBytes / sizeof(T));
     usize availableBytes = batchValues * sizeof(T);
     if(!direct)
     {
@@ -136,7 +136,7 @@ Result<ArrayMinMax<T>> ScanThresholdMaxCC(const AbstractDataStore<T>& input, con
       batchValues = std::min(total, plan.batch_values);
       availableBytes = batchValues * sizeof(T);
     }
-    usize blockCapacity = 1 + ((batchValues - 1) / blockValues);
+    usize blockCapacity = 1 + ((batchValues - 1) / k_BlockValues);
     if(blockCapacity <= 1 || blockCapacity > (availableBytes / sizeof(ArrayMinMax<T>)))
     {
       blockCapacity = 0;
@@ -180,14 +180,14 @@ Result<ArrayMinMax<T>> ScanThresholdMaxCC(const AbstractDataStore<T>& input, con
       }
       else
       {
-        const usize blockCount = 1 + ((count - 1) / blockValues);
+        const usize blockCount = 1 + ((count - 1) / k_BlockValues);
         ParallelDataAlgorithm algorithm;
         algorithm.setRange(0, blockCount);
         algorithm.execute([&](const Range& range) {
           for(usize block = range.min(); block < range.max(); ++block)
           {
-            const usize offset = block * blockValues;
-            blocks[block] = ReduceThresholdMaxCCBlock(values.subspan(offset, std::min(blockValues, count - offset)), shouldCancel);
+            const usize offset = block * k_BlockValues;
+            blocks[block] = ReduceThresholdMaxCCBlock(values.subspan(offset, std::min(k_BlockValues, count - offset)), shouldCancel);
           }
         });
         for(usize block = 0; block < blockCount; ++block)
@@ -369,21 +369,23 @@ Result<> WriteThresholdMaxCC(const AbstractDataStore<T>& input, AbstractDataStor
       return status;
     }
     // A reopened destination may need the same working allowance to prepare its first write.
-    if(auto* preparationPtr = dynamic_cast<IDataStoreWritePreparation*>(&output); preparationPtr != nullptr)
+    auto preparation = PrepareStoreForWrite(output);
+    if(preparation.invalid())
     {
-      AccumulateTransferResult(status, preparationPtr->prepareForWrite());
-      if(status.invalid() || shouldCancel)
-      {
-        return status;
-      }
+      return preparation;
+    }
+    AccumulateTransferResult(status, std::move(preparation));
+    if(shouldCancel)
+    {
+      return status;
     }
     const usize total = input.getSize();
-    constexpr usize minimumValues = 65536;
-    constexpr usize preferredBytes = 32ULL * 1024ULL * 1024ULL;
+    constexpr usize k_MinimumValues = 65536;
+    constexpr usize k_PreferredBytes = 32ULL * 1024ULL * 1024ULL;
     const usize valueBytes = fillOutside ? sizeof(uint8) : sizeof(T) + sizeof(uint8);
     const uint64 usefulBytes = total > std::numeric_limits<usize>::max() / valueBytes ? std::numeric_limits<uint64>::max() : static_cast<uint64>(total) * valueBytes;
-    auto reservation = ReserveWorkingMemory(preferredBytes, usefulBytes);
-    const usize chunkValues = std::max<usize>(minimumValues, std::min(total, static_cast<usize>(std::min<uint64>(reservation.sizeBytes() / valueBytes, std::numeric_limits<usize>::max()))));
+    auto reservation = ReserveWorkingMemory(k_PreferredBytes, usefulBytes);
+    const usize chunkValues = std::max<usize>(k_MinimumValues, std::min(total, static_cast<usize>(std::min<uint64>(reservation.sizeBytes() / valueBytes, std::numeric_limits<usize>::max()))));
     reservation.shrinkTo(static_cast<uint64>(std::min(chunkValues, total)) * valueBytes);
     // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays, modernize-avoid-c-arrays) -- A full transfer overwrites this contiguous buffer, including for bool.
     auto inputPtr = fillOutside ? nullptr : std::make_unique_for_overwrite<T[]>(std::min(chunkValues, total));

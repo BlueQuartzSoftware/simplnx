@@ -135,6 +135,13 @@ private:
   bool m_WarnEveryRead = false;
   std::atomic_bool* m_CancelPtr = nullptr;
 };
+enum class ThresholdPreparationOutcome : uint8
+{
+  Success,
+  Failure,
+  EmptyFailure
+};
+
 class ThresholdPreparedOutput : public ThresholdTransferStore<uint8>, public IDataStoreWritePreparation
 {
 public:
@@ -146,7 +153,7 @@ public:
   ThresholdPreparedOutput& operator=(ThresholdPreparedOutput&&) = delete;
   usize preparations = 0;
   std::atomic_bool* cancel = nullptr;
-  bool fail = false;
+  ThresholdPreparationOutcome outcome = ThresholdPreparationOutcome::Success;
   Result<> prepareForWrite() override
   {
     ++preparations;
@@ -154,7 +161,15 @@ public:
     {
       cancel->store(true);
     }
-    Result<> result = fail ? MakeErrorResult(-97, "Injected preparation error") : Result<>{};
+    Result<> result;
+    if(outcome == ThresholdPreparationOutcome::Failure)
+    {
+      result = MakeErrorResult(-97, "Injected preparation error");
+    }
+    if(outcome == ThresholdPreparationOutcome::EmptyFailure)
+    {
+      result.expected = nonstd::make_unexpected(std::vector<Error>{});
+    }
     result.warnings().push_back({.code = -98, .message = "Injected preparation warning"});
     return result;
   }
@@ -386,11 +401,11 @@ TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: direct engine val
 
 TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: resident and owned multi-block summaries use finite native extrema", "[simplnx][ThresholdMaximumConnectedComponentsEngine]")
 {
-  constexpr usize count = 131073;
-  std::vector<float32> values(count, 0);
+  constexpr usize k_Count = 131073;
+  std::vector<float32> values(k_Count, 0);
   values.at(1) = 2;
   values.at(65536) = std::numeric_limits<float32>::quiet_NaN();
-  values.at(count - 1) = std::numeric_limits<float32>::infinity();
+  values.at(k_Count - 1) = std::numeric_limits<float32>::infinity();
   const std::atomic_bool shouldCancel{false};
   SECTION("owned bulk-transfer buffer")
   {
@@ -399,18 +414,18 @@ TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: resident and owne
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE(result.value().min == 0);
     REQUIRE(result.value().max == 2);
-    REQUIRE(result.value().count == count - 2);
+    REQUIRE(result.value().count == k_Count - 2);
   }
   SECTION("direct resident span")
   {
-    DataStore<float32> input(ShapeType{1, 1, count}, ShapeType{1}, 0.0F);
+    DataStore<float32> input(ShapeType{1, 1, k_Count}, ShapeType{1}, 0.0F);
     const auto writeResult = input.copyFromBuffer(0, nonstd::span<const float32>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
     const auto result = image_processing::detail::ScanThresholdMaxCC(input, shouldCancel);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE(result.value().min == 0);
     REQUIRE(result.value().max == 2);
-    REQUIRE(result.value().count == count - 2);
+    REQUIRE(result.value().count == k_Count - 2);
   }
 }
 
@@ -477,21 +492,26 @@ TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: preparation failu
           "[simplnx][ThresholdMaximumConnectedComponentsEngine]")
 {
   const bool fillOutside = GENERATE(false, true);
-  const bool failPrepare = GENERATE(false, true);
-  ThresholdTransferStore<int32> input({100, 102});
-  input.warnOnRead();
+  const auto outcome = GENERATE(ThresholdPreparationOutcome::Success, ThresholdPreparationOutcome::Failure, ThresholdPreparationOutcome::EmptyFailure);
+  ThresholdTransferStore<int32> input({100, 104});
+  input.warnOnEveryRead();
   ThresholdPreparedOutput output({99, 99});
   std::atomic_bool shouldCancel{false};
-  output.fail = failPrepare;
-  if(!failPrepare)
+  output.outcome = outcome;
+  if(outcome == ThresholdPreparationOutcome::Success)
   {
     output.cancel = &shouldCancel;
   }
   const auto result = image_processing::ApplyThresholdMaximumConnectedComponents(input, output, {2, 1, 1}, {.upper_boundary = fillOutside ? 99.0 : 65536.0}, shouldCancel);
-  if(failPrepare)
+  if(outcome == ThresholdPreparationOutcome::Failure)
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().at(0).code == -97);
+  }
+  else if(outcome == ThresholdPreparationOutcome::EmptyFailure)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().empty());
   }
   else
   {
@@ -503,8 +523,22 @@ TEST_CASE("simplnx::ThresholdMaximumConnectedComponentsEngine: preparation failu
   {
     codes.push_back(warning.code);
   }
-  REQUIRE(codes == (fillOutside ? std::vector<int32>{-28633, -28615, -98} : std::vector<int32>{-28633, -98}));
-  REQUIRE(input.reads() == 1);
+  std::vector<int32> expectedWarnings{1};
+  if(fillOutside)
+  {
+    REQUIRE(input.reads() == 1);
+    expectedWarnings.push_back(-28615);
+  }
+  else
+  {
+    REQUIRE(input.reads() >= 3);
+    for(usize read = 2; read <= input.reads(); ++read)
+    {
+      expectedWarnings.push_back(static_cast<int32>(read));
+    }
+  }
+  expectedWarnings.push_back(-98);
+  REQUIRE(codes == expectedWarnings);
   REQUIRE(output.preparations == 1);
   REQUIRE(output.writes() == 0);
   REQUIRE(output.getValue(0) == 99);
