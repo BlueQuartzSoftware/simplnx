@@ -16,9 +16,9 @@ Each finite, selected voxel receives the number of thresholds that its intensity
 
 The configured class interval is **Label Offset** through **Label Offset + Number Of Thresholds**, including both endpoints. The sum must not exceed 255. The filter rejects an invalid interval instead of wrapping labels. It does not renumber classes or widen the output type.
 
-### Input with NaN or infinity
+### Input Data Warning
 
-Only selected finite samples contribute to the histogram. The filter can complete with NaN or infinity in the input. Labels at these pixels have no scientific interpretation. Clean invalid intensities upstream or supply a mask that excludes them before using the labels for measurements.
+NaN values in the input data can lead to undefined behavior. Only finite selected samples contribute to the histogram.
 
 ### Explicit mask and excluded labels
 
