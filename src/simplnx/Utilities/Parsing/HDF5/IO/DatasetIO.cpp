@@ -37,6 +37,14 @@ Result<> StringDatasetError(int32 code, std::string_view operation, const std::s
   return MakeErrorResult(code, fmt::format("Cannot {} '{}'.", operation, name));
 }
 
+void AppendStringCloseError(Result<>& result, herr_t status, int32 code, std::string_view operation, const std::string& name)
+{
+  if(status < 0)
+  {
+    result = MergeResults(std::move(result), StringDatasetError(code, operation, name));
+  }
+}
+
 std::string GetNameFromFilterType(H5Z_filter_t id)
 {
   switch(id)
@@ -1918,18 +1926,9 @@ nx::core::Result<> DatasetIO::writeString(const std::string& text)
     return {};
   }();
 
-  if(closeDataset < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20606, "close HDF5 dataset", namePath));
-  }
-  if(closeSpace < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20607, "close the scalar dataspace for HDF5 dataset", namePath));
-  }
-  if(closeType < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20608, "close the string datatype for HDF5 dataset", namePath));
-  }
+  AppendStringCloseError(result, closeDataset, -20606, "close HDF5 dataset", namePath);
+  AppendStringCloseError(result, closeSpace, -20607, "close the scalar dataspace for HDF5 dataset", namePath);
+  AppendStringCloseError(result, closeType, -20608, "close the string datatype for HDF5 dataset", namePath);
   return result;
 }
 
@@ -1991,18 +1990,9 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
     return {};
   }();
 
-  if(closeType < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20617, "close the string datatype for HDF5 dataset", namePath));
-  }
-  if(closeMemSpace < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20618, "close the memory dataspace for HDF5 dataset", namePath));
-  }
-  if(closeFileSpace < 0)
-  {
-    result = MergeResults(std::move(result), StringDatasetError(-20619, "close the file dataspace for HDF5 dataset", namePath));
-  }
+  AppendStringCloseError(result, closeType, -20617, "close the string datatype for HDF5 dataset", namePath);
+  AppendStringCloseError(result, closeMemSpace, -20618, "close the memory dataspace for HDF5 dataset", namePath);
+  AppendStringCloseError(result, closeFileSpace, -20619, "close the file dataspace for HDF5 dataset", namePath);
   return result;
 }
 

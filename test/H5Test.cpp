@@ -1304,29 +1304,23 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
 TEST_CASE("DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][DatasetIO]")
 {
   const fs::path path = GetDataDir() / "dataset_write_string.h5";
-  fs::create_directories(path.parent_path());
   DatatypeFixtureFile cleanup{path};
-  {
-    auto file = hdf5::FileIO::WriteFile(path);
-    REQUIRE(file.isValid());
-    auto dataset = file.createDataset("Pipeline");
-    const auto original = dataset.writeString("original");
-    SIMPLNX_RESULT_REQUIRE_VALID(original);
-    const auto replacement = dataset.writeString("replacement");
-    SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
-    REQUIRE(replacement.errors().size() == 1);
-    CHECK(replacement.errors()[0].code == -20604);
-    CHECK(replacement.errors()[0].message.find("Pipeline") != std::string::npos);
-  }
-  auto file = hdf5::FileIO::ReadFile(path);
+  auto file = hdf5::FileIO::WriteFile(path);
   REQUIRE(file.isValid());
+  auto dataset = file.createDataset("Pipeline");
+  const auto original = dataset.writeString("original");
+  SIMPLNX_RESULT_REQUIRE_VALID(original);
+  const auto replacement = dataset.writeString("replacement");
+  SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
+  REQUIRE(replacement.errors().size() == 1);
+  CHECK(replacement.errors()[0].code == -20604);
+  CHECK(replacement.errors()[0].message.find("Pipeline") != std::string::npos);
   CHECK(file.openDataset("Pipeline").readAsString() == "original");
 }
 
 TEST_CASE("DatasetIO: a failed string vector write preserves the open dataset", "[simplnx][HDF5][DatasetIO]")
 {
   const fs::path path = GetDataDir() / "dataset_write_string_vector.h5";
-  fs::create_directories(path.parent_path());
   DatatypeFixtureFile cleanup{path};
   auto file = hdf5::FileIO::WriteFile(path);
   REQUIRE(file.isValid());
