@@ -443,7 +443,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Valid filter execution", "[Orientati
     h5ebsdParamVal.start_slice = 1;
     h5ebsdParamVal.end_slice = 117;
     h5ebsdParamVal.euler_representation = ebsdlib::AngleRepresentation::Radians;
-    h5ebsdParamVal.selected_array_names = {constants::k_ConfidenceIndex, constants::k_EulerAngles, constants::k_Fit, constants::k_ImageQuality, constants::k_Phases, constants::k_SEMSignal};
+    h5ebsdParamVal.selected_array_names = {ebsdlib::Ang::ConfidenceIndex, constants::k_EulerAngles, ebsdlib::Ang::Fit, ebsdlib::Ang::ImageQuality, constants::k_Phases, ebsdlib::Ang::SEMSignal};
     h5ebsdParamVal.use_recommended_transform = true;
 
     args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(h5ebsdParamVal));
