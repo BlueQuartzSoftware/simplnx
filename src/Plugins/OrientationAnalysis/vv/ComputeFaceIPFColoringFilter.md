@@ -1,135 +1,128 @@
 # V&V Report: ComputeFaceIPFColoringFilter
 
-|           |                          |
-|-----------|--------------------------|
-| Plugin    | OrientationAnalysis      |
-| SIMPLNX UUID | 30759600-7c02-4650-b5ca-e7036d6b568e |
-| DREAM3D 6.5.171 equivalent | GenerateFaceIPFColoring (legacy SIMPL UUID `0a121e03-3922-5c29-962d-40d88653f4b6`) |
+|        |              |
+|--------|--------------|
+| Plugin | OrientationAnalysis |
+| SIMPLNX UUID | `30759600-7c02-4650-b5ca-e7036d6b568e` |
+| SIMPLNX Human Name | Compute IPF Colors (Face) |
+| DREAM.3D v6.5.171 equivalent | `GenerateFaceIPFColoring` (SIMPL UUID `0a121e03-3922-5c29-962d-40d88653f4b6`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE     |
-| Sign-off | Michael Jackson <mike.jackson@bluequartz.net> — 2026-07-16 |
+| Status | COMPLETE |
+| Sign-off | Michael Jackson, 2026-06-30; second engineer: Nathan Young, 2026-07-10 |
 
 ## At a glance
 
-| Aspect                 | Current state            |
-|------------------------|--------------------------|
-| Algorithm Relationship | **Port** of legacy `GenerateFaceIPFColoring` — per-face IPF color math is line-for-line identical. Deltas: output split from one 6-component array into two 3-component arrays, an added Color Key choice (TSL/PUCM/Nolze-Hielscher), and the EbsdLib 3.0.0 API. The 2023 wrong-phase bug (issue #1635) was ported verbatim and is **fixed here**. |
-| Oracle (confirmed) | **Class 1 (Analytical)** + Class 4 companion — closed-form IPF corner colors on a hand-built mixed cubic/hex mesh. Public resident tests and companion disk-backed verification use these independent expectations. |
-| Code paths enumerated | The mappings below cover resident execution, phase validation, HDF5 boundaries, and admitted lookup routes. Untested guards are identified separately. |
-| Tests today | Public tests cover analytical output, phase bounds, resident scenarios, working-headroom routing, negative validation, Color-Key plumbing, and SIMPL conversion. Companion verification covers disk-backed execution across block boundaries and with limited working memory. |
-| Exemplar archive       | **None — analytical fixtures inlined.** The prior `Valid filter execution` test compared against a `SurfaceMeshFaceIPFColors` array baked into the shared `6_6_Small_IN100_GBCD.tar.gz`; that comparison was a circular oracle (filter's own pre-fix output) and is **retired**. |
-| Legacy comparison      | **Run** — SIMPLNX vs DREAM3D 6.5.171 on a hand-built cubic/hex mesh and a 756,474-face real mesh found 2 deviations. A patched local legacy build confirms the D1 root cause. Cubic coloring is identical. |
-| Bug flags              | `…-D1` — wrong-phase Laue operator on the Phase-2 side (a 6.5.171 bug, fixed). `…-D2` — hex basal IPF hue differs between EbsdLib (NX, green) and legacy EbsdLib (blue); resolved as a library convention difference — EbsdLib is canonical (3.0.0 and 3.1.0 agree), legacy is the deviation, trust SIMPLNX. Affects all hex IPF coloring. |
-| V&V phase | The original COMPLETE status and 2026-07-16 sign-off are retained. The dated OOC recertification results below are historical. This source-based mapping update adds no new execution result or sign-off. The optional documentation image remains outside this work. |
+| Aspect | Current state |
+|--------|---------------|
+| Algorithm Relationship | Minor changes to `GenerateFaceIPFColoring` in DREAM.3D v6.5.171. SIMPLNX separates the two RGB outputs, adds color keys and corrects phase handling. |
+| Oracle (confirmed) | Classes 1 and 4: exact TSL corner colors and a zero-red basal-plane invariant. One five-face fixture in `test/ComputeFaceIPFColoringTest.cpp` encodes these checks for the resident and the out-of-core algorithm. All pass in CI. |
+| Code paths enumerated | 21 of 32 exercised by the mapped tests. Gaps include invalid array types, invalid choices, read failures, memory-limited lookups, cancellation and unsupported phase or symmetry inputs. |
+| Tests today | Seven test cases cover analytical colors in both algorithm paths, phase bounds, unreferenced phases, working-memory limits, invalid selections, color-key routing and SIMPL conversion. Companion out-of-core tests in the SimplnxOoc repository replace the retired hidden boundary case. |
+| Exemplar archive | `6_6_Small_IN100_GBCD.tar.gz` supplies inputs for validation and color-key tests. The archived face colors are no longer a correctness oracle. |
+| Legacy comparison | Not run on the current algorithm. The available comparison is dated 2026-06-30; algorithm source changed after that run. |
+| Bug flags | None |
+| V&V phase | COMPLETE. The seven test cases cover the analytical oracle and both fixed defects. All pass in CI. |
 
 ## Summary
 
-`ComputeFaceIPFColoringFilter` assigns an IPF color to each side of every surface-mesh triangle. The Class 1 analytical oracle remains the primary correctness evidence. Current test mappings distinguish resident scenarios from real-HDF5 validation/computation boundaries and admitted lookup buffers. The documented DREAM3D 6.5.171 deviations remain reconciled.
+`ComputeFaceIPFColoringFilter` calculates an IPF color for each side of a surface-mesh face. A five-face analytical fixture and a basal-plane invariant check the corrections for wrong-phase coloring in the resident and the out-of-core algorithm; phase-bounds tests check the correction for out-of-range phase access. All pass in CI.
 
 ## Algorithm Relationship
 
-**Port**
+*Classification:* Minor changes
 
-*Evidence:* SIMPLNX inherits the legacy SIMPL UUID `0a121e03-3922-5c29-962d-40d88653f4b6` (see `OrientationAnalysisLegacyUUIDMapping.hpp`). The per-face coloring kernel (`CalculateFaceIPFColorsImpl::generate`) is a line-for-line translation of legacy `GenerateFaceIPFColoring.cpp`.
-
-*Port-time deltas (each assessed for output impact):*
-
-1. **Output layout** — legacy wrote a single 6-component `SurfaceMeshFaceIPFColors` array (`m_Colors[6*i+0..5]`); SIMPLNX writes two separate 3-component arrays (`FirstFaceIPFColors`, `SecondFaceIPFColors`). Pure repackaging — the six bytes per face are identical, only regrouped. No value change.
-2. **Color Key parameter** — SIMPLNX adds a TSL/PUCM/Nolze-Hielscher choice routed into `generateIPFColor(..., m_ColorKey)`; legacy always used TSL. Default (TSL) reproduces legacy output exactly; the new option is additive.
-3. **EbsdLib API** — `Ebsd::` → `ebsdlib::`, and `generateIPFColor` gained the `ColorKeyKind` argument. EbsdLib upgraded to 3.0.0. No change to the TSL color math at the standard-triangle corners used by the oracle.
-4. **Parallelization** — legacy used TBB-style parallel-for over faces. The resident SIMPLNX path uses `ParallelDataAlgorithm` with **parallelization disabled** because DataArray/DataStore access is not thread-safe, including distinct-index writes. The OOC path uses serial bulk reads and writes around admitted face and lookup buffers. Both paths retain the same per-face color calculation.
-5. **Wrong-phase bug** — the Phase-2 branch's `m_CrystalStructures[phase1]` guard and operator lookup were ported from the legacy code. **Fixed here** (`phase1`→`phase2`). A patched local legacy build confirms the root cause.
-
-*Material PRs since baseline:* #1631 (EbsdLib 3.0.0 + V&V cohort) added the Color Key option and first documented this bug with a `// KNOWN BUG` block; this V&V cycle removes that block and applies the fix.
+*Evidence:* `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/OrientationAnalysisLegacyUUIDMapping.hpp` maps the legacy UUID to this filter; the same per-side orientation calculation now uses separate RGB arrays, selectable color keys and validated phase indices.
 
 ## Oracle
 
-*Class:* **1 (Analytical)**, with a **Class 4 (Invariant)** companion.
+*Class:* 1 (Analytical), with 4 (Invariant).
 
-*Applied:* IPF color is a closed-form function of (orientation, reference direction, Laue symmetry). At the standard stereographic-triangle corners the color is a pure primary, independent of implementation: cubic-high `<100>`→(255,0,0), cubic-high `<111>`→(0,0,255), hex-high c-axis→(255,0,0), hex-high basal→(0,255,0) (red channel exactly 0, since a basal direction sits at χ = χ_max so r = 1 − χ/χ_max = 0). A 5-face hand-built mesh with corner-aligned normals (Phase 1 = cubic, Phase 2 = hex) yields fully hand-derivable expected colors for both sides of every face, and **all four** corner primaries are exercised (face 4 pins the hex c-axis red corner). Every feature carries a **distinct orientation** chosen so the corner colors remain hand-derivable (cubic: 90° about Z maps `<100>`→`<100>`, `<111>`→`<111>`; hex: 60° about c is a 6/mmm symmetry operation) — so a wrong-Euler-index defect (the Euler analogue of the #1635 phase-index bug) changes the output and fails the exact-value assertions. The Class 4 companion asserts the crispest bug signature: the hex (Phase-2) side of a basal face has red channel == 0, whereas the bug's cubic `<100>` lookup gives 255.
+*Applied:* Hand-derived TSL corner colors specify both RGB arrays on five cubic/hexagonal faces with distinct feature orientations; the hexagonal basal direction must have a zero red channel.
 
-*Encoded (public):* `test/ComputeFaceIPFColoringTest.cpp::"OrientationAnalysis::ComputeFaceIPFColoringFilter: Class 1 Oracle - mixed-phase analytical"` — checks the literal first/second RGB colors and the red-channel invariant. Historical mutation checks verified that this test **fails** (a) on Face 0's second-color red channel when the `phase1`→`phase2` fix is reverted, and (b) on the hex-side exact values when the Phase-2 branch is mutated to read feature1's Euler angles (wrong-Euler-index mutation check, run 2026-07-08).
+*Encoded:* `src/Plugins/OrientationAnalysis/test/ComputeFaceIPFColoringTest.cpp::OrientationAnalysis::ComputeFaceIPFColoringFilter: Class 1 Oracle - mixed-phase analytical` — one five-face fixture, 30 exact color-byte checks and one invariant. All pass in CI.
 
-*Companion verification:* [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4) covers real-HDF5 inputs and outputs. It checks the complete output against analytical corner colors across the public validation and computation boundaries. It also checks numerical results with limited working memory, refusal when memory is unavailable, read-failure diagnostics, warnings, and cancellation.
-
-These are behavior-based coverage descriptions, not new execution results. The public validation pass still copies the complete Feature Phases array. This coverage does not establish a bound for whole-filter memory or process RSS.
-
-*Caveat (surfaced by the legacy A/B):* the exact hex basal value `(0,255,0)` green is the **EbsdLib** assignment (canonical); legacy DREAM3D's older EbsdLib assigns the other basal corner (blue) to the same direction (deviation `-D2`). The convention-independent part of the oracle is the **red channel == 0** invariant. Both EbsdLib generations satisfy this invariant. The exact green is confirmed under EbsdLib 3.0.0 and 3.1.0.
-
-*Second-engineer review:* **Signed off by Michael Jackson (technical authority), 2026-07-16.**
+*Second-engineer review:* Nathan Young, 2026-07-10.
 
 ## Bugs found and fixed
 
-This branch fixes all defects in this table. The fix will be in the DREAM3D-NX release after v7.4.1.
+All defects in this table are fixed. The fixes will be in the DREAM3D-NX release after v7.4.2. DREAM3D-NX v7.4.2 contains the fix for `ComputeFaceIPFColoringFilter-D1`.
 
-| Deviation | Defect | Affected released versions | Resolution in this branch |
-|-----------|--------|----------------------------|---------------------------|
-| `ComputeFaceIPFColoringFilter-D1` | The second face side used the first side's Laue operator. Mixed-phase colors were wrong, and some exterior sides stayed black. | DREAM.3D 6.5.171; DREAM3D-NX v7.0.0 through v7.4.1. | The second side now uses its own phase index. The analytical oracle verifies the correction. |
+| Deviation | Defect | Affected released versions | Resolution |
+|-----------|--------|----------------------------|------------|
+| `ComputeFaceIPFColoringFilter-D1` | The second face side used the first side's symmetry operator. Mixed-phase colors were wrong, and some exterior sides stayed black. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was affected. | Each side uses its own phase and orientation. The five-face oracle checks exact colors. |
+| `ComputeFaceIPFColoringFilter-D3` | A referenced positive phase outside the ensemble range caused an out-of-bounds read. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was affected. | Validation returns `-24341` before coloring either side; it ignores unreferenced feature phases. |
 
 ## Code path coverage
 
-The table maps current source routes to named tests. Parameter validation rejects a missing face labels array. The invalid Color Key and crystal-structure guards remain untested.
+21 of 32 paths exercised. Each uncovered path has a reason below.
 
-Sources: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFaceIPFColoring.cpp`, its shared `OrientationTupleLookup.hpp`, and `ComputeFaceIPFColoringFilter.cpp` preflight/execute. Validation reads face labels in blocks of 65,536. OOC computation uses at most 262,144 faces per block and reduces the block when the admitted lookup plan requires it. The resident path uses direct array access. Short test names below use the `OrientationAnalysis::ComputeFaceIPFColoringFilter: ` prefix.
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFaceIPFColoring.cpp` (490 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFaceIPFColoringFilter.cpp` (216 lines).
 
-| #  | Phase            | Path          | Test case           |
-|----|------------------|-----------------------------------------------------------------------------------|------------------------------------------------------------------------|
-| 1  | (a) Preflight    | face label/normal tuple mismatch → error `-2430`| `Invalid filter execution` — "Inconsistent face data tuple dimensions" |
-| 2  | (a) Preflight    | feature Euler angle/phase tuple mismatch → error `-2432` | `Invalid filter execution` — "Inconsistent feature data tuple dimensions" |
-| 3  | (a) Preflight    | face labels array missing → parameter error `-204` | `Invalid filter execution` — "Missing face labels" |
-| 4  | (b) Execute      | Color Key 0/1/2 → TSL/PUCM/Nolze-Hielscher       | `ColorKey choice reaches algorithm` — all three kinds |
-| 5  | (b) Execute      | Color Key out of [0,2] → error `-24340`         | *Not directly tested. `ChoicesParameter` constrains the index; low-value.* |
-| 6  | (c) Per-face     | `feature1 > 0` → `phase1 = m_Phases[feature1]`   | `Class 1 Oracle - mixed-phase analytical` — faces 0, 2, 3     |
-| 7  | (c) Per-face     | `feature1 <= 0` → `phase1 = 0`  | `Class 1 Oracle - mixed-phase analytical` — face 1 (label −1)|
-| 8  | (c) Per-face     | `feature2 > 0` / `feature2 <= 0` → `phase2` set or 0              | `Class 1 Oracle - mixed-phase analytical` — faces 0/1 (valid), face 2 (−1)    |
-| 9  | (d) First color  | `phase1 > 0` and crystal structure valid → own-phase IPF color   | `Class 1 Oracle - mixed-phase analytical` — faces 0, 2 (cubic red), face 3 (cubic blue), face 4 (hex c-axis red) |
-| 10 | (d) First color  | `phase1 <= 0` → first color black               | `Class 1 Oracle - mixed-phase analytical` — face 1 → (0,0,0)  |
-| 11 | (e) Second color | `phase2 > 0` and `CrystalStructures[phase2]` valid → **own-phase** IPF color (fix) | `Class 1 Oracle - mixed-phase analytical` — face 0 hex green, face 1 hex green, face 3 blue     |
-| 12 | (e) Second color | `phase2 <= 0` → second color black              | `Class 1 Oracle - mixed-phase analytical` — face 2 → (0,0,0)  |
-| 13 | (d/e)            | phase valid but `CrystalStructures[phase] >= LaueGroupEnd` → color left untouched | *Not directly tested. Low-value guard for a corrupt crystal-structure index.* |
-| 14 | Validation | Referenced feature phase is outside the ensemble range | `Phase Index Bounds` — first and second feature sections |
-| 15 | Validation | Invalid unreferenced phase is ignored | Public `Unreferenced Feature Phase resident scenarios`; companion verification with limited working memory |
-| 16 | Boundary | Validation and computation boundaries preserve analytical colors across the complete output | Companion disk-backed verification in [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4) |
-| 17 | OOC lookup admission | Lookup routes preserve literal colors with limited working memory | Companion low-memory verification in [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4) |
-| 18 | OOC lookup admission | Zero or insufficient headroom returns `-24359`; resident computation does not need that grant | Public `working headroom applies only to OOC computation`; companion verification of insufficient-memory errors |
-| 19 | OOC lookup outcomes | Preserve lookup errors/path context and successful warnings; cancellation leaves output defaults and the filter returns `-1` without execution warnings | Companion read-failure, warning, and cancellation checks |
+The resident path uses direct array access with parallelization disabled. The out-of-core path reads at most 262,144 faces per block and uses a smaller block when the working-memory grant requires it. Both paths use the same per-face color calculation. Validation reads Face Labels in blocks of 65,536 and copies the complete Feature Phases array.
+
+Test names below omit `OrientationAnalysis::ComputeFaceIPFColoringFilter:`. Rows that name companion tests are not counted as exercised: those tests are in the SimplnxOoc repository, not in this filter's test file.
+
+| # | Phase | Path | Test case |
+|---|-------|------|-----------|
+| 1 | Preflight | Reject selected arrays with incompatible types or component shapes | *Not directly tested. The array-selection parameters reject these arrays; no current test selects one.* |
+| 2 | Preflight | Face Labels and Face Normals have different tuple counts → `-2430` | `Invalid filter execution` / `Inconsistent face data tuple dimensions` |
+| 3 | Preflight | Missing Face Labels → parameter error `-204` | `Invalid filter execution` / `Missing face labels` |
+| 4 | Preflight | Feature Euler Angles and Feature Phases have different tuple counts → `-2432` | `Invalid filter execution` / `Inconsistent feature data tuple dimensions` |
+| 5 | Preflight | Create two uint8 RGB arrays with the face tuple shape | `Class 1 Oracle - mixed-phase analytical` |
+| 6 | Routing | Color Key 0 selects TSL | `Class 1 Oracle - mixed-phase analytical` — exact RGB values |
+| 7 | Routing | Color Key 1 selects PUCM | `ColorKey choice reaches algorithm` — first-side array differs from TSL; no independent PUCM values |
+| 8 | Routing | Color Key 2 selects Nolze-Hielscher | `ColorKey choice reaches algorithm` — first-side array differs from TSL; no independent Nolze-Hielscher values |
+| 9 | Routing | Invalid color-key index → `-24340` | *Not directly tested. ChoicesParameter rejects an invalid index before execution.* |
+| 10 | Validation | Propagate a Feature Phases bulk-read failure | *Not directly tested. Requires an injected store read failure.* |
+| 11 | Validation | Propagate a Face Labels bulk-read failure | *Not directly tested. Requires an injected store read failure.* |
+| 12 | Validation | Skip non-positive face labels | `Class 1 Oracle - mixed-phase analytical`; `Phase Index Bounds` |
+| 13 | Validation | Accept referenced positive phases within the ensemble range | `Class 1 Oracle - mixed-phase analytical` |
+| 14 | Validation | Reject an out-of-range phase on the first side → `-24341` | `Phase Index Bounds` / `First Feature Phase returns an error` |
+| 15 | Validation | Reject an out-of-range phase on the second side → `-24341` | `Phase Index Bounds` / `Second Feature Phase returns an error` |
+| 16 | Validation | Ignore an invalid phase on an unreferenced feature | `Unreferenced Feature Phase resident scenarios` — both algorithms |
+| 17 | First color | Use the first feature's phase, Euler angles and face normal | `Class 1 Oracle - mixed-phase analytical` — cubic red/blue and hexagonal c-axis red |
+| 18 | First color | Non-positive first label gives phase zero and black | `Class 1 Oracle - mixed-phase analytical` — face 1 |
+| 19 | First color | Positive phase has an unsupported Laue index → skip color write | *Not directly tested. No fixture assigns an unsupported structure to a referenced positive phase.* |
+| 20 | Second color | Use the second feature's phase, Euler angles and reversed normal | `Class 1 Oracle - mixed-phase analytical` — hexagonal green and cubic red/blue |
+| 21 | Second color | Non-positive second label gives phase zero and black | `Class 1 Oracle - mixed-phase analytical` — face 2 |
+| 22 | Second color | Positive phase has an unsupported Laue index → skip color write | *Not directly tested. No fixture assigns an unsupported structure to a referenced positive phase.* |
+| 23 | Both colors | Positive feature label maps to a zero or negative phase → black | *Not directly tested. The black-color fixtures use non-positive feature labels.* |
+| 24 | Validation | Read full 65,536-face blocks and a partial final block | `ColorKey choice reaches algorithm` — the 756,474-face input spans both block sizes |
+| 25 | Loops | Empty face array skips validation and coloring loops | *Not directly tested. All fixtures contain faces.* |
+| 26 | Dispatch | Any out-of-core store, or a forced out-of-core algorithm, selects the block path; otherwise the resident path runs | `Class 1 Oracle - mixed-phase analytical` — both algorithm scenarios check the same exact colors |
+| 27 | Out-of-core block | Working memory admits whole lookup tables → cache Feature Phases, Euler angles and Crystal Structures | `Class 1 Oracle - mixed-phase analytical` — out-of-core algorithm scenario |
+| 28 | Out-of-core block | Working memory admits only part → gather lookup tuples per face block in pages, with a smaller block if needed | *Not directly tested in this repository. Companion tests in SimplnxOoc check exact colors with limited working memory.* |
+| 29 | Out-of-core block | Working memory admits less than one face and one lookup page → `-24359`; the resident algorithm needs no grant | `working headroom applies only to OOC computation` |
+| 30 | Out-of-core block | Lookup, face or color read or write fails → `-24350` through `-24358` with the array path; read warnings are kept | *Not directly tested in this repository. Companion read-failure and warning tests in SimplnxOoc.* |
+| 31 | Out-of-core block | Cancellation → return before the next block or lookup; outputs keep their default values | *Not directly tested in this repository. Companion cancellation tests in SimplnxOoc.* |
+| 32 | Out-of-core block | Full 262,144-face blocks and a partial final block | `ColorKey choice reaches algorithm` — out-of-core algorithm scenario on 756,474 faces; no exact values. Companion disk-backed tests in SimplnxOoc check analytical colors across both block boundaries. |
 
 ## Test inventory
 
-Public cases are in `test/ComputeFaceIPFColoringTest.cpp`. With OOC enabled, the public `test/CMakeLists.txt` registers `OrientationAnalysisOocStoreContracts`, which selects `[.OocStoreContract]`. Companion coverage is tracked in [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4). Resident scenarios alone do not prove disk-backed execution.
-
 | Test case | Status | Notes |
 |-----------|--------|-------|
-| `Class 1 Oracle - mixed-phase analytical` | new-for-V&V | Hand-built 5-face cubic/hex mesh with distinct per-feature orientations; analytical corner-primary oracle covering all four corners and the red-channel invariant. Verified to fail under both the phase-index and Euler-index mutations. |
-| `Phase Index Bounds` | current public | Checks both referenced-feature phase bounds. The fixture requires HDF5-OOC stores when that backend is available. It does not contain the unreferenced-feature success case. |
-| Companion disk-backed boundary verification | companion | Checks analytical colors across both public block boundaries and the complete output. See [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4). |
-| `Unreferenced Feature Phase resident scenarios` | current public | Runs the selected resident-store algorithm scenarios and accepts an invalid phase that no face references. |
-| `working headroom applies only to OOC computation` | current public | Exhausts shared working headroom. Checks `-24359` for the OOC algorithm on resident stores and literal red for the resident algorithm. |
-| Companion low-memory verification | companion | Checks analytical colors, insufficient-memory errors, diagnostics, warnings, and cancellation with disk-backed storage. See [BlueQuartzSoftware/SimplnxOoc#4](https://github.com/BlueQuartzSoftware/SimplnxOoc/pull/4). |
-| `Valid filter execution` | retired | Compared against `SurfaceMeshFaceIPFColors` baked into `6_6_Small_IN100_GBCD` — the filter's own pre-fix output (circular oracle). It encoded the bug on `feature1`-invalid boundary faces, so the fix correctly broke it. Superseded by the Class 1 analytical test; real-data exercise retained by the Color-Key test below. |
-| `Invalid filter execution` | current public | Checks face and feature tuple mismatches (`-2430`, `-2432`) and a missing face labels path (`-204`). |
-| `ColorKey choice reaches algorithm` | kept | Runs the filter on the full Small IN100 GBCD surface mesh three times (TSL/PUCM/NH) and asserts the outputs differ — real-data smoke test independent of any baked exemplar. |
-| `SIMPL Backwards Compatibility` | kept | 6.4 and 6.5 SIMPL JSON → Arguments round-trip. |
-
-### Historical execution evidence
-
-The following dated result refers to the former public `genuine HDF5 65536-block tail oracle`. That case was replaced by the companion verification above. The result is retained as historical evidence, not as a current test count or a new run.
-
-OOC recertification, 2026-09-18: serial CTest passed 5/5 in `NX-Com-Qt69-Vtk96-Rel` and 5/5 in `NX-Com-Qt69-Vtk96-OoC-Rel`. The new hidden boundary case passed 38 assertions in the OOC binary and is included in the OOC-only `OrientationAnalysisOocStoreContracts` CTest entry. The original report status and sign-off above are historical and unchanged.
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: Class 1 Oracle - mixed-phase analytical` | new-for-V&V | Checks 30 RGB bytes and one zero-red invariant on five faces with distinct feature orientations. Runs the resident and the out-of-core algorithm on in-memory stores. Covers D1 and the current hexagonal hue convention. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: Phase Index Bounds` | kept | Checks `-24341` for a referenced invalid phase on each side. Uses HDF5-OOC stores when that backend is available. Covers D3. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: Unreferenced Feature Phase resident scenarios` | new-for-V&V | Runs both algorithms on in-memory stores and checks success for an invalid phase that no face references. Covers D3. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: working headroom applies only to OOC computation` | new-for-V&V | Reserves all working memory. Checks `-24359` for the out-of-core algorithm and red for the resident algorithm on the same fixture. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: genuine HDF5 65536-block tail oracle` | retired | Moved to the companion out-of-core tests in the SimplnxOoc repository. They check analytical colors across the validation and computation block boundaries on disk-backed stores. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: Invalid filter execution` | kept | Three sections check one preflight error and one execute error each: `-2430` for a face tuple mismatch, `-2432` for a feature tuple mismatch and `-204` for missing Face Labels. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: ColorKey choice reaches algorithm` | kept | Runs all three color keys on Small IN100 with both algorithms. Checks equal first-side array sizes and that each nondefault first-side array differs from TSL. |
+| `OrientationAnalysis::ComputeFaceIPFColoringFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check UUID, comments, five input paths and the first output name. |
 
 ## Exemplar archive
 
-- **Archive:** None — Class 1 analytical fixtures are inlined in the test source.
-- **SHA512:** n/a
-- **Provenance:** No sidecar required (no archive owns the oracle). The retired circular-oracle situation is documented in `vv/provenance/ComputeFaceIPFColoringFilter-circular-oracle.md`.
+- **Archive:** `6_6_Small_IN100_GBCD.tar.gz`
+- **SHA512:** `543e3bdcee24ff9e5cd80dfdedc39ceef1529e7172cebd01d8e5518292ffdf4e0eb2e79d75854cb3eaca5c60e19c861ca67f369e21b81c306edb66327f47a1e3`
+- **Provenance:** `src/Plugins/OrientationAnalysis/vv/provenance/ComputeFaceIPFColoringFilter-circular-oracle.md`
 
-## Deviations from DREAM3D 6.5.171
+## Deviations from DREAM.3D v6.5.171
 
-Three-way binary comparison (6.5.171 / local patched legacy build / SIMPLNX) on a hand-built legacy-native cubic/hex mesh, plus SIMPLNX-vs-baked on the 756,474-face real mesh.
+See `vv/deviations/ComputeFaceIPFColoringFilter.md` for the root cause, affected users and recommendation for each difference. Only Part 1 entries appear here.
 
-> **Evidence (reproducible from OneDrive archive):** the A/B **fixture builder and comparison pipelines** are archived in the OneDrive verification archive (`vv_work/face_ipf/`); the measured figures below are **reproducible by re-running those generators + pipelines** against DREAM3D 6.5.171 / local patched legacy build / SIMPLNX. The rendered output snapshots and the prose `legacy_comparison_summary.md` write-up were not preserved, so the byte-level figures are reproducible rather than directly archived as result files. This A/B is **corroborating, not load-bearing**: the `phase1`→`phase2` fix is independently verified by the Class 1 analytical oracle (mutation-tested), which is the primary correctness evidence.
-
-- `ComputeFaceIPFColoringFilter-D1` — Phase-2 face side colored with Phase-1's Laue symmetry operator (and left black on `feature1`-invalid boundary faces). The #1635 bug; 6.5.171 reproduces it; SIMPLNX and a patched local legacy build correct it. 120,000/756,474 faces affected on real data (reproducible from the archived A/B generators). See `vv/deviations/ComputeFaceIPFColoringFilter.md`.
-- `ComputeFaceIPFColoringFilter-D2` — hex basal IPF hue differs between EbsdLib 3.0.0 (SIMPLNX, green) and legacy EbsdLib (6.5.171 and the patched local build, blue); a library deviation affecting all hex IPF coloring, flagged for review.
-
-*Note:* SIMPLNX-written `.dream3d` files are, by design, not readable by legacy DREAM3D 6.5.171 (the FileVersion dataset gates this), so the legacy A/B input was authored directly in legacy format with the `legacy_dream3d` writer — the standard approach for legacy comparisons.
+| Deviation | Observed difference |
+|-----------|---------------------|
+| `ComputeFaceIPFColoringFilter-D1` | SIMPLNX uses each side's own symmetry operator; DREAM.3D v6.5.171 uses the first phase on the second side. |
+| `ComputeFaceIPFColoringFilter-D2` | The tested hexagonal basal direction is green in SIMPLNX and blue with the legacy library after correction of D1 in a local proof version. |
+| `ComputeFaceIPFColoringFilter-D4` | SIMPLNX writes two three-component RGB arrays; DREAM.3D v6.5.171 writes one six-component array. |
+| `ComputeFaceIPFColoringFilter-D5` | SIMPLNX adds PUCM and Nolze-Hielscher color keys; DREAM.3D v6.5.171 uses TSL only. |
