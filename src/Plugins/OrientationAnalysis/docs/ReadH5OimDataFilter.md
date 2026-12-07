@@ -43,7 +43,7 @@ Phase values are clamped and Euler components are interleaved into their output 
 
 ### Optional Fit and SEM Signal
 
-Some OIM HDF5 files do not contain the *Fit* or *SEM Signal* datasets. The filter creates the *Fit* array only when every selected scan contains a *Fit* dataset, and the same rule applies to *SEM Signal*. When only some of the selected scans contain the dataset, preflight reports warning `-9593` and the array is not created. All other arrays are required, and a missing one is an error.
+Some OIM HDF5 files do not contain the *Fit* or *SEM Signal* datasets. The filter creates the *Fit* array only when every selected scan contains a *Fit* dataset, and the same rule applies to *SEM Signal*. When only some of the selected scans contain the dataset, preflight reports warning `-9593` and the array is not created. All other scalar channels are required, and a missing one is an error.
 
 ### X Position and Y Position
 

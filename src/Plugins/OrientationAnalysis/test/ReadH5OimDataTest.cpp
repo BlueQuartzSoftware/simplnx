@@ -891,25 +891,16 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal
   REQUIRE_FALSE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::Fit)));
   REQUIRE_FALSE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::SEMSignal)));
 
-  // The required channels are still read, slice by slice in the selected order.
+  // The required channels are still read for every selected scan. The stacking-order test checks every pixel; here the
+  // first Image Quality value of each slice (the same in both scans of EdaxOIMData.h5) shows that the import continued.
   constexpr usize k_TuplesPerScan = 186 * 151;
+  constexpr float32 k_FirstImageQuality = 4514.3828125f;
   const auto& imageQuality = dataStructure.getDataRefAs<Float32ArrayType>(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality));
   REQUIRE(imageQuality.getNumberOfTuples() == k_TuplesPerScan * scanSelections.scan_names.size());
-  usize slice = 0;
-  for(const auto& scanName : scanSelections.scan_names)
+  for(usize slice = 0; slice < scanSelections.scan_names.size(); slice++)
   {
-    const ebsdlib::H5OIMReader::Pointer reader = ebsdlib::H5OIMReader::New();
-    reader->setFileName(inputFile.string());
-    reader->setHDF5Path(scanName);
-    REQUIRE(reader->readFile() >= 0);
-    const auto* sourceValuesPtr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ang::ImageQuality));
-    REQUIRE(sourceValuesPtr != nullptr);
-    for(usize pixel = 0; pixel < k_TuplesPerScan; pixel++)
-    {
-      CAPTURE(scanName, pixel);
-      REQUIRE(imageQuality[slice * k_TuplesPerScan + pixel] == sourceValuesPtr[pixel]);
-    }
-    slice++;
+    CAPTURE(slice);
+    REQUIRE(imageQuality[slice * k_TuplesPerScan] == k_FirstImageQuality);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
   fs::remove(inputFile);
