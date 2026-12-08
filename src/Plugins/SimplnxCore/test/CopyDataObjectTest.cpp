@@ -5,6 +5,8 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -75,6 +77,33 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter(Valid Execution)", "[SimplnxCore][C
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::CopyDataObjectFilter preserves geometry length units", "[SimplnxCore][CopyDataObjectFilter]")
+{
+  DataStructure dataStructure;
+  const DataPath vertexPath({"Points"});
+  const DataPath imagePath({"Image"});
+  CreateVertexGeometryAction createPoints(vertexPath, 2, "Vertex Data", VertexGeom::k_SharedVertexListName, IGeometry::LengthUnit::Millimeter);
+  auto pointsResult = createPoints.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(pointsResult);
+  CreateImageGeometryAction createImage(imagePath, {2, 3, 1}, {0, 0, 0}, {0.5F, 0.5F, 1.0F}, "Cell Data", IGeometry::LengthUnit::Micrometer);
+  auto imageResult = createImage.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(imageResult);
+
+  CopyDataObjectFilter filter;
+  Arguments args;
+  args.insert(CopyDataObjectFilter::k_DataPath_Key, std::make_any<MultiPathSelectionParameter::ValueType>({vertexPath, imagePath}));
+  args.insert(CopyDataObjectFilter::k_NewPathSuffix_Key, std::make_any<std::string>("_COPY"));
+  auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const auto* pointsCopyPtr = dataStructure.getDataAs<VertexGeom>(DataPath({"Points_COPY"}));
+  const auto* imageCopyPtr = dataStructure.getDataAs<ImageGeom>(DataPath({"Image_COPY"}));
+  REQUIRE(pointsCopyPtr != nullptr);
+  REQUIRE(imageCopyPtr != nullptr);
+  CHECK(pointsCopyPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
+  CHECK(imageCopyPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
 }
 
 TEST_CASE("SimplnxCore::CopyDataObjectFilter(Invalid Parameters)", "[SimplnxCore][CopyDataObjectFilter]")
