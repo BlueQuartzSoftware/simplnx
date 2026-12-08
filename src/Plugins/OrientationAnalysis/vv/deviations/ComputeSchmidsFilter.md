@@ -24,7 +24,7 @@ The old-to-correct value ratios are `sqrt(3)/1.732f = 1.0000293384785181` for th
 
 **Recommendation:** Trust SIMPLNX in DREAM3D-NX v7.4.2 or later. Its full-precision calculation agrees with the analytical expectations in `ComputeSchmidsTest.cpp`.
 
-**Evidence:** The filter and dependency declarations were read at every `upstream/release/v7.0.0` through `upstream/release/v7.4.2`. Their EbsdLib requirements are 1.0.35, 1.0.37, 1.0.38, 1.0.39, 1.0.40, 2.1.0 and 3.1.2. The corresponding tagged `Source/EbsdLib/LaueOps/CubicOps.cpp` sources retain the literals through 2.1.0; 3.1.1 and 3.1.2 use exact constants. DREAM.3D tag `v6.5.171`, `Source/OrientationLib/LaueOps/CubicOps.cpp`, contains the literals. `vv_work:ComputeSchmidsFilter/predictions.txt` has a post-run amendment dated 2026-08-20, and the NX logs identify a build from that date. The stock legacy runner identifies `SIMPLib Version 1.2.828` in `vv_work:ComputeSchmidsFilter/logs/legacy_auto_123.log`. `vv_work:ComputeSchmidsFilter/results_compare.txt` records 10 pipeline pairs and zero prediction failures, including the expected override-index difference. The largest recorded automatic-path ratio residual is `9.638e-8`; the largest override float difference is `1.788e-7` relative. This comparison predates algorithm change `95768c9a8` (PR #1723, 2026-08-27). Current test source matches CI commit `419f9db35`. All pass in CI at `419f9db35`.
+**Evidence:** The filter and dependency declarations were read at every `upstream/release/v7.0.0` through `upstream/release/v7.4.2`. Their EbsdLib requirements are 1.0.35, 1.0.37, 1.0.38, 1.0.39, 1.0.40, 2.1.0 and 3.1.2. The corresponding tagged `Source/EbsdLib/LaueOps/CubicOps.cpp` sources retain the literals through 2.1.0; 3.1.1 and 3.1.2 use exact constants. DREAM.3D tag `v6.5.171`, `Source/OrientationLib/LaueOps/CubicOps.cpp`, contains the literals. `vv_work:ComputeSchmidsFilter/predictions.txt` has a post-run amendment dated 2026-08-20, and the NX logs identify a build from that date. The stock legacy runner identifies `SIMPLib Version 1.2.828` in `vv_work:ComputeSchmidsFilter/logs/legacy_auto_123.log`. `vv_work:ComputeSchmidsFilter/results_compare.txt` records 10 pipeline pairs and zero prediction failures, including the expected override-index difference. The largest recorded automatic-path ratio residual is `9.638e-8`; the largest override float difference is `1.788e-7` relative. This comparison predates algorithm change `95768c9a8` (PR #1723, 2026-08-27). Current test source matches CI commit `419f9db35`. All pass in CI at `419f9db35`. On 2026-12-07 both storage modes reproduced all nine archived outputs. The reported stock comparison still applies (`vv_work:ComputeSchmidsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -46,7 +46,7 @@ The old-to-correct value ratios are `sqrt(3)/1.732f = 1.0000293384785181` for th
 
 **Recommendation:** Trust SIMPLNX. Use phase and crystal-structure validity to identify skipped features; do not depend on the undocumented `-301` value.
 
-**Evidence:** DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindSchmids.cpp`, explicitly initializes both angles to `-301`. Released SIMPLNX filter sources never request that value. The v7.0.0 algorithm zeros Feature 0 and its core store initializes skipped rows to zero. `vv_work:ComputeSchmidsFilter/results_compare.txt` records the `-301` versus zero differences for the 2026-08-20 fixture. `options, skip path and phase guards` now asserts every skipped row in a 20,000-feature fixture.
+**Evidence:** DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindSchmids.cpp`, explicitly initializes both angles to `-301`. Released SIMPLNX filter sources never request that value. The v7.0.0 algorithm zeros Feature 0 and its core store initializes skipped rows to zero. `vv_work:ComputeSchmidsFilter/results_compare.txt` records the `-301` versus zero differences for the 2026-08-20 fixture. `options, skip path and phase guards` now asserts every skipped row in a 20,000-feature fixture. On 2026-12-07 both storage modes reproduced all nine archived outputs. The reported stock comparison still applies (`vv_work:ComputeSchmidsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -92,7 +92,7 @@ Both applications store cosines in automatic mode and radians in override mode. 
 
 **Recommendation:** Either interface is acceptable. Use the actual output names and error codes, and interpret angle components according to the selected mode.
 
-**Evidence:** `FindSchmids.cpp` at DREAM.3D tag `v6.5.171` and current `ComputeSchmidsFilter.cpp` define these defaults and errors. `ComputeSchmidsTest.cpp` checks the positive-factor identities, the zero override sentinel and error `-13500`. `vv_work:ComputeSchmidsFilter/results_compare.txt` and the `legacy_override_badnormal.log`/`nx_override_badnormal.log` files in its `logs/` directory record the comparison.
+**Evidence:** `FindSchmids.cpp` at DREAM.3D tag `v6.5.171` and current `ComputeSchmidsFilter.cpp` define these defaults and errors. `ComputeSchmidsTest.cpp` checks the positive-factor identities, the zero override sentinel and error `-13500`. `vv_work:ComputeSchmidsFilter/results_compare.txt` and the `legacy_override_badnormal.log`/`nx_override_badnormal.log` files in its `logs/` directory record the comparison. On 2026-12-07 DREAM3D-NX ran the ten cases again in-core and out-of-core. Nine outputs are unchanged. Both modes again rejected the nonperpendicular override with `-13500` and wrote no output. DREAM.3D v6.5.171 rejected it with `-1001` (ComputeSchmidsFilter-D4) (`vv_work:ComputeSchmidsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -112,7 +112,7 @@ Both applications store cosines in automatic mode and radians in override mode. 
 
 **Recommendation:** Either result is acceptable. Interpret an override index with the library that produced it; do not treat it as a portable physical label or a unique maximizing operator.
 
-**Evidence:** `vv_work:ComputeSchmidsFilter/symop_order.txt` gives the SIMPLNX tie set `{3,6,8,9,11,14}` and the legacy tie set `{8,9,10,12,14,16}`. Its companion `symop_order.py` reads the source tables. `vv_work:ComputeSchmidsFilter/results_compare.txt` records the index difference and matching physical factors within float precision. `override slip system path` pins index 3 for the current table order.
+**Evidence:** `vv_work:ComputeSchmidsFilter/symop_order.txt` gives the SIMPLNX tie set `{3,6,8,9,11,14}` and the legacy tie set `{8,9,10,12,14,16}`. Its companion `symop_order.py` reads the source tables. `vv_work:ComputeSchmidsFilter/results_compare.txt` records the index difference and matching physical factors within float precision. `override slip system path` pins index 3 for the current table order. On 2026-12-07 both storage modes reproduced all nine archived outputs. The reported stock comparison still applies (`vv_work:ComputeSchmidsFilter/recheck_2026-12-07/`).
 
 ---
 
