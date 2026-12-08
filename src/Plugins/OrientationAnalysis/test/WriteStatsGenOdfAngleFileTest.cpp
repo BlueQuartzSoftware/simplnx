@@ -283,7 +283,7 @@ TEST_CASE("OrientationAnalysis::WriteStatsGenOdfAngleFileFilter: InValid Filter 
 
   SECTION("input cell data arrays have mismatching tuples")
   {
-    auto* invalidPhaseArrayPtr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, "Invalid_Phases_Array", std::vector<usize>{50, 50, 1}, std::vector<usize>{1});
+    UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, "Invalid_Phases_Array", std::vector<usize>{50, 50, 1}, std::vector<usize>{1});
 
     args.insertOrAssign(WriteStatsGenOdfAngleFileFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Invalid_Phases_Array"})));
   }

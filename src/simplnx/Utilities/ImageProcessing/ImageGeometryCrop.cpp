@@ -193,7 +193,6 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
     }
 
     // if we have made it here the coordinate bounds are valid so figure out and assign index values to xMax, xMin, ...
-    auto srcSpacing = srcImageGeomPtr->getSpacing();
     xMin = (pCropXDim && minCropCoord[0] >= srcOrigin[0]) ? static_cast<uint64>(std::floor((minCropCoord[0] - srcOrigin[0]) / spacing[0])) : 0;
     yMin = (pCropYDim && minCropCoord[1] >= srcOrigin[1]) ? static_cast<uint64>(std::floor((minCropCoord[1] - srcOrigin[1]) / spacing[1])) : 0;
     zMin = (pCropZDim && minCropCoord[2] >= srcOrigin[2]) ? static_cast<uint64>(std::floor((minCropCoord[2] - srcOrigin[2]) / spacing[2])) : 0;

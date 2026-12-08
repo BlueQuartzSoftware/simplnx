@@ -82,7 +82,7 @@ DataStructure CreateDataStructure()
   DataStructure dataStructure;
   AttributeMatrix* am1Ptr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {10ULL});
   const auto am1Id = am1Ptr->getId();
-  AttributeMatrix* am2Ptr = AttributeMatrix::Create(dataStructure, k_NumericMatrix, {1ULL});
+  AttributeMatrix::Create(dataStructure, k_NumericMatrix, {1ULL});
   Float32ArrayType* array1Ptr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_InputArray1, {10}, {1}, am1Id);
   array1Ptr->fill(-12);
   UInt32ArrayType* array2Ptr = UInt32ArrayType::CreateWithStore<UInt32DataStoreType>(dataStructure, k_InputArray2, {10}, {1}, am1Id);
@@ -257,7 +257,6 @@ static void MultiComponentArrayCalculatorTest()
     IFilter::ExecuteResult results = CreateAndExecuteArrayCalculatorFilter("\"4\" + 2", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter);
 
     UInt32ArrayType* nArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_NumberArrayPath);
-    UInt32ArrayType* sArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_SignArrayPath);
     Float64ArrayType* arrayPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_VALID(results.result);
@@ -317,9 +316,6 @@ static void MultiComponentArrayCalculatorTest()
   {
     IFilter::ExecuteResult results = CreateAndExecuteArrayCalculatorFilter(R"("4" + "*"[1])", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter);
 
-    UInt32ArrayType* nArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_NumberArrayPath);
-    UInt32ArrayType* sArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_SignArrayPath);
-
     SIMPLNX_RESULT_REQUIRE_INVALID(results.result);
     REQUIRE(results.result.errors()[0].code == static_cast<int32>(CalculatorErrorCode::InconsistentCompDims));
   }
@@ -327,9 +323,6 @@ static void MultiComponentArrayCalculatorTest()
   SECTION("Multi-Component Out of bounds error")
   {
     IFilter::ExecuteResult results = CreateAndExecuteArrayCalculatorFilter(R"("4"[0] + "*"[3])", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter);
-
-    UInt32ArrayType* nArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_NumberArrayPath);
-    UInt32ArrayType* sArrayPtr = dataStructure.getDataAs<UInt32ArrayType>(k_SignArrayPath);
 
     SIMPLNX_RESULT_REQUIRE_INVALID(results.result);
     REQUIRE(results.result.errors()[0].code == static_cast<int32>(CalculatorErrorCode::ComponentOutOfRange));

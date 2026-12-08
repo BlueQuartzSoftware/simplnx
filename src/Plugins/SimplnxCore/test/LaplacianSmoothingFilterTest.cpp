@@ -65,7 +65,6 @@ TEST_CASE("SimplnxCore::LaplacianSmoothingFilter", "[SurfaceMeshing][LaplacianSm
   {
     DataPath triangleGeometryPath({triangleGeometryName});
 
-    DataObject::IdType triangleGeometryId = dataStructure.getId(triangleGeometryPath).value();
     DataPath vertexDataGroupPath = triangleGeometryPath.createChildPath(triangleVertexDataGroupName);
     DataObject::IdType vertexDataGroupId = dataStructure.getId(vertexDataGroupPath).value();
 

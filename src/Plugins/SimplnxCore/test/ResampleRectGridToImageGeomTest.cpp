@@ -172,7 +172,7 @@ TEST_CASE("SimplnxCore::ResampleRectGridToImageGeomFilter: Valid Filter Executio
       stringArrayValues[i] = "String_" + string_utilities::Number(factor);
     }
 
-    const auto* stringArrayPtr = StringArray::CreateWithValues(dataStructure, k_StringArrayName, cellDataAM.getShape(), stringArrayValues, cellDataAM.getId());
+    StringArray::CreateWithValues(dataStructure, k_StringArrayName, cellDataAM.getShape(), stringArrayValues, cellDataAM.getId());
   }
 
   // Create default Parameters for the filter.

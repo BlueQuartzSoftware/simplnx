@@ -602,11 +602,23 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
      * Get dataspace and allocate memory for read buffer.
      */
     hid_t dataspaceID = H5Dget_space(datasetId);
+    hid_t memtype = -1;
+    // Closes every handle opened here, on each return path.
+    auto closeHandles = [&]() {
+      if(memtype >= 0)
+      {
+        H5Tclose(memtype);
+      }
+      if(dataspaceID >= 0)
+      {
+        H5Sclose(dataspaceID);
+      }
+      H5Tclose(typeID);
+    };
     int nDims = H5Sget_simple_extent_dims(dataspaceID, dims, nullptr);
     if(nDims != 1)
     {
-      // H5Sclose(dataspaceID);
-      // H5Tclose(typeID);
+      closeHandles();
       std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Number of dims should be 1 but it was " << nDims << ". Returning early. Is your data file correct?" << '\n';
       return {};
     }
@@ -616,22 +628,21 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     /*
      * Create the memory datatype.
      */
-    hid_t memtype = H5Tcopy(H5T_C_S1);
-    herr_t status = H5Tset_size(memtype, H5T_VARIABLE);
-
-    H5T_cset_t characterSet = H5Tget_cset(typeID);
-    status = H5Tset_cset(memtype, characterSet);
+    memtype = H5Tcopy(H5T_C_S1);
+    if(memtype < 0 || H5Tset_size(memtype, H5T_VARIABLE) < 0 || H5Tset_cset(memtype, H5Tget_cset(typeID)) < 0)
+    {
+      closeHandles();
+      std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Error creating the string memory type for dataset (" << getNamePath() << ")" << '\n';
+      return {};
+    }
 
     /*
      * Read the data.
      */
-    status = H5Dread(datasetId, memtype, H5S_ALL, H5S_ALL, H5P_DEFAULT, static_cast<void*>(rData.data()));
-    if(status < 0)
+    if(H5Dread(datasetId, memtype, H5S_ALL, H5S_ALL, H5P_DEFAULT, static_cast<void*>(rData.data())) < 0)
     {
-      status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
-      H5Sclose(dataspaceID);
-      H5Tclose(typeID);
-      H5Tclose(memtype);
+      H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
+      closeHandles();
       std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Error reading Dataset at locationID (" << getParentId() << ") with object name (" << getNamePath() << ")" << '\n';
       return {};
     }
@@ -641,7 +652,6 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     strings.resize(dims[0]);
     for(size_t i = 0; i < dims[0]; i++)
     {
-      // printf("%s[%d]: %s\n", "VlenStrings", i, rData[i].p);
       strings[i] = std::string(rData[i]);
     }
     /*
@@ -650,7 +660,8 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
      * Also note that we must still free the array of pointers stored
      * in rData, as H5Tvlen_reclaim only frees the data these point to.
      */
-    status = H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
+    H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
+    closeHandles();
   }
 
   return strings;
@@ -2071,9 +2082,10 @@ std::string DatasetIO::getFilterName() const
       unsigned int filterConfig = 0;
       size_t cdNElements = 0;
       char name[1024];
-      H5Z_filter_t filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, nullptr, std::size(name) / sizeof(*name), name, &filterConfig);
+      // The first call reads only the number of client data values.
+      H5Pget_filter2(cpListId, j, &flags, &cdNElements, nullptr, std::size(name) / sizeof(*name), name, &filterConfig);
       std::vector<unsigned int> cdValues(cdNElements);
-      filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, cdValues.data(), std::size(name) / sizeof(*name), name, &filterConfig);
+      const H5Z_filter_t filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, cdValues.data(), std::size(name) / sizeof(*name), name, &filterConfig);
       if(j != 0)
       {
         filterNames += ", ";

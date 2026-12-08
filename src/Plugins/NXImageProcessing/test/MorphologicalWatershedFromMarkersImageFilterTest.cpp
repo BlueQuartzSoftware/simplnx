@@ -624,11 +624,6 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: ITK 
   REQUIRE(markerArray.getNumberOfComponents() == 1);
   REQUIRE(markerArray.getNumberOfTuples() == grayArray.getNumberOfTuples());
 
-  const SizeVec3Type dims = dataStructure.getDataRefAs<ImageGeom>(geom).getDimensions();
-  const usize dx = dims[0];
-  const usize dy = dims[1];
-  const usize dz = dims[2];
-
   auto materialize = [](const IDataArray& arr) {
     const auto& store = arr.getIDataStoreRefAs<AbstractDataStore<uint8>>();
     std::vector<uint8> v(store.getSize());

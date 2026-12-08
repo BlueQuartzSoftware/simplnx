@@ -423,8 +423,12 @@ TEST_CASE("Array")
   REQUIRE(v1[1] == 2);
   REQUIRE(v1[2] == 3);
 
-  auto v1Tuple = v1.toTuple();
-  FloatVec3Type v1F32 = v1.convertType<float>();
+  const auto v1Tuple = v1.toTuple();
+  REQUIRE(v1Tuple == std::make_tuple(1, 2, 3));
+  const FloatVec3Type v1F32 = v1.convertType<float>();
+  REQUIRE(v1F32[0] == 1.0F);
+  REQUIRE(v1F32[1] == 2.0F);
+  REQUIRE(v1F32[2] == 3.0F);
 
   FloatVec3Type v2(-3.0F, -4.0F, -5.0F);
   FloatVec3Type cross = vec0.cross(v2);

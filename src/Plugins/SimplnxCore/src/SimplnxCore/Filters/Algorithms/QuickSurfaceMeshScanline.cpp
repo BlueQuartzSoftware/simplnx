@@ -396,14 +396,7 @@ Result<> QuickSurfaceMeshScanline::operator()()
     return sentinelCheck;
   }
 
-  auto& grid = m_DataStructure.getDataRefAs<IGridGeometry>(m_InputValues->grid_geom_data_path);
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
-
-  SizeVec3Type udims = grid.getDimensions();
-
-  usize xP = udims[0];
-  usize yP = udims[1];
-  usize zP = udims[2];
 
   MeshIndexType nodeCount = 0;
   MeshIndexType triangleCount = 0;

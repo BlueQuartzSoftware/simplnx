@@ -58,7 +58,6 @@ Result<> WriteHeader(const DataStructure& dataStructure, const WriteSPParksSites
 Result<> WriteFile(const DataStructure& dataStructure, const WriteSPParksSitesInputValues* inputValues, std::ofstream& outfile, const IFilter::MessageHandler& messageHandler,
                    const std::atomic_bool& shouldCancel)
 {
-  SizeVec3Type dims = dataStructure.getDataAs<ImageGeom>(inputValues->image_geom_path)->getDimensions();
   const auto& featureIds = dataStructure.getDataAs<Int32ArrayType>(inputValues->feature_ids_array_path)->getDataStoreRef();
 
   size_t totalpoints = featureIds.getNumberOfTuples();

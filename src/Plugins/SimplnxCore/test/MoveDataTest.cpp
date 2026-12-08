@@ -30,15 +30,15 @@ constexpr StringLiteralType k_DataArray1Name = "Array1";
 DataStructure CreateDataStructure()
 {
   DataStructure data;
-  auto* group1Ptr = DataGroup::Create(data, k_Group1Name);
+  DataGroup::Create(data, k_Group1Name);
   auto* group2Ptr = DataGroup::Create(data, k_Group2Name);
   auto* group3Ptr = DataGroup::Create(data, k_Group3Name, group2Ptr->getId());
   auto* group4Ptr = DataGroup::Create(data, k_Group4Name, group2Ptr->getId());
 
-  auto* am1Ptr = AttributeMatrix::Create(data, k_AM1Name, std::vector<usize>{2});
+  AttributeMatrix::Create(data, k_AM1Name, std::vector<usize>{2});
 
   auto dataStore = std::make_unique<DataStore<uint8>>(std::vector<usize>{20}, std::vector<usize>{3}, 0);
-  auto* dataArray1Ptr = DataArray<uint8>::Create(data, k_DataArray1Name, std::move(dataStore));
+  DataArray<uint8>::Create(data, k_DataArray1Name, std::move(dataStore));
 
   data.setAdditionalParent(group4Ptr->getId(), group3Ptr->getId());
   return data;

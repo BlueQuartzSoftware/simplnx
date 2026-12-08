@@ -296,7 +296,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Output Edge Geom Test - Imag
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -408,7 +408,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Unified", 
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -481,7 +481,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Image Geom Test - Split", "[
 
   dims.resize(1);
   dims[0] = 2;
-  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, kFeatureAmName, dims, imageGeomPtr->getId());
 
   {
     // Configure the filter arguments.
@@ -1136,7 +1136,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Preflight - Unexpect
   auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, kFaceAmName, {2}, geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
-  auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {4}, {1});
+  Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "feature_ids", {4}, {1});
 
   AttributeMatrix::Create(dataStructure, kFeatureAmName, {3}, geomPtr->getId());
 

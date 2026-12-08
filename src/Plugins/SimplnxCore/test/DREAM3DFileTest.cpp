@@ -574,10 +574,10 @@ DataStructure CreateTestDataStructure()
   DataStructure dataStructure;
   auto* group1Ptr = DataGroup::Create(dataStructure, data_names::k_Group1Name);
   auto* group2Ptr = DataGroup::Create(dataStructure, data_names::k_Group2Name, group1Ptr->getId());
-  auto* group3Ptr = DataGroup::Create(dataStructure, data_names::k_Group3Name, group2Ptr->getId());
+  DataGroup::Create(dataStructure, data_names::k_Group3Name, group2Ptr->getId());
 
   ShapeType tupleShape = {10};
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, data_names::k_AttributeMatrixName, tupleShape, group1Ptr->getId());
+  AttributeMatrix::Create(dataStructure, data_names::k_AttributeMatrixName, tupleShape, group1Ptr->getId());
 
   Result<> arrayCreationResults = array_creation_utilities::CreateArray<int8>(
       dataStructure, tupleShape, std::vector<usize>{1}, DataPath({data_names::k_Group1Name, data_names::k_AttributeMatrixName, data_names::k_Array2Name}), IDataAction::Mode::Execute, "");
@@ -1463,8 +1463,6 @@ TEST_CASE("DREAM3DFileTest:Import/Export DREAM3D Filter Test", "[ReadDREAM3DFilt
     auto importPipeline = CreateImportPipeline();
     REQUIRE(importPipeline.execute());
     auto importDataStructure = importPipeline[0]->getDataStructure();
-    auto* group1ObjPtr = importDataStructure.getData(DataPath({data_names::k_Group1Name}));
-    auto size = importDataStructure.getSize();
     REQUIRE(importDataStructure.getData(DataPath({data_names::k_Group1Name})) != nullptr);
     auto* dataArrayPtr = importDataStructure.getDataAs<DataArray<int8>>(DataPath({data_names::k_ArrayName}));
     REQUIRE(dataArrayPtr != nullptr);
@@ -1476,8 +1474,6 @@ TEST_CASE("DREAM3DFileTest:Import/Export DREAM3D Filter Test", "[ReadDREAM3DFilt
     auto importPipeline = CreateImportPipeline();
     REQUIRE(importPipeline.preflight());
     auto importDataStructure = importPipeline[0]->getPreflightStructure();
-    auto* group1ObjPtr = importDataStructure.getData(DataPath({data_names::k_Group1Name}));
-    auto size = importDataStructure.getSize();
     REQUIRE(importDataStructure.getData(DataPath({data_names::k_Group1Name})) != nullptr);
     auto* dataArrayPtr = importDataStructure.getDataAs<DataArray<int8>>(DataPath({data_names::k_ArrayName}));
     REQUIRE(dataArrayPtr != nullptr);

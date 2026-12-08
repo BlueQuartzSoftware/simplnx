@@ -109,11 +109,9 @@ IFilter::PreflightResult RequireMinNumNeighborsFilter::preflightImpl(const DataS
 {
   auto imageGeomPath = filterArgs.value<DataPath>(k_SelectedImageGeometryPath_Key);
   auto applyToSinglePhase = filterArgs.value<bool>(k_ApplyToSinglePhase_Key);
-  auto phaseNumber = filterArgs.value<uint64>(k_PhaseNumber_Key);
   auto featureIdsPath = filterArgs.value<DataPath>(k_FeatureIdsPath_Key);
   auto featurePhasesPath = filterArgs.value<DataPath>(k_FeaturePhasesPath_Key);
   auto numNeighborsPath = filterArgs.value<DataPath>(k_NumNeighborsPath_Key);
-  auto minNumNeighbors = filterArgs.value<uint64>(k_MinNumNeighbors_Key);
   auto ignoredDataArrayPaths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_IgnoredVoxelArrays_Key);
 
   auto featureIdsResult = ValidateArrayInGeometryCellData(dataStructure, imageGeomPath, featureIdsPath, -55575, "Cell Feature Ids");

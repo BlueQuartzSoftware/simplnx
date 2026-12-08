@@ -103,8 +103,6 @@ IFilter::PreflightResult WriteStatsGenOdfAngleFileFilter::preflightImpl(const Da
 {
   auto pWeightValue = filterArgs.value<float32>(k_Weight_Key);
   auto pSigmaValue = filterArgs.value<int32>(k_Sigma_Key);
-  auto pDelimiterValue = filterArgs.value<ChoicesParameter::ValueType>(k_Delimiter_Key);
-  auto pConvertToDegreesValue = filterArgs.value<bool>(k_ConvertToDegrees_Key);
   auto pUseGoodVoxelsValue = filterArgs.value<bool>(k_UseMask_Key);
   auto pCellEulerAnglesArrayPathValue = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
   auto pCellPhasesArrayPathValue = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);

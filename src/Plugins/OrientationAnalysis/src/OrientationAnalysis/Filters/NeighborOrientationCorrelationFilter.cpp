@@ -106,8 +106,6 @@ IFilter::PreflightResult NeighborOrientationCorrelationFilter::preflightImpl(con
                                                                              const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   auto pImageGeomPathValue = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
-  auto pMinConfidenceValue = filterArgs.value<float32>(k_MinConfidence_Key);
-  auto pMisorientationToleranceValue = filterArgs.value<float32>(k_MisorientationTolerance_Key);
   auto pLevelValue = filterArgs.value<int32>(k_Level_Key);
   auto pConfidenceIndexArrayPathValue = filterArgs.value<DataPath>(k_CorrelationArrayPath_Key);
   auto pCellPhasesArrayPathValue = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);

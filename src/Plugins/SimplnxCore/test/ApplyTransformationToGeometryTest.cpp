@@ -614,7 +614,7 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometryFilter:Scale: Origin_And_Sp
   }
   REQUIRE(geomPtr->setOrigin(origin).valid());
   REQUIRE(geomPtr->setSpacing(spacing).valid());
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {}, geomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "Cell Data", {}, geomPtr->getId());
 
   const ApplyTransformationToGeometryFilter filter;
   Arguments args;

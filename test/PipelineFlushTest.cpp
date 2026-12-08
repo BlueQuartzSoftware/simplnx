@@ -777,7 +777,7 @@ TEST_CASE("PipelineFlush cancellation at the flush boundary retains completion f
       fixture.flush_control->result = MakeErrorResult(k_FlushError, "flush-after-cancel-sentinel");
     }
     CompletionTrace trace(fixture.pipeline, fixture.first_node);
-    bool succeeded = !failFlush;
+    bool succeeded = false;
     CHECK_NOTHROW(succeeded = fixture.pipeline.execute(fixture.data_structure, cancelled));
     CHECK(succeeded == !failFlush);
     CHECK(cancelled.load());

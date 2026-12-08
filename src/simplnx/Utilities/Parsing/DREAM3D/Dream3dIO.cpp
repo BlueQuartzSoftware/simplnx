@@ -1438,7 +1438,7 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
     if(classType == H5T_STRING)
     {
       usize size = std::accumulate(tDims.cbegin(), tDims.cend(), static_cast<usize>(1), std::multiplies<>());
-      StringArray* stringArrayPtr = StringArray::CreateWithValues(dataStructure, datasetIO.getName(), tDims, std::vector<std::string>(size), parentId);
+      StringArray::CreateWithValues(dataStructure, datasetIO.getName(), tDims, std::vector<std::string>(size), parentId);
       return {};
     }
   }

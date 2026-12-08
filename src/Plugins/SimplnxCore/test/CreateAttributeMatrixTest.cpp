@@ -57,7 +57,7 @@ TEST_CASE("SimplnxCore::CreateAttributeMatrixFilter(Invalid Parameters)", "[Simp
 
   SECTION("Section 2")
   {
-    AttributeMatrix* attMat1Ptr = AttributeMatrix::Create(dataStructure, "AttributeMatrix1", {1ULL});
+    AttributeMatrix::Create(dataStructure, "AttributeMatrix1", {1ULL});
     args.insert(CreateAttributeMatrixFilter::k_DataObjectPath, std::make_any<DataPath>(DataPath({"AttributeMatrix1", "AttributeMatrix2"})));
     args.insert(CreateAttributeMatrixFilter::k_TupleDims_Key, std::make_any<DynamicTableParameter::ValueType>(kTupleDims));
   }

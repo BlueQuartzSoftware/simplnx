@@ -401,8 +401,6 @@ Result<> RotateSampleRefFrameFilter::executeImpl(DataStructure& dataStructure, c
   auto removeOriginalGeometry = filterArgs.value<bool>(k_RemoveOriginalGeometry_Key);
   inputValues.keep_input_geometry_origin = filterArgs.value<bool>(k_KeepInputGeometryOrigin_Key);
 
-  auto& srcImageGeom = dataStructure.getDataRefAs<ImageGeom>(inputValues.source_geometry_path);
-  auto sourceImageGeomorigin = srcImageGeom.getOrigin();
   if(removeOriginalGeometry)
   {
     auto tempPathVector = inputValues.source_geometry_path.getPathVector();

@@ -290,8 +290,7 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     std::vector<usize> vertTupleShape = {4};
     AttributeMatrix* vertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, vertTupleShape, vertexGeomPtr->getId());
     vertexGeomPtr->setVertexAttributeMatrix(*vertAttMatrixPtr);
-    StringArray* testStringArrayPtr =
-        StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
+    StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
     Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, vertTupleShape, {3}, vertexGeomPtr->getId());
     (*vertListArrayPtr)[0] = 0;
     (*vertListArrayPtr)[1] = 0;
@@ -314,7 +313,7 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
   {
     EdgeGeom* edgeGeomPtr = EdgeGeom::Create(dataStruct, k_EdgeGeo);
 
-    auto* scalarPtr = ScalarData<int64>::Create(dataStruct, k_ScalarData, 60, edgeGeomPtr->getId());
+    ScalarData<int64>::Create(dataStruct, k_ScalarData, 60, edgeGeomPtr->getId());
     std::vector<usize> edgeTupleShape = {4};
     AttributeMatrix* edgeAttMatrixPtr = AttributeMatrix::Create(dataStruct, EdgeGeom::k_EdgeAttributeMatrixName, edgeTupleShape, edgeGeomPtr->getId());
     edgeGeomPtr->setEdgeAttributeMatrix(*edgeAttMatrixPtr);
@@ -1159,7 +1158,6 @@ TEST_CASE("DataPathTest")
   REQUIRE(dataStr.removeData(c1Path));
   REQUIRE(dataStr.getData(gcPath1) == nullptr);
   REQUIRE(dataStr.getData(DataPath({"Foo", "Bar2"})) != nullptr);
-  auto* gc2Ptr = dataStr.getData(gcPath2);
   REQUIRE(dataStr.getData(gcPath2) != nullptr);
 
   dataStr.removeData(child2Id);
@@ -1259,8 +1257,6 @@ TEST_CASE("DataStructureCopyTest")
   REQUIRE(dataStrCopy.getData(child2Id));
   REQUIRE(dataStrCopy.getData(grandchildId));
 
-  DataObject* dataPtr = dataStr.getData(groupId);
-  DataObject* dataCopyPtr = dataStrCopy.getData(groupId);
   REQUIRE(dataStrCopy.getData(groupId) != dataStr.getData(groupId));
   REQUIRE(dataStrCopy.getData(child1Id) != dataStr.getData(child1Id));
   REQUIRE(dataStrCopy.getData(child2Id) != dataStr.getData(child2Id));
@@ -1408,10 +1404,10 @@ TEST_CASE("DataStructureDuplicateNames")
   // Nested test
 
   DataGroup* childGroup1Ptr = DataGroup::Create(dataStructure, k_Name, group1Ptr->getId());
-  REQUIRE(group1Ptr != nullptr);
+  REQUIRE(childGroup1Ptr != nullptr);
 
   DataGroup* childGroup2Ptr = DataGroup::Create(dataStructure, k_Name, group1Ptr->getId());
-  REQUIRE(group2Ptr == nullptr);
+  REQUIRE(childGroup2Ptr == nullptr);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

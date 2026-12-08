@@ -372,7 +372,6 @@ Result<> SurfaceNetsScanline::operator()()
 
   // Match MMCellMap padded raster order and corner order. A label change among
   // eight corners creates one sequential vertex ID.
-  const usize totalPaddedZSlices = static_cast<usize>(paddedZ - 1);
   usize numVertices = 0;
   for(int32 k = 0; k < paddedZ - 1; k++)
   {

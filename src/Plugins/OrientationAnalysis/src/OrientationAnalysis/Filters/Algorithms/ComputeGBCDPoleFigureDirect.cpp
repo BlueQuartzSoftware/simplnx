@@ -374,10 +374,6 @@ Result<> ComputeGBCDPoleFigureDirect::operator()()
 
   int32 xPoints = m_InputValues->output_image_dimension;
   int32 yPoints = m_InputValues->output_image_dimension;
-  int32 zPoints = 1;
-  float32 xRes = 2.0f / static_cast<float32>(xPoints);
-  float32 yRes = 2.0f / static_cast<float32>(yPoints);
-  float32 zRes = (xRes + yRes) / 2.0F;
 
   m_MessageHandler.sendInfoMessage(fmt::format("Generating Intensity Plot for phase {}", m_InputValues->phase_of_interest));
 

@@ -173,11 +173,6 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter", "[DREAM3DReview][Poi
     IGeometry::SharedVertexListType* verticesPtr = vertGeom.getVertices();
     std::array<float, 6> minMaxVerts = FindMinMaxCoord(verticesPtr, numVerts);
 
-    TriangleGeom& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeometryPath);
-    IGeometry::SharedVertexListType* triVertsPtr = triangleGeom.getVertices();
-    usize triNumVerts = triangleGeom.getNumberOfVertices();
-    std::array<float, 6> minMaxTriVerts = FindMinMaxCoord(triVertsPtr, triNumVerts);
-
     // We need to insert this small data set for the XDMF to work correctly.
     DataPath xdmfVertsDataPath = vertGeometryDataPath.createChildPath("Verts");
     DataObject::IdType parentId = dataStructure.getId(vertGeometryDataPath).value();

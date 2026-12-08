@@ -1460,7 +1460,6 @@ Result<> ArrayCalculatorParser::parse()
 
       int depth = 0;
       bool foundClose = false;
-      size_t closeIdx = 0;
       int commaCount = 0;
       bool hasValueInside = false;
       for(size_t j = i + 1; j < items.size(); ++j)
@@ -1475,7 +1474,6 @@ Result<> ArrayCalculatorParser::parse()
           if(depth == 0)
           {
             foundClose = true;
-            closeIdx = j;
             break;
           }
         }

@@ -335,7 +335,7 @@ TEST_CASE("SimplnxCore::ReadTextDataArrayFilter: Invalid filter execution", "[Si
   {
     ReadTextDataArrayFilter filter;
     DataStructure dataStructure;
-    DataGroup* dataGroupPtr = DataGroup::Create(dataStructure, k_GroupAName);
+    DataGroup::Create(dataStructure, k_GroupAName);
     Arguments args;
     args.insertOrAssign(ReadTextDataArrayFilter::k_InputFile_Key, std::make_any<fs::path>(fs::path(inputFilePath)));
     args.insertOrAssign(ReadTextDataArrayFilter::k_ScalarType_Key, std::make_any<NumericType>(NumericType::int32));
@@ -359,7 +359,7 @@ TEST_CASE("SimplnxCore::ReadTextDataArrayFilter: Invalid filter execution", "[Si
   {
     ReadTextDataArrayFilter filter;
     DataStructure dataStructure;
-    DataGroup* dataGroupPtr = DataGroup::Create(dataStructure, k_GroupAName);
+    DataGroup::Create(dataStructure, k_GroupAName);
     Arguments args;
     args.insertOrAssign(ReadTextDataArrayFilter::k_InputFile_Key, std::make_any<fs::path>(fs::path(inputFilePath)));
     args.insertOrAssign(ReadTextDataArrayFilter::k_ScalarType_Key, std::make_any<NumericType>(NumericType::int32));

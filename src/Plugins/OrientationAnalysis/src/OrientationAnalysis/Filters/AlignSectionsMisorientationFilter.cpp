@@ -149,7 +149,6 @@ IFilter::UniquePointerType AlignSectionsMisorientationFilter::clone() const
 IFilter::PreflightResult AlignSectionsMisorientationFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                           const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  auto pMisorientationTolerance = filterArgs.value<float32>(k_MisorientationTolerance_Key);
   auto pUseGoodVoxels = filterArgs.value<bool>(k_UseMask_Key);
   auto pQuatsArrayPath = filterArgs.value<DataPath>(k_QuatsArrayPath_Key);
   auto pCellPhasesArrayPath = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
@@ -237,7 +236,6 @@ Result<> AlignSectionsMisorientationFilter::executeImpl(DataStructure& dataStruc
   AlignSectionsMisorientationInputValues inputValues;
 
   inputValues.image_geometry_path = filterArgs.value<DataPath>(k_SelectedImageGeometryPath_Key);
-  auto* inputGeomPtr = dataStructure.getDataAs<ImageGeom>(inputValues.image_geometry_path);
   inputValues.misorientation_tolerance = filterArgs.value<float32>(k_MisorientationTolerance_Key);
   inputValues.use_mask = filterArgs.value<bool>(k_UseMask_Key);
   inputValues.quats_array_path = filterArgs.value<DataPath>(k_QuatsArrayPath_Key);

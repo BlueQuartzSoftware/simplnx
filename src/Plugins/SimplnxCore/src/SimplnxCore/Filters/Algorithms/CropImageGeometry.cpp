@@ -338,7 +338,6 @@ Result<> CropImageGeometry::operator()()
   }
 
   auto& destImageGeom = m_DataStructure.getDataRefAs<ImageGeom>(destImagePath);
-  FloatVec3Type oldOrigin = destImageGeom.getOrigin();
 
   // Check to make sure the new dimensions are not "out of bounds" and warn the user if they are
   if(dims[0] <= xMax)

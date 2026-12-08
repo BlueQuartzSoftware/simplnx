@@ -281,7 +281,7 @@ DataStructure CreateDataStructure()
   auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ImageGeom::k_CellAttributeMatrixName, cellDataDims, imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* phasesDataPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", cellDataDims, {1}, cellDataPtr->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", cellDataDims, {1}, cellDataPtr->getId());
 
   return dataStructure;
 }
