@@ -545,7 +545,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatches stay inside separate an
   const usize numEdges = inputEdges.size() / 2;
 
   DataStructure dataStructure;
-  auto* geomPtr = EdgeGeom::Create(dataStructure, "Polygon");
+  auto* geomPtr = EdgeGeom::Create(dataStructure, "Edges");
   REQUIRE(geomPtr != nullptr);
   auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {numVertices}, {3}, geomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
@@ -564,23 +564,13 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatches stay inside separate an
   auto* edgeDataPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {numEdges}, geomPtr->getId());
   REQUIRE(edgeDataPtr != nullptr);
   geomPtr->setEdgeAttributeMatrix(*edgeDataPtr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Slice Ids", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
-  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Part Number", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
-
-  Arguments args;
-  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchSpacing_Key, std::make_any<float32>(0.5f));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_RotationAngle, std::make_any<float32>(0.0f));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_CADSliceDataContainerPath_Key, std::make_any<DataPath>(DataPath({"Polygon"})));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_CADSliceIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Polygon", "Edge Data", "Slice Ids"})));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_CADRegionIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Polygon", "Edge Data", "Part Number"})));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchDataContainerPath_Key, std::make_any<DataPath>(k_ComputedScanVectorsPath));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_HatchAttributeMatrixName_Key, std::make_any<std::string>(k_EdgeData));
-  args.insertOrAssign(CreateAMScanPathsFilter::k_RegionIdsArrayName_Key, std::make_any<std::string>(k_RegionIdsName));
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Layers", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Regions", {numEdges}, {1}, edgeDataPtr->getId()) != nullptr);
 
   CreateAMScanPathsFilter filter;
-  auto result = filter.execute(dataStructure, args);
+  auto result = filter.execute(dataStructure, MakeSamplingArgs(filter));
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  const auto* outputPtr = dataStructure.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
+  const auto* outputPtr = dataStructure.getDataAs<EdgeGeom>(DataPath({"Hatches"}));
   REQUIRE(outputPtr != nullptr);
   const auto& outputVertices = outputPtr->getVerticesRef();
   const auto& outputEdges = outputPtr->getEdgesRef();
