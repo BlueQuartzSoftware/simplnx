@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to DREAM.3D v6.5.171 `CopyFeatureArrayToElementArray`. SIMPLNX copies the same feature tuples, with multiple input arrays, suffix-based names and different input checks. |
 | Oracle (confirmed) | Classes 1 and 4: literal scalar, RGB and boolean outputs plus equal-feature invariants in `test/CopyFeatureArrayToElementArrayTest.cpp`. All pass in CI. |
-| Code paths enumerated | 20 of 28 exercised. Uncovered paths include defensive guards, the Direct fallback, cancellation boundaries and the full-block tail case. |
+| Code paths enumerated | 21 of 28 exercised. Uncovered paths include defensive guards, the Direct fallback and cancellation boundaries. |
 | Tests today | 16 test definitions: 15 `TEST_CASE` definitions and one template over 10 numeric types. They cover values, validation, bulk I/O failures, cancellation and pipeline conversion; one definition is hidden. |
 | Exemplar archive | None. Tests construct inputs and expected values in C++. |
-| Legacy comparison | Not run for the current algorithm. The available DREAM.3D v6.5.171 comparison is dated 2026-07-23. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran all three cases again in-core and out-of-core. Two outputs are unchanged. All three main-case arrays match DREAM.3D v6.5.171. Stock rejected the extra feature tuples (D2). The negative-ID case again stopped with `-5355` before writing output. Stock read outside the array (D3). |
 | Bug flags | None |
-| V&V phase | Oracle and regression checks are complete. The current algorithm still requires a legacy comparison. |
+| V&V phase | Verification, the legacy comparison and second-engineer review are complete. |
 
 ## Summary
 
@@ -56,9 +56,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for D4
 
 ## Code path coverage
 
-20 of 28 paths exercised. Each uncovered path has a reason below.
+21 of 28 paths exercised. Each uncovered path has a reason below.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArray.cpp` (41 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArrayDirect.cpp` (147 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArrayScanline.cpp` (148 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CopyFeatureArrayToElementArrayFilter.cpp` (164 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (515 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArray.cpp` (39 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArrayDirect.cpp` (145 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CopyFeatureArrayToElementArrayScanline.cpp` (146 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CopyFeatureArrayToElementArrayFilter.cpp` (166 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (731 lines).
 
 Test names below omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFilter: ` prefix. Direct and Scanline value fixtures use in-memory stores.
 
@@ -82,7 +82,7 @@ Test names below omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFil
 | 16 | Direct | Cancel inside the raw-pointer cell loop | *Not directly tested. Requires cancellation during the Direct copy.* |
 | 17 | Direct | Cancel inside the generic store loop | *Not directly tested. Requires a fallback store and cancellation during the copy.* |
 | 18 | Scanline | Cache feature values and copy a partial cell block | `Analytical Oracle (Class 1)` — literal scalar, RGB and boolean outputs |
-| 19 | Scanline | Copy a full 65,536-cell block and a partial tail | *Not directly tested. The matching `genuine HDF5 65536-block tail oracle` fixture is hidden and requires an HDF5 store manager.* |
+| 19 | Scanline | Copy a full 65,536-cell block and a partial tail | `genuine HDF5 65536-block tail oracle` runs through `SimplnxCoreOocStoreContracts` in the out-of-core build. |
 | 20 | Validation | Propagate a FeatureIds read failure | `Scanline propagates bulk failures before partial writes` / `validator FeatureIds read fails` |
 | 21 | Scanline | Propagate a feature-cache read failure | `Scanline propagates bulk failures before partial writes` / `feature cache read fails` |
 | 22 | Scanline | Propagate a cell-block read failure | `Scanline propagates bulk failures before partial writes` / `FeatureIds transfer read fails after validation` |
@@ -95,7 +95,7 @@ Test names below omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFil
 
 ## Test inventory
 
-Test names omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFilter: ` prefix.
+On 2026-12-07 the 24 registered cases passed in both builds. The hidden HDF5 tail case also passed through `SimplnxCoreOocStoreContracts` in the out-of-core build. Test names omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFilter: ` prefix.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -106,15 +106,15 @@ Test names omit the common `SimplnxCore::CopyFeatureArrayToElementArrayFilter: `
 | `Execute Error - Created name collides with existing array (-266)` | new-for-V&V | Checks the action error and every original FeatureIds value. |
 | `Analytical Oracle (Class 1)` | new-for-V&V | Checks 60 literal scalar, RGB and boolean values, equal-feature RGB invariants and inherited tuple dimensions. |
 | `genuine HDF5 65536-block tail oracle` | new-for-V&V | Hidden (`[.OocStoreContract]`). Requires HDF5 input and output stores; checks literal RGB tuples at cells 0, 65,535 and 65,536. |
-| `Scanline propagates bulk failures before partial writes` | kept | Injects four read/write errors; checks error codes and unchanged output sentinels for the read failures. |
-| `Pre-cancelled Scanline does not write` | kept | Sets cancellation before execution and checks all output sentinels. |
-| `Cancellation after FeatureIds chunk read does not write` | kept | Cancels after the second FeatureIds read and checks all output sentinels. |
+| `Scanline propagates bulk failures before partial writes` | kept | Added by #1568. Injects four read/write errors; checks error codes and unchanged output sentinels for the read failures. |
+| `Pre-cancelled Scanline does not write` | kept | Added by #1568. Sets cancellation before execution and checks all output sentinels. |
+| `Cancellation after FeatureIds chunk read does not write` | kept | Added by #1568. Cancels after the second FeatureIds read and checks all output sentinels. |
 | `Execute Error - Negative FeatureIds (-5355)` | new-for-V&V | Checks `-5355` after successful preflight and verifies all three output arrays remain zero. Covers D3. |
 | `Execute Error - FeatureId exceeds Feature tuple count (-5351)` | new-for-V&V | Uses ID 4 with four feature tuples; checks `-5351` and zero output arrays. |
 | `Over-provisioned Feature array accepted` | new-for-V&V | Uses eight feature tuples with maximum ID 2; checks six literal outputs. Covers D2. |
 | `Zero-tuple FeatureIds accepted` | new-for-V&V | Checks successful execution and zero output tuples. Covers D6. |
 | `Valid filter execution` | kept | Template over 10 numeric types; checks two 30-cell outputs and tuple dimensions. V&V replaced uninitialized or constant inputs with distinct feature values. |
-| `SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check UUID and arguments, including the selected path and empty suffix. |
+| `SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 conversion fixtures and checks the selected feature array, FeatureIds path and empty suffix. |
 
 ## Exemplar archive
 
