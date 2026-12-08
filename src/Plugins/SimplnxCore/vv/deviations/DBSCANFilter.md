@@ -24,7 +24,7 @@ Entries are referenced by stable ID (`DBSCANFilter-D<N>`) from the V&V report an
 
 **Recommendation:** Trust SIMPLNX when grid-cell density is the required criterion. Lower the minimum point count or increase epsilon to increase grid occupancy. These changes do not make the two core criteria equivalent.
 
-**Evidence:** The saved comparison in `vv_work:DBSCANFilter/ab_6_5_171_comparison_results.json` uses DREAM.3D v6.5.171 output and SIMPLNX exemplar labels. Four datasets have equal cluster counts, noise counts and sorted sizes. For `ansio` and `varied`, SIMPLNX has 3 clusters; DREAM.3D v6.5.171 has 6 and 11, respectively. The complete table is in `../provenance/dbscan_test.md`. The script does not run the current SIMPLNX algorithm.
+**Evidence:** The saved comparison in `vv_work:DBSCANFilter/ab_6_5_171_comparison_results.json` uses DREAM.3D v6.5.171 output and SIMPLNX exemplar labels. Four datasets have equal cluster counts, noise counts and sorted sizes. For `ansio` and `varied`, SIMPLNX has 3 clusters; DREAM.3D v6.5.171 has 6 and 11, respectively. The complete table is in `../provenance/dbscan_test.md`. On 2026-12-07 the current in-core and forced out-of-core runs reproduced every exemplar label for all six datasets (`vv_work:DBSCANFilter/recheck_2026-12-07/`). The saved legacy comparison therefore applies to both runs.
 
 ---
 
@@ -189,7 +189,7 @@ Entries are referenced by stable ID (`DBSCANFilter-D<N>`) from the V&V report an
 
 **Recommendation:** Select a boolean or uint8 mask DataArray with component shape `{1}` and one tuple per tuple in **Attribute Array to Cluster**. The preflight tuple-count error identifies both DataArrays and their tuple counts.
 
-**Evidence:** PR #1766 contains the mask correction. Commit `65a3038e` includes the component-shape and tuple-count checks and the `Reject multi-component mask in preflight`, `Reject short mask in preflight` and `Reject short StringArray mask in preflight` cases in `DBSCANTest.cpp`. The source at `upstream/release/v7.4.2` lacks these checks.
+**Evidence:** PR #1766 contains the mask correction. Commit `65a3038e` includes the component-shape and tuple-count checks and the `Reject multi-component mask in preflight`, `Reject short mask in preflight` and `Reject short StringArray mask in preflight` cases in `DBSCANTest.cpp`. The source at `upstream/release/v7.4.2` lacks these checks. PR #2006 changed the StringArray case to `Reject StringArray mask before checking tuple counts`. Parameter validation now reports `-211` before preflight compares the tuple counts.
 
 ---
 
