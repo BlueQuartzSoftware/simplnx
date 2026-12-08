@@ -44,7 +44,7 @@ Part 1 lists source-confirmed differences from DREAM.3D v6.5.171. Part 2 lists d
 
 **Recommendation:** Trust SIMPLNX. The filter now terminates and reports that some cells could not be filled.
 
-**Evidence:** PR #1653 (`a9d7e17e3`) adds the guard. `AllBadData_TerminatesWithoutHang` has nine zero cells and threshold 1; its region remains zero, so the test does not exercise the guard. Release and legacy source checks are recorded in `../provenance/FillBadDataFilter.md`.
+**Evidence:** PR #1653 (`a9d7e17e3`) adds the guard. `AllBadData_TerminatesWithoutHang` checks nine zero cells on both algorithms. Threshold 1 retains the region. Threshold 10 triggers the no-donor warning and leaves all nine IDs at -1. Release and legacy source checks are recorded in `../provenance/FillBadDataFilter.md`.
 
 ---
 
@@ -128,11 +128,11 @@ Part 1 lists source-confirmed differences from DREAM.3D v6.5.171. Part 2 lists d
 
 **Root cause:** bug. The flood fill added the first cell of each region to its visit list without marking it as visited. A neighbor of that cell then added it a second time, so the region size was one cell too large. A region of one cell has no zero neighbor and was counted correctly. DREAM3D-NX v7.4.1 replaced the flood fill with connected-component labeling, which counts each cell once. A later flood-fill path for in-memory arrays brought the double count back before any release, and SIMPLNX now marks the first cell as visited. DREAM.3D v6.5.171 has the same flood fill as DREAM3D-NX v7.0.0 through v7.4.0.
 
-**Affected users:** Users with a connected bad-data region whose size is exactly one cell below the minimum defect size. SIMPLNX fills that region; DREAM.3D v6.5.171 keeps it as bad data or moves it to the new phase.
+**Affected users:** Users with a connected region of at least two bad cells whose size is exactly one cell below the minimum defect size. SIMPLNX fills that region; DREAM.3D v6.5.171 keeps it as bad data or moves it to the new phase.
 
 **Recommendation:** Trust SIMPLNX. The region size is now the number of cells in the region.
 
-**Evidence:** Legacy `FillBadData.cpp` at the DREAM.3D v6.5.171 tag and `FillBadData.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.0` add the seed to the visit list without marking it as checked, and mark each neighbor when they add it. `upstream/release/v7.4.1` and `upstream/release/v7.4.2` add one to the union-find size per cell. PR #1568 (`4ec21e93f`) added `FillBadDataBFS.cpp` with the legacy seed handling, and PR #2036 (`1cf3eed21`) marks the seed. `Ignored Array Cell AM Alias` in `FillBadDataTest.cpp` keeps a two-cell region at minimum size 2 and fills it at minimum size 3 on both algorithms. `AllBadData_TerminatesWithoutHang` fills a nine-cell region at minimum size 10.
+**Evidence:** Legacy `FillBadData.cpp` at the DREAM.3D v6.5.171 tag and `FillBadData.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.0` add the seed to the visit list without marking it as checked, and mark each neighbor when they add it. `upstream/release/v7.4.1` and `upstream/release/v7.4.2` add one to the union-find size per cell. PR #1568 (`4ec21e93f`) added `FillBadDataBFS.cpp` with the legacy seed handling, and PR #2036 (`1cf3eed21`) marks the seed. `Ignored Array Cell AM Alias` in `FillBadDataTest.cpp` keeps a two-cell region at minimum size 2 and fills it at minimum size 3 on both algorithms. `AllBadData_TerminatesWithoutHang` marks a nine-cell region for filling at minimum size 10, then warns because no donor exists. Test 08 is a control: its one-cell region fills and its 14-cell region stays zero at threshold 10. On 2026-12-07 both storage modes reproduced its archived DREAM3D-NX output (`vv_work:FillBadDataFilter/recheck_2026-12-07/`).
 
 ---
 
