@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: RemoveFlaggedFeaturesFilter
 
-Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMPLNX defects. All entries share one stable ID sequence.
+Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMPLNX defects and one change to SIMPLNX output between releases (D10). All entries share one stable ID sequence.
 
 ---
 
@@ -70,7 +70,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Symptom:** SIMPLNX names extracted geometries `<prefix>-<zero-padded id>`. An extracted geometry contains no Feature Attribute Matrix, but other non-cell Attribute Matrices, such as Ensemble data, are still copied. DREAM.3D uses `Feature_<id>` and copies only cell data. The dimensions, origin, spacing and cell arrays of the extracted geometry are the same in both.
 
-**Root cause:** algorithmic choice. SIMPLNX exposes a prefix and pads IDs to the width of the feature tuple count. It delegates extraction to CropImageGeometry with *Clear Feature Attribute Matrix* off, which copies every non-cell Attribute Matrix. The crop excludes every link to the Feature Attribute Matrix that holds the flagged-features array, also a link inside another child group of the geometry. DREAM3D-NX v7.4.2 and earlier releases copied the Feature Attribute Matrix into each extracted geometry; the DREAM3D-NX release after v7.4.2 does not. With *Extract* or *Extract then Remove*, preflight returns `-67460` when another geometry uses the selected Feature Attribute Matrix as element data.
+**Root cause:** algorithmic choice. SIMPLNX exposes a prefix and pads IDs to the width of the feature tuple count. It delegates extraction to CropImageGeometry with *Clear Feature Attribute Matrix* off, which copies every non-cell Attribute Matrix. The crop excludes every link to the Feature Attribute Matrix that holds the flagged-features array, also a link inside another child group of the geometry. DREAM3D-NX v7.4.2 and earlier releases copied the Feature Attribute Matrix into each extracted geometry; the DREAM3D-NX release after v7.4.2 does not (`RemoveFlaggedFeaturesFilter-D10`). With *Extract* or *Extract then Remove*, preflight returns `-67460` when another geometry uses the selected Feature Attribute Matrix as element data.
 
 **Affected users:** Users whose scripts use legacy geometry names, users who expect only cell data when other non-feature Attribute Matrices are present, and users of DREAM3D-NX v7.4.2 or earlier who used Feature attributes inside the extracted geometries.
 
@@ -181,3 +181,27 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 **Recommendation:** Trust SIMPLNX. One warning identifies the NeighborLists that removal will delete; extraction alone keeps them.
 
 **Evidence:** Every release filter source through v7.4.2 contains both the local warning and `NeighborListRemovalPreflightCode`. PR #1736 removes the local warning. `Preflight Warning - NeighborLists are removed (-5558)` checks one warning for both removal modes and none for extraction.
+
+---
+
+### RemoveFlaggedFeaturesFilter-D10
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RemoveFlaggedFeaturesFilter-D10` |
+| **Filter UUID** | `6e8cc6ec-8b9b-402e-9deb-85bd1cdba743` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2 copied the Feature Attribute Matrix. DREAM.3D v6.5.171 did not copy it. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** With *Extract* or *Extract then Remove*, each extracted geometry in DREAM3D-NX v7.0.0 through v7.4.2 contained a copy of the selected Feature Attribute Matrix. The release after v7.4.2 leaves it out, so pipelines that read Feature attributes from an extracted geometry no longer find them.
+
+**Root cause:** behavior change. Extraction runs CropImageGeometry with *Renumber Features* off. Through v7.4.2, the crop added the Feature Attribute Matrix to its ignore list only when it renumbered features, so it copied the matrix unchanged into each extracted geometry. Those copies described every feature of the source geometry, not the single feature in the crop. Extraction now excludes the selected Feature Attribute Matrix, and every link to it, from the copy. This matches DREAM.3D v6.5.171, which copied only cell data (`RemoveFlaggedFeaturesFilter-D7`).
+
+**Affected users:** Pipelines saved in DREAM3D-NX v7.4.2 or earlier that use Feature attributes inside an extracted geometry.
+
+**Recommendation:** Trust SIMPLNX. Recompute the Feature attributes that the pipeline needs on each extracted geometry, for example with Compute Feature Sizes or Compute Feature Centroids.
+
+**Evidence:** `CropImageGeometryFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.2` calls `ignorePaths.push_back(cellFeatureAmPath)` only inside `if(shouldRenumberFeatures)`, and `Algorithms/RemoveFlaggedFeatures.cpp` sets `k_RenumberFeatures_Key` to `false`. PR #1913 (`098d62054`) excludes the Feature Attribute Matrix from extraction. The extraction tests listed under `RemoveFlaggedFeaturesFilter-D7` assert that it is absent.
+
+---
