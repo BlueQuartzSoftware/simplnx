@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Regularize Z Spacing |
 | DREAM.3D v6.5.171 equivalent | `RegularizeZSpacing` (Sampling plugin, UUID `bc4952fa-34ca-50bf-a1e9-2b9f7e5d47ce`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | DRAFT |
 | Sign-off | Michael Jackson, 2026-07-08; second engineer: Jared Duffey, 2026-07-14 |
 
 ## At a glance
@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Port of `RegularizeZSpacing` in DREAM.3D v6.5.171. The plane mapping is unchanged; SIMPLNX adds validation, an optional separate output geometry and an option that clears the Feature Attribute Matrix. |
 | Oracle (confirmed) | Class 1 plane maps and Feature Attribute Matrix contents, and Class 4 geometry invariants, are encoded in `test/RegularizeZSpacingTest.cpp`. All pass in CI. |
-| Code paths enumerated | 30 of 37 exercised by the ordinary tests. Gaps include defensive guards, cancellation, grouped child copying and additional array types. |
+| Code paths enumerated | 31 of 37 exercised by the ordinary tests and the hidden HDF5 case. Gaps include defensive guards, cancellation, grouped child copying and additional array types. |
 | Tests today | 26 test cases: 3 valid executions, 1 input-validation case, 3 file-extension cases, 15 Feature Attribute Matrix cases, 1 transfer-failure case, 1 nonnumeric Feature Ids case, 1 SIMPL conversion case and 1 hidden HDF5 case. |
 | Exemplar archive | None. The test source constructs inputs and defines analytical expected values. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-10-22: 1 of 3 cases match; the differences come from RegularizeZSpacingFilter-D1 and RegularizeZSpacingFilter-D3. A local proof version also matches DREAM3D-NX in 1 of 3 cases; these are configuration and DREAM3D-NX-only option differences, not calculation differences. The comparison predates the Clear Feature Attribute Matrix option (RegularizeZSpacingFilter-D4). |
+| Legacy comparison | On 2026-10-22 one of three cases matched stock DREAM.3D v6.5.171 and a local proof version. D1 and D3 explain the other two. On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). |
 | Bug flags | None |
-| V&V phase | Analytical checks, input-validation checks, legacy comparison and second-engineer review are complete. The Feature Attribute Matrix tests run in-core only. |
+| V&V phase | DRAFT. The original saved pipelines now fail validation. The recheck with Clear off and the changes since sign-off require second-engineer review. |
 
 ## Summary
 
@@ -45,11 +45,15 @@
 
 ## Bugs found and fixed
 
-None.
+The fix will be in the DREAM3D-NX release after v7.4.2.
+
+| Deviation | Defect | Affected released versions | Resolution |
+|---|---|---|---|
+| `RegularizeZSpacingFilter-D6` | The created image geometry always used Micrometer. | DREAM3D-NX v7.4.2 | Preserve the input geometry unit. |
 
 ## Code path coverage
 
-30 of 37 paths exercised. Each uncovered row states the missing fixture or required injection.
+31 of 37 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered row states the missing fixture or required injection.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RegularizeZSpacing.cpp` (249 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` (391 lines), and `src/simplnx/Utilities/FilterUtilities.cpp` (215 lines, unchanged-AttributeMatrix warning).
 
@@ -65,20 +69,20 @@ Test names below omit the common `SimplnxCore::RegularizeZSpacingFilter: ` prefi
 | 6 | Geometry | Missing assigned cell AttributeMatrix returns `-5560` | `Invalid Parameters` / `Missing cell Attribute Matrix` |
 | 7 | Geometry | Non-DataArray cell member returns `-5561` | `Invalid Parameters` / `Non-DataArray member in cell Attribute Matrix` |
 | 8 | Geometry | In-place mode replaces the source geometry through deferred actions | `Valid Execution (In Place)` checks the resulting name, Z dimension and spacing |
-| 9 | Geometry | Separate-output mode retains the source geometry | `Valid Execution (New Geometry)` checks geometry properties and all output cell values |
+| 9 | Geometry | Separate-output mode retains the source geometry | `Valid Execution (New Geometry)` checks geometry properties, including preservation of Millimeter units (D6), and all output cell values |
 | 10 | Geometry | Copy a loose array with its values intact | `Valid Execution (New Geometry)` checks all four `LooseData` values |
 | 11 | Mapping | Output Z dimension truncates to zero; clamp to one plane | `Valid Execution (Spacing Exceeds Extent)` checks dimensions and values `[0,1]` |
 | 12 | Mapping | Strict `>` comparison selects source planes, including an exact boundary | `Valid Execution (New Geometry)` checks map `[0,1,2,2,3]` |
 | 13 | Copy | Copy each mapped int32 plane as a contiguous slab | `Valid Execution (New Geometry)` and `Valid Execution (Spacing Exceeds Extent)` check every output value |
 | 14 | Cancellation | Stop before an array, before a plane copy, or after the copy before renumbering | *Not directly tested. Requires cancellation injection.* |
-| 15 | Copy | Copy planes and loose data through HDF5 stores | *Not directly tested. Requires the hidden `real HDF5 slice-copy oracle`; the cited CI evidence covers in-memory execution.* |
+| 15 | Copy | Copy planes and loose data through HDF5 stores | `real HDF5 slice-copy oracle` runs through SimplnxCoreOocStoreContracts in the out-of-core build. |
 | 16 | Execution | Propagate an error when the boundary file is read again | *Not directly tested. Requires a file change between preflight and execution or a direct algorithm call.* |
 | 17 | Execution | Reject a non-DataArray cell member with `-5561` | *Not directly tested. Preflight rejects the same member before execution.* |
 | 18 | Geometry | Copy a loose group and rebase descendant paths | *Not directly tested. The fixtures contain a loose array, not a loose group.* |
 | 19 | Preflight | Warn `-4041` when an additional AttributeMatrix is copied unchanged | `Preflight warns for unchanged Attribute Matrices`: lists the Ensemble path, excludes the cleared Feature matrix, and gives no warning for a geometry with only its Cell Attribute Matrix; `Clear OFF preflight` |
 | 20 | Copy | Dispatch boolean and other numeric types, or copy multiple components | *Not directly tested. The fixtures use scalar int32 arrays.* |
 | 21 | Parameters | Accept a readable boundary file with a `.dat` or `.csv` extension | `Supported Extensions` |
-| 22 | Conversion | Convert legacy geometry selection, file, spacing and in-place default | `SIMPL Backwards Compatibility` / `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` |
+| 22 | Conversion | Convert legacy geometry selection, file, spacing and in-place default | `SIMPL Backwards Compatibility` with the 6_4 and 6_5 fixtures |
 | 23 | Parameters | A boundary file with another extension returns `-3003` | `Unsupported Extension` |
 | 24 | Parameters | A boundary file without an extension returns `-3002` | `Missing Extension` |
 | 25 | Feature AM | Clear off: copy every non-cell AttributeMatrix unchanged, report "Feature Data Not Cleared", and ignore the stored Renumber and Feature selections | `Clear OFF preflight`; `Clear OFF execute copies Feature AM unchanged`; `Clear OFF ignores stored renumber` |
@@ -97,36 +101,36 @@ Test names below omit the common `SimplnxCore::RegularizeZSpacingFilter: ` prefi
 
 ## Test inventory
 
-All 26 cases are in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp`. The 25 ordinary cases run in Linux, macOS and Windows in-core builds. All pass in CI.
+All 26 cases are in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp`. The 25 ordinary cases passed in both builds on 2026-12-07. The hidden HDF5 case passed through SimplnxCoreOocStoreContracts in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
-| `SimplnxCore::RegularizeZSpacingFilter: Valid Execution (New Geometry)` | new-for-V&V | Checks all 10 output values against `[0,1,2,3,4,5,4,5,6,7]`, geometry dimensions, spacing, origin, four loose child values and source retention. Sets Clear off and the other Feature arguments explicitly. |
+| `SimplnxCore::RegularizeZSpacingFilter: Valid Execution (New Geometry)` | new-for-V&V | Checks all 10 output values against `[0,1,2,3,4,5,4,5,6,7]`, geometry dimensions, spacing, origin, Millimeter units, four loose child values and source retention. Sets Clear off and the other Feature arguments explicitly. |
 | `SimplnxCore::RegularizeZSpacingFilter: Valid Execution (Spacing Exceeds Extent)` | new-for-V&V | Checks the one-plane minimum at spacing 20, output dimensions `(2,1,1)` and values `[0,1]`. Sets the Feature arguments explicitly. |
 | `SimplnxCore::RegularizeZSpacingFilter: Valid Execution (In Place)` | new-for-V&V | Checks replacement under the original name, absence of the separate output name, Z dimension 5 and Z spacing 2. Does not assert cell values. Sets the Feature arguments explicitly. |
 | `SimplnxCore::RegularizeZSpacingFilter: Invalid Parameters` | new-for-V&V | Six sections check exact codes `-5555`, `-5557`, `-5558`, `-5559`, `-5560` and `-5561`. Each section sets the Feature arguments explicitly. |
-| `SimplnxCore::RegularizeZSpacingFilter: real HDF5 slice-copy oracle` | new-for-V&V | Hidden. Requires HDF5 input and output stores; both in-place settings check all 10 cell values, four loose child values and tuple dimensions. Sets the Feature arguments explicitly. |
-| `SimplnxCore::RegularizeZSpacingFilter: SIMPL Backwards Compatibility` | new-for-V&V | Dynamic sections `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` check the filter UUID, geometry path, input file, spacing and in-place default. Also checks Clear off, Renumber off and the default Feature paths, and preflights the converted pipeline on a geometry with only cell data. |
-| `SimplnxCore::RegularizeZSpacingFilter: Supported Extensions` | new-for-V&V | `.dat` and `.csv` inputs pass preflight and execute; output arrays inherit the geometry tuple dimensions. Sets Clear and Renumber off. |
-| `SimplnxCore::RegularizeZSpacingFilter: Unsupported Extension` | new-for-V&V | An existing `.zpos` file fails preflight with `-3003`. Covers D5. |
-| `SimplnxCore::RegularizeZSpacingFilter: Missing Extension` | new-for-V&V | An existing file without an extension fails preflight with `-3002`. Covers D5. |
-| `SimplnxCore::RegularizeZSpacingFilter: Preflight warns for unchanged Attribute Matrices` | new-for-V&V | Checks warning `-4041`. The warning lists the Ensemble path and excludes the cleared Feature matrix. A geometry with only its Cell AttributeMatrix gives no warning. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF preflight` | new-for-V&V | Checks that "Cleared Feature Data" lists the three Feature arrays and no Ensemble array, parameters version 2, Clear default on and Renumber default off. After the actions run, the new matrix has shape {5} and no arrays, and the Ensemble array is {999, 1}. Covers D4. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF preflight` | new-for-V&V | Checks "Feature Data Not Cleared", no "Cleared Feature Data", and warning `-4041`. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF ignores stored renumber` | new-for-V&V | Clear off with Renumber on and nonexistent Feature paths. Preflight and execute succeed, and the copied matrix keeps shape {5} and its 3 arrays. |
-| `SimplnxCore::RegularizeZSpacingFilter: StrictFeatureIds preflight` | new-for-V&V | Feature Ids in another AttributeMatrix return `-67433` with the exact message when Renumber is on and are accepted when Renumber is off. Feature Ids in the Cell AttributeMatrix are accepted. Through a second parent, execute gives Ids {1,2}. |
-| `SimplnxCore::RegularizeZSpacingFilter: Renumber requires one Feature Id per cell` | new-for-V&V | A Cell AttributeMatrix of 3 tuples on a 4-cell geometry returns one error, `-67434`. |
-| `SimplnxCore::RegularizeZSpacingFilter: Renumber validates source Feature Id range` | new-for-V&V | Puts -1 or 5 in slice 1, which the resample does not use. Preflight passes and execute fails with `-5355` or `-5351`. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON Feature AM errors` | new-for-V&V | Checks `-67431` and the corrective hint for a matrix outside the geometry, `-67432` for the Cell AttributeMatrix, and an error for a missing path. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON accepts shared parent paths` | new-for-V&V | Feature matrix and Feature Ids selected through a second parent, with Renumber off and on. Checks an empty matrix with 5 or 3 tuples, Ids {1,3} or {1,2}, and an unchanged source matrix. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF execute` | new-for-V&V | Checks an empty matrix with shape {5}, Ids {1,3}, Ensemble {999, 1}, and 3 arrays in the source matrix. Covers D4. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute` | new-for-V&V | Checks the renumber text in "Cleared Feature Data", an empty matrix with shape {3}, Ids {1,2} and Ensemble {999, 1}. Covers D4. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Feature AM unchanged` | new-for-V&V | Renumber off and on (ignored). Checks a copied matrix with shape {5} and 3 arrays, `NumElements` {0,1,1,1,1}, unchanged neighbor lists and names, Ids {1,3} and Ensemble {999, 1}. |
-| `SimplnxCore::RegularizeZSpacingFilter: Clear ON in place` | new-for-V&V | Clear and Renumber on, in place. Checks that `Image/Cell Feature Data` is empty with shape {3}, dimensions (1,1,2), Ids {1,2}, Ensemble {999, 1}, and that no temporary or output geometry remains. |
-| `SimplnxCore::RegularizeZSpacingFilter: Feature AM nested alias regression` | new-for-V&V | The Feature matrix is also linked inside another child group of the geometry. Clear, Renumber and the direct or nested selection are each on and off. Checks the output matrix arrays, the nested copy, an unrelated value of 123 in every case, and an unchanged source matrix. |
-| `SimplnxCore::RegularizeZSpacingFilter: Reject another geometry element Feature AM` | new-for-V&V | Clearing a linked matrix that a second geometry registers as element data returns `-67460`. |
-| `SimplnxCore::RegularizeZSpacingFilter: Transfer failure preserves source` | new-for-V&V | One successful slice precedes the injected read error. Checks `-95120`, unchanged source geometry and data, and no Feature compaction. |
-| `SimplnxCore::RegularizeZSpacingFilter: Reject nonnumeric Feature Ids` | new-for-V&V | StringArray and NeighborList inputs return selection error `-211` without an exception. The message names the path and the accepted array kind. |
+| `SimplnxCore::RegularizeZSpacingFilter: real HDF5 slice-copy oracle` | kept | Added by #1750. Hidden. Requires HDF5 input and output stores; both in-place settings check all 10 cell values, four loose child values and tuple dimensions. Sets the Feature arguments explicitly. |
+| `SimplnxCore::RegularizeZSpacingFilter: SIMPL Backwards Compatibility` | new-for-V&V | Generates the 6_4 and 6_5 fixtures and uses the shared pipeline loader to check the filter UUID, geometry path, input file, spacing and in-place default. Also checks Clear off, Renumber off and the default Feature paths, and preflights the converted pipeline on a geometry with only cell data. |
+| `SimplnxCore::RegularizeZSpacingFilter: Supported Extensions` | kept | Added by #1897. `.dat` and `.csv` inputs pass preflight and execute; output arrays inherit the geometry tuple dimensions. Sets Clear and Renumber off. |
+| `SimplnxCore::RegularizeZSpacingFilter: Unsupported Extension` | kept | Added by #1897. An existing `.zpos` file fails preflight with `-3003`. Covers D5. |
+| `SimplnxCore::RegularizeZSpacingFilter: Missing Extension` | kept | Added by #1897. An existing file without an extension fails preflight with `-3002`. Covers D5. |
+| `SimplnxCore::RegularizeZSpacingFilter: Preflight warns for unchanged Attribute Matrices` | kept | Added by #1913. Checks warning `-4041`. The warning lists the Ensemble path and excludes the cleared Feature matrix. A geometry with only its Cell AttributeMatrix gives no warning. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF preflight` | kept | Added by #1913. Checks that "Cleared Feature Data" lists the three Feature arrays and no Ensemble array, parameters version 2, Clear default on and Renumber default off. After the actions run, the new matrix has shape {5} and no arrays, and the Ensemble array is {999, 1}. Covers D4. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF preflight` | kept | Added by #1913. Checks "Feature Data Not Cleared", no "Cleared Feature Data", and warning `-4041`. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF ignores stored renumber` | kept | Added by #1913. Clear off with Renumber on and nonexistent Feature paths. Preflight and execute succeed, and the copied matrix keeps shape {5} and its 3 arrays. |
+| `SimplnxCore::RegularizeZSpacingFilter: StrictFeatureIds preflight` | kept | Added by #1913. Feature Ids in another AttributeMatrix return `-67433` with the exact message when Renumber is on and are accepted when Renumber is off. Feature Ids in the Cell AttributeMatrix are accepted. Through a second parent, execute gives Ids {1,2}. |
+| `SimplnxCore::RegularizeZSpacingFilter: Renumber requires one Feature Id per cell` | kept | Added by #1913. A Cell AttributeMatrix of 3 tuples on a 4-cell geometry returns one error, `-67434`. |
+| `SimplnxCore::RegularizeZSpacingFilter: Renumber validates source Feature Id range` | kept | Added by #1913. Puts -1 or 5 in slice 1, which the resample does not use. Preflight passes and execute fails with `-5355` or `-5351`. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON Feature AM errors` | kept | Added by #1913. Checks `-67431` and the corrective hint for a matrix outside the geometry, `-67432` for the Cell AttributeMatrix, and an error for a missing path. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON accepts shared parent paths` | kept | Added by #1913. Feature matrix and Feature Ids selected through a second parent, with Renumber off and on. Checks an empty matrix with 5 or 3 tuples, Ids {1,3} or {1,2}, and an unchanged source matrix. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber OFF execute` | kept | Added by #1913. Checks an empty matrix with shape {5}, Ids {1,3}, Ensemble {999, 1}, and 3 arrays in the source matrix. Covers D4. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON, renumber ON execute` | kept | Added by #1913. Checks the renumber text in "Cleared Feature Data", an empty matrix with shape {3}, Ids {1,2} and Ensemble {999, 1}. Covers D4. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear OFF execute copies Feature AM unchanged` | kept | Added by #1913. Renumber off and on (ignored). Checks a copied matrix with shape {5} and 3 arrays, `NumElements` {0,1,1,1,1}, unchanged neighbor lists and names, Ids {1,3} and Ensemble {999, 1}. |
+| `SimplnxCore::RegularizeZSpacingFilter: Clear ON in place` | kept | Added by #1913. Clear and Renumber on, in place. Checks that `Image/Cell Feature Data` is empty with shape {3}, dimensions (1,1,2), Ids {1,2}, Ensemble {999, 1}, and that no temporary or output geometry remains. |
+| `SimplnxCore::RegularizeZSpacingFilter: Feature AM nested alias regression` | kept | Added by #1913. The Feature matrix is also linked inside another child group of the geometry. Clear, Renumber and the direct or nested selection are each on and off. Checks the output matrix and nested copy, the value 123, the source matrix identity, parents, shape and counts, and the external alias. |
+| `SimplnxCore::RegularizeZSpacingFilter: Reject another geometry element Feature AM` | kept | Added by #1913. Clearing a linked matrix that a second geometry registers as element data returns `-67460`. |
+| `SimplnxCore::RegularizeZSpacingFilter: Transfer failure preserves source` | kept | Added by #1913. One successful slice precedes the injected read error. Checks `-95120`, unchanged source geometry and data, and no Feature compaction. |
+| `SimplnxCore::RegularizeZSpacingFilter: Reject nonnumeric Feature Ids` | kept | Added by #1913. StringArray and NeighborList inputs return selection error `-211` without an exception. The message names the path and the accepted array kind. |
 
 ## Exemplar archive
 
