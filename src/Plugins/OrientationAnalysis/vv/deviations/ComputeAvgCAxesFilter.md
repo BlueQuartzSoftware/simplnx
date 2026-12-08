@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ComputeAvgCAxesFilter
 
-Part 1 lists the output differences from DREAM.3D v6.5.171 (D1 and D2). Part 2 lists fixed SIMPLNX defects (D3 through D5). Both parts use one stable ID sequence. The Filter UUID is the permanent cross-reference anchor.
+Part 1 lists the output differences from DREAM.3D v6.5.171 (D1, D2 and D6). Part 2 lists fixed SIMPLNX defects (D3 through D5). Both parts use one stable ID sequence. The Filter UUID is the permanent cross-reference anchor.
 
 ---
 
@@ -34,15 +34,35 @@ Part 1 lists the output differences from DREAM.3D v6.5.171 (D1 and D2). Part 2 l
 | **Filter UUID** | `453cdb58-7bbb-4576-ad5e-f75a1c54d348` |
 | **Status** | active |
 
-**Symptom:** SIMPLNX returns a unit average C-axis. DREAM.3D v6.5.171 returns an unnormalized mean. Rounding near a zero dot product can also change the selected direction.
+**Symptom:** A large feature can have a different average C-axis direction from DREAM.3D v6.5.171, and the SIMPLNX result has unit length.
 
-**Root cause:** Precision and algorithmic choice. DREAM.3D v6.5.171 uses float orientation calculations and float sums. SIMPLNX uses double orientation matrices, vectors, and cosine calculations, but accumulates components in float32. Both implementations flip a contribution when its cosine with the running direction is negative. SIMPLNX increments the count before this decision and normalizes the final mean; DREAM.3D v6.5.171 increments it afterward and does not normalize the final mean.
+**Root cause:** Precision. DREAM.3D v6.5.171 transforms and sums the axes in float32 and divides by the count without normalizing the final mean. Rounding at each addition can change the direction even for identical orientations. SIMPLNX transforms, sums and normalizes in float64, then rounds each output component once. Both filters flip an axis when its cosine with the running direction is negative. SIMPLNX increments the count before the sign decision and DREAM.3D v6.5.171 increments it afterward. Near a zero dot product, rounding can change the sign decision.
 
-**Affected users:** Users who compare magnitudes with DREAM.3D v6.5.171, or whose inputs put the sign decision near a zero dot product.
+**Affected users:** Users averaging many cells, comparing vector magnitudes, or processing orientations near the sign boundary.
 
-**Recommendation:** Trust SIMPLNX for unit-direction output. At the sign boundary, use the documented unit-magnitude invariant; the test does not select one expected direction.
+**Recommendation:** Trust SIMPLNX. For identical orientations the mean direction should equal the common direction, and at the sign boundary the analytical fixture requires unit length.
 
-**Evidence:** PR #1438 (`e6896714b`) introduced double orientation calculations and removed the final normalization then present in SIMPLNX. PR #1472 (`413e6fa46`) changed the EbsdLib matrix API. PR #1631 (`ec22ac375`) restored final normalization. Current code narrows each contribution before adding it to the float32 sum; the PR #1631 implementation narrowed the result of the addition. The tagged legacy source and the current algorithm contain the stated arithmetic. `Class 1 Oracle (hand-built dataset)` checks F7 magnitude and the general unit-vector invariant with tolerance `1e-5`. The last ideal F7 axis has zero dot product with the preceding sum. Keeping or flipping the last axis gives unit directions that are 60 degrees apart. The full derivation is in `../provenance/ComputeAvgCAxesFilter.md`.
+**Evidence:** DREAM.3D v6.5.171, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgCAxes.cpp:144-149,184-224,228-241`. The affected DREAM3D-NX releases span v7.0.0 through v7.4.2. In all ten releases, ComputeAvgCAxes.cpp stores each new component sum in float32. PR #1438 (`e6896714b`) changed orientation precision and removed final normalization, PR #1472 (`413e6fa46`) changed the matrix API, and PR #1631 (`ec22ac375`) restored final normalization. Commit `f3b6947d0` adds the fix. `Large Feature Analytical Precision` checks all three components for 1,000,003 identical orientations within 2e-7. The separate Class 1 fixture checks unit magnitude within 1e-5 at the F7 sign boundary. Its two possible directions are 60 degrees apart (see `../provenance/ComputeAvgCAxesFilter.md`).
+
+---
+
+### ComputeAvgCAxesFilter-D6
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ComputeAvgCAxesFilter-D6` |
+| **Filter UUID** | `453cdb58-7bbb-4576-ad5e-f75a1c54d348` |
+| **Status** | active |
+
+**Symptom:** SIMPLNX returns error `-76405` for a negative FeatureId or one at or above the feature tuple count, including on non-hexagonal cells.
+
+**Root cause:** Bug. DREAM.3D v6.5.171 skips negative IDs and uses positive IDs directly to index the counts and C-axis components. An oversized positive ID can read and write outside those arrays. SIMPLNX checks every ID before accumulation and phase selection.
+
+**Affected users:** Users whose cell FeatureIds fall outside the output feature matrix.
+
+**Recommendation:** Trust SIMPLNX. Correct the reported ID or supply the feature tuple it identifies.
+
+**Evidence:** DREAM.3D v6.5.171, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgCAxes.cpp:181-200,212-224`. The affected DREAM3D-NX releases span v7.0.0 through v7.4.2. Across all ten releases, ComputeAvgCAxes.cpp tests for a positive ID but lacks an upper-bound check before feature indexing. Commit `f3b6947d0` adds the fix. `Feature Id Bounds` requires -76405 for -1, 2 and INT32_MAX with two feature tuples on both cubic and hexagonal cells.
 
 ---
 
@@ -60,7 +80,7 @@ Part 1 lists the output differences from DREAM.3D v6.5.171 (D1 and D2). Part 2 l
 
 **Symptom:** A participating cell with a negative or out-of-range phase could read outside Crystal Structures.
 
-**Root cause:** Bug. Released algorithms use `crystalStructures[cellPhases[i]]`, or the equivalent lookup through `currentCellPhase`, without a bounds check. The current algorithm rejects a negative phase or a phase at or above the ensemble tuple count with `-76404`. It skips nonpositive FeatureIds before checking the phase. DREAM.3D v6.5.171 has no phase lookup and was not affected.
+**Root cause:** Bug. Released algorithms use `crystalStructures[cellPhases[i]]`, or the equivalent lookup through `currentCellPhase`, without a bounds check. The current algorithm rejects a negative phase or a phase at or above the ensemble tuple count with `-76404`. It rejects an invalid FeatureId before accumulation and skips phase lookup for feature zero. DREAM.3D v6.5.171 has no phase lookup and was not affected.
 
 **Affected users:** Users whose positive-FeatureId cells contain invalid phase indices.
 
@@ -88,7 +108,7 @@ Part 1 lists the output differences from DREAM.3D v6.5.171 (D1 and D2). Part 2 l
 
 **Recommendation:** Trust SIMPLNX with the fix. After conversion, select the phase and crystal-structure arrays manually if their names differ from the conventional names.
 
-**Evidence:** PR #1682 (`5eb69f359`) corrects the converted array paths. `SIMPL Backwards Compatibility` checks six arguments in the `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections. Both fixtures use `CellData` for the input and output matrix, so they do not isolate the corrected feature-matrix selection. Direct inspection of `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp` in every release branch finds the wrong mappings through v7.4.1 and the correction in v7.4.2.
+**Evidence:** PR #1682 (`5eb69f359`) corrects the converted array paths. `SIMPL Backwards Compatibility` checks six arguments for the generated 6_5 and 6_4 fixtures. Both fixtures use `CellData` for the input and output matrix, so they do not isolate the corrected feature-matrix selection. Direct inspection of `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp` in every release branch finds the wrong mappings through v7.4.1 and the correction in v7.4.2.
 
 ---
 
