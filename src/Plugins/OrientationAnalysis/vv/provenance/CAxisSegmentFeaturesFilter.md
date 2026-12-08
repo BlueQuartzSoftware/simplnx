@@ -55,7 +55,7 @@ Legacy source is the DREAM.3D `v6.5.171` tag, `Source/Plugins/Reconstruction/Rec
 
 The matrix also compares DREAM3D-NX v7.4.0 and v7.4.1 with v7.4.2. It demonstrates the D1, D4 and D5 corrections and the separate D6 feature-count defect. The detailed mechanism is in `vv_work:CAxisSegmentFeaturesFilter/algorithm_review/source_comparison.md`; the current deviations sidecar supplies release ranges from direct release-source checks.
 
-The current algorithm differs from the comparison implementation. PR #1568 (`4ec21e93f`, 2026-09-20) replaces flood fill with connected-component labeling and changes validation and slice access. PR #1697 (`a33c370ca`, 2026-09-25) changes progress messaging. The 2026-09-17 result applies to DREAM3D-NX v7.4.2.
+The current algorithm differs from the comparison implementation. PR #1568 (`4ec21e93f`, 2026-09-20) replaces flood fill with connected-component labeling and changes validation and slice access. PR #1697 (`a33c370ca`, 2026-09-25) changes progress messaging. The comparison used DREAM3D-NX v7.4.2. On 2026-12-07 both storage modes reproduced the v7.4.2 release results. See `vv_work:CAxisSegmentFeaturesFilter/recheck_2026-12-07/`.
 
 ## Second-engineer oracle review
 
