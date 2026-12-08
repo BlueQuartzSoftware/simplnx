@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: RequireMinNumNeighborsFilter
 
-Part 1 lists the three source-confirmed differences from `MinNeighbors` in DREAM.3D v6.5.171. The same defects affected SIMPLNX. DREAM3D-NX v7.4.2 contains all three fixes.
+Part 1 lists the three source-confirmed differences from `MinNeighbors` in DREAM.3D v6.5.171. The same defects affected SIMPLNX. DREAM3D-NX v7.4.2 contains all three fixes. The four valid comparison cases reproduced their archived DREAM3D-NX outputs in both storage modes on 2026-12-07 (`vv_work:RequireMinNumNeighborsFilter/recheck_2026-12-07/`). These cases do not trigger D1, D2 or D3.
 
 Entries use the stable `RequireMinNumNeighborsFilter-D<N>` sequence. The Filter UUID is the permanent cross-reference anchor.
 

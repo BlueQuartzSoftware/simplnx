@@ -17,11 +17,11 @@
 | Algorithm Relationship | Minor changes to `MinNeighbors` in DREAM.3D v6.5.171. SIMPLNX retains threshold selection and face-neighbor voting, with input guards and bounded cell transfers. |
 | Oracle (confirmed) | Class 1 analytical values and Class 4 invariants are encoded in two tests with three distinct inputs. All pass in CI. |
 | Code paths enumerated | 24 of 33 paths exercised. Gaps include cancellation, store failures and defensive helper paths. |
-| Tests today | 18 test cases cover both phase modes, exact cell copying, feature compaction, errors, array-kind validation, the stale-array preflight value, shared paths, Small IN100 and SIMPL conversion. All pass in CI. |
+| Tests today | 18 plugin test cases cover both phase modes, exact cell copying, feature compaction, errors, array-kind validation, the stale-array preflight value, shared paths, Small IN100 and SIMPL conversion. A SimplnxOoc benchmark also checks disk-backed output. |
 | Exemplar archive | `6_5_test_data_1_v2.tar.gz` supplies Small IN100 input. The analytical expectations are encoded in the tests. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-31: 2,646 values in 22 arrays over four fixture and mode variants matched DREAM.3D and the analytical oracle. The run predates the DREAM3D-NX algorithm changes of 2026-09-20; run the comparison again on the current algorithm. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-31: 2,646 values in 22 arrays over four fixture and mode variants matched DREAM.3D and the analytical oracle. On 2026-12-07 both DREAM3D-NX storage modes reproduced all four archived outputs. |
 | Bug flags | None |
-| V&V phase | Analytical verification and second-engineer sign-off are complete. A legacy comparison with the current algorithm remains open. |
+| V&V phase | Analytical verification and second-engineer sign-off are complete. The legacy comparison is current. |
 
 ## Summary
 
@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 ## Code path coverage
 
-24 of 33 paths exercised. Each uncovered path is listed below.
+24 of 33 paths exercised. The algorithm and its shared fill helper have no separate out-of-core branch.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RequireMinNumNeighbors.cpp` (227 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/FillBadVoxels.cpp` (470 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RequireMinNumNeighborsFilter.cpp` (252 lines).
 
@@ -76,7 +76,7 @@ Test names below omit the common `SimplnxCore::RequireMinNumNeighborsFilter: ` p
 | 11 | Selection | Single-phase mode also retains other phases, including a feature with no cells. | `Analytical Oracle` — `ApplyToSinglePhase=1`; `Discriminating 6x6x6 Analytical Fixture` |
 | 12 | Marking | Negative IDs bypass feature-state indexing and enter reassignment. | `Execute - negative feature ID is reassigned` |
 | 13 | Marking | Nonnegative ID exceeds the feature range → `-55567`. | `Execute Error - feature ID out of range (-55567)` |
-| 14 | Marking | Mark rejected cells and renumber retained IDs in full and partial 65,536-cell transfers. | Small IN100 regression — million-cell input; analytical fixtures check exact remapped IDs |
+| 14 | Marking | Mark rejected cells and renumber retained IDs in full and partial 65,536-cell transfers. | Small IN100 regression — million-cell input. Analytical fixtures check exact remapped IDs. The SimplnxOoc benchmark checks output hashes across full transfers and a tail |
 | 15 | Voting | Clip all six faces and preserve the first winning feature in a tie. | `Discriminating 6x6x6 Analytical Fixture` — boundary and source-index assertions |
 | 16 | Filling | Repeat propagation to fill an enclosed rejected cell. | `Discriminating 6x6x6 Analytical Fixture` — cube center uses the second-pass source |
 | 17 | Copy | Copy scalar and vector tuples while preserving ignored arrays. | `Analytical Oracle`; `Discriminating 6x6x6 Analytical Fixture` |
@@ -99,7 +99,7 @@ Test names below omit the common `SimplnxCore::RequireMinNumNeighborsFilter: ` p
 
 ## Test inventory
 
-All 18 test cases are in `src/Plugins/SimplnxCore/test/RequireMinNumNeighborsTest.cpp`. All pass in CI. Dynamic sections are listed separately below.
+All 18 plugin cases passed in both builds on 2026-12-07. The additional benchmark from the SimplnxOoc repository passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |---|---|---|
@@ -109,22 +109,21 @@ All 18 test cases are in `src/Plugins/SimplnxCore/test/RequireMinNumNeighborsTes
 | `SimplnxCore::RequireMinNumNeighborsFilter: Discriminating 6x6x6 Analytical Fixture` | new-for-V&V | Runs one common input in both phase modes. Checks six arrays with 2,610 exact element comparisons, a 1-vs-1 traversal-order tie, X/Y/Z boundaries, second-pass copying, ignored values, zero-cell feature retention, equal cell output across modes, and tuple dimensions. |
 | `SimplnxCore::RequireMinNumNeighborsFilter` | kept | Modified: loads `6_5_test_data_1_v2.tar.gz`, recomputes neighbors, derives the expected retained `NumElements` sequence from the pre-filter input and threshold, checks every retained value, asserts the single `-5558` preflight warning, and verifies tuple dimensions. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple count mismatch (-252)` | kept | Creates 5-tuple `NumNeighbors` and 4-tuple `Phases` arrays, then asserts invalid preflight and exact code `-252`. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - FeatureIds outside Cell Attribute Matrix (-55575)` | new-for-V&V | Places `FeatureIds` in a second Attribute Matrix with the same tuple count as the Cell Attribute Matrix, then asserts invalid preflight and exact code `-55575`. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - FeatureIds outside Cell Attribute Matrix (-55575)` | kept | Places `FeatureIds` in a second Attribute Matrix with the same tuple count as the Cell Attribute Matrix, then asserts invalid preflight and exact code `-55575`. Added by #1829. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - feature ID out of range (-55567)` | new-for-V&V | Supplies `FeatureIds [1,4,2,3]` for four feature tuples, asserts valid preflight, invalid execution, and exact code `-55567`; covers D2. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Execute - negative feature ID is reassigned` | new-for-V&V | Supplies `FeatureIds [-1,1,1,2]`, asserts successful execution, and checks all four final IDs equal `[1,1,1,2]`; covers D1. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - unavailable phase (-5555)` | new-for-V&V | Selects absent phase 5, then asserts valid preflight, invalid execution, and exact code `-5555`. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - all features rejected (-55569)` | new-for-V&V | Gives every nonzero feature zero neighbors with threshold 1, then asserts valid preflight, invalid execution, and exact code `-55569`. |
 | `SimplnxCore::RequireMinNumNeighborsFilter: Execute Error - no coarsening progress (-55572)` | new-for-V&V | Uses four negative cells with an otherwise active feature, asserts one execution error with code `-55572`, and verifies all four `FeatureIds` remain `-1`; covers D3. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: SIMPL Backwards Compatibility` | kept | Loads the two conversion fixtures below and verifies one converted filter, UUID, comments, and seven converted arguments in each section. |
-| `SIMPL 6.5 (UUID)` | kept | `DYNAMIC_SECTION` using `test/simpl_conversion/6_5/RequireMinNumNeighborsFilter.json`; verifies UUID-based 6.5 pipeline conversion. |
-| `SIMPL 6.4 (Filter_Name)` | kept | `DYNAMIC_SECTION` using `test/simpl_conversion/6_4/RequireMinNumNeighborsFilter.json`; verifies name-based 6.4 pipeline conversion. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Selected cell tuple counts` | new-for-V&V | Creates a 4-cell geometry with 3, 4, or 5 `FeatureIds` tuples stored separately. Equal counts pass; mismatches assert invalid preflight, exact code `-59571`, selected paths, tuple count, and cell count. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Strict Feature Ids` | new-for-V&V | Checks valid Cell and Feature Attribute Matrices, shared Cell paths, and read-only phases in another matrix. Rejects misplaced Feature Ids (`-55575`), ignored arrays (`-55573`), and invalid Feature Attribute Matrix locations (`-55574`); checks each error code and affected paths. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Shared Cell Paths and Selected Feature Matrix` | new-for-V&V | Alternates geometry and shared-parent paths for Feature Ids and ignored arrays. Checks geometry-based modification paths, reassigned IDs and cell values, unchanged ignored values, selected Feature Attribute Matrix compaction, unchanged external marker values, and inherited tuple dimensions. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Rejects unsupported array kinds` | kept | Selects a NeighborList or StringArray for each of the three inputs. Checks one selection error (`-211`), the selected path, the array kind and the corrective text, and unchanged paths, next ID and checked values. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Inactive phases skip array-kind validation` | kept | Disables single-phase mode with a StringArray, NeighborList or missing Phases path. Checks valid preflight and unchanged DataStructure paths. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Feature array-kind errors precede tuple errors` | kept | Selects an unsupported feature-array kind with mismatched tuple counts. Checks one selection error (`-211`) before the filter checks tuple counts. |
-| `SimplnxCore::RequireMinNumNeighborsFilter: Preflight Stale Arrays` | kept | Checks valid preflight, exactly one `Stale Arrays` value that names `NumNeighbors` and `Phases` but not the NeighborList, no `Feature Data Modification Warning`, and inherited tuple dimensions. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: SIMPL Backwards Compatibility` | kept | Generates the 6_4 and 6_5 fixtures. The shared loader checks filter identity and empty comments. Checks eight converted arguments, including the distinct Phases and Neighbors paths and both ignored cell arrays. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Selected cell tuple counts` | kept | Creates a 4-cell geometry with 3, 4, or 5 `FeatureIds` tuples stored separately. Equal counts pass; mismatches assert invalid preflight, exact code `-59571`, selected paths, tuple count, and cell count. Added by #1840. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Strict Feature Ids` | kept | Checks valid Cell and Feature Attribute Matrices, shared Cell paths, and read-only phases in another matrix. Rejects misplaced Feature Ids (`-55575`), ignored arrays (`-55573`), and invalid Feature Attribute Matrix locations (`-55574`); checks each error code and affected paths. Added by #1829. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Shared Cell Paths and Selected Feature Matrix` | kept | Alternates geometry and shared-parent paths for Feature Ids and ignored arrays. Checks geometry-based modification paths, reassigned IDs and cell values, unchanged ignored values, selected Feature Attribute Matrix compaction, unchanged external marker values, and inherited tuple dimensions. Added by #1829. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Rejects unsupported array kinds` | kept | Selects a NeighborList or StringArray for each of the three inputs. Checks one selection error (`-211`), the selected path, the array kind and the corrective text, and unchanged paths, next ID and checked values. Added by #1840. Updated by #2006. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Inactive phases skip array-kind validation` | kept | Disables single-phase mode with a StringArray, NeighborList or missing Phases path. Checks valid preflight and unchanged DataStructure paths. Added by #1840. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Feature array-kind errors precede tuple errors` | kept | Selects an unsupported feature-array kind with mismatched tuple counts. Checks one selection error (`-211`) before the filter checks tuple counts. Added by #1840. Updated by #2006. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: Preflight Stale Arrays` | kept | Checks valid preflight, exactly one `Stale Arrays` value that names `NumNeighbors` and `Phases` but not the NeighborList, no `Feature Data Modification Warning`, and inherited tuple dimensions. Added by #1913. |
+| `SimplnxCore::RequireMinNumNeighborsFilter: 200x200x200 OOC benchmark` | kept | SimplnxOoc repository. Checks FeatureIds and cell-value hashes, the compacted feature tuple count and the retained marker. |
 
 ## Exemplar archive
 
