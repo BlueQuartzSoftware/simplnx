@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: WritePoleFigureFilter
 
-Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Part 2 lists fixed SIMPLNX defects (D6–D9, D11 and D12). Both parts use the stable `WritePoleFigureFilter-D<N>` sequence.
+Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Part 2 lists fixed SIMPLNX defects (D6–D9, D11 through D13). Both parts use the stable `WritePoleFigureFilter-D<N>` sequence.
 
 ## Part 1 — Differences from DREAM.3D v6.5.171
 
@@ -20,7 +20,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Trust SIMPLNX. The annotation change does not change the selected sample directions.
 
-**Evidence:** The DREAM.3D v6.5.171 source writes X and Y with libharu. Current `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` sets `config.axisNames`. The visual comparison is recorded in `vv_work:WritePoleFigureFilter/README.md`.
+**Evidence:** The DREAM.3D v6.5.171 source writes X and Y with libharu. Current `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/WritePoleFigure.cpp` sets `config.axisNames`. The visual comparison is recorded in `vv_work:WritePoleFigureFilter/README.md`. On 2026-12-07 both storage modes reproduced the archived cubic and hexagonal Color and Discrete PNGs pixel for pixel (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -40,7 +40,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Either rendering is acceptable for typography. Font differences do not define a numerical tolerance for pole positions or intensities.
 
-**Evidence:** The tagged legacy source selects Helvetica. Current `WritePoleFigureFilter.cpp::GetXCharWidth` uses Lato Bold and canvas_ity. The render comparison is recorded in `vv_work:WritePoleFigureFilter/README.md`.
+**Evidence:** The tagged legacy source selects Helvetica. Current `WritePoleFigureFilter.cpp::GetXCharWidth` uses Lato Bold and canvas_ity. The render comparison is recorded in `vv_work:WritePoleFigureFilter/README.md`. On 2026-12-07 both storage modes reproduced the archived cubic and hexagonal Color and Discrete PNGs pixel for pixel (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -60,7 +60,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Trust SIMPLNX with the basis convention that matches the input Euler angles. Compare the physical families rather than label text alone.
 
-**Evidence:** The 2026-07-08 visual review of hexagonal images records symmetry-equivalent family labels in `vv_work:WritePoleFigureFilter/README.md`. Current intensity and composite configurations both receive `HexConvention`; `HexConvention choice reaches algorithm` asserts output differences but does not measure a 30-degree rotation. No trigonal comparison fixture is recorded.
+**Evidence:** The 2026-07-08 visual review of hexagonal images records symmetry-equivalent family labels in `vv_work:WritePoleFigureFilter/README.md`. Current intensity and composite configurations both receive `HexConvention`; `HexConvention choice reaches algorithm` asserts output differences but does not measure a 30-degree rotation. No trigonal comparison fixture is recorded. On 2026-12-07 both storage modes reproduced the archived cubic and hexagonal Color and Discrete PNGs pixel for pixel (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -80,7 +80,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Trust SIMPLNX. Set Discrete Marker Radius to the required display size; it controls the marker glyph.
 
-**Evidence:** `Discrete mode and marker radius reach algorithm` compares radii of 1 and 10 pixels and also compares Color with Discrete. `vv_work:WritePoleFigureFilter/README.md` records the visual rendering difference.
+**Evidence:** `Discrete mode and marker radius reach algorithm` compares radii of 1 and 10 pixels and also compares Color with Discrete. `vv_work:WritePoleFigureFilter/README.md` records the visual rendering difference. On 2026-12-07 both storage modes reproduced the archived cubic and hexagonal Color and Discrete PNGs pixel for pixel (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -100,7 +100,7 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 
 **Recommendation:** Trust SIMPLNX for PNG and data-array output. Convert PNG externally if a PDF container is required.
 
-**Evidence:** DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/WritePoleFigure.cpp`, disables the selector with `#if 0`. Current `WritePoleFigureFilter.cpp::FromSIMPLJson` omits ImageFormat. The SIMPL conversion test checks the remaining supported arguments.
+**Evidence:** DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/WritePoleFigure.cpp`, disables the selector with `#if 0`. Current `WritePoleFigureFilter.cpp::FromSIMPLJson` omits ImageFormat. The SIMPL conversion test checks the remaining supported arguments. On 2026-12-07 both storage modes reproduced the archived cubic and hexagonal Color and Discrete PNGs pixel for pixel (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -257,3 +257,23 @@ Part 1 lists rendering, output and input-range differences (D1–D5 and D10). Pa
 **Evidence:** Issue #1867 and PR #1973 (`d1cc4d618`) change `WritePoleFigureFilter.cpp` preflight to call `ebsdlib::PoleFigureCompositor::computeLayoutMetrics()`. The release sources from `upstream/release/v7.0.0` through `upstream/release/v7.4.2` use the same page-width formula, `margins + image size + X width + margins` per panel. `upstream/release/v7.0.0` through `upstream/release/v7.2.0` order the dimensions `{width, height, 1}`, and `upstream/release/v7.2.1` through `upstream/release/v7.4.2` order them `{1, height, width}`. Preflight assigns `pageWidth = subCanvasWidth * 4` to an `int32`. `Algorithms/WritePoleFigure.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.1` uses `static_cast<int32>(subCanvasWidth) * 4`, and on `upstream/release/v7.4.2` it takes `compositeResult.width` from `ebsdlib::GeneratePoleFigureComposite()`. The executed sizes are derived from source; no release executable was run. `composite dimensions use the measured X width` requires `{580, 176, 1}` in preflight and execution. The expected width comes from the embedded Lato Bold font table.
 
 ---
+
+### WritePoleFigureFilter-D13
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `WritePoleFigureFilter-D13` |
+| **Filter UUID** | `00cbb97e-a5c2-43e6-9a35-17a0f9ce26ed` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected; it wrote PDF files, not geometries. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** Both output geometries labeled pole-figure pixel coordinates as micrometers.
+
+**Root cause:** Bug. Both geometry creation actions inherited the default Micrometer unit.
+
+**Affected users:** Users who read the length unit from the composite or intensity Image Geometry.
+
+**Recommendation:** Interpret the coordinates as pixel indices. The corrected geometries use the Unspecified length unit.
+
+**Evidence:** In all ten release sources from `upstream/release/v7.0.0` through `upstream/release/v7.4.2`, both actions in `WritePoleFigureFilter.cpp` omit the unit and `CreateImageGeometryAction.hpp` defaults to Micrometer. PR #1838 (`31cfe8106`, merged 2026-10-26) sets both units explicitly. `HexConvention choice reaches algorithm` checks both values.
