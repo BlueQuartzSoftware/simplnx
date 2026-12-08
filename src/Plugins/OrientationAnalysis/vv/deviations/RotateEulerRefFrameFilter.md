@@ -24,7 +24,7 @@ Part 1 lists the invalid-axis handling difference. Part 2 lists the SIMPLNX stor
 
 **Recommendation:** Trust SIMPLNX. Supply a nonzero axis of sufficient magnitude; the filter normalizes it before rotation.
 
-**Evidence:** PR #1654 (`11a7acdae`) added both checks. Source at every `upstream/release/v7.0.0` through `upstream/release/v7.4.1` omits them; `upstream/release/v7.4.2` contains them. DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/RotateEulerRefFrame.cpp`, omits axis validation. SIMPL `0afaa6854`, selected at or before that tag date, has the zero-denominator return in `Source/SIMPLib/Math/MatrixMath.cpp`. `Zero-Length Axis Fails Preflight` asserts rejection without checking the error code. The earlier informational label `RotateEulerRefFrameFilter-N3` refers to this same input-validation difference.
+**Evidence:** PR #1654 (`11a7acdae`) added both checks. Source at every `upstream/release/v7.0.0` through `upstream/release/v7.4.1` omits them; `upstream/release/v7.4.2` contains them. DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/RotateEulerRefFrame.cpp`, omits axis validation. SIMPL `0afaa6854`, selected at or before that tag date, has the zero-denominator return in `Source/SIMPLib/Math/MatrixMath.cpp`. `Zero-Length Axis Fails Preflight` asserts rejection without checking the error code. The earlier informational label `RotateEulerRefFrameFilter-N3` refers to this same input-validation difference. On 2026-12-07 both storage settings reproduced the archived six-case DREAM3D-NX output (`vv_work:RotateEulerRefFrameFilter/recheck_2026-12-07/`). All six rotations have valid axes.
 
 ---
 
