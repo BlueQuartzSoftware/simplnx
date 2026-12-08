@@ -45,7 +45,7 @@
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `FillBadDataFilter-D1` through `FillBadDataFilter-D5`. The fixes for `FillBadDataFilter-D6` and `FillBadDataFilter-D7` will be in the DREAM3D-NX release after v7.4.2.
+All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `FillBadDataFilter-D1` through `FillBadDataFilter-D5`. The fixes for `FillBadDataFilter-D6` and `FillBadDataFilter-D7` will be in the DREAM3D-NX release after v7.4.2. `FillBadDataFilter-D8` was found after the V&V. DREAM3D-NX v7.4.1 fixed it, and the in-memory flood-fill path brought it back before any release.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
@@ -56,6 +56,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `F
 | `FillBadDataFilter-D5` | A neighbor index above INT32_MAX could overflow and select an invalid tuple. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was affected. | Keep neighbor indices in 64-bit storage. |
 | `FillBadDataFilter-D6` | FeatureIds from another geometry could be processed with the selected image dimensions. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Require FeatureIds in the selected geometry's Cell Attribute Matrix (-16501). |
 | `FillBadDataFilter-D7` | An ignored array selected through an alias could still be modified. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Normalize array paths to the geometry's Cell Attribute Matrix before filtering the ignored arrays. |
+| `FillBadDataFilter-D8` | The flood fill counted the first cell of each region twice, so a region one cell below the minimum size was retained. | DREAM3D-NX v7.0.0 through v7.4.0. DREAM.3D v6.5.171 was affected. | Mark the first cell as visited when the flood fill starts. |
 
 ## Code path coverage
 
@@ -130,7 +131,7 @@ Test names below omit the common plugin and filter prefixes. BFS visits connecte
 | `SimplnxCore::FillBadData: 200x200x200 Correctness` | kept | Compares FeatureIds and Phases with `fill_bad_data_exemplars.tar.gz` in dynamic sections Variant: NoNewPhase and Variant: NewPhase. |
 | `SimplnxCore::FillBadData: 200x200x200 Ignored Arrays` | kept | Checks that bad FeatureIds change and that every ignored sentinel value remains unchanged. |
 | `SimplnxCore::FillBadDataFilter: Strict Feature Ids` | new-for-V&V | Six sections check valid cell selection, errors -16501/-16502/-16503, unused external Phases and valid modified Phases. |
-| `SimplnxCore::FillBadDataFilter: Ignored Array Cell AM Alias` | new-for-V&V | Checks that aliased FeatureIds change, ignored values remain unchanged and ignored paths are absent from modification actions. The two-cell zero component is retained at minimum size 2 and filled at minimum size 3. |
+| `SimplnxCore::FillBadDataFilter: Ignored Array Cell AM Alias` | new-for-V&V | Checks that aliased FeatureIds change, ignored values remain unchanged and ignored paths are absent from modification actions. The two-cell zero component is retained at minimum size 2 and filled at minimum size 3. Pins the `FillBadDataFilter-D8` fix. |
 | `SimplnxCore::FillBadData: Generate Test Data` | kept | Hidden utility. Writes a synthetic 200×200×200 input file; does not execute FillBadData or assert filter output. |
 
 ## Exemplar archive
@@ -150,3 +151,4 @@ See `vv/deviations/FillBadDataFilter.md` for the root cause, affected users and 
 | `FillBadDataFilter-D3` | SIMPLNX excludes negative input IDs when sizing vote storage; DREAM.3D v6.5.171 converts them to unsigned values. |
 | `FillBadDataFilter-D4` | SIMPLNX compares full-width component sizes; DREAM.3D v6.5.171 narrows them to Int32. |
 | `FillBadDataFilter-D5` | SIMPLNX stores 64-bit neighbor indices; DREAM.3D v6.5.171 stores Int32 indices. |
+| `FillBadDataFilter-D8` | SIMPLNX fills a region one cell below the minimum size; DREAM.3D v6.5.171 counts the region one cell larger and keeps it. |
