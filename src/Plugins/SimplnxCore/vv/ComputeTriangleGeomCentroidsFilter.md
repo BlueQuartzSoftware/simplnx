@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute Feature Centroids from Triangle Geometry |
 | DREAM.3D v6.5.171 equivalent | `FindTriangleGeomCentroids` (SurfaceMeshing plugin) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-13; second engineer: Jared Duffey, 2026-10-06 |
 
 ## At a glance
@@ -21,7 +21,7 @@
 | Exemplar archive | `12_IN625_GBCD.tar.gz` supplies a surface mesh and non-periodic reference centroids. The independent oracle is constructed in the test code. |
 | Legacy comparison | Not run — comparison artifacts are not available. |
 | Bug flags | None |
-| V&V phase | Source review, analytical verification, and regressions for the fixed defects are complete. The second engineer reviewed the periodic centroid fixes. |
+| V&V phase | READY FOR REVIEW. Source review, analytical verification, and regressions for the fixed defects are complete. The second engineer reviewed the periodic centroid fixes. A later fix changed the filter's behavior: preflight rejects an empty or mis-sized Face Labels array (`-12903`, `-12902`) and the vertex sums accumulate in double. The second engineer must review that change. |
 
 ## Summary
 
