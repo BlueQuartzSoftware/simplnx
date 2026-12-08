@@ -45,12 +45,13 @@
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. The fixes will be in the DREAM3D-NX release after v7.4.1. DREAM3D-NX v7.4.2 contains the fix for `WriteDREAM3DFilter-D3`. DREAM3D-NX v7.4.2 contains the fix for `WriteDREAM3DFilter-D4`.
+All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `WriteDREAM3DFilter-D3` and `WriteDREAM3DFilter-D4`. `WriteDREAM3DFilter-D5` was found after the V&V. Its fix will be in the DREAM3D-NX release after v7.4.2.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
 | `WriteDREAM3DFilter-D3` | XDMF node-geometry helpers exchanged the geometry name and HDF5 filename, which broke attribute references. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Each helper forwards the geometry name and filename in the correct order. |
 | `WriteDREAM3DFilter-D4` | The shared `ReadFile` utility checked the pipeline result twice and could access a failed DataStructure result. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | The reader returns DataStructure import errors before it accesses the value. |
+| `WriteDREAM3DFilter-D5` | The saved pipeline lost each filter's disabled flag and comments, so a replay ran filters that the original pipeline skipped. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Pipeline node copies keep the disabled flag and comments. |
 
 ## Code path coverage
 
@@ -68,7 +69,7 @@ Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/WriteDREAM3D
 | 6 | Setup | `AtomicFile::Create` fails → return its error | *Not directly tested. No fixture injects a destination or permission failure at creation.* |
 | 7 | Setup | `AtomicFile::Create` succeeds | `WriteDREAM3DFilter:Valid Parameters` |
 | 8 | Pipeline | A pipeline node has no preceding pipeline → error `-15` | *Not directly tested. No fixture supplies a detached pipeline node.* |
-| 9 | Pipeline | A pipeline node supplies its preceding pipeline | [Single-file import/export test](../test/DREAM3DFileTest.cpp#L1453); [Multiple-file import/export test](../test/DREAM3DFileTest.cpp#L1564); `SimplnxCore::Pipeline persistent state: write extract replay` checks the disabled flags and comments of the embedded pipeline |
+| 9 | Pipeline | A pipeline node supplies its preceding pipeline | [Single-file import/export test](../test/DREAM3DFileTest.cpp#L1453); [Multiple-file import/export test](../test/DREAM3DFileTest.cpp#L1564); `SimplnxCore::Pipeline persistent state: write extract replay` checks the disabled flags and comments of the embedded pipeline (`WriteDREAM3DFilter-D5`) |
 | 10 | Pipeline | No pipeline node → write an empty pipeline | `WriteDREAM3DFilter:Valid Parameters` — combined reader accepts the saved pipeline and data |
 | 11 | Compression | Enabled → use the selected compression level | `WriteDREAM3DFilter: Compression_On_IsChunkedAndDeflated`; `WriteDREAM3DFilter: Compression_SmallArray_Bypasses`; `WriteDREAM3DFilter: Compression_LevelsRoundTrip` |
 | 12 | Compression | Disabled → set compression level to zero | `WriteDREAM3DFilter: Compression_Off_IsContiguous` |
@@ -95,7 +96,7 @@ Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/WriteDREAM3D
 | [FileData overload test](../test/DREAM3DFileTest.cpp#L1282) | new-for-V&V | Calls the FileData overload and checks pipeline size, constructed values and tuple shapes after reading. |
 | [Invalid-file test](../test/DREAM3DFileTest.cpp#L1307) | kept | Checks failure for an empty path in all four pipeline/sidecar combinations. |
 | `SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement` | new-for-V&V | An existing directory at the sidecar path blocks the replacement. Checks one error `-78500`, a message that starts "The .dream3d file '…' was saved. Its .xdmf file '…' could not be saved.", a regular `.dream3d` file and the unchanged sidecar directory. |
-| `SimplnxCore::Pipeline persistent state: write extract replay` | new-for-V&V | In `PipelineTest.cpp`. Writes an empty DataStructure after a disabled reader with a missing input file, with fixed comments on both filters. Checks the disabled flags and comments in the embedded JSON, extracts the pipeline with `ExtractPipelineToFileFilter`, then preflights and executes it. The missing reader must stay skipped; an enabled reader makes the replay fail. It does not check out-of-core storage of real arrays. |
+| `SimplnxCore::Pipeline persistent state: write extract replay` | new-for-V&V | In `PipelineTest.cpp`. Writes an empty DataStructure after a disabled reader with a missing input file, with fixed comments on both filters. Checks the disabled flags and comments in the embedded JSON, extracts the pipeline with `ExtractPipelineToFileFilter`, then preflights and executes it. The missing reader must stay skipped; an enabled reader makes the replay fail. It does not check out-of-core storage of real arrays. Pins the `WriteDREAM3DFilter-D5` fix. |
 | `WriteDREAM3DFilter:Unwritable DataObject Type` | new-for-V&V | A GridMontage has no registered HDF5 factory. Checks error `-5` and no destination file. |
 | [File I/O test](../test/DREAM3DFileTest.cpp#L1369) | kept | Checks arrays, scalar values, eight geometry types and links, pipeline size and filter names; validates XDMF filename prefixes. |
 | `DREAM3DFileTest::StringArray` | kept | Writes and reads `foo`, `bar`, `baz` through the filters and compares every string. |
