@@ -46,6 +46,7 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/UnitTest/HDF5DatasetProbe.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/ScopedDefaultFormatResolver.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
@@ -407,8 +408,7 @@ void CheckGeom2D(const INodeGeometry2D* geom, DataObject::IdType vertexId, DataO
 void CheckGeom3D(const INodeGeometry3D* geom, DataObject::IdType vertexId, DataObject::IdType edgeId, DataObject::IdType faceId, DataObject::IdType polyhedraId)
 {
   REQUIRE(geom != nullptr);
-  REQUIRE(geom->getPolyhedronListId().has_value());
-  REQUIRE(geom->getPolyhedronListId().value() == polyhedraId);
+  REQUIRE(unit_test::RequireValue(geom->getPolyhedronListId()) == polyhedraId);
   CheckGeom2D(geom, vertexId, edgeId, faceId);
 }
 
@@ -1156,9 +1156,8 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle
   REQUIRE(group.isDataset("Values"));
   const auto actual = dataset.readAsVector<uint32>();
   REQUIRE(actual == expected);
-  const auto probe = unit_test::ProbeHdf5Dataset(outputFile, "/DataStructure/Values");
-  REQUIRE(probe.has_value());
-  REQUIRE(probe->has_deflate == compress);
+  const auto probe = unit_test::RequireValue(unit_test::ProbeHdf5Dataset(outputFile, "/DataStructure/Values"));
+  REQUIRE(probe.has_deflate == compress);
 }
 
 TEST_CASE("WriteDREAM3DFilter:Valid Parameters", "[ReadDREAM3DFilter][WriteDREAM3DFilter]")
@@ -2071,11 +2070,10 @@ TEST_CASE("DREAM3DFileTest: DataArray datasets are chunked+deflated when WriteOp
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   const std::string hdfPath = std::string("/") + nx::core::constants::k_DataStructureTag + "/LargeArray";
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath);
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Chunked);
-  REQUIRE(info->has_deflate);
-  REQUIRE(info->deflate_level == 5);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Chunked);
+  REQUIRE(info.has_deflate);
+  REQUIRE(info.deflate_level == 5);
 
   DataStructure importedDs = unit_test::LoadDataStructure(outPath);
   REQUIRE_NOTHROW(importedDs.getDataRefAs<DataArray<float32>>(arrayPath));
@@ -2107,10 +2105,9 @@ TEST_CASE("WriteDREAM3DFilter: Compression_Off_IsContiguous", "[WriteDREAM3DFilt
   SIMPLNX_RESULT_REQUIRE_VALID(r);
 
   const std::string hdfPath = std::string("/") + nx::core::constants::k_DataStructureTag + "/A";
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath);
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Contiguous);
-  REQUIRE(info->has_deflate == false);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Contiguous);
+  REQUIRE(info.has_deflate == false);
 }
 
 TEST_CASE("WriteDREAM3DFilter: Compression_On_IsChunkedAndDeflated", "[WriteDREAM3DFilter][Compression]")
@@ -2142,11 +2139,10 @@ TEST_CASE("WriteDREAM3DFilter: Compression_On_IsChunkedAndDeflated", "[WriteDREA
   SIMPLNX_RESULT_REQUIRE_VALID(r);
 
   const std::string hdfPath = std::string("/") + nx::core::constants::k_DataStructureTag + "/A";
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath);
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Chunked);
-  REQUIRE(info->has_deflate);
-  REQUIRE(info->deflate_level == 5);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, hdfPath));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Chunked);
+  REQUIRE(info.has_deflate);
+  REQUIRE(info.deflate_level == 5);
 
   DataStructure imported = unit_test::LoadDataStructure(outPath);
   REQUIRE_NOTHROW(imported.getDataRefAs<DataArray<float32>>(arrayPath));
@@ -2178,14 +2174,12 @@ TEST_CASE("WriteDREAM3DFilter: Compression_SmallArray_Bypasses", "[WriteDREAM3DF
   SIMPLNX_RESULT_REQUIRE_VALID(r);
 
   const std::string dsRoot = std::string("/") + nx::core::constants::k_DataStructureTag;
-  auto smallInfo = nx::core::unit_test::ProbeHdf5Dataset(outPath, dsRoot + "/Small");
-  auto bigInfo = nx::core::unit_test::ProbeHdf5Dataset(outPath, dsRoot + "/Big");
-  REQUIRE(smallInfo.has_value());
-  REQUIRE(bigInfo.has_value());
-  REQUIRE(smallInfo->layout == nx::core::unit_test::DatasetLayout::Contiguous);
-  REQUIRE(smallInfo->has_deflate == false);
-  REQUIRE(bigInfo->layout == nx::core::unit_test::DatasetLayout::Chunked);
-  REQUIRE(bigInfo->has_deflate);
+  const auto smallInfo = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, dsRoot + "/Small"));
+  const auto bigInfo = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, dsRoot + "/Big"));
+  REQUIRE(smallInfo.layout == nx::core::unit_test::DatasetLayout::Contiguous);
+  REQUIRE(smallInfo.has_deflate == false);
+  REQUIRE(bigInfo.layout == nx::core::unit_test::DatasetLayout::Chunked);
+  REQUIRE(bigInfo.has_deflate);
 }
 
 TEST_CASE("WriteDREAM3DFilter: Compression_LevelsRoundTrip", "[WriteDREAM3DFilter][Compression]")

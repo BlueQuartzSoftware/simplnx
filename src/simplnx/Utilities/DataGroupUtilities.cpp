@@ -24,6 +24,11 @@ constexpr int32 k_MissingFeatureGroupError = -46000;
  */
 constexpr int32 k_FeatureTupleCountMismatchError = -46001;
 
+/**
+ * @brief Reported when a child path does not start with the prefix it is moved from.
+ */
+constexpr int32 k_ChildPathOutsidePrefixError = -46002;
+
 bool PathContainsObject(const DataStructure& dataStructure, DataPath path, DataObject::IdType id)
 {
   for(; !path.empty(); path = path.getParent())
@@ -498,6 +503,18 @@ bool ContainsDataArrayName(const DataStructure& dataStructure, const DataPath& p
     return false;
   }
   return false;
+}
+
+// -----------------------------------------------------------------------------
+Result<DataPath> RebaseChildDataPath(const DataPath& path, const DataPath& oldPrefix, const DataPath& newPrefix)
+{
+  std::optional<DataPath> rebasedPath = path.rebase(oldPrefix, newPrefix);
+  if(!rebasedPath.has_value())
+  {
+    return MakeErrorResult<DataPath>(k_ChildPathOutsidePrefixError, fmt::format("The path '{}' does not start with '{}', so it cannot be converted to a path below '{}'.", path.toString(),
+                                                                                oldPrefix.toString(), newPrefix.toString()));
+  }
+  return {std::move(*rebasedPath)};
 }
 
 } // namespace nx::core

@@ -21,6 +21,7 @@
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/Actions/ImportH5ObjectPathsAction.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
@@ -1959,8 +1960,7 @@ TEST_CASE("Dream3dLoadingApi: Recovery file with user data path redirect")
   // Read back: attribute should contain the ABSOLUTE form of userDataPath.
   auto readResult = dream3d::ReadUserDataFilePathAttribute(filePath);
   REQUIRE(readResult.valid());
-  REQUIRE(readResult.value().has_value());
-  REQUIRE(readResult.value().value() == fs::absolute(userDataPath));
+  REQUIRE(unit_test::RequireValue(readResult.value()) == fs::absolute(userDataPath));
 
   // A standard recovery file (no redirect) should return nullopt.
   ScopedTempFile standardFilePathGuard{GetTestOutputDir() / "Dream3dLoadingApiTest_RecoveryStandard.dream3d"};

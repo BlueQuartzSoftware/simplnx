@@ -136,7 +136,7 @@ IFilter::PreflightResult ExtractComponentAsArrayFilter::preflightImpl(const Data
     resultOutputActions.value().appendAction(std::move(createNewSelectedArrayAction));
 
     // Remove the old array after execution
-    auto removeTempArrayAction = std::make_unique<DeleteDataAction>(DataPath::FromString(pSelectedArrayPathValue.toString() + "Temp", '/').value());
+    auto removeTempArrayAction = std::make_unique<DeleteDataAction>(pSelectedArrayPathValue.replaceName(tempSelectedArrayName));
     resultOutputActions.value().appendDeferredAction(std::move(removeTempArrayAction));
   }
 
@@ -154,9 +154,10 @@ Result<> ExtractComponentAsArrayFilter::executeImpl(DataStructure& dataStructure
   inputValues.remove_components_from_array = filterArgs.value<bool>(k_RemoveComponentsFromArray_Key);
   inputValues.comp_number = filterArgs.value<int32>(k_CompNumber_Key);
   // This is the original array if remove components is true OR  move components is false
-  inputValues.temp_array_path = DataPath::FromString(filterArgs.value<DataPath>(k_SelectedArrayPath_Key).toString() + "Temp", '/').value();
+  const auto selectedArrayPath = filterArgs.value<DataPath>(k_SelectedArrayPath_Key);
+  inputValues.temp_array_path = selectedArrayPath.replaceName(selectedArrayPath.getTargetName() + "Temp");
   // This is the array on the original array path whether it's removed or not
-  inputValues.base_array_path = filterArgs.value<DataPath>(k_SelectedArrayPath_Key);
+  inputValues.base_array_path = selectedArrayPath;
   // If move components to new array is true this is a valid path
   inputValues.new_array_path = inputValues.base_array_path.replaceName(filterArgs.value<std::string>(k_NewArrayName_Key));
 

@@ -514,8 +514,11 @@ Result<> QuickSurfaceMeshScanline::operator()()
       const auto& connectivity = m_DataStructure.getDataRefAs<IGeometry::ElementDynamicListType>(optionalId.value());
       windingResult = meshing_utilities::RepairTriangleWinding(triangleGeom.getFaces()->getDataStoreRef(), connectivity,
                                                                m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef(), m_ShouldCancel, m_MessageHandler);
-      m_DataStructure.removeData(triangleGeom.getElementContainingVertId().value());
-      m_DataStructure.removeData(triangleGeom.getElementNeighborsId().value());
+      if(const std::optional<DataObject::IdType> containingVertId = triangleGeom.getElementContainingVertId(); containingVertId.has_value())
+      {
+        m_DataStructure.removeData(*containingVertId);
+      }
+      m_DataStructure.removeData(*optionalId);
     }
   }
 

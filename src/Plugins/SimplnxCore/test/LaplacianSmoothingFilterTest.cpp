@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -66,7 +67,7 @@ TEST_CASE("SimplnxCore::LaplacianSmoothingFilter", "[SurfaceMeshing][LaplacianSm
     DataPath triangleGeometryPath({triangleGeometryName});
 
     DataPath vertexDataGroupPath = triangleGeometryPath.createChildPath(triangleVertexDataGroupName);
-    DataObject::IdType vertexDataGroupId = dataStructure.getId(vertexDataGroupPath).value();
+    DataObject::IdType vertexDataGroupId = nx::core::unit_test::RequireValue(dataStructure.getId(vertexDataGroupPath));
 
     // Instantiate the filter, a DataStructure object and an Arguments Object
     LaplacianSmoothingFilter filter;

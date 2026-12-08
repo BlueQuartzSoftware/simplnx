@@ -163,14 +163,19 @@ IFilter::PreflightResult ReadEbsdPatternFileFilter::preflightImpl(const DataStru
   {
     tupleShape = {patternCountSizeResult.value()};
   }
+  else if(!fileInfo.number_of_rows.has_value() || !fileInfo.number_of_columns.has_value())
+  {
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -78046, fmt::format("EBSD pattern file '{}' has header version {}, but it does not store the scan grid dimensions.", inputFile.string(), fileInfo.header_version))};
+  }
   else
   {
-    auto numberOfRowsSizeResult = ebsd_pattern_file_utilities::CheckedToSize(fileInfo.number_of_rows.value(), "the stored scan row count", inputFile);
+    auto numberOfRowsSizeResult = ebsd_pattern_file_utilities::CheckedToSize(*fileInfo.number_of_rows, "the stored scan row count", inputFile);
     if(numberOfRowsSizeResult.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(numberOfRowsSizeResult))};
     }
-    auto numberOfColumnsSizeResult = ebsd_pattern_file_utilities::CheckedToSize(fileInfo.number_of_columns.value(), "the stored scan column count", inputFile);
+    auto numberOfColumnsSizeResult = ebsd_pattern_file_utilities::CheckedToSize(*fileInfo.number_of_columns, "the stored scan column count", inputFile);
     if(numberOfColumnsSizeResult.invalid())
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(numberOfColumnsSizeResult))};

@@ -2,6 +2,7 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
@@ -358,11 +359,10 @@ TEST_CASE("NXImageProcessing::StreamingStatistics: exact integral sum plan is bo
   constexpr usize k_BlockValues = image_processing::detail::k_ArraySumBlockValues;
   constexpr usize k_ValueBytes = sizeof(int16);
   constexpr usize k_TwoBlockPayload = 2 * k_BlockValues * k_ValueBytes + 2 * sizeof(int64);
-  const auto plan = image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/2 * k_BlockValues + 17, k_ValueBytes, k_TwoBlockPayload, /*workerCount=*/8);
-  REQUIRE(plan.has_value());
-  REQUIRE(plan->batch_values == 2 * k_BlockValues);
-  REQUIRE(plan->block_capacity == 2);
-  REQUIRE(plan->resident_bytes == k_TwoBlockPayload);
+  const auto plan = unit_test::RequireValue(image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/2 * k_BlockValues + 17, k_ValueBytes, k_TwoBlockPayload, /*workerCount=*/8));
+  REQUIRE(plan.batch_values == 2 * k_BlockValues);
+  REQUIRE(plan.block_capacity == 2);
+  REQUIRE(plan.resident_bytes == k_TwoBlockPayload);
 
   REQUIRE_FALSE(image_processing::detail::CreateExactIntegralSumBatchPlan(/*totalValues=*/k_BlockValues, k_ValueBytes,
                                                                           /*availableBytes=*/k_BlockValues * k_ValueBytes, /*workerCount=*/8)

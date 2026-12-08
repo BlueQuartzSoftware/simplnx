@@ -3124,8 +3124,11 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
       messageHandler.sendInfoMessage("Repairing windings...");
       Result<> windingResult = meshing_utilities::RepairTriangleWinding(triangleGeom.getFaces()->getDataStoreRef(), connectivity,
                                                                         dataStructure.getDataAs<Int32ArrayType>(inputValues->face_labels_data_path)->getDataStoreRef(), shouldCancel, messageHandler);
-      dataStructure.removeData(triangleGeom.getElementContainingVertId().value());
-      dataStructure.removeData(triangleGeom.getElementNeighborsId().value());
+      if(const std::optional<DataObject::IdType> containingVertId = triangleGeom.getElementContainingVertId(); containingVertId.has_value())
+      {
+        dataStructure.removeData(*containingVertId);
+      }
+      dataStructure.removeData(*optionalId);
       if(windingResult.invalid())
       {
         return windingResult;

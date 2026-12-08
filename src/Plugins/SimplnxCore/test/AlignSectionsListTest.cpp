@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/ReadCSVFileParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -96,10 +97,10 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Relative Shifts execution", "[S
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(nx::core::constants::k_DataContainerPath));
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(nx::core::constants::k_DataContainerPath);
   const auto& cellAttributeMatrix = imageGeom.getCellData();
-  std::optional<std::vector<DataPath>> selectedCellArrays = GetAllChildDataPaths(dataStructure, nx::core::constants::k_DataContainerPath.createChildPath(cellAttributeMatrix->getName()));
-  REQUIRE(selectedCellArrays.has_value());
+  const std::vector<DataPath> selectedCellArrays =
+      unit_test::RequireValue(GetAllChildDataPaths(dataStructure, nx::core::constants::k_DataContainerPath.createChildPath(cellAttributeMatrix->getName())));
 
-  for(const auto& path : selectedCellArrays.value())
+  for(const auto& path : selectedCellArrays)
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(path));
     REQUIRE_NOTHROW(exemplarDataStructure.getDataRefAs<IDataArray>(path));
@@ -173,10 +174,10 @@ TEST_CASE("SimplnxCore::AlignSectionsListFilter: Cumulative Shifts execution", "
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(nx::core::constants::k_DataContainerPath));
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(nx::core::constants::k_DataContainerPath);
   const auto& cellAttributeMatrix = imageGeom.getCellData();
-  std::optional<std::vector<DataPath>> selectedCellArrays = GetAllChildDataPaths(dataStructure, nx::core::constants::k_DataContainerPath.createChildPath(cellAttributeMatrix->getName()));
-  REQUIRE(selectedCellArrays.has_value());
+  const std::vector<DataPath> selectedCellArrays =
+      unit_test::RequireValue(GetAllChildDataPaths(dataStructure, nx::core::constants::k_DataContainerPath.createChildPath(cellAttributeMatrix->getName())));
 
-  for(const auto& path : selectedCellArrays.value())
+  for(const auto& path : selectedCellArrays)
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(path));
     REQUIRE_NOTHROW(exemplarDataStructure.getDataRefAs<IDataArray>(path));

@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingOperationTypes.hpp"
@@ -593,8 +594,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: deterministic + tall-Z s
   const auto countPolicy = image_processing::detail::TakeConnectedComponentPolicyForTesting();
   REQUIRE(countResult.valid());
   REQUIRE(countResult.value() == maxLabel);
-  REQUIRE(countPolicy.has_value());
-  CHECK((*countPolicy == LabelConversionHandling::Error));
+  CHECK((unit_test::RequireValue(countPolicy) == LabelConversionHandling::Error));
 }
 
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: grouped three-dimensional replay preserves labels and transfer bounds", "[NXImageProcessing][ConnectedComponentEngine][WorkingMemory]")

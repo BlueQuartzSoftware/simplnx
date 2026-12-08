@@ -69,9 +69,13 @@ Result<> ComputeBoundaryStrengths::operator()()
   float32 f71 = NAN;
   float32 f72 = NAN;
 
-  // Preflight (ValidateLoadingDirection()) rejected a direction that cannot be normalized.
-  const std::array<float64, 3> normalizedLoading = orientation_utilities::NormalizeDirection(m_InputValues->loading[0], m_InputValues->loading[1], m_InputValues->loading[2]).value();
-  nx::core::Vec3<float64> ld = {normalizedLoading[0], normalizedLoading[1], normalizedLoading[2]};
+  const std::optional<std::array<float64, 3>> normalizedLoading = orientation_utilities::NormalizeDirection(m_InputValues->loading[0], m_InputValues->loading[1], m_InputValues->loading[2]);
+  if(!normalizedLoading.has_value())
+  {
+    // Preflight already rejects this direction. Return the same error in case execute runs without it.
+    return ValidateLoadingDirection(m_InputValues->loading);
+  }
+  nx::core::Vec3<float64> ld = {(*normalizedLoading)[0], (*normalizedLoading)[1], (*normalizedLoading)[2]};
 
   bool emitLaueClassWarning = false;
 

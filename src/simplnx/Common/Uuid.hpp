@@ -169,42 +169,27 @@ struct SIMPLNX_EXPORT Uuid
     return uuid;
   }
 
+  /**
+   * @brief Generates a random version 4 Uuid, as defined by RFC 4122.
+   *
+   * Each thread uses its own random number generator, so the function is safe to call from several threads.
+   * @return A new random Uuid.
+   */
   static Uuid GenerateV4()
   {
     static thread_local std::random_device rd;
     static thread_local std::mt19937 gen(rd());
-    static thread_local std::uniform_int_distribution<> dis(0, 15);
-    static thread_local std::uniform_int_distribution<> dis2(8, 11);
+    static thread_local std::uniform_int_distribution<int> dis(0, 255);
 
-    std::stringstream ss;
-    int i = 0;
-    ss << std::hex;
-    for(i = 0; i < 8; i++)
+    Uuid uuid{};
+    for(std::byte& value : uuid.data)
     {
-      ss << dis(gen);
+      value = static_cast<std::byte>(dis(gen));
     }
-    ss << "-";
-    for(i = 0; i < 4; i++)
-    {
-      ss << dis(gen);
-    }
-    ss << "-4";
-    for(i = 0; i < 3; i++)
-    {
-      ss << dis(gen);
-    }
-    ss << "-";
-    ss << dis2(gen);
-    for(i = 0; i < 3; i++)
-    {
-      ss << dis(gen);
-    }
-    ss << "-";
-    for(i = 0; i < 12; i++)
-    {
-      ss << dis(gen);
-    };
-    return FromString(ss.str()).value();
+    // Version 4 in the high nibble of byte 6, and the RFC 4122 variant (binary 10) in the high bits of byte 8.
+    uuid.data[6] = (uuid.data[6] & std::byte{0x0F}) | std::byte{0x40};
+    uuid.data[8] = (uuid.data[8] & std::byte{0x3F}) | std::byte{0x80};
+    return uuid;
   }
 
   constexpr uint32 timeLow() const noexcept

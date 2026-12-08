@@ -48,6 +48,12 @@ struct NonStandardException
  * Each test filter differs only in its executeImpl, so the identity and parameter methods
  * live here instead of being repeated in every filter.
  */
+/**
+ * @brief The uuid of a test filter. A malformed literal fails to compile.
+ */
+template <class DerivedT>
+constexpr Uuid k_TestFilterUuid = *Uuid::FromString(DerivedT::k_FilterUuid.view());
+
 template <class DerivedT>
 class BackstopFilterBase : public IFilter
 {
@@ -85,7 +91,7 @@ public:
    */
   Uuid uuid() const override
   {
-    return *Uuid::FromString(DerivedT::k_FilterUuid.view());
+    return k_TestFilterUuid<DerivedT>;
   }
 
   /**

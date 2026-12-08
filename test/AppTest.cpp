@@ -2,6 +2,7 @@
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
@@ -273,7 +274,7 @@ TEST_CASE("Application::getPlugin", "[Application]")
   SECTION("Get non-existent plugin returns nullptr")
   {
     // Create a random UUID that should not exist
-    Uuid randomUuid = Uuid::FromString("00000000-0000-0000-0000-000000000000").value();
+    Uuid randomUuid = unit_test::RequireValue(Uuid::FromString("00000000-0000-0000-0000-000000000000"));
     const auto* pluginPtr = app->getPlugin(randomUuid);
     REQUIRE(pluginPtr == nullptr);
   }
@@ -350,14 +351,14 @@ TEST_CASE("Application::getSimplnxUuid and getSimplUuid", "[Application]")
 
   SECTION("Get non-existent UUID mapping")
   {
-    Uuid randomUuid = Uuid::FromString("00000000-0000-0000-0000-000000000000").value();
+    Uuid randomUuid = unit_test::RequireValue(Uuid::FromString("00000000-0000-0000-0000-000000000000"));
     auto result = app->getSimplnxUuid(randomUuid);
     REQUIRE(!result.has_value());
   }
 
   SECTION("Get non-existent reverse UUID mapping")
   {
-    Uuid randomUuid = Uuid::FromString("00000000-0000-0000-0000-000000000000").value();
+    Uuid randomUuid = unit_test::RequireValue(Uuid::FromString("00000000-0000-0000-0000-000000000000"));
     auto results = app->getSimplUuid(randomUuid);
     REQUIRE(results.empty());
   }

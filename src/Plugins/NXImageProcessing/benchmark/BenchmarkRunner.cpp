@@ -506,22 +506,28 @@ void PrintSummary(const std::vector<BenchmarkRow>& rows)
 {
   // --- new-OOC vs new-in-core, worst (largest OOC overhead) first. ---
   fmt::print("\n=== SUMMARY: new-OOC vs new-in-core (worst first) ===\n");
-  std::vector<const BenchmarkRow*> byOoc;
+  struct OocTiming
+  {
+    const BenchmarkRow* row = nullptr;
+    float64 ooc_ms = 0.0;
+    float64 incore_ms = 0.0;
+  };
+  std::vector<OocTiming> byOoc;
   for(const auto& r : rows)
   {
     if(r.new_ooc_ms.has_value() && r.new_incore_ms.has_value() && *r.new_incore_ms > 0.0)
     {
-      byOoc.push_back(&r);
+      byOoc.push_back({&r, *r.new_ooc_ms, *r.new_incore_ms});
     }
   }
   if(byOoc.empty())
   {
     fmt::print("  (no OOC timings -- run with --mode ooc on a build with an out-of-core backend)\n");
   }
-  std::ranges::sort(byOoc, [](const BenchmarkRow* a, const BenchmarkRow* b) { return (*a->new_ooc_ms / *a->new_incore_ms) > (*b->new_ooc_ms / *b->new_incore_ms); });
-  for(const BenchmarkRow* rPtr : byOoc)
+  std::ranges::sort(byOoc, [](const OocTiming& a, const OocTiming& b) { return (a.ooc_ms / a.incore_ms) > (b.ooc_ms / b.incore_ms); });
+  for(const OocTiming& timing : byOoc)
   {
-    fmt::print("  {:<32} ooc/incore={:6.3f}   (ooc={:.2f} ms, incore={:.2f} ms)\n", rPtr->filter, *rPtr->new_ooc_ms / *rPtr->new_incore_ms, *rPtr->new_ooc_ms, *rPtr->new_incore_ms);
+    fmt::print("  {:<32} ooc/incore={:6.3f}   (ooc={:.2f} ms, incore={:.2f} ms)\n", timing.row->filter, timing.ooc_ms / timing.incore_ms, timing.ooc_ms, timing.incore_ms);
   }
 }
 

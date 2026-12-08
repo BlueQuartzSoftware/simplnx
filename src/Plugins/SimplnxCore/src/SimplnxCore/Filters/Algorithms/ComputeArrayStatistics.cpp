@@ -1725,7 +1725,8 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
 {
   std::vector<std::byte> bytes(k_ChunkTuples * static_cast<usize>(k_StatisticsRecordSize<T>));
   std::optional<int32> currentGroup;
-  std::optional<T> currentValue;
+  // Meaningful only while currentGroup holds a value. The loop always sets the two together.
+  T currentValue{};
   uint64 currentCount = 0;
   uint64 groupPosition = 0;
 
@@ -1738,7 +1739,7 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
     {
       return MakeErrorResult(-57302, fmt::format("ComputeArrayStatistics: external sort returned invalid group index {} for {} output groups.", *currentGroup, groupCount));
     }
-    Result<> result = runFunction(static_cast<usize>(*currentGroup), *currentValue, currentCount, groupPosition);
+    Result<> result = runFunction(static_cast<usize>(*currentGroup), currentValue, currentCount, groupPosition);
     if(result.invalid())
     {
       return result;
@@ -1771,7 +1772,7 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
       uint64 originalIndex = 0;
       const usize byteOffset = static_cast<usize>(index * k_StatisticsRecordSize<T>);
       DecodeStatisticsRecord(nonstd::span<const std::byte>(bytes.data() + byteOffset, static_cast<usize>(k_StatisticsRecordSize<T>)), group, value, originalIndex);
-      if(currentGroup.has_value() && *currentGroup == group && EquivalentStatisticsValues(*currentValue, value))
+      if(currentGroup.has_value() && *currentGroup == group && EquivalentStatisticsValues(currentValue, value))
       {
         if(currentCount == std::numeric_limits<uint64>::max())
         {

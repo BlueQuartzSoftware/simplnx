@@ -352,7 +352,12 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
     AppendUnchangedAttributeMatricesWarning(dataStructure, childPaths.value(), ignorePaths, "cropped geometry", resultOutputActions);
     for(const auto& childPath : childPaths.value())
     {
-      const DataPath copiedChildPath = childPath.rebase(srcImagePath, destImagePath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, srcImagePath, destImagePath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       AppendCopyDataObjectAction(dataStructure, resultOutputActions.value(), childPath, copiedChildPath, options.clear_feature_attribute_matrix ? cellFeatureAmPath : DataPath{});
     }
   }

@@ -103,8 +103,12 @@ DataPath DataPath::getParent() const
 
 DataPath DataPath::createChildPath(const std::string& name) const
 {
-  auto childDataPath = DataPath::FromString(name).value();
-  auto subpath = childDataPath.m_Path;
+  std::optional<DataPath> childDataPath = DataPath::FromString(name);
+  if(!childDataPath.has_value() || childDataPath->empty())
+  {
+    throw std::invalid_argument(fmt::format("DataPath: The child name [{}] does not contain a DataObject name.", name));
+  }
+  auto subpath = childDataPath->m_Path;
 
   std::vector<std::string> path = m_Path;
   // path.insert(path.end(), subpath.begin(), subpath.end());

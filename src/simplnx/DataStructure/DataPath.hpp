@@ -119,8 +119,9 @@ public:
 
   /**
    * @brief Creates and returns a DataPath pointing to a child with the specified name.
-   * @param name The name of the child to append to the path
+   * @param name The name of the child to append to the path. If name contains '/', only the text after the last '/' is used.
    * @return New DataPath with the child name appended
+   * @throws std::invalid_argument when name is empty or contains only '/' characters
    */
   DataPath createChildPath(const std::string& name) const;
 

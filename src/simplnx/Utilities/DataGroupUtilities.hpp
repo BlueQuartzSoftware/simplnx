@@ -106,6 +106,18 @@ SIMPLNX_EXPORT std::optional<std::vector<DataPath>> GetAllChildDataPaths(const D
  */
 SIMPLNX_EXPORT std::optional<std::vector<DataPath>> GetAllChildDataPaths(const DataStructure& dataStructure, const DataPath& parent);
 
+/**
+ * @brief Returns the path with its leading oldPrefix replaced by newPrefix.
+ *
+ * Filters that copy a group use it to find where each child of the source group goes in the copy,
+ * for example with the paths that GetAllChildDataPaths() returns for oldPrefix.
+ * @param path The path to convert. It must start with oldPrefix.
+ * @param oldPrefix The prefix to replace.
+ * @param newPrefix The prefix to put in its place.
+ * @return The converted path, or error -46002 when path does not start with oldPrefix.
+ */
+SIMPLNX_EXPORT Result<DataPath> RebaseChildDataPath(const DataPath& path, const DataPath& oldPrefix, const DataPath& newPrefix);
+
 template <typename T>
 concept DataObjectDerivedType = std::is_base_of_v<DataObject, T>;
 

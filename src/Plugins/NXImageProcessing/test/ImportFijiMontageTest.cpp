@@ -22,6 +22,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
@@ -278,7 +279,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: synthetic 2x2 montage", "
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataPath groupPath({"Zen DataGroup"});
-  std::vector<DataPath> geoms = GetAllChildDataPaths(dataStructure, groupPath, DataObject::Type::ImageGeom).value();
+  std::vector<DataPath> geoms = unit_test::RequireValue(GetAllChildDataPaths(dataStructure, groupPath, DataObject::Type::ImageGeom));
   REQUIRE(geoms.size() == 4);
 
   struct Expected
@@ -356,8 +357,8 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: exemplar golden (real Zei
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
-  std::vector<DataPath> generated = GetAllChildDataPaths(dataStructure, k_ZenGroupPath, DataObject::Type::ImageGeom).value();
-  std::vector<DataPath> exemplarGeoms = GetAllChildDataPaths(exemplar, k_ZenGroupPath, DataObject::Type::ImageGeom).value();
+  std::vector<DataPath> generated = unit_test::RequireValue(GetAllChildDataPaths(dataStructure, k_ZenGroupPath, DataObject::Type::ImageGeom));
+  std::vector<DataPath> exemplarGeoms = unit_test::RequireValue(GetAllChildDataPaths(exemplar, k_ZenGroupPath, DataObject::Type::ImageGeom));
   REQUIRE(generated.size() == 4); // the shipped montage is a 2x2 (m01/m02/m13/m14) mosaic
   REQUIRE(exemplarGeoms.size() == 4);
 
@@ -504,7 +505,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: forced out-of-core graysc
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataPath groupPath({"Zen DataGroup"});
-  std::vector<DataPath> geoms = GetAllChildDataPaths(dataStructure, groupPath, DataObject::Type::ImageGeom).value();
+  std::vector<DataPath> geoms = unit_test::RequireValue(GetAllChildDataPaths(dataStructure, groupPath, DataObject::Type::ImageGeom));
   REQUIRE(geoms.size() == 4);
 
   struct Expected
@@ -582,7 +583,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: metadata cache correctnes
   args3.insertOrAssign(ImportFijiMontageFilter::k_DataContainerPath_Key, std::make_any<std::string>("Tile-"));
   runInto(ds3, args3);
 
-  std::vector<DataPath> geoms = GetAllChildDataPaths(ds3, groupPath, DataObject::Type::ImageGeom).value();
+  std::vector<DataPath> geoms = unit_test::RequireValue(GetAllChildDataPaths(ds3, groupPath, DataObject::Type::ImageGeom));
   REQUIRE(geoms.size() == 2);
   (void)FindGeomByName(geoms, "Tile-cache_a"); // new prefix honored despite the warm cache
   (void)FindGeomByName(geoms, "Tile-cache_b");
@@ -1150,8 +1151,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: tile geometry uses config
   SIMPLNX_RESULT_REQUIRE_VALID(tileIO);
   const auto metadata = tileIO.value()->readMetadata(tile);
   SIMPLNX_RESULT_REQUIRE_VALID(metadata);
-  REQUIRE(metadata.value().spacing.has_value());
-  REQUIRE((*metadata.value().spacing)[0] == 0.0F);
+  REQUIRE(unit_test::RequireValue(metadata.value().spacing)[0] == 0.0F);
 
   const auto config = dir / "TileCoordinates.txt";
   WriteConfig(config, {"dim = 2", "# Define the image coordinates", "ZeroResolution.tif; ; (10, 20)"});

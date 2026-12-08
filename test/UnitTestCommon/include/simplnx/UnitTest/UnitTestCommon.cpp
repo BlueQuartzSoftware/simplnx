@@ -2,6 +2,7 @@
 
 #include "CellTupleCountTest.hpp"
 #include "ReaderGeometryTest.hpp"
+#include "RequireValue.hpp"
 
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
@@ -1309,15 +1310,13 @@ DataStructure CreateComplexMultiLevelDataGraph()
 // -----------------------------------------------------------------------------
 void CheckArraysInheritTupleDims(const DataStructure& dataStructure, const std::vector<DataPath>& ignoredPaths)
 {
-  std::optional<std::vector<DataPath>> amPathsOpt = GetAllChildDataPathsRecursive(dataStructure, {}, DataObject::Type::AttributeMatrix);
-  REQUIRE(amPathsOpt.has_value());
-  for(const auto& amPath : amPathsOpt.value())
+  const std::vector<DataPath> amPaths = RequireValue(GetAllChildDataPathsRecursive(dataStructure, {}, DataObject::Type::AttributeMatrix));
+  for(const auto& amPath : amPaths)
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(amPath));
     const auto& attrMatrix = dataStructure.getDataRefAs<AttributeMatrix>(amPath);
-    std::optional<std::vector<DataPath>> daPathsOpt = GetAllChildArrayDataPaths(dataStructure, amPath, ignoredPaths);
-    REQUIRE(daPathsOpt.has_value());
-    for(const auto& daPath : daPathsOpt.value())
+    const std::vector<DataPath> daPaths = RequireValue(GetAllChildArrayDataPaths(dataStructure, amPath, ignoredPaths));
+    for(const auto& daPath : daPaths)
     {
       INFO(fmt::format("AttributeMatrix: {}  Array: '{}'", amPath.toString(), daPath.toString()));
       const auto& arr = dataStructure.getDataAs<IArray>(daPath);

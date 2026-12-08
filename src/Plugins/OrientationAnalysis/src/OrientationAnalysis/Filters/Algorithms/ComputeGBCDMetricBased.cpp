@@ -508,9 +508,14 @@ Result<> ComputeGBCDMetricBased::operator()()
 
   // Convert axis angle to matrix representation of mis orientation
   auto gFixedAngle = m_InputValues->misorientation_rotation[3] * nx::core::constants::k_PiOver180D;
-  // Preflight (ValidateMisorientationRotation()) rejected an axis that cannot be normalized.
-  const std::array<float64, 3> gFixedAxis =
-      orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[0], m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2]).value();
+  const std::optional<std::array<float64, 3>> normalizedAxis =
+      orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[0], m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2]);
+  if(!normalizedAxis.has_value())
+  {
+    // Preflight already rejects this axis. Return the same error in case execute runs without it.
+    return ValidateMisorientationRotation(m_InputValues->misorientation_rotation);
+  }
+  const std::array<float64, 3>& gFixedAxis = *normalizedAxis;
   auto oMatrix = ebsdlib::AxisAngleDType(gFixedAxis[0], gFixedAxis[1], gFixedAxis[2], gFixedAngle).toOrientationMatrix();
   const Matrix3dRType gFixedT = oMatrix.transpose().toEigenGMatrix();
 

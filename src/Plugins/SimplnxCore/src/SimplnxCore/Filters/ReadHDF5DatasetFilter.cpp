@@ -216,12 +216,18 @@ IFilter::PreflightResult ReadHDF5DatasetFilter::preflightImpl(const DataStructur
     //{
     //  objectName = objectName.substr(objectName.find_last_of('/') + 1);
     //}
-    DataPath dataArrayPath = pSelectedAttributeMatrixValue.has_value() ? pSelectedAttributeMatrixValue.value().createChildPath(objectName) : DataPath::FromString(objectName).value();
+    const std::optional<DataPath> dataArrayPathOpt =
+        pSelectedAttributeMatrixValue.has_value() ? std::optional<DataPath>(pSelectedAttributeMatrixValue->createChildPath(objectName)) : DataPath::FromString(objectName);
+    if(!dataArrayPathOpt.has_value())
+    {
+      return MakePreflightErrorResult(-20015, fmt::format("The dataset name '{}' cannot be converted to a DataPath.", objectName));
+    }
+    const DataPath& dataArrayPath = *dataArrayPathOpt;
 
     if(dataStructure.getId(dataArrayPath).has_value())
     {
       stream.clear();
-      stream << "The selected dataset '" << pSelectedAttributeMatrixValue.value().toString() << "/" << objectName << "' already exists.";
+      stream << "The selected dataset '" << dataArrayPath.toString() << "' already exists.";
       return MakePreflightErrorResult(-20014, stream.str());
     }
 

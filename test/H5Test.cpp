@@ -34,6 +34,7 @@
 
 #include "simplnx/UnitTest/DataObjectComparison.hpp"
 #include "simplnx/UnitTest/HDF5DatasetProbe.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 
 #include "GeometryTestUtilities.hpp"
 
@@ -1247,11 +1248,10 @@ TEST_CASE("DatasetIO: writeSpan uses chunked+deflate when compression level > 0"
     SIMPLNX_RESULT_REQUIRE_VALID(wr);
   }
 
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/" + datasetName);
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Chunked);
-  REQUIRE(info->has_deflate);
-  REQUIRE(info->deflate_level == 5);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/" + datasetName));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Chunked);
+  REQUIRE(info.has_deflate);
+  REQUIRE(info.deflate_level == 5);
 }
 
 TEST_CASE("DatasetIO: writeSpan stays contiguous when compression level is 0", "[DatasetIO][Compression]")
@@ -1271,10 +1271,9 @@ TEST_CASE("DatasetIO: writeSpan stays contiguous when compression level is 0", "
     SIMPLNX_RESULT_REQUIRE_VALID(wr);
   }
 
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/d");
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Contiguous);
-  REQUIRE(info->has_deflate == false);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/d"));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Contiguous);
+  REQUIRE(info.has_deflate == false);
 }
 
 TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with compression on", "[DatasetIO][Compression]")
@@ -1295,10 +1294,9 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
     SIMPLNX_RESULT_REQUIRE_VALID(wr);
   }
 
-  auto info = nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/d");
-  REQUIRE(info.has_value());
-  REQUIRE(info->layout == nx::core::unit_test::DatasetLayout::Contiguous);
-  REQUIRE(info->has_deflate == false);
+  const auto info = nx::core::unit_test::RequireValue(nx::core::unit_test::ProbeHdf5Dataset(outPath, "g/d"));
+  REQUIRE(info.layout == nx::core::unit_test::DatasetLayout::Contiguous);
+  REQUIRE(info.has_deflate == false);
 }
 
 TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simplnx][HDF5][DatasetIO][Lifetime]")
@@ -1554,8 +1552,7 @@ EdgeGeom& CreateConnectivityEdges(DataStructure& dataStructure)
 
 ConnectivityListsType ReadConnectivity(const DataStructure& dataStructure, const std::optional<DataObject::IdType>& id)
 {
-  REQUIRE(id.has_value());
-  const auto* listPtr = dataStructure.getDataAs<IGeometry::ElementDynamicListType>(id.value());
+  const auto* listPtr = dataStructure.getDataAs<IGeometry::ElementDynamicListType>(nx::core::unit_test::RequireValue(id));
   REQUIRE(listPtr != nullptr);
   ConnectivityListsType lists(listPtr->size());
   for(usize index = 0; index < listPtr->size(); ++index)
@@ -1603,8 +1600,8 @@ struct LiveConnectivity
   LiveConnectivity(const DataStructure& dataStructure, const INodeGeometry1D& geometry)
   : incidence_id(geometry.getElementContainingVertId())
   , neighbors_id(geometry.getElementNeighborsId())
-  , incidence_object(dataStructure.getData(incidence_id.value()))
-  , neighbors_object(dataStructure.getData(neighbors_id.value()))
+  , incidence_object(dataStructure.getData(nx::core::unit_test::RequireValue(incidence_id)))
+  , neighbors_object(dataStructure.getData(nx::core::unit_test::RequireValue(neighbors_id)))
   , incidence(ReadConnectivity(dataStructure, incidence_id))
   , neighbors(ReadConnectivity(dataStructure, neighbors_id))
   {
@@ -1628,8 +1625,8 @@ void RequireLiveConnectivity(const DataStructure& dataStructure, const INodeGeom
 {
   REQUIRE(geometry.getElementContainingVertId() == expected.incidence_id);
   REQUIRE(geometry.getElementNeighborsId() == expected.neighbors_id);
-  CHECK(dataStructure.getData(expected.incidence_id.value()) == expected.incidence_object);
-  CHECK(dataStructure.getData(expected.neighbors_id.value()) == expected.neighbors_object);
+  CHECK(dataStructure.getData(nx::core::unit_test::RequireValue(expected.incidence_id)) == expected.incidence_object);
+  CHECK(dataStructure.getData(nx::core::unit_test::RequireValue(expected.neighbors_id)) == expected.neighbors_object);
   CHECK(ReadConnectivity(dataStructure, expected.incidence_id) == expected.incidence);
   CHECK(ReadConnectivity(dataStructure, expected.neighbors_id) == expected.neighbors);
 }
@@ -1705,7 +1702,7 @@ TEST_CASE("DataStructureWriter: shared connectivity is omitted at every parent",
   SIMPLNX_RESULT_REQUIRE_VALID(triangleSupport);
   auto* groupPtr = DataGroup::Create(dataStructure, "SharedGroup");
   REQUIRE(groupPtr != nullptr);
-  REQUIRE(dataStructure.setAdditionalParent(triangles.getElementNeighborsId().value(), groupPtr->getId()));
+  REQUIRE(dataStructure.setAdditionalParent(nx::core::unit_test::RequireValue(triangles.getElementNeighborsId()), groupPtr->getId()));
   const LiveConnectivity before(dataStructure, triangles);
 
   const auto saveResult = hdf5::DataStructureWriter::WriteFile(dataStructure, filePath);
@@ -1815,7 +1812,7 @@ TEST_CASE("DataStructureWriter: stale connectivity attributes are removed", "[si
     SIMPLNX_RESULT_REQUIRE_VALID(neighborsResult);
     if(!incidence)
     {
-      REQUIRE(dataStructure.removeData(triangles.getElementContainingVertId().value()));
+      REQUIRE(dataStructure.removeData(nx::core::unit_test::RequireValue(triangles.getElementContainingVertId())));
       triangles.setElementContainingVertId(std::nullopt);
     }
   }

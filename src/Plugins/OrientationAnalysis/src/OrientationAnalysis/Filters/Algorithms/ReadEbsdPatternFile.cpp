@@ -52,7 +52,14 @@ Result<> ReadEbsdPatternFile::operator()()
     }
     else
     {
-      expectedTupleShape = {static_cast<usize>(fileInfoResult.value().number_of_rows.value()), static_cast<usize>(fileInfoResult.value().number_of_columns.value())};
+      const std::optional<uint64>& numberOfRows = fileInfoResult.value().number_of_rows;
+      const std::optional<uint64>& numberOfColumns = fileInfoResult.value().number_of_columns;
+      if(!numberOfRows.has_value() || !numberOfColumns.has_value())
+      {
+        return MakeErrorResult(-78046, fmt::format("EBSD pattern file '{}' has header version {}, but it does not store the scan grid dimensions.", m_InputValues.input_file.string(),
+                                                   fileInfoResult.value().header_version));
+      }
+      expectedTupleShape = {static_cast<usize>(*numberOfRows), static_cast<usize>(*numberOfColumns)};
     }
 
     if(outputArrayRef.getTupleShape() != expectedTupleShape)

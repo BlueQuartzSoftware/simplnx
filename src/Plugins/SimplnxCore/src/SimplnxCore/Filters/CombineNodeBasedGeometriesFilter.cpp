@@ -231,20 +231,21 @@ Result<> ValidateDataArrayDataTypes(const std::vector<GeometryArrayInfo>& arrays
     auto first = arraysInfo[0];
     auto arrayInfo = *iter;
     std::string errMsg;
-    if(!first.data_type.has_value())
-    {
-      errMsg = fmt::format("Object at path '{}' has no data type and object at path '{}' has data type '{}'.  Both of these data types must exist and be the same.", first.name, arrayInfo.name,
-                           DataTypeToString(arrayInfo.data_type.value()));
-    }
-    else if(!arrayInfo.data_type.has_value())
-    {
-      errMsg = fmt::format("Object at path '{}' has data type '{}' and object at path '{}' has no data type.  Both of these data types must exist and be the same.", first.name,
-                           DataTypeToString(first.data_type.value()), arrayInfo.name);
-    }
-    else
+    // The data types differ, so at most one of them is missing.
+    if(first.data_type.has_value() && arrayInfo.data_type.has_value())
     {
       errMsg = fmt::format("Object at path '{}' has data type '{}' and object at path '{}' has data type '{}'.  Both of these data types must be the same.", first.name,
-                           DataTypeToString(first.data_type.value()), arrayInfo.name, DataTypeToString(arrayInfo.data_type.value()));
+                           DataTypeToString(*first.data_type), arrayInfo.name, DataTypeToString(*arrayInfo.data_type));
+    }
+    else if(arrayInfo.data_type.has_value())
+    {
+      errMsg = fmt::format("Object at path '{}' has no data type and object at path '{}' has data type '{}'.  Both of these data types must exist and be the same.", first.name, arrayInfo.name,
+                           DataTypeToString(*arrayInfo.data_type));
+    }
+    else if(first.data_type.has_value())
+    {
+      errMsg = fmt::format("Object at path '{}' has data type '{}' and object at path '{}' has no data type.  Both of these data types must exist and be the same.", first.name,
+                           DataTypeToString(*first.data_type), arrayInfo.name);
     }
 
     return MakeErrorResult(to_underlying(CombineNodeBasedGeometries::ErrorCodes::InconsistentGeometryElementDataTypes), errMsg);
@@ -254,20 +255,26 @@ Result<> ValidateDataArrayDataTypes(const std::vector<GeometryArrayInfo>& arrays
 
 Result<> AddOutputArray(const GeometryArrayInfo& arrayInfo, const DataPath& outputGeomPath, const std::string& attrMatrixName, OutputActions& actions)
 {
+  const DataPath outputArrayPath = outputGeomPath.createChildPath(attrMatrixName).createChildPath(arrayInfo.name);
+  const bool needsDataType = arrayInfo.array_type == IArray::ArrayType::DataArray || arrayInfo.array_type == IArray::ArrayType::NeighborListArray;
+  if(needsDataType && !arrayInfo.data_type.has_value())
+  {
+    return MakeErrorResult(to_underlying(CombineNodeBasedGeometries::ErrorCodes::ArrayHasNoDataType),
+                           fmt::format("Geometry array '{}' at path '{}' has no data type.  This should NEVER happen.  Please contact the developers.", arrayInfo.name, outputGeomPath.toString()));
+  }
+  const DataType dataType = arrayInfo.data_type.value_or(DataType::uint8);
   switch(arrayInfo.array_type)
   {
   case IArray::ArrayType::DataArray: {
-    actions.appendAction(
-        std::make_unique<CreateArrayAction>(arrayInfo.data_type.value(), std::vector<usize>{1}, arrayInfo.comp_dims, outputGeomPath.createChildPath(attrMatrixName).createChildPath(arrayInfo.name)));
+    actions.appendAction(std::make_unique<CreateArrayAction>(dataType, std::vector<usize>{1}, arrayInfo.comp_dims, outputArrayPath));
     break;
   }
   case IArray::ArrayType::StringArray: {
-    actions.appendAction(std::make_unique<CreateStringArrayAction>(std::vector<usize>{1}, outputGeomPath.createChildPath(attrMatrixName).createChildPath(arrayInfo.name)));
+    actions.appendAction(std::make_unique<CreateStringArrayAction>(std::vector<usize>{1}, outputArrayPath));
     break;
   }
   case IArray::ArrayType::NeighborListArray: {
-    actions.appendAction(
-        std::make_unique<CreateNeighborListAction>(arrayInfo.data_type.value(), std::vector<usize>{1}, outputGeomPath.createChildPath(attrMatrixName).createChildPath(arrayInfo.name)));
+    actions.appendAction(std::make_unique<CreateNeighborListAction>(dataType, std::vector<usize>{1}, outputArrayPath));
     break;
   }
   case IArray::ArrayType::Any: {
@@ -836,9 +843,17 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     polyDataArraysInfo.push_back(arrayInfos[0]);
   }
 
+  if(!geometryTypeOpt.has_value())
+  {
+    // The path count check above makes the loop set the type.
+    return {.output_actions = MakeErrorResult<OutputActions>(to_underlying(CombineNodeBasedGeometries::ErrorCodes::FewerThanTwoPathsChosen),
+                                                             "No input geometry path has been chosen.  Please choose at least two input geometry paths.")};
+  }
+  const IGeometry::Type geometryType = *geometryTypeOpt;
+
   // Consistency checks above allow every input to omit a list. The geometry's defining element list is required.
   std::string missingListName;
-  switch(geometryTypeOpt.value())
+  switch(geometryType)
   {
   case IGeometry::Type::Edge:
     if(!edgeArraysExist.front())
@@ -865,7 +880,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   if(!missingListName.empty())
   {
-    const auto typeName = GeometryTypeToString(geometryTypeOpt.value());
+    const auto typeName = GeometryTypeToString(geometryType);
     std::vector<std::string> geometryPaths;
     geometryPaths.reserve(inputGeometryPaths.size());
     for(const auto& path : inputGeometryPaths)
@@ -880,7 +895,6 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
 
   // Create the output geometry with all its vertex, edge, face, and polyhedra attribute matrices and arrays
   OutputActions actions;
-  IGeometry::Type geometryType = geometryTypeOpt.value();
   switch(geometryType)
   {
   case IGeometry::Type::Vertex: {

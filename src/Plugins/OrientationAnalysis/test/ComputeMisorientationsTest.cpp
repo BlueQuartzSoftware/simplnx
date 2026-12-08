@@ -12,6 +12,7 @@
 
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -199,9 +200,9 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter:Reference Orientati
 
   for(uint32 xtal = 0; xtal < 11; xtal++)
   {
-    DataPath kEulersDataPath = DataPath::FromString(fmt::format("{}/Eulers", xtal)).value();
-    DataPath kEulers2DataPath = DataPath::FromString(fmt::format("{}/Eulers2", xtal)).value();
-    DataPath kPhasesDataPath = DataPath::FromString(fmt::format("{}/Phases", xtal)).value();
+    DataPath kEulersDataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Eulers", xtal)));
+    DataPath kEulers2DataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Eulers2", xtal)));
+    DataPath kPhasesDataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Phases", xtal)));
 
     ComputeMisorientationsFilter filter;
     Arguments args;
@@ -240,9 +241,9 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter:InputArrays", "[Rec
   {
     INFO(fmt::format("Crystal Class:'{}'", xtal));
 
-    DataPath kEulersDataPath = DataPath::FromString(fmt::format("{}/Eulers", xtal)).value();
-    DataPath kEulers2DataPath = DataPath::FromString(fmt::format("{}/Eulers2", xtal)).value();
-    DataPath kPhasesDataPath = DataPath::FromString(fmt::format("{}/Phases", xtal)).value();
+    DataPath kEulersDataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Eulers", xtal)));
+    DataPath kEulers2DataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Eulers2", xtal)));
+    DataPath kPhasesDataPath = unit_test::RequireValue(DataPath::FromString(fmt::format("{}/Phases", xtal)));
 
     ComputeMisorientationsFilter filter;
     Arguments args;
@@ -283,9 +284,9 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase and Laue Ind
 
   const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "compute_misorientations" / "ComputeMisorientationsFilter_Arrays.dream3d";
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFile);
-  const DataPath inputOrientationsPath1 = DataPath::FromString("0/Eulers").value();
-  const DataPath inputOrientationsPath2 = DataPath::FromString("0/Eulers2").value();
-  const DataPath cellPhasesPath = DataPath::FromString("0/Phases").value();
+  const DataPath inputOrientationsPath1 = unit_test::RequireValue(DataPath::FromString("0/Eulers"));
+  const DataPath inputOrientationsPath2 = unit_test::RequireValue(DataPath::FromString("0/Eulers2"));
+  const DataPath cellPhasesPath = unit_test::RequireValue(DataPath::FromString("0/Phases"));
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath));
   auto& cellPhasesArrayRef = dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath);

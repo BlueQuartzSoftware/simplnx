@@ -206,9 +206,12 @@ public:
   {
     return "CompletionFilter";
   }
+  // A malformed literal fails to compile.
+  static constexpr Uuid k_Uuid = *Uuid::FromString("82a26d85-21a7-429a-a208-a5f0ba24a6bb");
+
   Uuid uuid() const override
   {
-    return *Uuid::FromString("82a26d85-21a7-429a-a208-a5f0ba24a6bb");
+    return k_Uuid;
   }
   std::string humanName() const override
   {

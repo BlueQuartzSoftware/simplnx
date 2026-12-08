@@ -47,7 +47,13 @@ Result<> ReadHDF5Dataset::operator()()
 
     std::string objectName = datasetReader.getName();
 
-    DataPath dataArrayPath = pSelectedAttributeMatrixValue.has_value() ? pSelectedAttributeMatrixValue.value().createChildPath(objectName) : DataPath::FromString(objectName).value();
+    const std::optional<DataPath> dataArrayPathOpt =
+        pSelectedAttributeMatrixValue.has_value() ? std::optional<DataPath>(pSelectedAttributeMatrixValue->createChildPath(objectName)) : DataPath::FromString(objectName);
+    if(!dataArrayPathOpt.has_value())
+    {
+      return MakeErrorResult(-20015, fmt::format("The dataset name '{}' cannot be converted to a DataPath.", objectName));
+    }
+    const DataPath& dataArrayPath = *dataArrayPathOpt;
     Result<> fillArrayResults;
     auto h5TypeResult = datasetReader.getDataType();
     const auto type = h5TypeResult.value();

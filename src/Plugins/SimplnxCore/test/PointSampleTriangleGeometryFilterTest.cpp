@@ -13,6 +13,7 @@
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -175,7 +176,7 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter", "[DREAM3DReview][Poi
 
     // We need to insert this small data set for the XDMF to work correctly.
     DataPath xdmfVertsDataPath = vertGeometryDataPath.createChildPath("Verts");
-    DataObject::IdType parentId = dataStructure.getId(vertGeometryDataPath).value();
+    DataObject::IdType parentId = unit_test::RequireValue(dataStructure.getId(vertGeometryDataPath));
     ShapeType tupleShape = {vertGeom.getNumberOfVertices()};
     ShapeType componentShape = {1};
     DataArray<int64_t>* vertsArrayPtr = DataArray<int64_t>::CreateWithStore<DataStore<int64_t>>(dataStructure, "Verts", tupleShape, componentShape, parentId);

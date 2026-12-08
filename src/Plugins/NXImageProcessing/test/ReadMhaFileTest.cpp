@@ -29,6 +29,7 @@
 #include "simplnx/Parameters/CropGeometryParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -243,20 +244,20 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: nested geometry preserves saved
 TEST_CASE("NXImageProcessing::MetaImageUtilities: ElementType string -> DataType map", "[NXImageProcessing][ReadMhaFileFilter]")
 {
   using mhd::MetTypeToSimplnx;
-  REQUIRE(MetTypeToSimplnx("MET_CHAR").value().first == DataType::int8);
-  REQUIRE(MetTypeToSimplnx("MET_UCHAR").value().first == DataType::uint8);
-  REQUIRE(MetTypeToSimplnx("MET_SHORT").value().first == DataType::int16);
-  REQUIRE(MetTypeToSimplnx("MET_USHORT").value().first == DataType::uint16);
-  REQUIRE(MetTypeToSimplnx("MET_INT").value().first == DataType::int32);
-  REQUIRE(MetTypeToSimplnx("MET_UINT").value().first == DataType::uint32);
-  REQUIRE(MetTypeToSimplnx("MET_LONG").value().first == DataType::int32); // MetaIO MET_LONG == 4 bytes
-  REQUIRE(MetTypeToSimplnx("MET_LONG").value().second == 4);
-  REQUIRE(MetTypeToSimplnx("MET_ULONG").value().first == DataType::uint32);
-  REQUIRE(MetTypeToSimplnx("MET_LONG_LONG").value().first == DataType::int64);
-  REQUIRE(MetTypeToSimplnx("MET_ULONG_LONG").value().first == DataType::uint64);
-  REQUIRE(MetTypeToSimplnx("MET_FLOAT").value().first == DataType::float32);
-  REQUIRE(MetTypeToSimplnx("MET_DOUBLE").value().first == DataType::float64);
-  REQUIRE(MetTypeToSimplnx("MET_DOUBLE").value().second == 8);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_CHAR")).first == DataType::int8);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_UCHAR")).first == DataType::uint8);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_SHORT")).first == DataType::int16);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_USHORT")).first == DataType::uint16);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_INT")).first == DataType::int32);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_UINT")).first == DataType::uint32);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_LONG")).first == DataType::int32); // MetaIO MET_LONG == 4 bytes
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_LONG")).second == 4);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_ULONG")).first == DataType::uint32);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_LONG_LONG")).first == DataType::int64);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_ULONG_LONG")).first == DataType::uint64);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_FLOAT")).first == DataType::float32);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_DOUBLE")).first == DataType::float64);
+  REQUIRE(unit_test::RequireValue(MetTypeToSimplnx("MET_DOUBLE")).second == 8);
   REQUIRE_FALSE(MetTypeToSimplnx("MET_STRING").has_value());
   REQUIRE_FALSE(MetTypeToSimplnx("nonsense").has_value());
 }

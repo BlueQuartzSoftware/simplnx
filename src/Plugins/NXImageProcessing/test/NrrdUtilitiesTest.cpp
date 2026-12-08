@@ -16,6 +16,7 @@
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Parameters/CropGeometryParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <fmt/format.h>
@@ -100,19 +101,19 @@ void WriteNhdrHeaderOnly(const fs::path& hdrPath, const std::vector<std::string>
 TEST_CASE("NXImageProcessing::NrrdUtilities: type string -> DataType map", "[NXImageProcessing][NrrdUtilities]")
 {
   using nrrd::NrrdTypeToSimplnx;
-  REQUIRE(NrrdTypeToSimplnx("unsigned char").value().first == DataType::uint8);
-  REQUIRE(NrrdTypeToSimplnx("uchar").value().first == DataType::uint8);
-  REQUIRE(NrrdTypeToSimplnx("signed char").value().first == DataType::int8);
-  REQUIRE(NrrdTypeToSimplnx("short").value().first == DataType::int16);
-  REQUIRE(NrrdTypeToSimplnx("unsigned short").value().first == DataType::uint16);
-  REQUIRE(NrrdTypeToSimplnx("int").value().first == DataType::int32);
-  REQUIRE(NrrdTypeToSimplnx("unsigned int").value().first == DataType::uint32);
-  REQUIRE(NrrdTypeToSimplnx("longlong").value().first == DataType::int64);
-  REQUIRE(NrrdTypeToSimplnx("unsigned long long").value().first == DataType::uint64);
-  REQUIRE(NrrdTypeToSimplnx("float").value().first == DataType::float32);
-  REQUIRE(NrrdTypeToSimplnx("double").value().first == DataType::float64);
-  REQUIRE(NrrdTypeToSimplnx("short").value().second == 2); // elementSize bytes
-  REQUIRE(NrrdTypeToSimplnx("double").value().second == 8);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("unsigned char")).first == DataType::uint8);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("uchar")).first == DataType::uint8);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("signed char")).first == DataType::int8);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("short")).first == DataType::int16);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("unsigned short")).first == DataType::uint16);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("int")).first == DataType::int32);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("unsigned int")).first == DataType::uint32);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("longlong")).first == DataType::int64);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("unsigned long long")).first == DataType::uint64);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("float")).first == DataType::float32);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("double")).first == DataType::float64);
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("short")).second == 2); // elementSize bytes
+  REQUIRE(unit_test::RequireValue(NrrdTypeToSimplnx("double")).second == 8);
   REQUIRE_FALSE(NrrdTypeToSimplnx("block").has_value());
   REQUIRE_FALSE(NrrdTypeToSimplnx("nonsense").has_value());
 }

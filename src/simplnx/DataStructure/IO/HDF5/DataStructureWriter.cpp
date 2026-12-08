@@ -122,7 +122,8 @@ Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& data
     return MakeErrorResult(-2, "Object to append must be at the top level of the DataStructure");
   }
 
-  if(!dataStructure.containsData(dataPath))
+  const std::optional<DataObject::IdType> objectId = dataStructure.getId(dataPath);
+  if(!objectId.has_value())
   {
     return MakeErrorResult(-3, fmt::format("Object doesn't exist at path '{}'", dataPath.toString()));
   }
@@ -130,7 +131,7 @@ Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& data
   // Classify caches before pruning and renumbering. Otherwise, an external cache ID can identify an unrelated
   // retained object.
   const std::set<DataObject::IdType> cacheIds = FindConnectivityCaches(dataStructure);
-  if(cacheIds.contains(dataStructure.getId(dataPath).value()))
+  if(cacheIds.contains(*objectId))
   {
     // A connectivity cache is never written, so appending one leaves the file unchanged.
     return {};

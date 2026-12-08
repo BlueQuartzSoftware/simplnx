@@ -423,9 +423,10 @@ void AccumulateFrequencyBatch(const FixedFrequencyTable<T>& frequencies, Complet
     if(!state.median_found && state.cumulative_frequency >= medianPosition)
     {
       // Average only when the lower middle rank is in an earlier entry. One shared value is used as is, so it cannot overflow.
-      if(stats.count % 2 == 0 && state.cumulative_frequency - entry.count >= stats.count / 2)
+      // An earlier entry holds the lower middle rank exactly when lower_middle_value was set before this entry.
+      if(stats.count % 2 == 0 && state.cumulative_frequency - entry.count >= stats.count / 2 && state.lower_middle_value.has_value())
       {
-        stats.median_value = static_cast<float32>((static_cast<float64>(state.lower_middle_value.value()) + static_cast<float64>(entry.value)) / 2.0);
+        stats.median_value = static_cast<float32>((static_cast<float64>(*state.lower_middle_value) + static_cast<float64>(entry.value)) / 2.0);
       }
       else
       {

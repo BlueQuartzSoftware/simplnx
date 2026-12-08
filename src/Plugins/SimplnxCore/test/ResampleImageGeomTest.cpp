@@ -25,6 +25,7 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -607,9 +608,8 @@ TEST_CASE("SimplnxCore::ResampleImageGeom: Downsampling uses destination cell ce
   const auto createResult = createInput.apply(ds, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(createResult);
   const DataPath cells = srcPath.createChildPath("Cells");
-  const auto cellId = ds.getId(cells);
-  REQUIRE(cellId.has_value());
-  auto* markersPtr = unit_test::CreateTestDataArray<int32>(ds, "Marker", {3, 3, 6}, {1}, cellId.value());
+  const DataObject::IdType cellId = unit_test::RequireValue(ds.getId(cells));
+  auto* markersPtr = unit_test::CreateTestDataArray<int32>(ds, "Marker", {3, 3, 6}, {1}, cellId);
   REQUIRE(markersPtr != nullptr);
   for(usize i = 0; i < markersPtr->getNumberOfTuples(); ++i)
   {

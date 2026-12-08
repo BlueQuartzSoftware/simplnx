@@ -1011,7 +1011,8 @@ Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optio
   {
     return MakeErrorResult(-505, fmt::format("Cannot open HDF5 data at {} called {}", getFilePath().string(), getNamePath()));
   }
-  if(start->size() != count->size())
+  // Without both start and count the whole dataset is read, as in the generic readIntoSpan().
+  if(start.has_value() && count.has_value() && start->size() != count->size())
   {
     return MakeErrorResult(-506,
                            fmt::format("Cannot read HDF5 data at {} called {}. Requested dimensions do not match: '{}', '{}'", getFilePath().string(), getNamePath(), start->size(), count->size()));
