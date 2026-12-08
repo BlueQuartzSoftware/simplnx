@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite. One threshold tree replaces the flat basic filter and the nested Advanced filter in DREAM.3D v6.5.171. |
 | Oracle (confirmed) | Class 1 analytical masks are encoded in `test/MultiThresholdObjectsTest.cpp` and `test/MultiThresholdObjectsVvTest.cpp`. All pass in CI. |
-| Code paths enumerated | 36 of 51 exercised. Gaps include large chunks, several cancellation points, single-option custom values and basic pipeline conversion. |
+| Code paths enumerated | 36 of 51 exercised. Gaps include large chunks, external-store dispatch, several cancellation points, single-option custom values and basic pipeline conversion. |
 | Tests today | 23 test declarations: 20 ordinary cases and 3 template cases. They cover comparisons, nested logic, data types, validation, I/O errors, cancellation and conversion. |
 | Exemplar archive | None. Tests construct inputs and expected masks in memory. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-23: all three cases matched. The run predates the DREAM3D-NX algorithm changes of 2026-09-20 and must run again on the current algorithm. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-23. On 2026-12-07 the current in-core and out-of-core runs reproduced the archived fixed masks. All three cases still match DREAM.3D v6.5.171. |
 | Bug flags | None |
-| V&V phase | Analytical verification and second-engineer review are complete. Three fixed defects and three capability differences are documented. A legacy comparison with the current algorithm remains open. |
+| V&V phase | Analytical verification, second-engineer review and the legacy comparison are complete. Four fixed defects and three capability differences are documented. |
 
 ## Summary
 
@@ -96,7 +96,7 @@ Test names below omit their common namespace prefix. `V&V:` identifies cases in 
 | 30 | Direct cancellation | Cancel before evaluation; preserve output | `Direct and Scanline honor cancellation without completing output` / `Direct` |
 | 31 | Direct cancellation | Cancel during leaf evaluation, recursion, merge, inversion or output writes | *Not directly tested. The Direct cancellation fixture sets the flag before entry.* |
 | 32 | Scanline I/O | Read and write a short chunk | `Direct and Scanline evaluate the same nested tree` — 20 tuples |
-| 33 | Scanline I/O | Process a full 65,536-tuple chunk and a later tail | *Not directly tested. Current fixtures have at most 20 tuples.* |
+| 33 | Scanline I/O | Process a full 65,536-tuple chunk and a later tail | *Not directly tested. Current fixtures have at most 20 tuples. The 50-million-tuple legacy comparison pipelines exercise it and reproduce the archived masks in both storage modes.* |
 | 34 | Scanline I/O | Propagate an input bulk-read error through recursive evaluation | `Scanline propagates bulk I/O failures` / `input bulk read` — error `-73001` |
 | 35 | Scanline I/O | Propagate an output bulk-write error | `Scanline propagates bulk I/O failures` / `output bulk write` — error `-73002` |
 | 36 | Scanline cancellation | Cancel after reading input; return before writing output | `Direct and Scanline honor cancellation without completing output` / `Scanline` |
@@ -114,11 +114,11 @@ Test names below omit their common namespace prefix. `V&V:` identifies cases in 
 | 48 | SIMPL conversion | Use default mask type when `ScalarType` is absent | V&V: `SIMPL Nested Set Conversion` — fixture omits the key; assertions check the threshold tree |
 | 49 | SIMPL conversion | Reject a basic parameter that is not an array | *Not directly tested. No malformed basic conversion fixture exists.* |
 | 50 | SIMPL conversion | Reject an Advanced parameter that is not an object or whose thresholds are not an array | *Not directly tested. No malformed Advanced conversion fixture exists.* |
-| 51 | Dispatch | Select Scanline when an input or the output uses an external store | *Not directly tested. These test files construct stores in memory.* |
+| 51 | Dispatch | Select Scanline when an input or the output uses an external store | *Not directly tested. These test files construct stores in memory. The forced out-of-core legacy comparison pipelines exercise it. The SimplnxOoc repository has `First threshold input selects Scanline on OOC stores`, `Later threshold input selects Scanline on OOC stores` and `Output-only OOC selects Scanline`, but their hidden `[.OocStore]` tag has no ctest entry, so no build runs them.* |
 
 ## Test inventory
 
-The two files contain 23 test declarations. All pass in CI. Four `retired` rows name declarations that were removed from `MultiThresholdObjectsTest.cpp` because the V&V file has the same checks. Template type counts and generated variants are stated in Notes.
+The 23 test declarations passed in the in-core and out-of-core builds on 2026-12-07. Four `retired` rows name declarations that were removed from `MultiThresholdObjectsTest.cpp` because the V&V file has the same checks. Template type counts and generated variants are stated in Notes.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
