@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute Feature Centroids |
 | DREAM.3D v6.5.171 equivalent | `FindFeatureCentroids` (Generic plugin, SIMPL UUID `6f8ca36f-2995-5bd3-8672-6b0b80d5b2ca`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-07; second engineer: Matthew Marine, 2026-07-10 |
 
 ## At a glance
@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Port of the non-periodic `FindFeatureCentroids` calculation in DREAM.3D v6.5.171. SIMPLNX adds periodic centroids, double-precision cell coordinates and bulk data access. |
 | Oracle (confirmed) | Class 1 analytical means, a sorted-coordinate periodic oracle and Class 4 invariants are encoded in `test/ComputeFeatureCentroidsTest.cpp`. All pass in CI. |
-| Code paths enumerated | 28 of 35 exercised by the nine ordinary test cases. The table identifies validation, cancellation and I/O gaps. |
+| Code paths enumerated | 28 of 35 exercised by the ordinary and hidden tests. The table identifies validation, cancellation and I/O gaps. |
 | Tests today | 11 test cases: nine ordinary cases and two hidden HDF5 storage-contract cases. |
 | Exemplar archive | None. The tests construct inputs and expected values in C++. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-10-22: 1 of 3 cases match; the differences come from `ComputeFeatureCentroidsFilter-D1` and `ComputeFeatureCentroidsFilter-D2`. A local proof version with the D1 fix matches DREAM3D-NX in 2 of 3 cases; the remaining case uses the DREAM3D-NX-only periodic option (D2). |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-10-22. The in-core and forced out-of-core outputs on 2026-12-07 match the archived DREAM3D-NX output. 1 of 3 cases match; the differences come from `ComputeFeatureCentroidsFilter-D1` and `ComputeFeatureCentroidsFilter-D2`. A local proof version with the D1 fix matches DREAM3D-NX in 2 of 3 cases; the remaining case uses the DREAM3D-NX-only periodic option (D2). |
 | Bug flags | None. |
-| V&V phase | COMPLETE. |
+| V&V phase | The legacy comparison is current. A second engineer must review the periodic algorithm and tests added since sign-off. |
 
 ## Summary
 
@@ -54,7 +54,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Com
 
 ## Code path coverage
 
-28 of 35 paths exercised. The count uses the nine ordinary test cases; the two hidden storage-contract cases are listed separately in the inventory.
+28 of 35 paths exercised. The algorithm has no separate out-of-core branch.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeatureCentroids.cpp` (473 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeatureCentroidsFilter.cpp` (173 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (731 lines; shared FeatureIds and cell tuple-count validation).
 
@@ -66,7 +66,7 @@ Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeatu
 | 4 | Validation | Negative FeatureId → error `-5355` | *Not directly tested. No fixture supplies a negative ID.* |
 | 5 | Validation | Propagate a FeatureIds bulk-read failure | `Bulk boundary and failure propagation` injects `-91911` on the second validation read and checks that output remains zero |
 | 6 | Sweep | Cancellation after validation or before a chunk → return | *Not directly tested. The cancellation fixtures cancel only the periodic passes (path 33).* |
-| 7 | Sweep | Read a full 65,536-cell chunk and a partial tail | `Bulk boundary and failure propagation` checks centroids across the boundary |
+| 7 | Sweep | Read a full 65,536-cell chunk and a partial tail | `Bulk boundary and failure propagation` and the hidden `real HDF5 65536-block tail oracle` check centroids across the boundary |
 | 8 | Sweep | Propagate a FeatureIds read failure during accumulation | *Not directly tested. The injected second-read failure occurs during validation.* |
 | 9 | Sweep | Skip a negative FeatureId | *Not directly tested. Validation rejects negative IDs before the sweep.* |
 | 10 | Sweep | Accumulate cells assigned to feature 0 | `Class 1/4 - Periodic Boundary`, "populated feature zero is corrected while an unused feature stays zero", feature 0 = (10, 0.5, 0.5) |
@@ -98,25 +98,25 @@ Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeatu
 
 ## Test inventory
 
-The inventory contains nine ordinary test cases and two hidden storage-contract cases.
+On 2026-12-07 the nine ordinary cases passed in both builds. Both hidden HDF5 cases passed in the out-of-core build through `SimplnxCoreOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
-| `SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 65536-block tail oracle` | new-for-V&V | Hidden. Defines exact centroids for feature 0, a two-cell feature across the block boundary and an empty feature, with periodic mode off and on. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 wrapped weighted oracle` | new-for-V&V | Hidden. Checks the unequal-population result (4.7, 0.9, 0.5) with HDF5 out-of-core FeatureIds and centroid stores. With `SIMPLNX_CENTROID_TIMING` set, it also runs a 32768×16 working-memory probe at several grants. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 65536-block tail oracle` | kept | Added by #1750. Hidden. Defines exact centroids for feature 0, a two-cell feature across the block boundary and an empty feature, with periodic mode off and on. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 wrapped weighted oracle` | kept | Added by #1936. Hidden. Checks the unequal-population result (4.7, 0.9, 0.5) with HDF5 out-of-core FeatureIds and centroid stores. With `SIMPLNX_CENTROID_TIMING` set, it also runs a 32768×16 working-memory probe at several grants. |
 | `SimplnxCore::ComputeFeatureCentroidsFilter: Class 1 - Analytical Centroids` | new-for-V&V | Fixtures A–C check arithmetic means, empty features, a single-cell feature and 3D Z indexing at margin `1e-4`. |
 | `SimplnxCore::ComputeFeatureCentroidsFilter: Class 1/4 - Periodic Boundary` | new-for-V&V | Fixtures D–F check X = 3.5 and X = 11 for wrapped features, an unchanged non-spanning feature and the domain-filling fallback. D and E replace the constant-offset expectations (`ComputeFeatureCentroidsFilter-D4`). Eight more sections check the unequal-population result 4.7 (ordinary mean 2.7), the same case on each axis, (19.4, -1.3, 9.0) with spacing (2, 3, 4) and origin (10, -4, 7), X = 8/3 where circular-anchor recentering differs, full occupancy (13.5/7), tied gaps (3.3), wrapping on all three axes and a populated feature 0. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: sorted-coordinate periodic oracle` | new-for-V&V | 48 random label images (seed 19077, 2–6 × 2–5 × 2–4 cells, origin (10, -3, 7), spacing (2, 1.25, 0.5)) compared with an independent sorted-coordinate calculation at margin `2e-4`. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: bounded periodic scans and failures` | new-for-V&V | Counts FeatureIds reads for each scan plan, checks small grants and window edges, error `-5321` for a grant below 8 bytes, injected read failure `-91912`, cancellation and warning `-91913`. Failures leave the output unpublished and release the working-memory reservation. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: checked working sizes` | new-for-V&V | Checks error `-5320` when feature-sized byte counts or the geometry XY or XYZ products overflow, before any scratch allocation or voxel scan. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: sorted-coordinate periodic oracle` | kept | Added by #1936. 48 random label images (seed 19077, 2–6 × 2–5 × 2–4 cells, origin (10, -3, 7), spacing (2, 1.25, 0.5)) compared with an independent sorted-coordinate calculation at margin `2e-4`. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: bounded periodic scans and failures` | kept | Added by #1936. Counts FeatureIds reads for each scan plan, checks small grants and window edges, error `-5321` for a grant below 8 bytes, injected read failure `-91912`, cancellation and warning `-91913`. Failures leave the output unpublished and release the working-memory reservation. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: checked working sizes` | kept | Added by #1936. Checks error `-5320` when feature-sized byte counts or the geometry XY or XYZ products overflow, before any scratch allocation or voxel scan. |
 | `SimplnxCore::ComputeFeatureCentroidsFilter: Error - FeatureId exceeds Feature AM` | new-for-V&V | Supplies ID 5 with two feature tuples and requires an invalid execution result. |
 | `SimplnxCore::ComputeFeatureCentroidsFilter: Bulk boundary and failure propagation` | kept | Checks physical centroids across 65,536 cells plus a tail; checks validation-read error `-91911` and an unchanged zero output. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: SIMPL Backwards Compatibility` | kept | Generated `6_4` and `6_5` variants check one filter, its UUID, empty comments and four converted argument values: geometry, FeatureIds, feature Attribute Matrix and centroid array name. |
-| `SimplnxCore::ComputeFeatureCentroidsFilter: Geometry cell tuple count` | new-for-V&V | For a 12-cell image, rejects 0, 11 and 13 tuples with error `-12701` and checks the input path and counts in the message. Accepts 12 tuples in another Attribute Matrix with a different tuple shape. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: SIMPL Backwards Compatibility` | kept | The shared loader checks filter identity and empty comments for the generated `6_4` and `6_5` variants. The expected arguments are `Scan`, `Scan/Cells/GrainIds`, `Scan/Grains` and `GrainCenters`. |
+| `SimplnxCore::ComputeFeatureCentroidsFilter: Geometry cell tuple count` | kept | Added by #1840. For a 12-cell image, rejects 0, 11 and 13 tuples with error `-12701` and checks the input path and counts in the message. Accepts 12 tuples in another Attribute Matrix with a different tuple shape. |
 
 ## Exemplar archive
 
-- **Archive:** None — inputs and analytical expectations are defined in the test source.
+- **Archive:** None. Inputs and analytical expectations are defined in the test source.
 - **SHA512:** Not applicable; these tests consume no exemplar archive from `src/Plugins/SimplnxCore/test/CMakeLists.txt`.
 - **Provenance:** `src/Plugins/SimplnxCore/vv/provenance/ComputeFeatureCentroidsFilter.md`
 
