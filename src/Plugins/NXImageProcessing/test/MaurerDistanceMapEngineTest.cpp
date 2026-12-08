@@ -152,16 +152,6 @@ public:
     return m_Store.createNewInstance();
   }
 
-  std::pair<int32, std::string> writeBinaryFile(const std::string& absoluteFilePath) const override
-  {
-    return m_Store.writeBinaryFile(absoluteFilePath);
-  }
-
-  std::pair<int32, std::string> writeBinaryFile(std::ostream& outputStream) const override
-  {
-    return m_Store.writeBinaryFile(outputStream);
-  }
-
   value_type getValue(usize index) const override
   {
     return m_Store.getValue(index);
