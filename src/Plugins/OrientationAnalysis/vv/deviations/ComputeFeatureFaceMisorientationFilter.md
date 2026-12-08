@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ComputeFeatureFaceMisorientationFilter
 
-Part 1 lists differences from `GenerateFaceMisorientationColoring` in DREAM.3D v6.5.171. Part 2 lists the SIMPLNX phase-bounds defect. D1–D4 keep the existing `ComputeFeatureFaceMisorientations-D<N>` IDs; D5 continues the sequence under the current filter name. The Filter UUID is the permanent cross-reference anchor.
+Part 1 lists differences from `GenerateFaceMisorientationColoring` in DREAM.3D v6.5.171. Part 2 lists the SIMPLNX phase-bounds defect and the out-of-core working-memory limit. D1–D4 keep the existing `ComputeFeatureFaceMisorientations-D<N>` IDs; D5 and D6 continue the sequence under the current filter name. The Filter UUID is the permanent cross-reference anchor.
 
 ---
 
@@ -86,7 +86,7 @@ DREAM.3D v6.5.171 uses float intermediates and `acos` in `Source/OrientationLib/
 
 **Recommendation:** Trust SIMPLNX. DREAM3D-NX v7.4.2 contains the fix. The filter uses stable cubic angle extraction near zero.
 
-**Evidence:** EbsdLib commit `5c8c993`, included by SIMPLNX PR #1631 (`ec22ac375`), fixes the calculation. That PR replaces the 0.021200536° expectation in `Curated Data` with zero, with an absolute error limit of 0.000012°. The dependency declarations on `upstream/release/v7.0.0` through `upstream/release/v7.4.1` specify EbsdLib 1.0.35, 1.0.37, 1.0.38, 1.0.39, 1.0.40 or 2.1.0; their `Source/EbsdLib/LaueOps/CubicOps.cpp` uses `acos`. DREAM3D-NX v7.4.2 requires EbsdLib 3.1.2, which contains the explicit-component `atan2` fix; EbsdLib v2.4.1 also contains it. The archived comparison in `vv_work:ComputeFeatureFaceMisorientationFilter/comparison/summary.md` and `vv_work:ComputeFeatureFaceMisorientationFilter/comparison/difference_report.md` has all six comparable curated faces within 0.0001°, without the 0.0212° residual. The production cubic comparison has 1,238 of 636,474 faces outside that tolerance, with a maximum difference of 0.001925168°.
+**Evidence:** EbsdLib commit `5c8c993`, included by SIMPLNX PR #1631 (`ec22ac375`), fixes the calculation. That PR replaces the 0.021200536° expectation in `Curated Data` with zero, with an absolute error limit of 0.000012°. The dependency declarations on `upstream/release/v7.0.0` through `upstream/release/v7.4.1` specify EbsdLib 1.0.35, 1.0.37, 1.0.38, 1.0.39, 1.0.40 or 2.1.0; their `Source/EbsdLib/LaueOps/CubicOps.cpp` uses `acos`. DREAM3D-NX v7.4.2 requires EbsdLib 3.1.2, which contains the explicit-component `atan2` fix; EbsdLib v2.4.1 also contains it. The archived comparison in `vv_work:ComputeFeatureFaceMisorientationFilter/comparison/summary.md` and `vv_work:ComputeFeatureFaceMisorientationFilter/comparison/difference_report.md` has all six comparable curated faces within 0.0001°, without the 0.0212° residual. The production cubic comparison has 1,238 of 636,474 faces outside that tolerance, with a maximum difference of 0.001925168°. On 2026-12-07 both storage modes reproduced all three archived DREAM3D-NX outputs (`vv_work:ComputeFeatureFaceMisorientationFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -110,4 +110,26 @@ DREAM.3D v6.5.171 uses float intermediates and `acos` in `Source/OrientationLib/
 
 **Recommendation:** Trust SIMPLNX. Correct an invalid participating phase or supply its ensemble entry.
 
-**Evidence:** `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureFaceMisorientation.cpp` on the ten release branches from `upstream/release/v7.0.0` through `upstream/release/v7.4.2` omits the participating-phase bounds validation. PR #1568 (`4ec21e93f`) adds it. `Phase Index Bounds` checks the error for shared phase 2 with only two ensemble tuples; its second section checks that phases 2 and 1 give NaN without an error. The legacy evidence is the `v6.5.171` tag's `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/GenerateFaceMisorientationColoring.cpp`.
+**Evidence:** `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureFaceMisorientation.cpp` on the ten release branches from `upstream/release/v7.0.0` through `upstream/release/v7.4.2` omits the participating-phase bounds validation. PR #1568 (`4ec21e93f`) adds it. `Phase Index Bounds` checks the error for shared phase 2 with only two ensemble tuples; `Mismatched Phase resident scenarios` checks that phases 2 and 1 give NaN without an error. The legacy evidence is the `v6.5.171` tag's `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/GenerateFaceMisorientationColoring.cpp`.
+
+---
+
+### ComputeFeatureFaceMisorientationFilter-D6
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ComputeFeatureFaceMisorientationFilter-D6` |
+| **Filter UUID** | `f3473af9-db77-43db-bd25-60df7230ea73` |
+| **Status** | active |
+| **Affected released versions** | The bounded out-of-core path first applies after DREAM3D-NX v7.4.2. |
+| **Fixed in** | Not applicable. This is a working-memory limit. |
+
+**Symptom:** Out-of-core calculation returns error `-98425` when the available working memory cannot hold one face and its minimum lookup buffers.
+
+**Root cause:** Behavior change. The block algorithm reserves working memory before calculation. The resident algorithm accesses the arrays directly.
+
+**Affected users:** Users who run the block algorithm with insufficient available working memory.
+
+**Recommendation:** Make enough working memory available for the minimum block, then run the filter again.
+
+**Evidence:** PR #1939 added the bounded path. With all working memory reserved, `working headroom applies only to OOC computation` checks error `-98425` on the out-of-core path and a 0° face angle on the resident path.
