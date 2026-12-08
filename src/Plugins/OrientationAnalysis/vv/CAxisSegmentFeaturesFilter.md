@@ -16,10 +16,10 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite of `CAxisSegmentFeatures` in DREAM.3D v6.5.171. Connected-component labeling replaces flood fill and preserves the folded c-axis angle rule. |
 | Oracle (confirmed) | Class 1 analytical labels and Class 4 invariants are encoded in ten dedicated cases in `test/CAxisSegmentFeaturesTest.cpp`. All pass in CI. |
-| Code paths enumerated | 31 of 44 exercised. Defensive guards, cancellation, external-store selection and injected failures have no direct fixtures. |
+| Code paths enumerated | 32 of 44 exercised. Defensive guards, cancellation and injected failures have no direct fixtures. |
 | Tests today | 29 test cases: 28 ordinary cases and one hidden input generator. They cover analytical labels, invariants, archive regression, validation and SIMPL conversion. |
 | Exemplar archive | `segment_features_test_data.tar.gz` supplies inputs and four label arrays for regression tests. Independent expected values are defined in C++ fixtures. |
-| Legacy comparison | Not run for the current algorithm. The DREAM.3D v6.5.171 comparison dated 2026-09-17 used DREAM3D-NX v7.4.2 and predates the rewrite. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced the v7.4.2 release results (seven outputs and three expected errors). The legacy comparison therefore applies to the current build. On the six valid shared Image cases the partitions match stock, and the raw labels match a local proof version. |
 | Bug flags | None |
 | V&V phase | COMPLETE |
 
@@ -59,7 +59,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-31 of 44 paths exercised. Each uncovered row states the missing trigger.
+32 of 44 paths exercised. Each uncovered row states the missing trigger.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/CAxisSegmentFeatures.cpp` (421 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/CAxisSegmentFeaturesFilter.cpp` (256 lines), `src/simplnx/Utilities/SegmentFeatures.cpp` (1159 lines), and `src/simplnx/Utilities/ClusteringUtilities.cpp` (126 lines).
 
@@ -110,11 +110,11 @@ Test names below omit their `OrientationAnalysis::CAxisSegmentFeaturesFilter: ` 
 | 41 | Finalization | Feature-matrix resize or randomized-label transfer fails → propagate error | *Not directly tested. No fixture injects these failures.* |
 | 42 | Shared driver | Periodic face or complete-boundary merge | *Not directly tested. This filter does not enable the shared driver's periodic option.* |
 | 43 | Validation | Negative phase → skip validation and labeling | *Not directly tested. The phase-exemption fixture uses zero.* |
-| 44 | Dispatch | Use external equivalence storage | *Not directly tested. No fixture in this file requires an external store.* |
+| 44 | Dispatch | Use external equivalence storage | `Small Correctness` and `200x200x200 Large Data` in the SimplnxOoc repository run in the out-of-core build. |
 
 ## Test inventory
 
-All cases are in `src/Plugins/OrientationAnalysis/test/CAxisSegmentFeaturesTest.cpp`. There are 28 ordinary cases. All pass in CI. The hidden generator creates inputs and does not assert segmentation results.
+All cases are in `src/Plugins/OrientationAnalysis/test/CAxisSegmentFeaturesTest.cpp`. The 28 ordinary cases passed in both builds on 2026-12-07. The two additional SimplnxOoc cases in path 44 passed in the out-of-core build. The hidden generator creates inputs and does not assert segmentation results.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -146,7 +146,7 @@ All cases are in `src/Plugins/OrientationAnalysis/test/CAxisSegmentFeaturesTest.
 | `OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Cell Arrays Smaller Than Geometry (-652)` | new-for-V&V | Nine input tuples for ten cells return `-652` (D7). |
 | `OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Cell AttributeMatrix Smaller Than Geometry (-653)` | new-for-V&V | Ten input tuples with a nine-tuple CellData matrix return `-653` (D7). |
 | `OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Cell array tuple count mismatch (-651)` | kept | Quats and phases with different tuple counts return `-651`. |
-| `OrientationAnalysis::CAxisSegmentFeaturesFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` variants check filter identity and converted arguments. |
+| `OrientationAnalysis::CAxisSegmentFeaturesFilter: SIMPL Backwards Compatibility` | kept | Generates the `6_4` and `6_5` fixtures. The shared loader checks filter identity and empty comments. The case checks eleven converted arguments, including tolerance 2.5, mask use, randomization and the input and output names. |
 
 ## Exemplar archive
 

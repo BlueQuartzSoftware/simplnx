@@ -22,7 +22,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171 (D2 and D3). Part 2 list
 
 **Recommendation:** Trust SIMPLNX. Compare partitions when label numbers are not the quantity of interest.
 
-**Evidence:** On 2026-09-17, repeated stock DREAM.3D v6.5.171 runs changed raw labels and preserved the partition. A local proof version with randomization disabled matched DREAM3D-NX v7.4.2 raw labels on the six valid shared Image cases. See `vv_work:CAxisSegmentFeaturesFilter/comparison/comparison_results.md`. The current `Class 4 Invariants (RandomizeFeatureIds)` test checks partition preservation and repeatability.
+**Evidence:** On 2026-09-17, repeated stock DREAM.3D v6.5.171 runs changed raw labels and preserved the partition. A local proof version with randomization disabled matched DREAM3D-NX v7.4.2 raw labels on the six valid shared Image cases. See `vv_work:CAxisSegmentFeaturesFilter/comparison/comparison_results.md`. The current `Class 4 Invariants (RandomizeFeatureIds)` test checks partition preservation and repeatability. On 2026-12-07 both storage modes reproduced the v7.4.2 release results. See `vv_work:CAxisSegmentFeaturesFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -42,7 +42,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171 (D2 and D3). Part 2 list
 
 **Recommendation:** Trust SIMPLNX. Mask non-hexagonal cells and correct invalid phase indices before segmentation.
 
-**Evidence:** `Execute Error - Non-Hexagonal Crystal Structure (-8363)` and `Execute Error - Phase Out of Ensemble Bounds (-8364)` check the current errors. The release comparison records the corresponding legacy outputs as TC9 and TC7 in `vv_work:CAxisSegmentFeaturesFilter/comparison/comparison_results.md`.
+**Evidence:** `Execute Error - Non-Hexagonal Crystal Structure (-8363)` and `Execute Error - Phase Out of Ensemble Bounds (-8364)` check the current errors. The release comparison records the corresponding legacy outputs as TC9 and TC7 in `vv_work:CAxisSegmentFeaturesFilter/comparison/comparison_results.md`. On 2026-12-07 both storage modes reproduced the v7.4.2 release results. See `vv_work:CAxisSegmentFeaturesFilter/recheck_2026-12-07/`.
 
 ---
 
