@@ -19,7 +19,7 @@ The first registration of this archive in `src/Plugins/OrientationAnalysis/test/
 
 PR #1462 states that the test data was generated from SIMPLNX output. Its test reads `read_ang_test.ang` and compares cell arrays with `read_ang_test.dream3d`; two further ANG files supply invalid-phase and truncated-data inputs. The current replacement constructs synthetic ANG text in `src/Plugins/OrientationAnalysis/test/ReadAngDataTest.cpp` and derives expected values directly from that text.
 
-The base fixture has dimensions `(3, 2, 1)`, spacing `(0.25, 0.5, 1)`, and cubic Nickel and hexagonal Titanium phase sections. Its Euler components and cell columns distinguish axes and components. The origin is zero because the filter fixes it at zero. Most cell values are exactly representable in float32; lattice constants such as 3.52, 2.95 and 4.68 use the corresponding float32 literals, not exact binary fractions. A phase-2-only header checks unused ensemble slots. Separate header and data variants check five errors.
+The base fixture has dimensions `(3, 2, 1)`, spacing `(0.25, 0.5, 1)`, and cubic Nickel and hexagonal Titanium phase sections. Its Euler components and cell columns distinguish axes and components. The origin is zero because the fixture uses the default origin. Most cell values are exactly representable in float32; lattice constants such as 3.52, 2.95 and 4.68 use the corresponding float32 literals, not exact binary fractions. A phase-2-only header checks unused ensemble slots. Separate header and data variants check five errors.
 
 The independent oracle is in the test source. The following runtime comparisons are separate migration evidence:
 
@@ -31,7 +31,7 @@ The independent oracle is in the test source. The following runtime comparisons 
 
 `vv_work:ReadAngDataFilter/ComparisonSummary.md` identifies the stock application runner. `vv_work:ReadAngDataFilter/legacy_sparse_run.log` has the `SIMPLib Version 1.2.828.f45085c83` banner. The proof uses `vv_work:ReadAngDataFilter/run_sparse_proof.py` and `vv_work:ReadAngDataFilter/run_wellformed_proof.py`; their comparisons use `numpy.array_equal`. The sparse comparison excludes MaterialName. The proof stdout files record successful completion for sparse, toy and Small IN100 inputs. The patch changes ensemble allocation and default initialization only.
 
-The algorithm source changed after the comparison dates. The current report therefore does not claim that those results establish current parity. `git log --since=2026-07-07` on `Algorithms/ReadAngData.cpp` and `Algorithms/ReadAngData.hpp` gives:
+On 2026-12-07 both storage modes reproduced the archived NX outputs on all three inputs (`vv_work:ReadAngDataFilter/recheck_2026-12-07/`). `git log --since=2026-07-07` on `Algorithms/ReadAngData.cpp` and `Algorithms/ReadAngData.hpp` gives:
 
 | Date | Commit | Change |
 |---|---|---|
@@ -60,7 +60,7 @@ The retired archive is not a correctness oracle. These paths identify the curren
 | `/DataContainer/CellEnsembleData/MaterialName` | Class 1 trimmed names and Class 4 `Invalid Phase` defaults for unused slots. |
 | `/DataContainer/CellEnsembleData/LatticeConstants` | Class 1 header constants and Class 4 zero defaults for unused slots. |
 
-The eight ordinary test cases cover these expectations, the five errors and SIMPL conversion. All pass in CI at `419f9db35` on Linux, macOS and Windows, using in-core builds. The current filter, algorithm and test file match that revision. The hidden block-boundary case defines a 65,537-point fixture and checks the final point of a full block and its one-point tail.
+On 2026-12-07 the twelve ordinary cases passed in both builds. The hidden case passed in the out-of-core build and checked the full 65,536-point block and its one-point tail.
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
@@ -69,7 +69,7 @@ Not applicable. Classes 1 and 4 define correctness. EbsdLib supplies parsing and
 ## Second-engineer oracle review
 
 - **Reviewer:** skipped
-- **Skip reason:** The original record treats the expected values as direct derivations from header values, column copies and symmetry mappings. The report has no named second engineer.
+- **Skip reason:** The original record treats the expected values as direct derivations from header values, column copies and symmetry mappings. The sign-off identifies the second engineer for the V&V record.
 
 ## Regenerated to fix a circular-oracle situation?
 
