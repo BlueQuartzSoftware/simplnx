@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: MultiThresholdObjectsFilter
 
-Part 1 lists three capability differences from DREAM.3D v6.5.171. Part 2 lists three fixed SIMPLNX defects. All entries keep their existing IDs.
+Part 1 lists three capability differences from DREAM.3D v6.5.171. Part 2 lists four fixed SIMPLNX defects. All entries keep their existing IDs.
 
 ---
 
@@ -131,3 +131,27 @@ Part 1 lists three capability differences from DREAM.3D v6.5.171. Part 2 lists t
 **Recommendation:** trust SIMPLNX. Convert the original legacy pipeline again with DREAM3D-NX v7.4.2 or later, then regenerate its masks.
 
 **Evidence:** `src/simplnx/Parameters/ArrayThresholdsParameter.cpp` in every release through v7.4.1 contains `flattenSetThreshold()` and omits the leaf `setUnionOperator()` call. The v7.4.2 source preserves both. PR #1688 (`467a250d1`) contains the fix. `src/Plugins/SimplnxCore/test/MultiThresholdObjectsVvTest.cpp`, `SIMPL Nested Set Conversion`, checks the tree from `src/Plugins/SimplnxCore/test/simpl_conversion/6_5/MultiThresholdObjectsFilter_Nested.json`. All filter tests pass in CI at `419f9db35` on Linux, macOS and Windows in-core builds.
+
+---
+
+### MultiThresholdObjectsFilter-D7
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `MultiThresholdObjectsFilter-D7` |
+| **Filter UUID** | `4246245e-1011-4add-8436-0af6bed19228` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** With an `int64` or `uint64` mask, preflight accepted a custom TRUE or FALSE value of exactly 2^63 (`int64`) or 2^64 (`uint64`), one more than the type can hold. The mask then held a platform-dependent value instead of an error.
+
+**Root cause:** bug. Preflight converted the type's maximum to `float64` and rejected values greater than it. The maximum of a 64-bit integer type is not exactly representable as a `float64`, so the conversion rounded it up to 2^63 or 2^64, and that value passed. The algorithm then converted it to the mask type, which is undefined behavior. Preflight now compares against these powers of two, which `float64` holds exactly, and rejects them. DREAM.3D v6.5.171 was not affected because it has no custom-value option (`MultiThresholdObjectsFilter-D6`).
+
+**Affected users:** Users who chose an `int64` or `uint64` mask with a custom value at the top of its range. Other mask types and smaller values are not affected.
+
+**Recommendation:** trust SIMPLNX. Use a custom value that the mask type can hold, for example 2^63 - 1024 for `int64`, the largest `float64` below 2^63.
+
+**Evidence:** `CheckCustomValueInBounds` in `MultiThresholdObjectsFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.2` compares `customValue > static_cast<float64>(std::numeric_limits<T>::max())`, and the v7.4.2 algorithm passes the `float64` value to a `T` parameter in `ThresholdSetFunctor`. PR #2036 (`1cf3eed21`) replaced the check with `ExceedsMaxOf<T>()` from `simplnx/Common/NumericBounds.hpp`. `MultiThresholdObjects V&V: Invalid Execution - Out of Bounds Custom Values` in `MultiThresholdObjectsVvTest.cpp` rejects 2^63 and 2^64 and accepts the preceding `float64` value.
+
+---
