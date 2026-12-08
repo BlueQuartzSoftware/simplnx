@@ -63,8 +63,9 @@ that is already a corner; integer half-dimension arithmetic.
 **Rule:** a reader that creates a geometry sets its length unit from the file or from its **Length Unit** parameter. A
 geometry whose coordinates are not lengths (orientation-space values, projection values, image pixels without a
 physical scale) uses `IGeometry::LengthUnit::Unspecified`, and the filter documentation says why.
-`CreateImageGeometryAction` requires an explicit unit in both C++ and Python. When creating a new grid in the
-coordinate system of an existing geometry, pass the source geometry's unit.
+`CreateImageGeometryAction` requires an explicit unit in both C++ and Python. When a filter creates an image or
+node geometry in the coordinate system of its input, pass the input unit to the creation action. For example,
+surface mesh generators pass the grid's unit to the triangle geometry action (issue #1792).
 
 **Example of the broken rule:** the Rodrigues geometry of `ConvertOrientationsToVertexGeometry` reported Meter, and the
 pole-figure images of two other filters reported Micrometer (issue #1803, PR #1838). The NRRD path of `ReadImage` and
