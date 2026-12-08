@@ -39,6 +39,7 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include <fmt/format.h>
@@ -1553,9 +1554,11 @@ static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::st
   hid_t typeId = -1;
   {
     std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
-    const hid_t attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
+    hid_t attribId = H5I_INVALID_HID;
+    {
+      const hdf5::H5ErrorPrintingGuard guard;
+      attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
+    }
     if(attribId < 0)
     {
       return MakeErrorResult(-16565, fmt::format("Unable to open attribute '{}'", attributeName));

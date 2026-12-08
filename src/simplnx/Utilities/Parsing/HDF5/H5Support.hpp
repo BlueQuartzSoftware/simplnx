@@ -33,24 +33,6 @@
 // #define H5_USE_110_API
 
 /**
- * @def HDF_ERROR_HANDLER_OFF
- * @brief Saves and disables the HDF5 error callback in the current scope.
- *
- * HDF_ERROR_HANDLER_ON must run in the same scope to restore the saved callback.
- */
-#define HDF_ERROR_HANDLER_OFF                                                                                                                                                                          \
-  herr_t (*_oldHDF_error_func)(hid_t, void*);                                                                                                                                                          \
-  void* _oldHDF_error_client_data;                                                                                                                                                                     \
-  H5Eget_auto(H5E_DEFAULT, &_oldHDF_error_func, &_oldHDF_error_client_data);                                                                                                                           \
-  H5Eset_auto(H5E_DEFAULT, nullptr, nullptr);
-
-/**
- * @def HDF_ERROR_HANDLER_ON
- * @brief Restores the HDF5 error callback saved by HDF_ERROR_HANDLER_OFF.
- */
-#define HDF_ERROR_HANDLER_ON H5Eset_auto(H5E_DEFAULT, _oldHDF_error_func, _oldHDF_error_client_data);
-
-/**
  * @namespace nx::core::HDF5
  * @brief Contains HDF5 parsing and I/O utilities.
  */
