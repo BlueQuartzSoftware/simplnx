@@ -88,9 +88,9 @@ The canonical values are defined in C++, not read from the archive. These DataPa
 | `/ImageGeometry/CellFeatureData/FeatureAvgCAxisMisorientations` | Class 1 arithmetic mean on the hexagonal fixtures; Class 4 NaN when no cell contributes |
 | `/ImageGeometry/CellFeatureData/FeatureStdevCAxisMisorientations` | Class 1 population standard deviation on the hexagonal fixtures; Class 4 NaN when no cell contributes |
 
-Finite comparisons use an absolute margin of 0.001°. Empty-feature checks use `std::isnan`. The four visible oracle cases pass in CI at `419f9db35` on Linux, macOS and Windows.
+The three original Class 1 fixtures use an absolute margin of 0.001°. Empty-feature checks use `std::isnan`. The four visible oracle cases pass in CI at `419f9db35` on Linux, macOS and Windows.
 
-The current variance pass adds squared differences for every cell assigned to a feature, while the divisor counts only participating hexagonal cells. The analytical fixtures assign one phase per feature.
+Both the mean and variance use only participating hexagonal cells. The mixed feature has contributing angles 10° and 30°, so its mean is 20° and its population standard deviation is 10°. Two million cells at the same angle have that angle as their mean and zero spread.
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
@@ -98,8 +98,7 @@ Not applicable. Classes 1 and 4 define expected outputs through closed-form form
 
 ## Second-engineer oracle review
 
-- **Reviewer:** skipped
-- **Skip reason:** No second-engineer review is recorded for this filter. The report sign-off names Michael Jackson only.
+- **Reviewer:** Nathan Young, 2026-06-23.
 
 ## Regenerated to fix a circular-oracle situation?
 
