@@ -92,6 +92,7 @@ set(SIMPLNX_TEST_SRCS
   NeighborUtilitiesTest.cpp
   ParallelChunkCodecTest.cpp
   NxInfoTest.cpp
+  OStreamUtilitiesTest.cpp
   RenameDataActionTest.cpp
   ResultTest.cpp
   PluginTest.cpp

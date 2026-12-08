@@ -66,6 +66,23 @@ SIMPLNX_EXPORT Result<> PrintDataSetsToMultipleFiles(const std::vector<DataPath>
                                                      size_t componentsPerLine = 0, bool swapEndian = false);
 
 /**
+ * @brief Writes the values of a numeric array to a caller-owned stream as raw bytes.
+ * @param outputStrm Receives the bytes. Open it in binary mode.
+ * @param dataArray Supplies the values, which are written in storage order.
+ * @param shouldCancel Supplies the cancellation flag. It is checked before each page.
+ * @param swapEndian True to write each value in the byte order opposite to the native one.
+ * @return The first store-read error, or an error when the stream does not accept a page.
+ *
+ * The values are read in pages of bounded size, so the function works for in-core
+ * and out-of-core arrays. Byte swapping happens in the page buffer and never changes
+ * the array. Cancellation returns a valid result and can leave partial output.
+ *
+ * The function does not flush or close the stream. The caller that owns the file
+ * checks that it opened and that it closed without an error.
+ */
+SIMPLNX_EXPORT Result<> WriteBinaryArray(std::ostream& outputStrm, const IDataArray& dataArray, const std::atomic_bool& shouldCancel, bool swapEndian);
+
+/**
  * @brief Writes one supported data object to a caller-owned text stream.
  * @param outputStrm Receives output and must already be open.
  * @param objectPath Identifies a numeric array, string array, or neighbor list.
