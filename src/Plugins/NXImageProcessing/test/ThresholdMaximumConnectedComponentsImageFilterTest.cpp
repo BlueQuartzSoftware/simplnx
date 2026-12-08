@@ -107,7 +107,7 @@ void RequireThresholdMask(const DataStructure& dataStructure, const DataPath& in
 }
 } // namespace
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: initial midpoint includes the finite image minimum",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -138,7 +138,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: in
 }
 
 TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: native integer endpoints retain exact width-one and width-two masks",
-                   "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
+                   "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -157,7 +157,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageF
 }
 
 TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: full native integer spans keep the absolute-two heuristic",
-                   "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
+                   "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -172,7 +172,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageF
 }
 
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: caps clamp before 64-bit conversion and preserve lower truncation",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -231,8 +231,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: ca
   }
 }
 
-TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: low and empty bands return warned Outside values",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: low and empty bands return warned Outside values", "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -249,7 +248,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: lo
 }
 
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: nonfinite Upper Boundary fails preflight and execute",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -270,8 +269,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: no
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: finite bounds classify mixed data in any order",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: finite bounds classify mixed data in any order", "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -291,8 +289,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: fi
   RequireThresholdMask(dataStructure, inputPath, expected);
 }
 
-TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: all nonfinite input fills the outside value",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: all nonfinite input fills the outside value", "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -311,7 +308,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: al
 }
 
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: floating rounding distinguishes convergence from a repeated wide state",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -331,7 +328,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: fl
 }
 
 TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: opposite finite floating extrema keep finite search candidates",
-                   "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]", float32, float64)
+                   "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]", float32, float64)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -347,7 +344,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageF
 }
 
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: nonzero scoring minimum sizes and the fixed scale stop are preserved",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -494,7 +491,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: IT
 }
 
 TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: corrected-midpoint real-image regression (float)",
-          "[NXImageProcessing][Issue1874][ThresholdMaximumConnectedComponentsImageFilter][MidpointMigration]")
+          "[NXImageProcessing][ThresholdMaximumConnectedComponentsImageFilter][MidpointMigration]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);

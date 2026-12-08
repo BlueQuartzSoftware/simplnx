@@ -97,7 +97,7 @@ std::vector<T> MakeBlobField(usize dimX, usize dimY, usize dimZ)
 } // namespace
 
 // NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
-TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: provisional label limit policy is explicit and defaults to Error", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter]")
+TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: provisional label limit policy is explicit and defaults to Error", "[NXImageProcessing][ConnectedComponentImageFilter]")
 {
   const ConnectedComponentImageFilter filter;
   const Parameters parameters = filter.parameters();
@@ -114,7 +114,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: provisional label l
 // NOLINTEND(bugprone-chained-comparison)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: version 1 arguments default to the strict label policy", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter]")
+TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: version 1 arguments default to the strict label policy", "[NXImageProcessing][ConnectedComponentImageFilter]")
 {
   const ConnectedComponentImageFilter filter;
   auto legacy = filter.toJson(filter.getDefaultArguments());
@@ -132,7 +132,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: version 1 arguments
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies preserve literal connectivity labels and uint32 shape", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter]")
+TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies preserve literal connectivity labels and uint32 shape", "[NXImageProcessing][ConnectedComponentImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -191,7 +191,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies prese
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: many provisional runs can form one exact component", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter]")
+TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: many provisional runs can form one exact component", "[NXImageProcessing][ConnectedComponentImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -225,7 +225,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: many provisional ru
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: execution cancellation keeps the filter cancellation result", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter]")
+TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: execution cancellation keeps the filter cancellation result", "[NXImageProcessing][ConnectedComponentImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);

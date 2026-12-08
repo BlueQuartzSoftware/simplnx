@@ -130,7 +130,7 @@ void RunCompactInt16Otsu(DataStructure& dataStructure, const DataPath& inputPath
 }
 } // namespace
 
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: uint8 class label interval", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter][Issue1874]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: uint8 class label interval", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -502,7 +502,7 @@ void RequireOtsuLabels(const DataStructure& dataStructure, const DataPath& input
 } // namespace
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: exact bin edges preserve reference labels", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: exact bin edges preserve reference labels", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -534,8 +534,8 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: exact bin edges
   RequireOtsuLabels(dataStructure, inputPath, expected);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: unmasked floats and integers can use all 256 labels", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]",
-                   float64, int32)
+TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: unmasked floats and integers can use all 256 labels", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]", float64,
+                   int32)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -568,7 +568,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: unmask
 }
 
 TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: selected finite samples determine thresholds and the mask assigns excluded labels",
-          "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+          "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -615,7 +615,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: selected finite
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: selected nonfinite values leave finite classes unchanged", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: selected nonfinite values leave finite classes unchanged", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -632,7 +632,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: selected nonfin
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: mask excludes pixels and accepts equal flat tuple counts across parents",
-                   "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]", bool, uint8)
+                   "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]", bool, uint8)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -664,7 +664,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: mask e
 }
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: an all-false mask assigns the excluded label to every pixel", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: an all-false mask assigns the excluded label to every pixel", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -682,7 +682,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: an all-false ma
   RequireOtsuLabels(dataStructure, inputPath, {255, 255});
 }
 
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: configured mask label collisions fail preflight", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: configured mask label collisions fail preflight", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -731,7 +731,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: configured mask
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: preflight rejects a mask with a different tuple count", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: preflight rejects a mask with a different tuple count", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -750,8 +750,8 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: preflight rejec
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: full native integer spans retain a valid two-bin split", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]",
-                   int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: full native integer spans retain a valid two-bin split", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]", int64,
+                   uint64)
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -776,7 +776,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: full n
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: finite histograms reach each checked search objective", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: finite histograms reach each checked search objective", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -816,7 +816,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: finite histogra
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: compatible pipeline imports receive intentional defaults", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: compatible pipeline imports receive intentional defaults", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   unit_test::LoadPlugins();
   using FilterType = OtsuMultipleThresholdsImageFilter;
@@ -889,7 +889,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: compatible pipe
 }
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: highest legal class labels coexist with masked label zero", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: highest legal class labels coexist with masked label zero", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -910,7 +910,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: highest legal c
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: two thresholds preserve finite classes with nonfinite input", "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter]")
+TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: two thresholds preserve finite classes with nonfinite input", "[NXImageProcessing][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -938,7 +938,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: two thresholds 
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: first centroid may equal minimum with usable two-bin separation",
-          "[NXImageProcessing][Issue1874][OtsuMultipleThresholdsImageFilter][OtsuCentroidSafeRed]")
+          "[NXImageProcessing][OtsuMultipleThresholdsImageFilter][OtsuCentroidSafeRed]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -986,7 +986,7 @@ TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: first centroid 
 
 // NOLINTBEGIN(bugprone-chained-comparison) Catch2 comparison decomposition triggers this check.
 TEST_CASE("NXImageProcessing::OtsuMultipleThresholdsImageFilter: resident integration Otsu excluded labels preserve class measurements",
-          "[NXImageProcessing][ImageFilterIntegration][Issue1874][OtsuMultipleThresholdsImageFilter]")
+          "[NXImageProcessing][ImageFilterIntegration][OtsuMultipleThresholdsImageFilter]")
 {
   (void)Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);

@@ -144,7 +144,7 @@ void RequireSquareOverflow(InputType value, int32 expectedCode, const char* expe
 }
 } // namespace
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: smaller integer types widen for exact squares", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: smaller integer types widen for exact squares", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -174,7 +174,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: smaller integer types widen for
   }
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: retained 64-bit integers preserve low bits at safe bounds", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: retained 64-bit integers preserve low bits at safe bounds", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -190,7 +190,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: retained 64-bit integers preser
   }
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: 64-bit overflow inputs return actionable errors", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: 64-bit overflow inputs return actionable errors", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -224,14 +224,14 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: 64-bit overflow inputs return a
   }
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: empty 64-bit inputs retain empty output", "[NXImageProcessing][Issue1874][SquareImageFilter]", int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: empty 64-bit inputs retain empty output", "[NXImageProcessing][SquareImageFilter]", int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
   RequireSquareValues<TestType, TestType>({}, {});
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit range scan leaves the output untouched", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit range scan leaves the output untouched", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -266,7 +266,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: cancellation during the 64-bit 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: a failed 64-bit range read preserves its error and warnings", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: a failed 64-bit range read preserves its error and warnings", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -300,7 +300,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: a failed 64-bit range read pres
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: a successful 64-bit range read preserves its warning", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: a successful 64-bit range read preserves its warning", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -343,7 +343,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: a successful 64-bit range read 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: widened multi-component output preserves tuple shape", "[NXImageProcessing][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: widened multi-component output preserves tuple shape", "[NXImageProcessing][SquareImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -372,7 +372,7 @@ TEST_CASE("NXImageProcessing::SquareImageFilter: widened multi-component output 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain type and safe IEEE values", "[NXImageProcessing][Issue1874][SquareImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain type and safe IEEE values", "[NXImageProcessing][SquareImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -398,7 +398,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating inputs retain
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating overflow is positive infinity and underflow is positive zero", "[NXImageProcessing][Issue1874][SquareImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SquareImageFilter: floating overflow is positive infinity and underflow is positive zero", "[NXImageProcessing][SquareImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(DataStorageMode::ForceInCore, 0);
@@ -566,8 +566,7 @@ void ip_test::CheckSquareConsumers(const SquareStoreCheckType& checkStore, const
   unit_test::CheckArraysInheritTupleDims(reloaded);
 }
 
-TEST_CASE("NXImageProcessing::SquareImageFilter: resident integration widened Square persists and feeds integer components",
-          "[NXImageProcessing][ImageFilterIntegration][Issue1874][SquareImageFilter]")
+TEST_CASE("NXImageProcessing::SquareImageFilter: resident integration widened Square persists and feeds integer components", "[NXImageProcessing][ImageFilterIntegration][SquareImageFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);

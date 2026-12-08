@@ -536,16 +536,16 @@ private:
 };
 } // namespace
 
-TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: native endpoints decode to literal RGB", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]", int8, uint8, int16, uint16,
-                   int32, uint32, int64, uint64, float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: native endpoints decode to literal RGB", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]", int8, uint8, int16, uint16, int32, uint32,
+                   int64, uint64, float32, float64)
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
   RequireWriteImageGray(scope, std::array<TestType, 2>{std::numeric_limits<TestType>::lowest(), std::numeric_limits<TestType>::max()}, std::array<uint8, 2>{0, 255});
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity preserves wide integer endpoint neighbors",
-                   "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]", uint32, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity preserves wide integer endpoint neighbors", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric][WriteImageParity]",
+                   uint32, uint64)
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -557,7 +557,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity preser
   CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 254, 254, 254, 255, 255, 255});
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity survives a leading NaN", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity survives a leading NaN", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -567,7 +567,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity survives a lead
   CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 0, 0, 0, 85, 85, 85, 170, 170, 170, 255, 255, 255});
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity honors mask priority and the finite range", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity honors mask priority and the finite range", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric][WriteImageParity]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -580,7 +580,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: color map parity honors mask pri
   CheckWriteImageColorMapParity(scope, dataStructure, inputPath, {0, 0, 0, 85, 85, 85, 170, 170, 170, 10, 20, 30, 10, 20, 30, 0, 0, 0, 0, 0, 0}, true);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: wide and tiny interiors decode without native range collapse", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: wide and tiny interiors decode without native range collapse", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
@@ -603,7 +603,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: wide and tiny interiors decode w
   RequireWriteImageGray(scope, std::array<float64, 3>{-0x1.8p+971, k_High * 0.5, k_High}, expected);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: subnormal double interior has a distinct runtime witness", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: subnormal double interior has a distinct runtime witness", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
@@ -617,7 +617,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: subnormal double interior has a 
   RequireWriteImageGray(scope, values, std::array<uint8, 3>{0, 127, 255});
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: mask first nonfinite and finite masked range decode literally", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: mask first nonfinite and finite masked range decode literally", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool booleanMask = GENERATE(false, true);
@@ -645,7 +645,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: mask first nonfinite and finite 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: integer color reads masks only for slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: integer color reads masks only for slices", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -686,7 +686,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: integer color reads masks only f
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: nonfinite pixels use the first preset color and the mask takes priority", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: nonfinite pixels use the first preset color and the mask takes priority", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool useMask = GENERATE(false, true);
@@ -711,7 +711,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: nonfinite pixels use the first p
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: finite colors survive a leading or later NaN", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric][WriteImageSafeRed]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: finite colors survive a leading or later NaN", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric][WriteImageSafeRed]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
@@ -720,7 +720,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: finite colors survive a leading 
   RequireWriteImageGray(scope, std::array<float32, 5>{2, 5, nan, 8, 11}, std::array<uint8, 5>{0, 85, 0, 170, 255});
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: all nonfinite pixels use the first color or the mask color", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: all nonfinite pixels use the first color or the mask color", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool useMask = GENERATE(false, true);
@@ -738,7 +738,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: all nonfinite pixels use the fir
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: finite constants and all finite masked values stay valid", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: finite constants and all finite masked values stay valid", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool allMasked = GENERATE(false, true);
@@ -758,7 +758,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: finite constants and all finite 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: each plane writes distinct rows and slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: each plane writes distinct rows and slices", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const uint64 plane = GENERATE(uint64{0}, uint64{1}, uint64{2});
@@ -796,7 +796,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: each plane writes distinct rows 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: cancellation during color scan opens no slice", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: cancellation during color scan opens no slice", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);
@@ -821,7 +821,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: cancellation during color scan o
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: color size and palette guards use actionable results", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: color size and palette guards use actionable results", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   constexpr usize k_Maximum = std::numeric_limits<usize>::max();
   DataStructure dataStructure;
@@ -867,7 +867,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: color size and palette guards us
   REQUIRE((color_table_utilities::ComputeRgbFromControlPoints(1.0, repeatedBins, points, repeatedBins.size()) == std::array<uint8, 3>{0, 0, 255}));
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: page and slice read failures stop before export", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: page and slice read failures stop before export", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const usize failure = GENERATE(usize{0}, usize{1}, usize{2});
@@ -902,7 +902,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: page and slice read failures sto
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: reads with an empty failure result stop before export", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: reads with an empty failure result stop before export", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool useColorTable = GENERATE(false, true);
@@ -932,7 +932,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: reads with an empty failure resu
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::WriteImageFilter: range scan reads bounded scalar pages and defers mask reads to the slices", "[NXImageProcessing][Issue1874][WriteImageFilter][WriteImageNumeric]")
+TEST_CASE("NXImageProcessing::WriteImageFilter: range scan reads bounded scalar pages and defers mask reads to the slices", "[NXImageProcessing][WriteImageFilter][WriteImageNumeric]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   const bool useMask = GENERATE(false, true);

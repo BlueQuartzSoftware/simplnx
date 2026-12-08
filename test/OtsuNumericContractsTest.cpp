@@ -179,7 +179,7 @@ TEST_CASE("Image finite range: native bounds distinguish adjacent large integers
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: true constants and detectable numeric collapse are distinct", "[simplnx][Issue1874][OtsuNumericContracts]")
+TEST_CASE("Otsu image engine: true constants and detectable numeric collapse are distinct", "[simplnx][OtsuNumericContracts]")
 {
   const std::atomic_bool shouldCancel{false};
   const image_processing::OtsuImageOptions options{.number_of_bins = 2};
@@ -288,7 +288,7 @@ TEST_CASE("Otsu image engine: true constants and detectable numeric collapse are
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: optional integer ring preserves full payload batches at its grant boundary", "[simplnx][Issue1874][OtsuNumericContracts][OtsuRingGrant]")
+TEST_CASE("Otsu image engine: optional integer ring preserves full payload batches at its grant boundary", "[simplnx][OtsuNumericContracts][OtsuRingGrant]")
 {
   // The counting store exercises charged scan buffers and records caller transfers. It has no disk backing.
   constexpr usize k_ValueCount = 16;
@@ -332,7 +332,7 @@ TEST_CASE("Otsu image engine: optional integer ring preserves full payload batch
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: bounded transfers preserve failures and cancellation", "[simplnx][Issue1874][OtsuNumericContracts]")
+TEST_CASE("Otsu image engine: bounded transfers preserve failures and cancellation", "[simplnx][OtsuNumericContracts]")
 {
   std::atomic_bool shouldCancel{false};
   unit_test::OtsuTransferStore<int32> input(8);
@@ -432,7 +432,7 @@ TEST_CASE("Otsu image engine: bounded transfers preserve failures and cancellati
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: constant finite and zero-contributor histograms classify safely", "[simplnx][Issue1874][OtsuNumericContracts]")
+TEST_CASE("Otsu image engine: constant finite and zero-contributor histograms classify safely", "[simplnx][OtsuNumericContracts]")
 {
   const std::atomic_bool shouldCancel{false};
   const image_processing::OtsuImageOptions options{.number_of_bins = 2, .label_offset = 7};
@@ -464,7 +464,7 @@ TEST_CASE("Otsu image engine: constant finite and zero-contributor histograms cl
 // NOLINTEND(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while)
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("Otsu image engine: checked helper configuration errors are actionable", "[simplnx][Issue1874][OtsuNumericContracts]")
+TEST_CASE("Otsu image engine: checked helper configuration errors are actionable", "[simplnx][OtsuNumericContracts]")
 {
   const std::atomic_bool shouldCancel{false};
   image_processing::OtsuImageOptions options{.number_of_bins = 2};
