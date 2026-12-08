@@ -16,10 +16,10 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to the Rodrigues method of `FindAvgOrientations` in DREAM.3D v6.5.171. SIMPLNX also provides von Mises-Fisher (vMF) and Watson methods, which have no legacy equivalent. |
 | Oracle (confirmed) | Classes 1, 2 and 4: analytical Rodrigues values, EbsdLib directional estimates and invariants in `test/ComputeAvgOrientationsTest.cpp`. All pass in CI. |
-| Code paths enumerated | 27 of 42 paths exercised. Gaps include two method combinations, invalid FeatureIds, external-sort contracts and defensive error paths. |
-| Tests today | 15 test cases cover analytical values, reference estimates, method selection, phase handling, transfer failures, cancellation and SIMPL conversion. |
+| Code paths enumerated | 31 of 45 paths exercised. Gaps include two method combinations, invalid FeatureIds, external-sort contracts and defensive error paths. |
+| Tests today | 15 cases in OrientationAnalysis and three in the SimplnxOoc repository cover average values, method selection, phase handling, storage dispatch, transfer failures, cancellation and SIMPL conversion. |
 | Exemplar archive | None in use. `7_ComputeAvgOrientation_v2.tar.gz` was retired; the tests construct inputs and expected values in C++. |
-| Legacy comparison | Not run on the current algorithm; the available DREAM.3D v6.5.171 comparison is dated 2026-09-17. Algorithm source changed after that run. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced all four archived DREAM3D-NX outputs. All 415 populated nonzero features match stock within `1e-6`. A local proof version matches three cases within tolerance. Case B retains the feature-zero difference (D2). |
 | Bug flags | None. |
 | V&V phase | COMPLETE. |
 
@@ -58,9 +58,9 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-27 of 42 paths exercised. The table maps assertions on in-memory fixtures; external-sort provider contracts and defensive paths have separate gap rows.
+31 of 45 paths exercised. The Direct and Scanline paths have separate rows. Three tests in the SimplnxOoc repository also exercise disk-backed storage and the external sorter.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` (1499 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgOrientationsFilter.cpp` (296 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` (1499 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgOrientationsFilter.cpp` (299 lines).
 
 Test names below omit the common `OrientationAnalysis::ComputeAvgOrientations:` prefix.
 
@@ -91,7 +91,7 @@ Test names below omit the common `OrientationAnalysis::ComputeAvgOrientations:` 
 | 23 | Zero input cells with allocated feature tuples | `zero-cell and empty-feature outputs` |
 | 24 | Full 65,536-cell chunk and partial tail preserve tuple placement | `cross-chunk original tuple ordering parity` |
 | 25 | Scanline directional gathering without an external-sort provider | `bounded fallback without external sort` |
-| 26 | External-sort grouping, including feature flush and final flush | *Not directly tested. These fixtures do not require an external-sort provider.* |
+| 26 | External-sort grouping, including feature flush and final flush | `genuine HDF5 all-method witness` (SimplnxOoc) |
 | 27 | Bulk input-read failure propagates | `Scanline failures and cancellation` — `bulk read failure` |
 | 28 | Bulk output-write failure propagates | `Scanline failures and cancellation` — `bulk write failure` |
 | 29 | Cancellation at Scanline entry preserves outputs | `Scanline failures and cancellation` — `entry cancellation` |
@@ -103,22 +103,25 @@ Test names below omit the common `OrientationAnalysis::ComputeAvgOrientations:` 
 | 35 | Scanline rejects missing or malformed output arrays: `-54670`/`-54674`/`-54675` | *Not directly tested. No enabled-method fixture removes or reshapes an output.* |
 | 36 | Count, component-product or buffer-size overflow: `-54676` | *Not directly tested. Requires synthetic size metadata or inconsistent buffers.* |
 | 37 | Gathered count differs from the counting pass: `-54678` | *Not directly tested. Requires inconsistent grouped data.* |
-| 38 | Sorter creation, append, finish or read failure; null sorter `-54679` | *Not directly tested. No test case installs the declared failing-sorter helper.* |
+| 38 | Sorter creation, finish or read failure; null sorter `-54679` | *Not directly tested. The injected sorter fails only during append.* |
 | 39 | External-sort record-count mismatch or short read: `-54680` | *Not directly tested. Requires an injected sorter contract failure.* |
 | 40 | Invalid sorted FeatureId or original tuple index: `-54681` | *Not directly tested. Requires an injected malformed record.* |
 | 41 | Sorted group has no selected operator or is out of order: `-54677`/`-54682` | *Not directly tested. Requires an injected malformed group.* |
 | 42 | Original tuple indices are not strictly increasing: `-54683` | *Not directly tested. Requires duplicate or reordered sort records.* |
+| 43 | Direct algorithm on resident arrays | `Direct and Scanline method parity` |
+| 44 | Scanline algorithm with an out-of-core input or output | `mixed single HDF5 target dispatch` (SimplnxOoc) |
+| 45 | External-sort append failure | `propagates external-sort failure` (SimplnxOoc) |
 
 ## Test inventory
 
-All pass in CI.
+On 2026-12-07 the 15 OrientationAnalysis cases passed in both builds. Three additional SimplnxOoc cases passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::ComputeAvgOrientations: Rodrigues Analytical Oracle` | new-for-V&V | Six feature tuples check identity, Rz90, Rz45, repeated orientations and empty features. Checks Euler invariants, directional single-sample shortcuts and NaN outputs. |
 | `OrientationAnalysis::ComputeAvgOrientations: vMF/Watson EbsdLib Reference Oracle` | new-for-V&V | Checks both estimates for 22 cubic reference quaternions; component margin `5e-3`, kappa relative tolerance 2%. |
 | `OrientationAnalysis::ComputeAvgOrientations: Rodrigues Cubic Symmetry Invariant` | new-for-V&V | Five symmetry/sign representations of Rz30 must average to Rz30 within `1e-5`. |
-| `OrientationAnalysis::ComputeAvgOrientations: Rodrigues Voxel Ordering Independence` | new-for-V&V | Both `Ordering:` dynamic sections require the identity/Rz90 pair to average to Rz45. |
+| `OrientationAnalysis::ComputeAvgOrientations: Rodrigues Voxel Ordering Independence` | new-for-V&V | Both voxel orders must give Rz45 for the identity/Rz90 pair. The test runs the selected algorithm scenarios and checks input and output storage. |
 | `OrientationAnalysis::ComputeAvgOrientations: vMF/Watson Ignores Phase-0 Voxels` | new-for-V&V | Excludes invalid phase-zero samples from single-sample and EM features; checks D5. |
 | `OrientationAnalysis::ComputeAvgOrientations: Unknown Crystal Structure and Out-Of-Range Phase Guards` | new-for-V&V | Checks warnings `-54671` and `-54672`, valid-feature values and excluded-feature identity/NaN values; checks D6 and D7. |
 | `OrientationAnalysis::ComputeAvgOrientations: Direct and Scanline method parity` | kept | Five method combinations have independent single-orientation expectations. When both algorithms are selected, compares all enabled multi-sample output arrays. |
@@ -129,7 +132,10 @@ All pass in CI.
 | `OrientationAnalysis::ComputeAvgOrientations: zero-cell and empty-feature outputs` | kept | Zero cells and two features produce Rodrigues identity quaternions and six directional arrays filled with NaN. |
 | `OrientationAnalysis::ComputeAvgOrientations: No Method Enabled Error` | new-for-V&V | Asserts preflight `-54673` and direct algorithm backstop `-54670`. |
 | `OrientationAnalysis::ComputeAvgOrientations: Cell Array Tuple Mismatch Error (-651)` | new-for-V&V | Asserts preflight error `-651` for different cell-array tuple counts. |
-| `OrientationAnalysis::ComputeAvgOrientationsFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` dynamic sections check converted UUID and argument values. |
+| `OrientationAnalysis::ComputeAvgOrientationsFilter: SIMPL Backwards Compatibility` | kept | Generates the `6_4` and `6_5` fixtures. The shared loader checks filter identity and empty comments. Checks five paths and two output names. |
+| `OrientationAnalysis::ComputeAvgOrientations: genuine HDF5 all-method witness` | kept | SimplnxOoc. Checks storage and compares all eight outputs with the Direct result. |
+| `OrientationAnalysis::ComputeAvgOrientations: mixed single HDF5 target dispatch` | kept | SimplnxOoc. Checks Rodrigues values with only the quaternion input or only the Euler output on disk. |
+| `OrientationAnalysis::ComputeAvgOrientations: propagates external-sort failure` | kept | SimplnxOoc. Injects an append failure and checks error `-924101`. |
 
 ## Exemplar archive
 

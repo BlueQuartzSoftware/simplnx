@@ -2,7 +2,7 @@
 
 Part 1 records the Rodrigues differences from `FindAvgOrientations` and the retired D1 candidate. Part 2 records SIMPLNX defects found and fixed during V&V. Both parts use one stable ID sequence; the Filter UUID is the permanent reference.
 
-Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` and the DREAM.3D `v6.5.171` file `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgOrientations.cpp`. The provenance sidecar records release-source checks and the 2026-09-17 comparison. That comparison predates the current algorithm.
+Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp` and the DREAM.3D `v6.5.171` file `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgOrientations.cpp`. The provenance sidecar records release-source checks and the 2026-09-17 comparison. The recheck reproduced all four archived outputs.
 
 ## Part 1 — Differences from DREAM.3D v6.5.171
 
@@ -22,7 +22,7 @@ Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/F
 
 **Recommendation:** Either acceptable within tolerance `1e-6` on the compared features. Quaternion signs must also be interpreted with the equivalence of `q` and `-q`.
 
-**Evidence:** The 2026-09-17 comparison reports zero sign flips on all 415 real features across four fixtures. This result applies to those fixtures; it does not prove that every possible input gives the same quaternion representative. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`.
+**Evidence:** The 2026-09-17 comparison reports zero sign flips on all 415 real features across four fixtures. This result applies to those fixtures; it does not prove that every possible input gives the same quaternion representative. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeAvgOrientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -42,7 +42,7 @@ Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/F
 
 **Recommendation:** Trust SIMPLNX when feature zero represents an orientation set to average. Set the cell phase to zero when those cells must be excluded.
 
-**Evidence:** PR #1577 introduced feature-zero averaging. On 2026-09-17, `case_B_forcing_d2_d3` gives feature zero identity and Rz90 input cells. SIMPLNX outputs Rz45, `(0,0,0.382683,0.923880)`; stock DREAM.3D v6.5.171 outputs the zero quaternion. A local proof version fixes D3 but retains the feature-zero exclusion, so it outputs identity. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md` and `vv_work:ComputeAvgOrientationsFilter/comparison/case_B_forcing_d2_d3_per_feature.csv`.
+**Evidence:** PR #1577 introduced feature-zero averaging. On 2026-09-17, `case_B_forcing_d2_d3` gives feature zero identity and Rz90 input cells. SIMPLNX outputs Rz45, `(0,0,0.382683,0.923880)`; stock DREAM.3D v6.5.171 outputs the zero quaternion. A local proof version fixes D3 but retains the feature-zero exclusion, so it outputs identity. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md` and `vv_work:ComputeAvgOrientationsFilter/comparison/case_B_forcing_d2_d3_per_feature.csv`. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeAvgOrientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -62,7 +62,7 @@ Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/F
 
 **Recommendation:** Trust SIMPLNX. DREAM3D-NX v7.4.2 contains the fix. Identity is a defined placeholder; a zero quaternion or NaN tuple cannot represent an orientation.
 
-**Evidence:** PR #1577 (`41c079dd2`) corrected empty-feature finalization. The 2026-09-17 comparison shows the zero quaternion at legacy tuple zero in all four cases. Empty nonzero tuples in cases B and C1 contain NaNs in both legacy arrays. A local proof version writes identity and zero Euler angles for these tuples and matches SIMPLNX. `Rodrigues Analytical Oracle` independently checks the corrected values. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`.
+**Evidence:** PR #1577 (`41c079dd2`) corrected empty-feature finalization. The 2026-09-17 comparison shows the zero quaternion at legacy tuple zero in all four cases. Empty nonzero tuples in cases B and C1 contain NaNs in both legacy arrays. A local proof version writes identity and zero Euler angles for these tuples and matches SIMPLNX. `Rodrigues Analytical Oracle` independently checks the corrected values. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeAvgOrientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -82,7 +82,7 @@ Source references use `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/F
 
 **Recommendation:** Either acceptable within absolute component tolerance `1e-6` for the compared fixtures. The measurements do not define a universal error bound.
 
-**Evidence:** At SIMPLNX commit `8b80721c2`, the 2026-09-17 Small IN100 comparison has 408 populated real features. Against stock DREAM.3D v6.5.171, maximum differences are `8.94e-8` for quaternions and `4.77e-7` radians for Euler angles. There are 86 Euler components in the `[1e-7,1e-6)` band, and no quaternion sign flips. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`.
+**Evidence:** At SIMPLNX commit `8b80721c2`, the 2026-09-17 Small IN100 comparison has 408 populated real features. Against stock DREAM.3D v6.5.171, maximum differences are `8.94e-8` for quaternions and `4.77e-7` radians for Euler angles. There are 86 Euler components in the `[1e-7,1e-6)` band, and no quaternion sign flips. See `vv_work:ComputeAvgOrientationsFilter/comparison/comparison_summary.md`. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeAvgOrientationsFilter/recheck_2026-12-07/`).
 
 ---
 
