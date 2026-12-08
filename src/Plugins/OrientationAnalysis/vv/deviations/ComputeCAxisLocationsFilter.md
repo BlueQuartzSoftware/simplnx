@@ -22,7 +22,7 @@ Part 1 lists the phase-domain and undefined-direction differences from DREAM.3D 
 
 **Recommendation:** Trust SIMPLNX. NaN identifies cells outside the filter's hexagonal domain.
 
-**Evidence:** `Class 1 Oracle - Mixed hexagonal and non-hexagonal phases` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks analytical vectors and NaNs. The 2026-07-31 comparison in `vv_work:ComputeCAxisLocationsFilter/original_comparison/Legacy_Comparison.md` records 15 matching all-hexagonal vectors, 45 bit-identical float32 components, identical shared inputs and agreement with the analytical oracle at absolute tolerance `1e-7`. Its CSV and pipelines are in the same folder. The 2026-09-17 comparison of DREAM.3D v6.5.171 and DREAM3D-NX v7.4.2 in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` and `comparison.json` records 8 bit-identical hexagonal vectors and 7 cubic cells with finite legacy vectors and SIMPLNX NaNs. The runner selection is in `vv_work:ComputeCAxisLocationsFilter/scripts/run_nonhex_matrix.py`. Both comparisons precede PR #1568 (`4ec21e93f`, 2026-09-20), which adds buffered chunks and phase-index validation; they describe the binaries used in those runs.
+**Evidence:** `Class 1 Oracle - Mixed hexagonal and non-hexagonal phases` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks analytical vectors and NaNs. The 2026-07-31 comparison in `vv_work:ComputeCAxisLocationsFilter/original_comparison/Legacy_Comparison.md` records 15 matching all-hexagonal vectors, 45 bit-identical float32 components, identical shared inputs and agreement with the analytical oracle at absolute tolerance `1e-7`. Its CSV and pipelines are in the same folder. The 2026-09-17 comparison of DREAM.3D v6.5.171 and DREAM3D-NX v7.4.2 in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` and `comparison.json` records 8 bit-identical hexagonal vectors and 7 cubic cells with finite legacy vectors and SIMPLNX NaNs. The runner selection is in `vv_work:ComputeCAxisLocationsFilter/scripts/run_nonhex_matrix.py`. Both comparisons precede PR #1568 (`4ec21e93f`, 2026-09-20), which adds buffered chunks and phase-index validation; they describe the binaries used in those runs. On 2026-12-07 both storage modes reproduced the two archived outputs (`vv_work:ComputeCAxisLocationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -42,7 +42,7 @@ Part 1 lists the phase-domain and undefined-direction differences from DREAM.3D 
 
 **Recommendation:** Trust SIMPLNX. Supply the correct hexagonal ensemble data before computing C-axis locations.
 
-**Evidence:** `No hexagonal phases error` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks error `-3522` for a cubic ensemble. The 2026-09-17 `all_cubic` comparison in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` records successful DREAM.3D v6.5.171 execution and DREAM3D-NX v7.4.2 rejection with `-3522`. This run precedes the current algorithm's buffered chunks and phase-index validation.
+**Evidence:** `No hexagonal phases error` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks error `-3522` for a cubic ensemble. The 2026-09-17 `all_cubic` comparison in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` records successful DREAM.3D v6.5.171 execution and DREAM3D-NX v7.4.2 rejection with `-3522`. This run precedes the current algorithm's buffered chunks and phase-index validation. On 2026-12-07 both storage modes reproduced the mixed-case output and the all-cubic rejection with `-3522` (`vv_work:ComputeCAxisLocationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -62,7 +62,7 @@ Part 1 lists the phase-domain and undefined-direction differences from DREAM.3D 
 
 **Recommendation:** Trust SIMPLNX. Check the selected phase and crystal-structure arrays when these warnings appear.
 
-**Evidence:** `Not all hexagonal phases warning` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks both codes and NaN output. The 2026-09-17 DREAM3D-NX v7.4.2 runs in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` record warnings `-3521` and `-3523` for `mixed_hex_cubic`, and warning `-3521` before error `-3522` for `all_cubic`. These runs precede the current algorithm's buffered chunks and phase-index validation.
+**Evidence:** `Not all hexagonal phases warning` in `src/Plugins/OrientationAnalysis/test/ComputeCAxisLocationsTest.cpp` checks both codes and NaN output. The 2026-09-17 DREAM3D-NX v7.4.2 runs in `vv_work:ComputeCAxisLocationsFilter/results/nonhex/comparison.md` record warnings `-3521` and `-3523` for `mixed_hex_cubic`, and warning `-3521` before error `-3522` for `all_cubic`. These runs precede the current algorithm's buffered chunks and phase-index validation. On 2026-12-07 both storage modes reproduced the mixed-case output and the all-cubic rejection with `-3522` (`vv_work:ComputeCAxisLocationsFilter/recheck_2026-12-07/`).
 
 ---
 

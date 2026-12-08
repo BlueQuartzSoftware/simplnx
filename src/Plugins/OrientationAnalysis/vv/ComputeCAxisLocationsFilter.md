@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute C-Axis Locations |
 | DREAM.3D v6.5.171 equivalent | `FindCAxisLocations` (SIMPL UUID `68ae7b7e-b9f7-5799-9f82-ce21d0ccd55e`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Jared Duffey, 2026-07-31; second engineer: Nathan Young, 2026-08-06 |
 
 ## At a glance
@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Port of `FindCAxisLocations` in DREAM.3D v6.5.171. SIMPLNX preserves the rotation equation and adds phase validation and non-hexagonal handling. |
 | Oracle (confirmed) | Class 1 analytical vectors are encoded in 15 orientation fixtures and a mixed-phase companion in `test/ComputeCAxisLocationsTest.cpp`. All pass in CI. |
-| Code paths enumerated | 13 of 21 exercised. Phase zero, cancellation, empty input, chunk-boundary execution and transfer failures are outside the stated coverage. |
+| Code paths enumerated | 14 of 21 exercised. Phase zero, cancellation, empty input and transfer failures are outside the stated coverage. |
 | Tests today | 8 ordinary test cases cover analytical values, mixed phases, undefined directions, diagnostics, phase bounds and SIMPL conversion. Two hidden out-of-core tests define a 65,537-cell boundary fixture and repeat the undefined-direction fixture. |
 | Exemplar archive | None used by the current tests; inputs and expected values are defined in C++. `caxis_data.tar.gz` is retired for this filter. |
-| Legacy comparison | Not run on the current algorithm. The available DREAM.3D v6.5.171 comparisons are dated 2026-07-31 and 2026-09-17; both precede the algorithm change. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran all three cases again in-core and out-of-core. Two outputs are unchanged. All 15 original vectors and the eight hexagonal vectors in the mixed case match DREAM.3D v6.5.171. The seven mixed-case cubic vectors remain NaN in DREAM3D-NX and finite in stock (D1). The all-cubic case again returned `-3522` without output. Stock wrote finite vectors (D2). |
 | Bug flags | None. |
-| V&V phase | COMPLETE. |
+| V&V phase | The current algorithm passed verification and the legacy recheck. A second engineer must review the changes since sign-off. |
 
 ## Summary
 
@@ -53,7 +53,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-13 of 21 paths exercised. Coverage below uses the ordinary test cases; each remaining path states its gap.
+14 of 21 paths exercised. The algorithm has no separate out-of-core branch. Both storage modes use the same chunk loop.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeCAxisLocations.cpp` (146 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeCAxisLocationsFilter.cpp` (149 lines).
 
@@ -75,7 +75,7 @@ Test names below omit the common `OrientationAnalysis::ComputeCAxisLocationsFilt
 | 12 | Phase validation | Phase zero → use Crystal Structures entry zero | *Not directly tested. Successful fixtures use positive cell phases.* |
 | 13 | Per-cell calculation | Z is zero or positive → keep the vector sign | `Class 1 Oracle` — identity, 90° and 45° rotations |
 | 14 | Bulk transfer | Read the ensemble cache and cell buffers; write a partial chunk | `Class 1 Oracle`; `Class 1 Oracle - Mixed hexagonal and non-hexagonal phases` |
-| 15 | Chunk loop | Process a full 65,536-cell chunk and a one-cell tail | *Not directly tested. The ordinary fixtures do not cross a chunk boundary; the hidden boundary fixture requires HDF5 stores.* |
+| 15 | Chunk loop | Process a full 65,536-cell chunk and a one-cell tail | `genuine HDF5 65536-page tail oracle` runs through `OrientationAnalysisOocStoreContracts` in the out-of-core build. |
 | 16 | Chunk loop | Zero cells → skip the loop | *Not directly tested. No fixture supplies empty cell arrays.* |
 | 17 | Bulk transfer | Ensemble read fails → return the transfer error | *Not directly tested. No fixture injects an ensemble read failure.* |
 | 18 | Bulk transfer | Quaternion read fails → return the transfer error | *Not directly tested. No fixture injects a quaternion read failure.* |
@@ -85,7 +85,7 @@ Test names below omit the common `OrientationAnalysis::ComputeCAxisLocationsFilt
 
 ## Test inventory
 
-The eight ordinary test cases run in the in-core builds on Linux, macOS and Windows. All pass in CI. The two hidden cases run through `OrientationAnalysisOocStoreContracts` in out-of-core builds.
+On 2026-12-07 all eight ordinary cases passed in both builds. The two hidden cases run through `OrientationAnalysisOocStoreContracts` in out-of-core builds.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -94,11 +94,11 @@ The eight ordinary test cases run in the in-core builds on Linux, macOS and Wind
 | `OrientationAnalysis::ComputeCAxisLocationsFilter: Not all hexagonal phases warning` | new-for-V&V | Checks warnings `-3521` and `-3523` and all 30 output components for NaN. |
 | `OrientationAnalysis::ComputeCAxisLocationsFilter: Class 1 Oracle` | new-for-V&V | Checks all 45 components of 15 hand-derived vectors with `Approx(...).margin(1e-7f)`, including sign reversal. |
 | `OrientationAnalysis::ComputeCAxisLocationsFilter: Class 1 Oracle - Mixed hexagonal and non-hexagonal phases` | new-for-V&V | Checks 24 analytical components for 8 hexagonal cells, 21 NaNs for 7 cubic cells and warning `-3523`. |
-| `OrientationAnalysis::ComputeCAxisLocationsFilter: SIMPL Backwards Compatibility` | kept | Checks filter UUID, empty comments, quaternion path and output name in the `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` dynamic sections. |
-| `OrientationAnalysis::ComputeCAxisLocationsFilter: Phase Index Bounds` | new-for-V&V | Checks error `-3524` for phases -1 and 2 with two ensemble tuples (D4). |
+| `OrientationAnalysis::ComputeCAxisLocationsFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 fixtures and checks the quaternion path and output name. |
+| `OrientationAnalysis::ComputeCAxisLocationsFilter: Phase Index Bounds` | kept | Added by #1568. Checks error `-3524` for phases -1 and 2 with two ensemble tuples (D4). |
 | `OrientationAnalysis::ComputeCAxisLocationsFilter: genuine HDF5 65536-page tail oracle` | new-for-V&V | Hidden. Requires HDF5 input/output stores; checks distinct literal vectors at indices 65,535 and 65,536, output shape and warning codes. |
-| `OrientationAnalysis::ComputeCAxisLocationsFilter: Undefined quaternion directions` | new-for-V&V | Checks `[0, 0, 1]` for the identity quaternion and three NaNs for all-zero, NaN-x, positive-infinity-y and negative-infinity-w quaternions. Each fixture runs in a Hexagonal-High and a Hexagonal-Low phase. Fails without the length check: the all-zero quaternion gave zero instead of NaN (D5). |
-| `OrientationAnalysis::ComputeCAxisLocationsFilter: genuine HDF5 undefined quaternion directions` | new-for-V&V | Hidden. Repeats the undefined-direction fixture and expected values, and checks that all inputs and the output use out-of-core HDF5 stores. |
+| `OrientationAnalysis::ComputeCAxisLocationsFilter: Undefined quaternion directions` | kept | Added by #1943. Checks `[0, 0, 1]` for the identity quaternion and three NaNs for all-zero, NaN-x, positive-infinity-y and negative-infinity-w quaternions. Each fixture runs in a Hexagonal-High and a Hexagonal-Low phase. Fails without the length check: the all-zero quaternion gave zero instead of NaN (D5). |
+| `OrientationAnalysis::ComputeCAxisLocationsFilter: genuine HDF5 undefined quaternion directions` | kept | Added by #1943. Hidden. Repeats the undefined-direction fixture and expected values, and checks that all inputs and the output use out-of-core HDF5 stores. |
 
 ## Exemplar archive
 
