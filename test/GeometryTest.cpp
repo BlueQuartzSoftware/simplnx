@@ -15,6 +15,9 @@
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry3DAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Filter/Actions/CreateRectGridGeometryAction.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
@@ -636,6 +639,34 @@ TEST_CASE("CreateVertexGeometryAction: units and cloning", "[simplnx][CreateVert
   REQUIRE(vertexGeomPtr != nullptr);
   CHECK(vertexGeomPtr->getUnits() == units);
   CHECK(vertexGeomPtr->getNumberOfVertices() == k_NumVertices);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEMPLATE_TEST_CASE("Mesh geometry actions preserve length units through cloning", "[simplnx][GeometryActionUnits]", CreateEdgeGeometryActionType, CreateTriangleGeometryActionType,
+                   CreateTetrahedralGeometryActionType)
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const bool useClone = GENERATE(false, true);
+  CAPTURE(mode, useClone);
+
+  DataStructure dataStructure;
+  const DataPath meshPath({"Mesh"});
+  const DataPath referencedPath({"Referenced"});
+  const TestType create(meshPath, 1, 4, "Vertex Data", "Element Data", "Vertices", "Elements", IGeometry::LengthUnit::Millimeter);
+  const TestType reference(referencedPath, meshPath.createChildPath("Vertices"), meshPath.createChildPath("Elements"), "Vertex Data", "Element Data", ArrayHandlingType::Reference,
+                           IGeometry::LengthUnit::Micrometer);
+
+  const auto createResult = useClone ? create.clone()->apply(dataStructure, mode) : create.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(createResult);
+  const auto referenceResult = useClone ? reference.clone()->apply(dataStructure, mode) : reference.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(referenceResult);
+
+  const auto* meshPtr = dataStructure.getDataAs<IGeometry>(meshPath);
+  const auto* referencedPtr = dataStructure.getDataAs<IGeometry>(referencedPath);
+  REQUIRE(meshPtr != nullptr);
+  REQUIRE(referencedPtr != nullptr);
+  CHECK(meshPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
+  CHECK(referencedPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

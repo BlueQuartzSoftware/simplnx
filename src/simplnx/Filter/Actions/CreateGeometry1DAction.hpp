@@ -11,6 +11,7 @@
 
 #include <fmt/core.h>
 
+#include <memory>
 #include <utility>
 
 namespace nx::core
@@ -22,7 +23,7 @@ namespace nx::core
  * @tparam Geometry1DType Edge-geometry type to create.
  *
  * Copy, Move, and Reference attach supplied topology arrays. Create allocates
- * new topology arrays and attribute matrices.
+ * new topology arrays and attribute matrices. The length unit labels the vertex coordinates.
  */
 template <typename Geometry1DType>
 class CreateGeometry1DAction : public IDataCreationAction
@@ -31,7 +32,7 @@ public:
   using DimensionType = std::vector<size_t>;
 
   CreateGeometry1DAction(const DataPath& geometryPath, size_t numEdges, size_t numVertices, std::string vertexAttributeMatrixName, std::string edgeAttributeMatrixName, std::string sharedVerticesName,
-                         std::string sharedEdgesName)
+                         std::string sharedEdgesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_NumEdges(numEdges)
   , m_NumVertices(numVertices)
@@ -39,11 +40,12 @@ public:
   , m_EdgeDataName(std::move(edgeAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
   , m_SharedEdgesName(std::move(sharedEdgesName))
+  , m_Units(units)
   {
   }
 
   CreateGeometry1DAction(const DataPath& geometryPath, const DataPath& inputVerticesArrayPath, const DataPath& inputEdgesArrayPath, std::string vertexAttributeMatrixName,
-                         std::string edgeAttributeMatrixName, const ArrayHandlingType& arrayType)
+                         std::string edgeAttributeMatrixName, const ArrayHandlingType& arrayType, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_EdgeDataName(std::move(edgeAttributeMatrixName))
@@ -52,6 +54,7 @@ public:
   , m_InputVertices(inputVerticesArrayPath)
   , m_InputEdges(inputEdgesArrayPath)
   , m_ArrayHandlingType(arrayType)
+  , m_Units(units)
   {
   }
 
@@ -216,14 +219,14 @@ public:
       return MakeErrorResult(-5412, fmt::format("{}CreateGeometry1DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
     }
     geometry1dPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
+    geometry1dPtr->setUnits(m_Units);
 
     return {};
   }
 
   UniquePointerType clone() const override
   {
-    auto action =
-        std::unique_ptr<CreateGeometry1DAction>(new CreateGeometry1DAction(getCreatedPath(), m_NumEdges, m_NumVertices, m_VertexDataName, m_EdgeDataName, m_SharedVerticesName, m_SharedEdgesName));
+    auto action = std::make_unique<CreateGeometry1DAction>(getCreatedPath(), m_NumEdges, m_NumVertices, m_VertexDataName, m_EdgeDataName, m_SharedVerticesName, m_SharedEdgesName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputEdges = m_InputEdges;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -285,6 +288,7 @@ private:
   DataPath m_InputVertices;
   DataPath m_InputEdges;
   ArrayHandlingType m_ArrayHandlingType = ArrayHandlingType::Create;
+  IGeometry::LengthUnit m_Units = IGeometry::LengthUnit::Meter;
 };
 
 using CreateEdgeGeometryActionType = CreateGeometry1DAction<EdgeGeom>;

@@ -12,6 +12,7 @@
 
 #include <fmt/core.h>
 
+#include <memory>
 #include <utility>
 
 namespace nx::core
@@ -23,7 +24,7 @@ namespace nx::core
  * @tparam Geometry2DType Triangle or quad geometry type to create.
  *
  * Copy, Move, and Reference attach supplied topology arrays. Create allocates
- * new topology arrays and attribute matrices.
+ * new topology arrays and attribute matrices. The length unit labels the vertex coordinates.
  */
 template <typename Geometry2DType>
 class CreateGeometry2DAction : public IDataCreationAction
@@ -32,7 +33,7 @@ public:
   using DimensionType = std::vector<size_t>;
 
   CreateGeometry2DAction(const DataPath& geometryPath, size_t numFaces, size_t numVertices, std::string vertexAttributeMatrixName, std::string faceAttributeMatrixName, std::string sharedVerticesName,
-                         std::string sharedFacesName)
+                         std::string sharedFacesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_NumFaces(numFaces)
   , m_NumVertices(numVertices)
@@ -40,11 +41,12 @@ public:
   , m_FaceDataName(std::move(faceAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
   , m_SharedFacesName(std::move(sharedFacesName))
+  , m_Units(units)
   {
   }
 
   CreateGeometry2DAction(const DataPath& geometryPath, const DataPath& inputVerticesArrayPath, const DataPath& inputFacesArrayPath, std::string vertexAttributeMatrixName,
-                         std::string faceAttributeMatrixName, const ArrayHandlingType& arrayType)
+                         std::string faceAttributeMatrixName, const ArrayHandlingType& arrayType, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_FaceDataName(std::move(faceAttributeMatrixName))
@@ -53,6 +55,7 @@ public:
   , m_InputVertices(inputVerticesArrayPath)
   , m_InputFaces(inputFacesArrayPath)
   , m_ArrayHandlingType(arrayType)
+  , m_Units(units)
   {
   }
 
@@ -216,14 +219,14 @@ public:
       return MakeErrorResult(-5512, fmt::format("{}CreateGeometry2DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
     }
     geometry2dPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
+    geometry2dPtr->setUnits(m_Units);
 
     return {};
   }
 
   UniquePointerType clone() const override
   {
-    auto action =
-        std::unique_ptr<CreateGeometry2DAction>(new CreateGeometry2DAction(getCreatedPath(), m_NumFaces, m_NumVertices, m_VertexDataName, m_FaceDataName, m_SharedVerticesName, m_SharedFacesName));
+    auto action = std::make_unique<CreateGeometry2DAction>(getCreatedPath(), m_NumFaces, m_NumVertices, m_VertexDataName, m_FaceDataName, m_SharedVerticesName, m_SharedFacesName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputFaces = m_InputFaces;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -285,6 +288,7 @@ private:
   DataPath m_InputVertices;
   DataPath m_InputFaces;
   ArrayHandlingType m_ArrayHandlingType = ArrayHandlingType::Create;
+  IGeometry::LengthUnit m_Units = IGeometry::LengthUnit::Meter;
 };
 
 using CreateTriangleGeometryActionType = CreateGeometry2DAction<TriangleGeom>;
