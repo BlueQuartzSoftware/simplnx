@@ -122,7 +122,8 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
   usize geomElementCount = dims[0] * dims[1] * dims[2];
 
   // Create the Vertex Geometry
-  auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(pVertexGeometryPathValue, geomElementCount, pVertexAttrMatrixNameValue, pSharedVertexListNameValue);
+  auto createVertexGeometryAction =
+      std::make_unique<CreateVertexGeometryAction>(pVertexGeometryPathValue, geomElementCount, pVertexAttrMatrixNameValue, pSharedVertexListNameValue, geometry.getUnits());
   resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
 
   std::vector<DataPath> dataPaths = pIncludedDataArrayPathsValue;

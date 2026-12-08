@@ -213,6 +213,7 @@ static void InitializeNodeGeometry(TGeom& geom, DataStructure& dataStructure, Da
 
 static void InitializeNode0DGeometry(INodeGeometry0D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption)
 {
+  geom.setUnits(IGeometry::LengthUnit::Micrometer);
   usize numOfVertexComps = 3;
   InitializeNodeGeometry<INodeGeometry0D, float32>(
       geom, dataStructure, vertexDataInitOption, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry0D::k_SharedVertexListName, geom.getNumberOfVertices(),
@@ -414,7 +415,8 @@ static void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, co
 }
 
 template <typename NodeGeom>
-static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure)
+static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure,
+                                           IGeometry::LengthUnit expectedUnits = IGeometry::LengthUnit::Micrometer)
 {
   CombineNodeBasedGeometriesFilter filter;
   Arguments args;
@@ -430,6 +432,7 @@ static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const
   auto& inputGeom1 = dataStructure.getDataRefAs<NodeGeom>(inputGeom1Path);
   auto& inputGeom2 = dataStructure.getDataRefAs<NodeGeom>(inputGeom2Path);
   auto& combinedGeom = dataStructure.getDataRefAs<NodeGeom>(outputGeomPath);
+  CHECK(combinedGeom.getUnits() == expectedUnits);
 
   auto* inputVertices1Ptr = inputGeom1.getVertices();
   REQUIRE(inputVertices1Ptr != nullptr);
@@ -572,7 +575,8 @@ static void LoadAndExecute1DNodeGeometriesTest(const fs::path& inputFilePath)
   SECTION("Nothing Shared")
   {
     // Test two 1D node-based geometries that do not share anything
-    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry2Path, k_InputGeometry3Path, k_OutputGeometryPath4, dataStructure);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(k_InputGeometry3Path).setUnits(IGeometry::LengthUnit::Millimeter));
+    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry2Path, k_InputGeometry3Path, k_OutputGeometryPath4, dataStructure, IGeometry::LengthUnit::Meter);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -599,7 +603,9 @@ static void LoadAndExecute2DNodeGeometriesTest(const fs::path& inputFilePath)
   SECTION("Nothing Shared")
   {
     // Test two 2D node-based geometries that do not share anything
-    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry3Path, k_InputGeometry4Path, k_OutputGeometryPath4, dataStructure);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(k_InputGeometry3Path).setUnits(IGeometry::LengthUnit::Unspecified));
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(k_InputGeometry4Path).setUnits(IGeometry::LengthUnit::Unspecified));
+    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry3Path, k_InputGeometry4Path, k_OutputGeometryPath4, dataStructure, IGeometry::LengthUnit::Unspecified);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);

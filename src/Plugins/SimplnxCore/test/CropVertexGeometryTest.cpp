@@ -119,6 +119,7 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(PreserveComponentShapes)", "[Si
   DataStructure dataStructure;
   auto* vertexGeomPtr = VertexGeom::Create(dataStructure, "VertexGeom");
   REQUIRE(vertexGeomPtr != nullptr);
+  vertexGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
   auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {3}, {3}, vertexGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   vertexGeomPtr->setVertices(*verticesPtr);
@@ -162,6 +163,7 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(PreserveComponentShapes)", "[Si
   REQUIRE(croppedVectorsPtr != nullptr);
   REQUIRE(croppedGeomPtr != nullptr);
   REQUIRE(croppedGeomPtr->getVertices() != nullptr);
+  CHECK(croppedGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   REQUIRE(croppedMatricesPtr->getNumberOfTuples() == 2);
   REQUIRE(croppedVectorsPtr->getNumberOfTuples() == 2);
   REQUIRE(croppedGeomPtr->getNumberOfVertices() == 2);

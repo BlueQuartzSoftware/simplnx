@@ -159,7 +159,7 @@ IFilter::PreflightResult CropVertexGeometryFilter::preflightImpl(const DataStruc
   }
   auto tupleShape = vertexAmPtr->getShape();
   usize numTuples = std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
-  auto action = std::make_unique<CreateVertexGeometryAction>(croppedGeomPath, numTuples, vertexDataName, VertexGeom::k_SharedVertexListName);
+  auto action = std::make_unique<CreateVertexGeometryAction>(croppedGeomPath, numTuples, vertexDataName, VertexGeom::k_SharedVertexListName, vertexGeom.getUnits());
   DataPath croppedVertexDataPath = action->getVertexDataPath();
   actions.appendAction(std::move(action));
 

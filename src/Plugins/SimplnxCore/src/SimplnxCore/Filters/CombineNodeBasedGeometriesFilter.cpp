@@ -532,6 +532,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   // Use an optional so that the first input geometry type sets the optional
   // and subsequent input geometries' types are checked against the optional
   std::optional<IGeometry::Type> geometryTypeOpt;
+  auto outputUnits = IGeometry::LengthUnit::Meter;
 
   // All of these structures are used to keep track of which attribute matrices
   // and arrays exist in each input geometry.  These are then used later in preflight
@@ -585,6 +586,12 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     if(!geometryTypeOpt.has_value())
     {
       geometryTypeOpt = iGeom.getGeomType();
+      outputUnits = iGeom.getUnits();
+    }
+    else if(iGeom.getUnits() != outputUnits)
+    {
+      // Mixed-unit inputs retain the legacy Meter label and their original coordinate values.
+      outputUnits = IGeometry::LengthUnit::Meter;
     }
 
     // Compare the current geometry's type with the optional to verify the types are the same
@@ -898,7 +905,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   switch(geometryType)
   {
   case IGeometry::Type::Vertex: {
-    actions.appendAction(std::make_unique<CreateVertexGeometryAction>(outputGeometryPath, 1, VertexGeom::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName));
+    actions.appendAction(std::make_unique<CreateVertexGeometryAction>(outputGeometryPath, 1, VertexGeom::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<VertexGeom, INodeGeometry0D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                         facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
@@ -909,7 +916,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   case IGeometry::Type::Edge: {
     actions.appendAction(std::make_unique<CreateEdgeGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, EdgeGeom::k_EdgeAttributeMatrixName,
-                                                                        VertexGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName));
+                                                                        VertexGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<EdgeGeom, INodeGeometry1D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                       facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
@@ -920,7 +927,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   case IGeometry::Type::Triangle: {
     actions.appendAction(std::make_unique<CreateTriangleGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, TriangleGeom::k_FaceAttributeMatrixName,
-                                                                            VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName));
+                                                                            VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<TriangleGeom, INodeGeometry2D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                           facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
@@ -931,7 +938,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   case IGeometry::Type::Quad: {
     actions.appendAction(std::make_unique<CreateQuadGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, QuadGeom::k_FaceAttributeMatrixName,
-                                                                        VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName));
+                                                                        VertexGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<QuadGeom, INodeGeometry2D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                       facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
@@ -942,7 +949,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   case IGeometry::Type::Tetrahedral: {
     actions.appendAction(std::make_unique<CreateTetrahedralGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, TetrahedralGeom::k_PolyhedronDataName,
-                                                                               VertexGeom::k_SharedVertexListName, TetrahedralGeom::k_SharedPolyhedronListName));
+                                                                               VertexGeom::k_SharedVertexListName, TetrahedralGeom::k_SharedPolyhedronListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<TetrahedralGeom, INodeGeometry3D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                              facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())
@@ -953,7 +960,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
   case IGeometry::Type::Hexahedral: {
     actions.appendAction(std::make_unique<CreateHexahedralGeometryActionType>(outputGeometryPath, 1, 1, VertexGeom::k_VertexAttributeMatrixName, HexahedralGeom::k_PolyhedronDataName,
-                                                                              VertexGeom::k_SharedVertexListName, HexahedralGeom::k_SharedPolyhedronListName));
+                                                                              VertexGeom::k_SharedVertexListName, HexahedralGeom::k_SharedPolyhedronListName, outputUnits));
     auto creationResult = CreateOtherAttrMatricesAndArrays<HexahedralGeom, INodeGeometry3D>(outputGeometryPath, vertexDataArraysInfo, edgesArrayExists, edgeAttrMatrixExists, edgeDataArraysInfo,
                                                                                             facesArrayExists, faceAttrMatrixExists, faceDataArraysInfo, polyDataArraysInfo, actions);
     if(creationResult.invalid())

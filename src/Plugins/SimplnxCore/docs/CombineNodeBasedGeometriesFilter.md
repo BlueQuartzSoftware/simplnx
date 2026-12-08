@@ -10,6 +10,8 @@ This **Filter** merges two or more **node-based geometries** into a single combi
 
 When combining, the filter concatenates the vertex lists of all inputs into one list and then renumbers the connectivity. The element (cell) indices from each input geometry are shifted by the running total number of vertices contributed by all preceding geometries, so that every element continues to reference the correct vertices in the merged vertex list. **Duplicate or coincident vertices are *not* detected or merged** — if two inputs contain a vertex at the same physical location, both copies appear in the output.
 
+The combined geometry inherits the length unit when all inputs use the same unit. For inputs with different units, the filter keeps the original coordinate values and labels the output Meter.
+
 The algorithm is governed by several rules:
 
 1. All input geometries must have the same geometry type. For example, combining only **Triangle Geometries** produces a combined **Triangle Geometry**, and combining only **Edge Geometries** produces a combined **Edge Geometry**.
