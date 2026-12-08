@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Read EDAX EBSD Data (.ang) |
 | DREAM.3D v6.5.171 equivalent | `ReadAngData` (SIMPL UUID `b8e128a8-c2a3-5e6c-a7ad-e4fb864e5d40`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-07; second engineer: Jared Duffey, 2026-07-23 |
 
 ## At a glance
@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `ReadAngData` in DREAM.3D v6.5.171. SIMPLNX retains the import rules with changes to names, units, validation and array writes. |
 | Oracle (confirmed) | Class 1 values and Class 4 ensemble invariants use inline fixtures in `test/ReadAngDataTest.cpp`. All pass in CI. |
-| Code paths enumerated | 17 of 33 exercised by the ordinary CI cases. Gaps include defensive checks, cancellation, full-block writes and injected write failures. |
+| Code paths enumerated | 18 of 33 exercised. Gaps include defensive checks, cancellation and injected write failures. |
 | Tests today | 13 test cases: 2 analytical/invariant cases, 8 error cases, 1 geometry-override case, 1 hidden block-boundary case and 1 SIMPL conversion case. |
 | Exemplar archive | None in use. `read_ang_test.tar.gz` was retired and replaced by inline fixtures. |
-| Legacy comparison | Not run on the current algorithm; the DREAM.3D v6.5.171 comparison dated 2026-07-07 predates later algorithm changes. The separate local proof run is dated 2026-09-17. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-07. Numeric outputs match on toy and Small IN100 data. Stock retains trailing spaces in material names and crashes on the sparse input. A local proof version imports the sparse input. On 2026-12-07 both DREAM3D-NX storage modes reproduced all three archived NX outputs. |
 | Bug flags | None |
-| V&V phase | COMPLETE. The analytical fixtures and error cases pass in CI. |
+| V&V phase | The legacy comparison is current. A second engineer must review the changes since sign-off. |
 
 ## Summary
 
@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 ## Code path coverage
 
-17 of 33 paths exercised. The count uses the twelve ordinary CI cases; each remaining row states its coverage gap.
+18 of 33 paths exercised. The algorithm has no separate out-of-core branch.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadAngData.cpp` (250 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadAngDataFilter.cpp` (280 lines).
 
@@ -81,7 +81,7 @@ Test names below omit the common `OrientationAnalysis::ReadAngDataFilter: ` pref
 | 16 | Copy | Reject fewer reader points than geometry cells using `-19503` | *Not directly tested. No fixture changes the file or supplies inconsistent column counts.* |
 | 17 | Copy | Map cell phases below 1 to 1; preserve positive phases | `Class 1 Analytical Oracle` |
 | 18 | Copy | Interleave and write a partial Euler block | `Class 1 Analytical Oracle` |
-| 19 | Copy | Write a full 65,536-tuple Euler block and a tail | *Not directly tested. Ordinary CI fixtures have six points; the separate hidden `real HDF5 65536-block import oracle` defines this boundary fixture.* |
+| 19 | Copy | Write a full 65,536-tuple Euler block and a tail | `real HDF5 65536-block import oracle` in `OrientationAnalysisOocStoreContracts` |
 | 20 | Copy | Copy Image Quality, Confidence Index, SEM Signal, Fit and X/Y Position | `Class 1 Analytical Oracle` |
 | 21 | Cancellation | Return at any of the four cancellation checks | *Not directly tested. Requires cancellation injection.* |
 | 22 | Write | Propagate a Phases write failure | *Not directly tested. Requires an injected store write failure.* |
@@ -99,7 +99,7 @@ Test names below omit the common `OrientationAnalysis::ReadAngDataFilter: ` pref
 
 ## Test inventory
 
-The twelve ordinary cases are in `src/Plugins/OrientationAnalysis/test/ReadAngDataTest.cpp`. All pass in CI. The same file contains the hidden boundary case listed below.
+On 2026-12-07 all twelve ordinary cases passed in both builds. The hidden boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -110,12 +110,12 @@ The twelve ordinary cases are in `src/Plugins/OrientationAnalysis/test/ReadAngDa
 | `OrientationAnalysis::ReadAngDataFilter: EbsdLib Error Passthrough - No Phase (-150)` | new-for-V&V | Checks successful preflight and execution error `-150` for a header without phases. |
 | `OrientationAnalysis::ReadAngDataFilter: Phase 0 rejected (-19502)` | new-for-V&V | Checks execution error `-19502` for a phase-0 header section. Covers D5. |
 | `OrientationAnalysis::ReadAngDataFilter: EbsdLib Error Passthrough - Truncated Data (-600)` | new-for-V&V | Checks execution error `-600` when four data rows are supplied for six points. |
-| `OrientationAnalysis::ReadAngDataFilter: real HDF5 65536-block import oracle` | new-for-V&V | Hidden. Defines 65,537 points and checks EulerAngles, Phases and Image Quality at the full-block boundary and tail, plus geometry and tuple dimensions. |
-| `OrientationAnalysis::ReadAngData: HeaderValidation symmetry` | new-for-V&V | A synthetic header with Symmetry 999. Checks `-67600` in preflight and execute, and that the message names the value and the file. Covers D7. |
-| `OrientationAnalysis::ReadAngData: HeaderValidation dimensions` | new-for-V&V | Sets `NCOLS_EVEN` or `NROWS` to -1 or 0. Checks `-67601` in preflight and execute, and that the messages name the key, value and file. A valid header still imports. Covers D7. |
-| `OrientationAnalysis::ReadAngData: HeaderValidation steps` | new-for-V&V | Sets `XSTEP` or `YSTEP` to -1, 0, NaN or an overflow value. Checks `-1556` in preflight and execute, and that the message names the file. Covers D7. |
-| `OrientationAnalysis::ReadAngDataFilter: override invalid X step` | new-for-V&V | A file with `XSTEP` 0 fails without overrides. With Set Origin and Set Spacing, execution uses the chosen origin and spacing. |
-| `OrientationAnalysis::ReadAngDataFilter: SIMPL Backwards Compatibility` | new-for-V&V | The `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` dynamic sections check filter identity, empty comments and all four converted arguments. |
+| `OrientationAnalysis::ReadAngDataFilter: real HDF5 65536-block import oracle` | kept | Hidden. Defines 65,537 points and checks EulerAngles, Phases and Image Quality at the full-block boundary and tail, plus geometry and tuple dimensions. Added by #1750. |
+| `OrientationAnalysis::ReadAngData: HeaderValidation symmetry` | kept | A synthetic header with Symmetry 999. Checks `-67600` in preflight and execute, and that the message names the value and the file. Covers D7. Added by #1973. |
+| `OrientationAnalysis::ReadAngData: HeaderValidation dimensions` | kept | Sets `NCOLS_EVEN` or `NROWS` to -1 or 0. Checks `-67601` in preflight and execute, and that the messages name the key, value and file. A valid header still imports. Covers D7. Added by #1973. |
+| `OrientationAnalysis::ReadAngData: HeaderValidation steps` | kept | Sets `XSTEP` or `YSTEP` to -1, 0, NaN or an overflow value. Checks `-1556` in preflight and execute, and that the message names the file. Covers D7. Added by #1973. |
+| `OrientationAnalysis::ReadAngDataFilter: override invalid X step` | kept | A file with `XSTEP` 0 fails without overrides. With Set Origin and Set Spacing, execution uses the chosen origin and spacing. Added by #1997. |
+| `OrientationAnalysis::ReadAngDataFilter: SIMPL Backwards Compatibility` | new-for-V&V | The shared loader reads the generated `6_4` and `6_5` fixtures. The case checks filter identity, empty comments and all four converted arguments. |
 
 ## Exemplar archive
 
