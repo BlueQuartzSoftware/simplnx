@@ -2,7 +2,7 @@
 
 Part 1 lists differences from DREAM.3D v6.5.171 (D1, D2 and D7). Part 2 lists SIMPLNX defects (D3 through D6). Both parts use one stable ID sequence; the Filter UUID is the permanent cross-reference anchor.
 
-The source and comparison evidence is in `../provenance/ComputeFeatureReferenceMisorientationsFilter.md`. The recorded comparison predates the current block-read algorithm.
+The source and comparison evidence is in `../provenance/ComputeFeatureReferenceMisorientationsFilter.md`. The current block-read algorithm reproduced the archived DREAM3D-NX outputs in both storage modes.
 
 ---
 
@@ -24,7 +24,7 @@ The source and comparison evidence is in `../provenance/ComputeFeatureReferenceM
 
 **Recommendation:** Trust SIMPLNX. The analytical 5° fixtures support its angle values; compare feature means with a tolerance that accounts for float32 accumulation.
 
-**Evidence:** The comparison uses SIMPLNX `8b80721c2` and predates the block-read algorithm in `4ec21e93f`. The 2026-09-17 run gives maximum Small IN100 Mode 0 differences of 0.07380° per cell and 0.01761° per feature between SIMPLNX and DREAM.3D v6.5.171. Fixture B differs by 3.052e-5° and fixture C by 1.864e-4°. A local proof version reduces the Small IN100 per-cell difference to 1.907e-6°; the feature difference is 1.669e-5°. Recomputing each feature sum in its application's traversal order reproduces its stored mean exactly. See `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/algorithm_review/source_comparison.md`.
+**Evidence:** The comparison uses SIMPLNX `8b80721c2` and predates the block-read algorithm in `4ec21e93f`. The 2026-09-17 run gives maximum Small IN100 Mode 0 differences of 0.07380° per cell and 0.01761° per feature between SIMPLNX and DREAM.3D v6.5.171. Fixture B differs by 3.052e-5° and fixture C by 1.864e-4°. A local proof version reduces the Small IN100 per-cell difference to 1.907e-6°; the feature difference is 1.669e-5°. Recomputing each feature sum in its application's traversal order reproduces its stored mean exactly. See `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/algorithm_review/source_comparison.md`. On 2026-12-07 both DREAM3D-NX storage settings reproduced all 12 archived outputs (`vv_work:ComputeFeatureReferenceMisorientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -44,7 +44,7 @@ The source and comparison evidence is in `../provenance/ComputeFeatureReferenceM
 
 **Recommendation:** Trust SIMPLNX. DREAM3D-NX v7.4.1 contains the fix. Mode 1 can use the selected feature matrix independently of AvgQuats.
 
-**Evidence:** PR #1504 (`f7fec9819`) fixes the required AvgQuats lookup in SIMPLNX. On 2026-09-17, all four direct Mode 1 cases crashed with exit 139 in DREAM.3D v6.5.171. A local proof version obtains the count from the always-created feature-average output; all four cases complete. Its three analytical cases match SIMPLNX exactly. See `vv_work:ComputeFeatureReferenceMisorientationsFilter/ReadMe.md`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/run_exit_codes.txt` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md`. Current unit fixtures create AvgQuats in both modes and do not isolate its absence.
+**Evidence:** PR #1504 (`f7fec9819`) fixes the required AvgQuats lookup in SIMPLNX. On 2026-09-17, all four direct Mode 1 cases crashed with exit 139 in DREAM.3D v6.5.171. A local proof version obtains the count from the always-created feature-average output; all four cases complete. Its three analytical cases match SIMPLNX exactly. See `vv_work:ComputeFeatureReferenceMisorientationsFilter/ReadMe.md`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/run_exit_codes.txt` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md`. Current unit fixtures create AvgQuats in both modes and do not isolate its absence. On 2026-12-07 both DREAM3D-NX storage settings reproduced all 12 archived outputs (`vv_work:ComputeFeatureReferenceMisorientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -64,7 +64,7 @@ The source and comparison evidence is in `../provenance/ComputeFeatureReferenceM
 
 **Recommendation:** Trust SIMPLNX. The analytical Mode 1 fixtures check literal 2D and 3D coordinates.
 
-**Evidence:** PR #1504 adds the Euclidean Centers output. The DREAM.3D v6.5.171 source creates only the two misorientation outputs. The 2026-09-17 results also record the absent legacy coordinate array in `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md`.
+**Evidence:** PR #1504 adds the Euclidean Centers output. The DREAM.3D v6.5.171 source creates only the two misorientation outputs. The 2026-09-17 results also record the absent legacy coordinate array in `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md`. On 2026-12-07 both DREAM3D-NX storage settings reproduced all 12 archived outputs (`vv_work:ComputeFeatureReferenceMisorientationsFilter/recheck_2026-12-07/`).
 
 ---
 

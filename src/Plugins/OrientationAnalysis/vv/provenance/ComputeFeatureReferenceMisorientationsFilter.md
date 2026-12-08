@@ -62,7 +62,7 @@ The emulation independently selects the last cell with the maximum distance, pla
 
 Evidence is at `vv_work:ComputeFeatureReferenceMisorientationsFilter/ReadMe.md`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.md`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/results.json`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/run_exit_codes.txt` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/comparison/mode1_emulation_results.md`. Input generators are `vv_work:ComputeFeatureReferenceMisorientationsFilter/scripts/generate_fixture_inputs.py`, `vv_work:ComputeFeatureReferenceMisorientationsFilter/scripts/generate_smallin100_input.py` and `vv_work:ComputeFeatureReferenceMisorientationsFilter/scripts/generate_mode1_emulation_inputs.py`.
 
-Commit `4ec21e93f` (2026-09-20, PR #1568) changes the algorithm after this comparison. It adds block reads, cached references, participating phase/Laue checks and background exclusion during center selection. A comparison with the current algorithm is required.
+On 2026-12-07 both DREAM3D-NX storage settings reproduced all 12 archived outputs (`vv_work:ComputeFeatureReferenceMisorientationsFilter/recheck_2026-12-07/`).
 
 **Release-source evidence**
 
