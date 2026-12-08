@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ComputeFeatureReferenceCAxisMisorientationsFilter
 
-Part 1 lists differences from DREAM.3D v6.5.171 (D1 and D2). Part 2 lists fixed SIMPLNX defects (D3 and D4). Both parts use the stable `ComputeFeatureReferenceCAxisMisorientationsFilter-D<N>` sequence. The Filter UUID is the permanent cross-reference anchor.
+Part 1 lists differences from DREAM.3D v6.5.171 (D1, D2, D5 and D6). Part 2 lists fixed SIMPLNX defects (D3 and D4). Both parts use the stable `ComputeFeatureReferenceCAxisMisorientationsFilter-D<N>` sequence. The Filter UUID is the permanent cross-reference anchor.
 
 ---
 
@@ -38,17 +38,55 @@ DREAM.3D v6.5.171 also replaces a zero-count feature mean with zero. Its standar
 | **Filter UUID** | `16c487d2-8f99-4fb5-a4df-d3f70a8e6b25` |
 | **Status** | active |
 
-**Symptom:** Cell angles and feature statistics can differ numerically from DREAM.3D v6.5.171 because intermediate precision and evaluation order differ.
+**Symptom:** Rounding can change cell angles and feature statistics, including the mean and standard deviation of a large feature with one repeated angle.
 
-**Root cause:** Precision and library. DREAM.3D v6.5.171 uses float orientation matrices, `MatrixMath` vector operations, `acosf`, and a float array for the count, angle sum and squared-difference sum. SIMPLNX uses a double quaternion-to-matrix conversion, Eigen double vectors and a double angle calculation. Its feature-angle sum, feature mean and variance accumulator use double precision. It converts each stored float32 cell angle to double before subtracting the double feature mean. Output arrays use float32.
+**Root cause:** Precision. DREAM.3D v6.5.171 uses float matrices, vector operations and `acosf`, then accumulates the count, angle sum and squared differences in float32. Repeated rounding can shift the mean and give identical angles a nonzero spread. SIMPLNX computes angles and feature means in float64 and subtracts the unrounded mean from each participating stored float32 angle to calculate variance in float64. Output arrays remain float32.
 
-DREAM3D-NX v7.0.0 already uses double vector math. DREAM3D-NX v7.4.0 replaces the float variance accumulator with `std::vector<double>` and changes cell traversal to plane, row, column order. Later releases retain these changes. This filter does not call `LaueOps::calculateMisorientation`; changes to that function do not explain this difference.
+**Affected users:** Users comparing angles across releases or calculating statistics for features with many cells.
 
-**Affected users:** Users who compare numerical outputs across DREAM.3D v6.5.171 and DREAM3D-NX or across the change in feature-statistics accumulation.
+**Recommendation:** Trust SIMPLNX. Identical angles should give their common angle as the mean and zero population standard deviation within the fixture tolerance.
 
-**Recommendation:** Trust SIMPLNX within the analytical tests' 0.001° tolerance. This tolerance applies to the analytical fixtures.
+**Evidence:** DREAM.3D v6.5.171, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindFeatureReferenceCAxisMisorientations.cpp:240-244,281-311,328-347`. The affected DREAM3D-NX releases span v7.0.0 through v7.4.2. ComputeFeatureReferenceCAxisMisorientations.cpp sums angles in float32 in all ten releases. Double vector math was present in v7.0.0. PR #1438 (`e6896714b`) changed traversal to plane, row, column order and introduced double variance sums in v7.4.0, while the mean still used float32. Commit `d18b4edf6` adds the fix. `Large constant-angle feature precision` checks two million 13.1° angles for a mean of 13.1° and zero spread within 0.00001°. The three Class 1 cases also check cell angles and feature statistics within 0.001°. The algorithm does not call `LaueOps::calculateMisorientation`.
 
-**Evidence:** The three Class 1 cases independently check the cell angles, means and population standard deviations. PR #1438 (`e6896714b`) changed variance accumulation and traversal order. The release algorithm sources show double vector math in v7.0.0 and double variance accumulation from v7.4.0.
+---
+
+### ComputeFeatureReferenceCAxisMisorientationsFilter-D5
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ComputeFeatureReferenceCAxisMisorientationsFilter-D5` |
+| **Filter UUID** | `16c487d2-8f99-4fb5-a4df-d3f70a8e6b25` |
+| **Status** | active |
+
+**Symptom:** SIMPLNX returns error `-9806` for a negative FeatureId or one at or above the number of Average C-Axes tuples, even on a phase-zero cell.
+
+**Root cause:** Bug. DREAM.3D v6.5.171 reads the feature reference axis without an upper-bound check on participating cells. Its variance pass uses every ID to index feature arrays, so a negative or oversized ID gives undefined behavior even when the mean skips that cell. SIMPLNX validates every ID before either pass.
+
+**Affected users:** Users whose cell FeatureIds fall outside the feature reference array.
+
+**Recommendation:** Trust SIMPLNX. Correct the reported ID or supply its missing reference tuple.
+
+**Evidence:** DREAM.3D v6.5.171, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindFeatureReferenceCAxisMisorientations.cpp:281-296,308-315,336-342`. The affected DREAM3D-NX releases span v7.0.0 through v7.4.2. In all ten releases, ComputeFeatureReferenceCAxisMisorientations.cpp uses the cell ID in the variance pass without checking its range. Commit `d18b4edf6` adds the fix. `Feature Id bounds before statistics` requires -9806 for IDs -1 and 2 on a phase-zero cell with two feature tuples.
+
+---
+
+### ComputeFeatureReferenceCAxisMisorientationsFilter-D6
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ComputeFeatureReferenceCAxisMisorientationsFilter-D6` |
+| **Filter UUID** | `16c487d2-8f99-4fb5-a4df-d3f70a8e6b25` |
+| **Status** | active |
+
+**Symptom:** A cell excluded from the mean can inflate the population standard deviation in DREAM.3D v6.5.171.
+
+**Root cause:** Bug. DREAM.3D v6.5.171 counts only positive IDs with positive phases for the mean but includes every cell in the sum of squared differences. A phase-zero cell in a populated feature adds the squared difference between zero and the mean without increasing the denominator. The legacy filter also treats positive non-hexagonal phases as contributors (D1). SIMPLNX uses the same positive-ID, positive-hexagonal-phase rule for both statistics.
+
+**Affected users:** Users whose features contain both contributing cells and cells excluded from the mean.
+
+**Recommendation:** Trust SIMPLNX. The mean and population standard deviation must describe the same cells.
+
+**Evidence:** DREAM.3D v6.5.171, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindFeatureReferenceCAxisMisorientations.cpp:281-282,308-316,328-347`. The affected DREAM3D-NX releases span v7.0.0 through v7.4.2. In all ten releases, ComputeFeatureReferenceCAxisMisorientations.cpp gates the mean on hexagonal participation but accumulates squared differences over every cell. Commit `d18b4edf6` adds the fix. `Statistics exclude nonparticipating cells` requires a 20° mean and 10° standard deviation from the two participating angles, 10° and 30°.
 
 ---
 
