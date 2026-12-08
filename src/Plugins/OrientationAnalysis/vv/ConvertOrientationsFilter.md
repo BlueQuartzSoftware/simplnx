@@ -17,9 +17,9 @@
 | Algorithm Relationship | Rewrite of `ConvertOrientations` in DREAM.3D v6.5.171. SIMPLNX adds Stereographic, accepts only float32 arrays, and converts Euler inputs without the legacy normalization. |
 | Oracle (confirmed) | Class 1 checks the stereographic formula; Class 2 reference values check dispatch and striding in `test/ConvertOrientationsTest.cpp`. The reference values come from EbsdLib and do not independently check its transform equations. |
 | Code paths enumerated | 17 of 28 exercised. Gaps include guards, cancellation, progress messages, empty input, and I/O failures. |
-| Tests today | 8 test cases: 7 ordinary cases cover conversions, validation and component shapes, and 1 hidden case checks a 4,096-tuple boundary. The ordinary cases pass in CI. |
+| Tests today | 8 test cases: 7 ordinary cases cover conversions, validation and component shapes, and 1 hidden case checks a 4,096-tuple boundary. The out-of-core build runs the hidden case. |
 | Exemplar archive | None. Expected values and synthetic inputs are in `test/ConvertOrientationsTest.cpp`. |
-| Legacy comparison | Not run for the current algorithm; the saved DREAM.3D v6.5.171 comparison is dated 2026-09-17. The algorithm changed after that run. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced all four v7.4.2 release outputs, so the legacy comparison applies to the current build. All six interior conversions match stock. D5 explains the Euler normalization difference. |
 | Bug flags | None. |
 | V&V phase | COMPLETE. |
 
@@ -53,7 +53,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.1 contains the fix for `Con
 
 ## Code path coverage
 
-17 of 28 paths exercised. Each uncovered path has a row below.
+17 of 28 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered path has a row below.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ConvertOrientations.cpp` (436 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ConvertOrientationsFilter.cpp` (174 lines).
 
@@ -87,21 +87,23 @@ Test names below omit the `OrientationAnalysis::ConvertOrientations: ` prefix. E
 | 24 | Conversion | Stop a worker after another worker reports an error | *Not directly tested. No fixture injects a concurrent worker failure.* |
 | 25 | Conversion | Empty input skips the tuple loop | *Not directly tested. Every execution fixture has tuples.* |
 | 26 | Dispatch | Unknown output type reaches the final return | *Not directly tested. Parameter validation rejects this index.* |
-| 27 | Conversion | Convert negative Euler angles or float32 `Phi = pi` without normalization | *Not directly tested. The current Euler fixtures use interior angles; D5 has separate saved comparison evidence.* |
+| 27 | Conversion | Convert negative Euler angles or float32 `Phi = pi` without normalization | *Not directly tested. The current Euler fixtures use interior angles. The `d5` and `valid_matrix` legacy comparison pipelines exercise it and reproduce the archived outputs in both storage modes.* |
 | 28 | Preflight | Equivalent component shape `{1, 3}` or `{3, 1}` is accepted as three components | `Equivalent component shapes` — Euler input gives a nine-component Orientation Matrix |
 
 ## Test inventory
 
+The seven ordinary cases passed in both builds on 2026-12-07. The hidden case passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
+
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::ConvertOrientations: Invalid preflight` | kept | Checks a missing input array, input/output index 8, and a Quaternion input with only three components. |
-| `OrientationAnalysis::ConvertOrientations: Unsupported component shapes` | new-for-V&V | Checks that `ArraySelectionParameter` rejects component shapes `{5}` and `{1, 5}` with `-208` and a message that names the input path. |
-| `OrientationAnalysis::ConvertOrientations: Equivalent component shapes` | new-for-V&V | Checks that Euler inputs with component shapes `{1, 3}` and `{3, 1}` pass preflight and execute, and give nine output components. |
+| `OrientationAnalysis::ConvertOrientations: Unsupported component shapes` | kept | Added by #2006. Checks that `ArraySelectionParameter` rejects component shapes `{5}` and `{1, 5}` with `-208` and a message that names the input path. |
+| `OrientationAnalysis::ConvertOrientations: Equivalent component shapes` | kept | Added by #2006. Checks that Euler inputs with component shapes `{1, 3}` and `{3, 1}` pass preflight and execute, and give nine output components. |
 | `OrientationAnalysis::ConvertOrientations: Dispatch and striding (8x8 matrix)` | new-for-V&V | Checks 56 cross-type pairs on three distinct tuples, output shapes, and all output components against `k_Ref` at `1e-4`. Replaces `Valid filter execution`. |
 | `OrientationAnalysis::ConvertOrientations: Stereographic closed form (Class 1)` | new-for-V&V | Checks nine output components against `(qx,qy,qz)/(1+qw)` at `1e-5`, without an EbsdLib call for expected values. |
 | `OrientationAnalysis::ConvertOrientations: Equal Representations` | kept | Checks error `-67005` for each of the eight equal input/output types. |
-| `OrientationAnalysis::ConvertOrientations: real HDF5 4096-block stereographic oracle` | new-for-V&V | Hidden. Constructs 4,097 tuples and checks the two boundary outputs, an identity component, store format, and tuple dimensions. |
-| `OrientationAnalysis::ConvertOrientationsFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check the filter UUID, comments, and all four converted arguments. |
+| `OrientationAnalysis::ConvertOrientations: real HDF5 4096-block stereographic oracle` | kept | Added by #1750. Hidden store-contract case. Constructs 4,097 tuples and checks the two boundary outputs, an identity component, store format, and tuple dimensions. |
+| `OrientationAnalysis::ConvertOrientationsFilter: SIMPL Backwards Compatibility` | kept | Generates the `6_4` and `6_5` fixtures. The shared loader checks filter identity and empty comments. The case checks both representation indices, the input array path and the output name. |
 
 ## Exemplar archive
 
