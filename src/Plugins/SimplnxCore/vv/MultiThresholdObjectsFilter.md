@@ -45,13 +45,14 @@
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `MultiThresholdObjectsFilter-D1`, `MultiThresholdObjectsFilter-D2` and `MultiThresholdObjectsFilter-D4`.
+All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `MultiThresholdObjectsFilter-D1`, `MultiThresholdObjectsFilter-D2` and `MultiThresholdObjectsFilter-D4`. The fix for `MultiThresholdObjectsFilter-D7` was found after the V&V and will be in the DREAM3D-NX release after v7.4.2.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
 | `MultiThresholdObjectsFilter-D1` | Nested-set evaluation applied an unused false buffer and overwrote or cleared valid mask values. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Each child has a separate result; the parent combines that result with the selected operator. |
 | `MultiThresholdObjectsFilter-D2` | Inversion could reverse tuple order, omit nested inversion or invert children before combining the root. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Each node inverts its own completed mask values without changing tuple order. |
 | `MultiThresholdObjectsFilter-D4` | Advanced pipeline conversion flattened nested sets and lost leaf union operators. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Conversion preserves the nested tree, inversion flags and child union operators. |
+| `MultiThresholdObjectsFilter-D7` | Preflight accepted a custom value of 2^63 for an `int64` mask or 2^64 for a `uint64` mask, and the algorithm converted it to the mask type with undefined behavior. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Preflight compares with the exact power-of-two limit of each integer type. |
 
 ## Code path coverage
 
@@ -68,8 +69,8 @@ Test names below omit their common namespace prefix. `V&V:` identifies cases in 
 | 3 | Preflight | Component index exceeds the array bounds → `InvalidComponentIndex` | V&V: `Invalid Execution` / `Out of Bounds Component Index` |
 | 4 | Preflight | Boolean output with custom TRUE enabled → `CustomTrueWithBoolean` | V&V: `Invalid Execution - Boolean Custom Values` / `Custom True Value` |
 | 5 | Preflight | Boolean output with custom FALSE enabled → `CustomFalseWithBoolean` | V&V: `Invalid Execution - Boolean Custom Values` / `Custom False Value` |
-| 6 | Preflight | Custom TRUE is outside the output type range → `CustomTrueOutOfBounds` | V&V: `Invalid Execution - Out of Bounds Custom Values` — below minimum and above maximum, or 2^63 and 2^64 for 64-bit integers |
-| 7 | Preflight | Custom FALSE is outside the output type range → `CustomFalseOutOfBounds` | V&V: `Invalid Execution - Out of Bounds Custom Values` — below minimum and above maximum, or 2^63 and 2^64 for 64-bit integers |
+| 6 | Preflight | Custom TRUE is outside the output type range → `CustomTrueOutOfBounds` | V&V: `Invalid Execution - Out of Bounds Custom Values` — below minimum and above maximum, or 2^63 and 2^64 for 64-bit integers (`MultiThresholdObjectsFilter-D7`) |
+| 7 | Preflight | Custom FALSE is outside the output type range → `CustomFalseOutOfBounds` | V&V: `Invalid Execution - Out of Bounds Custom Values` — below minimum and above maximum, or 2^63 and 2^64 for 64-bit integers (`MultiThresholdObjectsFilter-D7`) |
 | 8 | Preflight | Valid inputs → create a scalar mask with the input tuple shape | `Valid Execution` — checks the output action, type, store and mask values |
 | 9 | Parameter validation | Threshold input path is absent → reject the argument | V&V: `Invalid Execution` / `Empty ArrayThreshold DataPath` |
 | 10 | Dispatch | Select Direct for arrays in memory | `Valid Execution`; V&V: `Valid Threshold Sets` — algorithm scenario harness |
@@ -141,7 +142,7 @@ The two files contain 23 test declarations. All pass in CI. Four `retired` rows 
 | `SimplnxCore::MultiThresholdObjects V&V: Valid Single Thresholds: Int Multi-Component` | kept | Sweeps four operators, eight thresholds, both inversion states and component indices 0, 1 and 2. |
 | `SimplnxCore::MultiThresholdObjects V&V: Valid Threshold Sets` | kept | Seven tree fixtures check AND, OR, nested sets and inversion. ArraySet 6 and ArraySet 7 add regressions for D1 and D2. |
 | `SimplnxCore::MultiThresholdObjects V&V: Invalid Execution` | kept | Checks empty thresholds (`-4000`), a missing path (`k_ValidateEmptyValue`), an invalid component index (`InvalidComponentIndex`) and unequal tuple counts (`UnequalTuples`). Preflight and execute must each return exactly that one error. |
-| `SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - Out of Bounds Custom Values` | kept | Template case over ten numeric types, including float64. Enables custom TRUE or custom FALSE alone. The minimum and maximum are valid, and the next value below or above is rejected. For 64-bit integers, 2^63 (signed) or 2^64 (unsigned) is rejected and the preceding double is valid. NaN fails parameter validation with `-86200`. Preflight only. |
+| `SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - Out of Bounds Custom Values` | kept | Template case over ten numeric types, including float64. Enables custom TRUE or custom FALSE alone. The minimum and maximum are valid, and the next value below or above is rejected. For 64-bit integers, 2^63 (signed) or 2^64 (unsigned) is rejected and the preceding double is valid. NaN fails parameter validation with `-86200`. Preflight only. Pins the `MultiThresholdObjectsFilter-D7` fix. |
 | `SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - Boolean Custom Values` | kept | Checks rejection of custom TRUE or FALSE with boolean output. |
 | `SimplnxCore::MultiThresholdObjects V&V: Valid Execution, Mask DataType` | kept | Checks ten numeric output types. The fixture split selects both false and true values, so an unchanged zero mask fails. |
 | `SimplnxCore::MultiThresholdObjects V&V: Valid Execution, Input Array DataType` | kept | Checks all eleven input types against an int8 mask, including a separate boolean expectation. |
