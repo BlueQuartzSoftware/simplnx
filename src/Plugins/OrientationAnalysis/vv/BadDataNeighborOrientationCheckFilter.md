@@ -15,11 +15,11 @@
 | Aspect | Current state |
 |--------|---------------|
 | Algorithm Relationship | Rewrite of `BadDataNeighborOrientationCheck` in DREAM.3D v6.5.171. Worklist and Scanline preserve the neighbor rule with the documented defect corrections. |
-| Oracle (confirmed) | Class 1 expected masks and Class 4 invariants are encoded in `test/BadDataNeighborOrientationCheckTest.cpp`. CI covers 33 ordinary test cases. All pass in CI. |
+| Oracle (confirmed) | Class 1 expected masks and Class 4 invariants are encoded in `test/BadDataNeighborOrientationCheckTest.cpp`. All 35 ordinary test cases passed in both builds. |
 | Code paths enumerated | 19 of 29 exercised by the listed tests. Ten paths have no direct fixtures. |
 | Tests today | 35 ordinary test cases and 2 hidden template variants cover masks, propagation, invariants, input validation and SIMPL conversion. |
 | Exemplar archive | `bad_data_neighbor_orientation_check_v2.tar.gz` supplies test inputs. Expected masks are defined in the test source. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17: 12 of 28 cases match. A local proof version matches all 28 cases. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17: 12 of 28 cases match. A local proof version matches all 28 cases. On 2026-12-07 both DREAM3D-NX storage settings reproduced all 28 archived outputs. |
 | Bug flags | None. |
 | V&V phase | COMPLETE. |
 
@@ -39,7 +39,7 @@
 
 *Applied:* Expected masks follow the strict angle limit, same-phase rule and repeated neighbor propagation; invariant checks require no loss of good voxels and an unchanged result after a second run.
 
-*Encoded:* `src/Plugins/OrientationAnalysis/test/BadDataNeighborOrientationCheckTest.cpp` — `Case 1.1.1` through `Case 4` give 27 fixtures; `2D Image Fixture (3x3x1)`, `real HDF5 reverse-slice cascade oracle`, `Class 4 Invariants Sweep` and `Class 4 Idempotence` add analytical and invariant checks. CI covers 33 ordinary test cases. All pass in CI.
+*Encoded:* `src/Plugins/OrientationAnalysis/test/BadDataNeighborOrientationCheckTest.cpp` — `Case 1.1.1` through `Case 4` give 27 fixtures; `2D Image Fixture (3x3x1)`, `real HDF5 reverse-slice cascade oracle`, `Class 4 Invariants Sweep` and `Class 4 Idempotence` add analytical and invariant checks. All 35 ordinary test cases passed in both builds.
 
 *Second-engineer review:* Michael Jackson, 2026-06-01, as recorded in the sign-off.
 
@@ -59,7 +59,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 19 of 29 paths exercised by the listed tests. The table maps source paths to existing fixtures and gives the reason for each of the ten paths without a fixture.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheck.cpp` (37 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheckWorklist.cpp` (261 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheckScanline.cpp` (381 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/BadDataNeighborOrientationCheckFilter.cpp` (187 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheck.cpp` (35 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheckWorklist.cpp` (260 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/BadDataNeighborOrientationCheckScanline.cpp` (382 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/BadDataNeighborOrientationCheckFilter.cpp` (188 lines).
 
 Worklist counts matching neighbors and propagates changes through a queue. Scanline recounts neighbors in rolling slices until each level is stable.
 
@@ -77,7 +77,7 @@ Worklist counts matching neighbors and propagates changes through a queue. Scanl
 | 10 | Preflight | Cell tuple counts differ → error `-6809` | `Preflight Error - Cell array tuple count mismatch (-6809)` |
 | 11 | Cancellation | Stop during Worklist initialization, queue construction, propagation or between levels; stop during a Scanline slice pass | *Not directly tested. No fixture injects a cancellation signal.* |
 | 12 | Dispatch | Select Worklist on arrays in memory | `Case 1.1.1` through `Case 4` — algorithm scenario harness and exact masks |
-| 13 | Dispatch | Select Scanline on arrays in memory or HDF5 stores | `Case 1.1.1` through `Case 4` — scenario harness; `real HDF5 reverse-slice cascade oracle` — dispatch counter |
+| 13 | Dispatch | Select Scanline on arrays in memory or HDF5 stores | `Case 1.1.1` through `Case 4` — scenario harness; `real HDF5 reverse-slice cascade oracle` checks the dispatch counter. The SimplnxOoc repository also exercises this filter in `NeighborOrientationCorrelationFilter: Small IN100 Pipeline OOC` |
 | 14 | Neighbor check | Bad voxel has phase zero → skip | `real HDF5 reverse-slice cascade oracle` — background remains bad |
 | 15 | Neighbor check | Bad voxel has a negative phase → skip | *Not directly tested. Fixtures do not assign negative phases.* |
 | 16 | Neighbor check | Neighbor is bad → do not count it as good | `2D Image Fixture (3x3x1)` — corners stay bad |
@@ -96,6 +96,8 @@ Worklist counts matching neighbors and propagates changes through a queue. Scanl
 | 29 | Preflight | Quaternions, phases and mask have equal tuple counts that differ from the selected geometry's cell count → error `-6810` | `Geometry cell tuple counts` — all three arrays have 4 or 12 tuples for 8 cells |
 
 ## Test inventory
+
+On 2026-12-07 all 35 ordinary cases passed in both builds. The hidden UInt8 and Bool cases passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -126,14 +128,14 @@ Worklist counts matching neighbors and propagates changes through a queue. Scanl
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Case 3.1` | kept | Class 1. Neighbor requirement 1; requires every mask value to be 1 after propagation. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Case 3.2` | kept | Class 1. Neighbor requirement 1; requires every mask value to be 1 after propagation. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Case 4` | kept | Class 1. Neighbor requirement 4; compares all 125 mask values with a literal array. |
-| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight Error - Cell array tuple count mismatch (-6809)` | kept | Checks preflight error `-6809` for 9 phase tuples and 10 mask/quaternion tuples. |
-| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight Error - Number of neighbors out of range (-6810)` | kept | Checks preflight error `-6810` for neighbor requirements 7, 0 and -1. |
-| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: SIMPL Backwards Compatibility` | kept | Checks UUID, comments, scalar values and array paths in `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` dynamic sections. |
+| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight Error - Cell array tuple count mismatch (-6809)` | kept | Added by #1644. Checks preflight error `-6809` for 9 phase tuples and 10 mask/quaternion tuples. |
+| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight Error - Number of neighbors out of range (-6810)` | kept | Added by #1760. Checks preflight error `-6810` for neighbor requirements 7, 0 and -1. |
+| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 name and 6_5 UUID fixtures with the shared conversion helper. Checks identity, empty comments, 2.5° tolerance, five neighbors, the geometry path and four array paths. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Class 4 Invariants Sweep` | new-for-V&V | Checks no loss of good voxels and a nondecreasing good-voxel count in 18 dynamic sections, one for each Case 1 fixture. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Class 4 Idempotence` | new-for-V&V | Runs Case 4 twice; compares every value in the second mask with the first. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: 2D Image Fixture (3x3x1)` | new-for-V&V | Compares all 9 values with `[0,1,0,1,1,1,0,1,0]`; the center flips and the corners remain bad. |
-| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Phase Index Bounds` | kept | Checks error `-54902` for an invalid phase on the bad center and success when it is on a good corner (BadDataNeighborOrientationCheckFilter-D5). |
-| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Geometry cell tuple counts` | new-for-V&V | Checks `-6810` when quaternions, phases and mask each have 4 or 12 tuples for 8 cells. Checks `-6809` when only one array has 4 tuples. Checks diagnostic paths and counts, and accepts 8 tuples per array outside Cell Data. |
+| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Phase Index Bounds` | kept | Added by #1568. Checks error `-54902` for an invalid phase on the bad center and success when it is on a good corner (BadDataNeighborOrientationCheckFilter-D5). |
+| `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Geometry cell tuple counts` | kept | Added by #1840. Checks `-6810` when quaternions, phases and mask each have 4 or 12 tuples for 8 cells. Checks `-6809` when only one array has 4 tuples. Checks diagnostic paths and counts, and accepts 8 tuples per array outside Cell Data. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: real HDF5 reverse-slice cascade oracle` — `uint8` template variant | new-for-V&V | Hidden. Requires HDF5-OOC input stores and Scanline dispatch; compares all 45 mask values with the central-column oracle. A 30° control stays bad. |
 | `OrientationAnalysis::BadDataNeighborOrientationCheckFilter: real HDF5 reverse-slice cascade oracle` — `bool` template variant | new-for-V&V | Hidden. Requires HDF5-OOC input stores and Scanline dispatch; compares all 45 mask values with the central-column oracle. A 30° control stays bad. |
 
