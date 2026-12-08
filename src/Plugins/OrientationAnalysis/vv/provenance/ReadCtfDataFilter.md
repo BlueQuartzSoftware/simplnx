@@ -30,7 +30,7 @@ No archived output is used as a correctness oracle. The paths below refer to the
 | `/DataContainer/CellData/{Bands, Error, MAD, BC, BS, X, Y}` | Class 1: copy each input column without changing values. |
 | `/DataContainer/CellEnsembleData/{CrystalStructures, MaterialName, LatticeConstants}` | Classes 1 and 4: derive phase metadata from the input header; reserve slot zero for unknown structure, Invalid Phase, and zero lattice constants. |
 
-The 12 default test cases run on Linux, macOS, and Windows. All pass in CI at `419f9db35`. The conversion fixture asserts all 18 Euler values for each of four modes and includes both hexagonal Laue classes. Values 7.125, 3.375, 6.75, and shifted 37.125 degrees distinguish float32 arithmetic from double-intermediate conversion.
+`ReadCtfDataTest.cpp` has 14 default test cases and one hidden out-of-core store case (`real HDF5 65536-block conversion oracle`). On 2026-12-07 all default cases passed in the macOS in-core build (both algorithm paths) and the macOS out-of-core build, on `upstream/develop` `ca18b30df` with this branch's records. The conversion fixture asserts all 18 Euler values for each of four modes and includes both hexagonal Laue classes. Values 7.125, 3.375, 6.75, and shifted 37.125 degrees distinguish float32 arithmetic from double-intermediate conversion.
 
 The stock comparison ran on 2026-07-24. `vv_work:ReadCtfDataFilter/ReadMe.md` identifies the official DREAM.3D v6.5.171 PipelineRunner. `vv_work:ReadCtfDataFilter/results/compare_ab_2026-07-24.txt` records four cases: `toy_ff`, `toy_tt`, `cugrid_tt`, and `toy3d_ff`. Four of four cases match outside D1 and D2; none matches in every array because each contains unindexed points. The Cugrid comparison has 116,050 phase differences and 116,050 Euler-component differences, with the other 543,950 Euler components equal. The 3D case has two phase differences and 24 equal Euler components.
 
@@ -47,6 +47,8 @@ Release exposure was checked in both `Filters/ReadCtfDataFilter.cpp` and `Filter
 | D5 | v7.0.0 through v7.4.2 | Only Hexagonal_High receives the shift; `84c66066a` adds Hexagonal_Low. |
 | D6 | v7.0.0 through v7.4.1 | Float32 radian constant; v7.4.2 uses float64 intermediates. |
 | D7 | v7.0.0 through v7.4.1 | Error-code member used without fallback; v7.4.2 retains a negative return code. |
+| D8 | v7.0.0 through v7.4.2 | No Laue Group or step validation in preflight; the phase preview that crashes on an unsupported Laue Group exists in v7.2.1 through v7.4.2. PR #1973 adds `-67600` and `-1556`. |
+| D9 | v7.0.0 through v7.4.2 | An explicit `ZCells 0` passes preflight; PR #1973 adds `-67601`. |
 
 The DREAM.3D `v6.5.171` source at `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/ReadCtfData.cpp` contains D3 and D5. It reads the full Z extent, uses double angle constants, and propagates the reader return code, so D4, D6, and D7 do not affect it. `Source/SIMPLib/Math/SIMPLibMath.h` declares the radians constant as double at SIMPL snapshot `0afaa6854ac0ef27df17278e11be711f74f77b90`, selected as the last revision before the DREAM.3D tag date, 2026-05-27.
 
