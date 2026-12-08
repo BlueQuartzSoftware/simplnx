@@ -22,7 +22,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Recommendation:** Trust SIMPLNX. The fix will be in the DREAM3D-NX release after v7.4.2. Keep an unflagged feature that owns cells, or disable fill; after `-45436`, removed cells remain -1.
 
-**Evidence:** The tagged legacy removal source and every release source through v7.4.2 omit the progress guard. `Execute Error - no fill progress (-45436)` and `Fill cannot ignore the Feature Ids array (-45438 warning)` cover the fixes. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` and `vv_work:RemoveFlaggedFeaturesFilter/log_6_5_171_C_hang.txt` record the legacy timeout.
+**Evidence:** The tagged legacy removal source and every release source through v7.4.2 omit the progress guard. `Execute Error - no fill progress (-45436)` and `Fill cannot ignore the Feature Ids array (-45438 warning)` cover the fixes. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` and `vv_work:RemoveFlaggedFeaturesFilter/log_6_5_171_C_hang.txt` record the legacy timeout. The 2026-12-07 in-core and out-of-core recheck confirms this result. Both modes returned the archived error -45436 for C. See `vv_work:RemoveFlaggedFeaturesFilter/recheck_2026-12-07/`.
 
 ### RemoveFlaggedFeaturesFilter-D4
 
@@ -40,7 +40,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Recommendation:** Trust SIMPLNX. The fix will be in the DREAM3D-NX release after v7.4.2. Correct the selected arrays or IDs before removal; validation errors leave the data unchanged.
 
-**Evidence:** The tagged legacy source and every release source through v7.4.2 contain unchecked marking. The two execute-error tests assert the error codes and unchanged IDs. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records the legacy out-of-range result on fixture D.
+**Evidence:** The tagged legacy source and every release source through v7.4.2 contain unchecked marking. The two execute-error tests assert the error codes and unchanged IDs. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records the legacy out-of-range result on fixture D. The 2026-12-07 in-core and out-of-core recheck confirms this result. Both modes returned the archived error -45435 for D. See `vv_work:RemoveFlaggedFeaturesFilter/recheck_2026-12-07/`.
 
 ### RemoveFlaggedFeaturesFilter-D6
 
@@ -58,7 +58,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Recommendation:** Trust SIMPLNX. The fix will be in the DREAM3D-NX release after v7.4.2. No geometry should represent a feature that has no cells.
 
-**Evidence:** `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records fixture F: DREAM.3D created `Feature_4` with ID 0 and CellValue 100. Tagged legacy extraction initializes bounds to -1. All DREAM3D-NX release sources through v7.4.2 omit the skip check. The empty-feature test asserts one warning and absent geometries.
+**Evidence:** `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records fixture F: DREAM.3D created `Feature_4` with ID 0 and CellValue 100. Tagged legacy extraction initializes bounds to -1. All DREAM3D-NX release sources through v7.4.2 omit the skip check. The empty-feature test asserts one warning and absent geometries. The 2026-12-07 in-core and out-of-core recheck confirms this result. F still skips the empty feature. Its populated crop now omits the feature matrix (D7). See `vv_work:RemoveFlaggedFeaturesFilter/recheck_2026-12-07/`.
 
 ### RemoveFlaggedFeaturesFilter-D7
 
@@ -76,7 +76,7 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Recommendation:** Trust SIMPLNX. Update geometry paths for the chosen prefix, the mandatory hyphen and the padded ID. Recompute the required Feature attributes on each extracted geometry.
 
-**Evidence:** The Class 1 extraction tests assert names, crop bounds, cell values and the absence of the Feature Attribute Matrix. `Extraction excludes nested Feature AM aliases` checks a nested link and copied Ensemble values; `Extraction rejects Feature AM registered as vertex data` checks `-67460`. PR #1913 (`098d62054`) removes the Feature Attribute Matrix from extracted geometries. The tagged legacy source builds `Feature_` names. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records the packaging difference for fixture B.
+**Evidence:** The Class 1 extraction tests assert names, crop bounds, cell values and the absence of the Feature Attribute Matrix. `Extraction excludes nested Feature AM aliases` checks a nested link and copied Ensemble values; `Extraction rejects Feature AM registered as vertex data` checks `-67460`. PR #1913 (`098d62054`) removes the Feature Attribute Matrix from extracted geometries. The tagged legacy source builds `Feature_` names. `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md` records the packaging difference for fixture B. The 2026-12-07 in-core and out-of-core recheck confirms this result. Both B and F now omit the extracted feature matrix and match stock on all eight common arrays. See `vv_work:RemoveFlaggedFeaturesFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -202,6 +202,6 @@ Part 1 lists current differences from DREAM.3D v6.5.171. Part 2 lists fixed SIMP
 
 **Recommendation:** Trust SIMPLNX. Recompute the Feature attributes that the pipeline needs on each extracted geometry, for example with Compute Feature Sizes or Compute Feature Centroids.
 
-**Evidence:** `CropImageGeometryFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.2` calls `ignorePaths.push_back(cellFeatureAmPath)` only inside `if(shouldRenumberFeatures)`, and `Algorithms/RemoveFlaggedFeatures.cpp` sets `k_RenumberFeatures_Key` to `false`. PR #1913 (`098d62054`) excludes the Feature Attribute Matrix from extraction. The extraction tests listed under `RemoveFlaggedFeaturesFilter-D7` assert that it is absent.
+**Evidence:** `CropImageGeometryFilter.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.2` calls `ignorePaths.push_back(cellFeatureAmPath)` only inside `if(shouldRenumberFeatures)`, and `Algorithms/RemoveFlaggedFeatures.cpp` sets `k_RenumberFeatures_Key` to `false`. PR #1913 (`098d62054`) excludes the Feature Attribute Matrix from extraction. The extraction tests listed under `RemoveFlaggedFeaturesFilter-D7` assert that it is absent. The 2026-12-07 in-core and out-of-core recheck confirms this result. Both B and F now omit the extracted feature matrix and match stock on all eight common arrays. See `vv_work:RemoveFlaggedFeaturesFilter/recheck_2026-12-07/`.
 
 ---
