@@ -24,7 +24,7 @@ Entries use the stable ID sequence `ComputeIPFColorsFilter-D<N>`. The Filter UUI
 
 **Recommendation:** Either result is acceptable within one 8-bit channel level on this fixture. Use that tolerance for this comparison; do not treat the stored legacy colors as an independent correctness oracle.
 
-**Evidence:** Run against DREAM.3D v6.5.171 on 2026-09-17: 343,949 of 343,963 RGB tuples match exactly for each tested DREAM3D-NX release; all tuples match within one channel level. See `vv_work:ComputeIPFColorsFilter/README.md` and `vv_work:ComputeIPFColorsFilter/results/release_matrix/comparison.json`. These results describe v7.4.1 and v7.4.2, not the current algorithm.
+**Evidence:** Run against DREAM.3D v6.5.171 on 2026-09-17: 343,949 of 343,963 RGB tuples match exactly for each tested DREAM3D-NX release; all tuples match within one channel level. See `vv_work:ComputeIPFColorsFilter/README.md` and `vv_work:ComputeIPFColorsFilter/results/release_matrix/comparison.json`. The original comparison used v7.4.1 and v7.4.2. On 2026-12-07 DREAM3D-NX ran the comparison again in-core and out-of-core. The single output is unchanged from DREAM3D-NX v7.4.2. Against DREAM.3D v6.5.171, 14 of 343,963 computed colors differ by one level in one RGB channel (D1) (`vv_work:ComputeIPFColorsFilter/recheck_2026-12-07/`).
 
 DREAM.3D v6.5.171 supports only TSL. SIMPLNX also supplies PUCM and Nolze-Hielscher color keys. The current `ColorKey choice reaches algorithm` test checks that each additional key differs from TSL.
 

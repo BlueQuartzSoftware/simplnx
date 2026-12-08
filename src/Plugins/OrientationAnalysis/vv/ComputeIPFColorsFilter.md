@@ -16,10 +16,10 @@
 |--------|---------------|
 | Algorithm Relationship | Port of DREAM.3D v6.5.171 `GenerateIPFColors`. SIMPLNX adds two color keys, uint8 masks, negative-phase validation and storage-based execution. |
 | Oracle (confirmed) | Classes 1 and 4 check analytical colors and invariants; Class 2 checks routing through EbsdLib on a six-cell fixture. All pass in CI. |
-| Code paths enumerated | 19 of 34 exercised. Gaps include cancellation, I/O failures, boundary output checks and concurrent error counting. |
+| Code paths enumerated | 22 of 36 exercised. Gaps include cancellation, I/O failures, invalid-phase output checks and concurrent error counting. |
 | Tests today | 10 test cases: 9 regular cases and 1 hidden HDF5 boundary case. The regular cases check colors, masks, normalization, input errors and SIMPL conversion. |
 | Exemplar archive | `so3_cubic_high_ipf_001.tar.gz` supplies the legacy comparison input. This filter's tests use inline fixtures instead of its stored colors. |
-| Legacy comparison | Not run for the current algorithm; the last comparison was on 2026-09-17, before the algorithm changed. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran the comparison again in-core and out-of-core. The single output is unchanged from DREAM3D-NX v7.4.2. Against DREAM.3D v6.5.171, 14 of 343,963 computed colors differ by one level in one RGB channel (D1). |
 | Bug flags | None |
 | V&V phase | Analytical checks, routing checks and error regressions are encoded. All pass in CI. |
 
@@ -54,9 +54,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Com
 
 ## Code path coverage
 
-19 of 34 paths exercised. The uncovered rows identify gaps in the mapped assertions.
+22 of 36 paths exercised. The uncovered rows identify gaps in the mapped assertions.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColors.cpp` (36 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsDirect.cpp` (276 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsDirect.hpp` (85 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsScanline.cpp` (189 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeIPFColorsFilter.cpp` (210 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColors.cpp` (34 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsDirect.cpp` (276 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsDirect.hpp` (85 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeIPFColorsScanline.cpp` (188 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeIPFColorsFilter.cpp` (212 lines).
 
 Test names below omit the common `OrientationAnalysis::ComputeIPFColorsFilter:` prefix. Shared per-cell rows describe the logical operation, not every executor and storage combination.
 
@@ -80,7 +80,7 @@ Test names below omit the common `OrientationAnalysis::ComputeIPFColorsFilter:` 
 | 16 | Filter | Invalid Color Key reaches fallback error `-23510` | *Not directly tested. ChoicesParameter rejects values outside 0 through 2 before execution.* |
 | 17 | Preflight | Different Euler/phase tuple counts return `-651` | `Preflight Error - Cell array tuple count mismatch (-651)` |
 | 18 | Preflight | Create a three-component uint8 array with the input tuple count | `Class 1/2/3 Oracle (inline analytical dataset)` |
-| 19 | Scanline | Process a 65,536-cell block and a one-cell tail | *Not directly tested. The dedicated `real HDF5 65536-block color oracle` case is hidden from the default CI selection.* |
+| 19 | Scanline | Process a 65,536-cell block and a one-cell tail | `real HDF5 65536-block color oracle` runs through `OrientationAnalysisOocStoreContracts` in the out-of-core build. |
 | 20 | Validation | An enabled negative phase returns `-48001` | `negative Phase bounds` / `Enabled negative Phase returns an error` |
 | 21 | Validation | A masked negative phase does not cause an error | `negative Phase bounds` / `Masked negative Phase is ignored` |
 | 22 | Filter | Color Key 1 selects PUCM | `ColorKey choice reaches algorithm` — output differs from TSL |
@@ -96,8 +96,12 @@ Test names below omit the common `OrientationAnalysis::ComputeIPFColorsFilter:` 
 | 32 | Per-cell | An upper-bound phase still causes `-48000` when masked | *Not directly tested. No fixture combines these conditions.* |
 | 33 | Preflight | An enabled mask with a different tuple count returns `-651` | *Not directly tested. The tuple-count fixture disables the mask.* |
 | 34 | Direct | Multiple workers increment the atomic phase-warning count | *Not directly tested. The error fixture contains only one invalid phase and does not check the count.* |
+| 35 | Dispatch | Select the in-core Direct implementation | `Class 1/2/3 Oracle (inline analytical dataset)` with the in-memory Direct scenario |
+| 36 | Dispatch | Select the out-of-core Scanline implementation | `real HDF5 65536-block color oracle` checks the dispatch and the boundary colors |
 
 ## Test inventory
+
+On 2026-12-07 the nine ordinary cases passed in both builds. The hidden color oracle passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -107,10 +111,10 @@ Test names below omit the common `OrientationAnalysis::ComputeIPFColorsFilter:` 
 | `OrientationAnalysis::ComputeIPFColorsFilter: no-mask path colors every valid cell` | new-for-V&V | Checks an exact EbsdLib color for the formerly masked cell and black for the invalid-structure cell. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: reference direction is normalized` | new-for-V&V | Compares all RGB bytes for reference directions [0,0,1] and [0,0,5]. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: phase index out of range returns -48000` | new-for-V&V | Sets phase 5 with three ensemble entries; checks execution error `-48000`. |
-| `OrientationAnalysis::ComputeIPFColorsFilter: negative Phase bounds` | kept | Checks `-48001` for an enabled negative phase and success for a masked negative phase; covers D3. |
+| `OrientationAnalysis::ComputeIPFColorsFilter: negative Phase bounds` | kept | Added by #1568. Checks `-48001` for an enabled negative phase and success for a masked negative phase; covers D3. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: ColorKey choice reaches algorithm` | kept | Uses the inline fixture; checks that PUCM and Nolze-Hielscher each differ from TSL, without comparing them with each other. |
 | `OrientationAnalysis::ComputeIPFColorsFilter: Preflight Error - Cell array tuple count mismatch (-651)` | kept | Uses 10 Euler tuples and 9 phase tuples; checks preflight error `-651`. |
-| `OrientationAnalysis::ComputeIPFColorsFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check the converted UUID, comments and arguments. |
+| `OrientationAnalysis::ComputeIPFColorsFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 conversion fixtures and checks the reference direction, mask switch, four input paths and output name. |
 
 ## Exemplar archive
 
