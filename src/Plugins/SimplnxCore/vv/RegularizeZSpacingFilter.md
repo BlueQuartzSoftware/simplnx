@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Regularize Z Spacing |
 | DREAM.3D v6.5.171 equivalent | `RegularizeZSpacing` (Sampling plugin, UUID `bc4952fa-34ca-50bf-a1e9-2b9f7e5d47ce`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | DRAFT |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-08; second engineer: Jared Duffey, 2026-07-14 |
 
 ## At a glance
@@ -21,7 +21,7 @@
 | Exemplar archive | None. The test source constructs inputs and defines analytical expected values. |
 | Legacy comparison | On 2026-10-22 one of three cases matched stock DREAM.3D v6.5.171 and a local proof version. D1 and D3 explain the other two. On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). |
 | Bug flags | None |
-| V&V phase | DRAFT. The original saved pipelines now fail validation. The recheck with Clear off and the changes since sign-off require second-engineer review. |
+| V&V phase | READY FOR REVIEW. The original saved pipelines stop at validation as intended (D4). The recheck with Clear off and the changes since sign-off require second-engineer review. |
 
 ## Summary
 
