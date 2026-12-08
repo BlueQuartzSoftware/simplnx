@@ -35,7 +35,7 @@ The nine original ordinary positive cases include 18 principal-axis rotation var
 
 The shared-helper tests `ImageRotationUtilities: Uneven scaling keeps the classified source axis` and `SimplnxCore::ApplyTransformationToGeometryFilter: Uneven scaling keeps the classified source axis` check uneven scaling with a small shear. The transform (x,y,z) to (x+5y,100000y,z) on a 2×2×2 image with spacing (2,3,5) gives transformed extents (34,600000,10), spacing (2,3·sqrt(100000²+5²),5), which is (2,300000,5) in float32, and dimensions (17,2,2). Both tests failed before the D4 fix and pass after it. This is shared-helper evidence, not a DREAM.3D v6.5.171 comparison.
 
-The hidden HDF5 fixture constructs 257×257×4 values. Its expected value at flat index `i` is `plane * 66049 + 66049 - inPlane`, where `plane = i / 66049` and `inPlane = i % 66049`. It asserts every value, both slice modes, store types and dispatch counters. These are test-source facts, separate from the ordinary CI result.
+The hidden HDF5 fixture constructs 257×257×4 values. Its expected value at flat index `i` is `plane * 66049 + 66049 - inPlane`, where `plane = i / 66049` and `inPlane = i % 66049`. It asserts every value, both slice modes, store types and dispatch counters. The out-of-core build ran this case through `SimplnxCoreOocStoreContracts` on 2026-12-07. All 28 ordinary cases passed in both builds that day.
 
 Release-source inspection of `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RotateSampleRefFrameFilter.cpp` and `src/simplnx/Utilities/ImageRotationUtilities.cpp` gives:
 
@@ -52,7 +52,7 @@ Not applicable. The correctness oracle is Class 1 with Class 4 companions and li
 
 Run against DREAM.3D v6.5.171 on 2026-07-02: 4 of 4 rotation cases match. `vv_work:RotateSampleRefFrameFilter/results.md` identifies the official application `PipelineRunner` and records identical dimensions and every voxel value for 90 degrees about Z, 180 degrees about Z, 90 degrees about X and 180 degrees about Y. Both applications rotate in place. No ReadMe is present; `results.md` supplies the environment and run date.
 
-This comparison predates the current algorithm. The source history after 2026-07-02 contains the following changes to `Algorithms/RotateSampleRefFrame.cpp` and the shared `ImageRotationUtilities.hpp` and `.cpp` files:
+The original comparison predates the current algorithm. The source history after 2026-07-02 contains the following changes to `Algorithms/RotateSampleRefFrame.cpp` and the shared `ImageRotationUtilities.hpp` and `.cpp` files:
 
 | Commit | Date | Change |
 |---|---|---|
@@ -64,14 +64,14 @@ This comparison predates the current algorithm. The source history after 2026-07
 | `2029b0a13` | 2026-11-18 | Axis-Angle validation and double-precision axis normalization (D6). |
 | `098d62054` | 2026-11-25 | Clear Feature Attribute Matrix option (D5). |
 
-The filter preflight also changed in `9ed922f2b` (2026-09-29, stale AttributeMatrix feedback), `1986127eb` (2026-10-09, child-path correction), `2029b0a13` (2026-11-18, Axis-Angle validation) and `098d62054` (2026-11-25, Feature Attribute Matrix clearing and the unchanged Attribute Matrix warning `-4041`). The saved comparison therefore does not demonstrate parity for the current implementation.
+The filter preflight also changed in `9ed922f2b` (2026-09-29, stale AttributeMatrix feedback), `1986127eb` (2026-10-09, child-path correction), `2029b0a13` (2026-11-18, Axis-Angle validation) and `098d62054` (2026-11-25, Feature Attribute Matrix clearing and the unchanged Attribute Matrix warning `-4041`). On 2026-12-07 the engineer repeated the four-case comparison against DREAM.3D v6.5.171. The version 1 native pipelines stopped with `-203` because Clear defaulted on and the selected Feature Attribute Matrix was absent. With Clear off, the current in-core and forced out-of-core runs matched the legacy dimensions and every voxel value in each case (`vv_work:RotateSampleRefFrameFilter/recheck_2026-12-07/ReadMe.md`).
 
 ## Second-engineer oracle review
 
 - **Reviewer:** Michael Jackson (technical authority).
 - **Date:** 2026-07-16.
 
-The report sign-off names Michael Jackson as the first engineer and names no separate second engineer.
+The report sign-off names Michael Jackson as the first engineer and Nathan Young as the second engineer on 2026-07-08.
 
 ## Regenerated to fix a circular-oracle situation?
 
