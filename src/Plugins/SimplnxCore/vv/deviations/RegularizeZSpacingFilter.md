@@ -22,7 +22,7 @@ Part 1 records differences confirmed by source comparison with `RegularizeZSpaci
 
 **Recommendation:** Trust SIMPLNX after checking the converted selection. Assign the intended cell AttributeMatrix to the selected Image Geometry before execution.
 
-**Evidence:** `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` uses `DataArraySelectionToGeometrySelectionFilterParameterConverter`, whose implementation in `src/simplnx/Parameters/GeometrySelectionParameter.cpp` retains only the DataContainer name. DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp` validates and uses the full AttributeMatrix path. `SIMPL Backwards Compatibility` in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` checks the converted geometry path. On 2026-10-22, `D1_matrix_selection` produced two cell-array shape differences against DREAM3D-NX for both DREAM.3D v6.5.171 and a local proof version, with matching geometry properties and no proof patch needed for this selection difference (`vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`).
+**Evidence:** `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` uses `DataArraySelectionToGeometrySelectionFilterParameterConverter`, whose implementation in `src/simplnx/Parameters/GeometrySelectionParameter.cpp` retains only the DataContainer name. DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp` validates and uses the full AttributeMatrix path. `SIMPL Backwards Compatibility` in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` checks the converted geometry path. On 2026-10-22, `D1_matrix_selection` produced two cell-array shape differences against DREAM3D-NX for both DREAM.3D v6.5.171 and a local proof version, with matching geometry properties and no proof patch needed for this selection difference (`vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`). On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). See `vv_work:RegularizeZSpacingFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -42,7 +42,7 @@ Part 1 records differences confirmed by source comparison with `RegularizeZSpaci
 
 **Recommendation:** Trust SIMPLNX. Supply at least `ZPoints + 1` parseable boundary values in nondecreasing order, with a positive final boundary.
 
-**Evidence:** Compare `ReadZBoundsFile()` in `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RegularizeZSpacing.cpp` and `preflightImpl()` in `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` with `dataCheck()` and `execute()` in DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp`. The `Invalid Parameters` test checks short files, decreasing boundaries and zero extent with their exact error codes. The 2026-10-22 package excludes D2 invalid-input cases and records an exact match across all three implementations for valid input in `neutral_in_place`, with no proof patch needed (`vv_work:RegularizeZSpacingFilter/ReadMe.md`, `vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`).
+**Evidence:** Compare `ReadZBoundsFile()` in `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RegularizeZSpacing.cpp` and `preflightImpl()` in `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` with `dataCheck()` and `execute()` in DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp`. The `Invalid Parameters` test checks short files, decreasing boundaries and zero extent with their exact error codes. The 2026-10-22 package excludes D2 invalid-input cases and records an exact match across all three implementations for valid input in `neutral_in_place`, with no proof patch needed (`vv_work:RegularizeZSpacingFilter/ReadMe.md`, `vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`). On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). See `vv_work:RegularizeZSpacingFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -62,7 +62,7 @@ Part 1 records differences confirmed by source comparison with `RegularizeZSpaci
 
 **Recommendation:** Trust SIMPLNX. Select the created geometry in downstream filters, or keep `Perform In Place` enabled for the legacy output arrangement.
 
-**Evidence:** `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` creates output geometry and applies deferred replacement actions only in in-place mode. `Valid Execution (New Geometry)` and `Valid Execution (In Place)` in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` check the two output arrangements. DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp::execute()` replaces the selected AttributeMatrix. On 2026-10-22, `D3_separate_output` gave identical resampled values and result geometry properties in all three implementations, with four records for the retained input present only in DREAM3D-NX and no proof patch needed for this output option (`vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`).
+**Evidence:** `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RegularizeZSpacingFilter.cpp` creates output geometry and applies deferred replacement actions only in in-place mode. `Valid Execution (New Geometry)` and `Valid Execution (In Place)` in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` check the two output arrangements. DREAM.3D v6.5.171 `Source/Plugins/Sampling/SamplingFilters/RegularizeZSpacing.cpp::execute()` replaces the selected AttributeMatrix. On 2026-10-22, `D3_separate_output` gave identical resampled values and result geometry properties in all three implementations, with four records for the retained input present only in DREAM3D-NX and no proof patch needed for this output option (`vv_work:RegularizeZSpacingFilter/comparison/LegacyComparison.md`, `vv_work:RegularizeZSpacingFilter/notes/proof_commits.md`). On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). See `vv_work:RegularizeZSpacingFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -82,7 +82,7 @@ Part 1 records differences confirmed by source comparison with `RegularizeZSpaci
 
 **Recommendation:** Trust SIMPLNX. Select the Feature AttributeMatrix and Cell Feature Ids, then recompute the Feature data that later filters need. If the input has no Feature data, or to keep the DREAM.3D v6.5.171 behavior, turn *Clear Feature Attribute Matrix* off; the copied values then still describe the original geometry.
 
-**Evidence:** Michael Jackson chose this default in 2026-10. PR #1913 (`098d62054`) adds the option. Fifteen Feature AttributeMatrix tests in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` check both settings, renumbering, the errors and the warning; `SIMPL Backwards Compatibility` checks that conversion sets Clear off. The legacy comparison fixtures predate this option and have no Feature AttributeMatrix, so they do not cover D4.
+**Evidence:** Michael Jackson chose this default in 2026-10. PR #1913 (`098d62054`) adds the option. Fifteen Feature AttributeMatrix tests in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` check both settings, renumbering, the errors and the warning; `SIMPL Backwards Compatibility` checks that conversion sets Clear off. On 2026-12-07 DREAM3D-NX ran all three archived native pipelines in-core and out-of-core. None reproduced its archived output. All three stopped at validation with -203 and -204 because Clear Feature Attribute Matrix defaults on (D4). With Clear off, all three reproduced the archived datasets. Only the output geometry unit changed, from Micrometer (6) to Meter (10), the imported input unit (D6). The original logs identify the missing Feature Attribute Matrix (-203) and Cell Feature Ids (-204) in all six runs. See `vv_work:RegularizeZSpacingFilter/recheck_2026-12-07/original/`.
 
 ---
 
@@ -103,3 +103,27 @@ Part 1 records differences confirmed by source comparison with `RegularizeZSpaci
 **Recommendation:** Trust SIMPLNX. Rename the boundary file to a `.txt`, `.dat` or `.csv` extension and update the path in the pipeline.
 
 **Evidence:** PR #1897 (`a7dffc440`) restricts the extensions. `upstream/release/v7.4.2` sets `acceptAllExtensions` for this parameter. `Supported Extensions`, `Unsupported Extension` and `Missing Extension` in `src/Plugins/SimplnxCore/test/RegularizeZSpacingTest.cpp` check `.dat` and `.csv` input, `-3003` for a `.zpos` file and `-3002` for a file without an extension.
+
+---
+
+## Part 2 — SIMPLNX defects and behavior changes
+
+### RegularizeZSpacingFilter-D6
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RegularizeZSpacingFilter-D6` |
+| **Filter UUID** | `d6599986-1932-4bfc-993d-71eafefe6db0` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.4.2. The filter was absent from the earlier releases. DREAM.3D v6.5.171 updates the existing geometry in place. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** The output image geometry in v7.4.2 always reports Micrometer, even when its input uses a different length unit.
+
+**Root cause:** Bug. The filter creates an image geometry in both output modes. It omitted the unit argument, so the creation action applied its default of Micrometer.
+
+**Affected users:** Users who interpret output spacing or coordinates from the geometry unit when the input uses another unit.
+
+**Recommendation:** Use the input geometry unit to interpret existing v7.4.2 results. The correction preserves that unit without scaling the data or coordinates.
+
+**Evidence:** The filter is absent from the release trees for v7.0.0 through v7.0.3, v7.2.0 through v7.2.2, v7.4.0 and v7.4.1. In `upstream/release/v7.4.2`, the filter calls `CreateImageGeometryAction` without units and the action sets its default Micrometer. PR #2009 (`6decabb8e`) passes `srcImageGeom.getUnits()`. The new-geometry execution test checks a Millimeter input. The archived legacy inputs have no unit and import with the geometry default of Meter. All three Clear-off results changed only the output Units attribute from 6 to 10 (`vv_work:RegularizeZSpacingFilter/recheck_2026-12-07/clear_off/`).
