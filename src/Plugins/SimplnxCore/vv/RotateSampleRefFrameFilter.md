@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Rotate Sample Reference Frame |
 | DREAM.3D v6.5.171 equivalent | `RotateSampleRefFrame` (Sampling plugin, SIMPL UUID `e25d9b4c-2b37-578c-b1de-cf7032b5ef19`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | DRAFT |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-02; second engineer: Nathan Young, 2026-07-08 |
 
 ## At a glance
@@ -21,7 +21,7 @@
 | Exemplar archive | None. Inline analytical expectations replace the retired `Rotate_Sample_Ref_Frame_Test_v2.tar.gz` and `Rotate_Sample_Ref_Frame_Test_v3.tar.gz` archives. |
 | Legacy comparison | Run on 2026-12-07. With Clear Feature Attribute Matrix off, all four principal-axis rotations match DREAM.3D v6.5.171 bit for bit in dimensions and all 24 cell values, in-core and out-of-core. The saved version 1 pipelines stop with `-203` (RotateSampleRefFrameFilter-D5). |
 | Bug flags | None. |
-| V&V phase | DRAFT. The comparison and both test builds passed with the recorded settings. The four native version 1 pipelines fail as saved. Their compatibility and the changes since sign-off require second-engineer review. |
+| V&V phase | READY FOR REVIEW. The comparison and both test builds passed with the recorded settings. The four native version 1 pipelines stop with `-203` as intended (D5). The changes since sign-off require second-engineer review. |
 
 ## Summary
 
