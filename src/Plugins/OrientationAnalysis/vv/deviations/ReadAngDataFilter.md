@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ReadAngDataFilter
 
-Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5). Part 2 records SIMPLNX defects: the shared reader-buffer defect (D6) and the header-validation defect (D7). The entries share one stable ID sequence.
+Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5 and the header-validation defect D7). Part 2 records the shared reader-buffer defect (D6). The entries share one stable ID sequence.
 
 ## Part 1 — Differences from DREAM.3D v6.5.171
 
@@ -106,6 +106,28 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5). Part 2 records SIMPLN
 
 ---
 
+### ReadAngDataFilter-D7
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ReadAngDataFilter-D7` |
+| **Filter UUID** | `5b062816-79ac-47ce-93cb-e7966896bcbd` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. The preflight-preview crash affects v7.2.1 through v7.4.2, the releases that contain the phase preview. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** An unsupported phase Symmetry crashes the preflight preview. A zero or negative column or row count, or an `XSTEP` or `YSTEP` that is not finite and positive, reaches the Image Geometry. DREAM.3D v6.5.171 imports a negative or NaN `XSTEP` as the geometry spacing, and stores 999 (unknown crystal structure) for a phase with an unsupported Symmetry. It rejects a zero step, a zero or negative `NROWS` and a negative `NCOLS_EVEN`. With a zero `NCOLS_EVEN` its writer fails with `-803` and leaves a partial file without geometry, but the process exits with status 0. SIMPLNX rejects all of these inputs in preflight.
+
+**Root cause:** Bug, and a difference from DREAM.3D v6.5.171. The preview uses an orientation-operations index from the file without a bounds check. Preflight did not check the header dimensions before the unsigned conversion, or the header steps before it set the spacing. Preflight now returns `-67600` for an unsupported Symmetry and `-67601` for a zero or negative `NCOLS_EVEN` or `NROWS`. A stored `XSTEP` or `YSTEP` that is not finite and positive is invalid spacing and returns `-1556`. Each message names the file. The `-67600` and `-67601` messages also name the header key and value, and `-67600` names the phase. Execute returns the same error because it runs preflight first. DREAM.3D v6.5.171 checks only for a zero step and for fewer than one row, so it accepts a negative or non-finite step and any Symmetry value.
+
+**Affected users:** Users who import malformed or edited ANG files. Valid files keep their symmetry mappings and geometry. DREAM.3D v6.5.171 results made from such files carry the invalid spacing or an unknown crystal structure.
+
+**Recommendation:** Trust SIMPLNX. Correct the named header value or export the file again from the acquisition software. To replace an invalid stored step, enable Set Spacing.
+
+**Evidence:** PR #1973. Synthetic files in `test/ReadAngDataTest.cpp` reproduce the failure before the fix with EbsdLib 3.1.3. `OrientationAnalysis::ReadAngData: HeaderValidation symmetry`, `HeaderValidation dimensions` and `HeaderValidation steps` check the three error codes in preflight and execute. The oracle is the supported symmetry domain and the finite, positive grid contract. The release sources v7.2.1 through v7.4.2 contain the unchecked `laueOps[...]` lookup in `EbsdReaderUtilities.hpp`; v7.0.0 through v7.2.0 do not have the phase preview. At the DREAM.3D v6.5.171 tag, `Source/EbsdLib/TSL/AngReader.cpp` returns `-110` when `XSTEP` or `YSTEP` is zero and `-200` when `NROWS` is below one. `vv_work:ReadAngDataFilter/header_validation_2026-12-07/ReadMe.md` records stock DREAM.3D v6.5.171 runs and current SIMPLNX runs, in-core and forced out-of-core, for nine header edits. The two SIMPLNX modes return the same error for each edit.
+
+---
+
 ## Part 2 — SIMPLNX defects and behavior changes
 
 ### ReadAngDataFilter-D6
@@ -128,24 +150,3 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5). Part 2 records SIMPLN
 
 **Evidence:** All release sources through `upstream/release/v7.4.1` lack the reader-count guard; v7.4.2 contains the PR #1657 fix (`49ea8b09c`). Tagged DREAM.3D v6.5.171 `ReadAngData::copyRawEbsdData()` also copies the geometry count without a bounds check; tagged `Source/EbsdLib/TSL/AngReader.cpp` confirms the even-column geometry and odd-column allocation. No current test directly triggers `-19503`.
 
----
-
-### ReadAngDataFilter-D7
-
-| Field | Value |
-|---|---|
-| **Deviation ID** | `ReadAngDataFilter-D7` |
-| **Filter UUID** | `5b062816-79ac-47ce-93cb-e7966896bcbd` |
-| **Status** | active |
-| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. The preflight-preview crash affects v7.2.1 through v7.4.2, the releases that contain the phase preview. The DREAM.3D v6.5.171 executable was not run on these inputs. |
-| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
-
-**Symptom:** An unsupported phase Symmetry crashes the preflight preview. A zero or negative column or row count, or an `XSTEP` or `YSTEP` that is not finite and positive, reaches the Image Geometry.
-
-**Root cause:** Bug. The preview uses an orientation-operations index from the file without a bounds check. Preflight did not check the header dimensions before the unsigned conversion, or the header steps before it set the spacing. Preflight now returns `-67600` for an unsupported Symmetry and `-67601` for a zero or negative `NCOLS_EVEN` or `NROWS`. A stored `XSTEP` or `YSTEP` that is not finite and positive is invalid spacing and returns `-1556`. Each message names the file. The `-67600` and `-67601` messages also name the header key and value, and `-67600` names the phase. Execute returns the same error because it runs preflight first.
-
-**Affected users:** Users who import malformed or edited ANG files. Valid files keep their symmetry mappings and geometry.
-
-**Recommendation:** Trust SIMPLNX. Correct the named header value or export the file again from the acquisition software. To replace an invalid stored step, enable Set Spacing.
-
-**Evidence:** PR #1973. Synthetic files in `test/ReadAngDataTest.cpp` reproduce the failure before the fix with EbsdLib 3.1.3. `OrientationAnalysis::ReadAngData: HeaderValidation symmetry`, `HeaderValidation dimensions` and `HeaderValidation steps` check the three error codes in preflight and execute. The oracle is the supported symmetry domain and the finite, positive grid contract. The release sources v7.2.1 through v7.4.2 contain the unchecked `laueOps[...]` lookup in `EbsdReaderUtilities.hpp`; v7.0.0 through v7.2.0 do not have the phase preview.
