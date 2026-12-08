@@ -19,13 +19,27 @@
 | Code paths enumerated | 27 of 41 exercised. Gaps include transfer-order cases, cancellation, and I/O failures. |
 | Tests today | 20 ordinary test cases cover analytical outputs, invariants, invalid inputs, geometry cell tuple counts and SIMPL conversion. One additional hidden case generates input data. |
 | Exemplar archive | `Small_IN100_dream3d_v3.tar.gz` supplies production-test input only. The two filter-output exemplars are retired; expected outputs come from analytical fixtures and invariants. |
-| Legacy comparison | Not run on the current algorithm; the run against DREAM.3D v6.5.171 on 2026-07-07 predates the slice-transfer changes. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran the 12 fixtures and Small IN100 in-core and out-of-core. The two modes agree. All 12 fixtures are unchanged: seven match stock DREAM.3D v6.5.171 and five differ as described in D1 to D3. Slice transfer (D8) changed eight production arrays. Seven moved closer to stock and Phases has three more unequal components. |
 | Bug flags | None |
-| V&V phase | Verification records and regression fixtures are complete. A legacy comparison with the current algorithm remains open. |
+| V&V phase | Verification records, regression fixtures and the current legacy comparison are complete. |
 
 ## Summary
 
 `NeighborOrientationCorrelationFilter` replaces low-confidence cells with tuples from the face neighbor that has the highest similarity count over `6 - Level` passes. Analytical fixtures and invariants verify selection, phase handling and tuple transfer. All pass in CI.
+
+The 2026-07-07 Small IN100 run found 635,114 cells with a difference from stock. The table compares unequal scalar components for that archived output and the 2026-12-07 output. Quaternion counts include all four components.
+
+| Array | Archived NX vs stock | Current NX vs stock | Current vs archived NX |
+|---|---:|---:|---:|
+| Confidence Index | 270,842 | 269,063 | 19,186 |
+| EulerAngles | 708,046 | 704,105 | 65,341 |
+| Fit | 284,186 | 282,869 | 21,790 |
+| Image Quality | 287,414 | 284,719 | 36,800 |
+| Mask | 52,531 | 51,244 | 5,233 |
+| Phases | 76,541 | 76,544 | 29 |
+| Quats | 992,388 | 987,140 | 87,146 |
+| SEM Signal | 594,564 | 592,154 | 61,580 |
+| CrystalStructures | 0 | 0 | 0 |
 
 ## Algorithm Relationship
 
@@ -58,9 +72,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for D2
 
 ## Code path coverage
 
-27 of 41 paths exercised. Each uncovered path states its missing fixture below.
+27 of 41 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered path states its missing fixture below.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/NeighborOrientationCorrelation.cpp` (359 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/NeighborOrientationCorrelationFilter.cpp` (249 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/NeighborOrientationCorrelation.cpp` (359 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/NeighborOrientationCorrelationFilter.cpp` (253 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
 
 Test names below omit the common `OrientationAnalysis::NeighborOrientationCorrelationFilter: ` prefix. Each pass scans and transfers one Z slice at a time.
 
@@ -110,15 +124,15 @@ Test names below omit the common `OrientationAnalysis::NeighborOrientationCorrel
 
 ## Test inventory
 
-All names are in `src/Plugins/OrientationAnalysis/test/NeighborOrientationCorrelationTest.cpp`. There are 20 ordinary cases and one hidden data generator. The hidden data generator is listed separately from correctness checks.
+All names are in `src/Plugins/OrientationAnalysis/test/NeighborOrientationCorrelationTest.cpp`. The 20 ordinary cases passed in both builds on 2026-12-07. The out-of-core build also passed `Small IN100 Pipeline OOC` and `200x200x200 Large OOC` from the SimplnxOoc repository. There is one hidden data generator. The hidden data generator is listed separately from correctness checks.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Small IN100 Pipeline` | kept | Uses the Small IN100 input archive. Replaces the skipped exemplar comparison with snapshots of all numeric cell arrays; checks that only low-confidence cells change and that at least one changes (D5). |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Preflight Error - Cell array tuple count mismatch (-580093)` | kept | Checks error -580093 for nine phase tuples and ten confidence/quaternion tuples. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Preflight - Level validation (-580094 error, -580095 warning)` | new-for-V&V | Checks a negative Level error, a Level 6 warning, and no warning at Level 2. |
-| `OrientationAnalysis::NeighborOrientationCorrelationFilter: Phase and Laue Index Bounds` | kept | Checks execution errors -580096 and -580097 for participating invalid indices, and success with phase-zero neighbors (D7). |
-| `OrientationAnalysis::NeighborOrientationCorrelationFilter: SIMPL Backwards Compatibility` | kept | Dynamic sections `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` check filter identity and converted scalar and path arguments. |
+| `OrientationAnalysis::NeighborOrientationCorrelationFilter: Phase and Laue Index Bounds` | kept | Added by #1568. Checks execution errors -580096 and -580097 for participating invalid indices, and success with phase-zero neighbors (D7). |
+| `OrientationAnalysis::NeighborOrientationCorrelationFilter: SIMPL Backwards Compatibility` | kept | Generates the 6_4 and 6_5 fixtures. The shared loader checks filter identity and comments. The case checks confidence 2.5, tolerance 2.5, Level 5, the geometry, the distinct ConfidenceIndex, CellPhases, Quats and CrystalStructures paths, and both ignored paths DA1 and DA2. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Oracle F01 - uniform neighbors 3D` | new-for-V&V | Checks all six numeric arrays over 125 cells. Only cell 62 copies cell 87, the final tied neighbor. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Oracle F02 - dissimilar neighbors untouched` | new-for-V&V | Checks that all six numeric arrays stay unchanged when no neighbor pair is similar. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Generate Test Data` | kept | Hidden (`[.GenerateTestData]`). Writes a 200×200×200 synthetic input with 25-cell blocks; does not execute this filter or check its output. |
@@ -134,7 +148,7 @@ All names are in `src/Plugins/OrientationAnalysis/test/NeighborOrientationCorrel
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Oracle F11 - volume corner` | new-for-V&V | Checks that corner cell 0 copies cell 16 with only three valid face neighbors. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Oracle F12 - anisotropic dims` | new-for-V&V | Checks that cell 29 copies cell 28 on a 4×5×3 image, with unequal similarity counts and axis strides. |
 | `OrientationAnalysis::NeighborOrientationCorrelationFilter: Class 4 - Level >= 6 is a no-op (I4)` | new-for-V&V | Executes Level 6 and compares every numeric tuple with its input snapshot. |
-| `OrientationAnalysis::NeighborOrientationCorrelationFilter: Geometry cell tuple counts` | new-for-V&V | Checks error -580098 for 4 or 12 tuples per input on an 8-cell geometry, and error -580093 when one input has 4 tuples and the others have 8. Matching counts permit inputs in the same or separate Attribute Matrices; execution repairs only arrays in the Confidence Index matrix and preserves ignored arrays. |
+| `OrientationAnalysis::NeighborOrientationCorrelationFilter: Geometry cell tuple counts` | kept | Added by #1840. Checks error -580098 for 4 or 12 tuples per input on an 8-cell geometry, and error -580093 when one input has 4 tuples and the others have 8. Matching counts permit inputs in the same or separate Attribute Matrices; execution repairs only arrays in the Confidence Index matrix and preserves ignored arrays. |
 
 ## Exemplar archive
 
