@@ -30,7 +30,7 @@ PR #1577 registered the archive with expected outputs computed by SIMPLNX, inclu
 
 All 415 real populated features match within `1e-6`; zero of four cases match over every output tuple. Small IN100 has maximum stock-versus-SIMPLNX differences of `8.94e-8` in AvgQuats and `4.77e-7` radians in AvgEulerAngles. No real-feature quaternion sign flips occur. A local proof version corrects D3 and matches all tuples in three of four cases; case B retains the intentional D2 difference. These comparisons explain migration behavior at the recorded SIMPLNX commit.
 
-The algorithm source changed after the run: `4ec21e93f` (2026-09-20, PR #1568) adds dispatch, bulk transfers and grouped directional processing; `a33c370ca` (2026-09-25, PR #1697) changes progress messaging. The report therefore does not use the 2026-09-17 comparison as a current-algorithm result.
+On 2026-12-07 the current DREAM3D-NX runner reproduced the four archived outputs with both storage modes. See `vv_work:ComputeAvgOrientationsFilter/recheck_2026-12-07/`.
 
 **Release-source evidence.** Each of the ten `upstream/release/v<version>` branches was inspected at `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgOrientations.cpp`. The legacy comparison uses `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgOrientations.cpp` at the DREAM.3D `v6.5.171` tag.
 
