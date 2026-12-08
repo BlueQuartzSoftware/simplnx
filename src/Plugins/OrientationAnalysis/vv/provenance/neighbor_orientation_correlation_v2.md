@@ -45,13 +45,27 @@ Run against DREAM.3D v6.5.171 on 2026-07-07: 7 of 12 fixture cases match the SIM
 
 The same dated record gives the Small IN100 comparison at confidence 0.2, tolerance 5° and Level 2. Of 4,444,713 cells, 635,114 differ: 115,380 change only in SIMPLNX, 22,834 only in DREAM.3D, and 496,900 receive different replacements among the 999,660 changed by both. SIMPLNX changes 1,115,040 cells; DREAM.3D changes 1,022,494. The local proof version matches that SIMPLNX output on every cell. This records zero observed precision effect on that input and those implementations.
 
-Those results apply to the 2026-07-07 algorithm. Later algorithm-file changes are `71526a1f5` (2026-07-10, V&V fixes), `4ec21e93f` (2026-09-20, slice-transfer rewrite), `a33c370ca` (2026-09-25, messaging API), and `62000012e` (2026-10-20, progress API). Current numeric transfer uses a slice snapshot and clears source marks after each slice. The archived reference instead models ascending in-place transfer and persistent source marks. The dated comparison therefore does not establish parity for the current algorithm.
+Those results apply to the 2026-07-07 algorithm. Later algorithm-file changes are `71526a1f5` (2026-07-10, V&V fixes), `4ec21e93f` (2026-09-20, slice-transfer rewrite), `a33c370ca` (2026-09-25, messaging API), and `62000012e` (2026-10-20, progress API). Current numeric transfer uses a slice snapshot and clears source marks after each slice. The archived reference instead models ascending in-place transfer and persistent source marks. The dated comparison describes the earlier algorithm.
+
+On 2026-12-07 DREAM3D-NX ran the 12 fixtures and Small IN100 in-core and out-of-core. The two modes agree. All 12 fixtures are unchanged: seven match stock DREAM.3D v6.5.171 and five differ as described in D1 to D3. Slice transfer (D8) changed eight production arrays. Seven moved closer to stock and Phases has three more unequal components. The table counts unequal scalar components.
+
+| Array | Archived NX vs stock | Current NX vs stock | Current vs archived NX |
+|---|---:|---:|---:|
+| Confidence Index | 270,842 | 269,063 | 19,186 |
+| EulerAngles | 708,046 | 704,105 | 65,341 |
+| Fit | 284,186 | 282,869 | 21,790 |
+| Image Quality | 287,414 | 284,719 | 36,800 |
+| Mask | 52,531 | 51,244 | 5,233 |
+| Phases | 76,541 | 76,544 | 29 |
+| Quats | 992,388 | 987,140 | 87,146 |
+| SEM Signal | 594,564 | 592,154 | 61,580 |
+| CrystalStructures | 0 | 0 | 0 |
 
 Release-source inspection covers `upstream/release/v7.0.0`, `v7.0.1`, `v7.0.2`, `v7.0.3`, `v7.2.0`, `v7.2.1`, `v7.2.2`, `v7.4.0`, `v7.4.1` and `v7.4.2`. In `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/NeighborOrientationCorrelation.cpp`, all ten avoid D1; the first nine contain D2, D3 and the numeric-only transfer list (D6); v7.4.2 contains their corrections. All ten omit the phase and Laue bounds checks (D7). Their test sources contain the skipped exemplar comparison through v7.4.1 and snapshot invariants in v7.4.2 (D5).
 
 DREAM.3D tag `v6.5.171`, `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/NeighborOrientationCorrelation.cpp`, contains D1, D2, D3 and the unchecked indices of D7. It copies all cell arrays, so it does not have D6. D5 belongs to the SIMPLNX test, not the legacy filter. PR #1655 (`71526a1f5`) contains D2, D3, D5 and D6 corrections; PR #1568 (`4ec21e93f`) contains the D7 checks and D8 transfer changes.
 
-The 19 ordinary cases form the in-core CI validation set on Linux, macOS and Windows. All pass in CI at `419f9db35`. The hidden `Generate Test Data` case writes input and is not a correctness test.
+At the earlier verification date the 19 ordinary cases formed the in-core CI validation set on Linux, macOS and Windows. All pass in CI at `419f9db35`. The hidden `Generate Test Data` case writes input and is not a correctness test.
 
 ## Second-engineer oracle review
 

@@ -20,7 +20,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D4 and D8). Part 2 lists S
 
 **Recommendation:** Trust SIMPLNX. Only a pair with the same positive phase contributes to the similarity count; the selected pair need not have the center cell's phase.
 
-**Evidence:** `Oracle F05 - mixed-phase pair never similar (D1 regression)` checks the mixed-phase fixture. The tagged legacy source has the stale-angle path; all ten release sources initialize the pair angle before testing it. See `vv_work:NeighborOrientationCorrelationFilter/notes/ComparisonResults.md` and the source audit in `../provenance/neighbor_orientation_correlation_v2.md`.
+**Evidence:** `Oracle F05 - mixed-phase pair never similar (D1 regression)` checks the mixed-phase fixture. The tagged legacy source has the stale-angle path; all ten release sources initialize the pair angle before testing it. See `vv_work:NeighborOrientationCorrelationFilter/notes/ComparisonResults.md` and the source audit in `../provenance/neighbor_orientation_correlation_v2.md`. The in-core and out-of-core runs on 2026-12-07 reproduced all 12 archived fixture outputs. See `vv_work:NeighborOrientationCorrelationFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -40,7 +40,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D4 and D8). Part 2 lists S
 
 **Recommendation:** Trust SIMPLNX. The corrected schedule gives four passes at Level 2 and two at Level 4.
 
-**Evidence:** `Oracle F04 - pass schedule Level 2 (D2 regression)` and `Oracle F10 - pass schedule Level 4 (D2 regression)` check the resulting fill. Direct inspection of all release sources finds the second decrement through v7.4.1 and no second decrement in v7.4.2. PR #1655 (`71526a1f5`) contains the correction.
+**Evidence:** `Oracle F04 - pass schedule Level 2 (D2 regression)` and `Oracle F10 - pass schedule Level 4 (D2 regression)` check the resulting fill. Direct inspection of all release sources finds the second decrement through v7.4.1 and no second decrement in v7.4.2. PR #1655 (`71526a1f5`) contains the correction. The in-core and out-of-core runs on 2026-12-07 reproduced all 12 archived fixture outputs. See `vv_work:NeighborOrientationCorrelationFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -60,7 +60,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D4 and D8). Part 2 lists S
 
 **Recommendation:** Trust SIMPLNX. The selected neighbor has the greatest similarity count; fully tied neighborhoods retain the legacy choice.
 
-**Evidence:** `Oracle F03 - argmax selection (D3 regression)` and `Oracle F12 - anisotropic dims` distinguish the rules. All release sources through v7.4.1 reset `best` per neighbor. The v7.4.2 source contains the maximum-count rule from PR #1655 (`71526a1f5`).
+**Evidence:** `Oracle F03 - argmax selection (D3 regression)` and `Oracle F12 - anisotropic dims` distinguish the rules. All release sources through v7.4.1 reset `best` per neighbor. The v7.4.2 source contains the maximum-count rule from PR #1655 (`71526a1f5`). The in-core and out-of-core runs on 2026-12-07 reproduced all 12 archived fixture outputs. See `vv_work:NeighborOrientationCorrelationFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -80,7 +80,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D4 and D8). Part 2 lists S
 
 **Recommendation:** Trust SIMPLNX. Avoid requiring identical classification across implementations for a pair at the tolerance boundary.
 
-**Evidence:** The legacy and current algorithm sources establish the arithmetic types. The 2026-07-07 comparison found no cell difference between that SIMPLNX version and a local proof version on Small IN100. This measurement does not bound other inputs or the current slice-transfer implementation; see `vv_work:NeighborOrientationCorrelationFilter/notes/ComparisonResults.md`.
+**Evidence:** The legacy and current algorithm sources establish the arithmetic types. The 2026-07-07 comparison found no cell difference between that SIMPLNX version and a local proof version on Small IN100. This measurement does not bound other inputs or the current slice-transfer implementation; see `vv_work:NeighborOrientationCorrelationFilter/notes/ComparisonResults.md`. On 2026-12-07 DREAM3D-NX ran the 12 fixtures and Small IN100 in-core and out-of-core. The two modes agree. All 12 fixtures are unchanged: seven match stock DREAM.3D v6.5.171 and five differ as described in D1 to D3. Slice transfer (D8) changed eight production arrays. Seven moved closer to stock and Phases has three more unequal components. See `vv_work:NeighborOrientationCorrelationFilter/recheck_2026-12-07/`.
 
 ---
 
@@ -100,7 +100,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D4 and D8). Part 2 lists S
 
 **Recommendation:** Use the current slice-transfer rules when interpreting replacement chains. The isolated-cell analytical fixtures check source selection but do not establish whole-volume parity with DREAM.3D.
 
-**Evidence:** PR #1568 (`4ec21e93f`) replaces the volume source map with `sliceBestNeighbor`, adds `SliceBufferedTransferOneZ`, and clears marks after each slice. `src/simplnx/Utilities/SliceBufferedTransfer.hpp::SliceTransferOneZFunctor` reads source slices before writing the destination. The 2026-07-07 comparison predates this change.
+**Evidence:** PR #1568 (`4ec21e93f`) replaces the volume source map with `sliceBestNeighbor`, adds `SliceBufferedTransferOneZ`, and clears marks after each slice. `src/simplnx/Utilities/SliceBufferedTransfer.hpp::SliceTransferOneZFunctor` reads source slices before writing the destination. The 2026-07-07 comparison predates this change. On 2026-12-07 DREAM3D-NX ran the 12 fixtures and Small IN100 in-core and out-of-core. The two modes agree. All 12 fixtures are unchanged: seven match stock DREAM.3D v6.5.171 and five differ as described in D1 to D3. Slice transfer (D8) changed eight production arrays. Seven moved closer to stock and Phases has three more unequal components. See `vv_work:NeighborOrientationCorrelationFilter/recheck_2026-12-07/`.
 
 ---
 
