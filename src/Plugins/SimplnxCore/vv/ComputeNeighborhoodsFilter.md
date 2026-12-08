@@ -16,10 +16,10 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite of `FindNeighborhoods` in DREAM.3D v6.5.171. SIMPLNX uses a Euclidean sphere with a per-feature or absolute radius instead of a box in integer bin coordinates. |
 | Oracle (confirmed) | Class 1 counts and Class 4 invariants use two fixtures in `test/ComputeNeighborhoodsTest.cpp`. All pass in CI. |
-| Code paths enumerated | 16 of 21 exercised by the five ordinary test cases. Gaps cover cancellation, empty input, background-only input, and external list storage. |
-| Tests today | Six test cases: two analytical, two preflight, one SIMPL conversion, and one hidden HDF5 fixture. The five ordinary cases cover both radius modes and input validation. |
+| Code paths enumerated | 17 of 21 exercised: the five ordinary test cases and, in the out-of-core build, the hidden list-storage case. Gaps cover cancellation, empty input, and background-only input. |
+| Tests today | Six test cases: two analytical, two preflight, one SIMPL conversion, and one hidden HDF5 fixture that the out-of-core build runs. The five ordinary cases cover both radius modes and input validation. |
 | Exemplar archive | None. Tests construct synthetic inputs and use inline analytical expectations. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-10-22: 1 of 3 cases match; the differences come from ComputeNeighborhoodsFilter-D1. A local proof version with those fixes matches DREAM3D-NX in 3 of 3 cases, using constant legacy diameters for the DREAM3D-NX-only absolute-radius case. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-10-22, and the DREAM3D-NX side again on 2026-12-07 with in-core and out-of-core storage: the output did not change. 1 of 3 cases match; the differences come from ComputeNeighborhoodsFilter-D1. A local proof version with those fixes matches DREAM3D-NX in 3 of 3 cases, using constant legacy diameters for the DREAM3D-NX-only absolute-radius case. |
 | Bug flags | None |
 | V&V phase | Verification records, second-engineer review and the legacy comparison are complete. |
 
@@ -54,7 +54,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `C
 
 ## Code path coverage
 
-16 of 21 paths exercised. Each uncovered row states the required fixture or signal.
+17 of 21 paths exercised. Each uncovered row states the required fixture or signal. The algorithm has no separate out-of-core branch.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeNeighborhoods.cpp` (322 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeNeighborhoodsFilter.cpp` (269 lines).
 
@@ -76,7 +76,7 @@ Test names below omit the `SimplnxCore::` prefix. The two analytical cases are `
 | 12 | Search | Skip self and exclude background as a source and candidate | Both analytical cases — exact counts include background; feature 0 coincides with feature 1 |
 | 13 | Search | Cancel during the per-feature scan → return | *Not directly tested. Requires cancel-signal injection during the scan.* |
 | 14 | Search | Squared distance equals squared radius → include the candidate | `ComputeNeighborhoods_SyntheticOracle` — features 4 and 6 are exactly 3.5 apart |
-| 15 | Storage | External NeighborList output crosses a three-tuple chunk boundary | *Not directly tested. Requires the hidden `ComputeNeighborhoods: real HDF5 list-chunk oracle` fixture.* |
+| 15 | Storage | External NeighborList output crosses a three-tuple chunk boundary | `ComputeNeighborhoods: real HDF5 list-chunk oracle` — hidden; the out-of-core build runs it through `SimplnxCoreOocStoreContracts` |
 | 16 | Setup | No feature tuples → return before radius setup | *Not directly tested. No fixture has zero feature tuples.* |
 | 17 | Setup | Only background exists → skip averaging and all feature searches | *Not directly tested. No fixture contains only feature 0.* |
 | 18 | Setup | Cancel after bin construction → return before searching | *Not directly tested. Requires cancel-signal injection before dispatch.* |
@@ -86,7 +86,7 @@ Test names below omit the `SimplnxCore::` prefix. The two analytical cases are `
 
 ## Test inventory
 
-The five ordinary cases use analytical inputs or conversion JSON. All pass in CI.
+The five ordinary cases use analytical inputs or conversion JSON. On 2026-12-07 they passed in the in-core and out-of-core builds, and the hidden case passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -94,8 +94,8 @@ The five ordinary cases use analytical inputs or conversion JSON. All pass in CI
 | `SimplnxCore::ComputeNeighborhoods_MultiplesAnalyticalOracle` | new-for-V&V | Six features; exact counts `{0,3,0,0,1,0}`. Checks list sizes, asymmetric and symmetric pairs, and background exclusion; covers D4 and D5. |
 | `SimplnxCore::ComputeNeighborhoods_InvalidSearchRadius` | new-for-V&V | Four sections assert errors `-5733`, `-5732`, `-5730`, and `-5731` for zero radius, zero multiplier, tuple mismatch, and centroids outside an Attribute Matrix. |
 | `SimplnxCore::ComputeNeighborhoods_SearchRadiusPreflightInfo` | new-for-V&V | Three sections check geometry information, no warning for radius 5, warning `-5734` for radius 0.5, and warning `-5735` for radius 1000. |
-| `SimplnxCore::ComputeNeighborhoods: real HDF5 list-chunk oracle` | new-for-V&V | Hidden fixture with nine features and tuple shape `{3,1,3}`. Both radius modes assert exact directed lists, counts, storage types, and tuple dimensions across the features 2/3 chunk boundary. |
-| `SimplnxCore::ComputeNeighborhoodsFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check filter identity, empty comments, and six converted argument values. |
+| `SimplnxCore::ComputeNeighborhoods: real HDF5 list-chunk oracle` | new-for-V&V | Hidden fixture with nine features and tuple shape `{3,1,3}`. Both radius modes assert exact directed lists, counts, storage types, and tuple dimensions across the features 2/3 chunk boundary. Runs in the out-of-core build through the `SimplnxCoreOocStoreContracts` ctest entry. |
+| `SimplnxCore::ComputeNeighborhoodsFilter: SIMPL Backwards Compatibility` | kept | Generates the `6_4` (filter name) and `6_5` (UUID) conversion fixtures and checks filter identity, empty comments, and six converted argument values. |
 
 ## Exemplar archive
 
