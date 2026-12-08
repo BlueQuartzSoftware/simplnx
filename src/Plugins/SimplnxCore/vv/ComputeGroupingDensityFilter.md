@@ -16,7 +16,7 @@
 |--------|---------------|
 | Algorithm Relationship | Port of `FindGroupingDensity` from a local proof version. DREAM.3D v6.5.171 has no equivalent filter. |
 | Oracle (confirmed) | Class 1 set-union sums and volume ratios, with Class 4 invariants, are encoded in four archive configurations and one empty-parent fixture. All pass in CI. |
-| Code paths enumerated | 19 of 25 exercised. Gaps include cancellation, failed neighbor retrieval, rejected parent claims, an empty parent loop and the HDF5 boundary path. |
+| Code paths enumerated | 20 of 25 exercised. Gaps include cancellation, failed neighbor retrieval, rejected parent claims and an empty parent loop. |
 | Tests today | 8 test cases: one four-configuration archive comparison, one empty-parent case, four preflight rejections, one hidden HDF5 fixture and one SIMPL conversion case. |
 | Exemplar archive | `compute_grouping_densities_v2.tar.gz` supplies inputs and outputs for all four option combinations. It replaces `compute_grouping_densities.tar.gz`. |
 | Legacy comparison | Not run — DREAM.3D v6.5.171 has no equivalent filter. A local proof version matched all 4 option combinations bit for bit on 2026-05-27; the algorithm changed afterward. |
@@ -49,9 +49,9 @@ None.
 
 ## Code path coverage
 
-19 of 25 paths exercised. The uncovered rows identify the remaining gaps.
+20 of 25 paths exercised. The four option combinations use the same algorithm for in-core and out-of-core stores.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeGroupingDensity.cpp` (237 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeGroupingDensityFilter.cpp` (290 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeGroupingDensity.cpp` (238 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeGroupingDensityFilter.cpp` (290 lines).
 
 Test names below omit the common `SimplnxCore::ComputeGroupingDensityFilter: ` prefix. NC means Use Non-Contiguous Neighbors; CF means Find Checked Features.
 
@@ -81,11 +81,11 @@ Test names below omit the common `SimplnxCore::ComputeGroupingDensityFilter: ` p
 | 22 | Checked features | Assigned feature rejects a parent volume less than or equal to its current claim | *Not directly tested. No fixture makes this comparison false for a newly visited assigned feature.* |
 | 23 | Checked features | Neighbor rejects a parent volume less than or equal to its current claim | *Not directly tested. No fixture gives an earlier claimant an equal or larger volume.* |
 | 24 | Iteration | No parent after index zero; skip the parent loop | *Not directly tested. Every execution fixture has nonzero parent indices.* |
-| 25 | Storage | Traverse neighbor lists across an HDF5 chunk boundary | *Not directly tested. The hidden `real HDF5 neighbor-list chunk oracle` requires the HDF5 store provider.* |
+| 25 | Storage | Traverse neighbor lists across an HDF5 chunk boundary | `real HDF5 neighbor-list chunk oracle` checks values across the three-tuple list boundary in the out-of-core build. |
 
 ## Test inventory
 
-The seven ordinary cases are covered by the supplied Linux, macOS and Windows CI result. All pass in CI.
+On 2026-12-07 the seven ordinary cases passed in both builds. The hidden case passed in the out-of-core build through `SimplnxCoreOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -95,8 +95,8 @@ The seven ordinary cases are covered by the supplied Linux, macOS and Windows CI
 | `SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - NonContiguousNL tuple count mismatch (-15672)` | new-for-V&V | Supplies four non-contiguous list tuples and six feature tuples. Asserts invalid preflight, without checking the error code. |
 | `SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - Volumes not in AttributeMatrix (-15673)` | kept | Places feature volumes directly under the geometry. Asserts invalid preflight, without checking the error code. |
 | `SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - Parent Volumes not in AttributeMatrix (-15670)` | kept | Places parent volumes directly under the geometry. Asserts invalid preflight, without checking the error code. |
-| `SimplnxCore::ComputeGroupingDensityFilter: real HDF5 neighbor-list chunk oracle` | new-for-V&V | Hidden fixture. Encodes all four option combinations, duplicate-neighbor suppression, densities `0.75` or `0.5`, the empty-parent sentinel, exact checked-feature IDs and absence of the disabled output. |
-| `SimplnxCore::ComputeGroupingDensityFilter: SIMPL Backwards Compatibility` | kept | The `SIMPL 6.5 (UUID)` dynamic section checks filter identity, empty comments and nine converted arguments. It does not execute the algorithm. |
+| `SimplnxCore::ComputeGroupingDensityFilter: real HDF5 neighbor-list chunk oracle` | kept | Added by #1750. Hidden; runs in the out-of-core build through `SimplnxCoreOocStoreContracts`. Encodes all four option combinations, duplicate-neighbor suppression, densities `0.75` or `0.5`, the empty-parent sentinel, exact checked-feature IDs and absence of the disabled output. |
+| `SimplnxCore::ComputeGroupingDensityFilter: SIMPL Backwards Compatibility` | kept | Loads the `6_5` UUID fixture with the shared conversion loader. Checks filter identity, empty comments and nine converted arguments. |
 
 ## Exemplar archive
 
