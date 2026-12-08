@@ -33,7 +33,7 @@ For Bunge passive orientations, `v_crystal = g · v_sample`. A reference-frame r
 
 F1 is the zero-Phi singular case. F6 is a zero-angle rotation with input Phi equal to 1 radian, so it does not exercise that singularity. The analytical test uses `1e-5` rad tolerance. The round-trip and composition checks use `1e-4` for two float32 store/load passes. Float32 rounding makes the range limits inclusive.
 
-The five ordinary test cases pass on Linux, macOS and Windows in the supplied CI evidence. All pass in CI at `419f9db35`.
+The five ordinary cases passed in both builds on 2026-12-07. The hidden rotation case passed through `OrientationAnalysisOocStoreContracts`.
 
 **Legacy comparison evidence**
 
@@ -50,7 +50,7 @@ Run against DREAM.3D v6.5.171 on 2026-09-17: 6 of 6 cases match for each of DREA
 
 `vv_work:RotateEulerRefFrameFilter/results/release_matrix/comparison.json` and `vv_work:RotateEulerRefFrameFilter/results/release_matrix/comparison.md` record maximum wrap-aware differences of `7.15255737e-7` rad between each NX release and DREAM.3D, `2.27283216e-7` rad between each NX release and the independent oracle, and `8.1150305e-7` rad between DREAM.3D and the oracle.
 
-The current algorithm changed after that run: `4ec21e93f` (2026-09-20, PR #1568) replaced the parallel kernel with serial buffers; `a33c370ca` (2026-09-25, PR #1697) changed progress messaging. The release comparison establishes results for the named releases only.
+On 2026-12-07 both storage settings reproduced the archived six-case DREAM3D-NX output (`vv_work:RotateEulerRefFrameFilter/recheck_2026-12-07/`). All six rotations have valid axes.
 
 **Precision and representation notes**
 

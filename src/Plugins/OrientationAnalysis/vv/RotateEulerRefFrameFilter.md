@@ -19,7 +19,7 @@
 | Code paths enumerated | 9 of 15 exercised. Cancellation, direct algorithm rejection, empty input and I/O failures have no direct fixtures. |
 | Tests today | 6 test cases: an archive regression, SIMPL conversion, eight analytical fixtures, axis rejection, three invariant sections and a hidden storage-boundary case. |
 | Exemplar archive | `ASCIIData.tar.gz` supplies 480,000 input Euler tuples and comparison values. Independent expectations are defined in the test source. |
-| Legacy comparison | Not run for the current algorithm against DREAM.3D v6.5.171. The 2026-09-17 comparison used DREAM3D-NX v7.4.1 and v7.4.2, before the buffered traversal change. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-03. All six rotations agree within 7.16 × 10⁻⁷ rad after angle wrapping. On 2026-12-07 both DREAM3D-NX storage settings reproduced the archived output. |
 | Bug flags | None. |
 | V&V phase | COMPLETE. |
 
@@ -54,9 +54,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains both fixes.
 
 ## Code path coverage
 
-9 of 15 paths exercised. Each uncovered path has a reason below.
+9 of 15 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/RotateEulerRefFrame.cpp` (99 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/RotateEulerRefFrameFilter.cpp` (142 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/RotateEulerRefFrame.cpp` (99 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/RotateEulerRefFrameFilter.cpp` (144 lines).
 
 Test names below omit the `OrientationAnalysis::RotateEulerRefFrameFilter:` prefix, except for the archive test `OrientationAnalysis::RotateEulerRefFrame`.
 
@@ -70,7 +70,7 @@ Test names below omit the `OrientationAnalysis::RotateEulerRefFrameFilter:` pref
 | 6 | Rotation | Compose matrices, normalize columns and convert a general orientation | `Class 1 Analytical Fixtures` — F2, F3 and F8; `Class 4 Invariants`. |
 | 7 | Rotation | Convert an orientation at the Euler singularity | `Class 1 Analytical Fixtures` — F1 has output Phi equal to zero. |
 | 8 | Traversal | Process a full 65,536-tuple buffer | `OrientationAnalysis::RotateEulerRefFrame` checks all values across seven full buffers. |
-| 9 | Traversal | Process a partial final buffer | `OrientationAnalysis::RotateEulerRefFrame` checks the 21,248-tuple tail; `Class 1 Analytical Fixtures` checks one-tuple inputs. |
+| 9 | Traversal | Process a partial final buffer | `OrientationAnalysis::RotateEulerRefFrame` checks the 21,248-tuple tail; `Class 1 Analytical Fixtures` checks one-tuple inputs. The hidden HDF5 rotation oracle checks tuples on both sides of the buffer boundary. |
 | 10 | Traversal | Cancel before processing a buffer | *Not directly tested. Requires cancellation injection during traversal.* |
 | 11 | I/O | Return a buffer-read error | *Not directly tested. No fixture injects a store read failure.* |
 | 12 | I/O | Return a buffer-write error | *Not directly tested. No fixture injects a store write failure.* |
@@ -80,13 +80,13 @@ Test names below omit the `OrientationAnalysis::RotateEulerRefFrameFilter:` pref
 
 ## Test inventory
 
-The five ordinary cases pass on Linux, macOS and Windows. All pass in CI.
+On 2026-12-07 all five ordinary cases passed in both builds. The hidden HDF5 rotation case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::RotateEulerRefFrame` | kept | Imports 480,000 Euler tuples, rotates 30° about `(1,1,1)` and checks all 1,440,000 values against `EulersRotated.csv` at absolute tolerance `1e-4`. This is an archive regression. |
-| `OrientationAnalysis::RotateEulerRefFrameFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check successful loading, filter identity, empty comments and the Euler array path. |
-| `OrientationAnalysis::RotateEulerRefFrameFilter: Class 1 Analytical Fixtures` | new-for-V&V | Eight dynamic sections check three components each at `1e-5` rad: identity, general orientation, wraparound, X rotation, axis normalization, zero angle, `(1,1,1)` rotation and Y rotation. |
+| `OrientationAnalysis::RotateEulerRefFrameFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 name and 6_5 UUID fixtures with the shared conversion helper. Checks filter identity, empty comments, the Euler array path and the converted axis-angle vector (0, −0.6, 0.8, 37). |
+| `OrientationAnalysis::RotateEulerRefFrameFilter: Class 1 Analytical Fixtures` | new-for-V&V | F4, F5 and F7 use π for the expected 180° components. Eight dynamic sections check three components each at `1e-5` rad: identity, general orientation, wraparound, X rotation, axis normalization, zero angle, `(1,1,1)` rotation and Y rotation. |
 | `OrientationAnalysis::RotateEulerRefFrameFilter: real HDF5 65536-block rotation oracle` | new-for-V&V | Hidden case. Checks six Euler values at tuples 65,535 and 65,536 against independent expectations at `1e-5` rad, and checks the store format before and after execution. |
 | `OrientationAnalysis::RotateEulerRefFrameFilter: Zero-Length Axis Fails Preflight` | new-for-V&V | Requires invalid preflight for axis `(0,0,0)`; it does not assert the error code. Covers `RotateEulerRefFrameFilter-D1`. |
 | `OrientationAnalysis::RotateEulerRefFrameFilter: Class 4 Invariants` | new-for-V&V | Three sections check inclusive float32 output ranges, inverse-rotation recovery and 45°+45° equivalence to 90° over six orientations; the latter two use `1e-4` tolerance. |
