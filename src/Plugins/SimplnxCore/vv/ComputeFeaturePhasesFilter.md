@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to DREAM.3D v6.5.171 `FindFeaturePhases`. SIMPLNX preserves cell order, skips background cells, rejects negative phases and limits warning text. |
 | Oracle (confirmed) | Class 1 analytical outputs and Class 4 shape and warning checks are encoded in 10 inline fixtures. All pass in CI. |
-| Code paths enumerated | 16 of 24 paths exercised. Gaps include cancellation, empty input, full chunks, I/O failures and plural warning text. |
-| Tests today | 11 test cases: 10 inline fixtures and 1 SIMPL conversion test with two variants. All pass in CI. |
-| Exemplar archive | `6_6_stats_test_v2.tar.gz` is retired for this filter. Current expectations are in the test source. |
-| Legacy comparison | Not run on the current algorithm. No saved results support the reported 2026-07-10 comparison, and the algorithm changed afterward. |
+| Code paths enumerated | 17 of 24 paths exercised. Gaps include cancellation, empty input, I/O failures and plural warning text. |
+| Tests today | 12 test cases. The 10 inline fixtures and SIMPL conversion case passed in both builds. The SimplnxOoc archive regression passed in the out-of-core build. |
+| Exemplar archive | `6_6_stats_test_v2.tar.gz` supplies the SimplnxOoc regression. The analytical fixtures use inline expectations. |
+| Legacy comparison | Run against the archived legacy outputs. Cases A and B match DREAM.3D v6.5.171. In C only feature zero differs (D1). A stock v6.5.171 rerun on 2026-12-07 reproduced the archived legacy C output. Both DREAM3D-NX storage modes reproduced all three archived NX outputs on 2026-12-07. |
 | Bug flags | None |
-| V&V phase | Analytical verification and release-source checks are complete. Second-engineer review is not recorded. |
+| V&V phase | Analytical verification and release-source checks are complete. The second engineer signed off on 2026-08-06. The current legacy comparison is complete. |
 
 ## Summary
 
@@ -53,7 +53,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Com
 
 ## Code path coverage
 
-16 of 24 paths exercised. Each uncovered path is listed below.
+17 of 24 paths exercised. The algorithm has no separate out-of-core branch.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ComputeFeaturePhases.cpp` (143 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ComputeFeaturePhasesFilter.cpp` (149 lines), and `src/simplnx/Utilities/DataArrayUtilities.cpp` (731 lines, shared FeatureId validator).
 
@@ -68,7 +68,7 @@ Test names below omit the common `SimplnxCore::ComputeFeaturePhasesFilter: ` pre
 | 5 | Validation | FeatureId bulk read fails and returns its error | *Not directly tested. No fixture injects a validator read failure.* |
 | 6 | Input | Empty input skips validation reads and the cell loop | *Not directly tested. Every fixture has cells.* |
 | 7 | Input | Cancellation stops processing before a chunk read | *Not directly tested. No fixture injects cancellation.* |
-| 8 | Input | Full chunks and later chunks preserve phase order across chunk boundaries | *Not directly tested. The largest fixture has 32 cells, below both the validator and algorithm chunk sizes.* |
+| 8 | Input | Full chunks and later chunks preserve phase order across chunk boundaries | `SimplnxCore::ComputeFeaturePhasesFilter(Valid Parameters)` in the SimplnxOoc repository checks all output values on an 80×80×117 image with disk-backed FeatureIds. |
 | 9 | Input | A partial chunk reads both cell arrays successfully | `Valid: Uniform Phases` |
 | 10 | Input | Algorithm FeatureId read fails and returns its error | *Not directly tested. No fixture injects this read failure.* |
 | 11 | Input | Cell-phase read fails and returns its error | *Not directly tested. No fixture injects this read failure.* |
@@ -83,12 +83,12 @@ Test names below omit the common `SimplnxCore::ComputeFeaturePhasesFilter: ` pre
 | 20 | Output | Bulk output write fails and returns its error | *Not directly tested. No fixture injects a write failure.* |
 | 21 | Warning | No conflicting features return no warnings | `Valid: Uniform Phases` |
 | 22 | Warning | Up to 15 conflicting features produce one warning `-500` with their IDs | `Valid: Mixed Phase Warning` |
-| 23 | Warning | More than 15 conflicting features limit the list and append the omitted count | `Valid: Truncated Mixed Feature Warning` — checks IDs 1 through 15 and the text `and 1 more` |
+| 23 | Warning | More than 15 conflicting features limit the list and append the omitted count | `Valid: Truncated Mixed Feature Warning` checks IDs 1 through 15 and the text `and 1 more` |
 | 24 | Warning | More than one omitted feature selects the plural suffix | *Not directly tested. The truncation fixture omits exactly one feature.* |
 
 ## Test inventory
 
-All cases are in `src/Plugins/SimplnxCore/test/ComputeFeaturePhasesFilterTest.cpp`. All pass in CI.
+The 11 cases in `src/Plugins/SimplnxCore/test/ComputeFeaturePhasesFilterTest.cpp` passed in both builds on 2026-12-07. The SimplnxOoc regression passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -102,11 +102,12 @@ All cases are in `src/Plugins/SimplnxCore/test/ComputeFeaturePhasesFilterTest.cp
 | `SimplnxCore::ComputeFeaturePhasesFilter: Invalid: Negative FeatureId` | new-for-V&V | FeatureId -1 returns `-5355`. |
 | `SimplnxCore::ComputeFeaturePhasesFilter: Valid: Gap Feature Stays Zero` | new-for-V&V | Four cells use features 1 and 3; compares all five outputs with `[0,1,0,2,0]`. |
 | `SimplnxCore::ComputeFeaturePhasesFilter: Valid: Negative Cell Phase On Background Cell` | new-for-V&V | Background phase -5 causes no error or warning; output is `[0,2]` (D1, D2). |
-| `SimplnxCore::ComputeFeaturePhasesFilter: SIMPL Backwards Compatibility` | kept | Generated `6_4` and `6_5` variants check filter identity, comments and all four converted arguments. |
+| `SimplnxCore::ComputeFeaturePhasesFilter: SIMPL Backwards Compatibility` | kept | The shared loader reads generated `6_4` and `6_5` variants. The test checks filter identity, comments and all four converted arguments. |
+| `SimplnxCore::ComputeFeaturePhasesFilter(Valid Parameters)` | kept | The SimplnxOoc repository test checks disk-backed FeatureIds, the output tuple count and each feature phase against Small IN100. |
 
 ## Exemplar archive
 
-- **Archive:** `6_6_stats_test_v2.tar.gz` — retired for this filter; the 10 inline fixtures replace its output comparison.
+- **Archive:** `6_6_stats_test_v2.tar.gz`. The SimplnxOoc regression uses the archive. The 10 analytical fixtures construct their own inputs.
 - **SHA512:** `e84999dec914d81efce4fc4237c49c9bf32e48381b1e79f58aa4df934f0d7606cd7a948f9a5e7b17a126a7944cc531b531cfdc70756ca3e2207b20734e089723`
 - **Provenance:** [src/Plugins/SimplnxCore/vv/provenance/ComputeFeaturePhasesFilter.md](provenance/ComputeFeaturePhasesFilter.md)
 
