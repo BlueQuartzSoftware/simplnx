@@ -49,7 +49,7 @@ Run against DREAM.3D v6.5.171 on 2026-07-08: 4 of 4 hexagonal/cubic Color/Discre
 
 DREAM.3D v6.5.171 and a local proof version were also compared after Poppler rasterization at 96 DPI. Three of four cases are pixel-identical. Cubic Color differs in 7 of 2,832,024 pixels within a 3×3 area; the maximum channel difference is 17. This is a pixel difference, not only PDF metadata. See `vv_work:WritePoleFigureFilter/results/legacy_render_comparison.md` and `vv_work:WritePoleFigureFilter/results/legacy_render_comparison.json`.
 
-Algorithm source changed after the run: `64f5f27cb` (2026-07-10, PR #1647, renderer configuration), `4ec21e93f` (2026-09-20, PR #1568, chunked input and output access), and `a33c370ca` (2026-09-25, PR #1697, messaging API). The 2026-07-08 comparison does not cover the current algorithm. Release-source inspection for D6–D9 uses all ten `upstream/release/v7.0.0` through `upstream/release/v7.4.2` snapshots; exact mechanisms are recorded in the deviation Evidence paragraphs.
+Algorithm source changed after the run: `64f5f27cb` (2026-07-10, PR #1647, renderer configuration), `4ec21e93f` (2026-09-20, PR #1568, chunked input and output access), and `a33c370ca` (2026-09-25, PR #1697, messaging API). On 2026-12-07 both storage modes reproduced all four archived PNGs pixel for pixel. The visual stock comparison still applies (`vv_work:WritePoleFigureFilter/recheck_2026-12-07/`). Release-source inspection for D6–D9 uses all ten `upstream/release/v7.0.0` through `upstream/release/v7.4.2` snapshots; exact mechanisms are recorded in the deviation Evidence paragraphs.
 
 ## Second-engineer oracle review
 
