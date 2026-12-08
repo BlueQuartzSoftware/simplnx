@@ -40,7 +40,7 @@ The independent oracle is `SimplnxCore::ComputeTriangleGeomCentroids: Periodic M
 
 The geometry bounds are X = [0,4], Y = [1,3], and Z = [0,0]. Only X can touch both opposing faces in this fixture. For F3, unwrap the seam coordinates to `{4,3,3.5,4}`; their mean is 3.625. F4 has tied largest gaps and uses the arithmetic mean. Each mode checks all 15 centroid components within absolute tolerance `1e-4`, all populated-feature bounds, and tuple dimensions.
 
-All pass in CI at `419f9db35` on Linux, macOS, and Windows. The current test, algorithm, and `GeometryHelpers.cpp` match that source snapshot.
+The archive stores centroids accumulated in float32. Recomputing the unique-vertex means in float64 changes the X component of feature 518 by 0.041534423828125, the largest absolute difference. The archive test allows 0.05. The separate large-coordinate oracle checks exact float32 output. The mathematical X and Y means are 100000000 + 8/3 and -100000000 + 8/3. At those offsets the float32 spacing is 8, so the means round to 100000000 and -100000000.
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
@@ -52,7 +52,7 @@ Release-source inspection covers all ten `upstream/release/v<version>` reference
 
 ## Second-engineer oracle review
 
-Pending, as recorded in the report sign-off.
+Jared Duffey, 2026-10-06.
 
 ## Regenerated to fix a circular-oracle situation?
 
