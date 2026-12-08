@@ -16,7 +16,7 @@
 |---|---|
 | Algorithm Relationship | New filter. DREAM.3D v6.5.171 has no equivalent EDAX UP pattern-file reader. |
 | Oracle (confirmed) | Class 1 byte fixtures and Class 4 shape checks are encoded in `test/ReadEbsdPatternFileTest.cpp`. All pass in CI. |
-| Code paths enumerated | 19 of 42 exercised. Gaps include input guards, warnings, file changes, chunk boundaries, and pixel assertions for two format combinations. |
+| Code paths enumerated | 19 of 42 exercised. Gaps include the out-of-core store write, input guards, warnings, file changes, chunk boundaries, and pixel assertions for two format combinations. |
 | Tests today | 14 test cases cover headers, output shapes, selected pixel values, malformed inputs, warnings, and cancellation. All pass in CI. |
 | Exemplar archive | None. Tests construct synthetic files and expected values in C++. |
 | Legacy comparison | Not run — DREAM.3D v6.5.171 has no equivalent filter. |
@@ -49,9 +49,9 @@ None.
 
 ## Code path coverage
 
-19 of 42 paths exercised. Each uncovered row states the missing fixture or assertion.
+19 of 42 paths exercised. Each uncovered row states the missing fixture or assertion. The algorithm has no separate out-of-core class; row 18 is the store branch that an out-of-core output array takes.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadEbsdPatternFile.cpp` (72 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadEbsdPatternFileFilter.cpp` (223 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EdaxUpPatternFileReader.cpp` (351 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdPatternFileReaderFactory.cpp` (21 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdPatternFileUtilities.cpp` (90 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadEbsdPatternFile.cpp` (70 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadEbsdPatternFileFilter.cpp` (225 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EdaxUpPatternFileReader.cpp` (352 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdPatternFileReaderFactory.cpp` (21 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdPatternFileUtilities.cpp` (90 lines).
 
 Test names below omit their `OrientationAnalysis::ReadEbsdPatternFileFilter: ` or `OrientationAnalysis::EBSD Pattern Reader: ` prefix. The tests use square patterns and square scan grids; they do not distinguish swapped axes.
 
@@ -74,7 +74,7 @@ Test names below omit their `OrientationAnalysis::ReadEbsdPatternFileFilter: ` o
 | 15 | Preflight | Version 1 manual rows and columns match or mismatch | `Version 1 UP2 Manual Scan Dimensions`; `Invalid Version 1 Scan Dimensions` |
 | 16 | Execute | Read `uint8` and `uint16` payloads in file order | `Version 1 UP2 Manual Scan Dimensions`; `Version 3 Header Geometry` — first and last pixels only |
 | 17 | Execute | Cancellation occurs before payload transfer | `Cancellation Before Payload Read` |
-| 18 | Execute | A store other than `DataStore<T>` uses sequential `setValue` writes | *Not directly tested. The tests do not select this store path.* |
+| 18 | Execute | A store other than `DataStore<T>` (an out-of-core store) uses sequential `setValue` writes | *Not directly tested. No test forces out-of-core storage for the output array.* |
 | 19 | Execute | File becomes short after preflight and before a chunk read | *Not directly tested. This needs deterministic file mutation during the execution read.* |
 | 20 | Header | Zero scan steps produce absent step values and a warning | `Version 3 Warnings` — zero-step section |
 | 21 | Preflight | Manual row-column multiplication overflows | `Malformed Files` — overflowing manual dimensions section |
@@ -102,7 +102,7 @@ Test names below omit their `OrientationAnalysis::ReadEbsdPatternFileFilter: ` o
 
 ## Test inventory
 
-All 14 cases are in `src/Plugins/OrientationAnalysis/test/ReadEbsdPatternFileTest.cpp`. All pass in CI.
+All 14 cases are in `src/Plugins/OrientationAnalysis/test/ReadEbsdPatternFileTest.cpp`. On 2026-12-07 they passed in the in-core and out-of-core builds.
 
 | Test case | Status | Notes |
 |---|---|---|
