@@ -179,7 +179,7 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   usize numFaces = triangleGeom.getNumberOfFaces();
   usize numVertices = triangleGeom.getNumberOfVertices();
   auto createInternalTrianglesAction = std::make_unique<CreateTriangleGeometryActionType>(internalTrianglesGeomPath, numFaces, numVertices, vertexDataName, faceDataName,
-                                                                                          TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName);
+                                                                                          TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, triangleGeom.getUnits());
   DataPath internalVertexDataPath = createInternalTrianglesAction->getVertexDataPath();
   DataPath internalFaceDataPath = createInternalTrianglesAction->getFaceDataPath();
   actions.appendAction(std::move(createInternalTrianglesAction));

@@ -209,12 +209,16 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Quadruple point line from a fo
   DataStructure dataStructure;
   BuildFourGrainBlock(dataStructure);
   RunQuickSurfaceMesh(dataStructure);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath));
+  dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath).setUnits(IGeometry::LengthUnit::Millimeter);
 
   auto executeResult = RunExtractTripleLines(dataStructure);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<EdgeGeom>(k_TripleLineGeomPath));
   const auto& tripleLineGeom = dataStructure.getDataRefAs<EdgeGeom>(k_TripleLineGeomPath);
+
+  CHECK(tripleLineGeom.getUnits() == IGeometry::LengthUnit::Millimeter);
 
   // Four grains meet along the single interior grid edge, so exactly one segment bordering four
   // unique Feature Ids - a quadruple point line.

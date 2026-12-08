@@ -144,8 +144,12 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter(Data)"
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
 
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath));
+  dataStructure.getDataRefAs<TriangleGeom>(k_TriangleGeomPath).setUnits(IGeometry::LengthUnit::Micrometer);
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(k_ComputedTrianglePath));
+  CHECK(dataStructure.getDataRefAs<TriangleGeom>(k_ComputedTrianglePath).getUnits() == IGeometry::LengthUnit::Micrometer);
 
 #ifdef SIMPLNX_WRITE_TEST_OUTPUT
   WriteTestDataStructure(dataStructure, fs::path(fmt::format("{}/extract_internal_surface_test.dream3d", unit_test::k_BinaryTestOutputDir)));
@@ -192,6 +196,8 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter: Face 
   surface_meshing_test::MeshResult fullMeshResult = RunQuickSurfaceMeshForExtraction(bounding_box_skin_mode::k_Off);
   DataStructure dataStructure = std::move(fullMeshResult.structure);
   const DataPath faceLabelsPath = fullMeshResult.face_labels_path;
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(k_QuickMeshPath));
+  dataStructure.getDataRefAs<TriangleGeom>(k_QuickMeshPath).setUnits(IGeometry::LengthUnit::Millimeter);
 
   const DataPath extractedPath({"Internal"});
   {
@@ -217,6 +223,7 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter: Face 
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(extractedPath));
   const auto& extractedGeom = dataStructure.getDataRefAs<TriangleGeom>(extractedPath);
+  CHECK(extractedGeom.getUnits() == IGeometry::LengthUnit::Millimeter);
 
   // Face-label stripping does not erode the rim, so the cylinder stays closed.
   REQUIRE(surface_meshing_test::IsWatertight(extractedGeom));

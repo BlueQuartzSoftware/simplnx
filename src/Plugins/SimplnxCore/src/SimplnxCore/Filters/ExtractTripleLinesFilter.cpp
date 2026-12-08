@@ -164,8 +164,8 @@ IFilter::PreflightResult ExtractTripleLinesFilter::preflightImpl(const DataStruc
 
   // Edge and vertex counts depend on the mesh scan. Create an empty geometry and resize it during execution.
   {
-    auto createGeometryAction =
-        std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, 0, 0, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName);
+    auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pTripleLineGeometryPath, 0, 0, pVertexDataName, pEdgeDataName, EdgeGeom::k_SharedVertexListName,
+                                                                               EdgeGeom::k_SharedEdgeListName, triangleGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   {
