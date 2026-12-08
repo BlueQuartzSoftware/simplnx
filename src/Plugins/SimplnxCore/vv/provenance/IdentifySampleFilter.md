@@ -66,7 +66,7 @@ The same linear arrays are embedded in images of size `{3,4,1}`, `{3,1,4}`, and 
 
 The hidden `genuine HDF5 equivalence-page and slice oracle` builds a 129×129×3 image. Its first slice has more than 8000 isolated labels. The next slice joins the cells at `x < 127`, while cells at `x == 128` remain disconnected. A bridge above the interior hole keeps the upper voxel connected to the main component. The expected predicate retains `x < 127` with the checkerboard condition on slice zero; the hole at `(10,10,1)` becomes true only with hole filling enabled. The fixture checks all 49,923 output values for each fill setting and checks the CCL dispatch counter.
 
-The five ordinary cases use resident mask stores. The scenario harness selects BFS and CCL; the default `SIMPLNX_TEST_ALGORITHM_PATH` is 0 (both). All pass in CI at `419f9db35` on Linux, macOS, and Windows in in-core builds. The algorithm and test sources match that commit.
+The resident-mask fixtures exercise BFS and CCL. Out-of-core fixtures also check CCL on HDF5 masks, including YZ grouping and publication of the first plane of an imported mask.
 
 Source inspection establishes the following release exposure. Each row was checked with `git show upstream/release/v<version>:<path>`, not inferred from release dates.
 
@@ -81,7 +81,7 @@ Source inspection establishes the following release exposure. Each row was check
 
 DREAM.3D tag `v6.5.171`, `Source/Plugins/Processing/ProcessingFilters/IdentifySample.cpp`, uses the coordinate boundary test, resets `checked` before hole filling, and selects a later component on a tie with `>=`. It has no slice mode. This source confirms D1, excludes the legacy application from D2–D5, and explains why the older visited-reset defect was specific to SIMPLNX slice processing.
 
-PR #1568 (`4ec21e93f`) introduces CCL after the latest listed release. Current `IdentifySampleCCL.cpp` uses all three coordinate extrema to mark boundary roots. For a flat image, this condition marks every false component as exterior. Current `IdentifySampleBFS.cpp` ignores the flat axis, so a 5×5×1 true mask with a false center has different hole-fill behavior between the algorithms (`IdentifySampleFilter-D6`). The existing flat-image tests disable hole filling. This finding is from source inspection, not a new execution.
+The original CCL boundary rule marked every false component on a flat image as exterior. CCL and BFS now ignore singleton axes. The unit-dimensions regression rotates the same enclosed hole through XY, XZ and YZ. It checks every bool and uint8 mask value with filling off and on, including a false corner that must remain exterior (D6).
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
