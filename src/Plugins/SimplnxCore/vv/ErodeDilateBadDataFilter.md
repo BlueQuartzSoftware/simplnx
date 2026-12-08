@@ -19,7 +19,7 @@
 | Code paths enumerated | 24 of 34 exercised. Cancellation, I/O failures, non-positive iterations and a partly zero geometry have no direct fixtures. |
 | Tests today | 11 test cases: 10 ordinary cases cover comparisons, ignored arrays, validation and conversion; 1 hidden case generates inputs. |
 | Exemplar archive | `6_6_erode_dilate_test.tar.gz` supplies inputs and stored outputs from a local proof version. The archive is a regression reference. |
-| Legacy comparison | Not run on the current algorithm; the saved comparison has no recorded run date. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran all 28 cases in-core and out-of-core. Both modes agree. All 28 outputs changed from the archived intermediate direction fix (Part 2 D1). FeatureIds and Misc now match stock DREAM.3D v6.5.171 in all 28 cases. |
 | Bug flags | `ErodeDilateBadDataFilter-D2` |
 | V&V phase | Complete. The non-positive iteration defect remains open. |
 
@@ -53,7 +53,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fix for `Ero
 
 ## Code path coverage
 
-24 of 34 paths exercised. Each uncovered row states the missing fixture.
+24 of 34 paths exercised. The algorithm has no separate out-of-core branch. Each uncovered row states the missing fixture.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ErodeDilateBadData.cpp` (312 lines), `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ErodeDilateBadDataFilter.cpp` (212 lines), `src/simplnx/Utilities/NeighborUtilities.hpp` (632 lines), and `src/simplnx/Utilities/SliceBufferedTransfer.hpp` (364 lines).
 
@@ -98,7 +98,7 @@ Test names below omit the common `SimplnxCore::ErodeDilateBadDataFilter` prefix.
 
 ## Test inventory
 
-All ordinary cases are in `src/Plugins/SimplnxCore/test/ErodeDilateBadDataTest.cpp`. All pass in CI. The hidden generator is in `src/Plugins/SimplnxCore/test/ErodeDilateBadDataGeneratorTest.cpp`.
+All ordinary cases are in `src/Plugins/SimplnxCore/test/ErodeDilateBadDataTest.cpp`. The ordinary cases passed in both builds on 2026-12-07. The out-of-core build also passed `Small Correctness` and `200x200x200 Large OOC` from the SimplnxOoc repository. The hidden generator is in `src/Plugins/SimplnxCore/test/ErodeDilateBadDataGeneratorTest.cpp`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -106,11 +106,11 @@ All ordinary cases are in `src/Plugins/SimplnxCore/test/ErodeDilateBadDataTest.c
 | `SimplnxCore::ErodeDilateBadDataFilter(Erode) Expanded` | new-for-V&V | Compares all 32 FeatureIds and Misc values with stored constants for seven direction combinations and one or two iterations: 14 cases. |
 | `SimplnxCore::ErodeDilateBadDataFilter(Dilate) Expanded` | new-for-V&V | Same 14-case sweep for dilation. Both sweeps skip all-directions-off; `No Direction` checks its rejection. |
 | `SimplnxCore::ErodeDilateBadDataFilter Ignored Path` | new-for-V&V | Checks unchanged Misc for both operations. This is a Class 4 invariant. Also compares every FeatureId with the one-iteration, all-direction exemplar for that operation. |
-| `SimplnxCore::ErodeDilateBadDataFilter: Preflight Feature Data Modification Warning` | kept | Checks valid preflight, warning `-14600` and the feature-data warning value. |
+| `SimplnxCore::ErodeDilateBadDataFilter: Preflight Feature Data Modification Warning` | kept | Added by #1748. Checks valid preflight, warning `-14600` and the feature-data warning value. |
 | `SimplnxCore::ErodeDilateBadDataFilter No Direction` | new-for-V&V | Checks error `-14601` for both operations and one or two iterations with all axes disabled. |
 | `SimplnxCore::ErodeDilateBadDataFilter No Dimensions` | new-for-V&V | Checks error `-14602` for dimensions `{0,0,0}` with all direction flags enabled. |
-| `SimplnxCore::ErodeDilateBadDataFilter: Strict Feature Ids` | new-for-V&V | Three sections check valid placement and exact errors `-14605` and `-14604`, including diagnostic paths. |
-| `SimplnxCore::ErodeDilateBadDataFilter: Ignored Array Cell AM Alias` | new-for-V&V | Selects FeatureIds and an ignored array through an alias. Checks modification actions, unchanged ignored values and changed FeatureIds. |
+| `SimplnxCore::ErodeDilateBadDataFilter: Strict Feature Ids` | kept | Added by #1829. Three sections check valid placement and exact errors `-14605` and `-14604`, including diagnostic paths. |
+| `SimplnxCore::ErodeDilateBadDataFilter: Ignored Array Cell AM Alias` | kept | Added by #1829. Selects FeatureIds and an ignored array through an alias. Checks modification actions, unchanged ignored values {10,20,30,40}, four zero FeatureIds and the shared Cell matrix identity. |
 | `SimplnxCore::ErodeDilateBadDataFilter: SIMPL Backwards Compatibility` | kept | Generated `6_4` and `6_5` variants check one filter, its UUID, empty comments, the operation, iteration count, axes, geometry and FeatureIds paths and the two ignored paths (Confidence and Intensity). They do not execute morphology. |
 | `SimplnxCore::ErodeDilateBadDataFilter: Generate Test Data` | kept | Hidden (`[.GenerateTestData]`). Writes 20×20×20 and 200×200×200 synthetic inputs; does not execute morphology. |
 
