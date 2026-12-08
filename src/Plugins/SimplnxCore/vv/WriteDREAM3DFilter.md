@@ -16,8 +16,8 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite of DREAM.3D v6.5.171 `DataContainerWriter`. SIMPLNX writes the version 8 HDF5 layout, with atomic file replacement and optional compression. |
 | Oracle (confirmed) | Class 1 constructed values, HDF5 layout checks and XDMF filename checks, with a Class 4 compression-size check. The ordinary tests in `test/DREAM3DFileTest.cpp` encode these checks. All pass in CI. |
-| Code paths enumerated | 16 of 21 exercised. Failure injection, detached-pipeline, cancellation and hidden storage-boundary paths have no ordinary-test witness. |
-| Tests today | 25 test cases in the shared file (24 ordinary, 1 hidden storage-boundary) and 1 pipeline-state integration case. They cover writing, reading, compression, geometry ownership, sidecar failure, pipeline state and SIMPL conversion. |
+| Code paths enumerated | 17 of 21 exercised: the ordinary test cases and, in the out-of-core build, the hidden storage-boundary case. Failure injection, detached-pipeline and cancellation paths have no test. |
+| Tests today | 25 test cases in the shared file (24 ordinary, 1 hidden storage-boundary case that the out-of-core build runs) and 1 pipeline-state integration case. They cover writing, reading, compression, geometry ownership, sidecar failure, pipeline state and SIMPL conversion. |
 | Exemplar archive | None for writer verification. The writer fixtures construct their input and expected values in C++. |
 | Legacy comparison | Not run — comparison artifacts are not available. |
 | Bug flags | None |
@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `W
 
 ## Code path coverage
 
-16 of 21 paths exercised. The table distinguishes ordinary-test coverage from failure paths and the hidden storage-boundary fixture.
+17 of 21 paths exercised. The algorithm has no separate out-of-core branch; the hidden storage-boundary case checks the shared HDF5 writer with out-of-core input stores.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/WriteDREAM3D.cpp` (105 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/WriteDREAM3DFilter.cpp` (142 lines). Shared I/O checks use `src/simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.cpp` (3518 lines).
 
@@ -80,23 +80,23 @@ Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/WriteDREAM3D
 | 17 | XDMF | Enabled → rename the sidecar successfully | [Single-file import/export test](../test/DREAM3DFileTest.cpp#L1453) exercises the rename; [Pipeline and XDMF combinations test](../test/DREAM3DFileTest.cpp#L1261) checks references from the shared writer |
 | 18 | XDMF | Sidecar replacement fails after the main file is committed → error `-78500` with partial-save advice and the system error | `SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement`. An existing directory blocks the sidecar path |
 | 19 | XDMF | Disabled → skip sidecar rename | `WriteDREAM3DFilter:Valid Parameters`; `WriteDREAM3DFilter: Compression_Off_IsContiguous` |
-| 20 | Storage boundary | Write a full source chunk and one extra tuple | *Not directly tested. The dedicated `SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle` is hidden and requires the HDF5-OOC manager.* |
+| 20 | Storage boundary | Write a full source chunk and one extra tuple | `SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle` — hidden; the out-of-core build runs it through `SimplnxCoreOocStoreContracts` |
 | 21 | Cancellation | Cancellation after a successful write → return `-1` before file replacement | *Not directly tested. No fixture sets the cancellation flag at this point.* |
 
 ## Test inventory
 
-`src/Plugins/SimplnxCore/test/DREAM3DFileTest.cpp` contains 25 of the cases below. Its other 16 TEST_CASEs are read-side or core cases outside this V&V. The pipeline-state integration case is in `src/Plugins/SimplnxCore/test/PipelineTest.cpp`. Core cases in `test/PipelineSaveTest.cpp` check pipeline copies, segments, value operations and placeholder state (`Pipeline persistent state: filter deep copy`, `deep copy and segments`, `value operations`, `placeholder JSON loading`, `placeholder copies current disabled state` and `placeholder keeps malformed disabled payload`). The ordinary cases run in the in-core configuration. All pass in CI. Linked test labels point to the exact declarations in `DREAM3DFileTest.cpp`.
+`src/Plugins/SimplnxCore/test/DREAM3DFileTest.cpp` contains 25 of the cases below. Its other 15 TEST_CASEs are read-side or core cases outside this V&V. The pipeline-state integration case is in `src/Plugins/SimplnxCore/test/PipelineTest.cpp`. Core cases in `test/PipelineSaveTest.cpp` check pipeline copies, segments, value operations and placeholder state (`Pipeline persistent state: filter deep copy`, `deep copy and segments`, `value operations`, `placeholder JSON loading`, `placeholder copies current disabled state` and `placeholder keeps malformed disabled payload`). On 2026-12-07 the ordinary cases passed in the in-core and out-of-core builds, and the hidden case passed in the out-of-core build. Linked test labels point to the exact declarations in `DREAM3DFileTest.cpp`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `WriteDREAM3DFilter:Invalid Parameters` | kept | Rejects an empty output path and compression level 0 when compression is enabled. |
-| `SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle` | new-for-V&V | Hidden. Direct HDF5 reads compare 262,148 uint32 values across a 65,536-tuple boundary, with compression off and on; checks the deflate flag. |
+| `SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle` | kept | Added by #1750. Hidden; runs in the out-of-core build through the `SimplnxCoreOocStoreContracts` ctest entry. Direct HDF5 reads compare 262,148 uint32 values across a 65,536-tuple boundary, with compression off and on; checks the deflate flag. |
 | `WriteDREAM3DFilter:Valid Parameters` | kept | Executes the filter and checks constructed values, geometry links and tuple shapes after reading the result. |
 | [Pipeline and XDMF combinations test](../test/DREAM3DFileTest.cpp#L1261) | kept | Calls the shared writer for four pipeline/sidecar combinations. Checks XDMF filename prefixes when enabled. |
 | [FileData overload test](../test/DREAM3DFileTest.cpp#L1282) | new-for-V&V | Calls the FileData overload and checks pipeline size, constructed values and tuple shapes after reading. |
 | [Invalid-file test](../test/DREAM3DFileTest.cpp#L1307) | kept | Checks failure for an empty path in all four pipeline/sidecar combinations. |
-| `SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement` | new-for-V&V | An existing directory at the sidecar path blocks the replacement. Checks one error `-78500`, a message that starts "The .dream3d file '…' was saved. Its .xdmf file '…' could not be saved.", a regular `.dream3d` file and the unchanged sidecar directory. |
-| `SimplnxCore::Pipeline persistent state: write extract replay` | new-for-V&V | In `PipelineTest.cpp`. Writes an empty DataStructure after a disabled reader with a missing input file, with fixed comments on both filters. Checks the disabled flags and comments in the embedded JSON, extracts the pipeline with `ExtractPipelineToFileFilter`, then preflights and executes it. The missing reader must stay skipped; an enabled reader makes the replay fail. It does not check out-of-core storage of real arrays. Pins the `WriteDREAM3DFilter-D5` fix. |
+| `SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement` | kept | Added by #1990. An existing directory at the sidecar path blocks the replacement. Checks one error `-78500`, a message that starts "The .dream3d file '…' was saved. Its .xdmf file '…' could not be saved.", a regular `.dream3d` file and the unchanged sidecar directory. |
+| `SimplnxCore::Pipeline persistent state: write extract replay` | kept | Added by #1974. In `PipelineTest.cpp`. Writes an empty DataStructure after a disabled reader with a missing input file, with fixed comments on both filters. Checks the disabled flags and comments in the embedded JSON, extracts the pipeline with `ExtractPipelineToFileFilter`, then preflights and executes it. The missing reader must stay skipped; an enabled reader makes the replay fail. It does not check out-of-core storage of real arrays. Pins the `WriteDREAM3DFilter-D5` fix. |
 | `WriteDREAM3DFilter:Unwritable DataObject Type` | new-for-V&V | A GridMontage has no registered HDF5 factory. Checks error `-5` and no destination file. |
 | [File I/O test](../test/DREAM3DFileTest.cpp#L1369) | kept | Checks arrays, scalar values, eight geometry types and links, pipeline size and filter names; validates XDMF filename prefixes. |
 | `DREAM3DFileTest::StringArray` | kept | Writes and reads `foo`, `bar`, `baz` through the filters and compares every string. |
