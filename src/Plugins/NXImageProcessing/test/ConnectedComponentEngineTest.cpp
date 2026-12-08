@@ -1149,7 +1149,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: bounded true-2-D cancell
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
-TEST_CASE("NXImageProcessing::ConnectedComponentEngine: small legacy zero and reuse consequence model", "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
+TEST_CASE("NXImageProcessing::ConnectedComponentEngine: small legacy zero and reuse consequence model", "[NXImageProcessing][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
   // Literal wrapped IDs in a tiny real uint32 union-find. This is not a 2^32-entry forest execution.
   const IFilter::MessageHandler handler;
@@ -1178,7 +1178,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: small legacy zero and re
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: tiled zero-neighbor consequence model preserves a foreground root",
-          "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
+          "[NXImageProcessing][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
   const bool fullyConnected = GENERATE(false, true);
   DataStore<int32> inputStore(ShapeType{1, 2, 3}, ShapeType{1}, 0);
@@ -1234,7 +1234,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: tiled zero-neighbor cons
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: capacity warning context retains independent delivered diagnostics",
-          "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
+          "[NXImageProcessing][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
   if constexpr(std::numeric_limits<usize>::max() <= std::numeric_limits<uint32>::max())
   {
@@ -1258,7 +1258,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: capacity warning context
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: seeded warning context survives resident retry copy error and cancellation",
-          "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
+          "[NXImageProcessing][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
   if constexpr(std::numeric_limits<usize>::max() <= std::numeric_limits<uint32>::max())
   {
@@ -1317,7 +1317,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: seeded warning context s
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 and simplnx assertion macros trigger these checks.
 TEST_CASE("NXImageProcessing::ConnectedComponentEngine: allocation addressability and I/O failures remain errors under both policies",
-          "[NXImageProcessing][Issue1874][ConnectedComponentImageFilter][ConnectedComponentEngine]")
+          "[NXImageProcessing][ConnectedComponentImageFilter][ConnectedComponentEngine]")
 {
   const auto handling = GENERATE(LabelConversionHandling::Error, LabelConversionHandling::WarnAndContinueLegacy);
   const auto fault = GENERATE(ConnectedComponentReadFaultType::Error, ConnectedComponentReadFaultType::BadAllocOnce, ConnectedComponentReadFaultType::LengthError);

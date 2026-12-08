@@ -27,8 +27,7 @@
 using namespace nx::core;
 
 // An angle at zero is pi/2 radians, independently of the input's integer width or signedness.
-TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer zero produces float32 radians", "[NXImageProcessing][Issue1874][AcosImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64,
-                   uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer zero produces float32 radians", "[NXImageProcessing][AcosImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -48,7 +47,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer zero produces fl
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: floating input retains type and propagates domain NaN", "[NXImageProcessing][Issue1874][AcosImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: floating input retains type and propagates domain NaN", "[NXImageProcessing][AcosImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -77,8 +76,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: floating input retains t
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer endpoints and invalid values produce floating angles", "[NXImageProcessing][Issue1874][AcosImageFilter]", int8, uint8, int16, uint16,
-                   int32, uint32, int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer endpoints and invalid values produce floating angles", "[NXImageProcessing][AcosImageFilter]", int8, uint8, int16, uint16, int32,
+                   uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -116,7 +115,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: integer endpoints and in
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: adjacent domain boundaries remain distinct", "[NXImageProcessing][Issue1874][AcosImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: adjacent domain boundaries remain distinct", "[NXImageProcessing][AcosImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -143,7 +142,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AcosImageFilter: adjacent domain boundari
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::AcosImageFilter: mapped multi-component output preserves tuple shape", "[NXImageProcessing][Issue1874][AcosImageFilter]")
+TEST_CASE("NXImageProcessing::AcosImageFilter: mapped multi-component output preserves tuple shape", "[NXImageProcessing][AcosImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);

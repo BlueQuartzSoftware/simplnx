@@ -28,8 +28,7 @@
 using namespace nx::core;
 
 // The principal angle at integer one is pi/2 radians for every integer width and signedness.
-TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer one produces float32 radians", "[NXImageProcessing][Issue1874][AsinImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64,
-                   uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer one produces float32 radians", "[NXImageProcessing][AsinImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -47,8 +46,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer one produces flo
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer endpoints and invalid values produce floating angles", "[NXImageProcessing][Issue1874][AsinImageFilter]", int8, uint8, int16, uint16,
-                   int32, uint32, int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer endpoints and invalid values produce floating angles", "[NXImageProcessing][AsinImageFilter]", int8, uint8, int16, uint16, int32,
+                   uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -85,7 +84,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer endpoints and in
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: floating input retains type and principal angles", "[NXImageProcessing][Issue1874][AsinImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: floating input retains type and principal angles", "[NXImageProcessing][AsinImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -117,7 +116,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: floating input retains t
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: adjacent domain boundaries remain distinct", "[NXImageProcessing][Issue1874][AsinImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: adjacent domain boundaries remain distinct", "[NXImageProcessing][AsinImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -143,7 +142,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: adjacent domain boundari
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::AsinImageFilter: mapped multi-component output preserves tuple shape", "[NXImageProcessing][Issue1874][AsinImageFilter]")
+TEST_CASE("NXImageProcessing::AsinImageFilter: mapped multi-component output preserves tuple shape", "[NXImageProcessing][AsinImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);

@@ -234,7 +234,7 @@ std::vector<TLabel> MakeNegativeMarkerField(usize dx, usize dy, usize dz)
 }
 } // namespace
 
-TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker conversion policy defaults to Error", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker conversion policy defaults to Error", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]")
 {
   const WsFilterType filter;
   REQUIRE((filter.parametersVersion() == 2));
@@ -251,8 +251,8 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: mark
   REQUIRE((defaultArguments.value<ChoicesParameter::ValueType>(policyKey) == 0));
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: native lossless seeds propagate exactly",
-                   "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]", int8, uint8, int16, uint16, int32, uint32, int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: native lossless seeds propagate exactly", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]",
+                   int8, uint8, int16, uint16, int32, uint32, int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -281,7 +281,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFil
 }
 
 TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: lossy markers have literal legacy flood results",
-                   "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]", int64, uint64)
+                   "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]", int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -301,8 +301,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFil
   }
 }
 
-TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: first lossy marker leaves its batch unwritten",
-          "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: first lossy marker leaves its batch unwritten", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -328,8 +327,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: firs
   CHECK((destination.getValue(k_ChangedIndex) == 99));
 }
 
-TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker warning survives an output write failure",
-          "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: marker warning survives an output write failure", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -350,7 +348,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: mark
   CHECK((result.warnings().front().message.find("4294967297 restores as 1") != std::string::npos));
 }
 
-TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: saved policies and version 1 arguments", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: saved policies and version 1 arguments", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]")
 {
   const WsFilterType filter;
   const std::string key = WsFilterType::k_MarkerIdConversionHandling_Key.str();
@@ -382,7 +380,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: save
   }
 }
 
-TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: omitted policy stops before flooding", "[NXImageProcessing][Issue1874][MorphologicalWatershedFromMarkersImageFilter]")
+TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: omitted policy stops before flooding", "[NXImageProcessing][MorphologicalWatershedFromMarkersImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);

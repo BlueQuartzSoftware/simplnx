@@ -29,8 +29,8 @@
 
 using namespace nx::core;
 
-TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: integer radians produce signed fractional float32 responses", "[NXImageProcessing][Issue1874][TanImageFilter]", int8, uint8, int16, uint16,
-                   int32, uint32, int64, uint64)
+TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: integer radians produce signed fractional float32 responses", "[NXImageProcessing][TanImageFilter]", int8, uint8, int16, uint16, int32, uint32,
+                   int64, uint64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -84,7 +84,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: integer radians produce s
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: floating responses retain type signed zero and finite near-pole values", "[NXImageProcessing][Issue1874][TanImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: floating responses retain type signed zero and finite near-pole values", "[NXImageProcessing][TanImageFilter]", float32, float64)
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
@@ -131,7 +131,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::TanImageFilter: floating responses retain
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve shape and component order", "[NXImageProcessing][Issue1874][TanImageFilter]")
+TEST_CASE("NXImageProcessing::TanImageFilter: integer vector tuples preserve shape and component order", "[NXImageProcessing][TanImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);

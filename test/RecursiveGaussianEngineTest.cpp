@@ -192,7 +192,7 @@ TEST_CASE("RecursiveGaussianEngine: scalar and four-line stores round the exact 
   }
 }
 
-TEST_CASE("RecursiveGaussianEngine: selected plane sinks retain successful warnings before error or cancellation", "[simplnx][RecursiveGaussianEngine][Issue1874]")
+TEST_CASE("RecursiveGaussianEngine: selected plane sinks retain successful warnings before error or cancellation", "[simplnx][RecursiveGaussianEngine]")
 {
   constexpr int32 k_SinkFailure = -23694;
   constexpr int32 k_SinkWarning = -23695;
@@ -237,7 +237,7 @@ TEST_CASE("RecursiveGaussianEngine: selected plane sinks retain successful warni
   }
 }
 
-TEST_CASE("RecursiveGaussianEngine: selected tiled transfers keep prior row warnings on failure", "[simplnx][RecursiveGaussianEngine][Issue1874]")
+TEST_CASE("RecursiveGaussianEngine: selected tiled transfers keep prior row warnings on failure", "[simplnx][RecursiveGaussianEngine]")
 {
   const bool write = GENERATE(false, true);
   SmoothingTransferStore<float32> store(8, 0.0F, {.read_at = write ? usize{0} : usize{2}, .write_at = write ? usize{2} : usize{0}});

@@ -216,7 +216,7 @@ Arguments CreateUnusedFeatureArguments(bool saveCentralMoments)
 }
 } // namespace
 
-TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Unused feature regression 1775", "[SimplnxCore][ComputeMomentInvariants2DFilter][Issue1775]")
+TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Unused feature regression 1775", "[SimplnxCore][ComputeMomentInvariants2DFilter]")
 {
   const auto appPtr = Application::GetOrCreateInstance();
   REQUIRE((appPtr != nullptr));
@@ -306,7 +306,7 @@ TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Unused feature regressi
   }
 }
 
-TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Cancel after non-XY rectangle", "[SimplnxCore][ComputeMomentInvariants2DFilter][Issue1775]")
+TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Cancel after non-XY rectangle", "[SimplnxCore][ComputeMomentInvariants2DFilter]")
 {
   const auto appPtr = Application::GetOrCreateInstance();
   REQUIRE((appPtr != nullptr));

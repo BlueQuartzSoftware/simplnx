@@ -535,7 +535,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: preflight r
 }
 
 // NOLINTBEGIN(bugprone-chained-comparison,cppcoreguidelines-avoid-do-while) Catch2 assertions and simplnx result macros.
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: nonpositive and nonfinite X and Y sigma fail preflight", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: nonpositive and nonfinite X and Y sigma fail preflight", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -650,8 +650,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: a single sl
   REQUIRE(image_integration::Read<float32>(dataStructure, input.replaceName("Output"), {1, 4, 4}, scope) == std::vector<float32>(16, 7.0F));
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: mapped point cloud final depth determines active Gaussian axes",
-          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: mapped point cloud final depth determines active Gaussian axes", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -727,7 +726,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: mapped poin
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: pipeline validates spacing after resampling", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: pipeline validates spacing after resampling", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
@@ -805,8 +804,8 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: pipeline va
   }
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: constants retain type shape and selected endpoint behavior",
-                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", int8, int16, int32, int64, float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: constants retain type shape and selected endpoint behavior", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]",
+                   int8, int16, int32, int64, float32, float64)
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope algorithmScope(scenario);
@@ -873,7 +872,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: co
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: float64 output retains float32 interpass precision", "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: float64 output retains float32 interpass precision", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope algorithmScope(scenario);
@@ -895,8 +894,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: float64 out
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: direct and buffered terminal conversion follow literal expectations",
-          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: direct and buffered terminal conversion follow literal expectations", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   const bool buffered = GENERATE(false, true);
   const std::array<float32, 6> input{93.75F, 127.75F, 128.0F, -128.75F, -129.0F, -93.75F};
@@ -914,8 +912,8 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: direct and 
   REQUIRE(output.getValue(0) == expected.at(fixture));
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: floating terminal values retain nonfinite behavior",
-                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", float32, float64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: floating terminal values retain nonfinite behavior", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]",
+                   float32, float64)
 {
   const bool buffered = GENERATE(false, true);
   DataStore<float32> source(ShapeType{4}, ShapeType{1}, 93.75F);
@@ -938,8 +936,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: fl
   REQUIRE(std::isnan(output.getValue(3)));
 }
 
-TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: terminal nonfinite integer errors and binary64 boundaries",
-                   "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]", int32, int64)
+TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: terminal nonfinite integer errors and binary64 boundaries", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]",
+                   int32, int64)
 {
   const bool buffered = GENERATE(false, true);
   const bool nonfinite = GENERATE(false, true);
@@ -968,8 +966,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: te
   }
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident conversion counts sparse results across worker blocks",
-          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident conversion counts sparse results across worker blocks", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   constexpr usize k_ValueCount = 8192;
   constexpr int8 k_Sentinel = -77;
@@ -999,7 +996,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident co
 }
 
 TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: sparse nonfinite outputs skip failed batches and preserve successful writes",
-          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+          "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   constexpr usize k_ValueCount = 20;
   constexpr int8 k_Sentinel = -77;
@@ -1040,8 +1037,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: sparse nonf
   }
 }
 
-TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: clipping warning survives later transfer failure and cancellation",
-          "[NXImageProcessing][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: clipping warning survives later transfer failure and cancellation", "[NXImageProcessing][SmoothingRecursiveGaussianImageFilter]")
 {
   const usize outcome = GENERATE(usize{0}, usize{1}, usize{2});
   std::atomic_bool shouldCancel{false};
@@ -1112,7 +1108,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: failing out
 }
 
 TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: resident integration feeds quantitative gradient",
-          "[NXImageProcessing][ImageFilterIntegration][Issue1874][SmoothingRecursiveGaussianImageFilter]")
+          "[NXImageProcessing][ImageFilterIntegration][SmoothingRecursiveGaussianImageFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   unit_test::AlgorithmTestScope scope(scenario);

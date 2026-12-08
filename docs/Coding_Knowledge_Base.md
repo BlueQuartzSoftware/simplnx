@@ -89,6 +89,7 @@ repository, but contains no code from one.
   - [Give Catch2 a bool when you compare file times](#give-catch2-a-bool-when-you-compare-file-times)
   - [Never put a semicolon in a Catch2 test case name](#never-put-a-semicolon-in-a-catch2-test-case-name)
   - [Define shared test helpers in a source file, not inline in a header](#define-shared-test-helpers-in-a-source-file-not-inline-in-a-header)
+  - [Do not tag a test with an issue number](#do-not-tag-a-test-with-an-issue-number)
 
 ---
 
@@ -1655,6 +1656,32 @@ class type has a separate copy in every object, built when the test starts.
 definitions in `UnitTestCommon.cpp`. A helper that targets without the library's sources also use stays in its header:
 `ProcessTestProfile.hpp` serves `simplnx::TestProfile` targets, and `ItkGoldenTestUtils.hpp` serves
 `NXImageProcessingBenchmark`, which does not compile `UnitTestCommon.cpp`.
+
+### Do not tag a test with an issue number
+
+**Rule:** do not add a Catch2 tag that names an issue or a pull request, such as `[Issue1874]`. A test's tags name what
+it tests: the plugin, the filter or class, and `[OOC]` when the test needs out-of-core storage. When a test checks a
+reported defect, name the issue in a comment that says what the test checks. The commit and the pull request link the
+issue as well. This applies to simplnx, its plugins, SimplnxOoc and DREAM3D-NX.
+
+**Example of the broken rule:** the tests for the numeric-range fixes of issue #1874 tagged 143 cases in 17 simplnx test
+files `[Issue1874]`, and 47 cases in 18 SimplnxOoc test files. Two cases in `ComputeMomentInvariants2DTest.cpp` carried
+`[Issue1775]`. The review of SimplnxOoc PR #74 then asked for the tag on a new test only because the test next to it
+had one. PR #2077 and
+SimplnxOoc PR #80 removed all of them.
+
+**Why:** nothing reads these tags. The build turns only `[OOC]` into a ctest label (`cmake/DiscoverTests.cmake`), and
+tests run through ctest, which selects by test name or label, not by Catch2 tag. An issue tag groups tests by the
+history of a change instead of by what they test, and it stays on the test after the issue closes. Each one makes the
+tag string longer, and it adds a conflict to every open pull request that changes the same tag string.
+
+**What to look for:**
+
+- A tag that is an issue or pull request number: `[Issue1874]`, `[PR2052]`, `[GH1898]`.
+- A review comment that asks for an issue tag so that a test matches the tests near it.
+
+**Pattern to use:** the comment above `CheckMeshIntegrity` in `M3CSurfaceMeshingTest.cpp`, which names issue #1706 next
+to the check that covers it, and the tags of the test cases in that file.
 
 ---
 
