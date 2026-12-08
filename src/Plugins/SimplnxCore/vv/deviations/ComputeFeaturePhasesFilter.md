@@ -20,7 +20,7 @@ Part 1 lists the three differences from `FindFeaturePhases` in DREAM.3D v6.5.171
 
 **Recommendation:** Trust SIMPLNX. Treat feature zero as background, not as a measured phase for a positive feature.
 
-**Evidence:** `Valid: Feature 0 Skip` checks output `[0,1,2]`. `Valid: Gap Feature Stays Zero` checks the separate unused-feature rule. Source comparison uses DREAM.3D tag `v6.5.171`, `Source/Plugins/Generic/GenericFilters/FindFeaturePhases.cpp`, and each SIMPLNX release source listed in `../provenance/ComputeFeaturePhasesFilter.md`. `vv_work:ComputeFeaturePhasesFilter/compare_outputs.py` specifies Case C expectations but is not a saved execution result.
+**Evidence:** `Valid: Feature 0 Skip` checks output `[0,1,2]`. `Valid: Gap Feature Stays Zero` checks the separate unused-feature rule. Source comparison uses DREAM.3D tag `v6.5.171`, `Source/Plugins/Generic/GenericFilters/FindFeaturePhases.cpp`, and each SIMPLNX release source listed in `../provenance/ComputeFeaturePhasesFilter.md`. `vv_work:ComputeFeaturePhasesFilter/compare_outputs.py` compares the archived feature-phase arrays. They match in A and B. In C the archived legacy array is [2,1,2,1] and the DREAM3D-NX array is [0,1,2,1]. On 2026-12-07 both storage modes reproduced all three archived DREAM3D-NX outputs (`vv_work:ComputeFeaturePhasesFilter/recheck_2026-12-07/`).
 
 ---
 
