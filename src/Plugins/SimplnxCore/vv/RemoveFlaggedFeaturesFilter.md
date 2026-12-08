@@ -19,9 +19,9 @@
 | Code paths enumerated | 33 of 51 exercised. Gaps cover defensive failures, some cancellation checkpoints and inputs absent from the fixtures. |
 | Tests today | 30 test cases cover all three operations, fill on/off, errors, progress, shared paths, Feature Attribute Matrix exclusion from extracted geometries and SIMPL conversion. All pass in CI. |
 | Exemplar archive | `6_5_test_data_1_v2.tar.gz` supplies Small IN100 input. Expected outputs are derived in the tests. |
-| Legacy comparison | Not run for the current algorithm. The DREAM.3D v6.5.171 comparison dated 2026-09-02 predates algorithm changes, including the removal of the Feature Attribute Matrix from extracted geometries; its results are in provenance. |
+| Legacy comparison | DREAM3D-NX repeated nine cases in-core and out-of-core on 2026-12-07. Seven outcomes are unchanged: five removal outputs and the C and D errors (-45436 and -45435, D3 and D4). In B and F extraction the crop now omits the feature matrix and its children (Part 1 D7, Part 2 D10). All eight common arrays in each extraction match stock DREAM.3D v6.5.171. |
 | Bug flags | None. |
-| V&V phase | Oracle and source checks are complete. A legacy comparison with the current algorithm remains open. |
+| V&V phase | Oracle, source checks and the current legacy comparison are complete. |
 
 ## Summary
 
@@ -60,7 +60,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-33 of 51 paths exercised. Each gap is listed below. Direct and Scanline tests use in-memory stores.
+33 of 51 paths exercised. Each gap is listed below. The parity tests in this repository use in-memory stores. The SimplnxOoc case `HDF5 fill sibling dispatch and parity` also exercises Scanline with disk-backed sibling arrays.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeatures.cpp` (48 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesDirect.cpp` (566 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesScanline.cpp` (839 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/RemoveFlaggedFeaturesCommon.hpp` (191 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/RemoveFlaggedFeaturesFilter.cpp` (244 lines).
 
@@ -103,7 +103,7 @@ Test names below omit the `SimplnxCore::RemoveFlaggedFeaturesFilter:` or `Simpln
 | 33 | (a) Preflight | *Remove* or *Extract then Remove* with fill on, and an Attribute Arrays to Ignore entry is not in the selected geometry's Cell Attribute Matrix -> error `-9894` | `Strict Feature Ids` — rejects misplaced ignored arrays only when removal and fill are enabled. |
 | 34 | (d) Fill, (e) Compaction | Feature Ids or ignored arrays selected through a second path to the Cell Attribute Matrix -> modifications are reported on the geometry's Cell path, ignored arrays are untouched, and only the selected Feature Attribute Matrix is compacted | `Shared Cell Paths and Selected Feature Matrix` — both Cell paths. |
 | 35 | Dispatch | Direct algorithm, including scalar, vector and Boolean copies | `fill direct and scanline parity` |
-| 36 | Dispatch | Scanline algorithm, including slice transfers and final slice | `fill direct and scanline parity`; `Class 1 Oracle - Fill majority vote and second iteration (3x3x3)` |
+| 36 | Dispatch | Scanline algorithm, including slice transfers and final slice | SimplnxOoc: `HDF5 fill sibling dispatch and parity`; `fill direct and scanline parity`; `Class 1 Oracle - Fill majority vote and second iteration (3x3x3)` |
 | 37 | Extract | Progress reaches 100 before the success message | `Extraction progress completes` |
 | 38 | Extract | Cancellation before delegated crop execution suppresses completion | `Extraction progress does not complete after cancellation` |
 | 39 | Preflight | Stale feature-array preflight value only for operations that remove features; it names the Feature Data Arrays and leaves out NeighborLists | `Preflight Stale Arrays` |
@@ -121,6 +121,8 @@ Test names below omit the `SimplnxCore::RemoveFlaggedFeaturesFilter:` or `Simpln
 | 51 | (b) Extract | The selected Feature Attribute Matrix is also linked inside another child group of the geometry -> no link to it is copied into an extracted geometry; other Attribute Matrices in that group are copied | `Extraction excludes nested Feature AM aliases`: both extraction operations and both algorithm paths |
 
 ## Test inventory
+
+All 30 cases passed in both builds on 2026-12-07. The out-of-core build also passed the SimplnxOoc case named in row 36.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -140,8 +142,8 @@ Test names below omit the `SimplnxCore::RemoveFlaggedFeaturesFilter:` or `Simpln
 | `SimplnxCore::RemoveFlaggedFeaturesFilter: Class 1 Oracle - Extract zero-pads names and handles several features` | new-for-V&V | Features 3 and 11: two-digit names, exact crops and cell values, and no Feature Attribute Matrix in either crop; no geometry for unflagged features. |
 | `SimplnxCore::RemoveFlaggedFeaturesFilter: Extract - flagged feature with no cells is skipped with a warning` | new-for-V&V | Two empty features: one warning `-53905` naming both; only the populated feature is extracted (D6). |
 | `SimplnxCore::RemoveFlaggedFeaturesFilter: Class 1 Oracle - Extract then Remove with fill` | new-for-V&V | Fixture B: crop uses the original values and has no Feature Attribute Matrix; removal then fills and compacts the original geometry. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Stale Arrays` | kept | Replaces `Preflight Stale Arrays Only When Modifying`. One dynamic section per operation, with a NeighborList in the Feature Attribute Matrix: the `Stale Arrays` value appears once for Remove and Extract then Remove, names the Feature Data Arrays and leaves out the NeighborList; it is absent for Extract. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Error - flag array parent is not an Attribute Matrix (-9895)` | new-for-V&V | Flag array under a plain DataGroup: preflight error `-9895`. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Stale Arrays` | kept | Added by #1913. Replaces `Preflight Stale Arrays Only When Modifying`. One dynamic section per operation, with a NeighborList in the Feature Attribute Matrix: the `Stale Arrays` value appears once for Remove and Extract then Remove, names the Feature Data Arrays and leaves out the NeighborList; it is absent for Extract. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Error - flag array parent is not an Attribute Matrix (-9895)` | kept | Added by #1829. Flag array under a plain DataGroup: preflight error `-9895`. |
 | `SimplnxCore::RemoveFlaggedFeaturesFilter: Preflight Warning - NeighborLists are removed (-5558)` | new-for-V&V | Remove and Extract then Remove dynamic sections: exactly one `-5558` warning and NeighborList deletion; Extract preserves it (D9). |
 | `SimplnxCore::RemoveFlaggedFeaturesFilter: Class 4 Invariants - Small IN100 remove small features with fill` | new-for-V&V | Small IN100: flags 275 features and checks compaction, valid IDs, phase agreement, NeighborList removal and conservation of 8,535 filled cells. |
 | `SimplnxCore::RemoveFlaggedFeatures: Test Remove Algorithm` | kept | Fill disabled: exact 4×4×1 FeatureIds and compacted feature values. |
@@ -149,11 +151,11 @@ Test names below omit the `SimplnxCore::RemoveFlaggedFeaturesFilter:` or `Simpln
 | `SimplnxCore::RemoveFlaggedFeatures: fill direct and scanline parity` | kept | Direct and Scanline scenarios: exact IDs, two-component int32 copies, Boolean copies and compacted feature values. |
 | `SimplnxCore::RemoveFlaggedFeatures: fill terminates with background zeros present` | kept | Watchdog guards termination; no negative IDs remain and only the two removed cells change. |
 | `SimplnxCore::RemoveFlaggedFeatures: Test Extract then Remove Algorithm` | kept | Fill disabled: exact extracted IDs, no Feature Attribute Matrix in the extracted geometry, and removal/compaction in the original geometry. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids` | new-for-V&V | All three operations: Cell and Feature Attribute Matrix placement, shared paths, ignored-array validation and fill-disabled acceptance. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selected Feature Matrix` | new-for-V&V | Both Cell paths: modifications use the geometry path, ignored values stay unchanged and only the selected Feature Attribute Matrix is compacted. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: SIMPL Backwards Compatibility` | kept | SIMPL 6.5 (UUID) and SIMPL 6.4 (Filter_Name) dynamic sections: converted values, paths and both ignored-array paths. |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Extraction excludes nested Feature AM aliases` | new-for-V&V | Extract and Extract then Remove, Direct and Scanline: no Feature Attribute Matrix link remains in either extracted geometry; the nested Ensemble values {42, 99} are copied; the source link is unchanged (D7). |
-| `SimplnxCore::RemoveFlaggedFeaturesFilter: Extraction rejects Feature AM registered as vertex data` | new-for-V&V | Extract and Extract then Remove: a Feature Attribute Matrix that a nested Vertex Geometry uses as vertex data gives one preflight error `-67460` that names the nested geometry. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Strict Feature Ids` | kept | Added by #1829. All three operations: Cell and Feature Attribute Matrix placement, shared paths, ignored-array validation and fill-disabled acceptance. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Shared Cell Paths and Selected Feature Matrix` | kept | Added by #1829. Both Cell paths: modifications use the geometry path, ignored values stay unchanged and only the selected Feature Attribute Matrix is compacted. All four IDs become 1, its marker becomes {0,11}, and the external marker remains {90,91,92}. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: SIMPL Backwards Compatibility` | kept | Generates the 6_4 and 6_5 fixtures. Checks the fill setting, geometry, FeatureIds, flag array and both ignored-array paths. |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Extraction excludes nested Feature AM aliases` | kept | Added by #1913. Extract and Extract then Remove, Direct and Scanline: no Feature Attribute Matrix link remains in either extracted geometry; the nested Ensemble values {42, 99} are copied; the source link is unchanged (D7). |
+| `SimplnxCore::RemoveFlaggedFeaturesFilter: Extraction rejects Feature AM registered as vertex data` | kept | Added by #1913. Extract and Extract then Remove: a Feature Attribute Matrix that a nested Vertex Geometry uses as vertex data gives one preflight error `-67460` that names the nested geometry. |
 
 ## Exemplar archive
 
