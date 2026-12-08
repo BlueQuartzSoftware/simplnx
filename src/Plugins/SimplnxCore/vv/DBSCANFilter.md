@@ -47,7 +47,7 @@
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. The fixes will be in the DREAM3D-NX release after v7.4.2. DREAM3D-NX v7.4.2 contains the fix for `DBSCANFilter-D5`, `DBSCANFilter-D7` and `DBSCANFilter-D8`. Three later fixes have no deviation ID yet: preflight rejects a non-finite Epsilon (path 24), execute rejects a search grid too large to index (paths 26 and 27), and execute rejects an unmasked NaN or infinite coordinate before the grid cast (path 28).
+All defects in this table are fixed. The fixes will be in the DREAM3D-NX release after v7.4.2. DREAM3D-NX v7.4.2 contains the fix for `DBSCANFilter-D5`, `DBSCANFilter-D7` and `DBSCANFilter-D8`. `DBSCANFilter-D9`, `DBSCANFilter-D10` and `DBSCANFilter-D11` were found after the V&V. They are also differences from DREAM.3D v6.5.171, so their entries are in Part 1 of the deviations file.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
@@ -55,6 +55,9 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 | `DBSCANFilter-D6` | The filter accepted a multi-component mask or a mask with fewer tuples than the input. The in-core algorithm then read wrong mask values or read past the end of the mask. | DREAM3D-NX v7.0.0 through v7.4.2. | Preflight rejects a mask with a component shape other than `{1}` (`-208`) and a mask with a different tuple count (`-7587`). |
 | `DBSCANFilter-D7` | The `Random` parse order used the user seed, not a time-based seed. `Random` gave the same result as `SeededRandom` with the default seed. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | The filter gives the generated seed to the algorithm. |
 | `DBSCANFilter-D8` | A mask with no true values left the grid bounds as NaN. The algorithm then cast NaN to `usize`, which is undefined behavior. | DREAM3D-NX v7.2.2 through v7.4.1. DREAM.3D v6.5.171 was not affected. | An explicit check returns warning `-85640` with a message about the mask. |
+| `DBSCANFilter-D9` | Preflight accepted a NaN or infinite Epsilon. The grid search then converted a NaN or infinite cell count to `usize`, which is undefined behavior. | DREAM3D-NX v7.2.2 through v7.4.2. DREAM.3D v6.5.171 and DREAM3D-NX v7.0.0 through v7.2.1 accepted it but gave a defined result. | Parameter validation rejects a non-finite Epsilon (`-86200`, path 24). |
+| `DBSCANFilter-D10` | A very small Epsilon or a very large coordinate range overflowed the grid size: the axis cell count cast was undefined, and the total cell count could wrap, so binning wrote past the end of the grid. | DREAM3D-NX v7.2.2 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Execute checks the grid dimensions before it allocates the grid (`-54091`, `-54092`, paths 26 and 27). |
+| `DBSCANFilter-D11` | An unmasked NaN or infinite coordinate was skipped by the bounds scan and then converted to a grid index, which is undefined behavior. | DREAM3D-NX v7.2.2 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Execute stops at the first unmasked non-finite coordinate (`-54093`, path 28). |
 
 ## Code path coverage
 
@@ -115,10 +118,10 @@ The phases are (p) preflight, (a) grid construction, (b) core identification, (c
 | `SimplnxCore::DBSCAN: Reject short mask in preflight` | new-for-V&V | Four input tuples and three mask tuples. Expects `-7587` with the mask enabled, and no error with the mask disabled. Pins the `DBSCANFilter-D6` fix. |
 | `SimplnxCore::DBSCAN: Reject StringArray mask before checking tuple counts` | new-for-V&V | A `StringArray` mask with a different tuple count. Expects one preflight error, `-211`, with a message that contains "'Mask' has kind StringArray", and no exception. |
 | `SimplnxCore::DBSCANScanline: Direct out-of-core call rejects invalid input shapes` | new-for-V&V | Calls the external algorithm directly with a replacement HDF5 manager. Expects `-54060` for four coordinate components and `-54062` for a two-component mask or a short mask. Checks that the built-in manager comes back after the test. |
-| `SimplnxCore::DBSCAN: Reject invalid parameters in preflight` | new-for-V&V | Expects one preflight error for each rejected value: `-7584` for Epsilon 0 and -1, `-86200` for NaN and infinity, and `-7585` for Minimum Points 0 and -1. |
-| `SimplnxCore::DBSCAN: Reject a search grid too large to index` | new-for-V&V | Corner points from 0 to 1000 in 2D and 3D, on both algorithm paths. Expects `-54091` or `-54092` and the message text for each grid limit. |
-| `SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate` | new-for-V&V | NaN and infinity in 2D and 3D, on both algorithm paths. One unmasked value or every value gives `-54093`. A masked value is ignored, and the other points form clusters. |
-| `SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks` | new-for-V&V | Hidden (`[.OocStoreContract]`); runs in the OOC build only. Uses an HDF5-OOC point store and checks that ExternalGDCF ran. Expects `-54091` for Epsilon 1e-30 and `-54093` for a NaN coordinate. |
+| `SimplnxCore::DBSCAN: Reject invalid parameters in preflight` | new-for-V&V | Expects one preflight error for each rejected value: `-7584` for Epsilon 0 and -1, `-86200` for NaN and infinity, and `-7585` for Minimum Points 0 and -1. Pins the `DBSCANFilter-D9` fix. |
+| `SimplnxCore::DBSCAN: Reject a search grid too large to index` | new-for-V&V | Corner points from 0 to 1000 in 2D and 3D, on both algorithm paths. Expects `-54091` or `-54092` and the message text for each grid limit. Pins the `DBSCANFilter-D10` fix. |
+| `SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate` | new-for-V&V | NaN and infinity in 2D and 3D, on both algorithm paths. One unmasked value or every value gives `-54093`. A masked value is ignored, and the other points form clusters. Pins the `DBSCANFilter-D11` fix. |
+| `SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks` | new-for-V&V | Hidden (`[.OocStoreContract]`); runs in the OOC build only. Uses an HDF5-OOC point store and checks that ExternalGDCF ran. Expects `-54091` for Epsilon 1e-30 and `-54093` for a NaN coordinate. Pins the `DBSCANFilter-D10` and `DBSCANFilter-D11` fixes. |
 | `SimplnxCore::DBSCANFilter: SIMPL Backwards Compatibility` | kept | Generated `6_4` and `6_5` variants check one filter, its UUID, empty comments and eight converted argument values: Epsilon, Minimum Points, distance metric, mask flag, input and mask paths, cluster ID name and feature Attribute Matrix. |
 
 ## Exemplar archive
@@ -136,3 +139,6 @@ See `vv/deviations/DBSCANFilter.md` for the root cause, affected users, and reco
 | `DBSCANFilter-D1` | Sparse data can give fewer clusters and more noise points, because a core object is a grid cell and not a point. |
 | `DBSCANFilter-D2` | Cluster ID numbers can be different, because `LowDensityFirst` is the new default parse order. |
 | `DBSCANFilter-D3` | The filter ignores the legacy `use_precaching` parameter. |
+| `DBSCANFilter-D9` | A NaN or infinite Epsilon is an error. DREAM.3D v6.5.171 ran with NaN and positive infinity. |
+| `DBSCANFilter-D10` | An Epsilon too small for the search grid is an error. DREAM.3D v6.5.171 ran and labeled most points as noise. |
+| `DBSCANFilter-D11` | An unmasked NaN or infinite coordinate is an error. DREAM.3D v6.5.171 labeled that point as noise. |
