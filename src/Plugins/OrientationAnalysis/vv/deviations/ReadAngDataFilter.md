@@ -20,7 +20,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5 and the header-validati
 
 **Recommendation:** Trust SIMPLNX. Trim surrounding whitespace when comparing material names across applications.
 
-**Evidence:** The current algorithm and the tagged DREAM.3D v6.5.171 `ReadAngData.cpp` show the two assignments. `vv_work:ReadAngDataFilter/ComparisonSummary.md` records the trailing-space difference on the toy and Small IN100 fixtures on 2026-07-07. The analytical oracle checks both trimmed names.
+**Evidence:** The current algorithm and the tagged DREAM.3D v6.5.171 `ReadAngData.cpp` show the two assignments. `vv_work:ReadAngDataFilter/ComparisonSummary.md` records the trailing-space difference on the toy and Small IN100 fixtures on 2026-07-07. The analytical oracle checks both trimmed names. On 2026-12-07 the in-core and forced out-of-core outputs matched the archived DREAM3D-NX output for all 3 cases (`vv_work:ReadAngDataFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -62,7 +62,7 @@ Part 1 lists differences from DREAM.3D v6.5.171 (D1–D5 and the header-validati
 
 **Recommendation:** Trust SIMPLNX in DREAM3D-NX v7.4.2 or later. Keep the input file unchanged during import.
 
-**Evidence:** Every release source from `upstream/release/v7.0.0` through `upstream/release/v7.4.1` has count-based allocation and unchecked writes. The v7.4.2 source contains the PR #1657 correction (`49ea8b09c`). `Non-Contiguous Phase Index` asserts three tuples and all unused-slot defaults. `vv_work:ReadAngDataFilter/ComparisonSummary.md` records the stock DREAM.3D v6.5.171 crash on 2026-07-07; `vv_work:ReadAngDataFilter/ReadMe.md` and `vv_work:ReadAngDataFilter/LegacyPatch.md` record the successful local proof version on 2026-09-17.
+**Evidence:** Every release source from `upstream/release/v7.0.0` through `upstream/release/v7.4.1` has count-based allocation and unchecked writes. The v7.4.2 source contains the PR #1657 correction (`49ea8b09c`). `Non-Contiguous Phase Index` asserts three tuples and all unused-slot defaults. `vv_work:ReadAngDataFilter/ComparisonSummary.md` records the stock DREAM.3D v6.5.171 crash on 2026-07-07; `vv_work:ReadAngDataFilter/ReadMe.md` and `vv_work:ReadAngDataFilter/LegacyPatch.md` record the successful local proof version on 2026-09-17. On 2026-12-07 the in-core and forced out-of-core outputs matched the archived DREAM3D-NX output for all 3 cases (`vv_work:ReadAngDataFilter/recheck_2026-12-07/`).
 
 ---
 
