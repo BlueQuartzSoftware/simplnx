@@ -64,11 +64,11 @@ Parameters ThresholdMaximumConnectedComponentsImageFilter::parameters() const
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
   params.insert(std::make_unique<UInt32ParameterType>(k_MinimumObjectSizeInPixels_Key, "Minimum Object Size In Pixels",
                                                       "Count face-connected nonzero regions with at least this many pixels or voxels when comparing thresholds.", 0u));
-  constexpr auto numericMode = static_cast<ChoicesParameter::ValueType>(ThresholdMaxCCUpperBoundaryMode::EnterCutoff);
-  params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_UpperBoundaryMode_Key, "Upper Boundary Mode", "Choose how to set the upper intensity limit.", numericMode,
+  constexpr auto k_NumericMode = static_cast<ChoicesParameter::ValueType>(ThresholdMaxCCUpperBoundaryMode::EnterCutoff);
+  params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_UpperBoundaryMode_Key, "Upper Boundary Mode", "Choose how to set the upper intensity limit.", k_NumericMode,
                                                                     ChoicesParameter::ChoicesType{"Enter a cutoff", "Use full image range", "Select no pixels"}));
   params.insert(std::make_unique<Float64ParameterType>(k_UpperBoundary_Key, "Upper Boundary", "Inclusive upper intensity in input units.", ThresholdMaxCCOptions{}.upper_boundary));
-  params.linkParameters(k_UpperBoundaryMode_Key, k_UpperBoundary_Key, numericMode);
+  params.linkParameters(k_UpperBoundaryMode_Key, k_UpperBoundary_Key, k_NumericMode);
   params.insert(std::make_unique<UInt8ParameterType>(k_InsideValue_Key, "Inside Value", "UInt8 output value for a finite input inside the selected intensity band.", 1u));
   params.insert(std::make_unique<UInt8ParameterType>(k_OutsideValue_Key, "Outside Value", "UInt8 output value for an input outside the band, including NaN or infinity.", 0u));
 
