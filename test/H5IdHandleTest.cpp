@@ -183,7 +183,7 @@ TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handl
   REQUIRE(count == 1);
 }
 
-TEST_CASE("DatasetIO: opening a missing dataset reports no HDF5 error", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][DatasetIO]")
 {
   const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
   fs::create_directories(dataDir);
@@ -193,8 +193,27 @@ TEST_CASE("DatasetIO: opening a missing dataset reports no HDF5 error", "[simpln
 
   int count = 0;
   const auto restoreHandler = InstallCountingHandler(count);
-  REQUIRE(file.openDataset("missing").getId() < 0);
-  REQUIRE(count == 0);
-  REQUIRE_FALSE(file.openGroup("missingGroup").isValid());
-  REQUIRE(count == 0);
+
+  SECTION("DatasetIO::open probes a missing dataset")
+  {
+    const hdf5::DatasetIO dataset(file.getId(), "missing");
+    REQUIRE(dataset.getId() < 0);
+    REQUIRE(count == 0);
+  }
+
+  SECTION("GroupIO::getObjectType probes a missing group")
+  {
+    REQUIRE_FALSE(file.openGroup("missingGroup").isValid());
+    REQUIRE(count == 0);
+  }
+
+  SECTION("ObjectIO::readScalarAttribute probes a missing attribute")
+  {
+    const auto group = file.createGroup("existingGroup");
+    REQUIRE(group.isValid());
+    REQUIRE(count == 0);
+    const auto result = group.readScalarAttribute<int32>("missingAttribute");
+    REQUIRE(result.invalid());
+    REQUIRE(count == 0);
+  }
 }

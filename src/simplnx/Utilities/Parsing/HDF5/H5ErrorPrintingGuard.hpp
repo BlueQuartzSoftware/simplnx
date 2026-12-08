@@ -4,7 +4,10 @@
 
 namespace nx::core::hdf5
 {
-/** @brief Temporarily disables automatic error reporting on the default HDF5 error stack. */
+/**
+ * @brief Temporarily disables automatic error reporting on the default HDF5 error stack.
+ * @note The HDF5 error handler is process-global in this build. When holding support::ApiLock(), declare the guard after the lock.
+ */
 class H5ErrorPrintingGuard
 {
 public:

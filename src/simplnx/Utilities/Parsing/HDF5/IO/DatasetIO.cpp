@@ -209,8 +209,7 @@ hid_t DatasetIO::open() const
     return getId();
   }
   // Resolve the parent id and path (no HDF5 work) before locking the bare H5Dopen leaf.
-  // The error-handler toggles set thread-global HDF5 error state, so they belong inside
-  // the same leaf critical section as the call they guard.
+  // Keep the error-printing guard inside the lock so the handler is restored before unlocking.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   hid_t id = H5I_INVALID_HID;
@@ -230,9 +229,8 @@ hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType p
     return getId();
   }
 
-  // Resolve the parent id and path before the leaf-locked open-then-create sequence. The
-  // error-handler toggles around H5Dopen set thread-global state, so they stay inside the
-  // leaf critical section.
+  // Resolve the parent id and path before locking the open-then-create sequence.
+  // Scope the error-printing guard to H5Dopen so H5Dcreate can report errors.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   {
