@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Read Oxford Instr. EBSD Data (.ctf) |
 | DREAM.3D v6.5.171 equivalent | `ReadCtfData` (SIMPL UUID `d1df969c-0428-53c3-b61d-99ea2bb6da28`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-07-24; second engineer: Jared Duffey, 2026-07-28 |
 
 ## At a glance
@@ -15,17 +15,17 @@
 | Aspect | Current state |
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `ReadCtfData` in DREAM.3D v6.5.171. SIMPLNX preserves phase zero, validates malformed input, and aligns both hexagonal Laue classes. |
-| Oracle (confirmed) | Classes 1 and 4 use hand-authored CTF fixtures and exact expected values in `test/ReadCtfDataTest.cpp`. All pass in CI. |
-| Code paths enumerated | 23 of 38 exercised by the default test cases. Remaining paths include defensive guards, cancellation, display text, large-block processing, and I/O failures. |
+| Oracle (confirmed) | Classes 1 and 4 use hand-authored CTF fixtures and exact expected values in `test/ReadCtfDataTest.cpp`. All pass in both builds. |
+| Code paths enumerated | 24 of 38 exercised. Remaining paths include defensive guards, cancellation, display text, and I/O failures. |
 | Tests today | 15 test cases: 3 analytical cases, 10 error cases, 1 SIMPL conversion case, and 1 hidden block-boundary case. The 14 default cases cover geometry, arrays, conversions, geometry overrides, and input errors. |
 | Exemplar archive | None. The retired `6_6_read_ctf_data_2.tar.gz` was replaced by inline analytical fixtures. |
-| Legacy comparison | Not run on the current algorithm. The DREAM.3D v6.5.171 comparison dated 2026-07-24 predates the current hexagonal-alignment correction. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-24. On 2026-12-07 both DREAM3D-NX storage settings reproduced all four archived current-pipeline outputs. Only unindexed phase values and their aligned Euler angles differ from stock (D1 and D2). |
 | Bug flags | None |
-| V&V phase | COMPLETE. All default tests pass in CI. |
+| V&V phase | The current legacy comparison is complete. Changes since sign-off need a second-engineer review. |
 
 ## Summary
 
-`ReadCtfDataFilter` imports an Oxford/HKL CTF file into an Image Geometry with cell and phase data. Classes 1 and 4 check geometry, copied arrays, phase-zero preservation, and all four angle-conversion modes, and error tests check the rejection of malformed headers. All pass in CI.
+`ReadCtfDataFilter` imports an Oxford/HKL CTF file into an Image Geometry with cell and phase data. Classes 1 and 4 check geometry, copied arrays, phase-zero preservation, and all four angle-conversion modes, and error tests check the rejection of malformed headers. All pass in both builds.
 
 ## Algorithm Relationship
 
@@ -39,7 +39,7 @@
 
 *Applied:* Hand-authored CTF text defines geometry and copied values; double-precision angle formulas define float32 expectations, and invariants check phase preservation and ensemble sizing.
 
-*Encoded:* `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` — `Class 1 Analytical Oracle`, `Euler Conversion Combinations`, and `3D Multi-Slice CTF` use three fixture layouts, including four conversion modes and two slice-spacing variants. All pass in CI.
+*Encoded:* `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` — `Class 1 Analytical Oracle`, `Euler Conversion Combinations`, and `3D Multi-Slice CTF` use three fixture layouts, including four conversion modes and two slice-spacing variants. All pass in both builds.
 
 *Second-engineer review:* Jared Duffey, 2026-07-28; separate oracle re-derivation skipped because the expectations follow direct copies and elementwise formulas.
 
@@ -59,7 +59,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 ## Code path coverage
 
-23 of 38 paths exercised. The count uses default test cases with asserted results.
+24 of 38 paths exercised. The algorithm has no separate out-of-core branch.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadCtfData.cpp` (294 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadCtfDataFilter.cpp` (302 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (749 lines).
 
@@ -92,7 +92,7 @@ Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` pref
 | 23 | Convert | Radians, no hexagonal alignment | `Euler Conversion Combinations` / `Radians, No Hex Alignment` |
 | 24 | Convert | Radians with alignment for 6/m and 6/mmm; preserve phase values | `Euler Conversion Combinations` / `Radians, Hex Alignment` |
 | 25 | Copy | Copy four int32 and three float32 pass-through columns | `Class 1 Analytical Oracle` — checks every value |
-| 26 | Copy | Process a full 65,536-point block and a tail | *Not directly tested. Default cases have fewer than 65,536 points; the hidden boundary case defines this fixture.* |
+| 26 | Copy | Process a full 65,536-point block and a tail | `real HDF5 65536-block conversion oracle` through `OrientationAnalysisOocStoreContracts` |
 | 27 | Cancellation | Return at any of four cancellation checks | *Not directly tested. Requires cancellation injection.* |
 | 28 | I/O | Phase bulk write fails | *Not directly tested. Requires an injected store write failure.* |
 | 29 | I/O | Crystal-structure cache read fails | *Not directly tested. Requires an injected store read failure.* |
@@ -108,7 +108,7 @@ Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` pref
 
 ## Test inventory
 
-All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp`. The 14 default cases run on Linux, macOS, and Windows. All pass in CI.
+All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp`. On 2026-12-07 all 14 ordinary cases passed in both builds. The hidden block-boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -118,17 +118,18 @@ All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp`. The
 | `OrientationAnalysis::ReadCtfDataFilter: Empty Phases rejected (-19600)` | new-for-V&V | Checks the explicit error for a file with no phase definitions; covers D3. |
 | `OrientationAnalysis::ReadCtfDataFilter: Missing Data Column rejected (-19601)` | new-for-V&V | Removes BS and checks the error code and column name; covers D3. |
 | `OrientationAnalysis::ReadCtfDataFilter: Out-of-Range Phase Value rejected (-19602)` | new-for-V&V | Uses the first invalid phase value, 3; checks the error code and valid range `[0, 2]`; covers D3. |
-| `OrientationAnalysis::ReadCtfDataFilter: Reader/Geometry Cell Count Mismatch rejected (-101105)` | retired | Replaced by `Zero ZCells preflight rejected (-67601)`. Preflight now rejects the same zero-Z fixture before the reader runs. |
-| `OrientationAnalysis::ReadCtfDataFilter: Zero ZCells preflight rejected (-67601)` | new-for-V&V | Sets ZCells to zero. Checks `-67601` in preflight and execute, and that the message names ZCells and the file. Fails without the preflight check. Covers D9. |
+| `OrientationAnalysis::ReadCtfDataFilter: Reader/Geometry Cell Count Mismatch rejected (-101105)` | retired | Replaced by `Zero ZCells rejected at execute (-102312)` in #1976. Preflight now rejects the same zero-Z fixture before the reader runs. |
+| `OrientationAnalysis::ReadCtfDataFilter: Zero ZCells rejected at execute (-102312)` | retired | Added by #1976. Replaced by the preflight rejection in #1973. |
+| `OrientationAnalysis::ReadCtfDataFilter: Zero ZCells preflight rejected (-67601)` | kept | Added by #1973. Sets ZCells to zero. Checks `-67601` in preflight and execute, and that the message names ZCells and the file. Fails without the preflight check. Covers D9. |
 | `OrientationAnalysis::ReadCtfDataFilter: Invalid Cells Preflight Error (-19604)` | new-for-V&V | Checks `Zero XCells` and `Negative ZCells` preflight rejections; covers D3. |
 | `OrientationAnalysis::ReadCtfDataFilter: EbsdLib Error Passthrough - Zero Step (-102)` | retired | Replaced by `Zero Step Rejected by Geometry Validation (-1556)`. Preflight now rejects a stored zero step before the reader reads the data. |
-| `OrientationAnalysis::ReadCtfDataFilter: Zero Step Rejected by Geometry Validation (-1556)` | new-for-V&V | Two variants: XStep 0, and an explicit ZStep 0. Checks `-1556` without overrides. With Set Origin and Set Spacing, execution uses the chosen origin and spacing. |
-| `OrientationAnalysis::ReadCtfData: HeaderValidation symmetry` | new-for-V&V | A synthetic header with Laue Group 999. Checks `-67600` in preflight and execute. Covers D8. |
-| `OrientationAnalysis::ReadCtfData: HeaderValidation steps` | new-for-V&V | Sets XStep or YStep to -1, NaN, or infinity, with and without `ZCells 2`. Checks `-1556` in preflight and execute, and that the message names the file. Covers D8. |
+| `OrientationAnalysis::ReadCtfDataFilter: Zero Step Rejected by Geometry Validation (-1556)` | kept | Added by #1997. Two variants: XStep 0, and an explicit ZStep 0. Checks `-1556` without overrides. Execution with overrides gives origin (4, −3, 8) and spacing (0.25, 0.5, 4). |
+| `OrientationAnalysis::ReadCtfData: HeaderValidation symmetry` | kept | Added by #1973. A synthetic header with Laue Group 999. Checks `-67600` in preflight and execute. Covers D8. |
+| `OrientationAnalysis::ReadCtfData: HeaderValidation steps` | kept | Added by #1973. Sets XStep or YStep to -1, NaN, or infinity, with and without `ZCells 2`. Checks `-1556` in preflight and execute, and that the message names the file. Covers D8. |
 | `OrientationAnalysis::ReadCtfDataFilter: EbsdLib Error Passthrough - Truncated Data (-105)` | new-for-V&V | Supplies four of six data rows and checks the premature-end error. |
 | `OrientationAnalysis::ReadCtfDataFilter: EbsdLib Error Passthrough - Unknown Column (-107)` | new-for-V&V | Replaces BS with Bogus and checks the column-allocation error. |
 | `OrientationAnalysis::ReadCtfDataFilter: real HDF5 65536-block conversion oracle` | new-for-V&V | Hidden case. Requires HDF5 stores; checks Euler values across a 65,536-point boundary, phase-zero preservation, Bands, and array storage formats. |
-| `OrientationAnalysis::ReadCtfDataFilter: SIMPL Backwards Compatibility` | new-for-V&V | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` check filter identity, comments, and all six converted arguments. |
+| `OrientationAnalysis::ReadCtfDataFilter: SIMPL Backwards Compatibility` | new-for-V&V | Loads the 6_4 name and 6_5 UUID fixtures with the shared conversion helper. Checks filter identity, empty comments and all six converted arguments. |
 
 ## Exemplar archive
 
