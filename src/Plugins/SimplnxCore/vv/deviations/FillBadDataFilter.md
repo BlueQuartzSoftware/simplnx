@@ -114,6 +114,28 @@ Part 1 lists source-confirmed differences from DREAM.3D v6.5.171. Part 2 lists d
 
 ---
 
+### FillBadDataFilter-D8
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `FillBadDataFilter-D8` |
+| **Filter UUID** | `a59eb864-9e6b-40bb-9292-e5281b0b4f3e` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.0. DREAM.3D v6.5.171 was affected. |
+| **Fixed in** | DREAM3D-NX v7.4.1 |
+
+**Symptom:** A bad-data region of at least two cells and one cell smaller than the minimum defect size was retained instead of filled.
+
+**Root cause:** bug. The flood fill added the first cell of each region to its visit list without marking it as visited. A neighbor of that cell then added it a second time, so the region size was one cell too large. A region of one cell has no zero neighbor and was counted correctly. DREAM3D-NX v7.4.1 replaced the flood fill with connected-component labeling, which counts each cell once. A later flood-fill path for in-memory arrays brought the double count back before any release, and SIMPLNX now marks the first cell as visited. DREAM.3D v6.5.171 has the same flood fill as DREAM3D-NX v7.0.0 through v7.4.0.
+
+**Affected users:** Users with a connected bad-data region whose size is exactly one cell below the minimum defect size. SIMPLNX fills that region; DREAM.3D v6.5.171 keeps it as bad data or moves it to the new phase.
+
+**Recommendation:** Trust SIMPLNX. The region size is now the number of cells in the region.
+
+**Evidence:** Legacy `FillBadData.cpp` at the DREAM.3D v6.5.171 tag and `FillBadData.cpp` on `upstream/release/v7.0.0` through `upstream/release/v7.4.0` add the seed to the visit list without marking it as checked, and mark each neighbor when they add it. `upstream/release/v7.4.1` and `upstream/release/v7.4.2` add one to the union-find size per cell. PR #1568 (`4ec21e93f`) added `FillBadDataBFS.cpp` with the legacy seed handling, and PR #2036 (`1cf3eed21`) marks the seed. `Ignored Array Cell AM Alias` in `FillBadDataTest.cpp` keeps a two-cell region at minimum size 2 and fills it at minimum size 3 on both algorithms. `AllBadData_TerminatesWithoutHang` fills a nine-cell region at minimum size 10.
+
+---
+
 ## Part 2 — SIMPLNX defects and behavior changes
 
 ### FillBadDataFilter-D6
