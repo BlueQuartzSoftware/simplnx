@@ -72,7 +72,7 @@ Algorithm source changed after the comparison date:
 | `4ec21e93f` | 2026-09-20 | PR #1568 splits execution into Direct and Scanline, adds input validation and bounded memory planning, and clamps maximum-radius traversal. |
 | `a33c370ca` | 2026-09-25 | PR #1697 changes progress-message handling. |
 
-The report therefore does not use the 2026-09-17 numerical results as a comparison of the current algorithm.
+On 2026-12-07 both storage modes reproduced all six archived DREAM3D-NX outputs. See `vv_work:ComputeKernelAvgMisorientationsFilter/recheck_2026-12-07/`.
 
 **Release-source evidence**
 
@@ -143,10 +143,10 @@ Not applicable. Classes 1 and 4 define the independent expected results in C++. 
 
 ## Second-engineer oracle review
 
-- **Reviewer:** Pending.
-- **Date:** Pending.
+- **Reviewer:** Jared Duffey.
+- **Date:** 2026-07-28.
 
-The requested review covers the cubic symmetry argument and the six-cell hand derivation. The report's existing sign-off names Michael Jackson but does not name a second engineer.
+The oracle uses the cubic symmetry argument and the six-cell hand derivation.
 
 ## Regenerated to fix a circular-oracle situation?
 

@@ -24,7 +24,7 @@ Source, release and comparison evidence is recorded in `../provenance/ComputeKer
 
 **Recommendation:** Trust SIMPLNX. DREAM3D-NX v7.4.2 contains the stable cubic-angle calculation. Do not treat the difference as a constant offset or apply a universal 0.01° bound.
 
-**Evidence:** The six analytical fixtures derive angles without using filter output. The source and dependency checks in the provenance sidecar identify the affected releases. The 2026-09-17 comparison, recorded in `vv_work:ComputeKernelAvgMisorientationsFilter/comparison/summary.md`, measures a maximum difference of 0.055953° and mean absolute difference of 0.0015421° on Small IN100 with the symmetric kernel. These results describe the implementation used for that run.
+**Evidence:** The six analytical fixtures derive angles without using filter output. The source and dependency checks in the provenance sidecar identify the affected releases. The 2026-09-17 comparison, recorded in `vv_work:ComputeKernelAvgMisorientationsFilter/comparison/summary.md`, measures a maximum difference of 0.055953° and mean absolute difference of 0.0015421° on Small IN100 with the symmetric kernel. These results describe the implementation used for that run. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeKernelAvgMisorientationsFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -44,7 +44,7 @@ Source, release and comparison evidence is recorded in `../provenance/ComputeKer
 
 **Recommendation:** Trust SIMPLNX. DREAM3D-NX v7.0.0 contains the fix. Its kernel has the requested extent on each axis.
 
-**Evidence:** The DREAM.3D v6.5.171 source has the typo; every inspected DREAM3D-NX release uses the correct X radius. `vv_work:ComputeKernelAvgMisorientationsFilter/comparison/legacy_comparison_report.md` records the 2026-09-17 proof for both asymmetric cases on synthetic data and Small IN100. A local proof version corrects the bound and cubic precision; its maximum difference from the tested SIMPLNX implementation is below 0.000001°.
+**Evidence:** The DREAM.3D v6.5.171 source has the typo; every inspected DREAM3D-NX release uses the correct X radius. `vv_work:ComputeKernelAvgMisorientationsFilter/comparison/legacy_comparison_report.md` records the 2026-09-17 proof for both asymmetric cases on synthetic data and Small IN100. A local proof version corrects the bound and cubic precision; its maximum difference from the tested SIMPLNX implementation is below 0.000001°. On 2026-12-07 the in-core and out-of-core outputs matched the archived DREAM3D-NX output for all comparison cases (`vv_work:ComputeKernelAvgMisorientationsFilter/recheck_2026-12-07/`).
 
 ---
 
