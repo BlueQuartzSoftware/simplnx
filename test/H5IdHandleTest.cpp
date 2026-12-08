@@ -1,4 +1,8 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
 #include <catch2/catch.hpp>
@@ -23,6 +27,21 @@ struct HandleFixtureFile
     fs::remove(path, error);
   }
 };
+
+herr_t CountHdf5Errors(hid_t /*errorStack*/, void* count)
+{
+  ++*static_cast<int*>(count);
+  return 0;
+}
+
+auto InstallCountingHandler(int& count)
+{
+  H5E_auto2_t previousHandlerPtr = nullptr;
+  void* previousDataPtr = nullptr;
+  REQUIRE(H5Eget_auto2(H5E_DEFAULT, &previousHandlerPtr, &previousDataPtr) >= 0);
+  REQUIRE(H5Eset_auto2(H5E_DEFAULT, CountHdf5Errors, &count) >= 0);
+  return MakeScopeGuard([previousHandlerPtr, previousDataPtr]() noexcept { H5Eset_auto2(H5E_DEFAULT, previousHandlerPtr, previousDataPtr); });
+}
 
 void CheckClosed(auto& handle)
 {
@@ -143,4 +162,39 @@ TEST_CASE("H5IdHandle: every named handle closes its kind of id", "[simplnx][HDF
   CheckClosed(space);
   CheckClosed(group);
   CheckClosed(file);
+}
+
+TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handler", "[simplnx][HDF5][H5ErrorPrintingGuard]")
+{
+  const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
+  fs::create_directories(dataDir);
+  const HandleFixtureFile fixture{dataDir / "H5ErrorPrintingGuard.h5"};
+  const auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+
+  int count = 0;
+  const auto restoreHandler = InstallCountingHandler(count);
+  {
+    const hdf5::H5ErrorPrintingGuard guard;
+    REQUIRE(H5Dopen(file.getId(), "missing", H5P_DEFAULT) < 0);
+    REQUIRE(count == 0);
+  }
+  REQUIRE(H5Dopen(file.getId(), "missing", H5P_DEFAULT) < 0);
+  REQUIRE(count == 1);
+}
+
+TEST_CASE("DatasetIO: opening a missing dataset reports no HDF5 error", "[simplnx][HDF5][DatasetIO]")
+{
+  const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
+  fs::create_directories(dataDir);
+  const HandleFixtureFile fixture{dataDir / "H5MissingDataset.h5"};
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+
+  int count = 0;
+  const auto restoreHandler = InstallCountingHandler(count);
+  REQUIRE(file.openDataset("missing").getId() < 0);
+  REQUIRE(count == 0);
+  REQUIRE_FALSE(file.openGroup("missingGroup").isValid());
+  REQUIRE(count == 0);
 }

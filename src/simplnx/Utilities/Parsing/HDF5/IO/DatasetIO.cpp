@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/ChunkIndex.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ChunkShapePolicy.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
@@ -215,9 +216,8 @@ hid_t DatasetIO::open() const
   hid_t id = H5I_INVALID_HID;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF /* Does not matter what the 'id' is, we are accepting that value. */
-        id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
+    const H5ErrorPrintingGuard guard;
+    id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
   setId(id);
   return id;
@@ -237,9 +237,10 @@ hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType p
   const std::string namePath = getNamePath();
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
-    setId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
-    HDF_ERROR_HANDLER_ON
+    {
+      const H5ErrorPrintingGuard guard;
+      setId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
+    }
     if(!isOpen()) // dataset does not exist so create it
     {
       setId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));

@@ -1,6 +1,7 @@
 #include "GroupIO.hpp"
 #include "ObjectIO.hpp"
 
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 
@@ -74,9 +75,11 @@ static IdType GetGroupId(IdType parentId, const std::string& groupName)
   // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 
-  HDF_ERROR_HANDLER_OFF
-  auto status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
-  HDF_ERROR_HANDLER_ON
+  herr_t status = -1;
+  {
+    const H5ErrorPrintingGuard guard;
+    status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
+  }
 
   if(status == 0)
   {
@@ -249,9 +252,8 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   H5O_info2_t objectInfo{};
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
+    const H5ErrorPrintingGuard guard;
     error = H5Oget_info_by_name3(selfId, childName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
   }
   if(error < 0)
   {

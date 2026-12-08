@@ -2,10 +2,10 @@
 
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <H5Apublic.h>
-#include <H5Epublic.h>
 #include <H5Ipublic.h>
 #include <H5Opublic.h>
 #include <H5Ppublic.h>
@@ -21,22 +21,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-/**
- * @def HDF_ERROR_HANDLER_OFF
- * @brief Saves and disables the current HDF5 error callback in the active scope.
- */
-#define HDF_ERROR_HANDLER_OFF                                                                                                                                                                          \
-  herr_t (*_oldHDF_error_func)(hid_t, void*);                                                                                                                                                          \
-  void* _oldHDF_error_client_data;                                                                                                                                                                     \
-  H5Eget_auto(H5E_DEFAULT, &_oldHDF_error_func, &_oldHDF_error_client_data);                                                                                                                           \
-  H5Eset_auto(H5E_DEFAULT, nullptr, nullptr);
-
-/**
- * @def HDF_ERROR_HANDLER_ON
- * @brief Restores the HDF5 error callback saved by HDF_ERROR_HANDLER_OFF.
- */
-#define HDF_ERROR_HANDLER_ON H5Eset_auto(H5E_DEFAULT, _oldHDF_error_func, _oldHDF_error_client_data);
 
 /**
  * @namespace nx::core::HDF5
@@ -245,9 +229,8 @@ public:
     hid_t attribId = H5I_INVALID_HID;
     {
       std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      HDF_ERROR_HANDLER_OFF
+      const H5ErrorPrintingGuard guard;
       attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
-      HDF_ERROR_HANDLER_ON
     }
     if(attribId < 0)
     {
