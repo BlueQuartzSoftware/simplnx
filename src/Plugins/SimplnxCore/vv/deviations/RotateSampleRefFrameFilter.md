@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: RotateSampleRefFrameFilter
 
-Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation guard, the corrected spacing for rotations that move all three axes, the Feature Attribute Matrix default, and axis normalization. Part 2 records three fixed SIMPLNX defects. All entries use one stable ID sequence and the filter UUID as a permanent reference.
+Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation guard, the corrected spacing for rotations that move all three axes, the Feature Attribute Matrix default, and axis normalization. Part 2 records four fixed SIMPLNX defects. All entries use one stable ID sequence and the filter UUID as a permanent reference.
 
 ## Part 1 — Differences from DREAM.3D v6.5.171
 
@@ -20,7 +20,7 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 
 **Recommendation:** Trust SIMPLNX for the supported rotations. Use `Apply Transformation To Geometry` for arbitrary resampling. Disable `Use Recommended Transformations` in `ReadH5Ebsd` when the stored transform cannot use slice-by-slice operation, and apply the required transformation separately.
 
-**Evidence:** `RotateSampleRefFrameFilter.cpp::IsLosslessGridRotation` and `preflightImpl()` implement the guards. The two rejection tests check `-6850` and `-6851`; the 120-degree fixture checks acceptance and value conservation. Tagged DREAM.3D v6.5.171 source has no equivalent validation. `vv_work:RotateSampleRefFrameFilter/results.md` records four matching principal-axis cases on 2026-07-02; subsequent algorithm changes are listed in the provenance sidecar.
+**Evidence:** `RotateSampleRefFrameFilter.cpp::IsLosslessGridRotation` and `preflightImpl()` implement the guards. The two rejection tests check `-6850` and `-6851`; the 120-degree fixture checks acceptance and value conservation. Tagged DREAM.3D v6.5.171 source has no equivalent validation. `vv_work:RotateSampleRefFrameFilter/results.md` records four matching principal-axis cases on 2026-07-02; the 2026-12-07 repeat matched the dimensions and all 24 values in all four cases with Clear off in both storage modes (`vv_work:RotateSampleRefFrameFilter/recheck_2026-12-07/`).
 
 ---
 
@@ -40,7 +40,7 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 
 **Recommendation:** Trust SIMPLNX. The DREAM.3D v6.5.171 output has the wrong grid for these rotations.
 
-**Evidence:** `anisotropic three-cycle preserves the voxel grid` checks the dimensions, spacing and every cell value in both algorithm paths on in-memory stores; both paths failed before the fix in PR #1915 (`010b34e67`). The shared-helper tests `ImageRotationUtilities: Scaled three-cycle takes spacing from the scaled source axis` and `ImageRotationUtilities: Uneven scaling keeps the classified source axis`, and `SimplnxCore::ApplyTransformationToGeometryFilter: Uneven scaling keeps the classified source axis`, check the same helper with scaling and a small shear. No new DREAM.3D v6.5.171 binary comparison was run; the legacy source chooses each output spacing from the closest source axis to the rotated axis.
+**Evidence:** `anisotropic three-cycle preserves the voxel grid` checks the dimensions, spacing and every cell value in both algorithm paths on in-memory stores; both paths failed before the fix in PR #1915 (`010b34e67`). The shared-helper tests `ImageRotationUtilities: Scaled three-cycle takes spacing from the scaled source axis` and `ImageRotationUtilities: Uneven scaling keeps the classified source axis`, and `SimplnxCore::ApplyTransformationToGeometryFilter: Uneven scaling keeps the classified source axis`, check the same helper with scaling and a small shear. The four principal-axis comparison cases do not exercise this anisotropic three-cycle. The legacy source chooses each output spacing from the closest source axis to the rotated axis.
 
 ---
 
@@ -60,7 +60,7 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 
 **Recommendation:** Trust SIMPLNX. Select the Feature Attribute Matrix and recompute the Feature data that later filters need. If the geometry has no Feature data, or to keep the DREAM.3D v6.5.171 behavior, turn Clear off; copied position and direction values then still describe the old sample frame.
 
-**Evidence:** Michael Jackson chose this default on 2026-10-29. PR #1913 (`098d62054`) adds the option. Ten Feature Attribute Matrix tests in `RotateSampleRefFrameTest.cpp` check both settings, the three errors and the warning; `SIMPL Backwards Compatibility` checks that conversion sets Clear off. A mutation that bypassed the Clear branch made the six Clear-on tests fail, and `Clear OFF copies Feature AM unchanged` and `SIMPL Backwards Compatibility` passed. No new DREAM.3D v6.5.171 binary comparison was run; the cell-data comparison is unchanged.
+**Evidence:** Michael Jackson chose this default on 2026-10-29. PR #1913 (`098d62054`) adds the option. Ten Feature Attribute Matrix tests in `RotateSampleRefFrameTest.cpp` check both settings, the three errors and the warning; `SIMPL Backwards Compatibility` checks that conversion sets Clear off. A mutation that bypassed the Clear branch made the six Clear-on tests fail, and `Clear OFF copies Feature AM unchanged` and `SIMPL Backwards Compatibility` passed. On 2026-12-07 all four native parameters-version-1 pipelines loaded with Clear on and stopped at validation with `-203` because the input had no `Cell Feature Data` matrix. With Clear off, the current in-core and out-of-core runs matched the dimensions and all 24 values from DREAM.3D v6.5.171 in every case. See `vv_work:RotateSampleRefFrameFilter/recheck_2026-12-07/ReadMe.md`.
 
 ---
 
@@ -149,3 +149,25 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 **Recommendation:** Trust SIMPLNX with the fix in the DREAM3D-NX release after v7.4.2. On affected releases, enter a rotation axis with components near 1.
 
 **Evidence:** PR #1952 (`2029b0a13`) contains the fix. `Axis domain regression`, `Large axis regression`, `Execute invalid axis preserves arrays` and `Inactive axis-angle values` check the errors, the large-axis result and the inactive values. The shared-helper tests `ImageRotationUtilities: Scaled axis regression`, `ImageRotationUtilities: Axis-angle input validation` and `ImageRotationUtilities: Ordinary angle compatibility` check the helper. `upstream/release/v7.0.0` normalizes with `MatrixMath::Normalize3x1<float32>`, and `upstream/release/v7.4.2` normalizes with `FloatVec3::normalize()`.
+
+---
+
+### RotateSampleRefFrameFilter-D8
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D8` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** The output Image Geometry reported Micrometer even when the input used another length unit.
+
+**Root cause:** Bug. The filter omitted the input unit when it created the rotated geometry. The creation action applied its default unit of Micrometer.
+
+**Affected users:** Users who interpret rotated coordinates or spacing using the output geometry unit.
+
+**Recommendation:** Interpret affected results using the original input unit. The correction preserves that unit without rescaling coordinates.
+
+**Evidence:** In each release from DREAM3D-NX v7.0.0 through v7.4.2, `RotateSampleRefFrameFilter.cpp` omits the unit argument to `CreateImageGeometryAction`. Its constructor defaults to Micrometer and its apply method sets the geometry unit. PR #2009 passes `selectedImageGeom.getUnits()`. The test `Class 1 - anisotropic spacing permutes with the axes` sets the input to Millimeter and checks the output unit.
