@@ -15,13 +15,13 @@
 | Aspect | Current state |
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `CreateFeatureArrayFromElementArray` in DREAM.3D v6.5.171. Chunked reads and a final output write preserve the last-value rule; validation and feature-matrix sizing differ. |
-| Oracle (confirmed) | Classes 1 and 4: hand-derived values, shape checks and error expectations in 10 constructed fixtures in `test/CreateFeatureArrayFromElementArrayTest.cpp`. All pass in CI. |
+| Oracle (confirmed) | Classes 1 and 4: hand-derived values, shape checks and error expectations in 10 constructed fixtures in `test/CreateFeatureArrayFromElementArrayTest.cpp`. All 13 cases passed in both builds on 2026-12-07. |
 | Code paths enumerated | 15 of 25 exercised. Cancellation, transfer failures, resize failure, the no-growth case and remaining data types lack direct tests. |
 | Tests today | 13 test cases: 2 archive regressions, 9 AF fixtures, 1 bulk-boundary oracle and 1 SIMPL conversion case. All pass in CI. |
 | Exemplar archive | `6_5_test_data_1_v2.tar.gz` supplies Small IN100 inputs and two stored regression arrays. Independent expected values are in C++ fixtures. |
-| Legacy comparison | Not run on the current algorithm. The previous DREAM.3D v6.5.171 comparison ran on 2026-07-23. |
+| Legacy comparison | DREAM3D-NX repeated the four cases in-core and out-of-core on 2026-12-07. Both modes agree. Three cases are unchanged. In oversizedAM the feature matrix, Copied_W and Junk_W retain ten tuples instead of shrinking to five (Part 2 D5). Stock DREAM.3D v6.5.171 rejects the input with -5556 (Part 1 D1), so it has no array to compare. |
 | Bug flags | None |
-| V&V phase | Oracle fixtures, source analysis and defect records are complete. The legacy comparison predates the current algorithm. |
+| V&V phase | Oracle fixtures, source analysis, defect records and the current legacy comparison are complete. |
 
 ## Summary
 
@@ -56,9 +56,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains all four fixes.
 
 ## Code path coverage
 
-15 of 25 paths exercised. The uncovered rows identify the remaining gaps.
+15 of 25 paths exercised. The algorithm has no separate out-of-core branch. The uncovered rows identify the remaining gaps.
 
-Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CreateFeatureArrayFromElementArray.cpp` (214 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CreateFeatureArrayFromElementArrayFilter.cpp` (149 lines).
+Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/CreateFeatureArrayFromElementArray.cpp` (213 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/CreateFeatureArrayFromElementArrayFilter.cpp` (151 lines).
 
 Test names omit the common `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: ` prefix. AF numbers refer to the full names in Test inventory.
 
@@ -92,7 +92,7 @@ Test names omit the common `SimplnxCore::CreateFeatureArrayFromElementArrayFilte
 
 ## Test inventory
 
-All cases are in `src/Plugins/SimplnxCore/test/CreateFeatureArrayFromElementArrayTest.cpp`. All pass in CI.
+All cases are in `src/Plugins/SimplnxCore/test/CreateFeatureArrayFromElementArrayTest.cpp`. All 13 cases passed in both builds on 2026-12-07.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -107,8 +107,8 @@ All cases are in `src/Plugins/SimplnxCore/test/CreateFeatureArrayFromElementArra
 | `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-7 error path empty featureIds array` | new-for-V&V | Uses empty element and ID arrays; expects execution error `-81882` after successful preflight. |
 | `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-8 error path mixed negative and positive featureIds` | new-for-V&V | Uses IDs `[-1,1,2,-1]`; expects execution error `-81880`. |
 | `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-9 error path featureIds tuple count mismatch` | new-for-V&V | Uses four element tuples and two ID tuples; expects preflight error `-81883`. |
-| `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Bulk last-value boundary oracle` | kept | Checks 12 int32 output values across a 65,536-tuple boundary and a two-tuple tail, a gap feature, and exactly one warning `-1000`. |
-| `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: SIMPL Backwards Compatibility` | kept | Variants `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` check filter identity, empty comments and four converted parameter values. |
+| `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Bulk last-value boundary oracle` | kept | Added by #1568. Checks 12 int32 output values across a 65,536-tuple boundary and a two-tuple tail, a gap feature, and exactly one warning `-1000`. |
+| `SimplnxCore::CreateFeatureArrayFromElementArrayFilter: SIMPL Backwards Compatibility` | kept | Generates the 6_4 and 6_5 fixtures. The shared loader checks filter identity and comments. The case checks the element array, FeatureIds, feature matrix and output name. |
 
 ## Exemplar archive
 
