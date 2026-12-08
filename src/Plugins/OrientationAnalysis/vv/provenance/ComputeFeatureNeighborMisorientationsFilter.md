@@ -54,7 +54,7 @@ The hidden `genuine HDF5 1MiB-chunk tail oracle` constructs 65,537 feature tuple
 
 The analytical inputs come from `vv_work:ComputeFeatureNeighborMisorientationsFilter/scripts/make_inputs.py`. The production cases derive from the Small IN100 archive; the mixed case assigns hexagonal symmetry to each positive feature divisible by five. The NX pipelines are under `vv_work:ComputeFeatureNeighborMisorientationsFilter/pipelines/nx/`. The comparison report is `vv_work:ComputeFeatureNeighborMisorientationsFilter/comparison/Legacy_Comparison_Report.md`.
 
-The comparison predates algorithm commit `4ec21e93f`, dated 2026-09-20, from PR #1568. That commit adds phase-index checks, changes the Laue-index bound expression, and renames local variables in `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureNeighborMisorientations.cpp`. The report therefore does not use the September comparison as a result for the current algorithm.
+On 2026-12-07 both storage modes reproduced all five archived DREAM3D-NX outputs. See `vv_work:ComputeFeatureNeighborMisorientationsFilter/recheck_2026-12-07/`.
 
 | DataPath | Source of expected values |
 |---|---|
@@ -71,8 +71,8 @@ Not applicable. The unit-test oracles are Classes 1 and 4. The independent compa
 
 ## Second-engineer oracle review
 
-- **Reviewer:** Pending — no second engineer is named in the report sign-off.
-- **Date:** Pending.
+- **Reviewer:** Nathan Young.
+- **Date:** 2026-06-09.
 
 ## Regenerated to fix a circular-oracle situation?
 
