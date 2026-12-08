@@ -16,9 +16,9 @@
 |--------|---------------|
 | Algorithm Relationship | New filter. DREAM.3D v6.5.171 has no H5OINA importer. |
 | Oracle (confirmed) | Classes 1 and 4 use analytical fixtures and invariants in `test/ReadH5OinaDataTest.cpp`; Class 2 uses independent vendor-file readback. All pass in CI. |
-| Code paths enumerated | 32 of 50 exercised. Gaps include defensive guards, cancellation, store failures, and a hidden boundary fixture. |
-| Tests today | 24 test cases: 23 ordinary cases and 1 hidden boundary case. They cover analytical values, conversion options, scan order, origin bounds, malformed inputs, and vendor-file readback. |
-| Exemplar archive | `H5Oina_Test_Data.tar.gz` supplies the vendor input. Its generated `.dream3d` output is no longer an oracle. |
+| Code paths enumerated | 33 of 50 exercised. Gaps include defensive guards, cancellation, and store failures. |
+| Tests today | 24 cases in the filter test file and one out-of-core parity case in the SimplnxOoc repository. They cover analytical values, conversion options, scan order, origin bounds, malformed inputs, and vendor-file readback. |
+| Exemplar archive | `H5Oina_Test_Data.tar.gz` supplies the vendor input. SimplnxOoc uses the generated `.dream3d` cell arrays for regression comparison. The independent readback uses the vendor input. |
 | Legacy comparison | Not run — DREAM.3D v6.5.171 has no H5OINA importer. No legacy comparison date applies. |
 | Bug flags | None. |
 | V&V phase | Complete. Analytical fixtures and regression checks are encoded. |
@@ -74,7 +74,7 @@ See `vv/deviations/ReadH5OinaDataFilter.md`, Part 2, for the causes and migratio
 
 ## Code path coverage
 
-32 of 50 paths exercised. Each uncovered row states the missing fixture or the earlier guard that prevents direct coverage.
+33 of 50 paths exercised. The algorithm uses the same bounded I/O operations for both storage types. Each uncovered row states the missing fixture or the earlier guard that prevents direct coverage.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ReadH5OinaData.cpp` (380 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ReadH5OinaDataFilter.cpp` (394 lines), `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/IEbsdOemReader.hpp` (379 lines), and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/utilities/EbsdReaderUtilities.hpp` (749 lines).
 
@@ -95,7 +95,7 @@ Test names omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix.
 | 11 | Preflight | Reject a later scan with a different grid (`-9585`) | `Scan Header Mismatch rejected (-9585)` |
 | 12 | Preflight | Reject a later scan with a different phase count (`-9589`) | `Scan Phase Count Mismatch rejected (-9589)` |
 | 13 | Preflight | Reject a later scan with different phase definitions (`-9590`) | `Scan Phase Definition Mismatch rejected (-9590)` |
-| 14 | Preflight | Create geometry dimensions, spacing, origin, and cell matrix | `Class 1 Analytical Oracle`; `Multi-Scan Slab Placement` |
+| 14 | Preflight | Create geometry dimensions, micrometer units, spacing, origin, and cell matrix | `Class 1 Analytical Oracle`; `Multi-Scan Slab Placement` |
 | 15 | Preflight | Create the ensemble matrix and three ensemble arrays | `Class 1 Analytical Oracle` |
 | 16 | Preflight | Create nine cell arrays and select the Phase type | `Conversion Option Combinations` |
 | 17 | Preflight | Generate display-only scan and phase information | *Not directly tested. The values are shown only in preflight.* |
@@ -115,7 +115,7 @@ Test names omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix.
 | 31 | Execute/Copy | Cancel before or after scan operations, during copy/alignment batches, or before alignment | *Not directly tested. Requires cancellation injection.* |
 | 32 | EbsdLib | Reject a noncanonical phase-group name (`-90034`, surfaced as `-9582`) | `Invalid Phase Group Name rejected (-9582)` |
 | 33 | EbsdLib | Reject an unreadable phase group, lattice dimensions, or Laue group | *Not directly tested. The fixture writer cannot create the unreadable-group case; the other required-dataset cases use the same checked path as lattice angles.* |
-| 34 | Bounded I/O | Copy full 65,536-value batches, partial tails, and a second scan | *Not directly tested. The boundary fixture is hidden from default test selection.* |
+| 34 | Bounded I/O | Copy full 65,536-value batches, partial tails, and a second scan | `genuine HDF5 batch-tail and slab oracle` runs through `OrientationAnalysisOocStoreContracts` in the out-of-core build. |
 | 35 | EbsdLib | Read version 5.0, version 2.0, or no Format Version dataset | `Format Version Variants` |
 | 36 | Copy | Disable EDAX alignment and preserve Euler values | `Conversion Option Combinations` |
 | 37 | Copy | Leave cubic and unindexed Euler values unchanged with alignment enabled | `Conversion Option Combinations` |
@@ -135,7 +135,7 @@ Test names omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix.
 
 ## Test inventory
 
-Names below omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix. The 23 ordinary cases are the CI test set. All pass in CI.
+Names below omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix. On 2026-12-07 the 23 ordinary cases passed in both builds. The hidden boundary case and the SimplnxOoc parity case passed in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -158,11 +158,12 @@ Names below omit the common `OrientationAnalysis::ReadH5OinaDataFilter: ` prefix
 | `EbsdLib Error Passthrough - Missing Data Column (-8970)` | new-for-V&V | Checks execute error propagation for a missing required Bands dataset. |
 | `EbsdLib Error Passthrough - Missing Lattice Angles (-9582)` | new-for-V&V | Checks missing lattice angles in first and later scan headers without a crash. |
 | `Stacking Order` | new-for-V&V | Checks Euler, Band Contrast, and Phase values for both scan orders. |
-| `genuine HDF5 batch-tail and slab oracle` | new-for-V&V | Hidden boundary fixture: checks all nine cell arrays at batch ends, tails, and scan transitions in two 65,537-point scans. |
+| `genuine HDF5 batch-tail and slab oracle` | kept | Added by #1750. Hidden; runs in the out-of-core build through `OrientationAnalysisOocStoreContracts`. Checks all nine cell arrays across two 65,537-point scans. At the batch and scan boundaries, X follows the column and Y stays constant within each scan. |
 | `Real AZtec File Readback` | kept | Uses the vendor input and independent H5Lite readback of all nine cell arrays; the generated exemplar is no longer used. |
-| `OrientationAnalysis::ReadH5OinaData: HeaderValidation symmetry` | new-for-V&V | Sets the phase Laue Group to -1, 0, 12, or 999. Checks `-67600` in preflight and execute. Covers D19. |
-| `OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space Group` | new-for-V&V | Sets the informational Space Group to 0 or removes it. Checks that the file imports and that CrystalStructures comes from the Laue Group. Covers D19. |
-| `Finite Origin bounds accepted` | new-for-V&V | Imports with Origin `(-FLT_MAX, 0, FLT_MAX)` and checks the stored geometry origin. Covers D20. |
+| `OrientationAnalysis::ReadH5OinaData: HeaderValidation symmetry` | kept | Added by #1973. Sets the phase Laue Group to -1, 0, 12, or 999. Checks `-67600` in preflight and execute. Covers D19. |
+| `OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space Group` | kept | Added by #1973. Sets the informational Space Group to 0 or removes it. Checks that the file imports and that CrystalStructures comes from the Laue Group. Covers D19. |
+| `Finite Origin bounds accepted` | kept | Added by #1973. Imports with Origin `(-FLT_MAX, 0, FLT_MAX)` and checks the stored geometry origin. Covers D20. |
+| `actual OOC output parity` | kept | In the SimplnxOoc repository. Checks the Phase, Euler, and Band Contrast store types, compares imported cell data with the archived output, and checks tuple shapes. |
 
 ## Exemplar archive
 

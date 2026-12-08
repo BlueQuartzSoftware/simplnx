@@ -58,7 +58,7 @@ The paths above use the test's output geometry and attribute-matrix names. `Unit
 | A option variant | Adds Hexagonal-Low; checks both alignment states and both Phase output types |
 | B: two 2 by 2 cubic scans | Distinct cell values identify every scan slab; all 24 Euler values are checked |
 | C: two 2 by 2 hexagonal scans | Distinct phi2 values check one alignment per point; current tests include both hexagonal classes |
-| Boundary fixture | Two 65,537-point scans distinguish batch ends, partial tails, and scan transitions; this is a hidden test |
+| Boundary fixture | Two 65,537-point rows have unit X spacing. In scan 1, X equals the zero-based column plus 0.5 and Y equals 0.25. In scan 2, X equals the column plus 1.5 and Y equals 1.25. These coordinates define the expected values at the batch end, tails and scan transition. |
 | Preflight-validation fixtures | Variants of fixture A with an unsupported Laue Group, a zero or missing Space Group, or Origin at the float32 limits. The tests write them to the unit-test output directory and remove them with scope guards. The oracle is the supported symmetry domain and finite Origin components. No archive or generated exemplar was added or changed. |
 
 The float32 inputs 0.1, 0.34, 0.09, 0.22, and 0.35 distinguish double-intermediate alignment from float-intermediate alignment. Values 0.25, 0.5, and 0.75 are control values. `vv_work:ReadH5OinaDataFilter/pi_over_6_discriminator.txt` records the discriminator search and confirms that `30 * pi/180` equals the nearest double to pi/6. `vv_work:ReadH5OinaDataFilter/oracle_spec.txt` supplies the explicit expected values; `vv_work:ReadH5OinaDataFilter/oracle_spec_rerun.txt` repeats them.
@@ -75,7 +75,7 @@ The Class 2 test reads the input datasets with H5Support::H5Lite and bypasses Eb
 
 The script's hexagonal condition covers Hexagonal-High. The current C++ option and multi-scan tests extend the same independent pi/6 expectations to Hexagonal-Low. EbsdLib is part of the system under test, not the reference implementation.
 
-All pass in CI at `419f9db35`. The supplied CI evidence covers the 20 ordinary test cases on Linux, macOS, and Windows with in-core builds. The test file contains 21 `TEST_CASE` declarations, including one hidden boundary case.
+On 2026-12-07 the 23 ordinary cases passed in both builds. The hidden boundary case passed through `OrientationAnalysisOocStoreContracts`. The separate SimplnxOoc parity case also passed in the out-of-core build.
 
 Release exposure comes from the filter and algorithm source at each release, plus the dependency source selected by the release manifest and registry. No release date or `REL:` commit is used to decide whether a defect is present.
 
@@ -135,7 +135,7 @@ The saved mutation evidence is `vv_work:ReadH5OinaDataFilter/mutation_table.md`.
 
 ## Regenerated to fix a circular-oracle situation?
 
-No. The archive still supplies the vendor input, but its generated `H5Oina_Test_Data.dream3d` output is no longer used as an oracle. The unit test now uses analytical values and independent reads of the input file.
+No. The independent oracle uses analytical values and reads the vendor input directly. The SimplnxOoc parity test still uses the generated cell arrays in `H5Oina_Test_Data.dream3d` as a regression reference.
 
 `vv_work:ReadH5OinaDataFilter/exemplar_selforacle_check.txt` records 1,875 Euler elements that are bit-identical to the raw input. It also records the old `LatticeConstants` angle components in radians. Comparing with that output enforced D6 instead of detecting it. The vendor input has equal lattice angles, one cubic phase, and one scan, so it cannot expose the gamma-slot error, hexagonal-alignment errors, or scan-placement errors.
 
