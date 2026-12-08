@@ -65,9 +65,7 @@ The reference script reads the six input files and writes the following values t
 | no_structure | 0.30 | 3 | 1 cluster, 0 noise, [500] | 1 cluster, 0 noise, [500] | 1 cluster, 0 noise, [500] |
 | varied | 0.18 | 3 | 11 clusters, 48 noise, [3, 3, 3, 3, 4, 4, 5, 5, 87, 166, 169] | 11 clusters, 47 noise, [3, 3, 3, 4, 4, 4, 5, 5, 87, 166, 169] | 3 clusters, 78 noise, [87, 166, 169] |
 
-The four matching rows show equality of these aggregates, not equality of every point label. For `ansio` and `varied`, DREAM.3D v6.5.171 and scikit-learn have equal cluster counts but different noise counts and sorted sizes. The script reads saved SIMPLNX aggregates and does not execute the current algorithm. A comparison with current execution output is required before the report can claim a current legacy comparison.
-
-The report's 15 registered tests and one hidden OOC test correspond to `DBSCANTest.cpp` at `65a3038e`, which includes the mask correction associated with PR #1766. This documentation checkout has 12 registered tests and the hidden OOC test; it lacks the three mask regression tests and the mask correction. The report carries the recorded CI result for the corrected source. The OOC suite has no recorded execution result. None of these test cases has a `[!shouldfail]` tag.
+The four matching rows show equality of these aggregates, not equality of every point label. For `ansio` and `varied`, DREAM.3D v6.5.171 and scikit-learn have equal cluster counts but different noise counts and sorted sizes. On 2026-12-07 the current in-core and forced out-of-core runs reproduced the saved labels element by element for all six datasets. The legacy results above therefore apply to both current runs. The pipelines, results and test logs are in `vv_work:DBSCANFilter/recheck_2026-12-07/`.
 
 ## Second-engineer oracle review
 

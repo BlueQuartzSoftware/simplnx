@@ -17,13 +17,13 @@
 | Aspect   | Current state|
 |----------|--------------|
 | Algorithm Relationship | Rewrite. The legacy equivalent is `DBSCAN` in DREAM.3D v6.5.171. SIMPLNX uses grid-based DBSCAN (GDCF), so a core object is a grid cell, not a point. |
-| Oracle (confirmed)     | Class 2 (scikit-learn 1.7.1 DBSCAN), with Class 1 and Class 4 companions. Encoded in 19 registered test cases in `test/DBSCANTest.cpp`. All pass in CI. Two hidden OOC tests were not run. |
-| Code paths enumerated  | 23 of 28 exercised. Two paths require the hidden OOC test. Three other paths are guarded or have no isolating fixture. |
-| Tests today            | 19 registered test cases plus 2 hidden OOC tests: 6 two-dimensional sklearn datasets, 1 three-dimensional regression case, 4 analytical fixtures, 4 preflight rejections, 1 preflight allocation check, 1 direct input-shape check, 3 execute rejections and 1 SIMPL conversion test. |
+| Oracle (confirmed) | Class 2 (scikit-learn 1.7.1 DBSCAN), with Class 1 fixtures and Class 4 invariants. The out-of-core build also ran the hidden HDF5 oracle. |
+| Code paths enumerated | 34 of 37 exercised. The resident invalid-component guard, the adjacent unvisited border-grid case and the empty-forest label guard have no direct test. |
+| Tests today | 29 cases. `DBSCANTest.cpp` contains 19 ordinary cases and two hidden HDF5 cases. Eight SimplnxOoc cases check disk-backed clustering, warnings, provider errors and cancellation. |
 | Exemplar archive       | `dbscan_test.tar.gz` gives inputs and outputs. Four 2D fixtures match the sklearn cluster counts and sizes; two differ as designed. The 3D label array has no external oracle. |
-| Legacy comparison      | Not run with the current algorithm. The saved comparison uses SIMPLNX exemplar labels; a comparison with current execution output is required. |
+| Legacy comparison | Run. On 2026-12-07 the current in-core and out-of-core algorithms reproduced every saved exemplar label on all six 2D datasets. Four match the DREAM.3D v6.5.171 cluster counts, noise counts and sorted sizes. Aniso and Varied differ through DBSCANFilter-D1. |
 | Bug flags| `DBSCANFilter-D4`. Open: `upgradeParametersImpl()` is not implemented, so pipelines saved with parameter version 1 lose a non-default parse order. |
-| V&V phase| Oracle review and registered-test checks are complete. The current-algorithm legacy comparison and OOC execution remain. The OOC test suite was not run, because CI does not build the OOC configuration. |
+| V&V phase | Oracle review, the current-algorithm legacy comparison and out-of-core execution are complete. On 2026-12-07 all 27 DBSCAN tests selected in the out-of-core build passed. |
 
 ## Summary
 
@@ -37,11 +37,11 @@
 
 ## Oracle
 
-*Class:* 2 (Reference — scikit-learn 1.7.1 `sklearn.cluster.DBSCAN`), with 1 (Analytical) and 4 (Invariant) companions.
+*Class:* 2 (Reference, scikit-learn 1.7.1 `sklearn.cluster.DBSCAN`), with 1 (Analytical) and 4 (Invariant) companions.
 
 *Applied:* scikit-learn ran on the six sklearn input datasets with the same epsilon and minimum points as the tests. The comparison uses the cluster count and the sorted cluster sizes. Hand-derived fixtures give exact labels for the paths that scikit-learn cannot reach. `CheckClusterInvariants()` checks that IDs are not negative, that IDs 1 to N have no gaps, and that the AttributeMatrix has N + 1 tuples.
 
-*Encoded:* `src/Plugins/SimplnxCore/test/DBSCANTest.cpp` — 6 Class 2 regression fixtures (`2D Test: *`), 4 Class 1 fixtures (`Analytical Fixture F1`, `F2`, `F3`, `genuine HDF5 65536-batch tail oracle`) and Class 4 invariants in the 2D helpers and F1 to F3. The CI result covers the registered tests. All pass in CI. The two hidden OOC tests were not run.
+*Encoded:* `src/Plugins/SimplnxCore/test/DBSCANTest.cpp`, 6 2D regression fixtures (`2D Test: *`), 4 Class 1 fixtures (`Analytical Fixture F1`, `F2`, `F3`, `genuine HDF5 65536-batch tail oracle`) and Class 4 invariants in the 2D helpers and F1 to F3. The out-of-core build ran both hidden HDF5 cases through `SimplnxCoreOocStoreContracts`.
 
 *Second-engineer review:* *Michael Jackson, 2026-08-28*
 
@@ -61,7 +61,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-23 of 28 paths exercised by the registered tests. Paths 19 and 20 have a hidden OOC fixture, but the OOC suite was not run. Path 3 is not reachable through the filter because preflight accepts only `{2}` and `{3}` component shapes; one direct call to the external algorithm checks it, so the count does not include it. Path 14 has no fixture that isolates it. Path 18 is not reachable because the filter skips labeling when no forest exists.
+34 of 37 paths exercised. Paths 3, 14 and 18 have no direct test. Rows 29 to 31 distinguish the three execution routes.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/DBSCANDirect.cpp` (1357 lines) and `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/DBSCANScanline.cpp` (3719 lines). `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/DBSCAN.cpp` (33 lines) selects one of the two. `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/DBSCANCommon.hpp` (167 lines) holds the shared grid-size and coordinate checks.
 
@@ -71,7 +71,7 @@ The phases are (p) preflight, (a) grid construction, (b) core identification, (c
 |----|-----------------|---------|----------------|
 | 1  | (a) Grid | Input has 2 components → 2D grid | All `2D Test: *` cases |
 | 2  | (a) Grid | Input has 3 components → 3D grid | `3D Test (LowDensityFirst)` |
-| 3  | (a) Grid | Input has another component count → error `-54060` | *Not directly tested through the filter. Preflight rejects the input through `AllowedComponentShapes{{2},{3}}`. `DBSCANScanline: Direct out-of-core call rejects invalid input shapes` checks it in the external algorithm only.* |
+| 3  | (a) Grid | Resident input has another component count → error `-54060` | *Not directly tested. Preflight accepts only two or three components. Path 32 covers the external guard.* |
 | 4  | (a) Grid | Mask is enabled → the algorithm skips masked points in the bounds and in binning | `Analytical Fixture F2 - Mask Exclusion` |
 | 5  | (a) Grid | No point passes the mask → warning `-85640` | `Analytical Fixture F3 - All Points Masked` |
 | 6  | (b) Core | No grid has the minimum number of points → warning `-85640` | `Analytical Fixture F1 - No Clusters Warning` |
@@ -87,18 +87,29 @@ The phases are (p) preflight, (a) grid construction, (b) core identification, (c
 | 16 | (e) Label | Root grid is not a core grid → label as noise (0) | `2D Test: Varied`, `2D Test: Aniso` |
 | 17 | (e) Label | Write the cluster ID of each grid to its points | All `2D Test: *` cases, `3D Test (LowDensityFirst)` |
 | 18 | (e) Label | `label()` runs with an empty forest → warning `-85640` | *Not directly tested. The filter does not call `label()` when `forestBuilt()` is false.* |
-| 19 | (f) External | Input has a full 65,536-point batch and a partial tail batch | *Not directly tested. The hidden `genuine HDF5 65536-batch tail oracle` fixture requires OOC execution.* |
-| 20 | (f) External | Adjacent core grids merge across a batch boundary | *Not directly tested. The hidden `genuine HDF5 65536-batch tail oracle` fixture requires OOC execution.* |
+| 19 | (f) External | Input has a full 65,536-point batch and a partial tail batch | `genuine HDF5 65536-batch tail oracle` in `SimplnxCoreOocStoreContracts` |
+| 20 | (f) External | Adjacent core grids merge across a batch boundary | `genuine HDF5 65536-batch tail oracle` in `SimplnxCoreOocStoreContracts` |
 | 21 | (p) Preflight | Mask is disabled → no cell-sized temporary mask | `No-mask preflight does not create a cell-sized temporary mask` |
 | 22 | (p) Preflight | Mask component shape is not `{1}` → error `-208` | `Reject multi-component mask in preflight` |
 | 23 | (p) Preflight | Mask tuple count is not equal to the input tuple count → error `-7587` | `Reject short mask in preflight` |
 | 24 | (p) Preflight | Epsilon is not greater than 0 → error `-7584`. A NaN or infinite Epsilon fails parameter validation first with `-86200` | `Reject invalid parameters in preflight` (0 and -1 give `-7584`; NaN and infinity give `-86200`) |
 | 25 | (p) Preflight | Minimum Points is not greater than 0 → error `-7585` | `Reject invalid parameters in preflight` (0, -1) |
-| 26 | (a) Grid | One axis needs too many grid cells, or its extent padded by one cell leaves the float32 range → error `-54091` (resident 2D and 3D grids and ExternalGDCF) | `Reject a search grid too large to index` (Epsilon 1e-30, 1e-36 and the largest float32 value; 2D and 3D; both algorithm paths). The ExternalGDCF check has only the hidden `genuine HDF5 search grid and coordinate checks` test |
+| 26 | (a) Grid | One axis needs too many grid cells, or its extent padded by one cell leaves the float32 range → error `-54091` (resident 2D and 3D grids) | `Reject a search grid too large to index` (Epsilon 1e-30, 1e-36 and the largest float32 value; 2D and 3D; both algorithm paths) |
 | 27 | (a) Grid | Each axis fits, but the cell count or byte count of the dense resident grid does not fit in `usize` → error `-54092` | `Reject a search grid too large to index` (cell count: Epsilon 1e-7 in 2D, 1e-4 in 3D; byte count: 8e-7 in 2D, 1.2e-3 in 3D; both algorithm paths) |
-| 28 | (a) Grid | An unmasked coordinate is NaN or infinite → error `-54093` in the bounds scan; a masked one is ignored | `Reject a non-finite unmasked coordinate` (NaN and infinity; 2D and 3D; both algorithm paths). The ExternalGDCF check has only the hidden `genuine HDF5 search grid and coordinate checks` test |
+| 28 | (a) Grid | An unmasked coordinate is NaN or infinite → error `-54093` in the bounds scan; a masked one is ignored | `Reject a non-finite unmasked coordinate` (NaN and infinity; 2D and 3D; both algorithm paths) |
+| 29 | Dispatch | Direct algorithm on resident arrays | `2D Test: Aniso` |
+| 30 | Dispatch | Forced Scanline algorithm on resident arrays | `2D Test: Aniso` |
+| 31 | Dispatch | Scanline uses ExternalGDCF when coordinates, mask or labels are disk-backed | `generated 3D mixed-residency targets route to actual OOC` (SimplnxOoc) |
+| 32 | External validation | Reject invalid coordinate or mask shape before external sorting | `DBSCANScanline: Direct out-of-core call rejects invalid input shapes` |
+| 33 | External grid | Axis too large for the grid gives `-54091` | `genuine HDF5 search grid and coordinate checks` |
+| 34 | External grid | Non-finite unmasked coordinate gives `-54093` | `genuine HDF5 search grid and coordinate checks` |
+| 35 | External I/O | Return the provider or temporary-store error | `propagates bounded external provider and temporary-store faults` (SimplnxOoc) |
+| 36 | External I/O | Cancel after the first bounded label write | `cancellation after first bounded output write stops before external allocation` (SimplnxOoc) |
+| 37 | Parameter validation | Reject a StringArray mask with `-211` before comparing tuple counts | `Reject StringArray mask before checking tuple counts` |
 
 ## Test inventory
+
+On 2026-12-07 all 19 ordinary cases passed in both builds. The out-of-core build also passed eight cases from the SimplnxOoc repository and both hidden cases through `SimplnxCoreOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -114,15 +125,23 @@ The phases are (p) preflight, (a) grid construction, (b) core identification, (c
 | `SimplnxCore::DBSCAN: Analytical Fixture F3 - All Points Masked` | new-for-V&V | Class 1. The F2 points with all points masked. Expects warning `-85640`, all IDs 0 and 1 AttributeMatrix tuple. Pins the `DBSCANFilter-D8` fix. |
 | `SimplnxCore::DBSCAN: genuine HDF5 65536-batch tail oracle` | new-for-V&V | Hidden (`[.OocStoreContract]`); runs in the OOC build only. Class 1. Of 65,538 points, 5 are active. Four points form one cluster across the batch boundary, and all other labels are 0. |
 | `SimplnxCore::DBSCANFilter: No-mask preflight does not create a cell-sized temporary mask` | kept | Checks the preflight actions when the mask is disabled. |
-| `SimplnxCore::DBSCAN: Reject multi-component mask in preflight` | new-for-V&V | Mask component shape `{2}`. Expects `-208` with the mask enabled, and no error with the mask disabled. Pins the `DBSCANFilter-D6` fix. |
-| `SimplnxCore::DBSCAN: Reject short mask in preflight` | new-for-V&V | Four input tuples and three mask tuples. Expects `-7587` with the mask enabled, and no error with the mask disabled. Pins the `DBSCANFilter-D6` fix. |
-| `SimplnxCore::DBSCAN: Reject StringArray mask before checking tuple counts` | new-for-V&V | A `StringArray` mask with a different tuple count. Expects one preflight error, `-211`, with a message that contains "'Mask' has kind StringArray", and no exception. |
-| `SimplnxCore::DBSCANScanline: Direct out-of-core call rejects invalid input shapes` | new-for-V&V | Calls the external algorithm directly with a replacement HDF5 manager. Expects `-54060` for four coordinate components and `-54062` for a two-component mask or a short mask. Checks that the built-in manager comes back after the test. |
-| `SimplnxCore::DBSCAN: Reject invalid parameters in preflight` | new-for-V&V | Expects one preflight error for each rejected value: `-7584` for Epsilon 0 and -1, `-86200` for NaN and infinity, and `-7585` for Minimum Points 0 and -1. Pins the `DBSCANFilter-D9` fix. |
-| `SimplnxCore::DBSCAN: Reject a search grid too large to index` | new-for-V&V | Corner points from 0 to 1000 in 2D and 3D, on both algorithm paths. Expects `-54091` or `-54092` and the message text for each grid limit. Pins the `DBSCANFilter-D10` fix. |
-| `SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate` | new-for-V&V | NaN and infinity in 2D and 3D, on both algorithm paths. One unmasked value or every value gives `-54093`. A masked value is ignored, and the other points form clusters. Pins the `DBSCANFilter-D11` fix. |
-| `SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks` | new-for-V&V | Hidden (`[.OocStoreContract]`); runs in the OOC build only. Uses an HDF5-OOC point store and checks that ExternalGDCF ran. Expects `-54091` for Epsilon 1e-30 and `-54093` for a NaN coordinate. Pins the `DBSCANFilter-D10` and `DBSCANFilter-D11` fixes. |
-| `SimplnxCore::DBSCANFilter: SIMPL Backwards Compatibility` | kept | Generated `6_4` and `6_5` variants check one filter, its UUID, empty comments and eight converted argument values: Epsilon, Minimum Points, distance metric, mask flag, input and mask paths, cluster ID name and feature Attribute Matrix. |
+| `SimplnxCore::DBSCAN: Reject multi-component mask in preflight` | kept | Added by #1766. Mask component shape `{2}`. Expects `-208` with the mask enabled, and no error with the mask disabled. Pins the `DBSCANFilter-D6` fix. |
+| `SimplnxCore::DBSCAN: Reject short mask in preflight` | kept | Added by #1766. Four input tuples and three mask tuples. Expects `-7587` with the mask enabled, and no error with the mask disabled. Pins the `DBSCANFilter-D6` fix. |
+| `SimplnxCore::DBSCAN: Reject StringArray mask before checking tuple counts` | kept | Added by #1766. #2006 changed the expected error. A `StringArray` mask with a different tuple count. Expects one preflight error, `-211`, with a message that contains "'Mask' has kind StringArray", and no exception. |
+| `SimplnxCore::DBSCANScanline: Direct out-of-core call rejects invalid input shapes` | kept | Added by #1766. Calls the external algorithm directly with a replacement HDF5 manager. Expects `-54060` for four coordinate components and `-54062` for a two-component mask or a short mask. Checks that the built-in manager comes back after the test. |
+| `SimplnxCore::DBSCAN: Reject invalid parameters in preflight` | kept | Added by #1958. Expects one preflight error for each rejected value: `-7584` for Epsilon 0 and -1, `-86200` for NaN and infinity, and `-7585` for Minimum Points 0 and -1. Pins the `DBSCANFilter-D9` fix. |
+| `SimplnxCore::DBSCAN: Reject a search grid too large to index` | kept | Added by #1958. Corner points from 0 to 1000 in 2D and 3D, on both algorithm paths. Expects `-54091` or `-54092` and the message text for each grid limit. Pins the `DBSCANFilter-D10` fix. |
+| `SimplnxCore::DBSCAN: Reject a non-finite unmasked coordinate` | kept | Added by #1958. NaN and infinity in 2D and 3D, on both algorithm paths. One unmasked value or every value gives `-54093`. A masked value is ignored, and the other points form clusters. Pins the `DBSCANFilter-D11` fix. |
+| `SimplnxCore::DBSCAN: genuine HDF5 search grid and coordinate checks` | kept | Added by #1958. Hidden (`[.OocStoreContract]`); runs in the OOC build only. Uses an HDF5-OOC point store and checks that ExternalGDCF ran. Expects `-54091` for Epsilon 1e-30 and `-54093` for a NaN coordinate. Pins the `DBSCANFilter-D10` and `DBSCANFilter-D11` fixes. |
+| `SimplnxCore::DBSCANFilter: SIMPL Backwards Compatibility` | kept | `LoadSIMPLConversionArguments` loads the generated `6_4` and `6_5` fixtures. The test checks one filter, its UUID, empty comments and eight converted argument values: Epsilon, Minimum Points, distance metric, mask flag, input and mask paths, cluster ID name and feature Attribute Matrix. |
+| `SimplnxCore::DBSCAN: generated actual-OOC parity across parse orders and distance metrics` | kept | SimplnxOoc repository. Compares disk-backed labels and feature tuple counts with Direct across three parse orders and six distance metrics. |
+| `SimplnxCore::DBSCAN: seeded connected border has complete actual-OOC parity` | kept | SimplnxOoc repository. Checks border membership, exact label parity and three feature tuples. |
+| `SimplnxCore::DBSCAN: generated actual-OOC preserves compressed-axis and Float64 distance semantics` | kept | SimplnxOoc repository. Checks label parity for compressed coordinates and float64 distances. |
+| `SimplnxCore::DBSCAN: generated 3D mixed-residency targets route to actual OOC` | kept | SimplnxOoc repository. Checks input, mask and output residency and compares the labels with Direct. |
+| `SimplnxCore::DBSCAN: generated actual-OOC Bool mask parity` | kept | SimplnxOoc repository. Compares labels with Direct for a boolean mask. |
+| `SimplnxCore::DBSCAN: generated actual-OOC warnings retain zero output and one feature tuple` | kept | SimplnxOoc repository. Checks warning `-85640`, zero labels and one feature tuple for an empty mask or no core grid. |
+| `SimplnxCore::DBSCAN: propagates bounded external provider and temporary-store faults` | kept | SimplnxOoc repository. Injects four provider or temporary-store faults and checks the returned error. |
+| `SimplnxCore::DBSCAN: cancellation after first bounded output write stops before external allocation` | kept | SimplnxOoc repository. Cancels after the first output write and checks zero labels and one feature tuple. |
 
 ## Exemplar archive
 
@@ -132,7 +151,7 @@ The phases are (p) preflight, (a) grid construction, (b) core identification, (c
 
 ## Deviations from DREAM.3D v6.5.171
 
-See `vv/deviations/DBSCANFilter.md` for the root cause, affected users, and recommendation for each deviation. The provenance sidecar records the comparison of DREAM.3D v6.5.171 with the saved 2D exemplar labels. A comparison with current execution output is required.
+See `vv/deviations/DBSCANFilter.md` for the root cause, affected users, and recommendation for each deviation. The provenance sidecar records the comparison of DREAM.3D v6.5.171 with the saved 2D exemplar labels. Current output reproduced those labels in both storage modes.
 
 | Deviation | Observed difference |
 |-----------|---------------------|
