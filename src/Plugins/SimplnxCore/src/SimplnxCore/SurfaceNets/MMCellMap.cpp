@@ -187,7 +187,7 @@ Result<> MMCellMap::setCellVertices()
           m_VertexArray[idxVtx].cell_index[1] = j;
           m_VertexArray[idxVtx].cell_index[2] = k;
 
-          m_VerticesStoreRef.setValue(idxVtx * 3, 0.5f);
+          m_VerticesStoreRef.setValue(static_cast<usize>(idxVtx) * 3, 0.5f);
           m_VerticesStoreRef.setValue(idxVtx * 3 + 1, 0.5f);
           m_VerticesStoreRef.setValue(idxVtx * 3 + 2, 0.5f);
 
@@ -518,7 +518,7 @@ void MMCellMap::getEdgeQuadPositions(int cellIndex[3], MMCellFlag::Edge edge, fl
   {
     int cellIndexTemp[3];
     getVertexCellIndex(vtxIndices[i], cellIndexTemp);
-    getVertexPosition(cellIndexTemp, &(quadCorners[i * 3]));
+    getVertexPosition(cellIndexTemp, &(quadCorners[static_cast<std::ptrdiff_t>(i) * 3]));
   }
 }
 

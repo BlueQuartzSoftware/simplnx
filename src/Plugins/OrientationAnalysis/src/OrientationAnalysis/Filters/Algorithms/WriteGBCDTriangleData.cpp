@@ -90,8 +90,9 @@ Result<> WriteGBCDTriangleData::operator()()
         continue;
       }
 
-      fmt::format_to(std::back_inserter(writeBuf), "{:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f}\n", eulerCache[gid0 * 3], eulerCache[gid0 * 3 + 1],
-                     eulerCache[gid0 * 3 + 2], eulerCache[gid1 * 3], eulerCache[gid1 * 3 + 1], eulerCache[gid1 * 3 + 2], normalsBuf[i * 3], normalsBuf[i * 3 + 1], normalsBuf[i * 3 + 2], areasBuf[i]);
+      fmt::format_to(std::back_inserter(writeBuf), "{:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f} {:0.4f}\n", eulerCache[static_cast<usize>(gid0) * 3],
+                     eulerCache[gid0 * 3 + 1], eulerCache[gid0 * 3 + 2], eulerCache[static_cast<usize>(gid1) * 3], eulerCache[gid1 * 3 + 1], eulerCache[gid1 * 3 + 2], normalsBuf[i * 3],
+                     normalsBuf[i * 3 + 1], normalsBuf[i * 3 + 2], areasBuf[i]);
     }
     outStream.write(writeBuf.data(), static_cast<std::streamsize>(writeBuf.size()));
   }

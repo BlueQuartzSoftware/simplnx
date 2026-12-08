@@ -2411,7 +2411,7 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar composes with flip and
     REQUIRE(readStore.getValue(i) == expectedTopRows[i]);
   }
   // First band row is white background
-  REQUIRE(readStore.getValue((2 * 3 + 0) * 3) == 255);
+  REQUIRE(readStore.getValue((2ULL * 3 + 0) * 3) == 255);
 }
 
 TEST_CASE("NXImageProcessing::WriteImageFilter: Scale bar on XZ-plane slices locks per-plane dims and horizontal spacing", "[NXImageProcessing][WriteImageFilter]")

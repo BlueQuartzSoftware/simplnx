@@ -560,8 +560,8 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   constexpr usize k_DimY = 6;
   constexpr usize k_DimZ = 7;
   constexpr usize k_PlaneValues = k_DimX * k_DimY;
-  constexpr usize k_SmallerTargetBytes = (2 * 2 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
-  constexpr usize k_LargerTargetBytes = (2 * 4 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
+  constexpr usize k_SmallerTargetBytes = (2ULL * 2 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
+  constexpr usize k_LargerTargetBytes = (2ULL * 4 * k_PlaneValues + k_PlaneValues) * sizeof(int16);
 
   auto smallerResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(SizeVec3Type{k_DimX, k_DimY, k_DimZ}, k_SmallerTargetBytes);
   REQUIRE(smallerResult.valid());
@@ -599,7 +599,7 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   REQUIRE(prefixPlanResult.value().resident_bytes == 255 * k_PrefixPlaneValues * sizeof(int16));
   REQUIRE(prefixPlanResult.value().resident_bytes < 512ULL * 1024ULL * 1024ULL);
 
-  constexpr usize k_ScaledPlaneValues = 7 * 6;
+  constexpr usize k_ScaledPlaneValues = 7ULL * 6;
   auto smallerPrefixResult = image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/3 * k_ScaledPlaneValues);
   auto largerPrefixResult = image_processing::detail::CreateReconstructionPersistentPrefixPlan<int16>(SizeVec3Type{7, 6, 20}, /*maxSlabValues=*/6 * k_ScaledPlaneValues);
   REQUIRE(smallerPrefixResult.valid());
@@ -627,7 +627,7 @@ TEST_CASE("NXImageProcessing::MorphologicalReconstructionEngine: total working-m
   constexpr usize k_2DDimX = 7;
   constexpr usize k_2DDimY = 9;
   constexpr usize k_2DValues = k_2DDimX * k_2DDimY;
-  constexpr usize k_2DTargetBytes = (k_2DValues + 2 * 3 * k_2DDimX) * sizeof(int16);
+  constexpr usize k_2DTargetBytes = (k_2DValues + 2ULL * 3 * k_2DDimX) * sizeof(int16);
   const SizeVec3Type k2DDims{k_2DDimX, k_2DDimY, 1};
   auto fixed2DResult = image_processing::detail::CreateReconstructionWorkingMemoryPlan<int16>(k2DDims, k_2DTargetBytes);
   REQUIRE(fixed2DResult.valid());

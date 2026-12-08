@@ -51,7 +51,7 @@ struct GrainData
   std::vector<uint8> has_cells;
 };
 
-constexpr usize k_TextBufferSize = 64 * 1024;
+constexpr usize k_TextBufferSize = 64ULL * 1024;
 
 WriteStatus FlushBuffer(std::ostream& output, fmt::memory_buffer& buffer)
 {

@@ -198,7 +198,7 @@ TEST_CASE("NXImageProcessing::BinaryOpeningByReconstructionImageFilter: prefligh
   const unit_test::PreferencesSentinel prefsSentinel(nx::core::DataStorageMode::ForceInCore, 0);
 
   DataStructure dataStructure;
-  const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, 8, 8, 8, std::vector<float32>(8 * 8 * 8, 1.0f));
+  const DataPath inputPath = rt::BuildImageFromPattern<float32>(dataStructure, 8, 8, 8, std::vector<float32>(8ULL * 8 * 8, 1.0f));
 
   BinaryOpeningByReconstructionImageFilter filter;
   Arguments args;

@@ -310,7 +310,7 @@ Result<> ComputeGBCDPoleFigureScanline::operator()()
   gbcdDeltas[3] = (gbcdLimits[8] - gbcdLimits[3]) / static_cast<float32>(gbcdSizes[3]);
   gbcdDeltas[4] = (gbcdLimits[9] - gbcdLimits[4]) / static_cast<float32>(gbcdSizes[4]);
 
-  int64 totalGbcdBins = gbcdSizes[0] * gbcdSizes[1] * gbcdSizes[2] * gbcdSizes[3] * gbcdSizes[4] * 2;
+  int64 totalGbcdBins = static_cast<int64>(gbcdSizes[0]) * gbcdSizes[1] * gbcdSizes[2] * gbcdSizes[3] * gbcdSizes[4] * 2;
 
   // Read only the contiguous phase slice required by this pole figure.
   const usize phaseOffset = static_cast<usize>(m_InputValues->phase_of_interest) * static_cast<usize>(totalGbcdBins);

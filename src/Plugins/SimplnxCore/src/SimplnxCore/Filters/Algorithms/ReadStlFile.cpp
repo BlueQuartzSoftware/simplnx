@@ -156,7 +156,7 @@ Result<> ReadStlFile::operator()()
     nodes[3 * (3 * t + 2) + 0] = fileVert[9];
     nodes[3 * (3 * t + 2) + 1] = fileVert[10];
     nodes[3 * (3 * t + 2) + 2] = fileVert[11];
-    triangles[t * 3] = 3 * t + 0;
+    triangles[static_cast<usize>(t) * 3] = 3 * t + 0;
     triangles[t * 3 + 1] = 3 * t + 1;
     triangles[t * 3 + 2] = 3 * t + 2;
   }

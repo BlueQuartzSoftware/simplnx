@@ -620,7 +620,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: VoxelSubvolume crop streams o
   REQUIRE(std::fabs(outSpacing[2] - 1.0f) < k_Tol);
 
   std::vector<uint16_t> expected;
-  expected.reserve(3 * 3 * 2);
+  expected.reserve(3ULL * 3 * 2);
   for(usize dz = 0; dz < 2; dz++)
   {
     for(usize dy = 0; dy < 3; dy++)
@@ -832,7 +832,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: rejects 4D volumes and .hdr/.
     hdr.dim[4] = 2;
     hdr.datatype = NIFTI_TYPE_UINT8;
     hdr.bitpix = 8;
-    std::vector<uint8_t> voxels(2 * 2 * 2 * 2, 0);
+    std::vector<uint8_t> voxels(2ULL * 2 * 2 * 2, 0);
     const fs::path filePath = outDir / "4d.nii";
     WriteNiftiFile(filePath, hdr, voxels, false);
 
@@ -916,7 +916,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: rejects missing input file, 1
     nifti_1_header hdr = MakeHeader(params);
 
     const fs::path filePath = outDir / "complex64.nii";
-    std::vector<uint8_t> voxels(2 * 2 * 2 * 8, 0);
+    std::vector<uint8_t> voxels(2ULL * 2 * 2 * 8, 0);
     WriteNiftiFile(filePath, hdr, voxels, false);
 
     DataStructure dataStructure;
@@ -1276,7 +1276,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: crop edge cases", "[NXImagePr
     REQUIRE(outDims[2] == 3);
 
     std::vector<uint8_t> expected;
-    expected.reserve(2 * 4 * 3);
+    expected.reserve(2ULL * 4 * 3);
     for(usize dz = 0; dz < 3; dz++)
     {
       for(usize dy = 0; dy < 4; dy++)
@@ -1315,7 +1315,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: crop edge cases", "[NXImagePr
     SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
 
     std::vector<uint8_t> expected;
-    expected.reserve(3 * 2 * 2);
+    expected.reserve(3ULL * 2 * 2);
     for(usize dz = 0; dz < 2; dz++)
     {
       for(usize dy = 0; dy < 2; dy++)
@@ -1481,7 +1481,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: PhysicalCrop_MaxAtBound", "[N
   SyntheticNiftiParams params;
   params.dims = {6, 5, 4};
   params.spacing = {0.5F, 1.0F, 2.0F};
-  std::vector<uint8> voxels(6 * 5 * 4);
+  std::vector<uint8> voxels(6ULL * 5 * 4);
   std::iota(voxels.begin(), voxels.end(), uint8{0});
   const fs::path filePath = OutputDir() / "uint8_crop_physical_max_at_bound.nii";
   WriteNiftiFile(filePath, MakeHeader(params), ToBytes(voxels), false);

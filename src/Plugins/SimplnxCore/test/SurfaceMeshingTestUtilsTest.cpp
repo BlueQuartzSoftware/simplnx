@@ -31,7 +31,7 @@ TEST_CASE("SimplnxCore::SurfaceMeshingTestUtils", "[SimplnxCore][SurfaceMeshingT
     {
       for(usize x = 0; x < 12; x++)
       {
-        REQUIRE(featureIdsRef[(0 * 12 * 12) + (y * 12) + x] == 0);
+        REQUIRE(featureIdsRef[(0ULL * 12 * 12) + (y * 12) + x] == 0);
       }
     }
     // The cylinder axis voxel is Feature 1 at z == 4.

@@ -123,7 +123,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: parse scalar 3D header", "[NXImageP
   WriteNrrdRaw(p,
                {"NRRD0004", "type: short", "dimension: 3", "space: left-posterior-superior", "sizes: 4 3 2", "space directions: (0.5,0,0) (0,0.75,0) (0,0,1.25)", "kinds: domain domain domain",
                 "endian: little", "encoding: raw", "space origin: (-1,2,3.5)"},
-               std::vector<uint8_t>(4 * 3 * 2 * 2, 0));
+               std::vector<uint8_t>(4ULL * 3 * 2 * 2, 0));
 
   auto result = nrrd::ReadNrrdHeader(p);
   REQUIRE(result.valid());
@@ -150,7 +150,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: parse 2D scalar (Z=1)", "[NXImagePr
   const fs::path p = NrrdOutputDir() / "hdr_scalar2d.nrrd";
   WriteNrrdRaw(p,
                {"NRRD0004", "type: unsigned char", "dimension: 2", "space dimension: 2", "sizes: 5 4", "space directions: (1,0) (0,1)", "kinds: domain domain", "encoding: raw", "space origin: (0,0)"},
-               std::vector<uint8_t>(5 * 4, 0));
+               std::vector<uint8_t>(5ULL * 4, 0));
   auto result = nrrd::ReadNrrdHeader(p);
   REQUIRE(result.valid());
   const auto& md = result.value();
@@ -166,7 +166,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: parse RGB/vector component axis", "
   WriteNrrdRaw(p,
                {"NRRD0004", "type: unsigned char", "dimension: 3", "space dimension: 2", "sizes: 3 8 6", "space directions: none (1,0) (0,1)", "kinds: vector domain domain", "encoding: raw",
                 "space origin: (0,0)"},
-               std::vector<uint8_t>(3 * 8 * 6, 0));
+               std::vector<uint8_t>(3ULL * 8 * 6, 0));
   auto result = nrrd::ReadNrrdHeader(p);
   REQUIRE(result.valid());
   const auto& md = result.value();
@@ -183,7 +183,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: permuted directions flag rotation",
   WriteNrrdRaw(p,
                {"NRRD0004", "type: short", "dimension: 3", "space: left-posterior-superior", "sizes: 4 4 4", "space directions: (0,-2,0) (0,0,-2) (2.5,0,0)", "kinds: domain domain domain",
                 "endian: little", "encoding: raw", "space origin: (0.6,-0.5,254.5)"},
-               std::vector<uint8_t>(4 * 4 * 4 * 2, 0));
+               std::vector<uint8_t>(4ULL * 4 * 4 * 2, 0));
   auto result = nrrd::ReadNrrdHeader(p);
   REQUIRE(result.valid());
   const auto& md = result.value();
@@ -224,7 +224,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: rejects bad headers", "[NXImageProc
     // for a multi-byte type with a raw/gzip encoding when the 'endian' field is
     // absent, rather than assuming a default byte order. We match that with -35713.
     const fs::path p = NrrdOutputDir() / "hdr_no_endian.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 2", "sizes: 2 2", "encoding: raw"}, std::vector<uint8_t>(2 * 2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 2", "sizes: 2 2", "encoding: raw"}, std::vector<uint8_t>(2ULL * 2 * 2, 0));
     const auto result = nrrd::ReadNrrdHeader(p);
     REQUIRE(result.invalid());
     REQUIRE(result.errors()[0].code == -35713);
@@ -233,7 +233,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: rejects bad headers", "[NXImageProc
   {
     // endian is irrelevant for 1-byte types, so a missing 'endian' field is fine.
     const fs::path p = NrrdOutputDir() / "hdr_uchar_no_endian.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: unsigned char", "dimension: 2", "sizes: 2 2", "encoding: raw"}, std::vector<uint8_t>(2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: unsigned char", "dimension: 2", "sizes: 2 2", "encoding: raw"}, std::vector<uint8_t>(2ULL * 2, 0));
     REQUIRE(nrrd::ReadNrrdHeader(p).valid());
   }
 }
@@ -245,7 +245,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: rejects unsupported skip fields and
   SECTION("nonzero byte skip -> -35714")
   {
     const fs::path p = NrrdOutputDir() / "hdr_byteskip.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "byte skip: 4"}, std::vector<uint8_t>(2 * 2 * 2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "byte skip: 4"}, std::vector<uint8_t>(2ULL * 2 * 2 * 2, 0));
     const auto result = nrrd::ReadNrrdHeader(p);
     REQUIRE(result.invalid());
     REQUIRE(result.errors()[0].code == -35714);
@@ -253,7 +253,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: rejects unsupported skip fields and
   SECTION("nonzero line skip -> -35715")
   {
     const fs::path p = NrrdOutputDir() / "hdr_lineskip.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "line skip: 1"}, std::vector<uint8_t>(2 * 2 * 2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "line skip: 1"}, std::vector<uint8_t>(2ULL * 2 * 2 * 2, 0));
     const auto result = nrrd::ReadNrrdHeader(p);
     REQUIRE(result.invalid());
     REQUIRE(result.errors()[0].code == -35715);
@@ -261,7 +261,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: rejects unsupported skip fields and
   SECTION("byte skip: 0 and line skip: 0 are no-ops and accepted")
   {
     const fs::path p = NrrdOutputDir() / "hdr_skip_zero.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "byte skip: 0", "line skip: 0"}, std::vector<uint8_t>(2 * 2 * 2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "sizes: 2 2 2", "endian: little", "encoding: raw", "byte skip: 0", "line skip: 0"}, std::vector<uint8_t>(2ULL * 2 * 2 * 2, 0));
     REQUIRE(nrrd::ReadNrrdHeader(p).valid());
   }
   SECTION("negative size -> -35706 (not a wrapped huge allocation)")
@@ -285,7 +285,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: named 'space' -> LPS origin sign-fl
     WriteNrrdRaw(p,
                  {"NRRD0004", "type: short", "dimension: 3", spaceLine, "sizes: 2 2 2", "space directions: (1,0,0) (0,1,0) (0,0,1)", "kinds: domain domain domain", "endian: little", "encoding: raw",
                   "space origin: (10,20,30)"},
-                 std::vector<uint8_t>(2 * 2 * 2 * 2, 0));
+                 std::vector<uint8_t>(2ULL * 2 * 2 * 2, 0));
     auto result = nrrd::ReadNrrdHeader(p);
     REQUIRE(result.valid());
     return result.value().origin;
@@ -322,7 +322,7 @@ TEST_CASE("NXImageProcessing::NrrdUtilities: named 'space' -> LPS origin sign-fl
   SECTION("unrecognized space is rejected (-35716), matching teem")
   {
     const fs::path p = NrrdOutputDir() / "hdr_space_bad.nrrd";
-    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "space: banana", "sizes: 2 2 2", "endian: little", "encoding: raw"}, std::vector<uint8_t>(2 * 2 * 2 * 2, 0));
+    WriteNrrdRaw(p, {"NRRD0004", "type: short", "dimension: 3", "space: banana", "sizes: 2 2 2", "endian: little", "encoding: raw"}, std::vector<uint8_t>(2ULL * 2 * 2 * 2, 0));
     const auto result = nrrd::ReadNrrdHeader(p);
     REQUIRE(result.invalid());
     REQUIRE(result.errors()[0].code == -35716);
@@ -352,7 +352,7 @@ std::vector<uint8_t> GzipCompress(const std::vector<uint8_t>& data)
 
 TEST_CASE("NXImageProcessing::NrrdDataReader: raw + gzip readBytes", "[NXImageProcessing][NrrdUtilities]")
 {
-  std::vector<int16_t> values(4 * 3 * 2);
+  std::vector<int16_t> values(4ULL * 3 * 2);
   for(size_t i = 0; i < values.size(); i++)
   {
     values[i] = static_cast<int16_t>(i) - 5;

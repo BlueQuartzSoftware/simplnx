@@ -306,7 +306,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: accepts 120-degree rotation about 
   CAPTURE(scenario);
 
   const SizeVec3Type inDims = {2, 3, 4};
-  const usize inCount = 2 * 3 * 4;
+  const usize inCount = 2ULL * 3 * 4;
 
   DataStructure dataStructure;
   CreateSequentialImageGeom(dataStructure, "Input", inDims);
@@ -401,7 +401,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Class 1/4 - principal-90 rotations
   CAPTURE(scenario);
 
   const SizeVec3Type inDims = {4, 3, 2};
-  const usize inCount = 4 * 3 * 2;
+  const usize inCount = 4ULL * 3 * 2;
 
   // {label, axis-angle, expected output dims}
   auto [label, axisAngle, expectedDims] = GENERATE(std::make_tuple("90 about Z", VectorFloat32ParameterType::ValueType{0.0f, 0.0f, 1.0f, 90.0f}, SizeVec3Type{3, 4, 2}),
@@ -567,7 +567,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: slice-by-slice 180 about Y is a lo
   CAPTURE(scenario);
 
   const SizeVec3Type inDims = {4, 3, 2};
-  const usize inCount = 4 * 3 * 2;
+  const usize inCount = 4ULL * 3 * 2;
   const VectorFloat32ParameterType::ValueType axisAngle{0.0f, 1.0f, 0.0f, 180.0f};
 
   RotateSampleRefFrameFilter filter;
@@ -674,9 +674,9 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: real HDF5 1MiB-page permutation or
   REQUIRE(Application::Instance()->getIOManager("HDF5-OOC") != nullptr);
   const bool sliceBySlice = GENERATE(false, true);
   const unit_test::PreferencesSentinel preferencesSentinel(DataStorageMode::ForceOutOfCore, 1);
-  constexpr usize k_PlaneTuples = 257 * 257;
+  constexpr usize k_PlaneTuples = 257ULL * 257;
   constexpr usize k_CellTuples = 4 * k_PlaneTuples;
-  static_assert(k_CellTuples > (1024 * 1024) / sizeof(int32));
+  static_assert(k_CellTuples > (1024ULL * 1024) / sizeof(int32));
   DataStructure dataStructure;
   CreateSequentialImageGeom(dataStructure, "Input", {257, 257, 4});
   const auto inputValuesPath = k_InputPath.createChildPath(k_CellDataName).createChildPath(k_ValuesName);

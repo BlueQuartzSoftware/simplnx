@@ -102,7 +102,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
 
   SECTION("Not 600 by 450 by 128 rounds to 124 complete planes")
   {
-    constexpr usize k_PlaneValues = 600 * 450;
+    constexpr usize k_PlaneValues = 600ULL * 450;
     constexpr usize k_TotalValues = k_PlaneValues * 128;
     constexpr usize k_TargetValues = k_DefaultScratchBytes / (sizeof(uint8) + sizeof(uint8));
     const ShapeType tupleShape{128, 450, 600};
@@ -122,7 +122,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
 
   SECTION("512 by 512 planes already divide the uint8 budget exactly")
   {
-    constexpr usize k_PlaneValues = 512 * 512;
+    constexpr usize k_PlaneValues = 512ULL * 512;
     constexpr usize k_TotalValues = k_PlaneValues * 129;
     constexpr usize k_TargetValues = k_DefaultScratchBytes / (sizeof(uint8) + sizeof(uint8));
     const ShapeType tupleShape{129, 512, 512};
@@ -134,7 +134,7 @@ TEST_CASE("NXImageProcessing::ApplyPointwise plans rectangular OOC batches", "[N
 
   SECTION("int16 to uint8 uses the combined three-byte scratch cost")
   {
-    constexpr usize k_PlaneValues = 600 * 450;
+    constexpr usize k_PlaneValues = 600ULL * 450;
     constexpr usize k_TotalValues = k_PlaneValues * 128;
     constexpr usize k_TargetValues = k_DefaultScratchBytes / (sizeof(int16) + sizeof(uint8));
     const ShapeType tupleShape{128, 450, 600};

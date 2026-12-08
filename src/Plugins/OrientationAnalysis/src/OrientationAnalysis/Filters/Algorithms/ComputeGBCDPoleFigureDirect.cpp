@@ -100,7 +100,7 @@ public:
     int32 shift4 = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3];
 
     // Total number of GBCD bins per phase (both hemispheres).
-    int64 totalGbcdBins = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3] * m_GbcdSizes[4] * 2;
+    int64 totalGbcdBins = static_cast<int64>(m_GbcdSizes[0]) * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3] * m_GbcdSizes[4] * 2;
 
     std::vector<usize> dims = {1ULL};
 
@@ -168,7 +168,7 @@ public:
                   {
                     hemisphere = 1;
                   }
-                  sum += m_Gbcd[(m_PhaseOfInterest * totalGbcdBins) + 2 * ((location5 * shift4) + (location4 * shift3) + (location3 * shift2) + (location2 * shift1) + location1) + hemisphere];
+                  sum += m_Gbcd[(m_PhaseOfInterest * totalGbcdBins) + 2LL * ((location5 * shift4) + (location4 * shift3) + (location3 * shift2) + (location2 * shift1) + location1) + hemisphere];
                   count++;
                 }
               }
@@ -201,7 +201,7 @@ public:
                   {
                     hemisphere = 1;
                   }
-                  sum += m_Gbcd[(m_PhaseOfInterest * totalGbcdBins) + 2 * ((location5 * shift4) + (location4 * shift3) + (location3 * shift2) + (location2 * shift1) + location1) + hemisphere];
+                  sum += m_Gbcd[(m_PhaseOfInterest * totalGbcdBins) + 2LL * ((location5 * shift4) + (location4 * shift3) + (location3 * shift2) + (location2 * shift1) + location1) + hemisphere];
                   count++;
                 }
               }

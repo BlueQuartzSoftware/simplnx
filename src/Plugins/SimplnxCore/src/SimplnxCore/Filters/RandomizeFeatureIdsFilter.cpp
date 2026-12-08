@@ -110,7 +110,7 @@ Result<> RandomizeFeatureIdsFilter::executeImpl(DataStructure& dataStructure, co
   // Discover the maximum ID with one-mebibyte bulk reads. Iterating the store
   // element by element would repeatedly enter the OOC cache and dominate this
   // otherwise inexpensive permutation filter.
-  constexpr usize k_TargetBufferBytes = 1024 * 1024;
+  constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
   const usize totalElements = featureIdsStore.getSize();
   const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(int32)));
   auto buffer = std::make_unique<int32[]>(bufferElements);

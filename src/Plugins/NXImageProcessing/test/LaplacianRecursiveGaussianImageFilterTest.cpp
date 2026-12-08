@@ -105,7 +105,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
   SECTION("too-few-pixels rejected")
   {
     DataStructure dataStructure;
-    const std::vector<int16> field(3 * 8 * 8, int16{1}); // X = 3 < 4
+    const std::vector<int16> field(3ULL * 8 * 8, int16{1}); // X = 3 < 4
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 3, 8, 8, field);
     LaplacianFilterType filter;
     const DataPath geomPath = inputPath.getParent().getParent();
@@ -125,7 +125,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
   SECTION("3D image with Z==2 rejected (too few Z pixels)")
   {
     DataStructure dataStructure;
-    const std::vector<int16> field(8 * 8 * 2, int16{1}); // Z == 2 (> 1, so not 2D) and < 4
+    const std::vector<int16> field(8ULL * 8 * 2, int16{1}); // Z == 2 (> 1, so not 2D) and < 4
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 8, 8, 2, field);
     LaplacianFilterType filter;
     Arguments args;
@@ -141,7 +141,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
   SECTION("3D image with Z==3 rejected (too few Z pixels)")
   {
     DataStructure dataStructure;
-    const std::vector<int16> field(8 * 8 * 3, int16{1}); // Z == 3 (> 1, so not 2D) and < 4
+    const std::vector<int16> field(8ULL * 8 * 3, int16{1}); // Z == 3 (> 1, so not 2D) and < 4
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 8, 8, 3, field);
     LaplacianFilterType filter;
     Arguments args;
@@ -157,7 +157,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
   SECTION("Z==1 accepted as a 2D image")
   {
     DataStructure dataStructure;
-    const std::vector<int16> field(8 * 8 * 1, int16{1}); // Z == 1 -> treated as 2D, so Z is not required to be >= 4
+    const std::vector<int16> field(8ULL * 8 * 1, int16{1}); // Z == 1 -> treated as 2D, so Z is not required to be >= 4
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 8, 8, 1, field);
     LaplacianFilterType filter;
     Arguments args;
@@ -172,7 +172,7 @@ TEST_CASE("NXImageProcessing::LaplacianRecursiveGaussianImageFilter: preflight r
   SECTION("non-positive sigma rejected")
   {
     DataStructure dataStructure;
-    const std::vector<int16> field(8 * 8 * 8, int16{1}); // valid dims + type; only sigma is invalid
+    const std::vector<int16> field(8ULL * 8 * 8, int16{1}); // valid dims + type; only sigma is invalid
     const DataPath inputPath = rt::BuildImageFromPattern<int16>(dataStructure, 8, 8, 8, field);
     LaplacianFilterType filter;
     const DataPath geomPath = inputPath.getParent().getParent();

@@ -105,9 +105,9 @@ Result<bool> MergeTwins::determineGrouping(int32 referenceFeatureIdx, int32 neig
 
     const uint32 currentLaueIndex = crystalStructuresStoreRef[currentPhaseIdx];
 
-    const ebsdlib::QuatD q1(avgQuatsStoreRef[referenceFeatureIdx * 4], avgQuatsStoreRef[referenceFeatureIdx * 4 + 1], avgQuatsStoreRef[referenceFeatureIdx * 4 + 2],
+    const ebsdlib::QuatD q1(avgQuatsStoreRef[static_cast<usize>(referenceFeatureIdx) * 4], avgQuatsStoreRef[referenceFeatureIdx * 4 + 1], avgQuatsStoreRef[referenceFeatureIdx * 4 + 2],
                             avgQuatsStoreRef[referenceFeatureIdx * 4 + 3]);
-    const ebsdlib::QuatD q2(avgQuatsStoreRef[neighborFeatureIdx * 4], avgQuatsStoreRef[neighborFeatureIdx * 4 + 1], avgQuatsStoreRef[neighborFeatureIdx * 4 + 2],
+    const ebsdlib::QuatD q2(avgQuatsStoreRef[static_cast<usize>(neighborFeatureIdx) * 4], avgQuatsStoreRef[neighborFeatureIdx * 4 + 1], avgQuatsStoreRef[neighborFeatureIdx * 4 + 2],
                             avgQuatsStoreRef[neighborFeatureIdx * 4 + 3]);
 
     const uint32 neighborLaueIndex = crystalStructuresStoreRef[neighborFeaturePhaseIdx];

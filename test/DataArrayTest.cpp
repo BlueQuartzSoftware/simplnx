@@ -1878,7 +1878,7 @@ TEST_CASE("Unknown store-copy formats obey the compiled build policy", "[simplnx
 
 TEST_CASE("Numeric store transfer bounds and late failures retain ownership", "[simplnx][DataStore][DeepCopy]")
 {
-  constexpr usize k_PageValues = 1024 * 1024 / sizeof(int32);
+  constexpr usize k_PageValues = 1024ULL * 1024 / sizeof(int32);
   const std::string format = "store-copy-probed-backend";
   auto probe = std::make_shared<StoreCopyProbe>();
   auto manager = std::make_shared<CopyTestManager>(format, [probe, format](DataType, const ShapeType& tuples, const ShapeType& components, const std::optional<ShapeType>&,

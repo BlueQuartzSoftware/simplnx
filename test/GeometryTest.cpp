@@ -302,7 +302,7 @@ TEST_CASE("ImageGeom::findElementSizes 3D valid spacing")
   REQUIRE(geomPtr->findElementSizes(false).valid());
   const auto* voxelSizesPtr = geomPtr->getElementSizes();
   REQUIRE(voxelSizesPtr != nullptr);
-  REQUIRE(voxelSizesPtr->getNumberOfTuples() == 2 * 3 * 4);
+  REQUIRE(voxelSizesPtr->getNumberOfTuples() == 2ULL * 3 * 4);
   // Every voxel has the same volume: spacing[0] * spacing[1] * spacing[2].
   REQUIRE((*voxelSizesPtr)[0] == Approx(2.0f * 3.0f * 5.0f));
   REQUIRE((*voxelSizesPtr)[voxelSizesPtr->getNumberOfTuples() - 1] == Approx(2.0f * 3.0f * 5.0f));

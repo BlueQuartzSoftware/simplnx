@@ -184,7 +184,7 @@ TEST_CASE("SimplnxCore::TiffImageIO: reduced-resolution subfile excluded from pa
   REQUIRE(buffer == fullPage.pixels);
 
   // Only the full-resolution page is addressable; the pyramid level is not page 1.
-  std::vector<uint8_t> reducedBuffer(2 * 2);
+  std::vector<uint8_t> reducedBuffer(2ULL * 2);
   REQUIRE(io.readPixelData(path, reducedBuffer, 1).invalid());
 }
 

@@ -770,7 +770,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: MultiPage_TIFF_RGB_Then_Grayscale
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_ROWSPERSTRIP, k_Height) == 1);
-      std::vector<uint8_t> row(k_Width * components, components == 3 ? uint8_t{255} : uint8_t{127});
+      std::vector<uint8_t> row(static_cast<usize>(k_Width) * components, components == 3 ? uint8_t{255} : uint8_t{127});
       for(uint32_t y = 0; y < k_Height; ++y)
       {
         REQUIRE(TIFFWriteScanline(tiff.get(), row.data(), y, 0) == 1);

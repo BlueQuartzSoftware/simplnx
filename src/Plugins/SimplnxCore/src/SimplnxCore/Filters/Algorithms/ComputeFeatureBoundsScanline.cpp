@@ -390,8 +390,8 @@ Result<> ComputeFeatureBoundsScanline::operator()()
     std::array<usize, 2> vertPair = {0, 0};
 
     // Allocate maximum edge storage before omitting features without valid bounds.
-    usize numVerts = numFeatures * 8;
-    usize numEdges = numFeatures * 12;
+    usize numVerts = static_cast<usize>(numFeatures) * 8;
+    usize numEdges = static_cast<usize>(numFeatures) * 12;
 
     auto& edgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->edge_geometry_data_path);
     Result<> resizeResult = edgeGeom.resizeVertexList(numVerts);

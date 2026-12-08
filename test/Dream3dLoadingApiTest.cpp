@@ -1954,7 +1954,7 @@ TEST_CASE("Dream3dLoadingApi: Recovery file with user data path redirect")
   // regression where WriteRecoveryFile silently falls through to the full
   // path despite userDataFilePath being set.
   REQUIRE(fs::exists(filePath));
-  REQUIRE(fs::file_size(filePath) < 64 * 1024);
+  REQUIRE(fs::file_size(filePath) < 64ULL * 1024);
 
   // Read back: attribute should contain the ABSOLUTE form of userDataPath.
   auto readResult = dream3d::ReadUserDataFilePathAttribute(filePath);

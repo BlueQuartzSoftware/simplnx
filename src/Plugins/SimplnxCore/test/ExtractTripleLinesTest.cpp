@@ -1056,12 +1056,12 @@ void BuildRandomGrainBlock(DataStructure& dataStructure, uint32 seed)
 {
   std::mt19937 random(seed);
   // Choose a grain for each 2x2x2 blob, then replace about one voxel in eleven with noise.
-  std::array<int32, 5 * 4 * 4> blobs{};
+  std::array<int32, 5ULL * 4 * 4> blobs{};
   for(auto& grain : blobs)
   {
     grain = static_cast<int32>(1 + random() % 6);
   }
-  std::vector<int32> labels(9 * 8 * 7);
+  std::vector<int32> labels(9ULL * 8 * 7);
   for(usize z = 0; z < 7; z++)
   {
     for(usize y = 0; y < 8; y++)

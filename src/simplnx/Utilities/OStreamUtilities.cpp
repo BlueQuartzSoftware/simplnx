@@ -170,7 +170,7 @@ struct PrintDataArray
 
     usize numComps = inputDataArray.getNumberOfComponents();
     int32 tuplesWritten = 0;
-    constexpr usize k_TargetBufferBytes = 1024 * 1024;
+    constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
     const usize tuplesPerBuffer = std::max<usize>(1, k_TargetBufferBytes / (sizeof(ScalarType) * numComps));
     const usize bufferElements = std::min(numTuples, tuplesPerBuffer) * numComps;
     auto values = std::make_unique<ScalarType[]>(std::max<usize>(1, bufferElements));
@@ -250,7 +250,7 @@ struct PrintBinaryDataArray
   Result<> operator()(std::ostream& outputStrm, const IDataArray& inputDataArray, const std::atomic_bool& shouldCancel, bool swapEndian)
   {
     const auto& dataStore = inputDataArray.template getIDataStoreRefAs<AbstractDataStore<ScalarType>>();
-    constexpr usize k_TargetBufferBytes = 1024 * 1024;
+    constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
     const usize totalElements = dataStore.getSize();
     const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(ScalarType)));
     auto buffer = std::make_unique<ScalarType[]>(bufferElements);
@@ -500,7 +500,7 @@ public:
   }
 
 private:
-  static constexpr usize k_TargetBufferBytes = 1024 * 1024;
+  static constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
 
   const std::string m_Name;
   const AbstractDataStore<ScalarType>& m_DataStore;

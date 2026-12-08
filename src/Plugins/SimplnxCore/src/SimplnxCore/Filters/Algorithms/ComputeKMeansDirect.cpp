@@ -261,7 +261,7 @@ private:
       for(usize j = 0; j < tuples; j++)
       {
         int32 feature = m_FeatureIds[j];
-        m_Means[dims * feature + i] += static_cast<float64>(m_InputArray[dims * j + i]);
+        m_Means[static_cast<usize>(dims) * feature + i] += static_cast<float64>(m_InputArray[dims * j + i]);
         counts[feature] += 1;
       }
       for(usize j = 0; j <= m_NumClusters; j++)

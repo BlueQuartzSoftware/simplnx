@@ -454,7 +454,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
   {
     DataStructure dataStructure;
     const std::vector<int16> gray = rt::MakePlateauPattern<int16>(8, 8, 1);
-    const std::vector<float32> markers(8 * 8, 0.0f);
+    const std::vector<float32> markers(8ULL * 8, 0.0f);
     const auto [inputPath, markerPath] = BuildGrayscaleAndMarker<int16, float32>(dataStructure, 8, 8, 1, gray, markers);
     WsFilterType filter;
     Arguments args;

@@ -333,7 +333,7 @@ int GroupMicroTextureRegions::getSeed(int32 newFid)
 
     if(m_InputValues->use_running_average)
     {
-      usize index = featureIdSeed * 4;
+      usize index = static_cast<usize>(featureIdSeed) * 4;
       // Get the orientation matrix (which is passive) and then transpose it to make it active transform
       ebsdlib::Matrix3X3F g1t =
           ebsdlib::Quaternion<float32>(m_AvgQuatsCache[index + 0], m_AvgQuatsCache[index + 1], m_AvgQuatsCache[index + 2], m_AvgQuatsCache[index + 3]).toOrientationMatrix().toGMatrix().transpose();
@@ -380,7 +380,7 @@ Result<bool> GroupMicroTextureRegions::determineGrouping(int32 referenceFeatureI
 
     if(!m_InputValues->use_running_average)
     {
-      const usize index = referenceFeatureIdx * 4;
+      const usize index = static_cast<usize>(referenceFeatureIdx) * 4;
       // The transposed matrix maps crystal [001] into the sample frame.
       ebsdlib::Matrix3X3F g1t =
           ebsdlib::Quaternion<float32>(m_AvgQuatsCache[index + 0], m_AvgQuatsCache[index + 1], m_AvgQuatsCache[index + 2], m_AvgQuatsCache[index + 3]).toOrientationMatrix().toGMatrix().transpose();
@@ -390,7 +390,7 @@ Result<bool> GroupMicroTextureRegions::determineGrouping(int32 referenceFeatureI
     const uint32 neighborLaueIndex = m_CrystalStructuresCache[neighborFeaturePhaseIdx];
     if(referenceLaueIndex == neighborLaueIndex && referenceLaueIndex == ebsdlib::CrystalStructure::Hexagonal_High)
     {
-      const usize index = neighborFeatureIdx * 4;
+      const usize index = static_cast<usize>(neighborFeatureIdx) * 4;
       // The transposed matrix maps crystal [001] into the sample frame.
       ebsdlib::Matrix3X3F g2t =
           ebsdlib::Quaternion<float32>(m_AvgQuatsCache[index + 0], m_AvgQuatsCache[index + 1], m_AvgQuatsCache[index + 2], m_AvgQuatsCache[index + 3]).toOrientationMatrix().toGMatrix().transpose();

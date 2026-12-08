@@ -147,9 +147,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
         REQUIRE(vertices[vertexIndices[vertexIdx] * 3 + compIdx] == expectedVertices[vertexIdx][compIdx]);
       }
     }
-    REQUIRE(edges[12 * 2] == 8);
+    REQUIRE(edges[12ULL * 2] == 8);
     REQUIRE(edges[12 * 2 + 1] == 9);
-    REQUIRE(edges[23 * 2] == 11);
+    REQUIRE(edges[23ULL * 2] == 11);
     REQUIRE(edges[23 * 2 + 1] == 15);
   }
   SECTION("Source Feature Ids")

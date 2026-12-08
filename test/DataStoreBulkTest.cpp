@@ -467,7 +467,7 @@ TEST_CASE("DataStore extent validation is atomic before backend reads", "[simpln
 
 TEST_CASE("DataStore copyFrom uses bounded pages and propagates page-two failures", "[simplnx][DataStore][DataStoreBulk]")
 {
-  constexpr usize k_PageElements = 1024 * 1024 / sizeof(int32);
+  constexpr usize k_PageElements = 1024ULL * 1024 / sizeof(int32);
   constexpr usize k_Components = 2;
   constexpr usize k_TuplesPerPage = k_PageElements / k_Components;
   constexpr usize k_TuplesToCopy = 2 * k_TuplesPerPage + 7;

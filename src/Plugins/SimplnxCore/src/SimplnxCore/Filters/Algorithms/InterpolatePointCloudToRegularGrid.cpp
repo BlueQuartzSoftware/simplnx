@@ -115,7 +115,7 @@ public:
   {
     AccumulatorStorage storage;
     storage.m_RecordCount = recordCount;
-    storage.m_RecordsPerPage = std::max<uint64>(1, (1024 * 1024) / sizeof(T));
+    storage.m_RecordsPerPage = std::max<uint64>(1, (1024ULL * 1024) / sizeof(T));
 
     if(!useExternalStorage)
     {

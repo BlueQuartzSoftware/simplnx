@@ -450,7 +450,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   using image_processing::detail::CreateBinaryThinningExternal2DPlan;
   using image_processing::detail::CreateBinaryThinningFixed2DPlan;
 
-  constexpr usize k_TargetBytes = 1024 * 1024;
+  constexpr usize k_TargetBytes = 1024ULL * 1024;
   const auto fixedResult = CreateBinaryThinningFixed2DPlan<int64>(700000, k_TargetBytes);
   REQUIRE(fixedResult.valid());
   const auto& fixedPlan = fixedResult.value();
@@ -468,7 +468,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE_FALSE(spillResult.value().use_fixed_capacity);
   REQUIRE(spillResult.value().minimum_fixed_bytes > k_TargetBytes);
 
-  const usize blockTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2 * 2 + 2) * 9;
+  const usize blockTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + (2ULL * 2 + 2) * 9;
   const auto blockResult = CreateBinaryThinningExternal2DPlan(/*dimX=*/9, /*dimY=*/7, blockTargetBytes);
   REQUIRE(blockResult.valid());
   REQUIRE_FALSE(blockResult.value().use_tiles);
@@ -476,7 +476,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: checked true-2-D memory plan
   REQUIRE(blockResult.value().core_columns == 9);
   REQUIRE(blockResult.value().resident_bytes == blockTargetBytes);
 
-  const usize tileTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
+  const usize tileTargetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3ULL * (3 + 2) + 3;
   const auto tileResult = CreateBinaryThinningExternal2DPlan(/*dimX=*/13, /*dimY=*/5, tileTargetBytes);
   REQUIRE(tileResult.valid());
   REQUIRE(tileResult.value().use_tiles);
@@ -529,7 +529,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: fixed-capacity true-2-D path
   using image_processing::detail::ApplyBinaryThinningFixed2D;
   using image_processing::detail::CreateBinaryThinningFixed2DPlan;
 
-  constexpr usize k_TargetBytes = 1024 * 1024;
+  constexpr usize k_TargetBytes = 1024ULL * 1024;
   std::atomic_bool shouldCancel{false};
 
   const auto requireFixedMatches = [&](const std::vector<int32>& mask, usize dimX, usize dimY, const std::vector<int32>& expected) {
@@ -717,7 +717,7 @@ TEST_CASE("NXImageProcessing::BinaryThinningEngine: external true-2-D X tiles ma
 
   constexpr usize k_DimX = 13;
   constexpr usize k_DimY = 7;
-  const usize targetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3 * (3 + 2) + 3;
+  const usize targetBytes = image_processing::detail::k_BinaryThinning2DMetadataHeadroomBytes + 3ULL * (3 + 2) + 3;
   const auto planResult = CreateBinaryThinningExternal2DPlan(k_DimX, k_DimY, targetBytes);
   REQUIRE(planResult.valid());
   const auto& plan = planResult.value();

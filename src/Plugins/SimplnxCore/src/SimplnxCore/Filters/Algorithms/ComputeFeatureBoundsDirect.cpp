@@ -429,8 +429,8 @@ Result<> ComputeFeatureBoundsDirect::operator()()
     static constexpr std::array<std::pair<int, int>, 12> k_CubeEdges = {{{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}}};
     std::array<usize, 2> vertPair = {0, 0};
 
-    const usize numVerts = numFeatures * 8;
-    const usize numEdges = numFeatures * 12;
+    const usize numVerts = static_cast<usize>(numFeatures) * 8;
+    const usize numEdges = static_cast<usize>(numFeatures) * 12;
 
     auto& edgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->edge_geometry_data_path);
     Result<> resizeResult = edgeGeom.resizeVertexList(numVerts);

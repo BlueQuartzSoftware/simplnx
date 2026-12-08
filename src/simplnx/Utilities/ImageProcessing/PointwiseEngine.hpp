@@ -28,7 +28,7 @@ namespace nx::core::image_processing
 {
 namespace detail
 {
-inline constexpr usize k_PointwiseTargetScratchBytes = 64 * 1024 * 1024;
+inline constexpr usize k_PointwiseTargetScratchBytes = 64ULL * 1024 * 1024;
 
 struct PointwiseEndpointLayout
 {

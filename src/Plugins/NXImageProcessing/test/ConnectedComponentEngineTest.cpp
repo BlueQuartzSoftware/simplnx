@@ -604,7 +604,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: grouped three-dimensiona
   constexpr usize k_DimZ = 40;
   constexpr usize k_ExpectedGroupedTransfers = 20;
   constexpr usize k_VolumeValues = k_DimX * k_DimY * k_DimZ;
-  const uint64 tuningBytes = GENERATE(uint64{1}, uint64{1024 * 1024});
+  const uint64 tuningBytes = GENERATE(uint64{1}, uint64{1024ULL * 1024});
   CAPTURE(tuningBytes);
 
   TransferCountingDataStore<int32> inputStore(ShapeType{k_DimZ, k_DimY, k_DimX}, ShapeType{1}, 0);
@@ -686,7 +686,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: degenerate masks (all-bg
 {
   SECTION("all background -> all zero")
   {
-    const std::vector<int32> mask(4 * 4 * 4, 0);
+    const std::vector<int32> mask(4ULL * 4 * 4, 0);
     const std::vector<uint32> out = RunLabel(mask, 4, 4, 4, false);
     for(uint32 v : out)
     {
@@ -695,7 +695,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: degenerate masks (all-bg
   }
   SECTION("all foreground -> single component")
   {
-    const std::vector<int32> mask(4 * 4 * 4, 1);
+    const std::vector<int32> mask(4ULL * 4 * 4, 1);
     const std::vector<uint32> out = RunLabel(mask, 4, 4, 4, false);
     for(uint32 v : out)
     {
@@ -704,7 +704,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: degenerate masks (all-bg
   }
   SECTION("single foreground voxel -> label 1")
   {
-    std::vector<int32> mask(3 * 3 * 3, 0);
+    std::vector<int32> mask(3ULL * 3 * 3, 0);
     mask[FlatIndex(1, 1, 1, 3, 3)] = 1;
     const std::vector<uint32> out = RunLabel(mask, 3, 3, 3, false);
     REQUIRE(out[FlatIndex(1, 1, 1, 3, 3)] == 1u);
@@ -895,9 +895,9 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: true-2-D row blocks alig
   REQUIRE(AlignConnectedComponent2DRows(maximumRows, /*dimX=*/9, overflowingFirstChunk, overflowingSecondChunk) == maximumRows);
 
   const usize finalTargetBytes = 252; // Seven width-nine rows of uint32 labels.
-  const auto finalChunkResult = CreateConnectedComponent2DFinalChunkValues(/*totalValues=*/9 * 11, /*dimX=*/9, finalTargetBytes, twoRowChunks, fourRowChunks);
+  const auto finalChunkResult = CreateConnectedComponent2DFinalChunkValues(/*totalValues=*/9ULL * 11, /*dimX=*/9, finalTargetBytes, twoRowChunks, fourRowChunks);
   REQUIRE(finalChunkResult.valid());
-  REQUIRE(finalChunkResult.value() == 4 * 9);
+  REQUIRE(finalChunkResult.value() == 4ULL * 9);
   const auto alignedExactResult = CreateConnectedComponent2DFinalChunkValues(99, 9, 144, twoRowChunks, fourRowChunks);
   REQUIRE(alignedExactResult.valid());
   REQUIRE((alignedExactResult.value() == 36));

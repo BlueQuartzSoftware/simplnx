@@ -67,7 +67,7 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
     {
       const int32 neighborFeatureIdx = neighborList[featureIdx][neighborIdx];
       const ebsdlib::QuatD q1(avgQuatsArrayRef[featureIdx * 4], avgQuatsArrayRef[featureIdx * 4 + 1], avgQuatsArrayRef[featureIdx * 4 + 2], avgQuatsArrayRef[featureIdx * 4 + 3]);
-      const ebsdlib::QuatD q2(avgQuatsArrayRef[neighborFeatureIdx * 4], avgQuatsArrayRef[neighborFeatureIdx * 4 + 1], avgQuatsArrayRef[neighborFeatureIdx * 4 + 2],
+      const ebsdlib::QuatD q2(avgQuatsArrayRef[static_cast<usize>(neighborFeatureIdx) * 4], avgQuatsArrayRef[neighborFeatureIdx * 4 + 1], avgQuatsArrayRef[neighborFeatureIdx * 4 + 2],
                               avgQuatsArrayRef[neighborFeatureIdx * 4 + 3]);
 
       const int32 currentPhaseIdx = featurePhasesArrayRef[featureIdx];

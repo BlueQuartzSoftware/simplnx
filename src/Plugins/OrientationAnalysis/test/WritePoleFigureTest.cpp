@@ -389,7 +389,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: real HDF5 65536-block dis
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<Float64ArrayType>(outputPath);
     REQUIRE(output.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-    std::vector<float64> values(128 * 128);
+    std::vector<float64> values(128ULL * 128);
     auto readResult = output.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float64>(values.data(), values.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(readResult);
     REQUIRE(std::accumulate(values.begin(), values.end(), 0.0) == expectedSums[familyIdx]);
@@ -398,7 +398,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: real HDF5 65536-block dis
       // Two cubic <001> families give four poles at the center. Identity gives
       // four cardinal equatorial poles; the 45-degree tail gives four diagonals.
       // The stored image reverses row order, so the center is at (64,63).
-      std::vector<float64> expected(128 * 128, 0.0);
+      std::vector<float64> expected(128ULL * 128, 0.0);
       expected[63 * 128 + 64] = 4.0;
       for(usize index : {63 * 128 + 1, 63 * 128 + 127, 64, 126 * 128 + 64, 19 * 128 + 20, 19 * 128 + 108, 107 * 128 + 20, 107 * 128 + 108})
       {
@@ -682,7 +682,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     const DataPath countsPath({"Sampling Counts", "Cell Data", "Phase_1_<001>"});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(countsPath));
-    REQUIRE(dataStructure.getDataRefAs<Float64ArrayType>(countsPath).getNumberOfTuples() == 128 * 128);
+    REQUIRE(dataStructure.getDataRefAs<Float64ArrayType>(countsPath).getNumberOfTuples() == 128ULL * 128);
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }

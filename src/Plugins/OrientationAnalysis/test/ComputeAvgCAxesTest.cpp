@@ -132,7 +132,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Class 1 Oracle (hand-buil
   // ---------------------------------------------------------------------------
   DYNAMIC_SECTION("F7: magnitude == 1.0 invariant (precision-sensitive direction)")
   {
-    const usize idx = 3 * 7;
+    const usize idx = 3ULL * 7;
     const float32 x = avgCAxes[idx];
     const float32 y = avgCAxes[idx + 1];
     const float32 z = avgCAxes[idx + 2];

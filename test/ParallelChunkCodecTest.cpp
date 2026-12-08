@@ -854,7 +854,7 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
 
 TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[ParallelChunkCodec]")
 {
-  constexpr usize k_ChunkBytes = 256 * 1024;
+  constexpr usize k_ChunkBytes = 256ULL * 1024;
   const std::vector<uint64> tupleShape = {2, k_ChunkBytes};
   const std::vector<uint64> componentShape = {1};
   const std::vector<uint64> chunkShape = {1, k_ChunkBytes};
@@ -903,7 +903,7 @@ TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[P
   REQUIRE(readBack == source);
   std::vector<std::byte> boundedReadBack(source.size());
   // The public read stages the selected output beside raw, decoded, and decoder workspace payload.
-  const uint64 boundedGrant = source.size() + randomStoredSize + k_ChunkBytes + 128 * 1024;
+  const uint64 boundedGrant = source.size() + randomStoredSize + k_ChunkBytes + 128ULL * 1024;
   const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0, 0}, {1, k_ChunkBytes - 1, 0}), boundedReadBack, boundedGrant);
   REQUIRE(bounded.valid());
   REQUIRE(bounded.value());
@@ -915,7 +915,7 @@ TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[P
 
 TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for live writable datasets", "[ParallelChunkCodec]")
 {
-  constexpr usize k_ChunkBytes = 256 * 1024;
+  constexpr usize k_ChunkBytes = 256ULL * 1024;
   const std::vector<uint64> tupleShape = {1, k_ChunkBytes};
   const std::vector<uint64> componentShape = {1};
   const std::vector<uint64>& chunkShape = tupleShape;
@@ -965,7 +965,7 @@ TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for l
     // if the raw-read API reports a stale mask for this live chunk.
     REQUIRE(codec.inflateChunk(0) == source);
     std::vector<std::byte> boundedReadBack(source.size());
-    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0, 0}, {0, k_ChunkBytes - 1, 0}), boundedReadBack, 1024 * 1024);
+    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0, 0}, {0, k_ChunkBytes - 1, 0}), boundedReadBack, 1024ULL * 1024);
     REQUIRE(bounded.valid());
     REQUIRE(bounded.value());
     REQUIRE(boundedReadBack == source);
@@ -2145,7 +2145,7 @@ TEST_CASE("ParallelChunkCodec preserves legacy stream acceptance", "[ParallelChu
   ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, tupleShape, componentShape, sizeof(uint8), datasetId, CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
   std::vector<std::byte> boundedOutput(expected.size(), std::byte{0});
-  const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0}, {63, 0}), boundedOutput, 256 * 1024);
+  const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0}, {63, 0}), boundedOutput, 256ULL * 1024);
   if(streamCase == StreamCase::Complete)
   {
     REQUIRE(bounded.valid());
@@ -2554,7 +2554,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   }
   SECTION("complete selected values and actual allocation lifetime")
   {
-    constexpr uint64 k_Allowance = 1024 * 1024;
+    constexpr uint64 k_Allowance = 1024ULL * 1024;
     auto result = codec.readExtentIntoBufferBounded(extent, destination, k_Allowance);
     REQUIRE(result.valid());
     REQUIRE(result.value());
@@ -2566,7 +2566,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   SECTION("native tag independently rejects the wrong element size")
   {
     ParallelChunkCodec wrongSize(path, "data", {3, 5}, {2, 4}, {3}, 1, dataset, CodecMemoryType<uint16>());
-    auto result = wrongSize.readExtentIntoBufferBounded(extent, destination, 1024 * 1024);
+    auto result = wrongSize.readExtentIntoBufferBounded(extent, destination, 1024ULL * 1024);
     REQUIRE(result.invalid());
     REQUIRE(result.errors().front().code == bounded_read::InvalidExtent);
     REQUIRE(observation.raw_reads == 0);
@@ -2578,7 +2578,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
     const auto fault = GENERATE(BoundedFaultPointForTesting::NativeSizeQuery, BoundedFaultPointForTesting::ContradictoryRecord, BoundedFaultPointForTesting::MetadataQuery,
                                 BoundedFaultPointForTesting::SecondPassLargerRecord, BoundedFaultPointForTesting::StoredAllocation, BoundedFaultPointForTesting::RawRead);
     observation.fault = fault;
-    auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024 * 1024);
+    auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024ULL * 1024);
     REQUIRE(result.invalid());
     if(fault == BoundedFaultPointForTesting::NativeSizeQuery || fault == BoundedFaultPointForTesting::ContradictoryRecord || fault == BoundedFaultPointForTesting::MetadataQuery)
     {
@@ -2607,7 +2607,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
     {
       observation.inject = true;
       observation.fault = BoundedFaultPointForTesting::DecoderQuotaAfterPayload;
-      const auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024 * 1024);
+      const auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024ULL * 1024);
       REQUIRE(result.invalid());
       REQUIRE(result.errors().front().code == bounded_read::DecoderQuotaFailure);
       REQUIRE(observation.raw_reads > 0);
@@ -2619,7 +2619,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
     {
       observation.inject = true;
       observation.fault = GENERATE(BoundedFaultPointForTesting::NominalAllocation, BoundedFaultPointForTesting::DecoderAllocation);
-      auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024 * 1024);
+      auto result = codec.readExtentIntoBufferBounded(extent, destination, 1024ULL * 1024);
       REQUIRE(result.invalid());
       REQUIRE(result.errors().front().code == bounded_read::AllocationFailure);
       REQUIRE(observation.raw_reads == 0);
@@ -2766,7 +2766,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
     observation.inject = true;
     observation.fault = BoundedFaultPointForTesting::RawRead;
     observation.fault_after_reads = 1;
-    const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024 * 1024);
+    const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024ULL * 1024);
     REQUIRE(result.invalid());
     REQUIRE(result.errors().front().code == bounded_read::ReadFailure);
     REQUIRE(observation.raw_reads == 1);
@@ -2789,7 +2789,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
     }
     if(compressed)
     {
-      const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024 * 1024);
+      const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024ULL * 1024);
       REQUIRE(result.invalid());
       REQUIRE(result.errors().front().code == bounded_read::DecodeFailure);
       REQUIRE(observation.raw_reads == 2);
@@ -2802,7 +2802,7 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
     const auto start = std::chrono::steady_clock::now();
     for(usize repeat = 0; repeat < 100; ++repeat)
     {
-      const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024 * 1024);
+      const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), 1024ULL * 1024);
       REQUIRE(result.valid());
       REQUIRE(result.value());
       REQUIRE(output[0] == std::byte{0});
@@ -3058,7 +3058,7 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
       BoundedCodecObservation observation;
       const auto previous = SetCodecIoObserverForTesting({.context = &observation, .callback = &BoundedCodecObservation::Observe, .bounded_fault = &BoundedCodecObservation::Fault});
       auto restore = MakeScopeGuard([&]() noexcept { (void)SetCodecIoObserverForTesting(previous); });
-      constexpr uint64 k_Allowance = 1024 * 1024;
+      constexpr uint64 k_Allowance = 1024ULL * 1024;
       const auto result = codec.readExtentIntoBufferBounded(fixture.extent, destination, k_Allowance);
       REQUIRE(result.valid());
       REQUIRE(result.value());

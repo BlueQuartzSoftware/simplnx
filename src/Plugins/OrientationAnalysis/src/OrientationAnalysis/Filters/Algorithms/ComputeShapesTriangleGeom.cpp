@@ -461,15 +461,15 @@ void ComputeShapesTriangleGeom::updateResults(const std::vector<ShapeResultValue
   {
     omega3sRef.setValue(result.feature_id, result.omega3);
 
-    axisEulerAnglesRef.setValue(3 * result.feature_id, static_cast<float32>(result.axis_euler_angles[0]));
+    axisEulerAnglesRef.setValue(3ULL * result.feature_id, static_cast<float32>(result.axis_euler_angles[0]));
     axisEulerAnglesRef.setValue((3 * result.feature_id) + 1, static_cast<float32>(result.axis_euler_angles[1]));
     axisEulerAnglesRef.setValue((3 * result.feature_id) + 2, static_cast<float32>(result.axis_euler_angles[2]));
 
-    axisLengthsRef.setValue(3 * result.feature_id, result.axis_lengths[0]);
+    axisLengthsRef.setValue(3ULL * result.feature_id, result.axis_lengths[0]);
     axisLengthsRef.setValue((3 * result.feature_id) + 1, result.axis_lengths[1]);
     axisLengthsRef.setValue((3 * result.feature_id) + 2, result.axis_lengths[2]);
 
-    aspectRatiosRef.setValue(2 * result.feature_id, result.aspect_ratios[0]);
+    aspectRatiosRef.setValue(2ULL * result.feature_id, result.aspect_ratios[0]);
     aspectRatiosRef.setValue((2 * result.feature_id) + 1, result.aspect_ratios[1]);
   }
   m_Throttle.incrementCount(results.size());

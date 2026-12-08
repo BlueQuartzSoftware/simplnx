@@ -65,7 +65,7 @@ Result<> WriteFile(const DataStructure& dataStructure, const WriteSPParksSitesIn
   ThrottledMessageHandler progressThrottle(messageHandler);
   progressThrottle.reset(totalpoints, "Writing Sites");
 
-  constexpr usize k_TargetBufferBytes = 1024 * 1024;
+  constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
   const usize bufferElements = std::max<usize>(1, std::min(totalpoints, k_TargetBufferBytes / sizeof(int32)));
   auto featureIdBuffer = std::make_unique<int32[]>(bufferElements);
 

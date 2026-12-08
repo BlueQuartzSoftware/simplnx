@@ -518,7 +518,7 @@ Result<WatershedExternalMemoryPlan<TInput>> CreateWatershedExternalMemoryPlan(us
   plan.voxel_records_per_page = std::max<usize>(1, k_WatershedPageTargetBytes / plan.voxel_record_bytes);
   if(plan.use_tiled_voxel_layout)
   {
-    constexpr usize k_TiledRecordMultiple = 32 * 32;
+    constexpr usize k_TiledRecordMultiple = 32ULL * 32;
     plan.voxel_records_per_page = (plan.voxel_records_per_page / k_TiledRecordMultiple) * k_TiledRecordMultiple;
     if(plan.voxel_records_per_page == 0)
     {

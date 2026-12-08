@@ -161,7 +161,7 @@ public:
         const uint32 currentLaueIndex = m_CrystalStructures[firstFeaturePhaseIdx];
         if(currentLaueIndex < orientationOps.size())
         {
-          dEuler[0] = m_FeatureEulerAngles[3 * firstFeatureIdx];
+          dEuler[0] = m_FeatureEulerAngles[3ULL * firstFeatureIdx];
           dEuler[1] = m_FeatureEulerAngles[3 * firstFeatureIdx + 1];
           dEuler[2] = m_FeatureEulerAngles[3 * firstFeatureIdx + 2];
           refDir[0] = m_FaceNormals[3 * faceIdx];
@@ -187,7 +187,7 @@ public:
         const uint32 currentLaueIndex = m_CrystalStructures[secondFeaturePhaseIdx];
         if(currentLaueIndex < orientationOps.size())
         {
-          dEuler[0] = m_FeatureEulerAngles[3 * secondFeatureIdx];
+          dEuler[0] = m_FeatureEulerAngles[3ULL * secondFeatureIdx];
           dEuler[1] = m_FeatureEulerAngles[3 * secondFeatureIdx + 1];
           dEuler[2] = m_FeatureEulerAngles[3 * secondFeatureIdx + 2];
           refDir[0] = -m_FaceNormals[3 * faceIdx];

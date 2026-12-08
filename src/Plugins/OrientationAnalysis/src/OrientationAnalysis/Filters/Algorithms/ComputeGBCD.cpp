@@ -19,7 +19,7 @@ using LaueOpsContainerType = std::vector<LaueOpsShPtrType>;
 using namespace nx::core;
 namespace
 {
-const usize k_NumMisoReps = 576 * 4;
+const usize k_NumMisoReps = 576ULL * 4;
 }
 /**
  * @class CalculateGBCDImpl

@@ -86,8 +86,8 @@ Result<> ComputeBoundaryStrengths::operator()()
     const int32 feature2Idx = surfaceMeshFaceLabelsArrayRef[faceIdx * 2 + 1];
     if(feature1Idx > 0 && feature2Idx > 0)
     {
-      ebsdlib::QuatD q1(avgQuatsArrayRef[feature1Idx * 4], avgQuatsArrayRef[feature1Idx * 4 + 1], avgQuatsArrayRef[feature1Idx * 4 + 2], avgQuatsArrayRef[feature1Idx * 4 + 3]);
-      ebsdlib::QuatD q2(avgQuatsArrayRef[feature2Idx * 4], avgQuatsArrayRef[feature2Idx * 4 + 1], avgQuatsArrayRef[feature2Idx * 4 + 2], avgQuatsArrayRef[feature2Idx * 4 + 3]);
+      ebsdlib::QuatD q1(avgQuatsArrayRef[static_cast<usize>(feature1Idx) * 4], avgQuatsArrayRef[feature1Idx * 4 + 1], avgQuatsArrayRef[feature1Idx * 4 + 2], avgQuatsArrayRef[feature1Idx * 4 + 3]);
+      ebsdlib::QuatD q2(avgQuatsArrayRef[static_cast<usize>(feature2Idx) * 4], avgQuatsArrayRef[feature2Idx * 4 + 1], avgQuatsArrayRef[feature2Idx * 4 + 2], avgQuatsArrayRef[feature2Idx * 4 + 3]);
 
       const int32 feature1PhaseIdx = featurePhasesArrayRef[feature1Idx];
       const int32 feature2PhaseIdx = featurePhasesArrayRef[feature2Idx];

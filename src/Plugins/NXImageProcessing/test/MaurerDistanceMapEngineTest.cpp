@@ -1288,7 +1288,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D slab plan charges two 
   auto largePlanResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(largeDims, largeGrant);
   SIMPLNX_RESULT_REQUIRE_VALID(largePlanResult);
   REQUIRE(largePlanResult.value().max_y_rows == 512);
-  REQUIRE(largePlanResult.value().staging_values == 512 * 512 * 128);
+  REQUIRE(largePlanResult.value().staging_values == 512ULL * 512 * 128);
   REQUIRE(largePlanResult.value().resident_bytes == largeGrant);
   REQUIRE(largePlanResult.value().resident_bytes <= largeGrant);
 }

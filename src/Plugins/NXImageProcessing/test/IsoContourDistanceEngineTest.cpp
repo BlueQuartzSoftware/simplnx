@@ -784,7 +784,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab plan derives the pl
   const auto uint8Partial = image_processing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 128 * k_MiB);
   REQUIRE(uint8Partial.core_planes == 101);
   REQUIRE(uint8Partial.input_planes == 105);
-  REQUIRE(uint8Partial.input_bytes == 105 * 256 * 1024);
+  REQUIRE(uint8Partial.input_bytes == 105ULL * 256 * 1024);
   REQUIRE(uint8Partial.output_bytes == 101 * k_MiB);
 
   const auto uint8Complete = image_processing::detail::PlanIsoContourSlab<uint8>(kLargeDims, 160 * k_MiB);
@@ -796,7 +796,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab plan derives the pl
   const auto float64Partial = image_processing::detail::PlanIsoContourSlab<float64>(kLargeDims, 128 * k_MiB);
   REQUIRE(float64Partial.core_planes == 40);
   REQUIRE(float64Partial.input_planes == 44);
-  REQUIRE(float64Partial.input_bytes == 44 * 2 * k_MiB);
+  REQUIRE(float64Partial.input_bytes == 44ULL * 2 * k_MiB);
   REQUIRE(float64Partial.output_bytes == 40 * k_MiB);
 
   const auto float64Thin = image_processing::detail::PlanIsoContourSlab<float64>(SizeVec3Type{1024, 1024, 2}, 20 * k_MiB);
@@ -806,7 +806,7 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab plan derives the pl
   REQUIRE(float64Thin.output_bytes == 4 * k_MiB);
 
   const SizeVec3Type kThreePlaneDims{9, 8, 3};
-  constexpr uint64 k_ThreePlaneUsefulBytes = 3 * 9 * 8 * (sizeof(uint8) + sizeof(float32));
+  constexpr uint64 k_ThreePlaneUsefulBytes = 3ULL * 9 * 8 * (sizeof(uint8) + sizeof(float32));
   const auto uint8Thin = image_processing::detail::PlanIsoContourSlab<uint8>(kThreePlaneDims, k_ThreePlaneUsefulBytes - 1);
   REQUIRE(uint8Thin.core_planes <= 2);
   REQUIRE(uint8Thin.input_planes == 3);
@@ -902,8 +902,8 @@ TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: slab route reads each in
   const FloatVec3Type kSpacing{1.0f, 1.0f, 1.0f};
   const std::vector<uint8> field = MakeIsoField<uint8>(kDims[0], kDims[1], kDims[2], uint32{0x15C091A9u}, IsoFieldMode::Dense);
   const IsoContourCountingResult result = RunSlabCounting(field, kDims, 2048, 10.0, 100.0, kSpacing);
-  REQUIRE(result.read_values == 7 * 30);
-  REQUIRE(result.written_values == 7 * 30);
+  REQUIRE(result.read_values == 7ULL * 30);
+  REQUIRE(result.written_values == 7ULL * 30);
 }
 
 TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: direct route performs no bulk transfers", "[NXImageProcessing][IsoContourDistanceEngine]")

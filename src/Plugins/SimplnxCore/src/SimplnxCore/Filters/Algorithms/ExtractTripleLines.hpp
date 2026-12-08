@@ -16,7 +16,7 @@ namespace nx::core
  */
 struct SIMPLNXCORE_EXPORT ExtractTripleLinesInputValues
 {
-  static constexpr usize k_DefaultVertexBatchSize = 8 * 1024 * 1024;
+  static constexpr usize k_DefaultVertexBatchSize = 8ULL * 1024 * 1024;
 
   usize vertex_batch_size = k_DefaultVertexBatchSize;
   DataPath triangle_geometry_path;

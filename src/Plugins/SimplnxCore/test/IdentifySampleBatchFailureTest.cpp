@@ -1632,7 +1632,7 @@ TEST_CASE("IdentifySample orthogonal CCL owns only its used plane carrier", "[.I
     }
     RequireReleased(counts);
     REQUIRE(counts.allocation_events == 1);
-    REQUIRE(counts.named_carrier_peak == 11 * 13 * sizeof(T));
+    REQUIRE(counts.named_carrier_peak == 11ULL * 13 * sizeof(T));
     REQUIRE(counts.extra_request_count == 0);
     REQUIRE(counts.batch_count == 0);
     REQUIRE(counts.reads == (plane == 0 ? 19 : 19 * 13));
@@ -1756,7 +1756,7 @@ struct OrthogonalTransferState
   bool slice_order_matches = true;
   std::atomic_bool cancel = false;
   // Two XZ planes require thirteen read rows and thirteen write rows each.
-  std::array<OrthogonalTransfer, 2 * 13 * 2> transfers{};
+  std::array<OrthogonalTransfer, 2ULL * 13 * 2> transfers{};
 
   /**
    * @brief Records the actual requested range before the selected operation can fail.
@@ -2027,7 +2027,7 @@ Outcome RunOrthogonalTransfer(ChoicesParameter::ValueType plane, OrthogonalStop 
   REQUIRE(transferIdx == state.transfer_count);
   RequireReleased(counts);
   REQUIRE(counts.allocation_events == 1);
-  REQUIRE(counts.named_carrier_peak == 11 * 13 * sizeof(T));
+  REQUIRE(counts.named_carrier_peak == 11ULL * 13 * sizeof(T));
   REQUIRE(counts.extra_request_count == 0);
   REQUIRE(counts.batch_count == 0);
   REQUIRE(counts.reads == state.reads);

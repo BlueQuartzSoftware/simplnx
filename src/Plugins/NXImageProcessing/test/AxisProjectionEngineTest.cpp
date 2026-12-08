@@ -803,8 +803,8 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: median pencil rejects a non-
 
 TEST_CASE("NXImageProcessing::AxisProjectionEngine: checked true-2-D plans", "[NXImageProcessing][AxisProjectionEngine]")
 {
-  constexpr usize k_MiB = 1024 * 1024;
-  constexpr usize k_SmallTarget = 96 * 1024;
+  constexpr usize k_MiB = 1024ULL * 1024;
+  constexpr usize k_SmallTarget = 96ULL * 1024;
 
   SECTION("associative X rows and overwide chunks")
   {
@@ -904,7 +904,7 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: associative bounded true-2-D
   SECTION("Y complete-row blocks")
   {
     constexpr usize k_FixedBytes = 5 * (sizeof(MeanReduce::State<float64>) + sizeof(float64));
-    constexpr usize k_Target = projection_detail::k_AxisProjection2DMetadataBytes + k_FixedBytes + 2 * 5 * sizeof(int32);
+    constexpr usize k_Target = projection_detail::k_AxisProjection2DMetadataBytes + k_FixedBytes + 2ULL * 5 * sizeof(int32);
     RequireBoundedAssociativeMatchesResident<int32, float64>(SizeVec3Type{5, 7, 1}, 1, MeanReduce{}, k_Target, projection_detail::AxisProjection2DRoute::AssociativeYRows);
   }
 
@@ -1116,7 +1116,7 @@ TEST_CASE("NXImageProcessing::AxisProjectionEngine: external Median long X and Y
     REQUIRE(control->create_count == 5);
     REQUIRE(control->max_append_records <= plan.value().sort_batch_values);
     REQUIRE(transposeStore != nullptr);
-    REQUIRE(transposeStore->getSize() == 5 * 17);
+    REQUIRE(transposeStore->getSize() == 5ULL * 17);
     for(usize x = 0; x < 5; ++x)
     {
       for(usize y = 0; y < 17; ++y)

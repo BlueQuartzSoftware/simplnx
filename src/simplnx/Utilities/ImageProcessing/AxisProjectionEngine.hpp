@@ -1458,7 +1458,7 @@ Result<> ApplyAxisProjectionResident(const AbstractDataStore<TIn>& in, AbstractD
   // copyIntoBuffer/copyFromBuffer are intentionally outside every parallel region because DataStore and
   // AbstractDataStore implementations are not thread-safe. Workers touch only staged vectors and write disjoint
   // output-vector elements. One scratch pencil is allocated per worker range for strided axes.
-  constexpr usize k_TargetSlabBytes = 16 * 1024 * 1024;
+  constexpr usize k_TargetSlabBytes = 16ULL * 1024 * 1024;
   const usize targetSlabValues = std::max<usize>(1, k_TargetSlabBytes / sizeof(TIn));
 
   ThrottledMessageHandler progressThrottle(messageHandler);

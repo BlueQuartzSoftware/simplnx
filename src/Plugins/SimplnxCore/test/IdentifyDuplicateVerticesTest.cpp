@@ -516,7 +516,7 @@ TEST_CASE("SimplnxCore::IdentifyDuplicateVerticesFilter: Serial ordering stops a
   const auto canceled = meshing_utilities::OrderSharedVerticesAlongAxis(meshing_utilities::AxialAlignment::X, store, cancel);
   REQUIRE(cancel.load());
   // The sort checks cancel at least every 1024 comparisons, and each comparison reads at most six values.
-  CHECK(store.reads - cancelAtRead <= 6 * 1024);
+  CHECK(store.reads - cancelAtRead <= 6ULL * 1024);
   CHECK(store.reads < totalReads);
   auto permutation = canceled;
   std::ranges::sort(permutation);

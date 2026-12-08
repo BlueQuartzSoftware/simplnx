@@ -151,12 +151,12 @@ public:
         const uint32 currentLaueIndex = m_CrystalStructures[frontPhaseIdx];
         if(currentLaueIndex < m_LaueOrientationOps.size())
         {
-          float32 quat0 = m_FeatureAvgQuats[frontFeatureIdx * 4];
+          float32 quat0 = m_FeatureAvgQuats[static_cast<usize>(frontFeatureIdx) * 4];
           float32 quat1 = m_FeatureAvgQuats[frontFeatureIdx * 4 + 1];
           float32 quat2 = m_FeatureAvgQuats[frontFeatureIdx * 4 + 2];
           float32 quat3 = m_FeatureAvgQuats[frontFeatureIdx * 4 + 3];
           const ebsdlib::QuatD q1(quat0, quat1, quat2, quat3);
-          quat0 = m_FeatureAvgQuats[backFeatureIdx * 4];
+          quat0 = m_FeatureAvgQuats[static_cast<usize>(backFeatureIdx) * 4];
           quat1 = m_FeatureAvgQuats[backFeatureIdx * 4 + 1];
           quat2 = m_FeatureAvgQuats[backFeatureIdx * 4 + 2];
           quat3 = m_FeatureAvgQuats[backFeatureIdx * 4 + 3];

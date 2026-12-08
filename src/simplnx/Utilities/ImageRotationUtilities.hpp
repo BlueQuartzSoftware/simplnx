@@ -449,7 +449,7 @@ public:
    */
   explicit BoundedDataStorePageCache(const AbstractDataStore<T>& store)
   : m_Store(store)
-  , m_PageElements(std::max<usize>(1, (1024 * 1024) / sizeof(T)))
+  , m_PageElements(std::max<usize>(1, (1024ULL * 1024) / sizeof(T)))
   {
     m_Pages.reserve(k_MaxPages);
   }

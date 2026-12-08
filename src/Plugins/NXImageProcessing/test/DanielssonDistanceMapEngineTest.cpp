@@ -842,7 +842,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: resident vector-prefi
   // The bounded path keeps one input plane, two live int32 vector planes, one float32 output plane, one int16
   // staging plane, and the X/Y reflective-visit payload while processing the Z schedule.
   constexpr usize k_AxisVisitBytes = 2 * (2 * k_DimX - 2) * sizeof(image_processing::detail::AxisVisit);
-  constexpr usize k_FixedBytes = k_PlaneValues * (sizeof(uint8) + 2 * 3 * sizeof(int32) + sizeof(float32) + 3 * sizeof(int16)) + k_AxisVisitBytes;
+  constexpr usize k_FixedBytes = k_PlaneValues * (sizeof(uint8) + 2ULL * 3 * sizeof(int32) + sizeof(float32) + 3 * sizeof(int16)) + k_AxisVisitBytes;
   constexpr usize k_VectorPlaneBytes = k_PlaneValues * 3 * sizeof(int32);
   constexpr usize k_ExpectedPrefixPlanes = (k_GrantBytes - k_FixedBytes) / k_VectorPlaneBytes;
   const SizeVec3Type dims{k_DimX, k_DimY, k_DimZ};

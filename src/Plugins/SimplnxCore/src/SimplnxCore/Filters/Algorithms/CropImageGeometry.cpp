@@ -22,7 +22,7 @@ using namespace nx::core;
 namespace
 {
 const std::string k_TempGeometryName = ".cropped_image_geometry";
-constexpr usize k_CropScratchBytes = 1024 * 1024;
+constexpr usize k_CropScratchBytes = 1024ULL * 1024;
 constexpr usize k_ZSliceBatch = 32;
 
 /**

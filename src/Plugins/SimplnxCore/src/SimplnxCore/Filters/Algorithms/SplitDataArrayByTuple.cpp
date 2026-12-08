@@ -23,7 +23,7 @@ using namespace nx::core;
 namespace
 {
 // Bulk transfers target one MiB but always retain one complete tuple.
-constexpr usize k_TargetChunkBytes = 1024 * 1024;
+constexpr usize k_TargetChunkBytes = 1024ULL * 1024;
 
 /**
  * @brief Multiplies a half-open range of tuple-shape extents.

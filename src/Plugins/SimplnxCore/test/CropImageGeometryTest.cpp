@@ -47,7 +47,7 @@ namespace fs = std::filesystem;
 namespace
 {
 inline constexpr StringLiteralType k_DataContainer("DataContainer2");
-inline constexpr usize k_CropScratchBytes = 1024 * 1024;
+inline constexpr usize k_CropScratchBytes = 1024ULL * 1024;
 
 /**
  * @class CropProbeStore

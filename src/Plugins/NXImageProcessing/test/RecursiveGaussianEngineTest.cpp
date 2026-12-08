@@ -521,7 +521,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: XY plane cascade rejects 
 
 TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: postprocessing planner aligns irregular OOC volumes", "[NXImageProcessing][RecursiveGaussianEngine]")
 {
-  constexpr usize k_PlaneValues = 600 * 450;
+  constexpr usize k_PlaneValues = 600ULL * 450;
   constexpr usize k_TotalValues = k_PlaneValues * 128;
   const ShapeType tupleShape{128, 450, 600};
 
@@ -579,7 +579,7 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: postprocessing planner al
 TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: forced buffered postprocessing matches scalar formulas", "[NXImageProcessing][RecursiveGaussianEngine]")
 {
   const ShapeType tupleShape{3, 7, 9};
-  constexpr usize k_TotalValues = 3 * 7 * 9;
+  constexpr usize k_TotalValues = 3ULL * 7 * 9;
   DataStore<float32> source(tupleShape, ShapeType{1}, 0.0f);
   for(usize i = 0; i < k_TotalValues; ++i)
   {

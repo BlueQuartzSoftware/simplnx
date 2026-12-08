@@ -327,7 +327,7 @@ TEST_CASE("NXImageProcessing::MetaImageUtilities: detached .mhd resolves sibling
   {
     std::ofstream ofs(raw, std::ios::binary);
     REQUIRE(ofs.is_open());
-    const std::vector<uint8_t> bytes(2 * 2, 0);
+    const std::vector<uint8_t> bytes(2ULL * 2, 0);
     ofs.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
   }
   const fs::path mhd = MhaOutputDir() / "vol_detached.mhd";
@@ -412,7 +412,7 @@ TEST_CASE("NXImageProcessing::MetaImageUtilities: rejects nonzero HeaderSize", "
   {
     const fs::path p = MhaOutputDir() / "hdr_headersize0.mha";
     WriteMhaAttached(p, {"ObjectType = Image", "NDims = 2", "BinaryData = True", "HeaderSize = 0", "DimSize = 2 2", "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"},
-                     std::vector<uint8_t>(2 * 2, 0));
+                     std::vector<uint8_t>(2ULL * 2, 0));
     REQUIRE(mhd::ReadMetaImageHeader(p).valid());
   }
 }
@@ -503,7 +503,7 @@ TEST_CASE("NXImageProcessing::MetaImageUtilities: ElementDataFile LIST vs single
     {
       std::ofstream ofs(raw, std::ios::binary);
       REQUIRE(ofs.is_open());
-      const std::vector<uint8_t> bytes(2 * 2, 0);
+      const std::vector<uint8_t> bytes(2ULL * 2, 0);
       ofs.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
     }
     const fs::path p = MhaOutputDir() / "hdr_spaced_filename.mhd";
@@ -539,7 +539,7 @@ std::vector<uint8_t> ZlibCompress(const std::vector<uint8_t>& data)
 
 TEST_CASE("NXImageProcessing::MetaImageDataReader: raw + zlib readBytes", "[NXImageProcessing][ReadMhaFileFilter]")
 {
-  std::vector<int16_t> values(4 * 3 * 2);
+  std::vector<int16_t> values(4ULL * 3 * 2);
   for(size_t i = 0; i < values.size(); i++)
   {
     values[i] = static_cast<int16_t>(i) - 5;
@@ -938,7 +938,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: apply-transform preflights agai
   // (empty) incoming DataStructure. Before the staging fix, that downstream filter could not see the
   // queued ImageGeom and took its "not an Image Geometry" branch: it emitted the spurious -5555
   // warning and declared none of the transform's output actions -- a misleading preflight result.
-  std::vector<uint8_t> pixels(4 * 3);
+  std::vector<uint8_t> pixels(4ULL * 3);
   std::iota(pixels.begin(), pixels.end(), static_cast<uint8_t>(1));
   const fs::path p = MhaOutputDir() / "xform_apply_preflight.mha";
   WriteMhaAttached(p,
@@ -1155,7 +1155,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: transform matrix 2D parse + sav
 {
   unit_test::LoadPlugins();
   // 2D 90-degree rotation: [[0,-1],[1,0]] (row-major "0 -1 1 0"), determinant 1.
-  std::vector<uint8_t> pixels(4 * 3, 0);
+  std::vector<uint8_t> pixels(4ULL * 3, 0);
   const fs::path p = MhaOutputDir() / "xform_2d.mha";
   WriteMhaAttached(p,
                    {"ObjectType = Image", "NDims = 2", "BinaryData = True", "CompressedData = False", "TransformMatrix = 0 -1 1 0", "Offset = 0 0", "CenterOfRotation = 0 0", "ElementSpacing = 1 1",
@@ -1183,7 +1183,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: transform matrix 3D parse + sav
 {
   unit_test::LoadPlugins();
   // 3D 90-degree rotation about z: row-major "0 -1 0 1 0 0 0 0 1".
-  std::vector<uint8_t> pixels(2 * 2 * 2, 0);
+  std::vector<uint8_t> pixels(2ULL * 2 * 2, 0);
   const fs::path p = MhaOutputDir() / "xform_3d.mha";
   WriteMhaAttached(p,
                    {"ObjectType = Image", "NDims = 3", "BinaryData = True", "CompressedData = False", "TransformMatrix = 0 -1 0 1 0 0 0 0 1", "Offset = 0 0 0", "CenterOfRotation = 0 0 0",
@@ -1202,7 +1202,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: transpose of a non-rotation mat
 {
   unit_test::LoadPlugins();
   // A 2D scale matrix (determinant 4) is not a pure rotation: transpose must error.
-  std::vector<uint8_t> pixels(2 * 2, 0);
+  std::vector<uint8_t> pixels(2ULL * 2, 0);
   const fs::path p = MhaOutputDir() / "xform_scale.mha";
   WriteMhaAttached(p,
                    {"ObjectType = Image", "NDims = 2", "BinaryData = True", "CompressedData = False", "TransformMatrix = 2 0 0 2", "Offset = 0 0", "CenterOfRotation = 0 0", "ElementSpacing = 1 1",
@@ -1229,7 +1229,7 @@ TEST_CASE("NXImageProcessing::ReadMhaFileFilter: apply transformation to geometr
 {
   unit_test::LoadPlugins();
   // 2D 90-degree rotation applied to a small image via ApplyTransformationToGeometry.
-  std::vector<uint8_t> pixels(4 * 3);
+  std::vector<uint8_t> pixels(4ULL * 3);
   std::iota(pixels.begin(), pixels.end(), static_cast<uint8_t>(1));
   const fs::path p = MhaOutputDir() / "xform_apply.mha";
   WriteMhaAttached(p,

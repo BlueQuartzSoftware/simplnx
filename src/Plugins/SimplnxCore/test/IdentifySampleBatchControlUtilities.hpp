@@ -32,7 +32,7 @@ void CheckGrant(ScopeT& scope, DataStructure& data, usize width, usize partialBy
 {
   REQUIRE(width >= 1);
   REQUIRE(width <= 8);
-  constexpr uint64 k_PlaneBytes = 11 * 13 * sizeof(T);
+  constexpr uint64 k_PlaneBytes = 11ULL * 13 * sizeof(T);
   REQUIRE(partialBytes < k_PlaneBytes);
   REQUIRE_NOTHROW(data.getDataRefAs<DataArray<T>>(identify_sample_batch_test::k_MaskPath));
   auto& mask = data.getDataRefAs<DataArray<T>>(identify_sample_batch_test::k_MaskPath);
@@ -123,7 +123,7 @@ void CheckGrant(ScopeT& scope, DataStructure& data, usize width, usize partialBy
     REQUIRE(counters.concurrent == 1);
     REQUIRE(counters.allocation_events == 2);
     REQUIRE(counters.release_events == 2);
-    REQUIRE(counters.named_carrier_peak == (11 * 13 + fixedCount * 11) * sizeof(T));
+    REQUIRE(counters.named_carrier_peak == (11ULL * 13 + fixedCount * 11) * sizeof(T));
   }
   else
   {
