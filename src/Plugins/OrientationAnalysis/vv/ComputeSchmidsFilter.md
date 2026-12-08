@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `FindSchmids` in DREAM.3D v6.5.171. SIMPLNX retains the feature calculation with higher precision, input checks and corrected library outputs. |
 | Oracle (confirmed) | Classes 1 and 4 use 12 analytical fixtures in `test/ComputeSchmidsTest.cpp`. All pass in CI. |
-| Code paths enumerated | 20 of 25 exercised. Cancellation, the hidden storage fixture, the sentinel-only loop, other Laue classes and one option combination remain outside this count. |
+| Code paths enumerated | 21 of 25 exercised. Cancellation, the sentinel-only loop, other Laue classes and one option combination remain outside this count. |
 | Tests today | 7 test cases: 3 analytical, 2 option/input-validation and 1 conversion case, plus 1 hidden storage case. The six ordinary cases run in CI; all pass in CI. |
 | Exemplar archive | `6_6_stats_test_v2.tar.gz` is retired for this filter. Current tests construct their inputs and use analytical expectations. |
-| Legacy comparison | Not run for the current algorithm. The DREAM.3D v6.5.171 comparison dated 2026-08-20 precedes the latest algorithm change. |
+| Legacy comparison | On 2026-12-07 DREAM3D-NX ran the ten cases again in-core and out-of-core. Nine outputs are unchanged. Both modes again rejected the nonperpendicular override with `-13500` and wrote no output. DREAM.3D v6.5.171 rejected it with `-1001` (ComputeSchmidsFilter-D4). |
 | Bug flags | None |
-| V&V phase | COMPLETE |
+| V&V phase | Verification and the legacy comparison are complete. Second-engineer review is pending. |
 
 ## Summary
 
@@ -57,9 +57,9 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `C
 
 ## Code path coverage
 
-20 of 25 paths exercised. Each uncovered row states its gap.
+21 of 25 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeSchmids.cpp` (139 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeSchmidsFilter.cpp` (307 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeSchmids.cpp` (138 lines) and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeSchmidsFilter.cpp` (308 lines).
 
 Test names below omit the common `OrientationAnalysis::ComputeSchmidsFilter: ` prefix. Preflight validates inputs and declares outputs; execution initializes the sentinel and processes each remaining feature.
 
@@ -86,14 +86,14 @@ Test names below omit the common `OrientationAnalysis::ComputeSchmidsFilter: ` p
 | 19 | *Execute - per-Feature* | Cubic-High override path, including a zero maximum | "override slip system path" |
 | 20 | *Execute - per-Feature* | Store or omit angle components | `Class 1 analytical oracle, auto slip system`; `override slip system path`; `options, skip path and phase guards` |
 | 21 | *Execute - per-Feature* | `m_ShouldCancel` early return | *Not directly tested. No fixture injects cancellation.* |
-| 22 | Storage | Quaternion chunk and one-feature tail | *Not directly tested. The hidden `real HDF5 quaternion-chunk tail oracle` requires an HDF5 store.* |
+| 22 | Storage | Quaternion chunk and one-feature tail | `real HDF5 quaternion-chunk tail oracle` runs through `OrientationAnalysisOocStoreContracts` in the out-of-core build. |
 | 23 | Execute | Only Feature 0 exists; the feature loop is empty | *Not directly tested. No executing fixture has exactly one feature tuple.* |
 | 24 | Library selection | Other Laue classes in automatic mode; all non-Cubic-High classes in override mode | *Not directly tested. Fixtures select Cubic-High in both modes and Triclinic in automatic mode only.* |
 | 25 | Options | Override enabled with angle storage disabled | *Not directly tested. All executing override fixtures enable angle storage.* |
 
 ## Test inventory
 
-The six ordinary test cases run in CI. All pass in CI. The hidden case is listed for source completeness.
+On 2026-12-07 the six ordinary cases passed in both builds. The hidden quaternion-chunk case passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
@@ -103,7 +103,7 @@ The six ordinary test cases run in CI. All pass in CI. The hidden case is listed
 | `OrientationAnalysis::ComputeSchmidsFilter: options, skip path and phase guards` | new-for-V&V | Checks angle storage off, all skipped rows in a 20,000-feature fixture, Triclinic zero outputs, and errors for negative/out-of-range phases. |
 | `OrientationAnalysis::ComputeSchmidsFilter: preflight input validation` | new-for-V&V | Checks unequal feature tuple counts, empty feature/ensemble arrays and three zero-vector errors (`-13503` through `-13508`). |
 | `OrientationAnalysis::ComputeSchmidsFilter: real HDF5 quaternion-chunk tail oracle` | new-for-V&V | Hidden. Requires HDF5 stores and a 65,536-tuple quaternion chunk; asserts factors 0.5 and 0.48, pole components and a skipped-row zero. |
-| `OrientationAnalysis::ComputeSchmidsFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` check filter identity, comments, booleans and array paths/names. |
+| `OrientationAnalysis::ComputeSchmidsFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 and 6_5 conversion fixtures and checks three vectors, two switches, three input paths and five output names. |
 
 ## Exemplar archive
 
