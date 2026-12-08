@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute Feature Face Misorientation (Face) |
 | DREAM.3D v6.5.171 equivalent | `GenerateFaceMisorientationColoring` |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Nathan Young, 2026-05-19; second engineer: Michael Jackson, 2026-05-28 |
 
 ## At a glance
@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Rewrite of `GenerateFaceMisorientationColoring` in DREAM.3D v6.5.171. SIMPLNX returns one angle, supports all 11 Laue classes and writes NaN for faces without a computed value. |
 | Oracle (confirmed) | Class 1 analytical expectations in `test/ComputeFeatureFaceMisorientationTest.cpp` check 33 angles and four NaN values for the resident and the out-of-core algorithm. |
-| Code paths enumerated | 12 of 26 exercised. Cancellation, defensive guards, I/O failures, memory-limited lookups and the block boundaries have no direct coverage in this repository. |
-| Tests today | Five test cases cover analytical values in both algorithm paths, phase bounds, mismatched phases, working-memory limits and SIMPL conversion. Companion out-of-core tests in the SimplnxOoc repository replace the retired hidden boundary case. |
+| Code paths enumerated | 18 of 27 exercised. Two hidden cases in the SimplnxOoc repository check disk-backed outputs. Gaps include resident cancellation, validation read failures and block I/O errors. |
+| Tests today | Five test cases cover analytical values in both algorithm paths, phase bounds, mismatched phases, working-memory limits and SIMPL conversion. Two hidden SimplnxOoc cases passed on disk-backed stores. |
 | Exemplar archive | None. The tests construct their inputs in C++. |
-| Legacy comparison | Not run on the current algorithm. The archived comparison predates the phase-bounds validation and lookup changes. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced all three archived DREAM3D-NX outputs. Stock matches 639,631 of 640,880 comparable faces within 0.0001°. A local proof version matches all comparable faces within that tolerance. |
 | Bug flags | None |
-| V&V phase | COMPLETE. |
+| V&V phase | The legacy comparison is complete on the current algorithm. A second engineer must review the changes since sign-off. |
 
 ## Summary
 
@@ -54,7 +54,7 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-12 of 26 paths exercised. The count uses the tests in this filter's test file. Rows that name companion tests in the SimplnxOoc repository are not counted as exercised.
+18 of 27 paths exercised. The count includes the resident and forced out-of-core algorithms on the curated fixture. The two hidden SimplnxOoc cases passed. Row 24 has partial coverage and is excluded from the count.
 
 Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureFaceMisorientation.cpp` (381 lines), its shared `OrientationTupleLookup.hpp`, and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureFaceMisorientationFilter.cpp` (179 lines).
 
@@ -65,7 +65,7 @@ The resident path uses direct array access with parallelization disabled. The ou
 | 1 | Validation | Read feature phases and a partial block of face labels successfully | `Curated Data`; `Phase Index Bounds` |
 | 2 | Validation | Participating shared phase exceeds the ensemble bounds → error `-98412` | `Phase Index Bounds` — `Participating Phase returns an error` |
 | 3 | Validation | Mismatched phases bypass the participating-phase bounds check | `Mismatched Phase resident scenarios` — both algorithms, NaN output |
-| 4 | Cancellation | Resident path: cancel before processing a face → return | *Not directly tested. No fixture injects cancellation.* |
+| 4 | Cancellation | Resident path: cancel before processing a face → return | *Not directly tested. The sparse lookup test injects cancellation only on an out-of-core quaternion read.* |
 | 5 | Per-face | Front feature is zero → NaN | `Curated Data` — face 30 |
 | 6 | Per-face | Back feature is zero → NaN | `Curated Data` — face 31 |
 | 7 | Per-face | Positive features have different phases → NaN | `Curated Data` — faces 32 and 33 |
@@ -75,32 +75,35 @@ The resident path uses direct array access with parallelization disabled. The ou
 | 11 | Preflight | Valid input → create one float32 output component per face | `Curated Data` — output creation and angle checks |
 | 12 | Preflight | Quaternion and feature-phase tuple counts differ → error `-98410` | *Not directly tested. No fixture changes these tuple counts.* |
 | 13 | Preflight | Face Labels array is missing → parameter error `-204` | *Not directly tested. No fixture selects a missing Face Labels array.* |
-| 14 | Validation | Feature-phase bulk read fails → return the store error | *Not directly tested. No fixture injects a store read failure.* |
-| 15 | Validation | Face-label bulk read fails → return the store error | *Not directly tested. No fixture injects a store read failure.* |
-| 16 | Per-face | A feature label is negative → use phase zero and write NaN | *Not directly tested. Background fixtures use label zero.* |
+| 14 | Validation | Feature-phase bulk read fails → return the store error | *Not directly tested. The sparse lookup test injects the phase read failure on the second read, after validation.* |
+| 15 | Validation | Face-label bulk read fails → return the store error | *Not directly tested. Neither hidden case injects a face-label read failure.* |
+| 16 | Per-face | A feature label is negative → use phase zero and write NaN | `sparse lookup tables respect admitted working headroom` checks NaN for a negative front label. `real HDF5 65536-validation and 262144-computation tails` checks NaN for all faces with two negative labels. |
 | 17 | Per-face | A positive feature has a nonpositive phase → NaN | *Not directly tested. Referenced positive features have positive phases.* |
 | 18 | Validation | No faces → skip the validation and face loops | *Not directly tested. All fixtures contain faces.* |
-| 19 | Validation | Read a full 65,536-face block and a partial tail | *Not directly tested in this repository. The fixtures do not span a full block. Companion disk-backed tests in SimplnxOoc check analytical angles across this boundary.* |
-| 20 | Dispatch | Any out-of-core store, or a forced out-of-core algorithm, selects the block path; otherwise the resident path runs | `Curated Data` — both algorithm scenarios check the same angles |
-| 21 | Out-of-core block | Working memory admits whole lookup tables → cache Feature Phases, Average Quaternions and Crystal Structures | `Curated Data` — out-of-core algorithm scenario |
-| 22 | Out-of-core block | Working memory admits only part → gather lookup tuples per face block in pages, with a smaller block if needed | *Not directly tested in this repository. Companion tests in SimplnxOoc check known angles with limited working memory.* |
-| 23 | Out-of-core block | Working memory admits less than one face and one lookup page → `-98425`; the resident algorithm needs no grant | `working headroom applies only to OOC computation` |
-| 24 | Out-of-core block | Lookup, face-label or output read or write fails → `-98420` through `-98424` with the array path; read warnings are kept | *Not directly tested in this repository. Companion read-failure and warning tests in SimplnxOoc.* |
-| 25 | Out-of-core block | Cancellation → return before the next block or lookup; the output keeps its default values | *Not directly tested in this repository. Companion cancellation tests in SimplnxOoc.* |
-| 26 | Out-of-core block | Full 262,144-face blocks and a partial final block | *Not directly tested in this repository. Companion disk-backed tests in SimplnxOoc check analytical 15° and 30° angles across this boundary.* |
+| 19 | Validation | Read a full 65,536-face block and a partial tail | `real HDF5 65536-validation and 262144-computation tails` requires successful execution on 262,145 faces and checks 15° and 30° on opposite sides of the 65,536-face validation boundary. |
+| 20 | Dispatch | Resident algorithm uses direct array access | `Curated Data` — both algorithm scenarios check the same angles |
+| 21 | Out-of-core block | Working memory admits whole lookup tables → cache Feature Phases, Average Quaternions and Crystal Structures | `Curated Data` checks angles. `sparse lookup tables respect admitted working headroom` checks a single full quaternion-table read and all output values with 131,072 bytes available. |
+| 22 | Out-of-core block | Working memory admits only part → gather lookup tuples per face block in pages, with a smaller block if needed | `sparse lookup tables respect admitted working headroom` checks multiple computation blocks, bounded quaternion transfers and every output value with 1,024 bytes available. |
+| 23 | Out-of-core block | Working memory admits less than one face and one lookup page → `-98425`; the resident algorithm needs no grant (D6) | `working headroom applies only to OOC computation` checks both algorithms. `sparse lookup tables respect admitted working headroom` also checks error `-98425` with zero or one byte available. |
+| 24 | Out-of-core block | Lookup read failures add array-path context. Face-label read and output write failures add block context. Successful reads retain warnings. | *Partially tested, excluded from count.* `sparse lookup tables respect admitted working headroom` checks the injected store error `-97531` and the affected lookup array name for phases, quaternions and structures. It checks warning `-97532` on success. No assertion checks the added context codes `-98420` through `-98422`, a face-label read failure or an output write failure. |
+| 25 | Out-of-core block | Cancellation → return before the next block or lookup; the output keeps its default values | `sparse lookup tables respect admitted working headroom` cancels during a quaternion read, checks cancellation error `-1` and checks that all 263 output values remain zero. The warning-injection section also checks that cancellation clears the warning. |
+| 26 | Out-of-core block | Full 262,144-face blocks and a partial final block | `real HDF5 65536-validation and 262144-computation tails` checks 15° at face 262,143 and 30° at face 262,144 on HDF5-backed output. |
+| 27 | Dispatch | An out-of-core store or a forced out-of-core algorithm selects the block calculation | `Curated Data` checks all 37 values with the out-of-core algorithm selected. |
 
 ## Test inventory
 
-The five test cases run in the in-core CI builds on Linux, macOS and Windows. All pass in CI.
+On 2026-12-07 the five ordinary cases passed in both builds. Both hidden cases from the SimplnxOoc repository passed through `OrientationAnalysisOocStoreContracts` in the out-of-core build.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: Curated Data` | new-for-V&V | Checks 33 analytical angles and four NaN values in the resident and the out-of-core algorithm. Replaces the former archive regression; the cubic 90° expectation is zero after D4. |
-| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: Phase Index Bounds` | kept | Checks `-98412` for an invalid shared phase. Uses HDF5-OOC stores when that backend is available. Pins D5. |
-| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: Mismatched Phase resident scenarios` | new-for-V&V | Runs both algorithms on in-memory stores and checks NaN for a face whose features have different phases. Pins the mismatched-phase part of D5. |
-| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: working headroom applies only to OOC computation` | new-for-V&V | Reserves all working memory. Checks `-98425` for the out-of-core algorithm and 0° for the resident algorithm on the same fixture. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: Phase Index Bounds` | kept | Added by #1568. Checks `-98412` for an invalid shared phase. Uses HDF5-OOC stores when that backend is available. Pins D5. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: Mismatched Phase resident scenarios` | kept | Added by #1939. Runs both algorithms on in-memory stores and checks NaN for a face whose features have different phases. Pins the mismatched-phase part of D5. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: working headroom applies only to OOC computation` | kept | Added by #1939. Reserves all working memory. Checks `-98425` for the out-of-core algorithm and 0° for the resident algorithm on the same fixture. |
 | `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: genuine HDF5 65536-block tail oracle` | retired | Moved to the companion out-of-core tests in the SimplnxOoc repository. They check analytical 15° and 30° angles across the validation and computation block boundaries on disk-backed stores. |
-| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` variants check filter identity, empty comments, four input paths and the output name. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: SIMPL Backwards Compatibility` | kept | Generates the `6_4` and `6_5` fixtures and checks filter identity, empty comments, four input paths and the output name. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: sparse lookup tables respect admitted working headroom` | kept | Hidden SimplnxOoc case. Checks angles, lookup transfers, errors, warnings and cancellation under limited working memory. |
+| `OrientationAnalysis::ComputeFeatureFaceMisorientationFilter: real HDF5 65536-validation and 262144-computation tails` | kept | Hidden SimplnxOoc case. Checks angle values on disk across the validation and calculation block boundaries. |
 
 ## Exemplar archive
 
