@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: WriteDREAM3DFilter
 
-Part 1 lists file-format and data-representation differences from `DataContainerWriter` in DREAM.3D v6.5.171. Part 2 lists shared-I/O defects found and fixed during this filter's V&V. Both parts use the stable `WriteDREAM3DFilter-D<N>` sequence.
+Part 1 lists file-format and data-representation differences from `DataContainerWriter` in DREAM.3D v6.5.171. Part 2 lists shared-I/O defects found and fixed during this filter's V&V, and a pipeline-copy defect found after it. Both parts use the stable `WriteDREAM3DFilter-D<N>` sequence.
 
 ---
 
@@ -89,3 +89,27 @@ Part 1 lists file-format and data-representation differences from `DataContainer
 **Recommendation:** Trust SIMPLNX. Use DREAM3D-NX v7.4.2 or later to receive the DataStructure import error.
 
 **Evidence:** PR #1683 (`9bcf794e9`) changes the tested result in `src/simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.cpp`. Every release source from `upstream/release/v7.0.0` through `upstream/release/v7.4.1` repeats the pipeline check; `upstream/release/v7.4.2` checks the DataStructure result. SIMPL `0afaa6854`, `Source/SIMPLib/CoreFilters/DataContainerReader.cpp`, uses a separate DataContainerArray reader. The writer tests cover successful combined reads but do not inject this DataStructure import failure.
+
+---
+
+### WriteDREAM3DFilter-D5
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `WriteDREAM3DFilter-D5` |
+| **Filter UUID** | `b3a95784-2ced-41ec-8d3d-0242ac130003` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** The pipeline saved in a `.dream3d` file showed every filter as enabled and lost all filter comments. Replaying that pipeline, for example after **Extract DREAM3D-NX Pipeline To File**, ran filters that the original pipeline skipped.
+
+**Root cause:** Bug. The writer saves a copy of the pipeline that precedes it. `PipelineFilter::deepCopy()` copied only the filter and its arguments, so each copied node had the default disabled flag (`false`) and empty comments. The node copy now keeps both. DREAM.3D v6.5.171 was not affected: its writer serializes the pipeline's own filter objects and writes each filter's `FilterEnabled` value. It has no filter comments.
+
+**Affected users:** Users who disable filters or write filter comments in a pipeline that saves a `.dream3d` file, and then recover or replay the pipeline stored in that file.
+
+**Recommendation:** Trust SIMPLNX. Files written by earlier releases keep the wrong pipeline. Before you replay one, compare it with the original pipeline file and disable the same filters again.
+
+**Evidence:** Issue #1807. `PipelineFilter::deepCopy()` on `upstream/release/v7.0.0` through `upstream/release/v7.4.2` constructs `PipelineFilter(m_Filter->clone(), m_Arguments)`, and `Pipeline::copySegment()` calls it for each node that `getPrecedingPipeline()` returns to the writer. In SIMPL `0afaa6854`, `DataContainerWriter::writePipeline()` passes the pipeline's own filters to `JsonFilterParametersWriter`, which writes `filter->getEnabled()`. PR #1974 (`7b9983ec7`) fixed the copies. `Pipeline persistent state: write extract replay` in `PipelineTest.cpp` writes a file after a disabled reader with a missing input, then extracts and replays its pipeline.
+
+---
