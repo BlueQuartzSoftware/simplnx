@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute Feature Reference C-Axis Misalignments |
 | DREAM.3D v6.5.171 equivalent | `FindFeatureReferenceCAxisMisorientations` (SIMPL UUID `1a0848da-2edd-52c0-b111-62a4dc6d2886`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-06-11; second engineer: Nathan Young, 2026-06-23 |
 
 ## At a glance
@@ -21,7 +21,7 @@
 | Exemplar archive | `caxis_data.tar.gz` supplies input for `InValid Filter Execution`. The correctness oracle is defined in C++ fixtures. |
 | Legacy comparison | Not run — comparison artifacts are not available. |
 | Bug flags | None |
-| V&V phase | Complete. Both engineers signed off. |
+| V&V phase | READY FOR REVIEW. Both engineers signed off. A later fix changed the filter's behavior: it rejects an out-of-range Feature Id (`-9806`), uses the same cell rule in the standard deviation pass as in the mean pass, and accumulates the means in double. The second engineer must review that change. |
 
 ## Summary
 
