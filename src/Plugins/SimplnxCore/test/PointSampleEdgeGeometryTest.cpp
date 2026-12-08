@@ -104,7 +104,7 @@ void RequireEndpointDistanceFixture(bool outOfCore, bool calculateDistance, cons
   DataStructure dataStructure;
   auto* geomPtr = EdgeGeom::Create(dataStructure, inputPath.getTargetName());
   REQUIRE((geomPtr != nullptr));
-  geomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
+  geomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, EdgeGeom::k_EdgeAttributeMatrixName, {3}, geomPtr->getId());
   REQUIRE((edgeAmPtr != nullptr));
   geomPtr->setEdgeAttributeMatrix(*edgeAmPtr);
@@ -145,6 +145,7 @@ void RequireEndpointDistanceFixture(bool outOfCore, bool calculateDistance, cons
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(k_SampledVertexAMPath.createChildPath("Edge Ids")));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_SampledVertexAMPath.createChildPath("Attributes")));
   const auto& outputGeom = dataStructure.getDataRefAs<VertexGeom>(k_SampledVertexGeomPath);
+  CHECK(outputGeom.getUnits() == IGeometry::LengthUnit::Micrometer);
   const auto& vertices = outputGeom.getVerticesRef();
   const auto& edgeIds = dataStructure.getDataRefAs<UInt64ArrayType>(k_SampledVertexAMPath.createChildPath("Edge Ids"));
   const auto& attributes = dataStructure.getDataRefAs<Int32ArrayType>(k_SampledVertexAMPath.createChildPath("Attributes"));

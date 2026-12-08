@@ -134,7 +134,7 @@ IFilter::PreflightResult RemoveFlaggedEdgesFilter::preflightImpl(const DataStruc
   {
     auto createGeometryAction =
         std::make_unique<CreateGeometry1DAction<EdgeGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfEdges(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                           reducedEdgeAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getEdges()->getName());
+                                                           reducedEdgeAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getEdges()->getName(), initialGeomPtr->getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
 

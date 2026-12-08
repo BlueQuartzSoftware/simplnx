@@ -45,6 +45,7 @@ void BuildTriangleGeom(DataStructure& dataStructure, const std::vector<float32>&
   REQUIRE(faces.size() % 3 == 0);
   auto* triangleGeomPtr = TriangleGeom::Create(dataStructure, k_InputTriangleGeometryPath.getTargetName());
   REQUIRE(triangleGeomPtr != nullptr);
+  triangleGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
   auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {faces.size() / 3}, triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
@@ -109,6 +110,7 @@ TEST_CASE("SliceTriangleGeometryFilter: Adjacent triangles share one slice verte
 
   const auto* edgeGeomPtr = dataStructure.getDataAs<EdgeGeom>(k_ComputedEdgeGeometryPath);
   REQUIRE(edgeGeomPtr != nullptr);
+  CHECK(edgeGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   REQUIRE(edgeGeomPtr->getNumberOfVertices() == 3);
   REQUIRE(edgeGeomPtr->getNumberOfEdges() == 2);
   const auto& edges = edgeGeomPtr->getEdgesRef();

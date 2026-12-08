@@ -136,7 +136,7 @@ IFilter::PreflightResult ExtractFeatureBoundaries2DFilter::preflightImpl(const D
   // Create the Edge Geometry action
   auto createEdgeGeomAction =
       std::make_unique<CreateEdgeGeometryActionType>(pOutputEdgeGeometryPathValue, maxEdges, maxVertices, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry1D::k_EdgeAttributeMatrixName,
-                                                     INodeGeometry0D::k_SharedVertexListName, INodeGeometry1D::k_SharedEdgeListName);
+                                                     INodeGeometry0D::k_SharedVertexListName, INodeGeometry1D::k_SharedEdgeListName, imageGeom.getUnits());
   resultOutputActions.value().appendAction(std::move(createEdgeGeomAction));
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

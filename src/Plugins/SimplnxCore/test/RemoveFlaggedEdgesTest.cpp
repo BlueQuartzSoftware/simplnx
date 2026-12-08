@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/RemoveFlaggedEdgesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -33,6 +34,9 @@ TEST_CASE("SimplnxCore::RemoveFlaggedEdgesFilter: Test Algorithm", "[SimplnxCore
 
   // Load DataStructure containing the base geometry and an exemplar cleaned geometry
   DataStructure dataStructure = unit_test::LoadDataStructure(KBaseDataFilePath);
+  auto* inputGeomPtr = dataStructure.getDataAs<EdgeGeom>(k_EdgeGeomPath);
+  REQUIRE(inputGeomPtr != nullptr);
+  inputGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
   {
     // Instantiate the filter and an Arguments Object
@@ -54,6 +58,9 @@ TEST_CASE("SimplnxCore::RemoveFlaggedEdgesFilter: Test Algorithm", "[SimplnxCore
     // Execute the filter and check the result
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+    const auto* reducedGeomPtr = dataStructure.getDataAs<EdgeGeom>(k_ReducedGeomPath);
+    REQUIRE(reducedGeomPtr != nullptr);
+    CHECK(reducedGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   }
 
   {

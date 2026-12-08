@@ -356,6 +356,7 @@ TEST_CASE("SimplnxCore::ExtractFeatureBoundaries2DFilter: Custom and inactive co
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(ds.getDataRefAs<EdgeGeom>(DataPath({"Boundary"})));
   const auto& boundary = ds.getDataRefAs<EdgeGeom>(DataPath({"Boundary"}));
+  CHECK(boundary.getUnits() == IGeometry::LengthUnit::Micrometer);
   CHECK(boundary.getNumberOfEdges() == 4);
   for(usize idx = 0; idx < boundary.getNumberOfVertices(); ++idx)
   {
