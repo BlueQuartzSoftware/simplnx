@@ -49,7 +49,7 @@ For that comparison, 25 of 25 removal-array comparisons match DREAM.3D v6.5.171 
 | D: ID outside feature range | DREAM.3D completes and the ReadMe records a zeroed cell; SIMPLNX returns `-45435` (D4) | `vv_work:RemoveFlaggedFeaturesFilter/log_6_5_171_D_range.txt`, `vv_work:RemoveFlaggedFeaturesFilter/log_nx_D_range.txt` |
 | F: empty flagged feature | DREAM.3D produces a false one-cell crop; SIMPLNX skips the feature with `-53905` (D6) | `vv_work:RemoveFlaggedFeaturesFilter/ReadMe.md`, `vv_work:RemoveFlaggedFeaturesFilter/log_nx_F_extract_empty.txt` |
 
-Algorithm history after the recorded run date includes `4ec21e93f` (2026-09-20, Direct/Scanline architecture), `2de2d44db` (2026-09-23, V&V fixes), `a33c370ca` (2026-09-25, messaging API) and `62000012e` (2026-10-20, progress reporting). The report therefore does not present the earlier matches as a comparison of the current algorithm.
+Algorithm history after the recorded run date includes `4ec21e93f` (2026-09-20, Direct/Scanline architecture), `2de2d44db` (2026-09-23, V&V fixes), `a33c370ca` (2026-09-25, messaging API) and `62000012e` (2026-10-20, progress reporting). DREAM3D-NX repeated nine cases in-core and out-of-core on 2026-12-07. Seven outcomes are unchanged: five removal outputs and the C and D errors (-45436 and -45435, D3 and D4). In B and F extraction the crop now omits the feature matrix and its children (Part 1 D7, Part 2 D10). All eight common arrays in each extraction match stock DREAM.3D v6.5.171.
 
 ## Canonical oracle output
 
@@ -91,7 +91,7 @@ Release exposure was checked in the source at every `upstream/release/v<version>
 
 DREAM.3D source at tag `v6.5.171` is `Source/Plugins/Processing/ProcessingFilters/RemoveFlaggedFeatures.cpp` and `Source/Plugins/Sampling/SamplingFilters/ExtractFlaggedFeatures.cpp`. It counts the first neighbor hit and only fills negative IDs (D1/D2 absent). It has no fill-progress or ID-range guard (D3/D4 present), initializes empty bounds to -1 (D6 present), stores bounds privately (D8 absent), and has neither the SIMPLNX Result-based check nor the duplicate warnings (D5/D9 absent).
 
-The current implementation lives in `RemoveFlaggedFeaturesDirect.cpp` and `RemoveFlaggedFeaturesScanline.cpp`, with shared crop delegation in `RemoveFlaggedFeaturesCommon.hpp`. It no longer calls `FeatureRemovalUtilities::removeFlaggedFeatures()`. PR #1736 (`2de2d44db`) contains the V&V fixes and the bounds/warning cleanup. The current extraction tests preserve the source Feature Attribute Matrix in the crops; they do not remove it.
+The current implementation lives in `RemoveFlaggedFeaturesDirect.cpp` and `RemoveFlaggedFeaturesScanline.cpp`, with shared crop delegation in `RemoveFlaggedFeaturesCommon.hpp`. It no longer calls `FeatureRemovalUtilities::removeFlaggedFeatures()`. PR #1736 (`2de2d44db`) contains the V&V fixes and the bounds/warning cleanup. The current extraction tests check that the crops omit the source Feature Attribute Matrix.
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
