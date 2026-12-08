@@ -7,7 +7,7 @@
 | SIMPLNX Human Name | Compute Average C-Axis Orientations |
 | DREAM.3D v6.5.171 equivalent | `FindAvgCAxes` (SIMPL UUID `c5a9a96c-7570-5279-b383-cc25ebae0046`) |
 | Verified commit | *<filled at SBIR deliverable assembly>* |
-| Status | COMPLETE |
+| Status | READY FOR REVIEW |
 | Sign-off | Michael Jackson, 2026-05-28; second engineer: Nathan Young, 2026-06-09 |
 
 ## At a glance
@@ -21,7 +21,7 @@
 | Exemplar archive | `compute_avg_c_axis.tar.gz` supplies hand-built inputs. It replaces `7_2_AvgCAxis.tar.gz`; expected values are encoded in C++. |
 | Legacy comparison | Not run — comparison artifacts are not available. |
 | Bug flags | None. |
-| V&V phase | COMPLETE. |
+| V&V phase | READY FOR REVIEW. After sign-off, a fix changed the filter's behavior: it rejects an out-of-range Feature Id (`-76405`) and sums the c-axes in double. The second engineer must review that change. |
 
 ## Summary
 
