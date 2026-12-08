@@ -16,12 +16,12 @@
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `FindFeatureReferenceMisorientations` in DREAM.3D v6.5.171. SIMPLNX retains both reference modes and adds double-precision orientation math, input checks, block reads and center coordinates. |
 | Oracle (confirmed) | Class 1 analytical angles and centers, with Class 4 bounds, skip rules and feature means. Six analytical fixtures and an invariant sweep encode the oracle. |
-| Code paths enumerated | 11 of 23 paths exercised. Gaps include cancellation, I/O failures, invalid feature counts and block-boundary cases. |
+| Code paths enumerated | 13 of 23 paths exercised. Gaps include cancellation, I/O failures, invalid feature counts and absent average quaternions. |
 | Tests today | 10 test cases: six analytical cases, one invariant sweep, one bounds case, one conversion case and one hidden boundary case. The nine default cases run in the supplied CI configuration. |
 | Exemplar archive | None. Tests construct inputs and expected values in C++; `compute_feature_reference_misorientation.tar.gz` is retired. |
-| Legacy comparison | Not run on the current algorithm. The DREAM.3D v6.5.171 comparison predates the current block-read algorithm. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both DREAM3D-NX storage settings reproduced all 12 archived outputs. Stock differs in numerical precision and crashes in the four direct Mode 1 cases. |
 | Bug flags | None |
-| V&V phase | Source review, analytical fixtures and deviation records are complete. A legacy comparison with the current algorithm remains open. |
+| V&V phase | Verification records, second-engineer review and the legacy comparison are complete. |
 
 ## Summary
 
@@ -57,9 +57,9 @@ All defects in this table are fixed. The fixes will be in the DREAM3D-NX release
 
 ## Code path coverage
 
-11 of 23 paths exercised. Each uncovered path and its reason appear below.
+13 of 23 paths exercised. The algorithm has no separate out-of-core branch.
 
-Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureReferenceMisorientations.cpp` (249 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureReferenceMisorientationsFilter.cpp` (261 lines).
+Source: `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeFeatureReferenceMisorientations.cpp` (247 lines); `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeFeatureReferenceMisorientationsFilter.cpp` (265 lines).
 
 Test names below omit the `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: ` prefix.
 
@@ -74,8 +74,8 @@ Test names below omit the `OrientationAnalysis::ComputeFeatureReferenceMisorient
 | 7 | Finalize | A feature has no participating cells; its mean is zero. | `Class 1 - Mode 0 MultiGrain EdgeCases` |
 | 8 | Finalize | A nonempty feature gets sum/count; background stays zero. | `Class 1 - Mode 0 MultiGrain EdgeCases`; `Class 1 - Mode 1 MultiGrain CenterIsolation` |
 | 9 | Validation | Participating phase exceeds the ensemble bounds; return `-34901`. | `Phase and Laue Index Bounds` — both modes |
-| 10 | Reference | A distance tie crosses a 65,536-cell block boundary. | *Not directly tested. Only the hidden `genuine HDF5 65536-block tail oracle` targets this boundary.* |
-| 11 | Cells | Process a full 65,536-cell block and a one-cell tail. | *Not directly tested. Only the hidden `genuine HDF5 65536-block tail oracle` supplies this size.* |
+| 10 | Reference | A distance tie crosses a 65,536-cell block boundary. | `genuine HDF5 65536-block tail oracle` through `OrientationAnalysisOocStoreContracts` |
+| 11 | Cells | Process a full 65,536-cell block and a one-cell tail. | `genuine HDF5 65536-block tail oracle` through `OrientationAnalysisOocStoreContracts` |
 | 12 | Validation | Participating Laue index exceeds the operator bounds; return `-34902`. | `Phase and Laue Index Bounds` — both modes |
 | 13 | Cells | Negative phase skips angle calculation. | *Not directly tested. No fixture assigns a negative phase.* |
 | 14 | Validation | Reject invalid FeatureIds before feature-array access. | *Not directly tested. No fixture supplies a negative or out-of-range FeatureId.* |
@@ -91,12 +91,12 @@ Test names below omit the `OrientationAnalysis::ComputeFeatureReferenceMisorient
 
 ## Test inventory
 
-The nine default test cases run in CI. All pass in CI.
+On 2026-12-07 all nine ordinary cases passed in both builds. The hidden boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
-| `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Phase and Laue Index Bounds` | kept | Both modes reject invalid participating phase/Laue values and ignore an invalid phase on feature zero. |
-| `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: SIMPL Backwards Compatibility` | kept | Checks UUID, comments and arguments in `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)`. Both fixtures use Mode 0 and identical parent paths; they do not isolate D4. |
+| `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Phase and Laue Index Bounds` | kept | Added by #1568. Both modes reject invalid participating phase/Laue values and ignore an invalid phase on feature zero. |
+| `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: SIMPL Backwards Compatibility` | kept | Loads the 6_4 name and 6_5 UUID fixtures with the shared conversion helper. Checks identity, empty comments, Mode 0, seven paths and both output names. The paths share a parent, so the fixtures do not isolate D4. |
 | `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: genuine HDF5 65536-block tail oracle` | new-for-V&V | Hidden. Requires HDF5 stores. Literal angles are [15°,30°] in Mode 0 and [15°,0°] in Mode 1; means are 22.5° and 7.5°. The later tied center is (65536.5,0.5,0.5). |
 | `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Class 1 - Mode 0 SingleGrainIdentity` | new-for-V&V | 2×2×2 identity orientations; all cell angles and feature means are zero. Checks Class 4 invariants. |
 | `OrientationAnalysis::ComputeFeatureReferenceMisorientationsFilter: Class 1 - Mode 0 KnownAngle5deg` | new-for-V&V | 2×2×2; all cells are 5° from the identity reference. Checks angles, mean and Class 4 invariants. |
