@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ReadCtfDataFilter
 
-Part 1 lists differences from DREAM.3D v6.5.171. Part 2 lists SIMPLNX defects: D4, D6, and D7 restore the legacy behavior, and D8 and D9 add header validation. All entries use one stable ID sequence.
+Part 1 lists differences from DREAM.3D v6.5.171. D8 is also a SIMPLNX defect that added header validation. Part 2 lists SIMPLNX defects: D4, D6, and D7 restore the legacy behavior, and D9 adds header validation. All entries use one stable ID sequence.
 
 ---
 
@@ -86,6 +86,28 @@ Part 1 lists differences from DREAM.3D v6.5.171. Part 2 lists SIMPLNX defects: D
 
 ---
 
+### ReadCtfDataFilter-D8
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ReadCtfDataFilter-D8` |
+| **Filter UUID** | `7751923c-afb9-4032-8372-8078325c69a4` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. The preflight-preview crash affects v7.2.1 through v7.4.2, the releases that contain the phase preview. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** An unsupported Laue Group crashes the preflight preview. An XStep or YStep that is negative or not finite reaches the Image Geometry, also in multi-slice files. DREAM.3D v6.5.171 imports a negative or NaN XStep as the geometry spacing, and stores 999 (unknown crystal structure) for a phase with an unsupported Laue Group. It rejects a zero XStep. SIMPLNX rejects all of these inputs in preflight.
+
+**Root cause:** Bug, and a difference from DREAM.3D v6.5.171. The preview uses an orientation-operations index from the file without a bounds check. Preflight did not check the header steps before it set the spacing. Preflight now returns `-67600` for an unsupported Laue Group; the message names the file, header key, value, and phase. A stored XStep, YStep, or ZStep that is not finite and positive is invalid spacing and returns `-1556`; the message names the file. Set Spacing replaces the stored spacing. Execute returns the same error because it runs preflight first. DREAM.3D v6.5.171 checks only for a zero step, so it accepts a negative or non-finite step and any Laue Group value.
+
+**Affected users:** Users who import malformed or edited CTF files. Valid files keep their symmetry mappings and geometry. DREAM.3D v6.5.171 results made from such files carry the invalid spacing or an unknown crystal structure.
+
+**Recommendation:** Trust SIMPLNX. Correct the named header value or export the file again from the acquisition software. To replace an invalid stored step, enable Set Spacing.
+
+**Evidence:** PR #1973. Synthetic files in `test/ReadCtfDataTest.cpp` reproduce the failure before the fix with EbsdLib 3.1.3. `OrientationAnalysis::ReadCtfData: HeaderValidation symmetry` checks `-67600`. `OrientationAnalysis::ReadCtfData: HeaderValidation steps` checks `-1556` for XStep and YStep values of -1, NaN, and infinity, with and without `ZCells 2`. `Zero Step Rejected by Geometry Validation (-1556)` checks a zero XStep and an explicit zero ZStep, and execution with Set Origin and Set Spacing. The oracle is the supported symmetry domain and the finite, positive grid contract. The release sources v7.2.1 through v7.4.2 contain the unchecked `laueOps[...]` lookup in `EbsdReaderUtilities.hpp`. At the DREAM.3D v6.5.171 tag, `Source/EbsdLib/HKL/CtfReader.cpp` returns `-102` when XStep or YStep is zero. `vv_work:ReadCtfDataFilter/header_validation_2026-12-07/ReadMe.md` records stock DREAM.3D v6.5.171 runs and current SIMPLNX runs, in-core and forced out-of-core, for nine header edits. The two SIMPLNX modes return the same error for each edit.
+
+---
+
 ## Part 2 — SIMPLNX defects and behavior changes
 
 ### ReadCtfDataFilter-D4
@@ -154,27 +176,6 @@ Part 1 lists differences from DREAM.3D v6.5.171. Part 2 lists SIMPLNX defects: D
 
 ---
 
-### ReadCtfDataFilter-D8
-
-| Field | Value |
-|---|---|
-| **Deviation ID** | `ReadCtfDataFilter-D8` |
-| **Filter UUID** | `7751923c-afb9-4032-8372-8078325c69a4` |
-| **Status** | active |
-| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. The preflight-preview crash affects v7.2.1 through v7.4.2, the releases that contain the phase preview. The DREAM.3D v6.5.171 executable was not run on these inputs. |
-| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
-
-**Symptom:** An unsupported Laue Group crashes the preflight preview. An XStep or YStep that is negative or not finite reaches the Image Geometry, also in multi-slice files.
-
-**Root cause:** Bug. The preview uses an orientation-operations index from the file without a bounds check. Preflight did not check the header steps before it set the spacing. Preflight now returns `-67600` for an unsupported Laue Group; the message names the file, header key, value, and phase. A stored XStep, YStep, or ZStep that is not finite and positive is invalid spacing and returns `-1556`; the message names the file. Set Spacing replaces the stored spacing. Execute returns the same error because it runs preflight first.
-
-**Affected users:** Users who import malformed or edited CTF files. Valid files keep their symmetry mappings and geometry.
-
-**Recommendation:** Trust SIMPLNX. Correct the named header value or export the file again from the acquisition software. To replace an invalid stored step, enable Set Spacing.
-
-**Evidence:** PR #1973. Synthetic files in `test/ReadCtfDataTest.cpp` reproduce the failure before the fix with EbsdLib 3.1.3. `OrientationAnalysis::ReadCtfData: HeaderValidation symmetry` checks `-67600`. `OrientationAnalysis::ReadCtfData: HeaderValidation steps` checks `-1556` for XStep and YStep values of -1, NaN, and infinity, with and without `ZCells 2`. `Zero Step Rejected by Geometry Validation (-1556)` checks a zero XStep and an explicit zero ZStep, and execution with Set Origin and Set Spacing. The oracle is the supported symmetry domain and the finite, positive grid contract. The release sources v7.2.1 through v7.4.2 contain the unchecked `laueOps[...]` lookup in `EbsdReaderUtilities.hpp`.
-
----
 
 ### ReadCtfDataFilter-D9
 
@@ -183,15 +184,15 @@ Part 1 lists differences from DREAM.3D v6.5.171. Part 2 lists SIMPLNX defects: D
 | **Deviation ID** | `ReadCtfDataFilter-D9` |
 | **Filter UUID** | `7751923c-afb9-4032-8372-8078325c69a4` |
 | **Status** | active |
-| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not run on this input. |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. |
 | **Fixed in** | The DREAM3D-NX release after v7.4.2 |
 
 **Symptom:** A header with an explicit `ZCells 0` passed preflight and failed only when the data was read.
 
-**Root cause:** Bug. Preflight changed an explicit zero to one slice. CtfReader keeps an explicit zero and sets an absent ZCells key to one. Preflight now rejects an explicit zero with `-67601`; the message names the file, ZCells, and the value. An absent ZCells key still gives one slice, and a negative ZCells still returns `-19604`.
+**Root cause:** Bug. Preflight changed an explicit zero to one slice. CtfReader keeps an explicit zero and sets an absent ZCells key to one. Preflight now rejects an explicit zero with `-67601`; the message names the file, ZCells, and the value. An absent ZCells key still gives one slice, and a negative ZCells still returns `-19604`. DREAM.3D v6.5.171 also accepts an explicit zero: its writer then fails with `-803` and leaves a partial file without geometry or CrystalStructures, but the process exits with status 0. Neither version produces a usable result, so this is not listed as a difference from DREAM.3D v6.5.171.
 
 **Affected users:** Users who import malformed CTF files with an explicit zero slice count.
 
 **Recommendation:** Trust SIMPLNX. Correct ZCells to a positive slice count, or remove the key for a 2D file.
 
-**Evidence:** PR #1973. `Zero ZCells preflight rejected (-67601)` fails without the preflight check because preflight succeeds. It checks `-67601` in preflight and execute. `Class 1 Analytical Oracle` checks the absent-key one-slice import, and `Invalid Cells Preflight Error (-19604)` checks negative ZCells. The v7.4.2 source changes ZCells 0 to one slice in preflight and relies on an execute-time check. No new legacy comparison was run.
+**Evidence:** PR #1973. `Zero ZCells preflight rejected (-67601)` fails without the preflight check because preflight succeeds. It checks `-67601` in preflight and execute. `Class 1 Analytical Oracle` checks the absent-key one-slice import, and `Invalid Cells Preflight Error (-19604)` checks negative ZCells. The v7.4.2 source changes ZCells 0 to one slice in preflight and relies on an execute-time check. `vv_work:ReadCtfDataFilter/header_validation_2026-12-07/ReadMe.md` records the stock DREAM.3D v6.5.171 run and the current SIMPLNX runs, in-core and forced out-of-core, for `ZCells 0` and `ZCells -1` on a two-slice file.
