@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: RotateSampleRefFrameFilter
 
-Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation guard, the corrected spacing for rotations that move all three axes, and the Feature Attribute Matrix default. Part 2 records three fixed SIMPLNX defects. All entries use one stable ID sequence and the filter UUID as a permanent reference.
+Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation guard, the corrected spacing for rotations that move all three axes, the Feature Attribute Matrix default, and axis normalization. Part 2 records three fixed SIMPLNX defects. All entries use one stable ID sequence and the filter UUID as a permanent reference.
 
 ## Part 1 — Differences from DREAM.3D v6.5.171
 
@@ -64,6 +64,26 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 
 ---
 
+### RotateSampleRefFrameFilter-D7
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `RotateSampleRefFrameFilter-D7` |
+| **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
+| **Status** | active |
+
+**Symptom:** SIMPLNX rotates about the direction of the Axis-Angle axis, whatever its length. DREAM.3D v6.5.171 uses the axis components as entered, so an axis that is not a unit vector gives wrong output. At 90 degrees on a 4x3x2 image, axis (0,0,2) gave a 5x7x5 geometry with 4 nonzero cells, axis (0,0,1e20) crashed, and axis (0,0,0) gave a 1x1x1 geometry without an error. SIMPLNX gives the (0,0,1) result for the first two and rejects the zero axis with `-86052`.
+
+**Root cause:** Bug in DREAM.3D v6.5.171. `RotateSampleRefFrame` passes the axis unchanged to `ax2om`, which assumes a unit axis: a component of length t enters the matrix as t and t squared, so the matrix scales the image as well as rotating it. SIMPLNX normalizes the axis before it builds the matrix, in every DREAM3D-NX release. The normalization itself failed for very large or very small axes until the release after v7.4.2 (`RotateSampleRefFrameFilter-D6`).
+
+**Affected users:** Users who convert a DREAM.3D v6.5.171 pipeline whose rotation axis is not a unit vector. The legacy output for such a pipeline was not a rotation of the input.
+
+**Recommendation:** Trust SIMPLNX. Check legacy results made with a non-unit axis; rerun them with the axis normalized.
+
+**Evidence:** `RotateSampleRefFrame.cpp` at the DREAM.3D v6.5.171 tag calls `ax2om(FOrientArrayType(m_RotationAxis.x, m_RotationAxis.y, m_RotationAxis.z, rotAngle), om)` with no normalization, and `ax2om` in `OrientationTransforms.hpp` computes `res[8] = a[2] * a[2] * omc + c`. `vv_work:RotateSampleRefFrameFilter/axis_normalization_2026-12-07/ReadMe.md` records stock DREAM.3D v6.5.171 and current SIMPLNX runs (in-core and forced out-of-core, identical) for (0,0,1), (0,0,2), (0,0,1e20) and (0,0,0) at 90 degrees. `Large axis regression` and `Axis domain regression` check the SIMPLNX results for (0,0,1e20) and the zero axis.
+
+---
+
 ## Part 2 — SIMPLNX defects and behavior changes
 
 ### RotateSampleRefFrameFilter-D2
@@ -117,7 +137,7 @@ Part 1 describes the differences from DREAM.3D v6.5.171: the supported-rotation 
 | **Deviation ID** | `RotateSampleRefFrameFilter-D6` |
 | **Filter UUID** | `d2451dc1-a5a1-4ac2-a64d-7991669dcffc` |
 | **Status** | active |
-| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. This entry does not compare DREAM.3D v6.5.171, which builds the matrix with a different axis-angle conversion. |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 does not normalize the axis at all; see `RotateSampleRefFrameFilter-D7`. |
 | **Fixed in** | The DREAM3D-NX release after v7.4.2 |
 
 **Symptom:** A very large or very small finite rotation axis, such as (0,0,1e20) at 90 degrees, gave a wrong rotation matrix. A zero axis gave a misleading error or an invalid matrix.
