@@ -9,13 +9,10 @@ namespace nx::core
 {
 /**
  * @class ThresholdMaximumConnectedComponentsImageFilter
- * @brief ITK-free, out-of-core-capable iterative auto-threshold that bisection-searches for the threshold value
- * that MAXIMIZES the number of connected components in the image (subject to a minimum object size), then outputs
- * the binary threshold at that value.
- *
- * The input may be ANY scalar type; the output is a FIXED uint8 binary image (Inside Value / Outside Value)
- * regardless of the input element type. Matches the legacy ITK Threshold Maximum Connected Components Image
- * Filter exactly (byte-identical binary output). Out-of-core capable.
+ * @brief Chooses a lower intensity threshold by comparing face-connected component counts.
+ * @details The bounded search tests two candidate bands and favors the left candidate on a tie.
+ * It stops when the native interval spans at most two input-intensity units or when rounding prevents further progress.
+ * Scalar numeric input produces a UInt8 image. Nonfinite input values receive the selected Outside Value.
  */
 class NXIMAGEPROCESSING_EXPORT ThresholdMaximumConnectedComponentsImageFilter : public IFilter
 {
