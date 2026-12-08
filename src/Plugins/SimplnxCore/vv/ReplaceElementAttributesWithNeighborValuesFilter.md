@@ -17,9 +17,9 @@
 | Algorithm Relationship | Minor changes to `ReplaceElementAttributesWithNeighborValues` in DREAM.3D v6.5.171. SIMPLNX retains the face-neighbor rules, preserves the comparison value's type, and transfers numeric tuples one Z slice at a time. |
 | Oracle (confirmed) | Classes 1 and 4 use four synthetic sections and seven hand-derived line-fixture cases in `test/ReplaceElementAttributesWithNeighborValuesTest.cpp`. All pass in CI. |
 | Code paths enumerated | 28 of 34 paths exercised. Gaps include cancellation before the first pass, I/O failures and other comparison types. |
-| Tests today | 13 test cases: synthetic replacement, archive regression, SIMPL conversion, geometry cell tuple counts, seven loop-termination and Cell Data regressions, a hidden real-store regression and a hidden data generator. The synthetic case has four sections. |
+| Tests today | 13 plugin test cases: synthetic replacement, archive regression, SIMPL conversion, geometry cell tuple counts, seven loop-termination and Cell Data regressions, a hidden real-store regression and a hidden data generator. Two additional cases in the SimplnxOoc repository check threshold counts. |
 | Exemplar archive | `6_6_replace_element_attributes_with_neighbor.tar.gz` is used by the archive regression. The test loads the same file as input and reference; the independent oracle is in the synthetic test. |
-| Legacy comparison | Not run on the current algorithm. The comparison dated 2026-07-21 predates the change to slice transfers and the loop-termination fix. It does not cover a stalled loop. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-21. LessThan and GreaterThan each matched all 125 ConfidenceIndex and 125 Marker values. On 2026-12-07 both DREAM3D-NX storage modes reproduced both archived outputs. Neither fixture stalls. |
 | Bug flags | None. |
 | V&V phase | COMPLETE. Three defects are fixed, including the loop-termination defect. |
 
@@ -55,7 +55,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 
 ## Code path coverage
 
-28 of 34 paths exercised. Each uncovered path has a reason below.
+28 of 34 paths exercised. The algorithm uses the same rolling slice window in both storage modes and has no separate out-of-core branch.
 
 Source: `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ReplaceElementAttributesWithNeighborValues.cpp` (388 lines); `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/ReplaceElementAttributesWithNeighborValuesFilter.cpp` (176 lines).
 
@@ -96,27 +96,29 @@ Rows that name a section refer to `SimplnxCore::ReplaceElementAttributesWithNeig
 | 31 | Preflight | Reject a comparison array whose tuple count differs from the selected geometry's cell count with error `-15001` | `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Geometry cell tuple count` — 0, 11, and 13 tuples for 12 cells |
 | 32 | Preflight | Loop mode with a comparison array outside the geometry's Cell Attribute Matrix; return `-15003` before any tuple is copied | `External comparison array`: top-level and separate Attribute Matrix inputs, in preflight and execute |
 | 33 | Preflight | The selected geometry has no Cell Attribute Matrix; return `-15003` in both modes | `Missing Cell Data` |
-| 34 | Preflight | Loop mode accepts a second path to a Boolean or numeric comparison array in Cell Data; a StringArray alias fails parameter validation with `-211` | `Comparison array alias`; the donor case of the hidden `real-store termination and donor propagation` |
+| 34 | Preflight | Loop mode accepts a second path to a Boolean or numeric comparison array in Cell Data; a StringArray alias fails parameter validation with `-211` | `Comparison array alias`; the donor case of `real-store termination and donor propagation` in `SimplnxCoreOocStoreContracts` |
 
 ## Test inventory
 
-The test cases are in `src/Plugins/SimplnxCore/test/ReplaceElementAttributesWithNeighborValuesTest.cpp`. The 11 ordinary cases pass in CI. The generator and the real-store regression are hidden.
+On 2026-12-07 the 11 ordinary plugin cases passed in both builds. The hidden real-store case passed through `SimplnxCoreOocStoreContracts`, and the two SimplnxOoc cases passed in the out-of-core build. The hidden data generator supplies fixtures and does not execute the filter.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Generate Test Data` | kept | Hidden (`[.GenerateTestData]`). Writes patterned 20×20×20 and 200×200×200 inputs with confidence, Euler-angle, and phase arrays; does not execute the filter. |
 | `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter` | kept | Loads the same archive file as input and reference, runs LessThan at 0.1 with loop enabled, compares cell arrays, and checks tuple dimensions. This checks stability on the stored data. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Synthetic neighbor replacement` | new-for-V&V | Four sections check LessThan, GreaterThan, one pass, and a bad center surrounded by bad neighbors. Checks all 27 values against the threshold in the loop sections, exact replacement values, and a changed center marker. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: SIMPL Backwards Compatibility` | kept | `SIMPL 6.5 (UUID)` and `SIMPL 6.4 (Filter_Name)` sections check identity, comments, threshold, comparison, loop, and both input paths. Does not execute replacement. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: No donor termination` | new-for-V&V | Four failing cells under both comparisons. Loop mode returns `-15002`; one-pass mode returns success. Every tuple of all three arrays is unchanged. Covers D3. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: External comparison array` | new-for-V&V | A four-cell line with one passing donor and a comparison array at the top level or in a separate Attribute Matrix. Loop mode returns `-15003` in preflight and execute and copies nothing. One-pass mode declares only the Cell Data arrays modified, copies one tuple, and leaves the external array and a StringArray unchanged. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Comparison array alias` | new-for-V&V | Loop mode through a second path to the comparison array fills the four-cell line from one donor. A StringArray alias fails preflight with `-211`. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Missing Cell Data` | new-for-V&V | A geometry with no Cell Attribute Matrix returns `-15003` with and without looping. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Repeated donor propagation` | new-for-V&V | One donor fills a four-cell line over three passes under both comparisons, including all three Euler-angle components and the phase value. One-pass mode changes only the adjacent tuple. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Partial progress before stall` | new-for-V&V | A NaN separator isolates two failing cells after another cell receives its donor tuple. Checks `-15002` with 2 remaining cells and that the completed replacement remains. Covers D3. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Cancellation takes priority over stall` | new-for-V&V | Cancellation before the first pass or at the end of a complete pass returns `-1`, not `-15002`. The data is unchanged. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: real-store termination and donor propagation` | new-for-V&V | Hidden (`[.OocStoreContract]`). Requires out-of-core stores with backing files for all three arrays. Both comparisons, with and without a donor; the donor case selects a second path to the comparison array. Checks `-15002` or a complete fill. |
-| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Geometry cell tuple count` | new-for-V&V | Checks a 12-cell geometry with comparison arrays of 0, 11, 12, and 13 tuples in another AttributeMatrix. Accepts 12 tuples; otherwise requires one error with code `-15001` and a message that names the array path, tuple count, geometry, and cell count. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Synthetic neighbor replacement` | kept | The V&V added the surrounded-center section to the existing test. Four sections check LessThan, GreaterThan, one pass, and a bad center surrounded by bad neighbors. Checks all 27 values against the threshold in the loop sections, exact replacement values, and a changed center marker. Added by #1644. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: SIMPL Backwards Compatibility` | kept | The shared loader reads generated 6_4 and 6_5 fixtures. The case checks identity, comments, threshold, comparison, loop, and both input paths. Does not execute replacement. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: No donor termination` | kept | Four failing cells under both comparisons. Loop mode returns `-15002`; one-pass mode returns success. Every tuple of all three arrays is unchanged. Covers D3. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: External comparison array` | kept | A four-cell line with one passing donor and a comparison array at the top level or in a separate Attribute Matrix. Loop mode returns `-15003` in preflight and execute and copies nothing. One-pass mode declares only the Cell Data arrays modified, copies one tuple, and leaves the external array and a StringArray unchanged. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Comparison array alias` | kept | Loop mode through a second path to the comparison array fills the four-cell line from one donor. The selection parameter rejects a StringArray alias with `-211` before the filter checks Cell Data membership. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Missing Cell Data` | kept | A geometry with no Cell Attribute Matrix returns `-15003` with and without looping. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Repeated donor propagation` | kept | One donor fills a four-cell line over three passes under both comparisons, including all three Euler-angle components and the phase value. One-pass mode changes only the adjacent tuple. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Partial progress before stall` | kept | A NaN separator isolates two failing cells after another cell receives its donor tuple. Checks `-15002` with 2 remaining cells and that the completed replacement remains. Covers D3. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Cancellation takes priority over stall` | kept | Cancellation before the first pass or at the end of a complete pass returns `-1`, not `-15002`. The data is unchanged. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: real-store termination and donor propagation` | kept | Hidden (`[.OocStoreContract]`). Requires out-of-core stores with backing files for all three arrays. Both comparisons, with and without a donor; the donor case selects a second path to the comparison array. Checks `-15002` or a complete fill. Added by #1974. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Geometry cell tuple count` | kept | Checks a 12-cell geometry with comparison arrays of 0, 11, 12, and 13 tuples in another AttributeMatrix. Accepts 12 tuples; otherwise requires one error with code `-15001` and a message that names the array path, tuple count, geometry, and cell count. Added by #1840. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: Small Correctness` | kept | SimplnxOoc repository. Checks that the count failing the threshold does not increase on a 20×20×20 grid for both comparisons with looping on and off. |
+| `SimplnxCore::ReplaceElementAttributesWithNeighborValuesFilter: 200x200x200 Large OOC` | kept | SimplnxOoc repository. Checks that the number below threshold does not increase after looped replacement on a 200×200×200 grid. |
 
 ## Exemplar archive
 
