@@ -51,7 +51,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 |-----------|--------|----------------------------|------------|
 | `ReadAngDataFilter-D3` | Sparse phase indices could write outside the ensemble arrays. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was affected. | Size arrays to `max(maxPhaseIndex, phaseCount) + 1`, initialize all slots, and reject indices outside the allocated range. |
 | `ReadAngDataFilter-D6` | A geometry larger than the reader buffers caused out-of-bounds reads. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was affected by inconsistent column counts. | Return `-19503` before copying when the reader has fewer points than the geometry. |
-| `ReadAngDataFilter-D7` | An unsupported phase Symmetry crashed the preflight preview. Invalid header dimensions and steps reached the Image Geometry. | DREAM3D-NX v7.0.0 through v7.4.2; the preview crash affects v7.2.1 through v7.4.2. DREAM.3D v6.5.171 was not run on these inputs. | Preflight returns `-67600` for an unsupported Symmetry, `-67601` for a non-positive dimension and `-1556` for an invalid stored step. |
+| `ReadAngDataFilter-D7` | An unsupported phase Symmetry crashed the preflight preview. Invalid header dimensions and steps reached the Image Geometry. | DREAM3D-NX v7.0.0 through v7.4.2; the preview crash affects v7.2.1 through v7.4.2. DREAM.3D v6.5.171 accepted negative and NaN steps and unsupported Symmetry values. | Preflight returns `-67600` for an unsupported Symmetry, `-67601` for a non-positive dimension and `-1556` for an invalid stored step. |
 
 ## Code path coverage
 
@@ -134,3 +134,4 @@ See `vv/deviations/ReadAngDataFilter.md` for the root cause, affected users and 
 | `ReadAngDataFilter-D3` | SIMPLNX imports sparse phase indices with valid ensemble bounds; DREAM.3D v6.5.171 can crash. |
 | `ReadAngDataFilter-D4` | Rejected files can have different error codes and detection stages. |
 | `ReadAngDataFilter-D5` | SIMPLNX rejects phase-0 header sections; DREAM.3D v6.5.171 writes them into ensemble slot 0. |
+| `ReadAngDataFilter-D7` | SIMPLNX rejects a negative or NaN step and an unsupported Symmetry; DREAM.3D v6.5.171 writes the step as spacing and stores the phase as unknown (999). |

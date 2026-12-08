@@ -54,8 +54,8 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 | `ReadCtfDataFilter-D5` | EDAX alignment omitted the 6/m hexagonal class. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was affected. | Add 30 degrees to phi2 for both 6/m and 6/mmm before optional radian conversion. |
 | `ReadCtfDataFilter-D6` | Float32 intermediates changed the rounded Euler-angle results. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Use double-precision intermediates before storing each float32 result. |
 | `ReadCtfDataFilter-D7` | Some reader failures produced error code zero. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Use the negative reader return code when its error-code member is not negative. |
-| `ReadCtfDataFilter-D8` | An unsupported Laue Group crashed the preflight preview. Invalid stored steps reached the Image Geometry. | DREAM3D-NX v7.0.0 through v7.4.2; the preview crash affects v7.2.1 through v7.4.2. DREAM.3D v6.5.171 was not run on these inputs. | Preflight returns `-67600` for an unsupported Laue Group and `-1556` for a stored step that is not finite and positive. |
-| `ReadCtfDataFilter-D9` | An explicit ZCells 0 passed preflight and failed only when the data was read. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not run on this input. | Preflight returns `-67601` for an explicit ZCells 0. A missing ZCells key still gives one slice. |
+| `ReadCtfDataFilter-D8` | An unsupported Laue Group crashed the preflight preview. Invalid stored steps reached the Image Geometry. | DREAM3D-NX v7.0.0 through v7.4.2; the preview crash affects v7.2.1 through v7.4.2. DREAM.3D v6.5.171 accepted negative and NaN steps and unsupported Laue Group values. | Preflight returns `-67600` for an unsupported Laue Group and `-1556` for a stored step that is not finite and positive. |
+| `ReadCtfDataFilter-D9` | An explicit ZCells 0 passed preflight and failed only when the data was read. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 also accepted the header and wrote a partial file. | Preflight returns `-67601` for an explicit ZCells 0. A missing ZCells key still gives one slice. |
 
 ## Code path coverage
 
@@ -146,3 +146,4 @@ See [vv/deviations/ReadCtfDataFilter.md](deviations/ReadCtfDataFilter.md) for th
 | `ReadCtfDataFilter-D2` | SIMPLNX does not apply phase 1's hexagonal correction to unindexed points. |
 | `ReadCtfDataFilter-D3` | SIMPLNX rejects malformed input that can crash DREAM.3D or cause invalid memory access. |
 | `ReadCtfDataFilter-D5` | SIMPLNX applies EDAX alignment to both 6/m and 6/mmm; DREAM.3D applies it only to 6/mmm. |
+| `ReadCtfDataFilter-D8` | SIMPLNX rejects a negative or NaN step and an unsupported Laue Group; DREAM.3D v6.5.171 writes the step as spacing and stores the phase as unknown (999). |
