@@ -53,7 +53,7 @@ No cell references feature 0 or feature 5. `No_Hex_Phase` changes phase 1 from H
 
 The DREAM.3D v6.5.171 source is `Source/Plugins/OrientationAnalysis/OrientationAnalysisFilters/FindAvgCAxes.cpp` at tag `v6.5.171`. It has no Cell Phases or Crystal Structures inputs. It averages all cells with positive FeatureIds, leaves feature zero at zero, and writes `(0,0,1)` for empty positive features. It does not normalize the final mean.
 
-Current sources are `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgCAxes.cpp` and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp`. They supply the source evidence for D1–D5 in `../deviations/ComputeAvgCAxesFilter.md`.
+Current sources are `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/ComputeAvgCAxes.cpp` and `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/ComputeAvgCAxesFilter.cpp`. They supply the source evidence for D1 through D6 in `../deviations/ComputeAvgCAxesFilter.md`.
 
 Every listed release branch was inspected directly. The first three columns describe defects in the algorithm or `FromSIMPLJson()`.
 
@@ -88,7 +88,7 @@ For a quaternion representing angle θ about unit axis `n`, use `q = (sin(θ/2)n
 | F6 | One Cubic_High cell, excluded | `(NaN,NaN,NaN)` | Three `isnan` assertions |
 | F7 | Identity, +60° X, -60° X | Unit magnitude | Three non-NaN checks and one magnitude comparison |
 
-Component and magnitude comparisons use an absolute margin of `1e-5`. This is a dimensionless vector tolerance, not an angular tolerance. A separate dynamic section checks unit magnitude for F1, F2, F3, F4, and F7. The five ordinary test cases use the supplied in-core CI result. All pass in CI at `419f9db35`.
+Component and magnitude comparisons use an absolute margin of `1e-5`. This is a dimensionless vector tolerance, not an angular tolerance. A separate dynamic section checks unit magnitude for F1, F2, F3, F4, and F7. The large-feature precision fixture uses 1,000,003 equal rotations. Its expected unit direction is the direction of one cell, (0, √3/2, 0.5), with absolute tolerance 2e-7 per component.
 
 **F7 sign-boundary derivation**
 
