@@ -15,13 +15,15 @@ This sidecar records the test-input archive, independent expected masks, release
 
 PR #1631 (`ec22ac375`) registers this archive name and SHA512 in `src/Plugins/OrientationAnalysis/test/CMakeLists.txt:173`.
 
-CI at `01809c236` records passes for 33 ordinary test cases on Linux, macOS and Windows. The current test source adds `Preflight Error - Number of neighbors out of range (-6810)` and retains those 33 cases. The 2D, phase-bounds, tuple-count, neighbor-count and HDF5 fixtures construct their inputs in C++.
+All 35 ordinary cases passed in both builds on 2026-12-07. The two hidden HDF5 cases passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`. The 2D, phase-bounds, tuple-count, neighbor-count and HDF5 fixtures construct their inputs in C++.
 
 ## How it was generated
 
 The 27 synthetic fixtures use hand-selected orientations, phases and initial masks: 18 base cases, eight propagation cases and one mixed-phase case. Per-case CSV files and input pipelines define the data; the design and generation method are in `vv_work:BadDataNeighborOrientationCheckFilter/notes/engineer_test_design.md` and `vv_work:BadDataNeighborOrientationCheckFilter/notes/engineer_archive_README.md`. For the A/B comparison, `vv_work:BadDataNeighborOrientationCheckFilter/scripts/make_fixture_inputs.py` copies the fixture arrays into shared legacy-format inputs. `vv_work:BadDataNeighborOrientationCheckFilter/comparison/archive_audit.json` confirms that all 27 fixture cell arrays match both the CSVs and the original NX inputs.
 
 The test inputs contain Quats, Phases and Mask under `Image Geometry/Cell Data`, and Crystal Structures under `Image Geometry/Cell Ensemble Data`. Case 1 uses 3×3×3 images; Cases 2, 3 and 4 use 5×5×5 images. Expected output masks are defined in C++, not loaded from a computed output file.
+
+On 2026-12-07 all 28 archived DREAM3D-NX pipelines ran again with forced in-core and forced out-of-core storage. Both runs of every case exited successfully, and the outputs agreed with each other and with the archive (`vv_work:BadDataNeighborOrientationCheckFilter/recheck_2026-12-07/`). For `case_1_N_2` and `case_1_N_3` (N = 1 through 6) the out-of-core run created no session, because the filter changes no mask cell in those cases and nothing was written. The matching `case_1_N_1` inputs have the same layout, change one cell and created a session.
 
 The comparison dated 2026-09-17 uses those 27 fixtures and Small IN100. The stock DREAM.3D v6.5.171 application is identified by its bundle version and the runner's `SIMPLib Version 1.2.828.f45085c83` banner in `vv_work:BadDataNeighborOrientationCheckFilter/ReadMe.md` and `vv_work:BadDataNeighborOrientationCheckFilter/scratch/final_surgical_2026_09_17/case_1_1_1_6_5_171.stdout.log`. The NX runner embeds commit `302bc21c3f79b8e3bbd7a148132e8a1f7dc1810a`; its filter, algorithm and test source match the comparison checkout `8b80721c20853d891d5040f9134315af1d93b2b6`.
 
