@@ -44,7 +44,7 @@ Run against DREAM.3D v6.5.171 on 2026-07-09: 343,949 of 343,963 RGB tuples match
 
 Run against DREAM.3D v6.5.171 on 2026-09-17: 343,949 of 343,963 RGB tuples match exactly for each of DREAM3D-NX v7.4.1 and v7.4.2; all match within one channel level. Both releases match each other and the embedded legacy colors exactly. Results are in `vv_work:ComputeIPFColorsFilter/results/release_matrix/comparison.md` and `vv_work:ComputeIPFColorsFilter/results/release_matrix/comparison.json`. The legacy runner log reports SIMPLib 1.2.828 in `vv_work:ComputeIPFColorsFilter/results/release_matrix/logs/legacy_6_5_171.stdout.txt`.
 
-The current algorithm changed after that comparison: `4ec21e93f`, 2026-09-20, PR #1568, introduced Direct/Scanline execution and negative-phase validation. The release comparison does not establish current-algorithm parity. The earlier 2026-07-09 run also predates `ce6b67b5f`, 2026-07-13, PR #1666.
+The current algorithm changed after that comparison: `4ec21e93f`, 2026-09-20, PR #1568, introduced Direct/Scanline execution and negative-phase validation. On 2026-12-07 both storage modes reproduced the v7.4.2 data. The 14 one-channel differences from stock are unchanged (`vv_work:ComputeIPFColorsFilter/recheck_2026-12-07/`). The earlier 2026-07-09 run also predates `ce6b67b5f`, 2026-07-13, PR #1666.
 
 Release-source inspection used `git show` on all ten `upstream/release/v<version>` refs from v7.0.0 through v7.4.2. Paths below are relative to `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/Filters/Algorithms/`.
 
