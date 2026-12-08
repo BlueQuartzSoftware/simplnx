@@ -47,9 +47,9 @@ The single-pass section starts with only cell 13 at 0.1. It has six passing neig
 
 The surrounded-center section starts with bad cells `{4,10,12,13,14,16,22}` and disables the loop. All six neighbors of cell 13 fail the threshold during selection. Its source mark stays -1 and its value stays 0.1. Each surrounding cell has a passing exterior neighbor and becomes 0.9. The test checks the center and all six surrounding values.
 
-Equal passing candidates exercise the strict best-value comparison. The tests do not assert the exact marker chosen under a tie. They do not directly test the float64 precision correction or a nonnumeric sibling.
+Equal passing candidates exercise the strict best-value comparison. The tests do not assert the exact marker chosen under a tie. The float64 precision correction has no direct test. The separate external-array case verifies that copying leaves a StringArray sibling unchanged.
 
-The three ordinary test cases run in Linux, macOS, and Windows in-core builds. All pass in CI at `419f9db35`. The hidden `Generate Test Data` case writes inputs and does not execute replacement.
+All 11 ordinary cases passed in both builds on 2026-12-07. The real-store termination and donor case passed in the out-of-core build. The hidden `Generate Test Data` case writes inputs and does not execute replacement.
 
 ## Oracle provenance (Classes 2, 3, 5 only)
 
@@ -67,7 +67,7 @@ The comparison predates these changes to the algorithm files on HEAD:
 | `4ec21e93f` | 2026-09-20 | PR #1568 replaces whole-volume selection and transfer with a rolling comparison window and per-slice transfers. |
 | `a33c370ca` | 2026-09-25 | PR #1697 changes the messaging API and throttles progress messages. |
 
-These changes come from `git log --since=2026-07-21` on the algorithm `.cpp` and `.hpp`. The current report therefore does not present the July result as a comparison of the current algorithm.
+These changes come from `git log --since=2026-07-21` on the algorithm `.cpp` and `.hpp`. On 2026-12-07 both storage modes reproduced the archived DREAM3D-NX outputs for LessThan and GreaterThan (`vv_work:ReplaceElementAttributesWithNeighborValuesFilter/recheck_2026-12-07/`).
 
 Release exposure was checked by reading `src/Plugins/SimplnxCore/src/SimplnxCore/Filters/Algorithms/ReplaceElementAttributesWithNeighborValues.cpp` on each of the ten `upstream/release/v<version>` references supplied for this review. D1, D2, and D3 below refer to `ReplaceElementAttributesWithNeighborValuesFilter-D1`, `-D2`, and `-D3`.
 
@@ -80,8 +80,7 @@ The DREAM.3D `v6.5.171` source is `Source/Plugins/OrientationAnalysis/Orientatio
 
 ## Second-engineer oracle review
 
-- **Reviewer:** skipped
-- **Skip reason:** No second engineer available at time of V&V.
+- **Reviewer:** The report names Matthew Marine on 2026-07-22. The original provenance records that a separate oracle review was skipped. Whether that sign-off included the oracle needs confirmation.
 
 ## Regenerated to fix a circular-oracle situation?
 
