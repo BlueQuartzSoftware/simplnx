@@ -135,6 +135,22 @@ TEST_CASE("Number Parameter Value Bounds", "[simplnx][Parameters]")
   RequireValid(special.validateNumber(std::numeric_limits<float64>::infinity()));
 }
 
+TEST_CASE("Number Parameter Chained Upper Bounds", "[simplnx][Parameters]")
+{
+  using namespace nx::core;
+
+  constexpr auto k_Lower = Float32ParameterType::BoundsType::GreaterThan(0.0F);
+  const Float32ParameterType inclusive("angle", "Angle", "", 7.0F, k_Lower.andAtMost(180.0F));
+  RequireCode(inclusive.validateNumber(0.0F), k_NumberBelowLowerBound);
+  RequireValid(inclusive.validateNumber(std::numeric_limits<float32>::denorm_min()));
+  RequireValid(inclusive.validateNumber(180.0F));
+  RequireCode(inclusive.validateNumber(181.0F), k_NumberAboveUpperBound);
+
+  const Float32ParameterType exclusive("angle", "Angle", "", 7.0F, k_Lower.andLessThan(180.0F));
+  RequireValid(exclusive.validateNumber(179.0F));
+  RequireCode(exclusive.validateNumber(180.0F), k_NumberAboveUpperBound);
+}
+
 TEST_CASE("Vector Parameter Value Bounds", "[simplnx][Parameters]")
 {
   using namespace nx::core;

@@ -87,6 +87,8 @@ params.insert(std::make_unique<Float32Parameter>(k_HatchSpacing_Key, "Hatch Spac
 ```
 
 Use `Bounds::AtLeast(1)` for integer counts that start at one. Use `Bounds::NonNegative()` when zero is valid.
+For a range with an exclusive lower end and an upper end, chain `andAtMost()` or `andLessThan()`, for example
+`Bounds::GreaterThan(0.0F).andAtMost(180.0F)`.
 Keep supported no-op values, such as zero iterations, valid.
 Keep parameter combinations, size products, and checks on available geometry metadata in `preflightImpl()`.
 Check values that depend on the final geometry in execute.
