@@ -298,7 +298,7 @@ public:
    * @param dataArray Source array.
    * @param parentGroup Destination HDF5 group.
    * @param importable Stored importable state.
-   * @return Write warnings or errors.
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable)
   {

@@ -1,4 +1,3 @@
-#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
@@ -23,6 +22,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
@@ -1014,23 +1014,20 @@ void RequireAliasFileValues(const hdf5::FileIO& file, const DataPath& path, cons
   const auto fileId = file.getId();
   const std::lock_guard lock(hdf5::support::ApiLock());
   const auto datasetPath = "/DataStructure/" + path.toString();
-  const hid_t dataset = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  const auto datasetGuard = MakeScopeGuard([dataset]() noexcept { H5Dclose(dataset); });
-  const hid_t space = H5Dget_space(dataset);
-  REQUIRE(space >= 0);
-  const auto spaceGuard = MakeScopeGuard([space]() noexcept { H5Sclose(space); });
-  REQUIRE(H5Sget_simple_extent_ndims(space) == 2);
-  REQUIRE(H5Sget_simple_extent_npoints(space) == static_cast<hssize_t>(Count));
+  hdf5::DatasetIdHandle dataset{H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT)};
+  REQUIRE(dataset.get() >= 0);
+  hdf5::DataspaceIdHandle space{H5Dget_space(dataset.get())};
+  REQUIRE(space.get() >= 0);
+  REQUIRE(H5Sget_simple_extent_ndims(space.get()) == 2);
+  REQUIRE(H5Sget_simple_extent_npoints(space.get()) == static_cast<hssize_t>(Count));
   std::array<hsize_t, 2> shape{};
-  REQUIRE(H5Sget_simple_extent_dims(space, shape.data(), nullptr) == 2);
+  REQUIRE(H5Sget_simple_extent_dims(space.get(), shape.data(), nullptr) == 2);
   REQUIRE(shape == std::array<hsize_t, 2>{Count, 1});
-  const hid_t type = H5Dget_type(dataset);
-  REQUIRE(type >= 0);
-  const auto typeGuard = MakeScopeGuard([type]() noexcept { H5Tclose(type); });
-  REQUIRE(H5Tequal(type, H5T_NATIVE_INT32) > 0);
+  hdf5::DatatypeIdHandle type{H5Dget_type(dataset.get())};
+  REQUIRE(type.get() >= 0);
+  REQUIRE(H5Tequal(type.get(), H5T_NATIVE_INT32) > 0);
   std::array<int32, Count> actual{};
-  REQUIRE(H5Dread(dataset, H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, actual.data()) >= 0);
+  REQUIRE(H5Dread(dataset.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, actual.data()) >= 0);
   REQUIRE(actual == expected);
 }
 

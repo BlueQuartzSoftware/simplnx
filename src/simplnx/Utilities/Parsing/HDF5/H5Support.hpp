@@ -221,7 +221,8 @@ inline std::string HdfTypeForPrimitiveAsStr()
 /**
  * @brief Returns the H5T value for a given dataset.
  *
- * Adopt the returned id in a DatatypeIdHandle and destroy it under ApiLock().
+ * Returns the type of data stored in the dataset. You MUST use H5Tclose(typeId)
+ * on the returned value or resource leaks will occur.
  * @param locationId A Valid H5 file or group identifier.
  * @param datasetName Path to the dataset
  * @return

@@ -26,6 +26,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -2069,20 +2070,19 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   REQUIRE(StringArray::CreateWithValues(source, "Strings", ShapeType{3}, {"a", "b", "c"}) != nullptr);
   auto writeResult = dream3d::WriteFile(filePath, source);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t datasetId = H5Dopen2(fileId, "DataStructure/Strings", H5P_DEFAULT);
-  if(datasetId < 0)
   {
-    H5Fclose(fileId);
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    const herr_t deleteResult = H5Adelete(datasetId.get(), "TupleDimensions");
+    const herr_t datasetCloseResult = datasetId.close();
+    const herr_t fileCloseResult = fileId.close();
+    REQUIRE(deleteResult >= 0);
+    REQUIRE(datasetCloseResult >= 0);
+    REQUIRE(fileCloseResult >= 0);
   }
-  REQUIRE(datasetId >= 0);
-  const herr_t deleteResult = H5Adelete(datasetId, "TupleDimensions");
-  const herr_t datasetCloseResult = H5Dclose(datasetId);
-  const herr_t fileCloseResult = H5Fclose(fileId);
-  REQUIRE(deleteResult >= 0);
-  REQUIRE(datasetCloseResult >= 0);
-  REQUIRE(fileCloseResult >= 0);
 
   auto loaded = dream3d::LoadDataStructure(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
@@ -2117,33 +2117,33 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   // Replace the numeric TupleDimensions attribute with text, so it exists but cannot be read as a shape.
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t datasetId = H5Dopen2(fileId, "DataStructure/Strings", H5P_DEFAULT);
-  if(datasetId < 0)
   {
-    H5Fclose(fileId);
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    const herr_t deleteResult = H5Adelete(datasetId.get(), "TupleDimensions");
+    const std::string text = "bad";
+    hdf5::DatatypeIdHandle typeId{H5Tcopy(H5T_C_S1)};
+    const herr_t sizeResult = H5Tset_size(typeId.get(), text.size());
+    hdf5::DataspaceIdHandle spaceId{H5Screate(H5S_SCALAR)};
+    hdf5::AttributeIdHandle attribute{H5Acreate2(datasetId.get(), "TupleDimensions", typeId.get(), spaceId.get(), H5P_DEFAULT, H5P_DEFAULT)};
+    const auto attributeId = attribute.get();
+    const herr_t attributeWriteResult = attributeId >= 0 ? H5Awrite(attributeId, typeId.get(), text.c_str()) : -1;
+    const herr_t attributeCloseResult = attributeId >= 0 ? attribute.close() : -1;
+    spaceId.close();
+    typeId.close();
+    const herr_t datasetCloseResult = datasetId.close();
+    const herr_t fileCloseResult = fileId.close();
+    REQUIRE(deleteResult >= 0);
+    REQUIRE(sizeResult >= 0);
+    REQUIRE(attributeId >= 0);
+    REQUIRE(attributeWriteResult >= 0);
+    REQUIRE(attributeCloseResult >= 0);
+    REQUIRE(datasetCloseResult >= 0);
+    REQUIRE(fileCloseResult >= 0);
   }
-  REQUIRE(datasetId >= 0);
-  const herr_t deleteResult = H5Adelete(datasetId, "TupleDimensions");
-  const std::string text = "bad";
-  const hid_t typeId = H5Tcopy(H5T_C_S1);
-  const herr_t sizeResult = H5Tset_size(typeId, text.size());
-  const hid_t spaceId = H5Screate(H5S_SCALAR);
-  const hid_t attributeId = H5Acreate2(datasetId, "TupleDimensions", typeId, spaceId, H5P_DEFAULT, H5P_DEFAULT);
-  const herr_t attributeWriteResult = attributeId >= 0 ? H5Awrite(attributeId, typeId, text.c_str()) : -1;
-  const herr_t attributeCloseResult = attributeId >= 0 ? H5Aclose(attributeId) : -1;
-  H5Sclose(spaceId);
-  H5Tclose(typeId);
-  const herr_t datasetCloseResult = H5Dclose(datasetId);
-  const herr_t fileCloseResult = H5Fclose(fileId);
-  REQUIRE(deleteResult >= 0);
-  REQUIRE(sizeResult >= 0);
-  REQUIRE(attributeId >= 0);
-  REQUIRE(attributeWriteResult >= 0);
-  REQUIRE(attributeCloseResult >= 0);
-  REQUIRE(datasetCloseResult >= 0);
-  REQUIRE(fileCloseResult >= 0);
 
   // The read error is reported. The dataspace count must not replace a TupleDimensions attribute that is present.
   const auto reportsAttribute = [](const auto& result) {

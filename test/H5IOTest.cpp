@@ -2,6 +2,7 @@
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/UnitTest/HDF5DatasetProbe.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -236,14 +237,18 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
 
   SECTION("Support dataset type queries")
   {
-    hid_t queriedTypeId = H5I_INVALID_HID;
-    REQUIRE(BlocksOnApiLock([&]() { queriedTypeId = hdf5::support::GetDatasetType(group.getId(), "d"); }));
-    REQUIRE(queriedTypeId > 0);
+    hdf5::DatatypeIdHandle queriedType;
+    const auto closeType = MakeScopeGuard([&queriedType]() noexcept {
+      const std::lock_guard lock(hdf5::support::ApiLock());
+      queriedType.close();
+    });
+    REQUIRE(BlocksOnApiLock([&]() { queriedType = hdf5::DatatypeIdHandle{hdf5::support::GetDatasetType(group.getId(), "d")}; }));
+    REQUIRE(queriedType.get() > 0);
     std::string typeName;
-    REQUIRE(BlocksOnApiLock([&]() { typeName = hdf5::support::StringForHDFType(queriedTypeId); }));
+    REQUIRE(BlocksOnApiLock([&]() { typeName = hdf5::support::StringForHDFType(queriedType.get()); }));
     REQUIRE(typeName == "H5T_NATIVE_INT32");
     std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    REQUIRE(H5Tclose(queriedTypeId) >= 0);
+    REQUIRE(queriedType.close() >= 0);
   }
 
   SECTION("SetFaplConfigurator")
@@ -591,21 +596,19 @@ void CheckHyperslabErrorContext(const Result<>& result, const std::filesystem::p
 void CreateSpecialHyperslabDataset(hid_t parentId, H5S_class_t spaceType, const std::vector<hsize_t>& dimensions)
 {
   std::lock_guard<std::mutex> apiLock(hdf5::support::ApiLock());
-  const hid_t spaceId = spaceType == H5S_SIMPLE ? H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr) : H5Screate(spaceType);
-  REQUIRE(spaceId >= 0);
-  auto spaceGuard = MakeScopeGuard([spaceId]() noexcept { H5Sclose(spaceId); });
-  REQUIRE(H5Sget_simple_extent_type(spaceId) == spaceType);
+  hdf5::DataspaceIdHandle spaceId{spaceType == H5S_SIMPLE ? H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr) : H5Screate(spaceType)};
+  REQUIRE(spaceId.get() >= 0);
+  REQUIRE(H5Sget_simple_extent_type(spaceId.get()) == spaceType);
   const int expectedRank = spaceType == H5S_SIMPLE ? static_cast<int>(dimensions.size()) : 0;
-  REQUIRE(H5Sget_simple_extent_ndims(spaceId) == expectedRank);
+  REQUIRE(H5Sget_simple_extent_ndims(spaceId.get()) == expectedRank);
   if(spaceType == H5S_SIMPLE)
   {
     std::vector<hsize_t> actual(dimensions.size());
-    REQUIRE(H5Sget_simple_extent_dims(spaceId, actual.data(), nullptr) == expectedRank);
+    REQUIRE(H5Sget_simple_extent_dims(spaceId.get(), actual.data(), nullptr) == expectedRank);
     REQUIRE(actual == dimensions);
   }
-  const hid_t datasetId = H5Dcreate2(parentId, "values", H5T_NATIVE_INT32, spaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(datasetId >= 0);
-  auto datasetGuard = MakeScopeGuard([datasetId]() noexcept { H5Dclose(datasetId); });
+  hdf5::DatasetIdHandle datasetId{H5Dcreate2(parentId, "values", H5T_NATIVE_INT32, spaceId.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(datasetId.get() >= 0);
 }
 } // namespace
 
@@ -758,10 +761,9 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
       REQUIRE(datasetId > 0);
       {
         std::lock_guard<std::mutex> apiLock(hdf5::support::ApiLock());
-        const hid_t spaceId = H5Dget_space(datasetId);
-        REQUIRE(spaceId >= 0);
-        auto spaceGuard = MakeScopeGuard([spaceId]() noexcept { H5Sclose(spaceId); });
-        REQUIRE(H5Sget_simple_extent_type(spaceId) == H5S_SCALAR);
+        hdf5::DataspaceIdHandle spaceId{H5Dget_space(datasetId)};
+        REQUIRE(spaceId.get() >= 0);
+        REQUIRE(H5Sget_simple_extent_type(spaceId.get()) == H5S_SCALAR);
       }
       const std::array<int32, 1> source{4};
       const auto result = dataset.writeSpanHyperslab<int32>({source.data(), source.size()}, {}, {});
@@ -854,30 +856,26 @@ void CreateSparseHyperslabDataset(hid_t parentId, const std::vector<hsize_t>& di
   const auto rank = static_cast<int>(dimensions.size());
   const std::vector<hsize_t> chunks(dimensions.size(), 1);
   std::lock_guard<std::mutex> apiLock(hdf5::support::ApiLock());
-  const hid_t spaceId = H5Screate_simple(rank, dimensions.data(), nullptr);
-  REQUIRE(spaceId >= 0);
-  auto spaceGuard = MakeScopeGuard([spaceId]() noexcept { H5Sclose(spaceId); });
-  REQUIRE(H5Sget_simple_extent_type(spaceId) == H5S_SIMPLE);
-  REQUIRE(H5Sget_simple_extent_ndims(spaceId) == rank);
+  hdf5::DataspaceIdHandle spaceId{H5Screate_simple(rank, dimensions.data(), nullptr)};
+  REQUIRE(spaceId.get() >= 0);
+  REQUIRE(H5Sget_simple_extent_type(spaceId.get()) == H5S_SIMPLE);
+  REQUIRE(H5Sget_simple_extent_ndims(spaceId.get()) == rank);
   std::vector<hsize_t> actual(dimensions.size());
-  REQUIRE(H5Sget_simple_extent_dims(spaceId, actual.data(), nullptr) == rank);
+  REQUIRE(H5Sget_simple_extent_dims(spaceId.get(), actual.data(), nullptr) == rank);
   REQUIRE(actual == dimensions);
-  const hid_t propertiesId = H5Pcreate(H5P_DATASET_CREATE);
-  REQUIRE(propertiesId >= 0);
-  auto propertiesGuard = MakeScopeGuard([propertiesId]() noexcept { H5Pclose(propertiesId); });
-  REQUIRE(H5Pset_chunk(propertiesId, rank, chunks.data()) >= 0);
-  REQUIRE(H5Pset_alloc_time(propertiesId, H5D_ALLOC_TIME_LATE) >= 0);
-  REQUIRE(H5Pset_fill_time(propertiesId, H5D_FILL_TIME_NEVER) >= 0);
-  const hid_t datasetId = H5Dcreate2(parentId, "values", H5T_NATIVE_UINT8, spaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT);
-  REQUIRE(datasetId >= 0);
-  auto datasetGuard = MakeScopeGuard([datasetId]() noexcept { H5Dclose(datasetId); });
-  REQUIRE(H5Dget_storage_size(datasetId) == 0);
-  const hid_t storedSpaceId = H5Dget_space(datasetId);
-  REQUIRE(storedSpaceId >= 0);
-  auto storedSpaceGuard = MakeScopeGuard([storedSpaceId]() noexcept { H5Sclose(storedSpaceId); });
-  REQUIRE(H5Sget_simple_extent_type(storedSpaceId) == H5S_SIMPLE);
-  REQUIRE(H5Sget_simple_extent_ndims(storedSpaceId) == rank);
-  REQUIRE(H5Sget_simple_extent_dims(storedSpaceId, actual.data(), nullptr) == rank);
+  hdf5::PropertyListIdHandle propertiesId{H5Pcreate(H5P_DATASET_CREATE)};
+  REQUIRE(propertiesId.get() >= 0);
+  REQUIRE(H5Pset_chunk(propertiesId.get(), rank, chunks.data()) >= 0);
+  REQUIRE(H5Pset_alloc_time(propertiesId.get(), H5D_ALLOC_TIME_LATE) >= 0);
+  REQUIRE(H5Pset_fill_time(propertiesId.get(), H5D_FILL_TIME_NEVER) >= 0);
+  hdf5::DatasetIdHandle datasetId{H5Dcreate2(parentId, "values", H5T_NATIVE_UINT8, spaceId.get(), H5P_DEFAULT, propertiesId.get(), H5P_DEFAULT)};
+  REQUIRE(datasetId.get() >= 0);
+  REQUIRE(H5Dget_storage_size(datasetId.get()) == 0);
+  hdf5::DataspaceIdHandle storedSpaceId{H5Dget_space(datasetId.get())};
+  REQUIRE(storedSpaceId.get() >= 0);
+  REQUIRE(H5Sget_simple_extent_type(storedSpaceId.get()) == H5S_SIMPLE);
+  REQUIRE(H5Sget_simple_extent_ndims(storedSpaceId.get()) == rank);
+  REQUIRE(H5Sget_simple_extent_dims(storedSpaceId.get(), actual.data(), nullptr) == rank);
   REQUIRE(actual == dimensions);
 }
 
