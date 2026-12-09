@@ -982,7 +982,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   {
     const auto unitNames = inputUnits | std::views::transform(IGeometry::LengthUnitToString);
     result.output_actions.warnings().push_back(
-        {.code = -465,
+        {.code = to_underlying(CombineNodeBasedGeometries::WarningCodes::MixedLengthUnits),
          .message = fmt::format("The input geometries use different length units ({}). The output geometry '{}' will use Meter and retain the original coordinate values. "
                                 "Use input geometries in a common unit to preserve the physical scale.",
                                 fmt::join(unitNames, ", "), outputGeometryPath.toString())});

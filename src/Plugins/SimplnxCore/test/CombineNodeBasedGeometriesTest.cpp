@@ -721,7 +721,8 @@ TEST_CASE("SimplnxCore::CombineNodeBasedGeometriesFilter: Preflight warns for mi
   if(useMixedUnits)
   {
     REQUIRE(warnings.size() == 1);
-    CHECK(warnings.front().code == -465);
+    CHECK(warnings.front().code == to_underlying(CombineNodeBasedGeometries::WarningCodes::MixedLengthUnits));
+    CHECK(warnings.front().code != to_underlying(CombineNodeBasedGeometries::ErrorCodes::ArrayHasNoDataType));
     CHECK_THAT(warnings.front().message, Catch::Matchers::Contains("Micrometer, Millimeter, Meter"));
   }
   else
