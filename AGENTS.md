@@ -20,7 +20,7 @@ parallel code, `ooc-architecture` for out-of-core storage, `pipeline-files` for 
 `github-workflow` for commits and pull requests. The plugin's skill list gives each skill's description.
 
 The skills, DREAM3D-NX and SimplnxOoc are private BlueQuartz repositories. An agent without access to them follows [the
-coding knowledge base](docs/Coding_Knowledge_Base.md), which holds the rules of this project, and runs the in-core build
+coding knowledge base](docs/coding-kb/README.md), which holds the rules of this project, and runs the in-core build
 and tests. The pull request lists what it could not do: the skills it could not load and the out-of-core validation it
 could not run. A maintainer completes that validation.
 
@@ -30,8 +30,8 @@ Record a rule when a reviewer or the user had to correct something that no docum
 came from it. Record it in exactly one place. Search all of them first and
 update an existing rule instead of adding a second one.
 
-- `docs/Coding_Knowledge_Base.md`: a rule of this project that was broken in many places, either a defect that recurred
-  or a convention that several changes missed. Write it in the entry format of that file: the rule, an example of the
+- `docs/coding-kb/`: a rule of this project that was broken in many places, either a defect that recurred
+  or a convention that several changes missed. Write it in the entry format of its README, in the area file it belongs to: the rule, an example of the
   broken rule (what broke, where, and the pull request or issue), why it fails, what to look for and the pattern to use.
   A fix that was needed in one place only does not get an entry; a systemic class of defects that produce wrong data
   (see the `bq-review-code` skill) always does.
@@ -57,7 +57,7 @@ simplnx is the C++20 data-processing library behind DREAM3D-NX. It has no UI dep
 - `src/Plugins/<Plugin>/`: in-tree filter plugins. Each holds its filters, `Filters/Algorithms/`, `docs/` (one Markdown
   page per filter) and `test/`.
 - `src/apps/`: the command-line tools (`nxrunner` and `nxinfo`). `test/`: core library tests. `docs/`: developer documentation,
-  including `docs/Coding_Knowledge_Base.md`.
+  including the coding knowledge base in `docs/coding-kb/`.
 - Out-of-tree filter plugins, such as SimplnxReview, live in their own repositories and join the build through
   `SIMPLNX_PLUGIN_SEARCH_DIRS` and `SIMPLNX_EXTRA_PLUGINS`. These variables do not enable SimplnxOoc. When you need
   out-of-core storage, follow the build instructions of the SimplnxOoc repository.
