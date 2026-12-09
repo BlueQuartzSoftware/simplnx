@@ -4,6 +4,7 @@
 
 #include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry1DAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
@@ -91,7 +92,7 @@ IFilter::UniquePointerType CreateAMScanPathsFilter::clone() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::PreflightResult CreateAMScanPathsFilter::preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
+IFilter::PreflightResult CreateAMScanPathsFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                 const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   auto pCADSliceDataContainerNameValue = filterArgs.value<DataPath>(k_CADSliceDataContainerPath_Key);
@@ -107,8 +108,9 @@ IFilter::PreflightResult CreateAMScanPathsFilter::preflightImpl(const DataStruct
   std::vector<PreflightValue> preflightUpdatedValues;
 
   {
+    const auto& sliceGeom = dataStructure.getDataRefAs<EdgeGeom>(pCADSliceDataContainerNameValue);
     auto createGeometryAction = std::make_unique<CreateEdgeGeometryActionType>(pHatchDataContainerNameValue, 1, 2, pVertexAttributeMatrixNameValue, pHatchAttributeMatrixNameValue,
-                                                                               EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName);
+                                                                               EdgeGeom::k_SharedVertexListName, EdgeGeom::k_SharedEdgeListName, sliceGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
   const DataPath hatchAttributeMatrixPath = pHatchDataContainerNameValue.createChildPath(pHatchAttributeMatrixNameValue);

@@ -123,9 +123,10 @@ IFilter::PreflightResult FlyingEdges3DFilter::preflightImpl(const DataStructure&
   std::vector<PreflightValue> preflightUpdatedValues;
 
   // Create the Triangle Geometry action and store it
+  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pImageGeomPath);
   auto createTriangleGeometryAction =
       std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeomName, static_cast<usize>(1), static_cast<usize>(1), INodeGeometry0D::k_VertexAttributeMatrixName,
-                                                         INodeGeometry2D::k_FaceAttributeMatrixName, TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName);
+                                                         INodeGeometry2D::k_FaceAttributeMatrixName, TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
   auto vertexNormalsPath = createTriangleGeometryAction->getVertexDataPath().createChildPath(k_VertexNormals);
   resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
 

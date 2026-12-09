@@ -466,6 +466,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
   DataStructure dataStructure;
   auto* geomPtr = EdgeGeom::Create(dataStructure, "Polygon");
   REQUIRE(geomPtr != nullptr);
+  geomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
   auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {4}, {3}, geomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   geomPtr->setVertices(*verticesPtr);
@@ -502,6 +503,7 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatch crossings at vertices", "
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* outputPtr = dataStructure.getDataAs<EdgeGeom>(k_ComputedScanVectorsPath);
   REQUIRE(outputPtr != nullptr);
+  CHECK(outputPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   REQUIRE(outputPtr->getNumberOfEdges() == expectedVertices.size() / 6);
   REQUIRE(outputPtr->getNumberOfVertices() == expectedVertices.size() / 3);
   const auto& outputVertices = outputPtr->getVerticesRef();

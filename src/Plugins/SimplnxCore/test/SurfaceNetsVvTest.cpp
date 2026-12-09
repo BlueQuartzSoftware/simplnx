@@ -31,8 +31,9 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Anisotropic spacing places Z corr
 
   const FloatVec3Type kSpacing = {0.25F, 1.0F, 4.0F};
   DataStructure dataStructure = surface_meshing_test::CreateCylinderInBox(/*flushWithBottom=*/true, kSpacing);
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(surface_meshing_test::k_ImageGeomPath));
-  dataStructure.getDataRefAs<ImageGeom>(surface_meshing_test::k_ImageGeomPath).setUnits(IGeometry::LengthUnit::Micrometer);
+  auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(surface_meshing_test::k_ImageGeomPath);
+  REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   const DataPath kTriangleGeomPath({"SurfaceNets"});
 
   surface_meshing_test::MeshResult meshResult = surface_meshing_test::RunMesher<SurfaceNetsFilter>(
@@ -45,10 +46,10 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Anisotropic spacing places Z corr
       },
       &scope);
 
-  REQUIRE_NOTHROW(meshResult.structure.getDataRefAs<TriangleGeom>(kTriangleGeomPath));
-  const auto& triangleGeom = meshResult.structure.getDataRefAs<TriangleGeom>(kTriangleGeomPath);
-  CHECK(triangleGeom.getUnits() == IGeometry::LengthUnit::Micrometer);
-  const auto boundingBox = triangleGeom.getBoundingBox();
+  const auto* triangleGeomPtr = meshResult.structure.getDataAs<TriangleGeom>(kTriangleGeomPath);
+  REQUIRE(triangleGeomPtr != nullptr);
+  CHECK(triangleGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
+  const auto boundingBox = triangleGeomPtr->getBoundingBox();
 
   // The cylinder is flush with the box's bottom Z wall, and the box's top Z wall is pure
   // background over its full X/Y extent, so the mesh's Z bounding box exactly spans the box:

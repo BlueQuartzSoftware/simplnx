@@ -98,6 +98,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
   REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   imageGeomPtr->setDimensions({4, 3, 2});
   REQUIRE(imageGeomPtr->setOrigin({1, 2, 3}).valid());
   REQUIRE(imageGeomPtr->setSpacing({0.5f, 1, 2}).valid());
@@ -127,10 +128,11 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Keeps All Boxes An
   auto executeResult = scope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<EdgeGeom>(DataPath({"EdgeGeom"})));
-  const auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(DataPath({"EdgeGeom"}));
-  const auto& vertices = edgeGeom.getVerticesRef();
-  const auto& edges = edgeGeom.getEdgesRef();
+  const auto* edgeGeomPtr = dataStructure.getDataAs<EdgeGeom>(DataPath({"EdgeGeom"}));
+  REQUIRE(edgeGeomPtr != nullptr);
+  CHECK(edgeGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
+  const auto& vertices = edgeGeomPtr->getVerticesRef();
+  const auto& edges = edgeGeomPtr->getEdgesRef();
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"EdgeGeom", "Edge Data", "Edge Feature Ids"})));
   const auto& edgeFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"EdgeGeom", "Edge Data", "Edge Feature Ids"}));
 

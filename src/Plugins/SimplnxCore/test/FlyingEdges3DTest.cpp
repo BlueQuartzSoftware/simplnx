@@ -54,6 +54,7 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: Contour passes through the physical cell 
   DataStructure ds;
   auto* imagePtr = ImageGeom::Create(ds, "Samples");
   REQUIRE(imagePtr != nullptr);
+  imagePtr->setUnits(IGeometry::LengthUnit::Millimeter);
   imagePtr->setDimensions({3, 3, 3});
   REQUIRE(imagePtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imagePtr->setSpacing({6, 6, 6}).valid());
@@ -75,11 +76,12 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: Contour passes through the physical cell 
   args.insertOrAssign(FlyingEdges3DFilter::k_CreatedTriangleGeometryPath_Key, contourPath);
   const auto result = scope.executeFilter(filter, ds, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
-  REQUIRE_NOTHROW(ds.getDataRefAs<TriangleGeom>(contourPath));
-  const auto& mesh = ds.getDataRefAs<TriangleGeom>(contourPath);
-  REQUIRE(mesh.getNumberOfFaces() > 0);
+  const auto* meshPtr = ds.getDataAs<TriangleGeom>(contourPath);
+  REQUIRE(meshPtr != nullptr);
+  CHECK(meshPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
+  REQUIRE(meshPtr->getNumberOfFaces() > 0);
   // The isoplane lies halfway between X samples 3 and 9 and spans the Y and Z sample centers.
-  const auto bounds = mesh.getBoundingBox();
+  const auto bounds = meshPtr->getBoundingBox();
   CHECK(bounds.getMinPoint() == Vec3<float32>{6, 3, 3});
   CHECK(bounds.getMaxPoint() == Vec3<float32>{6, 15, 15});
   unit_test::CheckArraysInheritTupleDims(ds);

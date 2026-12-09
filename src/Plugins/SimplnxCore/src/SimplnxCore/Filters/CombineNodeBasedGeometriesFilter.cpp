@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <ranges>
+#include <set>
 
 using namespace nx::core;
 
@@ -532,7 +533,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   // Use an optional so that the first input geometry type sets the optional
   // and subsequent input geometries' types are checked against the optional
   std::optional<IGeometry::Type> geometryTypeOpt;
-  auto outputUnits = IGeometry::LengthUnit::Meter;
+  std::set<IGeometry::LengthUnit> inputUnits;
 
   // All of these structures are used to keep track of which attribute matrices
   // and arrays exist in each input geometry.  These are then used later in preflight
@@ -586,13 +587,8 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
     if(!geometryTypeOpt.has_value())
     {
       geometryTypeOpt = iGeom.getGeomType();
-      outputUnits = iGeom.getUnits();
     }
-    else if(iGeom.getUnits() != outputUnits)
-    {
-      // Mixed-unit inputs retain the legacy Meter label and their original coordinate values.
-      outputUnits = IGeometry::LengthUnit::Meter;
-    }
+    inputUnits.insert(iGeom.getUnits());
 
     // Compare the current geometry's type with the optional to verify the types are the same
     if(iGeom.getGeomType() != geometryTypeOpt.value())
@@ -902,6 +898,8 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
 
   // Create the output geometry with all its vertex, edge, face, and polyhedra attribute matrices and arrays
   OutputActions actions;
+  const bool mixedUnits = inputUnits.size() > 1;
+  const auto outputUnits = mixedUnits ? IGeometry::LengthUnit::Meter : *inputUnits.begin();
   switch(geometryType)
   {
   case IGeometry::Type::Vertex: {
@@ -983,7 +981,17 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
                 fmt::format("All the chosen geometries have type '{}' and this type is NOT supported by this filter.  Please contact the developers.", GeometryTypeToString(geometryType)))};
   }
 
-  return {.output_actions = {std::move(actions)}};
+  PreflightResult result = {.output_actions = {std::move(actions)}};
+  if(mixedUnits)
+  {
+    const auto unitNames = inputUnits | std::views::transform(IGeometry::LengthUnitToString);
+    result.output_actions.warnings().push_back(
+        {.code = -465,
+         .message = fmt::format("The input geometries use different length units ({}). The output geometry '{}' will use Meter and retain the original coordinate values. "
+                                "Use input geometries in a common unit to preserve the physical scale.",
+                                fmt::join(unitNames, ", "), outputGeometryPath.toString())});
+  }
+  return result;
 }
 
 //------------------------------------------------------------------------------

@@ -132,9 +132,9 @@ IFilter::PreflightResult RemoveFlaggedTrianglesFilter::preflightImpl(const DataS
 
   if(initialGeomPtr->getGeomType() == IGeometry::Type::Triangle)
   {
-    auto createGeometryAction =
-        std::make_unique<CreateGeometry2DAction<TriangleGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                               reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName());
+    auto createGeometryAction = std::make_unique<CreateGeometry2DAction<TriangleGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(),
+                                                                                       reducedVertexAttributeMatrixName, reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(),
+                                                                                       initialGeomPtr->getFaces()->getName(), initialGeomPtr->getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
 
@@ -142,7 +142,7 @@ IFilter::PreflightResult RemoveFlaggedTrianglesFilter::preflightImpl(const DataS
   {
     auto createGeometryAction =
         std::make_unique<CreateGeometry2DAction<QuadGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                           reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName());
+                                                           reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName(), initialGeomPtr->getUnits());
     resultOutputActions.value().appendAction(std::move(createGeometryAction));
   }
 
