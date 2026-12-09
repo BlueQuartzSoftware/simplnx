@@ -28,6 +28,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <system_error>
@@ -678,6 +679,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: StructuralValidation slice range", "
   input.start_slice = range == 1 ? 1 : range == 3 ? -1 : 0;
   input.end_slice = range == 0 ? 1 : range == 2 ? 2 : 0;
   input.use_recommended_transform = false;
+  // The valid range needs one array to read; an empty selection is its own preflight error.
+  input.selected_array_names = {constants::k_EulerAngles};
   Arguments args;
   args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
   DataStructure ds;
@@ -906,4 +909,162 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Selected array missing from some or 
     REQUIRE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::SEMSignal)));
     REQUIRE(dataStructure.containsData(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality)));
   }
+  SECTION("Only the missing array is selected")
+  {
+    // Slice 2 holds no Fit, so nothing is left to read.
+    input.start_slice = 2;
+    input.end_slice = 2;
+    input.selected_array_names = {ebsdlib::Ang::Fit};
+    args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+
+    const auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -67505);
+    CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("None of the selected arrays is in the selected slices 2 to 2"));
+  }
+}
+
+TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Euler and phase source datasets are required in every selected slice", "[OrientationAnalysis][ReadH5Ebsd]")
+{
+  // Remove Phi1 and PhaseData from slice 2. Euler Angles is read from Phi1, Phi and Phi2, and Phases from PhaseData.
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "Small_IN100_h5ebsd.tar.gz", "Small_IN100.h5ebsd");
+  const auto sourceFile = fs::path(fmt::format("{}/Small_IN100.h5ebsd", unit_test::k_TestFilesDir));
+  const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5Ebsd_MissingEulerPhase.h5ebsd";
+  fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
+  auto removeInputFile = MakeScopeGuard([&inputFile]() noexcept {
+    std::error_code errorCode;
+    fs::remove(inputFile, errorCode);
+  });
+  {
+    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    for(const auto& name : {ebsdlib::Ang::Phi1, ebsdlib::Ang::PhaseData})
+    {
+      const std::string datasetPath = fmt::format("/2/Data/{}", name);
+      REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
+    }
+  }
+
+  // Each output is checked against some (slices 1 and 2) and all (slice 2 alone) of the selected slices.
+  const bool selectEuler = GENERATE(true, false);
+  const int32 startSlice = GENERATE(1, 2);
+  CAPTURE(selectEuler, startSlice);
+  const std::string outputName = selectEuler ? constants::k_EulerAngles.str() : constants::k_Phases.str();
+  const std::string sourceName = selectEuler ? ebsdlib::Ang::Phi1 : ebsdlib::Ang::PhaseData;
+
+  ReadH5EbsdFileParameter::ValueType input;
+  input.input_file_path = inputFile.string();
+  input.start_slice = startSlice;
+  input.end_slice = 2;
+  input.euler_representation = ebsdlib::AngleRepresentation::Radians;
+  input.use_recommended_transform = false;
+  input.selected_array_names = {outputName, ebsdlib::Ang::ImageQuality};
+
+  ReadH5EbsdFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(constants::k_DataContainerPath));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(constants::k_CellData));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
+
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -67504);
+  const usize selectedSliceCount = startSlice == 1 ? 2 : 1;
+  CHECK_THAT(preflightResult.output_actions.errors()[0].message,
+             Catch::Matchers::Contains(fmt::format("The '{}' array, which '{}' is read from, is missing from 1 of the {} selected slices", sourceName, outputName, selectedSliceCount)));
+  CHECK_THAT(preflightResult.output_actions.errors()[0].message, Catch::Matchers::Contains("The first slice without it is 2."));
+}
+
+TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL Euler Angles require the phase dataset", "[OrientationAnalysis][ReadH5Ebsd]")
+{
+  // The Oxford Euler correction reads each cell's phase, so Euler Angles needs the Phase dataset even when Phases is
+  // not selected.
+  const auto inputPath = WriteHexagonalH5EbsdFixture();
+  auto inputFileGuard = MakeScopeGuard([&inputPath]() noexcept {
+    std::error_code errorCode;
+    fs::remove(inputPath, errorCode);
+  });
+  {
+    const hid_t fileId = H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::string datasetPath = fmt::format("/0/Data/{}", ebsdlib::Ctf::Phase);
+    REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
+  }
+
+  ReadH5EbsdFileParameter::ValueType input;
+  input.input_file_path = inputPath.string();
+  input.start_slice = 0;
+  input.end_slice = 0;
+  input.euler_representation = ebsdlib::AngleRepresentation::Radians;
+  input.use_recommended_transform = false;
+  input.selected_array_names = {constants::k_EulerAngles};
+
+  ReadH5EbsdFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(constants::k_DataContainerPath));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(constants::k_CellData));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
+
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+  REQUIRE(preflightResult.output_actions.errors()[0].code == -67504);
+  CHECK_THAT(preflightResult.output_actions.errors()[0].message,
+             Catch::Matchers::Contains(fmt::format("The '{}' array, which '{}' is read from, is missing from 1 of the 1 selected slices", ebsdlib::Ctf::Phase, constants::k_EulerAngles.view())));
+}
+
+TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Slice at the largest int32 index", "[OrientationAnalysis][ReadH5Ebsd]")
+{
+  // Store slice 1 as the only selected slice, numbered INT32_MAX. The slice check must stop after that slice instead of
+  // incrementing past the largest int32 value.
+  constexpr int32 k_LargestSlice = std::numeric_limits<int32>::max();
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "Small_IN100_h5ebsd.tar.gz", "Small_IN100.h5ebsd");
+  const auto sourceFile = fs::path(fmt::format("{}/Small_IN100.h5ebsd", unit_test::k_TestFilesDir));
+  const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5Ebsd_LargestSliceIndex.h5ebsd";
+  fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
+  auto removeInputFile = MakeScopeGuard([&inputFile]() noexcept {
+    std::error_code errorCode;
+    fs::remove(inputFile, errorCode);
+  });
+  {
+    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::string lastSliceGroup = fmt::format("/{}", k_LargestSlice);
+    REQUIRE(H5Lmove(fileId, "/1", fileId, lastSliceGroup.c_str(), H5P_DEFAULT, H5P_DEFAULT) >= 0);
+    for(const auto& name : {ebsdlib::H5Ebsd::ZStartIndex, ebsdlib::H5Ebsd::ZEndIndex})
+    {
+      REQUIRE(H5Ldelete(fileId, name.c_str(), H5P_DEFAULT) >= 0);
+      REQUIRE(H5Support::H5Lite::writeScalarDataset<int32>(fileId, name, k_LargestSlice) >= 0);
+    }
+  }
+
+  ReadH5EbsdFileParameter::ValueType input;
+  input.input_file_path = inputFile.string();
+  input.start_slice = k_LargestSlice;
+  input.end_slice = k_LargestSlice;
+  input.euler_representation = ebsdlib::AngleRepresentation::Radians;
+  input.use_recommended_transform = false;
+  input.selected_array_names = {ebsdlib::Ang::ImageQuality, constants::k_EulerAngles, constants::k_Phases};
+
+  ReadH5EbsdFilter filter;
+  DataStructure dataStructure;
+  Arguments args;
+  args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(constants::k_DataContainerPath));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(constants::k_CellData));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
+
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+
+  const auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(constants::k_DataContainerPath);
+  REQUIRE(imageGeom.getDimensions()[2] == 1);
 }

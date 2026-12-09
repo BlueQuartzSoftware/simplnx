@@ -75,6 +75,10 @@ Some `.h5ebsd` files do not hold every array that can be selected. For example, 
 + When no selected slice holds the array, the filter does not create it, and no warning is reported.
 + When only some of the selected slices hold the array, preflight reports error `-67503` with the number of slices that lack it and the first of them. Deselect the array, or select only slices that hold it.
 
+*Euler Angles* and *Phases* are read from datasets that every selected slice must hold. *Euler Angles* needs the three Euler angle datasets. For a file made from `.ctf` files, it also needs the *Phase* dataset, because the reader uses each cell's phase for its hexagonal Euler angle correction. *Phases* needs the phase dataset. When any selected slice lacks one of these datasets, preflight reports error `-67504` with the number of slices that lack it and the first of them.
+
+When none of the selected arrays is in the selected slices, there is nothing to read, and preflight reports error `-67505`. Select at least one array that the selected slices hold.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
