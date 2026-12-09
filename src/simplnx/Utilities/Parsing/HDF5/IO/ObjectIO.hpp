@@ -264,7 +264,7 @@ public:
    * @brief Creates or replaces one string attribute.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the string value.
-   * @return -20635 if the attribute cannot be created, the HDF5 status if the write fails, or -20632 if it fails to close.
+   * @return -20635 if the attribute cannot be created, the HDF5 status if the write fails, or -20632 if it fails to close, even after a failed write.
    *
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
@@ -275,8 +275,9 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the scalar value.
-   * @return -101 for an unsupported type, -1 if the dataspace cannot be created, -20633 if the attribute cannot be
-   * created, -20630 if it fails to close, or the HDF5 status if the write fails.
+   * @return -101 if the native HDF5 type is unavailable, -1 if the dataspace cannot be created, -20633 if the attribute cannot be
+   * created, the HDF5 status if the write fails, or -20630 if it fails to close, even after a failed write.
+   * @throws std::runtime_error If T is not a supported scalar type.
    *
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
@@ -321,8 +322,9 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies vector values.
-   * @return -101 for an unsupported type, -1 if the dataspace cannot be created, -20634 if the attribute cannot be
-   * created, -20631 if it fails to close, or the HDF5 status if the write fails.
+   * @return -101 if the native HDF5 type is unavailable, -1 if the dataspace cannot be created, -20634 if the attribute cannot be
+   * created, the HDF5 status if the write fails, or -20631 if it fails to close, even after a failed write.
+   * @throws std::runtime_error If T is not a supported scalar type.
    *
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */

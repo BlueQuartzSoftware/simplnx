@@ -198,7 +198,7 @@ hid_t DatasetIO::open() const
     return getId();
   }
   // Resolve the parent id and path (no HDF5 work) before locking the bare H5Dopen leaf.
-  // Keep the error-printing guard inside the lock so the handler is restored before unlocking.
+  // Keep the error-printing guard inside the HDF5 lock so the handler is restored before unlocking.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   hid_t id = H5I_INVALID_HID;

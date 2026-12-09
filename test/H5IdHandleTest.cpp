@@ -356,6 +356,31 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
   checkAttributes(dataset);
 }
 
+TEST_CASE("ObjectIO: attribute writers report a failed create", "[simplnx][HDF5][H5IdHandle]")
+{
+  const auto fixture = MakeWrapperFixture("AttributeCreateFailure.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  auto group = file.createGroup("group");
+  REQUIRE(group.isValid());
+
+  const auto scalarResult = group.writeScalarAttribute<int32>("", 7);
+  REQUIRE(scalarResult.invalid());
+  REQUIRE(scalarResult.errors().front().code == -20633);
+
+  const auto vectorResult = group.writeVectorAttribute<int32>("", {1, 2, 3});
+  REQUIRE(vectorResult.invalid());
+  REQUIRE(vectorResult.errors().front().code == -20634);
+
+  const auto stringResult = group.writeStringAttribute("", "text");
+  REQUIRE(stringResult.invalid());
+  REQUIRE(stringResult.errors().front().code == -20635);
+
+  const hid_t fileId = file.getId();
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  REQUIRE(H5Fget_obj_count(fileId, H5F_OBJ_ATTR) == 0);
+}
+
 TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHandle]")
 {
   unit_test::LoadPlugins();

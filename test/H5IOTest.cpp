@@ -233,7 +233,7 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
   {
     hdf5::DatatypeIdHandle queriedType;
     const auto closeType = MakeScopeGuard([&queriedType]() noexcept {
-      const std::lock_guard lock(hdf5::support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
       queriedType.close();
     });
     REQUIRE(BlocksOnApiLock([&]() { queriedType = hdf5::DatatypeIdHandle{hdf5::support::GetDatasetType(group.getId(), "d")}; }));
