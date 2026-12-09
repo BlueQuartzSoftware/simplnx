@@ -22,31 +22,18 @@ std::function<void(hid_t)> SFaplConfigurator;
 
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.
- * @return H5P_DEFAULT when no hook exists. Otherwise, returns an identifier that the caller must close.
- * @pre The caller holds support::ApiLock(). The hook can call raw HDF5 functions, but it must not call a wrapper that acquires this non-recursive lock.
+ * @return An empty handle if no hook is installed.
+ * @pre The caller holds support::ApiLock(). The hook must not acquire that lock.
  */
-hid_t MakeFaplId()
+nx::core::hdf5::PropertyListIdHandle MakeFaplLocked()
 {
   if(!SFaplConfigurator)
   {
-    return H5P_DEFAULT;
+    return {};
   }
-  hid_t faplId = H5Pcreate(H5P_FILE_ACCESS);
-  SFaplConfigurator(faplId);
-  return faplId;
-}
-
-/**
- * @brief Closes a file-access property list that MakeFaplId() created.
- * @param faplId Identifies the property list. H5P_DEFAULT does not require a close operation.
- * @pre The caller holds support::ApiLock().
- */
-void CloseFaplId(hid_t faplId)
-{
-  if(faplId != H5P_DEFAULT)
-  {
-    H5Pclose(faplId);
-  }
+  nx::core::hdf5::PropertyListIdHandle fapl{H5Pcreate(H5P_FILE_ACCESS)};
+  SFaplConfigurator(fapl.get());
+  return fapl;
 }
 } // namespace
 namespace nx::core::hdf5
@@ -57,10 +44,9 @@ FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t faplId = MakeFaplId();
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, faplId);
-    CloseFaplId(faplId);
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   return {filepath, fileId};
 }
@@ -98,10 +84,9 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
 
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t faplId = MakeFaplId();
-    fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, faplId);
-    CloseFaplId(faplId);
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   if(fileId > 0)
   {
