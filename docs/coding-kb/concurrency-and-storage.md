@@ -158,7 +158,7 @@ path silences HDF5 errors for the whole application.
   that HDF5 error output stays silent.
 - A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a
   handle or wrapper at once.
-- A handle that can close an id outside the lock, or a call inside the locked block to a function that takes the lock.
+- A handle that can close an id outside the HDF5 lock, or a call inside the locked block to a function that takes the HDF5 lock.
 
 **Pattern to use:** `DatasetIO::writeString()`:
 

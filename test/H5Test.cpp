@@ -2071,7 +2071,7 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   auto writeResult = dream3d::WriteFile(filePath, source);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   {
-    const std::lock_guard lock(hdf5::support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileId.get() >= 0);
     hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
@@ -2115,7 +2115,7 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
 
   // Replace the numeric TupleDimensions attribute with text, so it exists but cannot be read as a shape.
   {
-    const std::lock_guard lock(hdf5::support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
     REQUIRE(fileId.get() >= 0);
     hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
