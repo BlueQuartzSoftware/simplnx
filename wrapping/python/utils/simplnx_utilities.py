@@ -8,6 +8,7 @@ Usage:
     print(generate_python_pipeline(pipeline))
 """
 
+import math
 import pathlib
 from dataclasses import dataclass, field
 from typing import Any
@@ -132,6 +133,13 @@ def _encode_list(values: list) -> str:
 def _encode_default(name: str, value: Any, context: CodeGenContext) -> list[str]:
     """Fallback encoder using repr() with special handling for DataPath and enums."""
     return [_encode_simple_value(value)]
+
+
+def _encode_float64(name: str, value: Any, context: CodeGenContext) -> list[str]:
+    """Preserve the exact finite scalar Float64 when the generated script runs."""
+    if isinstance(value, float) and math.isfinite(value):
+        return [repr(value)]
+    return _encode_default(name, value, context)
 
 
 def _encode_array_threshold_set(name: str, value: Any, context: CodeGenContext) -> list[str]:
@@ -312,6 +320,7 @@ def _encode_dynamic_table(name: str, value: Any, context: CodeGenContext) -> lis
 # Maps parameter type UUID -> encoder function.
 # Parameters not in this map use _encode_default.
 _PARAMETER_CODECS: dict[nx.Uuid, Any] = {
+    nx.Uuid("f2a18fff-a095-47d7-b436-ede41b5ea21a") : _encode_float64,                # Float64Parameter
     nx.Uuid("e93251bc-cdad-44c2-9332-58fe26aedfbe") : _encode_array_threshold_set,     # ArrayThresholdsParameter
     nx.Uuid("aac15aa6-b367-508e-bf73-94ab6be0058b") : _encode_generated_file_list,     # GeneratedFileListParameter
     nx.Uuid("fac15aa6-b367-508e-bf73-94ab6be0058b") : _encode_read_h5ebsd,             # ReadH5EbsdFileParameter
