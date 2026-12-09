@@ -3,6 +3,56 @@
 #include <cstring>
 #include <iostream>
 
+nx::core::hdf5::Type nx::core::hdf5::support::GetTypeFromIdLocked(hid_t typeId)
+{
+  if(typeId < 0)
+  {
+    return Type::unknown;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT8) > 0)
+  {
+    return Type::int8;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT16) > 0)
+  {
+    return Type::int16;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT32) > 0)
+  {
+    return Type::int32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT64) > 0)
+  {
+    return Type::int64;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT8) > 0)
+  {
+    return Type::uint8;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT16) > 0)
+  {
+    return Type::uint16;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT32) > 0)
+  {
+    return Type::uint32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT64) > 0)
+  {
+    return Type::uint64;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_FLOAT) > 0)
+  {
+    return Type::float32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_DOUBLE) > 0)
+  {
+    return Type::float64;
+  }
+
+  return Type::unknown;
+}
+
 bool nx::core::hdf5::support::IsGroup(hid_t nodeId, const std::string& objectName)
 {
   SIMPLNX_H5SUPPORT_MUTEX_LOCK()

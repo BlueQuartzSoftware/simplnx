@@ -43,6 +43,9 @@
  */
 namespace nx::core::hdf5::support
 {
+/** @brief Maps an HDF5 datatype while the caller holds ApiLock(). */
+Type GetTypeFromIdLocked(hid_t typeId);
+
 /**
  * @brief Tests whether a named child is an HDF5 group.
  * @param nodeId HDF5 location that contains objectName.

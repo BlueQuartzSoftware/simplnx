@@ -61,32 +61,30 @@ std::string GetNameFromFilterType(H5Z_filter_t id)
  * @param dims Specifies full dataset dimensions.
  * @param elementByteSize Specifies bytes per value.
  * @param compressionLevel Specifies gzip level from 0 through 9.
- * @return H5P_DEFAULT, an owned property-list ID, or an HDF5/configuration error.
- *
- * Level 0 and small arrays use H5P_DEFAULT, which the caller must not close.
- * Other successful results are caller-owned and require H5Pclose().
+ * @return An empty handle for default properties, an owned property list, or a configuration error.
+ * @pre The caller holds support::ApiLock().
  *
  * BundleOuterSlabs targets approximately 1 MiB C-order chunks. Large slices use
  * row bands. Small outer slabs can share one chunk.
  */
-nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
+Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
 {
   if(compressionLevel < 0 || compressionLevel > 9)
   {
-    return nx::core::MakeErrorResult<hid_t>(-1300, fmt::format("Invalid gzip level {}; expected [0, 9]", compressionLevel));
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1300, fmt::format("Invalid gzip level {}; expected [0, 9]", compressionLevel));
   }
   if(compressionLevel == 0)
   {
-    return {H5P_DEFAULT};
+    return {hdf5::PropertyListIdHandle{}};
   }
 
   if(dims.empty())
   {
-    return nx::core::MakeErrorResult<hid_t>(-1303, "BuildChunkedDeflateDcpl called with empty dims");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1303, "BuildChunkedDeflateDcpl called with empty dims");
   }
   if(elementByteSize == 0)
   {
-    return nx::core::MakeErrorResult<hid_t>(-1304, "BuildChunkedDeflateDcpl called with zero elementByteSize");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1304, "BuildChunkedDeflateDcpl called with zero elementByteSize");
   }
 
   // Total byte size with saturating-overflow detection. In practice unreachable
@@ -97,17 +95,17 @@ nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, 
     const usize castD = static_cast<usize>(d);
     if(castD == 0)
     {
-      return nx::core::MakeErrorResult<hid_t>(-1305, "BuildChunkedDeflateDcpl encountered a zero-valued dimension");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcpl encountered a zero-valued dimension");
     }
     if(totalBytes > std::numeric_limits<usize>::max() / castD)
     {
-      return nx::core::MakeErrorResult<hid_t>(-1306, "BuildChunkedDeflateDcpl total byte size overflowed usize");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1306, "BuildChunkedDeflateDcpl total byte size overflowed usize");
     }
     totalBytes *= castD;
   }
   if(totalBytes < nx::core::hdf5::k_SmallArrayThresholdBytes)
   {
-    return {H5P_DEFAULT};
+    return {hdf5::PropertyListIdHandle{}};
   }
 
   // The chunk shape comes from the shared core policy. dims already includes the component
@@ -122,42 +120,32 @@ nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, 
     chunkDims[i] = static_cast<hsize_t>(chunk[i]);
   }
 
-  // computeChunkShape above is pure CPU (no HDF5). The DCPL creation and configuration are
-  // bare HDF5 C calls, so they self-lock as one leaf critical section. The error-string
-  // construction below runs after the lock releases (each branch closes the DCPL before
-  // unlocking).
-  hid_t dcpl = H5I_INVALID_HID;
-  int errorCode = 0;
+  hdf5::PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+  if(!dcpl.isValid())
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    dcpl = H5Pcreate(H5P_DATASET_CREATE);
-    if(dcpl < 0)
-    {
-      errorCode = -1300;
-    }
-    else if(H5Pset_chunk(dcpl, static_cast<int>(chunkDims.size()), chunkDims.data()) < 0)
-    {
-      H5Pclose(dcpl);
-      errorCode = -1301;
-    }
-    else if(H5Pset_deflate(dcpl, static_cast<unsigned int>(compressionLevel)) < 0)
-    {
-      H5Pclose(dcpl);
-      errorCode = -1302;
-    }
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(dcpl.get(), "H5Pcreate(H5P_DATASET_CREATE) failed");
   }
+  if(H5Pset_chunk(dcpl.get(), static_cast<int>(chunkDims.size()), chunkDims.data()) < 0)
+  {
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1301, "H5Pset_chunk failed");
+  }
+  if(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(compressionLevel)) < 0)
+  {
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1302, fmt::format("H5Pset_deflate(level={}) failed", compressionLevel));
+  }
+  return {std::move(dcpl)};
+}
 
-  switch(errorCode)
+// writeSpan takes ownership of the raw property list and manages its own transfer locks.
+Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
+{
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  auto result = BuildChunkedDeflateDcplLocked(dims, elementByteSize, compressionLevel);
+  if(result.invalid())
   {
-  case -1300:
-    return nx::core::MakeErrorResult<hid_t>(static_cast<int64>(dcpl), "H5Pcreate(H5P_DATASET_CREATE) failed");
-  case -1301:
-    return nx::core::MakeErrorResult<hid_t>(-1301, "H5Pset_chunk failed");
-  case -1302:
-    return nx::core::MakeErrorResult<hid_t>(-1302, fmt::format("H5Pset_deflate(level={}) failed", compressionLevel));
-  default:
-    return {dcpl};
+    return ConvertInvalidResult<hid_t>(std::move(result));
   }
+  return {result.value().isValid() ? result.value().release() : H5P_DEFAULT};
 }
 } // namespace
 
@@ -237,28 +225,29 @@ hid_t DatasetIO::open() const
 
 hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType propertiesId) const
 {
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  return createOrOpenDatasetLocked(typeId, dataspaceId, propertiesId);
+}
+
+hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, IdType propertiesId) const
+{
   if(isOpen())
   {
-    return getId();
+    return storedId();
   }
 
-  // Resolve the parent id and path before locking the open-then-create sequence.
-  // Scope the error-printing guard to H5Dopen so H5Dcreate can report errors.
+  // getParentId() and getNamePath() only read stored members.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    {
-      const H5ErrorPrintingGuard guard;
-      storeId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
-    }
-    if(!isOpen()) // dataset does not exist so create it
-    {
-      storeId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
-    }
+    const H5ErrorPrintingGuard guard;
+    storeId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
   }
-
-  return getId();
+  if(!isOpen())
+  {
+    storeId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
+  }
+  return storedId();
 }
 
 void DatasetIO::setCompressionLevel(int32 level) noexcept
@@ -1334,48 +1323,29 @@ Result<> DatasetIO::writeSpan<bool>(const DimsType& dims, nonstd::span<const boo
 template <typename T>
 Result<> DatasetIO::createEmptyDataset(const DimsType& dims)
 {
-  hid_t dataType = HdfTypeForPrimitive<T>();
+  const auto namePath = getNamePath();
+  const auto filePath = getFilePath();
+  std::vector<hsize_t> hDims(dims.begin(), dims.end());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const hid_t dataType = HdfTypeForPrimitive<T>();
   if(dataType == -1)
   {
     return MakeErrorResult(-1020, "createEmptyDataset error: Unsupported data type.");
   }
-
-  // Each dataset-creation wrapper manages its own nonrecursive HDF5 lock.
-  std::vector<hsize_t> hDims(dims.size());
-  std::transform(dims.begin(), dims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-  hid_t dataspaceId = H5I_INVALID_HID;
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataspaceId = H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr);
-  }
-  if(dataspaceId < 0)
+  const DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+  if(!space.isValid())
   {
     return MakeErrorResult(-1021, "createEmptyDataset error: Unable to create dataspace.");
   }
 
-  // Use the full-span compression policy before later OOC hyperslab transfers.
-  auto dcplResult = BuildChunkedDeflateDcpl(dims, sizeof(T), m_CompressionLevel);
+  auto dcplResult = BuildChunkedDeflateDcplLocked(dims, sizeof(T), m_CompressionLevel);
   if(dcplResult.invalid())
   {
-    {
-      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Sclose(dataspaceId);
-    }
-    return MakeErrorResult(dcplResult.errors().front().code, fmt::format("createEmptyDataset error: unable to build dataset creation property list for dataset '{}' in file '{}': {}", getNamePath(),
-                                                                         getFilePath().string(), dcplResult.errors().front().message));
+    return MakeErrorResult(dcplResult.errors().front().code, fmt::format("createEmptyDataset error: unable to build dataset creation property list for dataset '{}' in file '{}': {}", namePath,
+                                                                         filePath.string(), dcplResult.errors().front().message));
   }
-  const hid_t dcpl = dcplResult.value();
-
-  // createOrOpenDataset() locks itself. Close local properties in a later leaf scope.
-  auto datasetId = createOrOpenDataset<T>(dataspaceId, dcpl);
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    H5Sclose(dataspaceId);
-    if(dcpl != H5P_DEFAULT)
-    {
-      H5Pclose(dcpl);
-    }
-  }
+  const auto& dcpl = dcplResult.value();
+  const hid_t datasetId = createOrOpenDatasetLocked(dataType, space.get(), dcpl.isValid() ? dcpl.get() : H5P_DEFAULT);
   if(datasetId < 0)
   {
     return MakeErrorResult(-1022, "createEmptyDataset error: Unable to create dataset.");

@@ -958,7 +958,54 @@ TEST_CASE("Wrapper close takes the HDF5 lock", "[simplnx][HDF5][concurrency]")
   auto group = file.openGroup("g");
   auto dataset = group.openDataset("a");
   REQUIRE(dataset.getId() > 0);
-  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(dataset.close()); }));
-  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(group.close()); }));
-  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(file.close()); }));
+  Result<> closeResult;
+  REQUIRE(BlocksOnApiLock([&]() { closeResult = dataset.close(); }));
+  REQUIRE(closeResult.valid());
+  REQUIRE_FALSE(dataset.isValid());
+  REQUIRE(BlocksOnApiLock([&]() { closeResult = group.close(); }));
+  REQUIRE(closeResult.valid());
+  REQUIRE_FALSE(group.isValid());
+  REQUIRE(BlocksOnApiLock([&]() { closeResult = file.close(); }));
+  REQUIRE(closeResult.valid());
+  REQUIRE_FALSE(file.isValid());
+}
+
+TEST_CASE("Attribute operations take the HDF5 lock", "[simplnx][HDF5][concurrency]")
+{
+  const auto path = std::filesystem::temp_directory_path() / ("h5io_attributes_" + Uuid::GenerateV4().str() + ".h5");
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    std::filesystem::remove(path, error);
+  });
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto group = file.createGroup("group");
+  REQUIRE(group.isValid());
+  auto dataset = group.createDataset("dataset");
+  Result<> result;
+  REQUIRE(BlocksOnApiLock([&]() { result = dataset.createEmptyDataset<int32>({2}); }));
+  REQUIRE(result.valid());
+  REQUIRE(dataset.isValid());
+
+  const auto checkAttributes = [](auto& object) {
+    Result<> writeResult;
+    REQUIRE(BlocksOnApiLock([&]() { writeResult = object.template writeScalarAttribute<int32>("scalar", 7); }));
+    REQUIRE(writeResult.valid());
+    const std::vector<int32> values{2, 3};
+    REQUIRE(BlocksOnApiLock([&]() { writeResult = object.writeVectorAttribute("vector", values); }));
+    REQUIRE(writeResult.valid());
+    REQUIRE(BlocksOnApiLock([&]() { writeResult = object.writeStringAttribute("string", "value"); }));
+    REQUIRE(writeResult.valid());
+    Result<std::vector<int32>> readResult;
+    REQUIRE(BlocksOnApiLock([&]() { readResult = object.template readVectorAttribute<int32>("vector"); }));
+    REQUIRE(readResult.valid());
+    REQUIRE(readResult.value() == values);
+    std::string name;
+    REQUIRE(BlocksOnApiLock([&]() { name = object.getAttributeNameByIndex(0); }));
+    REQUIRE_FALSE(name.empty());
+    REQUIRE(BlocksOnApiLock([&]() { object.deleteAttribute("scalar"); }));
+    REQUIRE_FALSE(object.hasAttribute("scalar"));
+  };
+  checkAttributes(group);
+  checkAttributes(dataset);
 }

@@ -89,6 +89,10 @@ public:
   FileIO(FileIO&& rhs) noexcept = default;
 
   FileIO& operator=(const FileIO& rhs) = delete;
+  /**
+   * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
+   * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
+   */
   FileIO& operator=(FileIO&& rhs) noexcept;
 
   /**
@@ -166,6 +170,7 @@ protected:
   void storeId(hid_t id) const override;
 
 private:
+  // FileIO keeps its file id here. The inherited GroupIO handle stays empty.
   mutable FileIdHandle m_FileId;
 };
 } // namespace nx::core::hdf5

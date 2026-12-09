@@ -80,7 +80,8 @@ public:
 
   DatasetIO& operator=(const DatasetIO& rhs) = delete;
   /**
-   * @brief Replaces this wrapper with moved dataset ownership.
+   * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
+   * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
    * @param rhs Provides dataset state.
    * @return This wrapper.
    */
@@ -610,6 +611,9 @@ protected:
   void storeId(hid_t id) const override;
 
 private:
+  /** @brief Opens or creates the dataset while the caller holds support::ApiLock(). */
+  hid_t createOrOpenDatasetLocked(hid_t typeId, hid_t dataspaceId, hid_t propertiesId) const;
+
   mutable DatasetIdHandle m_DatasetId;
   int32 m_CompressionLevel = 0;
 };

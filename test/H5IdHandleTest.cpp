@@ -338,3 +338,32 @@ TEST_CASE("FileIO: a subclass can still disown its id with setId(0)", "[simplnx]
   hdf5::FileIdHandle owner{fileId};
   REQUIRE(H5Iis_valid(owner.get()) > 0);
 }
+
+TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdHandle]")
+{
+  const auto fixture = MakeWrapperFixture("AttributeIdCounts.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  auto group = file.createGroup("group");
+  REQUIRE(group.isValid());
+  auto dataset = group.createDataset("dataset");
+  REQUIRE(dataset.createEmptyDataset<int32>({2}).valid());
+  const hid_t fileId = file.getId();
+  const auto checkAttributes = [fileId](hdf5::ObjectIO& object) {
+    const std::vector<int32> values{3, 5};
+    REQUIRE(object.writeScalarAttribute<int32>("scalar", 7).valid());
+    REQUIRE(object.writeVectorAttribute("vector", values).valid());
+    REQUIRE(object.writeStringAttribute("string", "value").valid());
+    REQUIRE(object.readScalarAttribute<int32>("scalar").value() == 7);
+    REQUIRE(object.readVectorAttribute<int32>("vector").value() == values);
+    REQUIRE(object.readStringAttribute("string").value() == "value");
+    REQUIRE(object.readVectorAttribute<int32>("string").invalid());
+    REQUIRE_FALSE(object.getAttributeNameByIndex(0).empty());
+    object.deleteAttribute("scalar");
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    REQUIRE(H5Fget_obj_count(fileId, H5F_OBJ_ATTR) == 0);
+    REQUIRE(H5Fget_obj_count(fileId, H5F_OBJ_DATATYPE) == 0);
+  };
+  checkAttributes(group);
+  checkAttributes(dataset);
+}
