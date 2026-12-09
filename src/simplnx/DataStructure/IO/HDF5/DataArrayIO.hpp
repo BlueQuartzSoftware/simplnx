@@ -314,7 +314,7 @@ public:
     auto storeWarnings = std::move(storeResult.warnings());
     auto attributeResult = WriteObjectAttributes(dataStructureWriter, dataArray, datasetWriter, importable);
     attributeResult.warnings().insert(attributeResult.warnings().begin(), std::make_move_iterator(storeWarnings.begin()), std::make_move_iterator(storeWarnings.end()));
-    return attributeResult;
+    return MergeResults(std::move(attributeResult), datasetWriter.close());
   }
 
   DataObject::Type getDataType() const override

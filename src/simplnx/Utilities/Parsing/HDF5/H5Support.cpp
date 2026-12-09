@@ -87,23 +87,13 @@ std::string nx::core::hdf5::support::GetObjectPath(hid_t locationId)
 
 hid_t nx::core::hdf5::support::GetDatasetType(hid_t locationId, const std::string& datasetName)
 {
-  SIMPLNX_H5SUPPORT_MUTEX_LOCK()
-
-  /* Open the dataset. */
-  const hid_t datasetId = H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT);
-  if(datasetId < 0)
+  const std::lock_guard<std::mutex> hdf5Lock(ApiLock());
+  const DatasetIdHandle dataset{H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT)};
+  if(!dataset.isValid())
   {
     return -1;
   }
-  /* Get an identifier for the datatype. */
-  hid_t typeId = H5Dget_type(datasetId);
-  const herr_t closeError = H5Dclose(datasetId);
-  if(closeError < 0)
-  {
-    std::cout << "File: " << __FILE__ << "(" << __LINE__ << "): Error Closing Dataset: " << datasetName << " datasetId=" << datasetId << " retError=" << closeError << '\n';
-    return static_cast<hid_t>(closeError);
-  }
-  return typeId;
+  return H5Dget_type(dataset.get());
 }
 
 herr_t nx::core::hdf5::support::FindAttr(hid_t /*locationID*/, const char* name, const H5A_info_t* /*info*/, void* opData)

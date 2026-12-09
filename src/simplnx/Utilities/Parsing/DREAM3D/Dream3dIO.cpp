@@ -40,6 +40,7 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include <fmt/format.h>
@@ -1431,10 +1432,9 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
     const hid_t datasetId = datasetIO.getId();
     H5T_class_t classType = H5T_NO_CLASS;
     {
-      std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-      const hid_t typeId = H5Dget_type(datasetId);
-      classType = H5Tget_class(typeId);
-      H5Tclose(typeId);
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      const hdf5::DatatypeIdHandle typeId{H5Dget_type(datasetId)};
+      classType = H5Tget_class(typeId.get());
     }
     if(classType == H5T_STRING)
     {
@@ -1545,32 +1545,23 @@ static Result<IDataArray*> CreateDataArrayFromAttribute(DataStructure& dataStruc
 
 static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::string& attributeName, DataStructure& dataStructure, DataObject::IdType parentId, std::string_view prefix)
 {
-  // objectIO.getId() and getTypeFromId() self-lock, so neither may run while the
-  // non-recursive leaf lock is held. Retain the local type handle across that
-  // lock boundary, then close it under a new leaf lock.
   const hid_t objectId = objectIO.getId();
-
   bool isStringAttribute = false;
-  hid_t typeId = -1;
+  hdf5::Type type = hdf5::Type::unknown;
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    hid_t attribId = H5I_INVALID_HID;
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    hdf5::AttributeIdHandle attribute;
     {
       const hdf5::H5ErrorPrintingGuard guard;
-      attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
+      attribute = hdf5::AttributeIdHandle{H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT)};
     }
-    if(attribId < 0)
+    if(!attribute.isValid())
     {
       return MakeErrorResult(-16565, fmt::format("Unable to open attribute '{}'", attributeName));
     }
-    typeId = H5Aget_type(attribId);
-    isStringAttribute = (H5Tget_class(typeId) == H5T_STRING);
-    H5Aclose(attribId);
-  }
-  const hdf5::Type type = hdf5::GetTypeFromId(typeId);
-  {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    H5Tclose(typeId);
+    const hdf5::DatatypeIdHandle typeId{H5Aget_type(attribute.get())};
+    isStringAttribute = H5Tget_class(typeId.get()) == H5T_STRING;
+    type = hdf5::support::GetTypeFromIdLocked(typeId.get());
   }
 
   const std::string daName = fmt::format("{}{}", prefix, attributeName);
@@ -2903,7 +2894,8 @@ static Result<> WritePipeline(nx::core::hdf5::FileIO& fileWriter, const Pipeline
 
   auto pipelineDatasetWriter = pipelineGroupWriter.createDataset(k_PipelineJsonTag);
   std::string pipelineString = pipeline.toJson().dump();
-  return pipelineDatasetWriter.writeString(pipelineString);
+  auto result = pipelineDatasetWriter.writeString(pipelineString);
+  return MergeResults(std::move(result), pipelineDatasetWriter.close());
 }
 
 static Result<> WriteDataStructure(nx::core::hdf5::FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
@@ -2957,6 +2949,7 @@ Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructu
   }
 
   auto result = WriteFile(fileWriter, pipeline, dataStructure, options);
+  result = MergeResults(std::move(result), fileWriter.close());
   if(result.invalid())
   {
     return result;
@@ -2989,7 +2982,8 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
     }
     // An absolute path keeps the redirect valid after a working-directory change.
     const fs::path absUserPath = fs::absolute(*userDataFilePath);
-    return fileWriter.writeStringAttribute(k_UserDataFilePathTag.str(), absUserPath.string());
+    auto result = fileWriter.writeStringAttribute(k_UserDataFilePathTag.str(), absUserPath.string());
+    return MergeResults(std::move(result), fileWriter.close());
   }
 
   // Full recovery delegates OOC placeholder metadata to registered recovery writers.
@@ -3033,7 +3027,8 @@ Result<> dream3d::AppendFile(const fs::path& path, const DataStructure& dataStru
   {
     return MakeErrorResult(-2, fmt::format("DREAM3D::AppendFile: Incompatible file version '{}'. Expected '{}'", fileVersion, k_CurrentFileVersion));
   }
-  return hdf5::DataStructureWriter::AppendFile(file, dataStructure, dataPath);
+  auto result = hdf5::DataStructureWriter::AppendFile(file, dataStructure, dataPath);
+  return MergeResults(std::move(result), file.close());
 }
 
 std::vector<nx::core::DataPath> dream3d::ExpandSelectedPathsToAncestors(const std::vector<nx::core::DataPath>& selectedPaths)

@@ -231,7 +231,7 @@ std::string SIMPLNX_EXPORT GetObjectPath(hid_t locationId);
  * @param datasetName Dataset path.
  * @return Owned data-type identifier, or a negative HDF5 error.
  *
- * The caller must close a nonnegative result with H5Tclose().
+ * Adopt a positive result in a DatatypeIdHandle and destroy it under ApiLock().
  */
 hid_t SIMPLNX_EXPORT GetDatasetType(hid_t locationId, const std::string& datasetName);
 
