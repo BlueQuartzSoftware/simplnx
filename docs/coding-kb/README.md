@@ -10,21 +10,17 @@ These rules are not repeated here:
 
 - **Formatting:** `.clang-format`, which the *clang-format pr* check enforces on every pull request. Line endings come
   from `.gitattributes`.
-- **Naming:** `.clang-tidy` and the naming policy of the `bluequartz-skills:fix-naming` skill.
-- **General C++** (ownership, `std::array`, the special members, `nullptr`, numeric conversions, threads): the
-  `bluequartz-skills:cpp-best-practices` skill.
-- **Error and warning text:** the `bluequartz-skills:error-messages` skill.
+- **Naming:** `.clang-tidy`, which the *clang-tidy pr* check enforces on every pull request.
 - **Rules that depend on how the out-of-core stores work inside:** the coding knowledge base of the private SimplnxOoc
   repository.
 
 Add or update an entry as "Where new rules go" in `AGENTS.md` describes. An entry needs a rule that was broken in many
 places; a rule broken in one place, or a fix needed in one place only, does not get an entry. A systemic class of
-defects that produce wrong data, as the `bluequartz-skills:bq-review-code` skill defines it, always gets one. Search
-the knowledge base first and extend an existing entry instead of adding a second one. Cite pull requests and issues by number,
-but do not say whether they are open, merged or closed: that changes, and the entry would go stale. A function, file or
-test that an entry names from a pull request may not be in your checkout yet: check that it exists before you use it.
-Refer to code by file and function or test name, not by line number. simplnx is public: an entry can name a private
-repository, but contains no code from one.
+defects that produce wrong data always gets one. Search the knowledge base first and extend an existing entry instead of
+adding a second one. Cite pull requests and issues by number, but do not say whether they are open, merged or closed:
+that changes, and the entry would go stale. A function, file or test that an entry names from a pull request may not be
+in your checkout yet: check that it exists before you use it. Refer to code by file and function or test name, not by
+line number. simplnx is public: an entry can name a private repository, but contains no code from one.
 
 ## Index
 
@@ -68,13 +64,21 @@ Read when you change an algorithm, code that returns a `Result`, writes a file, 
 - [Never drop a Result](algorithms-and-results.md#never-drop-a-result)
 - [Check the file close and the stream state before you report a successful write](algorithms-and-results.md#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write)
 - [Replace files through InstallReplacementFile](algorithms-and-results.md#replace-files-through-installreplacementfile)
-- [Check for cancel in every long loop](algorithms-and-results.md#check-for-cancel-in-every-long-loop)
 - [Write floating-point data as text that reads back to the same value](algorithms-and-results.md#write-floating-point-data-as-text-that-reads-back-to-the-same-value)
 - [Write floating-point output through a saturating cast](algorithms-and-results.md#write-floating-point-output-through-a-saturating-cast)
 - [Decide NaN and infinity handling by where the value comes from](algorithms-and-results.md#decide-nan-and-infinity-handling-by-where-the-value-comes-from)
 - [Copy every field that sets behavior when you clone an object](algorithms-and-results.md#copy-every-field-that-sets-behavior-when-you-clone-an-object)
 - [Determine symmetry support from Crystal Structures, not phase numbers](algorithms-and-results.md#determine-symmetry-support-from-crystal-structures-not-phase-numbers)
 - [Read histogram bin ranges as stored lower/upper pairs](algorithms-and-results.md#read-histogram-bin-ranges-as-stored-lowerupper-pairs)
+
+### [Progress and cancel](progress-and-cancel.md)
+
+Read when the code reports progress, sends status messages, or runs a loop that can take more than a second.
+
+- [Check for cancel in every long loop](progress-and-cancel.md#check-for-cancel-in-every-long-loop)
+- [Send progress through the progress methods, never as formatted text](progress-and-cancel.md#send-progress-through-the-progress-methods-never-as-formatted-text)
+- [Share one throttle behind a mutex across worker threads](progress-and-cancel.md#share-one-throttle-behind-a-mutex-across-worker-threads)
+- [Report progress at the work unit the algorithm already has](progress-and-cancel.md#report-progress-at-the-work-unit-the-algorithm-already-has)
 
 ### [Feature data](feature-data.md)
 
@@ -109,6 +113,7 @@ Read when you add or change an error or warning code, or text that the user sees
 
 - [Give every condition its own error code](error-codes-and-messages.md#give-every-condition-its-own-error-code)
 - [Name the right values in each message, and test the mask first](error-codes-and-messages.md#name-the-right-values-in-each-message-and-test-the-mask-first)
+- [Write each message so the user can act on it](error-codes-and-messages.md#write-each-message-so-the-user-can-act-on-it)
 
 ### [Legacy pipeline compatibility](legacy-pipeline-compatibility.md)
 

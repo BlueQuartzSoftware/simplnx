@@ -31,10 +31,10 @@ came from it. Record it in exactly one place. Search all of them first and
 update an existing rule instead of adding a second one.
 
 - `docs/coding-kb/`: a rule of this project that was broken in many places, either a defect that recurred
-  or a convention that several changes missed. Write it in the entry format of its README, in the area file it belongs to: the rule, an example of the
-  broken rule (what broke, where, and the pull request or issue), why it fails, what to look for and the pattern to use.
-  A fix that was needed in one place only does not get an entry; a systemic class of defects that produce wrong data
-  (see the `bq-review-code` skill) always does.
+  or a convention that several changes missed. Write it in the entry format of its README, in the area file it belongs
+  to: the rule, an example of the broken rule (what broke, where, and the pull request or issue), why it fails, what to
+  look for and the pattern to use. A fix that was needed in one place only does not get an entry; a systemic class of
+  defects that produce wrong data always does.
 - Nowhere: a rule that a tool already enforces (`.clang-format` through the *clang-format pr* check, line endings
   through `.gitattributes`).
 - A `bluequartz-skills` skill: a general C++ rule that applies to every BlueQuartz repository

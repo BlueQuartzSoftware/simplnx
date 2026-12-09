@@ -168,36 +168,6 @@ If that step fails, it tries a conventional rename. Other Windows file systems u
 bounded retry policy. If both steps fail, the helper returns the POSIX-semantics rename error if it permits a retry.
 For other primary errors, it returns the conventional rename error.
 
-## Check for cancel in every long loop
-
-**Rule:** every loop that can run for a long time checks `shouldCancel` (or `getCancel()`) and has a progress
-guarantee: it counts real changes, caps the iterations or applies a timeout. Check `shouldCancel` also between the steps
-before the loop, and again after a step that can take a long time (a write, a complete read). A filter that modifies its
-input in place may finish once its first in-place write has happened, when its documentation says so.
-
-When a neighborhood traversal discards positions outside a finite contributing domain, intersect its loop bounds with
-that domain before iteration, and keep the contributing positions, their order and their weights. A valid large radius
-is not invalid merely because the traversal spends time on discarded positions. Cancellation checks remain required.
-
-**Example of the broken rule:** PR #1582 added missing cancel checks to 28 algorithms, among them ComputeAvgCAxes,
-ComputeBoundaryStrengths, ComputeGBCDMetricBased, ComputeSchmids, MergeTwins, AlignGeometries, ComputeFeatureClustering,
-MultiThresholdObjects and RobustAutomaticThreshold. `PointSampleTriangleGeometry` still has a masked rejection loop with
-no cancel check or progress bound (issue #1876). `AdaptiveHistogramEqualizationEngine.hpp` enumerated the full radius
-around each voxel and then discarded out-of-image coordinates (issue #1873); `ComputeNeighborhoods.cpp` similarly
-enumerates radius-derived bins and discards absent bins (issue #1908).
-
-**Why:** the user cannot stop a long filter, and a loop without a progress guarantee can run forever on bad input. Work
-can also keep growing with a valid parameter after the useful neighborhood already covers the data.
-
-**What to look for:** an inner rejection or convergence loop whose outer cancel check is never reached; an expensive
-phase with no check between its steps; a radius-driven coordinate or bin loop followed by an out-of-domain `continue` or
-an unsuccessful lookup.
-
-**Pattern to use:** a check at each interruptible work boundary, as PR #1582 added them; the
-`bluequartz-skills:progress-messaging` skill. For an image axis, intersect `[-radius, radius]` with
-`[-position, dimension - 1 - position]` using signed arithmetic before iteration. Apply this only when omitted positions
-contribute nothing; clipping a neighborhood that repeats clamped boundary samples changes its result.
-
 ## Write floating-point data as text that reads back to the same value
 
 **Rule:** write floating-point data with fmt `{}` (shortest round-trip text) or `max_digits10` of the type actually
