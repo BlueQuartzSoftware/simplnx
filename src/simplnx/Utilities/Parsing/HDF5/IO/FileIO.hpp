@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 #include "simplnx/simplnx_export.hpp"
 
@@ -88,7 +89,7 @@ public:
   FileIO(FileIO&& rhs) noexcept = default;
 
   FileIO& operator=(const FileIO& rhs) = delete;
-  FileIO& operator=(FileIO&& rhs) noexcept = default;
+  FileIO& operator=(FileIO&& rhs) noexcept;
 
   /**
    * @brief Releases the HDF5 file ID.
@@ -146,6 +147,9 @@ public:
    */
   // hid_t createOrOpenH5Dataset(const std::string& name, const DimsType& dims, DataType dataType) override;
 
+  /** @brief Closes the file and reports any HDF5 error. Succeeds when already closed. */
+  Result<> close() override;
+
 protected:
   /**
    * @brief Takes ownership of one HDF5 file identifier.
@@ -155,8 +159,13 @@ protected:
   FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
   hid_t open() const override;
-  void close() override;
+  /** @brief Returns the stored id without opening the object. */
+  hid_t storedId() const override;
+
+  /** @brief Adopts an id without closing the previously stored id. */
+  void storeId(hid_t id) const override;
 
 private:
+  mutable FileIdHandle m_FileId;
 };
 } // namespace nx::core::hdf5

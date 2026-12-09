@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
 
 #include "simplnx/Common/Result.hpp"
@@ -547,6 +548,9 @@ public:
 
   std::string getFilterName() const;
 
+  /** @brief Closes the dataset and reports any HDF5 error. Succeeds when already closed. */
+  Result<> close() override;
+
 protected:
   /**
    * @brief Opens an existing dataset or creates one with supplied properties.
@@ -599,12 +603,14 @@ protected:
    */
   hid_t open() const override;
 
-  /**
-   * @brief Closes the owned dataset handle.
-   */
-  void close() override;
+  /** @brief Returns the stored id without opening the object. */
+  hid_t storedId() const override;
+
+  /** @brief Adopts an id without closing the previously stored id. */
+  void storeId(hid_t id) const override;
 
 private:
+  mutable DatasetIdHandle m_DatasetId;
   int32 m_CompressionLevel = 0;
 };
 

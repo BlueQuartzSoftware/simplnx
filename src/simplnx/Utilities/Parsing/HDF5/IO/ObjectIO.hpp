@@ -81,14 +81,14 @@ public:
 
   ObjectIO(const ObjectIO& other) = delete;
   /**
-   * @brief Moves wrapped object ownership.
+   * @brief Moves the object path, name, and parent id.
    * @param other Provides object state.
    */
   ObjectIO(ObjectIO&& other) noexcept;
 
   ObjectIO& operator=(const ObjectIO& other) = delete;
   /**
-   * @brief Replaces this wrapper with moved object ownership.
+   * @brief Replaces the object path, name, and parent id.
    * @param other Provides object state.
    * @return This wrapper.
    */
@@ -454,6 +454,12 @@ public:
    */
   hid_t getId() const;
 
+  /** @brief Gives up the stored id without opening or closing it. Returns H5I_INVALID_HID when empty. */
+  hid_t releaseId();
+
+  /** @brief Closes the owned id and reports any HDF5 error. Succeeds when already closed. */
+  virtual Result<> close() = 0;
+
   hid_t getParentId() const;
 
 protected:
@@ -549,15 +555,15 @@ protected:
    */
   void setName(const std::string& name);
 
-  /**
-   * @brief Moves another wrapper's state into this object.
-   * @param rhs Provides object state.
-   */
-  void moveObj(ObjectIO&& rhs) noexcept;
+  /** @brief Returns the stored id without opening the object. */
+  virtual hid_t storedId() const = 0;
+
+  /** @brief Adopts an id without closing the previously stored id. */
+  virtual void storeId(hid_t id) const = 0;
 
   /**
-   * @brief Sets the wrapped HDF5 object ID.
-   * @param id Specifies the object ID.
+   * @brief Replaces the stored id without closing the previous id.
+   * @deprecated Use releaseId() to give up ownership.
    */
   void setId(hid_t id) const;
 
@@ -593,10 +599,6 @@ protected:
    * @return Object ID, or a negative HDF5 error value.
    */
   virtual hid_t open() const = 0;
-  /**
-   * @brief Closes the wrapped HDF5 object.
-   */
-  virtual void close() = 0;
 
   /**
    * @brief Returns the element count for one open attribute.
@@ -608,7 +610,6 @@ protected:
 private:
   std::filesystem::path m_FilePath;
   std::string m_ObjectName;
-  mutable hid_t m_Id = -1;
   hid_t m_ParentId = 0;
 };
 } // namespace nx::core::hdf5

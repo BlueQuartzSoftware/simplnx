@@ -122,15 +122,25 @@ FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
 }
 
 FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)
-
 {
   setFilePath(filepath);
-  setId(fileId);
+  m_FileId = FileIdHandle{fileId};
+}
+
+FileIO& FileIO::operator=(FileIO&& rhs) noexcept
+{
+  if(this != &rhs)
+  {
+    static_cast<void>(FileIO::close());
+    m_FileId = std::move(rhs.m_FileId);
+    GroupIO::operator=(std::move(rhs));
+  }
+  return *this;
 }
 
 FileIO::~FileIO() noexcept
 {
-  FileIO::close();
+  static_cast<void>(FileIO::close());
 }
 
 hid_t FileIO::open() const
@@ -146,23 +156,38 @@ hid_t FileIO::open() const
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     id = H5Fopen(pathStr.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
-  setId(id);
+  storeId(id);
   return id;
 }
 
-void FileIO::close()
+hid_t FileIO::storedId() const
 {
-  // Resolve the identifier before the non-recursive lock. This also serializes
+  return m_FileId.get();
+}
+
+void FileIO::storeId(hid_t id) const
+{
+  static_cast<void>(m_FileId.release());
+  m_FileId = FileIdHandle{id};
+}
+
+Result<> FileIO::close()
+{
+  // Check the stored id before the non-recursive lock. This also serializes
   // destruction with other HDF5 calls.
-  if(isOpen())
+  if(m_FileId.isValid())
   {
-    const hid_t selfId = getId();
+    herr_t status = 0;
     {
       std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Fclose(selfId);
+      status = m_FileId.close();
     }
-    setId(0);
+    if(status < 0)
+    {
+      return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'.", getFilePath().string()));
+    }
   }
+  return {};
 }
 
 std::string FileIO::getName() const

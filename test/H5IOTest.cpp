@@ -946,3 +946,19 @@ TEST_CASE("HDF5 hyperslab sparse overflow fixture candidates", "[simplnx][HDF5][
     });
   }
 }
+
+TEST_CASE("Wrapper close takes the HDF5 lock", "[simplnx][HDF5][concurrency]")
+{
+  const auto path = std::filesystem::temp_directory_path() / ("h5io_close_" + Uuid::GenerateV4().str() + ".h5");
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    std::filesystem::remove(path, error);
+  });
+  auto file = hdf5::FileIO::ReadFile(BuildFixtureFile(path, 1));
+  auto group = file.openGroup("g");
+  auto dataset = group.openDataset("a");
+  REQUIRE(dataset.getId() > 0);
+  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(dataset.close()); }));
+  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(group.close()); }));
+  REQUIRE(BlocksOnApiLock([&]() { static_cast<void>(file.close()); }));
+}

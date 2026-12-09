@@ -9,8 +9,12 @@
 #include <hdf5.h>
 
 #include <filesystem>
+#include <mutex>
+#include <optional>
+#include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -26,6 +30,38 @@ struct HandleFixtureFile
     std::error_code error;
     fs::remove(path, error);
   }
+};
+
+HandleFixtureFile MakeWrapperFixture(const std::string& name)
+{
+  const fs::path directory{unit_test::k_BinaryTestOutputDir.view()};
+  fs::create_directories(directory);
+  return {directory / name};
+}
+
+class FileOwnershipProbe : public hdf5::FileIO
+{
+public:
+  explicit FileOwnershipProbe(hdf5::FileIO&& file)
+  : FileIO(std::move(file))
+  {
+  }
+
+  using FileIO::isOpen;
+
+  hid_t releaseFileId()
+  {
+    const hid_t fileId = getId();
+    setId(0);
+    return fileId;
+  }
+};
+
+class DatasetOwnershipProbe : public hdf5::DatasetIO
+{
+public:
+  using DatasetIO::DatasetIO;
+  using DatasetIO::isOpen;
 };
 
 herr_t CountHdf5Errors(hid_t /*errorStack*/, void* count)
@@ -216,4 +252,89 @@ TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simp
     REQUIRE(result.invalid());
     REQUIRE(count == 0);
   }
+}
+
+TEST_CASE("FileIO: move assignment closes the replaced file", "[simplnx][HDF5][FileIO]")
+{
+  const auto sourceFixture = MakeWrapperFixture("FileMoveSource.h5");
+  const auto targetFixture = MakeWrapperFixture("FileMoveTarget.h5");
+  auto source = hdf5::FileIO::WriteFile(sourceFixture.path);
+  auto target = hdf5::FileIO::WriteFile(targetFixture.path);
+  const hid_t sourceId = source.getId();
+  const hid_t replacedId = target.getId();
+  REQUIRE(H5Iis_valid(sourceId) > 0);
+  REQUIRE(H5Iis_valid(replacedId) > 0);
+  target = std::move(source);
+  REQUIRE(H5Iis_valid(replacedId) == 0);
+  REQUIRE(target.getId() == sourceId);
+  REQUIRE(H5Iis_valid(sourceId) > 0);
+}
+
+TEST_CASE("DatasetIO: a moved-from wrapper does not close the moved id", "[simplnx][HDF5][DatasetIO]")
+{
+  const auto fixture = MakeWrapperFixture("DatasetMove.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  std::optional<hdf5::DatasetIO> target;
+  hid_t datasetId = H5I_INVALID_HID;
+  {
+    auto source = file.createDataset("data");
+    const std::vector<int32> values = {42};
+    REQUIRE(source.writeSpan<int32>({1}, values).valid());
+    datasetId = source.getId();
+    target.emplace(std::move(source));
+  }
+  REQUIRE(H5Iis_valid(datasetId) > 0);
+  REQUIRE(target->getId() == datasetId);
+  target.reset();
+  REQUIRE(H5Iis_valid(datasetId) == 0);
+}
+
+TEST_CASE("DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][DatasetIO]")
+{
+  const auto fixture = MakeWrapperFixture("DatasetRelease.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  hid_t datasetId = H5I_INVALID_HID;
+  {
+    DatasetOwnershipProbe dataset(file.getId(), "data");
+    const std::vector<int32> values = {42};
+    REQUIRE(dataset.writeSpan<int32>({1}, values).valid());
+    datasetId = dataset.getId();
+    REQUIRE(dataset.releaseId() == datasetId);
+    REQUIRE_FALSE(dataset.isOpen());
+    REQUIRE(dataset.releaseId() == H5I_INVALID_HID);
+  }
+  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+  hdf5::DatasetIdHandle owner{datasetId};
+  REQUIRE(H5Iis_valid(owner.get()) > 0);
+}
+
+TEST_CASE("FileIO: close reports success and a second close does nothing", "[simplnx][HDF5][FileIO]")
+{
+  const auto fixture = MakeWrapperFixture("FileClose.h5");
+  FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+  REQUIRE(file.isOpen());
+  const hid_t fileId = file.getId();
+  REQUIRE(file.close().valid());
+  REQUIRE_FALSE(file.isOpen());
+  REQUIRE(H5Iis_valid(fileId) == 0);
+  REQUIRE(file.close().valid());
+  REQUIRE_FALSE(file.isOpen());
+}
+
+TEST_CASE("FileIO: a subclass can still disown its id with setId(0)", "[simplnx][HDF5][FileIO]")
+{
+  const auto fixture = MakeWrapperFixture("FileDisown.h5");
+  hid_t fileId = H5I_INVALID_HID;
+  {
+    FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+    REQUIRE(file.isOpen());
+    fileId = file.getId();
+    REQUIRE(file.releaseFileId() == fileId);
+    REQUIRE_FALSE(file.isOpen());
+  }
+  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+  hdf5::FileIdHandle owner{fileId};
+  REQUIRE(H5Iis_valid(owner.get()) > 0);
 }

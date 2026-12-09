@@ -182,24 +182,37 @@ DatasetIO::DatasetIO(DatasetIO&& other) noexcept = default;
 
 DatasetIO::~DatasetIO() noexcept
 {
-  DatasetIO::close();
+  static_cast<void>(DatasetIO::close());
 }
 
-void DatasetIO::close()
+hid_t DatasetIO::storedId() const
 {
-  // Self-locks the bare H5Dclose leaf call. Invoked by ~DatasetIO, so destroying a
-  // DatasetIO on any thread serializes its close against every other HDF5 C call. The id
-  // is captured before the lock (isOpen() already guarantees it is open) so nothing
-  // lock-taking runs inside the leaf scope.
-  if(isOpen())
+  return m_DatasetId.get();
+}
+
+void DatasetIO::storeId(hid_t id) const
+{
+  static_cast<void>(m_DatasetId.release());
+  m_DatasetId = DatasetIdHandle{id};
+}
+
+Result<> DatasetIO::close()
+{
+  // Check the stored id before the non-recursive lock. This also serializes
+  // destruction with other HDF5 calls.
+  if(m_DatasetId.isValid())
   {
-    const hid_t selfId = getId();
+    herr_t status = 0;
     {
-      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Dclose(selfId);
+      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      status = m_DatasetId.close();
     }
-    setId(0);
+    if(status < 0)
+    {
+      return MakeErrorResult(-20622, fmt::format("Cannot close HDF5 dataset '{}'.", getNamePath()));
+    }
   }
+  return {};
 }
 
 hid_t DatasetIO::open() const
@@ -218,7 +231,7 @@ hid_t DatasetIO::open() const
     const H5ErrorPrintingGuard guard;
     id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
-  setId(id);
+  storeId(id);
   return id;
 }
 
@@ -237,11 +250,11 @@ hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType p
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     {
       const H5ErrorPrintingGuard guard;
-      setId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
+      storeId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
     }
     if(!isOpen()) // dataset does not exist so create it
     {
-      setId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
+      storeId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
     }
   }
 
@@ -313,7 +326,8 @@ DatasetIO& DatasetIO::operator=(DatasetIO&& rhs) noexcept
     return *this;
   }
 
-  close();
+  static_cast<void>(DatasetIO::close());
+  m_DatasetId = std::move(rhs.m_DatasetId);
   m_CompressionLevel = rhs.m_CompressionLevel;
   ObjectIO::operator=(std::move(rhs));
   return *this;
