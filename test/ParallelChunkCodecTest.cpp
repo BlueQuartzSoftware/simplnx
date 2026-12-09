@@ -59,6 +59,7 @@ struct CodecDataset
   {
     const std::lock_guard lock(support::ApiLock());
     file = FileIdHandle{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+    REQUIRE(file.isValid());
     dataset = DatasetIdHandle{H5Dopen(file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
   }
 
@@ -169,10 +170,8 @@ std::vector<std::byte> SerialReadWhole(const fs::path& filePath, usize totalByte
  * @param componentShape Dataset component dimensions.
  * @param chunkShape Tuple-space chunk dimensions.
  * @param h5Type HDF5 element type.
- * @param native Receives the open file and dataset.
+ * @param native CodecDataset that owns the file and dataset and closes both under the HDF5 lock.
  * @param deflateLevel Deflate level from 0 through 9.
- *
- * The caller owns and closes the returned identifiers.
  */
 void CreateEmptyChunkedDeflateDataset(const fs::path& filePath, const std::vector<uint64>& tupleShape, const std::vector<uint64>& componentShape, const std::vector<uint64>& chunkShape, hid_t h5Type,
                                       CodecDataset& native, int deflateLevel = 5)
