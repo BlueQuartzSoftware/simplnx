@@ -11,9 +11,9 @@ Shared utilities use codes that no filter uses. Declare each code as a named con
 preflight and execute for the same condition. Before you use a new code, check that it is unique in the repository and
 in open pull requests (`git grep -nE -- "-47512([^0-9]|$)"`; do not rely on `\b`).
 
-**Example of the broken rule:** `AppendImageGeometry` uses -8201 for separate Y and Z mismatches, `ColorToGrayScale`
-reuses -10704, `CreateAttributeMatrixAction` reuses -5205 and `RenameDataAction` reuses -6601 (issue #1872, which lists
-23 filters). PR #1767 corrected colliding codes in QuickSurfaceMesh Scanline.
+**Example of the broken rule:** `AppendImageGeometry` uses -8201 for separate Y and Z mismatches, and
+`ColorToGrayScale` reuses -10704 (issue #1872, which lists 23 filters; two actions also reuse codes). PR #1767
+corrected colliding codes in one Scanline algorithm.
 
 **Why:** a shared code cannot tell the user, a test or a support engineer which check fired.
 
@@ -31,8 +31,7 @@ loop tests the mask first: cells that the mask excludes are not validated, count
 
 **Example of the broken rule:** `ComputeFZQuaternions` counts out-of-range phases also for masked-out cells and returns
 error -49008 for cells it never uses, so a valid input fails; `ReadEnsembleInfo` swaps the key and the phase group in
-its message (issue
-#1880, which lists wrong or misleading diagnostics in 10 filters).
+its message (issue #1880, which lists wrong or misleading diagnostics in 10 filters).
 
 **Why:** a message with swapped values sends the user to fix the wrong thing, and an error about excluded cells
 fails a run that has no problem.

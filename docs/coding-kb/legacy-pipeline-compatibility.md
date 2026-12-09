@@ -9,8 +9,7 @@ retire a plugin.
 absent. When the key is present, convert it and keep its errors.
 
 **Example of the broken rule:** older pipelines without the later ignore-list keys failed to convert in
-`ErodeDilateBadData`, `FillBadData`, `RequireMinNumNeighbors` and `NeighborOrientationCorrelation`, and without the
-randomization key in `CAxisSegmentFeatures` (PR #1682).
+`ErodeDilateBadData` and three other filters, and without the randomization key in `CAxisSegmentFeatures` (PR #1682).
 
 **Why:** `SIMPLConversion::ConvertParameter()` returns error -571 for a missing key. Discarding all errors instead also
 hides a malformed value that the file does supply.
@@ -36,15 +35,13 @@ filter. Each mapping has a fixture with distinguishable, non-default values. Che
 converted argument against the meaning of the saved field and the parameter that consumes it. When a filter or plugin
 is retired, move its conversions to the replacement first.
 
-**Example of the broken rule:** retiring the ITKImageProcessing plugin dropped its 59 legacy SIMPL filter mappings
-(DiscreteGaussian, ReadImage, WriteImage, ReadImageStack, Median, RescaleIntensity, the morphology filters, ...), and no
-test failed. PR #1752 restored them in `ImageProcessingLegacyUUIDMapping.hpp` and added the coverage test.
+**Example of the broken rule:** retiring the ITKImageProcessing plugin dropped its 59 legacy SIMPL filter mappings,
+and no test failed. PR #1752 restored them in `ImageProcessingLegacyUUIDMapping.hpp` and added the coverage test.
 
-PR #1476 wired the point-cloud input of `InterpolatePointCloudToRegularGridFilter::FromSIMPLJson()` to the Image
-Geometry and its output grid to the Vertex Geometry. In `AppendImageGeometryFilter::FromSIMPLJson()`, the converter
-chosen in PR #1041 retained the input Attribute Matrix name even though the filter selects a geometry. The append test
-in PR #1588 used one container name for both geometries and omitted the input-path assertion. The rotation test in
-that PR also loaded `RotateEulerRefFrameFilter` without checking its four-component axis-angle value.
+In `AppendImageGeometryFilter::FromSIMPLJson()`, the converter chosen in PR #1041 retained the input Attribute Matrix
+name even though the filter selects a geometry. The append test in PR #1588 used one container name for both
+geometries and omitted the input-path assertion. PR #1476 swapped the two geometry selections of another converter, and
+a rotation test in PR #1588 did not check its four-component axis-angle value.
 
 **Why:** a missing mapping stops an old pipeline from converting. A successful load can still leave a default in place
 or assign the wrong value. Both geometry selections have type `DataPath`, and a path to an Attribute Matrix has the

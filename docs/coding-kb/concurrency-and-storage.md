@@ -12,8 +12,7 @@ shared by every instance, and the GUI preflights on one thread while a pipeline 
 around every access, in the constructor, the destructor, `preflightImpl()` and `executeImpl()`.
 
 **Example of the broken rule:** `CropImageGeometry` changes its file-static `s_HeaderCache` without a mutex, and so do
-the caches of `ReadBinaryCTNorthstar`, `ReadVolumeGraphicsFile`, `ReadCSVFile` and `SplitDataArrayByTuple` (issue
-#1876).
+the caches of four other filters (issue #1876).
 
 **Why:** two threads that insert into or erase from one `std::map` at the same time corrupt it.
 
@@ -47,9 +46,8 @@ chunks, of the same store can still race.
   arrays, and call `setParallelizationEnabled(false)` after it, not before.
 
 **Example of the broken rule:** `ComputeAvgOrientations::computeVmfWatsonAverage()` ran workers that wrote the
-per-feature output stores without a gate (PR #1645 made it serial). `ComputeFeatureFaceMisorientation` was fixed in
-PR #1618, and `FeatureFaceCurvature` in PR #1981. `CombineStlFiles` (issue
-#1876), `ConvertOrientations` and `PointSampleEdgeGeometry` still launch workers that write shared stores without a gate.
+per-feature output stores without a gate (PR #1645 made it serial); PRs #1618 and #1981 fixed two more filters.
+`CombineStlFiles` (issue #1876) and two other filters still launch workers that write shared stores without a gate.
 
 **Why:** out-of-core stores do not support concurrent writes, and a race between two writers can lose values without
 an error. Distinct tuple ranges do not make the writes safe.
@@ -103,8 +101,8 @@ count that does not fit ("tuple count", "element count" or "byte count").
 
 **Example of the broken rule:** `DataStore` resize multiplied shapes without overflow checks; for `{2^63, 2}` the count
 wrapped to 0 and the store kept a buffer that did not match its shape (PR #1834). The `DataStore` constructors still
-accept an overflowing tuple shape (issue #1883), and `StringStore` and `ListStore` erase their data when the product
-overflows (issue #1884).
+accept an overflowing tuple shape (issue #1883), and two other stores erase their data when the product overflows
+(issue #1884).
 
 **Why:** a wrapped count allocates a buffer that is too small, and every later index is out of bounds.
 

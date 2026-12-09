@@ -15,9 +15,8 @@ a parameter value (for example **Phase Index**) is checked in preflight. Header 
 Check a file-derived symmetry index before a preview lookup, including the unknown-structure sentinel.
 
 **Example of the broken rule:** `ComputeNumFeatures` indexed its ensemble output with unchecked Feature Phases
-(PR #1766). The Direct algorithms of QuickSurfaceMesh and SurfaceNets transferred selected feature data without the
-bounds check that their Scanline algorithms had (PR #1765). The EBSD reader phase previews indexed orientation operations
-with an unsupported symmetry sentinel, which caused preflight crashes (issue #1867).
+(PR #1766). The EBSD reader phase previews indexed orientation operations with an unsupported symmetry sentinel, which
+caused preflight crashes (issue #1867). PR #1765 fixed two Direct algorithms that skipped the bounds check.
 
 **Why:** a value read from data can be anything; an unchecked index writes or reads out of bounds.
 
@@ -37,9 +36,9 @@ that reaches the dispatch with `GENERATE(from_range(UnitTest::SelectAlgorithmTes
 implementation over bulk transfers, but only when it is not slower in-core (measure in a Release build and record it in
 the pull request).
 
-**Example of the broken rule:** QuickSurfaceMesh Direct and SurfaceNets Direct lacked the feature-transfer bounds check
-of their Scanline algorithms (PR #1765). DBSCAN handled a multi-component mask differently in its two algorithms
-(PR #1766).
+**Example of the broken rule:** QuickSurfaceMesh Direct and one other Direct algorithm lacked the feature-transfer
+bounds check of their Scanline algorithms (PR #1765). DBSCAN handled a multi-component mask differently in its two
+algorithms (PR #1766).
 
 **Why:** a user cannot see which branch ran; two branches that disagree give different results for the same pipeline
 depending on the data size and the storage preferences.
@@ -61,9 +60,8 @@ string or with string operations.
   have a different depth.
 
 **Example of the broken rule:** `CopyDataObject` replaced every matching substring of the name in descendant paths, so
-`Grain/Grain Data` became `New/New Data`. PR #1765 fixed the same pattern in `CropEdgeGeometry`, `RotateSampleRefFrame`,
-`RemoveFlaggedVertices`, `PadImageGeometry`, `ImageGeometryCrop` and `ImageGeometryResample`; the copies failed with
-error -5102.
+`Grain/Grain Data` became `New/New Data`. PR #1765 fixed the same pattern in `CropEdgeGeometry` and five other filters;
+the copies failed with error -5102.
 
 **Why:** a string replacement also changes a parent or child whose name contains the same text, and
 `DataPath({geometryName, "Cell Data", name})` is wrong when the geometry is inside a `DataGroup`.
@@ -89,10 +87,10 @@ replace an earlier one.
 - When independent calls add errors to one list, collect them in a local `std::vector<Error>` and return them only when
   the list is not empty. Never pass `result.errors()` of a valid `Result`.
 
-**Example of the broken rule:** `ReadImage` discarded the warnings of its crop helper (PR #1765); `ReadImageStack`
-dropped the warnings of its substeps, and QuickSurfaceMesh its winding warnings (PR #1767). Issue #1868 lists sub-call
-results and warnings discarded in 22 filters. In issue #2042, `MergeResults` selected success from the combined error
-count, losing an empty failure through image-transfer accumulation and the public filter completion path.
+**Example of the broken rule:** QuickSurfaceMesh dropped its winding warnings (PR #1767; PR #1765 fixed similar
+drops). Issue #1868 lists sub-call results and warnings discarded in 22 filters. In issue #2042, `MergeResults`
+selected success from the combined error count, losing an empty failure through image-transfer accumulation and the
+public filter completion path.
 
 **Why:** a dropped warning hides a changed result from the user; a dropped error turns a failure into a success.
 
@@ -119,8 +117,7 @@ replaces the old one.
 **Example of the broken rule:** **Write DREAM3D-NX File** returned success while its `FileIO` object was still in
 scope, so the destructor closed the file and discarded the result of `H5Fclose()`; an injected close failure still gave
 a valid `Result` (issue #1832; PR #1859 adds `FileIO::closeChecked()`). The same gap is in
-`DataStructureWriter::WriteFile()`, `DREAM3D::AppendFile()` and `DREAM3D::WriteXdmf()` (issue #1853), and in
-`ExtractPipelineToFile`, `WriteGBCDTriangleData`, `WriteNodesAndElementsFiles` and `WriteSPParksSites` (issue #1868).
+`DataStructureWriter::WriteFile()` and two other functions (issue #1853), and in four filters (issue #1868).
 
 **Why:** HDF5 writes buffered metadata when it closes the file, and a stream buffers its last bytes until `flush()`:
 successful writes before that do not prove that the file is complete.
@@ -138,11 +135,10 @@ written and closed without a state check; an atomic-file commit that follows eit
 replacing `std::filesystem::rename()` or `MoveFileExW()`. Close the replacement file's writer before the rename.
 
 **Example of the broken rule:** `AtomicFile::commit()` used a direct `MoveFileExW()` call on Windows, and
-`WriteDREAM3D` used a direct rename for the XDMF file. The out-of-core storage plugin also used a conventional
-replace (`BlueQuartzSoftware/SimplnxOoc#39`). A kernel trace showed the
-Windows Search indexer (`SearchProtocolHost.exe`) opening the destination six microseconds before a failed replace.
-A workload that replaced the same file thousands of times failed in 11 of 17 runs on the CI machine where the
-Windows Search service runs, and in 0 of 8 runs on the one where it is disabled.
+`WriteDREAM3D` used a direct rename for the XDMF file (another case: `BlueQuartzSoftware/SimplnxOoc#39`). A kernel
+trace showed the Windows Search indexer (`SearchProtocolHost.exe`) opening the destination six microseconds before a
+failed replace. A workload that replaced the same file thousands of times failed in 11 of 17 runs on the CI machine
+where the Windows Search service runs, and in 0 of 8 runs on the one where it is disabled.
 
 The following results were measured on NTFS with a `GENERIC_READ` handle open on the destination. The trace recorded the
 indexer's share mode, and its access mask is unknown.
@@ -170,52 +166,34 @@ For other primary errors, it returns the conventional rename error.
 
 ## Write floating-point data as text that reads back to the same value
 
-**Rule:** write floating-point data with fmt `{}` (shortest round-trip text) or `max_digits10` of the type actually
-written. Apply this rule to files, text headers inside binary files, generated code and saved state. Never use `%f`,
-`std::fixed`, `{:.Nf}`, `std::to_string(float|double)`, `digits10` or default stream precision for this data. A precision
-that the user selects or that a file-format specification fixes is an exception; name the applicable contract.
+**Rule:** write floating-point data in files, text headers inside binary files, generated code and saved state with fmt
+`{}` (shortest round-trip text) or `max_digits10` of the type actually written. Never use `%f`, `std::fixed`, `{:.Nf}`,
+`std::to_string(float|double)`, `digits10` or default stream precision for this data. The exception is a precision
+that the user selects or that a file-format specification fixes; name that contract.
 
-**Example of the broken rule:** these writers lose floating-point data (issue #1927):
+**Example of the broken rule:** `WriteAvizoUniformCoordinate::generateHeader()` writes the `BoundingBox` with `%f`,
+including the text header in binary files (PR #1919 fixes this case). `WriteAbaqusHexahedron::writeNodes()` formats
+computed float64 coordinates with `{:.9g}`; float32 inputs do not make the double expressions safe to write with 9
+digits. Issue #1927 lists 14 other places that lose floating-point data (see also issue #1908 item L29, PR #1915 and
+issue #1867).
 
-- `WriteAvizoUniformCoordinate.cpp`, `WriteAvizoUniformCoordinate::generateHeader()`, writes the `BoundingBox` with
-  `%f`, including the text header in binary files. PR #1919 fixes this case.
-- `WriteAvizoRectilinearCoordinate.cpp`, `WriteAvizoRectilinearCoordinate::writeData()`, writes ASCII coordinates with
-  `%f`. `WriteVtkRectilinearGrid.cpp`, `WriteVtkRectilinearGrid::writeCoords()`, does the same (issue #1908 item L29;
-  PR #1915).
-- `WriteLAMMPSFile.cpp`, `WriteLAMMPSFile::operator()()`, writes bounds and atom coordinates with `{:f}`.
-  `WriteINLFile.cpp`, `WriteINLFile::operator()()`, uses fixed stream formatting for header values and data rows.
-- `WriteLosAlamosFFT.cpp`, `WriteChunkedData()` and `WriteDirectData()`, writes Euler angles with `{:.3f}`.
-  `WriteGBCDTriangleData.cpp`, `WriteGBCDTriangleData::operator()()`, uses `{:0.4f}` for angles, normals and areas.
-- `WriteGBCDGMTFile.cpp`, `WriteGBCDGMTFile::operator()()`, uses `%.1f` for misorientation parameters and `%f` for data
-  rows. `WriteStatsGenOdfAngleFile.cpp`, `WriteEulerLine()`, uses fixed stream formatting with precision 8.
-- `WriteNodesAndElementsFiles.cpp`, `WriteValue<T>()`, writes floating-point node data with fixed stream formatting
-  and precision 4.
-- `ConvertHexGridToSquareGrid.cpp`, `Converter::operator()()`, writes `.ang` rows with default stream precision.
-  Its `modifyAngHeaderLine()` calls `StringUtilities::number()` with `digits10` for XSTEP and YSTEP.
-- `Dream3dIO.cpp`, `WriteGeomXdmf()` for `ImageGeom`, writes XDMF origin and spacing with default stream precision.
-  `OStreamUtilities.cpp`, `TupleWriter::write()`, uses 8 digits for float32 and 16 for float64 (issue #1867).
-- `WriteAbaqusHexahedron.cpp`, `writeNodes()`, and `WriteAbaqusCrystalPlasticity.cpp`, `WriteNodes()`, format computed
-  float64 coordinates with `{:.9g}`. Float32 inputs do not make the double expressions safe to write with 9 digits.
-- `wrapping/python/utils/simplnx_utilities.py`, `_encode_float()`, rounds numeric parameters before it generates
-  Python code.
-
-**Why:** fixed decimal places turn small nonzero values into zero. Too few significant digits change a value when a
-reader parses the text. `digits10` describes the decimal-to-binary guarantee, not the binary-to-text-to-binary
-guarantee. Wider arithmetic can require more digits than the input type.
+**Why:** fixed decimal places turn small nonzero values into zero, and too few significant digits change a value when
+a reader parses the text. `digits10` is the decimal-to-binary guarantee, not the binary-to-text-to-binary one. Wider
+arithmetic can need more digits than the input type.
 
 **What to look for:**
 
-- `%f`, `{:f}`, `{:.Nf}`, `std::fixed`, `std::to_string()` or default stream precision on exported floating-point data.
-- `digits10`, or a precision selected from the input type before arithmetic produces a wider type.
-- Text in a binary header, a saved-state string or generated numeric code that passes through display formatting.
+- `%f`, `{:f}`, `{:.Nf}`, `std::fixed`, `std::to_string()`, `digits10` or default stream precision on exported
+  floating-point data.
+- A precision taken from the input type when arithmetic produces a wider type.
+- Display formatting on a binary header, a saved-state string or generated numeric code.
 - Tiny positive values that become zero, or nearby values that become the same text.
-- A claimed precision exception without a named user setting or file-format requirement.
+- A precision exception with no named user setting or file-format requirement.
 
-**Pattern to use:** prefer `fmt::format("{}", value)`, as `WriteVtkStructuredPoints.cpp`,
-`WriteVtkStructuredPoints::operator()()`, writes spacing and origin. For streams, use
-`std::defaultfloat << std::setprecision(std::numeric_limits<T>::max_digits10)` for the type actually written.
-`MhaImageIO.cpp`, `MhaImageIO::writePixelData()`, sets float32 `max_digits10` on a fresh stream with default notation.
-Reset a prior fixed notation explicitly with `std::defaultfloat`. For printf, use
+**Pattern to use:** prefer `fmt::format("{}", value)`, as `WriteVtkStructuredPoints::operator()()` writes spacing and
+origin. For streams, use `std::defaultfloat << std::setprecision(std::numeric_limits<T>::max_digits10)` for the type
+actually written, as `MhaImageIO::writePixelData()` does for float32. Reset a prior fixed notation explicitly with
+`std::defaultfloat`. For printf, use
 `fprintf(file, "%.*g", std::numeric_limits<T>::max_digits10, static_cast<double>(value))` for float32 or float64 `T`.
 
 ## Write floating-point output through a saturating cast
@@ -231,10 +209,10 @@ change and the wider type can hold the exact result. Apply the same type mapping
 an exact result can exceed the widest supported type, check the input bounds before calculating. Document the
 output type and the effect on downstream filters.
 
-**Example of the broken rule:** `ExpImageFilter`, `LogImageFilter`, and `TanImageFilter` previously cast their computed
-results straight to integer output. Exp and Log now produce Float64 for integer input. Tan produces Float32.
-`SquareImageFilter` previously cast the UInt8 square of 16 straight to UInt8. It now returns the exact UInt16 value 256
-and checks the bounds of 64-bit inputs before multiplying (issue #1874).
+**Example of the broken rule:** `ExpImageFilter` and two other math filters previously cast their computed results
+straight to integer output; Exp now produces Float64 for integer input. `SquareImageFilter` previously cast the UInt8
+square of 16 straight to UInt8. It now returns the exact UInt16 value 256 and checks the bounds of 64-bit inputs before
+multiplying (issue #1874).
 
 **Why:** a `static_cast` of NaN or an out-of-range floating-point value to an integer type is undefined behavior.
 
@@ -246,89 +224,80 @@ error and the clipping warning of `SmoothingRecursiveGaussianImageFilter` and `C
 
 ## Decide NaN and infinity handling by where the value comes from
 
-**Rule:** NaN and positive and negative infinity (nonfinite values) are handled by where the value comes from:
+**Rule:** handle NaN and positive and negative infinity (nonfinite values) by their source:
 
-- **Parameter values.** Floating-point `NumberParameter` and `VectorParameter` checks reject NaN and infinity
-  by default. A parameter can explicitly allow them when the filter documentation defines their meaning.
-  Other parameter types apply their own validation, for example to allow NaN in a floating-point fill value.
-- **Values read from a file:** the reader rejects a nonfinite value where the format requires a finite one, with an
-  error that names the file and the field. Header values are available in preflight: check signed header dimensions
-  before converting them to a shape, and require finite, positive steps before creating a geometry. Keep an explicit
-  format-specific zero default only where the reader documents it. For image origins, image spacing and rectilinear
-  bounds, see [Validate geometry metadata before assigning it](geometry.md#validate-geometry-metadata-before-assigning-it).
-- **Floating-point input arrays.** The caller is responsible for supplying data suitable for the filter. Do not add a
-  parameter, validation pass, warning or error solely to detect or report NaN or infinity in the user's array.
-  Keep the checks required to compute valid indices and perform safe conversions. Apply the same arithmetic on
-  in-memory and out-of-core paths.
-- **Element-wise floating-point results.** Element-wise math can produce an IEEE result such as NaN from the square
-  root of a finite negative value. When integer input can produce a fraction or NaN, the output type is floating point.
+- **Parameter values.** Floating-point `NumberParameter` and `VectorParameter` checks reject them unless the parameter
+  explicitly allows them and the filter documentation defines their meaning. Other parameter types apply their own
+  validation, for example to allow NaN in a floating-point fill value.
+- **Values read from a file:** reject a nonfinite value where the format requires a finite one, with an error that
+  names the file and the field. In preflight, check signed header dimensions before converting them to a shape, and
+  require finite, positive steps before creating a geometry. Keep an explicit format-specific zero default only where
+  the reader documents it. For image origins, image spacing and rectilinear bounds, see
+  [Validate geometry metadata before assigning it](geometry.md#validate-geometry-metadata-before-assigning-it).
+- **Floating-point input arrays.** The caller supplies suitable data. Add no parameter, validation pass, warning or
+  error only to detect or report nonfinite values in the user's array. Keep the checks needed for valid indices and
+  safe conversions, and use the same arithmetic on in-memory and out-of-core paths.
+- **Element-wise floating-point results** can be NaN, for example the square root of a finite negative value. When
+  integer input can produce a fraction or NaN, the output type is floating point.
 - **A computed value written to an integer output:** see
   [Write floating-point output through a saturating cast](#write-floating-point-output-through-a-saturating-cast).
 - **A result that is undefined for degenerate input** (a zero-length vector, an all-zero quaternion) is NaN in a
   floating-point output, and the documentation says so. It is not reported as bad input data.
 
-These rules apply to new filters and to filters a change already fixes; changing an existing filter's output type or
+These rules apply to new filters and to filters a change already fixes. Changing an existing filter's output type or
 failure behavior to meet them is a breaking change that its pull request names.
 
 **Example of the broken rule:** **Compute Bounding Box Stats** gives two different wrong answers for Float32 values
-{NaN, 1, 2}: the in-core algorithm treats NaN as equal to every value (`Equivalent()` in
-`ComputeBoundingBoxStatsDirect`) and reports one unique value and a NaN median, and the out-of-core algorithm sorts with
-`operator<`, which is undefined when a value is NaN (issue #1867). **Compute Array
-Histogram** groups values with the same equality test, and the shared statistics helpers in `StatisticsCalculations.hpp`
-and `HistogramUtilities.hpp` sort and key floating-point values with `operator<`. `ComputeArrayMinMax` is not NaN-aware
-(issue #1874). **Invert Intensity Image** accepts a NaN **Maximum** and writes 0 to every integer pixel (issue #1873).
-The EBSD readers passed unchecked header dimensions and steps to Image Geometry creation (issue #1877).
+{NaN, 1, 2}. In-core, `Equivalent()` in `ComputeBoundingBoxStatsDirect` treats NaN as equal to every value (one unique
+value, NaN median). Out-of-core, the `operator<` sort is undefined with NaN (issue #1867). Issues #1873, #1874 and
+#1877 record similar defects.
 
-In #2026, both copies of the MultiThresholdObjects custom-mask test tried values far beyond the integer limits.
-Both passed while preflight accepted NaN for integer masks, as well as `2^63` for int64 and `2^64` for uint64.
-Converting either integer maximum to float64 rounds it up to the first invalid value. Test that exact value
-and the adjacent representable float64 on the valid side.
+In #2026, both copies of the MultiThresholdObjects custom-mask test used values far beyond the integer limits and
+passed while preflight accepted NaN for integer masks, `2^63` for int64 and `2^64` for uint64. Each integer maximum
+rounds up to that first invalid value in float64. Test it and the adjacent representable float64 on the valid side.
 
-**Why:** ordered comparisons with NaN are false. Sorting a mixture of NaNs and finite values with ordinary less-than
-comparisons can violate the ordering the sort requires. Converting NaN or infinity to an integer is undefined behavior.
-Guard these operations where they occur.
+**Why:** ordered comparisons with NaN are false, so a less-than sort over NaNs and finite values can break the
+ordering the sort requires, and converting NaN or infinity to an integer is undefined behavior. Guard these
+operations where they occur.
 
 **What to look for:**
 
 - `std::sort`, `std::stable_sort`, `std::map`, `std::set` or `std::unique` over floating-point input values;
-- an equivalence written as `!(a < b) && !(b < a)` on floating-point values;
+- `!(a < b) && !(b < a)` as a floating-point equivalence;
 - a threshold, tolerance or bin index computed from an input value with no finiteness test;
 - a parameter check written as `value < 0` or `value <= 0`, which NaN passes;
-- a header dimension or step passed to `CreateImageGeometryAction` without a sign and finiteness check.
+- an unchecked header dimension or step passed to `CreateImageGeometryAction`.
 
 **Pattern to use (issue #1874):**
 
-- Otsu Multiple Thresholds fits the histogram using finite, mask-selected samples. Test the labels of the finite
-  samples with a NaN first and with it later. The filter makes no guarantee about the label of a nonfinite input.
-- Threshold Maximum Connected Components uses finite intensities for its search bounds and assigns Outside Value to
-  nonfinite pixels. If no finite samples exist, fill with Outside Value. Upper Boundary is a finite numeric cutoff. If the cutoff is below the lowest finite pixel value after native conversion, fill with Outside Value and issue one warning.
-- Write Image preserves raw floating-point pixels. In color-table mode, finite values establish the palette range.
-  Masked pixels use the mask color. Unmasked nonfinite pixels use the first palette color, including when there are
-  no finite samples.
+- Otsu Multiple Thresholds fits the histogram to finite, mask-selected samples and guarantees no label for a
+  nonfinite input. Test the labels of the finite samples with a NaN first and with it later.
+- Threshold Maximum Connected Components takes its search bounds from finite intensities and assigns Outside Value to
+  nonfinite pixels, or to every pixel when no finite samples exist. Upper Boundary is a finite numeric cutoff. If it
+  is below the lowest finite pixel value after native conversion, fill with Outside Value and issue one warning.
+- Write Image preserves raw floating-point pixels. In color-table mode, finite values set the palette range, masked
+  pixels use the mask color, and unmasked nonfinite pixels use the first palette color, even with no finite samples.
 
 ## Copy every field that sets behavior when you clone an object
 
 **Rule:** the `clone()` of an action or a parameter keeps all of its configuration. Pipeline node `deepCopy()` and
-`copySegment()` keep persistent settings, including comments and disabled state. Pipeline value operations also keep
-the pipeline's disabled state. When a constructor gets a new argument, update the copy paths in the same change.
-Test copies with values that are not the defaults. For actions, apply the original and copy to separate
-`DataStructure`s and compare. For pipeline nodes, check the copied settings and serialized JSON, then change the
-copy's metadata and verify that the source keeps its values. Pipeline copy construction and copy assignment share
-child nodes with the source. Move construction and move assignment transfer the existing child nodes. Preserve
-these contracts when adding fields.
+`copySegment()` keep persistent settings, including comments and disabled state, and pipeline value operations keep
+the pipeline's disabled state. Update the copy paths in the same change that adds a constructor argument. Test copies
+with non-default values. For actions, apply the original and the copy to separate `DataStructure`s and compare. For
+pipeline nodes, check the copied settings and serialized JSON, then change the copy's metadata and verify that the
+source is unchanged. New fields keep the existing contracts: Pipeline copy construction and copy assignment share
+child nodes with the source, and move construction and move assignment transfer them.
 
-**Example of the broken rule:** five geometry-creation actions (`CreateGeometry1DAction`, `CreateGeometry2DAction`,
-`CreateGeometry3DAction`, `CreateRectGridGeometryAction`, `CreateVertexGeometryAction`) lost their created geometry path
-when cloned (PR #802). PR #1838 added length units to geometry creation, and a cloned `CreateImageGeometryAction`
-reverted to Micrometer. Pipeline filter copies lost comments and disabled state; Pipeline copies, segments and value
-operations lost disabled state. Placeholder filters also lost their current disabled state when copied (issue #1807).
+**Example of the broken rule:** five geometry-creation actions, among them `CreateGeometry1DAction`, lost their created
+geometry path when cloned (PR #802). A cloned `CreateImageGeometryAction` reverted to Micrometer, losing the length
+unit that PR #1838 added. Issue #1807 lists the pipeline copy paths that lost comments or disabled state.
 
-**Why:** the framework copies actions and parameters through `clone()` (see `AnyCloneable`) with no visible call at
-the filter. The DREAM3D writer uses pipeline copy paths to embed the pipeline. A field that a copy loses can change
-the output or replay behavior without an error.
+**Why:** the framework copies actions and parameters through `clone()` (see `AnyCloneable`) with no call visible in
+the filter, and the DREAM3D writer embeds the pipeline through its copy paths. A lost field silently changes the
+output or replay behavior.
 
-**What to look for:** a constructor that gets a new argument while its copy paths are not part of the change; a
-pipeline copy that copies only the wrapped filter and arguments; a placeholder copy that restores stale JSON state.
+**What to look for:** a new constructor argument without copy-path changes; a pipeline copy of only the wrapped filter
+and arguments; a placeholder copy that restores stale JSON state.
 
 **Pattern to use:**
 
@@ -337,10 +306,10 @@ return std::make_unique<CreateImageGeometryAction>(getCreatedPath(), m_Dims, m_O
                                                    m_Units);
 ```
 
-For pipeline nodes, copy persistent metadata explicitly through the existing accessors. Read a placeholder's current
-disabled flag from the node, because it can differ from the saved JSON. Do not copy the complete
-`AbstractPipelineNode` base: parent pointers, observers and cached execution results belong to the current node.
-`test/PipelineSaveTest.cpp` covers independent node copies and the existing shared-child Pipeline value operations.
+For pipeline nodes, copy persistent metadata through the existing accessors, and read a placeholder's current
+disabled flag from the node, not the saved JSON. Do not copy the whole `AbstractPipelineNode` base: parent pointers,
+observers and cached execution results belong to the current node. `test/PipelineSaveTest.cpp` covers independent
+node copies and the shared-child Pipeline value operations.
 
 ## Determine symmetry support from Crystal Structures, not phase numbers
 
@@ -349,9 +318,8 @@ supported symmetry. Apply this distinction to computations and support warnings.
 eligibility policies separate from symmetry support.
 
 **Example of the broken rule:** ComputeSlipTransmissionMetrics skipped cubic material at phase 2;
-ComputeBoundaryStrengths warned for cubic phase 2 but missed noncubic phase 1. Evidence: #1861 (BUG: C01:
-Copy-paste index drift in 15 filters), PR #1919 (BUG: Fix copy-paste index drift in 15 filters), and #1880 finding
-#3.
+ComputeBoundaryStrengths warned for cubic phase 2 but missed noncubic phase 1. Evidence: #1861 and PR #1919
+(copy-paste index drift in 15 filters), and #1880 finding #3.
 
 **Why:** a phase number identifies an ensemble tuple; it does not encode that tuple's crystal structure.
 
@@ -372,8 +340,7 @@ lookup uses the original counting parameters and classification policy, then rea
 
 **Example of the broken rule:** ComputeArrayHistogramByFeature used an unscaled bin offset;
 ComputeArrayHistogram's Direct and Scanline lookups inferred an edge sequence. For ranges `{0,2,2,4}`, mode 2 must
-select `{2,4}`, not `{2,2}` or `{2,3}`. Evidence: #1861 (BUG: C01: Copy-paste index drift in 15 filters) and PR
-#1919 (BUG: Fix copy-paste index drift in 15 filters).
+select `{2,4}`, not `{2,2}` or `{2,3}`. Evidence: #1861 and PR #1919 (copy-paste index drift in 15 filters).
 
 **Why:** paired storage repeats interior boundaries, and integer bounds can truncate the counting width. An
 edge-based interpretation selects the wrong interval.

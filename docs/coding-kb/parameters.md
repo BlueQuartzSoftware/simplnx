@@ -16,9 +16,7 @@ saved pipelines can no longer use. When the code means "number of tuples", call 
 returns tuples times components.
 
 **Example of the broken rule:** **Write STL File** accepted a one-component phase array although it reads two phases per
-face (PR #1763). PR #1766 added the missing declarations to eight more filters: ComputeVertexToTriangleDistances,
-ComputeShapesTriangleGeom, ComputeShapes, ComputeFeaturePhasesBinary, ComputeKMeans, ComputeKMedoids, ComputeNumFeatures
-and DBSCAN.
+face (PR #1763). PR #1766 added the missing declarations to eight more filters.
 
 **Why:** without the declaration, a three-component array with the right number of tuples passes preflight, and the
 algorithm reads it with the wrong stride: wrong output, or a read past the end.
@@ -42,8 +40,8 @@ cannot handle `bool`, and do not allow `int8` when the algorithm stores face ind
 
 **Example of the broken rule:** `InterpolatePointCloudToRegularGrid` created outputs of the source type, but execute
 required `float64`, and a Boolean input reached a dispatch that did not support it (PR #1763). `ComputeNumFeatures`
-accepted types beyond its `Int32Array` implementation (PR #1766). `RegularGridSampleSurfaceMesh` cast its output storage
-to the input label type (PR #1765).
+accepted types beyond its `Int32Array` implementation (PR #1766). PR #1765 fixed a filter that cast its output storage
+to the input label type.
 
 **Why:** a type that preflight accepts and execute cannot handle fails only at run time, with a `std::bad_cast` or a
 wrong result.
@@ -100,7 +98,7 @@ defaults and parameter links, with `to_underlying(Enum::Value)`, never with a ra
 of the choices and of the enum values stable: a saved pipeline stores the index. When the enum values are not the
 indices, map the index through a lookup; never `static_cast` a choice index to the enum.
 
-**Example of the broken rule:** `ReadBinaryCTNorthstar`, `ReadImageFilter` and `ImportFijiMontageFilter` used to cast a
+**Example of the broken rule:** `ReadBinaryCTNorthstar`, `ReadImageFilter` and one other filter used to cast a
 **Length Unit** choice index straight to `IGeometry::LengthUnit` (issue #1878). `LengthUnit::Unspecified` is 100, but
 it is choice index 27, so the cast gives the wrong unit.
 

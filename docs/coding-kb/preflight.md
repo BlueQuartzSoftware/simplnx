@@ -5,48 +5,41 @@ check on a filter's inputs.
 
 ## Run a filter, not its algorithm
 
-**Rule:** a filter checks its inputs in one place: parameter validation and `preflightImpl()`. The algorithm class (the
-class that the filter's `executeImpl()` constructs and runs) relies on those checks and does not repeat them, because
-`IFilter::execute()` runs them before every `executeImpl()` and a second copy would check the same inputs twice on
-every run. An algorithm class is therefore not an entry point for other code. Code that needs a filter's work (another
-filter, an algorithm or a test) constructs the filter and runs it: `IFilter::execute()` validates the arguments and
-runs `preflightImpl()` before `executeImpl()`, and returns the preflight errors when they fail. `ReadImageStack` runs
-`ReadImageFilter` this way for each file of the stack.
+**Rule:** a filter checks its inputs only in parameter validation and `preflightImpl()`, which `IFilter::execute()`
+runs before every `executeImpl()`. The algorithm class (the class that `executeImpl()` constructs and runs) does not
+repeat those checks and is not an entry point for other code. Code that needs a filter's work (another filter, an
+algorithm or a test) runs the filter, as `ReadImageStack` runs `ReadImageFilter` for each file, and
+`IFilter::execute()` returns any preflight errors.
 
-- The algorithm still checks what preflight cannot see: array values used as indices, such as feature ids and phases,
-  and the result of every read and write (a file can change after preflight).
-- A count that an upstream filter computes in execute is only a placeholder in preflight: `QuickSurfaceMeshFilter`
-  creates its Triangle Geometry with 0 faces. Do not reject that placeholder in preflight; a check that needs the final
-  count (an empty mesh, for example) runs in execute, as `SliceTriangleGeometryFilter` does with warning -62105.
-- Do not call `IFilter::preflight()` before `IFilter::execute()`; `execute()` runs preflight itself. Call `preflight()`
-  on its own only when the caller needs the preflight result without running the filter.
-- Construct an algorithm class directly from other code only in the rare case where its filter cannot do the work.
-  That caller then establishes every precondition that the filter's parameters and preflight would have checked, and a
-  comment at the call names them.
-- Document what the algorithm relies on with `@pre`, written as properties of its inputs
+- The algorithm still checks what preflight cannot see: array values used as indices (feature ids, phases) and the
+  result of every read and write, because a file can change after preflight.
+- Do not reject in preflight a count that an upstream filter computes in execute: `QuickSurfaceMeshFilter` creates its
+  Triangle Geometry with 0 faces as a placeholder. Check the final count (an empty mesh, for example) in execute, as
+  `SliceTriangleGeometryFilter` does with warning -62105.
+- Do not call `IFilter::preflight()` before `IFilter::execute()`, which runs preflight itself. Call `preflight()` alone
+  only to get the preflight result without running the filter.
+- Construct an algorithm class directly only in the rare case where its filter cannot do the work. The caller then
+  establishes every precondition that the filter's parameters and preflight would check, and a comment at the call
+  names them.
+- Document the algorithm's assumptions with `@pre`, written as properties of its inputs
   (`@pre Epsilon and MinPoints are positive.`).
-- Test an input check through the filter and assert its error code. Construct the algorithm in a test only when the
-  test needs something that the filter hides, and then pass it inputs that preflight accepts.
-- A report that an algorithm accepts an input that its filter's preflight rejects, when the algorithm is called
-  without the filter, is not a defect. Issue #1887 reported this for the DBSCAN Epsilon; only its NaN case was a
-  defect, because the preflight check `Epsilon <= 0` lets a NaN through.
+- Test an input check through the filter and assert its error code. A test constructs the algorithm only for
+  something the filter hides, with inputs that preflight accepts.
+- An algorithm that, called without its filter, accepts an input that the filter's preflight rejects is not a defect.
+  Issue #1887 reported this for the DBSCAN Epsilon; only its NaN case was a defect, because the preflight check
+  `Epsilon <= 0` lets a NaN through.
 
-**Example of the broken rule:** an algorithm's `operator()()` called the same static `ValidateInputs()` that its
-filter's `preflightImpl()` had already called, so every run checked its inputs twice. During the review of PR #1763, a new empty-mesh check in preflight broke every pipeline that used **Create Surface Mesh
-(QuickMesh)**, **Create Surface Mesh (Surface Nets)** or M3C before it ran.
+**Example of the broken rule:** an algorithm's `operator()()` repeated the `ValidateInputs()` call of its filter's
+`preflightImpl()`. In the review of PR #1763, a new preflight empty-mesh check broke every pipeline that ran
+**Create Surface Mesh (QuickMesh)** or **Create Surface Mesh (Surface Nets)** before it.
 
-**Why:** `IFilter::execute()` always runs preflight before `executeImpl()`, so an input check in the algorithm never
-fails for a caller that runs the filter; it only costs time on every run and adds a second error code and message for
-one condition. A caller that bypasses the filter also bypasses parameter validation, which the algorithm cannot
-replace.
+**Why:** an algorithm check never fails for a caller that runs the filter, so it only costs time and adds a second error
+code and message for one condition. A caller that bypasses the filter also bypasses parameter validation, which the
+algorithm cannot replace.
 
-**What to look for:**
-
-- An algorithm that repeats a parameter or preflight check, including a static `ValidateInputs()` that both
-  `preflightImpl()` and `operator()()` call.
-- Code outside a filter that constructs the filter's algorithm class instead of running the filter.
-- A test that calls an algorithm's `operator()()` to reach an input check.
-- A preflight check that rejects a count that an upstream action sets to 0 on purpose.
+**What to look for:** an algorithm that repeats a parameter or preflight check; an algorithm class constructed outside
+its filter, including by a test to reach an input check; a preflight check that rejects a count that an upstream action
+sets to 0 on purpose.
 
 **Pattern to use:**
 
@@ -73,8 +66,8 @@ if(executeResult.result.invalid())
 Do not repeat a parameter or preflight check in the filter's `executeImpl()` or in its algorithm class.
 
 **Example of the broken rule:** PR #1535 removed geometry and Attribute Matrix existence checks that
-`ComputeFeatureSizesFilter`, `ComputeFeaturePhasesFilter` and `ErodeDilateBadDataFilter` repeated in preflight although
-their parameters already made them.
+`ComputeFeatureSizesFilter`, `ComputeFeaturePhasesFilter` and one other filter repeated in preflight although their
+parameters already made them.
 
 **Why:** a repeated check adds a second error code and message for one condition, and a check placed too late lets the
 user run a pipeline that preflight could have rejected.
@@ -89,41 +82,37 @@ value-dependent checks in the algorithm.
 
 **Rule:**
 
-- **An element array that the filter only reads** has one tuple per geometry element (cells, faces, edges or
-  vertices). It may live in any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node
-  geometries compare `getNumberOfTuples()` with `getNumberOfFaces()`, `getNumberOfEdges()` or `getNumberOfVertices()`.
-  Get the cell count from the geometry, never from `getCellData()->getNumberOfTuples()`.
-- **Sibling inputs** that the algorithm reads with the same index have the same tuple count:
-  `CheckArraysHaveSameTupleCount()`. Include an optional input (a mask) only when its option is on.
-- **Scans stacked into one Image Geometry:** compare every selected scan's columns and rows separately with the
-  first scan, using header-only reads in preflight. Recheck the loaded scan against the destination geometry before
-  copying cell data, because the file can change after preflight. Equal point counts do not imply equal dimensions.
+- **An element array that the filter only reads** has one tuple per geometry element (cell, face, edge or vertex), in
+  any Attribute Matrix. For Image and RectGrid cells use `ValidateCellTupleCount()`; for node geometries compare
+  `getNumberOfTuples()` with `getNumberOfFaces()`, `getNumberOfEdges()` or `getNumberOfVertices()`. Take the cell
+  count from the geometry, never from `getCellData()->getNumberOfTuples()`.
+- **Sibling inputs** read with the same index have the same tuple count (`CheckArraysHaveSameTupleCount()`). Include an
+  optional input (a mask) only when its option is on.
+- **Scans stacked into one Image Geometry:** in preflight, read only the headers and compare each scan's columns and
+  rows separately with the first scan's; equal point counts do not imply equal dimensions. Recheck each loaded scan
+  against the destination geometry before copying, because the file can change after preflight.
 - **Outputs sized from an Attribute Matrix:** every input that sets the loop count has that matrix's tuple count.
 - **A filter that changes Feature Ids, their sibling cell arrays or the Feature Attribute Matrix in place** requires
-  Feature Ids in the geometry's own Cell Attribute Matrix. Check membership by object ID, not by path: one DataObject
-  can have several DataPaths. Use `ValidateArrayInGeometryCellData()`, `ValidateArraysInGeometryCellData()` and
-  `ValidateFeatureAttributeMatrixInGeometry()`, then `MapToGeometryCellDataPath()` before the algorithm compares paths
-  or finds sibling arrays. Check the ignored arrays only when the selected operation uses them. A Feature Attribute
-  Matrix that a removal uses is a direct child of the selected geometry and differs from its Cell Attribute Matrix.
+  Feature Ids in the geometry's own Cell Attribute Matrix. Check membership by object ID, not by path, because one
+  DataObject can have several DataPaths: use `ValidateArrayInGeometryCellData()`, `ValidateArraysInGeometryCellData()`
+  and `ValidateFeatureAttributeMatrixInGeometry()`, then `MapToGeometryCellDataPath()` before the algorithm compares
+  paths or finds sibling arrays. Check the ignored arrays only when the selected operation uses them. A Feature
+  Attribute Matrix that a removal uses is a direct child of the selected geometry and differs from its Cell Attribute
+  Matrix.
 
 Every message names both paths and both counts.
 
-**Example of the broken rule:** `AddBadData` did not check its Boundary Euclidean Distances input against the
-geometry's cell count, nor did `ComputeFeatureSizes` and `WriteINLFile` (PR #1840). `ErodeDilateBadData`, `FillBadData`
-and `RemoveFlaggedFeatures` took the arrays to change from `featureIds.getParent()` without checking that parent, and
-compared selected paths as strings (PR #1829). `ReadH5OimDataFilter` and `ReadH5EspritDataFilter` sized a volume from
-only the first scan, then copied that many points from smaller later scans without rejecting them (issue #1882).
+**Example of the broken rule:** `AddBadData` and two other filters did not check an input against the geometry's cell
+count (PR #1840). `ErodeDilateBadData` and two other filters found the arrays to change through an unchecked
+`featureIds.getParent()` and compared paths as strings (PR #1829). Two multi-scan readers sized a volume from the
+first scan only, then copied that many points from smaller later scans (issue #1882).
 
-**Why:** an array with the wrong tuple count is indexed past its end or reads unrelated tuples. A path comparison misses
-an array selected through another path to the same Attribute Matrix, and an unrelated parent selects the wrong arrays
-to change.
+**Why:** an array with the wrong tuple count is read past its end or at unrelated tuples, and an unrelated parent
+selects the wrong arrays to change.
 
-**What to look for:**
-
-- A geometry-indexed input checked only against its siblings, or not at all.
-- A multi-scan reader that checks only the first header or compares only the product of columns and rows.
-- `featureIdsPath.getParent()` used to find the arrays to change.
-- `==` between selected `DataPath`s to decide membership.
+**What to look for:** a geometry-indexed input checked only against its siblings, or not at all; a multi-scan reader
+that checks only the first header or the product of columns and rows; `featureIdsPath.getParent()` used to find the
+arrays to change; `==` between selected `DataPath`s to decide membership.
 
 **Pattern to use:** `ValidateCellTupleCount()`, `CheckArraysHaveSameTupleCount()` and the membership helpers in
 `simplnx/Utilities/DataArrayUtilities.hpp`, as `RemoveFlaggedFeaturesFilter` uses them.
@@ -134,43 +123,40 @@ to change.
 
 ## Validate derived parameter values in preflight
 
-**Rule:** after parameter validation, `preflightImpl()` checks the derived values it can calculate safely from
-the inputs. Accept `min <= max` when the operation defines equal bounds. Write floating-point comparisons so
-that NaN fails the check. Before casting a value to a selected array's element type, check that the value fits
-that type. A direction or axis parameter uses a nonzero default, and preflight rejects a zero-length vector.
-Pass each parameter to the algorithm's input values and use it to change the operation. Remove unused parameters.
-When a filter stores the random seed it used, the algorithm uses that same seed so the stored seed reproduces the output.
+**Rule:** after parameter validation, `preflightImpl()` checks every derived value it can safely calculate from the
+inputs.
 
-Validate the derived representation as well as the parameter value. For radii and dimensions, check derived widths,
-signed coordinate and loop limits, padded extents, element counts and byte counts before the affected arithmetic or
-allocation. If an index depends on an input size, check `0 <= index < count` for every array or axis it selects.
-Use the count directly to keep the check valid when the input is empty. For integer destinations, do not use a rounded
-floating-point representation of the maximum as an inclusive upper bound. When fractional conversion is supported,
-validate the effective value and check related values in the type the consumer uses. Preserve supported equality.
-Validate and normalize direction parameters with arithmetic that remains safe for finite nonzero directions, then
-use that normalized value.
+- Accept `min <= max` when the operation defines equal bounds. Write floating-point comparisons so that NaN fails them.
+- Before casting a value to a selected array's element type, check that it fits that type. For integer destinations,
+  do not use a rounded floating-point maximum as an inclusive upper bound.
+- For radii and dimensions, check derived widths, signed coordinate and loop limits, padded extents, and element and
+  byte counts before the arithmetic or allocation that uses them.
+- Check an index that depends on an input size as `0 <= index < count` for every array or axis it selects. Compare
+  with the count directly so the check stays valid for an empty input.
+- When fractional conversion is supported, validate the converted value, check related values in the type the
+  consumer uses, and preserve supported equality.
+- A direction or axis parameter has a nonzero default, and preflight rejects a zero-length vector. Normalize it as the
+  pattern below does, safely for every finite nonzero direction, then use the normalized value.
+- Every parameter reaches the algorithm and changes the operation; remove unused parameters. When a filter stores the
+  random seed it used, the algorithm uses that seed so the stored seed reproduces the output.
 
-**Example of the broken rule:** `CreateDataArrayAdvanced` converted negative or fractional tuple dimensions to `usize`;
-`InitializeData` accepted a reversed random range; `SliceTriangleGeometry` accepted an invalid slice spacing (all
-PR #1763); SurfaceNets accepted a negative smoothing distance and iteration count (PR #1765). `WhiteTopHatImageFilter`
-and `BinaryDilateImageFilter` narrowed unsigned radii before constructing kernels, and the constructor also used
-unchecked derived sizes; `BinaryProjectionImageFilter` checked against rounded Float64 integer maxima;
-`WriteGBCDGMTFileFilter` checked a phase against GBCD tuples but also used it to index Crystal Structures;
-`ComputeGBCDPoleFigureDirect` normalized Float32 axes through a squared magnitude that can overflow for finite
-components (issue #1873).
+**Example of the broken rule:** `CreateDataArrayAdvanced` converted negative or fractional tuple dimensions to `usize`,
+and PR #1763 fixed two more filters; PR #1765 fixed a negative smoothing distance and iteration count.
+`WhiteTopHatImageFilter` narrowed unsigned radii before constructing kernels and used unchecked derived sizes. Issue
+#1873 lists four more filters with derived-value defects.
 
-**Why:** a cast of an out-of-range or NaN value is undefined behavior, and `value < 0` alone lets NaN through. A value
-can also fit its declared type while its derived size, converted value or contextual index is invalid, and a finite
-vector can overflow during normalization; checking only the original value leaves these failures reachable.
+**Why:** casting an out-of-range or NaN value is undefined behavior, and `value < 0` alone lets NaN through. A valid
+value can still give an invalid derived size, converted value or index, and a finite vector can overflow during
+normalization.
 
-**What to look for:** a `static_cast` of a parameter before a domain check; `if(value < 0)` on a floating-point value; a
-zero step; an unchecked `min`/`max` pair. Look for a fill or replacement value cast to the selected array type
-without a range check, and for parameters that do not reach the algorithm. Also:
+**What to look for:**
 
+- a `static_cast` of a parameter, fill or replacement value before a range check; `if(value < 0)` on a floating-point
+  value; a zero step; an unchecked `min`/`max` pair; a parameter that does not reach the algorithm;
 - radius-derived widths, padding, products or signed loop endpoints computed before validation;
-- one selector used with several arrays but checked against only one count; an upper bound written as `count - 1`;
-- integer-range guards using floating-point `max()` values; relations checked only before conversion;
-- a direction check followed by normalization that squares components in a narrow type.
+- a selector checked against only one of the counts it indexes; an upper bound written as `count - 1`;
+- integer-range guards using floating-point `max()`; relations checked only before conversion;
+- normalization that squares components in a narrow type.
 
 **Pattern to use:**
 
@@ -185,10 +171,9 @@ tupleDims.push_back(static_cast<usize>(dim));
 ```
 
 `ValidateKernelRadius()` in `simplnx/Utilities/ImageProcessing/StructuringElement.hpp` and `ValidateMorphologyLayout()`
-in `MorphologyEngine.hpp` validate derived sizes without constructing the kernel or allocating image values. Check each
-contextual count before access and each relation after safe conversion. For a direction, first reject nonfinite
-components and the zero vector, scale by the largest absolute component, and normalize the scaled vector with
-sufficiently wide arithmetic.
+in `MorphologyEngine.hpp` validate derived sizes without constructing the kernel or allocating image values. For a
+direction, reject nonfinite components and the zero vector, scale by the largest absolute component, and normalize the
+scaled vector with wide enough arithmetic.
 
 ## Never throw in preflight
 
@@ -213,7 +198,7 @@ the application. In preflight:
 **Example of the broken rule:** a `StringArray` selection passed parameter validation and caused `std::bad_cast` in
 `ConvertDataFilter::preflightImpl()` (issues #1821 and #1833). The parameter now rejects that selection before
 the filter reads it as an `IDataArray`. `CropEdgeGeometry` cast every child of an Attribute Matrix by reference
-(PR #1765). QuickSurfaceMesh dereferences a missing Cell Attribute Matrix (issue #1843).
+(PR #1765). Another filter dereferences a missing Cell Attribute Matrix (issue #1843).
 
 **Why:** `getDataRefAs<T>()` throws `std::out_of_range` for a missing path and `std::bad_cast` for another type.
 
@@ -226,40 +211,36 @@ the selection as `IArray`, and the per-kind handling in `CropEdgeGeometryFilter`
 
 ## Do not allocate or read array data in preflight
 
-**Rule:** preflight runs every time a parameter changes in the GUI, on arrays whose stores are usually placeholders. Its
-memory may grow with metadata and short previews, but not with the element data of an array.
+**Rule:** preflight runs on every parameter change in the GUI, usually on placeholder stores. Its memory may grow with
+metadata and short previews, never with an array's element data.
 
-- Declare every output through an action. In preflight an action does not allocate element storage:
-  `CreateArrayAction` and the array-creation paths of the geometry actions create an `EmptyDataStore`, and
-  `CreateNeighborListAction` creates an `EmptyListStore`. Do not create an array with real storage in `preflightImpl()`
-  or in a helper it calls.
-- `CopyDataObjectAction` and the copy paths of the geometry actions copy the store of their source. In pipeline
-  preflight the source is usually a placeholder, so the copy is one too. `CopyArrayInstanceAction` creates a new array
-  with the shape and type of its source, a placeholder in preflight.
+- Declare every output through an action. In preflight, `CreateArrayAction` and the array-creation paths of the
+  geometry actions create an `EmptyDataStore`, and `CreateNeighborListAction` creates an `EmptyListStore`. Do not create
+  an array with real storage in `preflightImpl()` or in a helper it calls.
+- `CopyDataObjectAction` and the geometry actions' copy paths copy their source's store, usually a placeholder in
+  pipeline preflight. `CopyArrayInstanceAction` creates a placeholder with its source's shape and type.
 - Compute output shapes from tuple, element and file-derived counts.
-- Metadata may grow with phases, columns, files, tiles, output objects (even one output per input tuple, as in
+- Metadata may grow with phases, columns, files, tiles, output objects (even one per input tuple, as in
   `SplitDataArrayByTupleFilter`) and the coordinates along one axis (`RegularizeZSpacingFilter` reads the Z + 1 slice
-  bounds). A preview that preflight builds from parameter values holds a few tuples and may grow with the component
-  count, as in `InitializeDataFilter`. Apart from these, do not allocate a scratch buffer, vector or set with one entry
-  per cell, vertex, face or tuple.
-- Do not read element values from a `DataStructure` array; read only its shape, type and counts. An element read from
-  an `EmptyDataStore` throws.
+  bounds). A preview built from parameter values holds a few tuples and may grow with the component count
+  (`InitializeDataFilter`). Otherwise, do not allocate a scratch buffer, vector or set with one entry per cell, vertex,
+  face or tuple.
+- Do not read element values from a `DataStructure` array, only its shape, type and counts. An element read from an
+  `EmptyDataStore` throws.
 - A reader may read past the file header when the format requires it to find or check the output structure
-  (`ReadCSVFileFilter` counts the lines of the whole file; `ReadGrainMapper3DFilter` reads whole HDF5 metadata
-  datasets). Read only what preflight needs. When a scan passes over array data, hold at most a fixed-size buffer or the
-  one record it needs, keep none of the scanned records, check `shouldCancel` during a long scan, and cache the result
-  (see "Lock one mutex around a filter's static header cache"). Do not decode image pixels or load an array's data only
-  to find metadata.
+  (`ReadCSVFileFilter` counts all lines; `ReadGrainMapper3DFilter` reads whole HDF5 metadata datasets), but
+  only what preflight needs. A scan over array data holds at most a fixed-size buffer or the one record it needs, keeps
+  no scanned records, checks `shouldCancel` when long, and caches the result (see "Lock one mutex around a filter's
+  static header cache"). Do not decode image pixels or load an array's data only to find metadata.
 
 **Example of the broken rule:** `CreateStringArrayAction::apply()` ignores the mode and allocates every string in
-preflight (issue #1892). Geometry import read connectivity data in preflight until PR #1667. NeighborList creation
-allocated real lists in preflight until PR #1483.
+preflight (issue #1892). Geometry import read connectivity data (until PR #1667) and NeighborList
+creation allocated real lists (until PR #1483) in preflight.
 
-**Why:** a preflight that allocates or reads array data makes the GUI slow or out of memory for large data, on every
-parameter change.
+**Why:** with large data, the GUI becomes slow or runs out of memory on every parameter change.
 
-**What to look for:** an action `apply()` that ignores `mode`; populated stores created in preflight; a read of
-connectivity or element values in `preflightImpl()`; scratch storage proportional to the element count.
+**What to look for:** an action `apply()` that ignores `mode`; a populated store, or a read of connectivity or element
+values, in `preflightImpl()`; scratch storage proportional to the element count.
 
 **Pattern to use:** `CreateNeighbors()` in `DataArrayUtilities.hpp`, which selects an `EmptyListStore` in preflight.
 
@@ -274,8 +255,8 @@ names, crop or resample indices, which outputs are enabled. Put the decision in 
 - Preflight leaves no temporary objects in the `DataStructure`.
 
 **Example of the broken rule:** `ReadImageStack` computed its physical Z crop indices differently in preflight and
-execute, and `ReadImage` clamped a crop below the origin only in one of them (PR #1765).
-`InterpolatePointCloudToRegularGrid` declared outputs of one type and wrote another (PR #1763).
+execute, and `ReadImage` clamped a crop below the origin only in one of them (PR #1765). PR #1763 fixed a filter that
+declared outputs of one type and wrote another.
 
 **Why:** the pipeline plans memory, names and downstream filters from preflight; an execute that decides differently
 writes data that no downstream filter expected.
@@ -299,14 +280,13 @@ An intentional in-place update or a deferred replacement follows the filter's do
 until the replacement is ready (for example **Convert AttributeArray DataType** with **Perform in Place**).
 
 **Example of the broken rule:** `WriteASCIIData` let two selected arrays resolve to the same case-insensitive file name
-(PR #1765). `WriteBinaryData` and `WriteNodesAndElementsFiles` still allow it; with equal node and element paths, the
-second write truncates the first (issue #1877).
+(PR #1765). Two other writers still allow it, and in one, equal node and element paths make the second write truncate
+the first (issue #1877).
 
 `UncertainRegularGridSampleSurfaceMeshFilter::preflightImpl()` passed the geometry name as the cell-matrix name to
 `CreateImageGeometryAction`, then appended `CreateAttributeMatrixAction` for the selected cell matrix. Equal names
 caused duplicate creation; different names left the selected matrix outside the geometry's cell-data association.
-Evidence: #1800, #1861 (BUG: C01: Copy-paste index drift in 15 filters), and PR #1919 (BUG: Fix copy-paste index
-drift in 15 filters).
+Evidence: #1800, #1861 and PR #1919 (copy-paste index drift in 15 filters).
 
 **Why:** a later write silently replaces an earlier output, or a copy reads from the place it is writing.
 
@@ -323,39 +303,32 @@ outputs with inputs.
 
 ## Match every array's tuple shape to its Attribute Matrix
 
-**Rule:** every array in an Attribute Matrix has exactly that matrix's tuple shape: cell, vertex, edge, face,
-feature and ensemble matrices alike. Take an array's tuple shape from its owning matrix (`AttributeMatrix::getShape()`)
-when the matrix exists. When the same action list creates the matrix, use the shape that action gives it. Grid
-geometries need the most care: Image Geometry and Rectilinear Grid Geometry dimensions are `{X,Y,Z}`, but their Cell
-Attribute Matrix and cell arrays use `{Z,Y,X}`, as `CreateImageGeometryAction` and `CreateRectGridGeometryAction`
-create them. Matching tuple counts is not enough.
+**Rule:** every array in an Attribute Matrix (cell, vertex, edge, face, feature or ensemble) has exactly that matrix's
+tuple shape; matching tuple counts is not enough. Take the shape from the existing matrix
+(`AttributeMatrix::getShape()`) or, when the same action list creates the matrix, from that action. Image Geometry and
+Rectilinear Grid Geometry dimensions are `{X,Y,Z}`, but their Cell Attribute Matrix and cell arrays use `{Z,Y,X}`, as
+`CreateImageGeometryAction` and `CreateRectGridGeometryAction` create them.
 
 **Examples of the broken rule:**
 
 - `UncertainRegularGridSampleSurfaceMeshFilter::preflightImpl()` passed `{X,Y,Z}` to the label-array action although
   `CreateImageGeometryAction` created its cell matrix with `{Z,Y,X}` (#1800).
-- `WritePoleFigure` created the intensity arrays of later phases with `{N,N,1}` in execute, while preflight created the
+- `WritePoleFigure` created later phases' intensity arrays with `{N,N,1}` in execute, while preflight created the
   matrix and the phase-one arrays with `{1,N,N}` (#1894).
-- `ResampleRectGridToImageGeomFilter::preflightImpl()` passed the `{X,Y,Z}` output dimensions both to
-  `CreateImageGeometryAction` and to every copied cell array.
 
-Evidence: #1861 and PR #1919.
+#1861 and PR #1919 list more filters.
 
-**Why:** reversing or reordering dimensions keeps the tuple count, so a count check misses the error even when the flat
-values are unchanged. Tuple-shape checks such as `UnitTest::CheckArraysInheritTupleDims()` then fail, and code that
-reads an array's tuple shape sees its axes in the wrong order.
+**Why:** reordered dimensions keep the tuple count and the flat values, so a count check misses them. Then
+`UnitTest::CheckArraysInheritTupleDims()` fails and code that reads the tuple shape sees the axes in the wrong order.
 
 **What to look for:**
 
-- One dimension vector reused for both `CreateImageGeometryAction` or `CreateRectGridGeometryAction` and a cell
-  `CreateArrayAction`, without reversing its tuple axes.
-- A tuple shape built from literals or geometry dimensions (for example `{dim, dim, 1}`) for an array created in an
-  existing Attribute Matrix, often in a later loop pass or in execute.
-- An array created in a feature or ensemble matrix with a shape built separately instead of the matrix's shape.
+- One dimension vector passed to `CreateImageGeometryAction` or `CreateRectGridGeometryAction` and, unreversed, to a
+  cell `CreateArrayAction`.
+- A tuple shape built from literals or geometry dimensions (for example `{dim, dim, 1}`) for an array in an existing
+  Attribute Matrix, often in a later loop pass or in execute, or built separately for a feature or ensemble matrix.
 
 **Pattern to use:** `RegularGridSampleSurfaceMeshFilter::preflightImpl()` uses XYZ for new geometry dimensions and ZYX
-for cell tuples; its existing-geometry branch takes the actual cell-matrix shape. `WritePoleFigure` creates later-phase
-arrays with `getDataRefAs<AttributeMatrix>(amPath).getShape()`. `CreateRectGridGeometryAction` reverses the grid
-dimensions for its Cell Attribute Matrix. Test unequal dimensions such as `{2,3,4}`, assert
-geometry `{2,3,4}` and matrix/array tuples `{4,3,2}`, and call `UnitTest::CheckArraysInheritTupleDims()` on the output
-DataStructure.
+for cell tuples, and takes the actual cell-matrix shape for an existing geometry. `WritePoleFigure` creates later-phase
+arrays with `getDataRefAs<AttributeMatrix>(amPath).getShape()`. Test unequal dimensions such as `{2,3,4}`: assert
+geometry `{2,3,4}` and matrix/array tuples `{4,3,2}`, and call `UnitTest::CheckArraysInheritTupleDims()` on the output.
