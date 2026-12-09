@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
 
 #include <H5Gpublic.h>
@@ -56,7 +57,7 @@ public:
   GroupIO(GroupIO&& other) noexcept = default;
 
   GroupIO& operator=(const GroupIO& other) = delete;
-  GroupIO& operator=(GroupIO&& other) noexcept = default;
+  GroupIO& operator=(GroupIO&& other) noexcept;
 
   /**
    * @brief Releases the wrapped HDF5 group.
@@ -200,6 +201,9 @@ public:
    */
   ObjectType getObjectType(const std::string& childName) const;
 
+  /** @brief Closes the group and reports any HDF5 error. Succeeds when already closed. */
+  Result<> close() override;
+
 protected:
   /**
    * @brief Prepares wrapper metadata and adopts the supplied group identifier.
@@ -215,11 +219,13 @@ protected:
    */
   hid_t open() const override;
 
-  /**
-   * @brief Closes the owned group identifier when it is open.
-   */
-  void close() override;
+  /** @brief Returns the stored id without opening the object. */
+  hid_t storedId() const override;
+
+  /** @brief Adopts an id without closing the previously stored id. */
+  void storeId(hid_t id) const override;
 
 private:
+  mutable GroupIdHandle m_GroupId;
 };
 } // namespace nx::core::hdf5

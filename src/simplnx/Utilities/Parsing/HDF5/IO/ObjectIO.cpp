@@ -24,31 +24,15 @@ ObjectIO::ObjectIO(std::filesystem::path filepath, std::string objectName)
 {
 }
 
-ObjectIO::ObjectIO(ObjectIO&& other) noexcept
-: m_FilePath(std::move(other.m_FilePath))
-, m_ObjectName(std::move(other.m_ObjectName))
-, m_ParentId(other.m_ParentId)
-, m_Id(other.m_Id)
-{
-  other.m_Id = -1;
-}
+ObjectIO::ObjectIO(ObjectIO&& other) noexcept = default;
 
-ObjectIO& ObjectIO::operator=(ObjectIO&& other) noexcept
-{
-  m_Id = other.m_Id;
-  m_FilePath = std::move(other.m_FilePath);
-  m_ObjectName = std::move(other.m_ObjectName);
-  m_ParentId = other.m_ParentId;
-
-  other.m_Id = -1;
-  return *this;
-}
+ObjectIO& ObjectIO::operator=(ObjectIO&& other) noexcept = default;
 
 ObjectIO::~ObjectIO() noexcept = default;
 
 bool ObjectIO::isValid() const
 {
-  return m_Id > 0;
+  return storedId() > 0;
 }
 
 std::string ObjectIO::getName() const
@@ -94,21 +78,29 @@ void ObjectIO::setName(const std::string& name)
 
 bool ObjectIO::isOpen() const
 {
-  return m_Id > 0;
+  return storedId() > 0;
 }
 
 hid_t ObjectIO::getId() const
 {
-  if(m_Id <= 0)
+  const hid_t id = storedId();
+  if(id <= 0)
   {
     return open();
   }
-  return m_Id;
+  return id;
+}
+
+hid_t ObjectIO::releaseId()
+{
+  const hid_t id = storedId();
+  storeId(H5I_INVALID_HID);
+  return id;
 }
 
 void ObjectIO::setId(hid_t id) const
 {
-  m_Id = id;
+  storeId(id);
 }
 
 void ObjectIO::setParentId(hid_t parentId)
@@ -157,14 +149,6 @@ ObjectIO::ObjectType ObjectIO::getObjectType() const
   }
 
   return ObjectType::Unknown;
-}
-
-void ObjectIO::moveObj(ObjectIO&& rhs) noexcept
-{
-  m_FilePath = std::move(rhs.m_FilePath);
-  m_ObjectName = std::move(rhs.m_ObjectName);
-  m_ParentId = rhs.m_ParentId;
-  m_Id = rhs.m_Id;
 }
 
 usize ObjectIO::getNumAttributes() const
