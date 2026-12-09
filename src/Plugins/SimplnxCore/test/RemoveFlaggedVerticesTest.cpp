@@ -184,7 +184,6 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   Int32ArrayType* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, constants::k_FeatureIds, vertexTupleDims, {1}, vertexAttributeMatrixPtr->getId());
 
   BoolArrayType* conditionalArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, constants::k_ConditionalArray, vertexTupleDims, {1}, vertexAttributeMatrixPtr->getId());
-  conditionalArrayPtr->fill(false);
   const usize removedCount = GENERATE(0U, 25U);
   CAPTURE(removedCount);
   // Store the source index in both coordinates and attributes so the test can identify each surviving vertex.
@@ -193,10 +192,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
     coordsPtr->initializeTuple(i, static_cast<float>(i));
     slipVectorPtr->initializeTuple(i, static_cast<int32>(i));
     featureIdsPtr->initializeTuple(i, static_cast<int32>(i));
-    if(i < removedCount)
-    {
-      conditionalArrayPtr->initializeTuple(i, true);
-    }
+    conditionalArrayPtr->initializeTuple(i, i < removedCount);
   }
 
   DataPath vertexGeomPath({constants::k_SmallIN100, constants::k_VertexGeometry});
