@@ -110,12 +110,13 @@ Read when the code creates a geometry, sets its metadata, or computes positions 
 
 ### [Concurrency and storage](concurrency-and-storage.md)
 
-Read when the code uses threads or mutexes, writes a data store, or allocates from a shape.
+Read when the code uses threads or mutexes, writes a data store, allocates from a shape, or opens an HDF5 id.
 
 - [Lock one mutex around a filter's static header cache](concurrency-and-storage.md#lock-one-mutex-around-a-filters-static-header-cache)
 - [Write out-of-core stores from one thread](concurrency-and-storage.md#write-out-of-core-stores-from-one-thread)
 - [Prepare the destination before reserving write buffers](concurrency-and-storage.md#prepare-the-destination-before-reserving-write-buffers)
 - [Check shape products before you allocate](concurrency-and-storage.md#check-shape-products-before-you-allocate)
+- [Own every HDF5 id with an H5IdHandle](concurrency-and-storage.md#own-every-hdf5-id-with-an-h5idhandle)
 
 ### [Error codes and messages](error-codes-and-messages.md)
 

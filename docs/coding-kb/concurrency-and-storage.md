@@ -1,7 +1,7 @@
 # Concurrency and storage
 
-Part of the [coding knowledge base](README.md). Read when the code uses threads or mutexes, writes a data store, or
-allocates from a shape.
+Part of the [coding knowledge base](README.md). Read when the code uses threads or mutexes, writes a data store,
+allocates from a shape, or opens an HDF5 id.
 
 ## Lock one mutex around a filter's static header cache
 
@@ -110,3 +110,68 @@ accept an overflowing tuple shape (issue #1883), and two other stores erase thei
 before an allocation or a member change.
 
 **Pattern to use:** `EmptyDataStore::CheckedPlaceholderProduct()`; the checked `DataStore::resizeTuples()`.
+
+## Own every HDF5 id with an H5IdHandle
+
+**Rule:** this rule covers every repository that uses the HDF5 layer of simplnx: simplnx, SimplnxOoc and DREAM3D-NX.
+
+- Hold every HDF5 id that you open or create in a handle from `simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp`
+  (`FileIdHandle`, `GroupIdHandle`, `DatasetIdHandle`, `DataspaceIdHandle`, `DatatypeIdHandle`, `AttributeIdHandle`,
+  `PropertyListIdHandle`). The handle closes the id when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()`
+  or another close function yourself.
+- Close or destroy a handle only while you hold `hdf5::support::ApiLock()`. The lock is not recursive, so a function
+  that owns handles first calls everything that takes the lock itself (`getId()` and the other `FileIO`, `GroupIO` and
+  `DatasetIO` methods, `hdf5::GetTypeFromId()`) and keeps the results in local variables. Then it declares the
+  `std::lock_guard`, and only then the handles. The handles are destroyed before the lock is released, on every
+  return and when an exception is thrown.
+- After you write user data, call `close()` on the `DatasetIO` or `FileIO` (or on the handle) and return its error.
+  A close after a read stays silent.
+- Turn off HDF5 error printing only with `H5ErrorPrintingGuard`, declared after the lock, around the one call that is
+  allowed to fail.
+- In OrientationAnalysis, a file opened through EbsdLib's `H5Utilities::openFile()` or `createFile()` is held in an
+  `EbsdLibFileIdHandle`, which closes it through `H5Utilities::closeFile()`.
+
+**Example of the broken rule:** `DatasetIO::writeString()` returned success when `H5Dcreate()` failed, and then called
+`H5Dclose()` on the invalid id (issue #2060, PR #2074). The move assignment of `ObjectIO` overwrote its id without
+closing it. Before the handles, `develop` had 244 direct close calls in `src` and `test` and 20 places that switched
+the HDF5 error handler off and on. Many functions kept an id open across a call that took the lock and closed it in a
+second locked block, so an early return or an exception leaked the id or closed it without the lock.
+
+**Why:** an id that stays open keeps its file open. On Windows the file stays locked, so it cannot be replaced or
+written again. The HDF5 library in the vcpkg build is not thread-safe, so a close outside the lock can corrupt the
+library state while another thread uses it. A close that fails after a write can lose data, and an unchecked close
+reports success anyway. The error handler is global to the process, so a switch that misses its restore on one return
+path silences HDF5 errors for the whole application.
+
+**What to look for:**
+
+- `H5Dclose(`, `H5Sclose(`, `H5Tclose(`, `H5Gclose(`, `H5Aclose(`, `H5Fclose(`, `H5Pclose(` outside
+  `H5IdHandle.hpp`, or a `MakeScopeGuard` that closes an id.
+- `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`.
+- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call.
+- A handle declared before the `std::lock_guard`, or a call to `getId()` or another wrapper method inside the locked
+  block (it deadlocks).
+- A writer that returns while its `DatasetIO` or `FileIO` is still open.
+
+**Pattern to use:** `DatasetIO::writeString()`:
+
+```cpp
+const hid_t parentId = getParentId();
+const std::string namePath = getNamePath();
+const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+// ... set the size and padding, create the dataspace ...
+DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+if(!dataset.isValid())
+{
+  return MakeErrorResult(-20604, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+}
+// ... write ...
+if(dataset.close() < 0)
+{
+  return MakeErrorResult(-20606, fmt::format("Cannot close HDF5 dataset '{}'.", namePath));
+}
+```
+
+A writer that uses the wrappers ends with `return MergeResults(std::move(result), datasetWriter.close());`, as
+`DataArrayIO::WriteData()` does.
