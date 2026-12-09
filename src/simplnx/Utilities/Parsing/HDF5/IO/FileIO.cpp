@@ -22,8 +22,8 @@ std::function<void(hid_t)> SFaplConfigurator;
 
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.
- * @return The configured list, or an empty handle if creation fails. With no configurator, the handle is empty and the caller uses H5P_DEFAULT.
- * @pre The caller holds support::ApiLock(). The hook must not acquire that lock.
+ * @return The configured property list. The handle is empty when no hook is installed (the caller then passes H5P_DEFAULT) or when creation fails.
+ * @pre The caller holds support::ApiLock(). The hook must not acquire the HDF5 lock.
  */
 nx::core::hdf5::PropertyListIdHandle MakeFaplLocked()
 {
@@ -158,8 +158,7 @@ void FileIO::storeId(hid_t id) const
 
 Result<> FileIO::close()
 {
-  // Check the stored id before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_FileId.isValid())
   {
     herr_t status = 0;

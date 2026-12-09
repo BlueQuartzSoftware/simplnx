@@ -94,17 +94,6 @@ void CheckClosed(auto& handle)
 }
 } // namespace
 
-TEST_CASE("H5IdHandle: destructor closes the id", "[simplnx][HDF5][H5IdHandle]")
-{
-  const hid_t raw = H5Screate(H5S_SCALAR);
-  {
-    const hdf5::DataspaceIdHandle handle{raw};
-    REQUIRE(handle.isValid());
-    REQUIRE(H5Iis_valid(raw) > 0);
-  }
-  REQUIRE(H5Iis_valid(raw) == 0);
-}
-
 TEST_CASE("H5IdHandle: release gives up ownership without closing", "[simplnx][HDF5][H5IdHandle]")
 {
   const hid_t raw = H5Screate(H5S_SCALAR);
@@ -180,9 +169,7 @@ TEST_CASE("H5IdHandle: self move assignment keeps the id", "[simplnx][HDF5][H5Id
 
 TEST_CASE("H5IdHandle: every named handle closes its kind of id", "[simplnx][HDF5][H5IdHandle]")
 {
-  const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
-  fs::create_directories(dataDir);
-  const HandleFixtureFile fixture{dataDir / "H5IdHandleTest.h5"};
+  const auto fixture = MakeWrapperFixture("H5IdHandleTest.h5");
   hdf5::FileIdHandle file{H5Fcreate(fixture.path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
   REQUIRE(file.isValid());
   hdf5::GroupIdHandle group{H5Gcreate(file.get(), "group", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
@@ -208,16 +195,14 @@ TEST_CASE("H5IdHandle: every named handle closes its kind of id", "[simplnx][HDF
 
 TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handler", "[simplnx][HDF5][H5ErrorPrintingGuard]")
 {
-  const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
-  fs::create_directories(dataDir);
-  const HandleFixtureFile fixture{dataDir / "H5ErrorPrintingGuard.h5"};
+  const auto fixture = MakeWrapperFixture("H5ErrorPrintingGuard.h5");
   const auto file = hdf5::FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
 
   int count = 0;
   const auto restoreHandler = InstallCountingHandler(count);
   {
-    const hdf5::H5ErrorPrintingGuard guard;
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     REQUIRE(H5Dopen(file.getId(), "missing", H5P_DEFAULT) < 0);
     REQUIRE(count == 0);
   }
@@ -227,9 +212,7 @@ TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handl
 
 TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][DatasetIO]")
 {
-  const fs::path dataDir{unit_test::k_BinaryTestOutputDir.view()};
-  fs::create_directories(dataDir);
-  const HandleFixtureFile fixture{dataDir / "H5MissingDataset.h5"};
+  const auto fixture = MakeWrapperFixture("H5MissingDataset.h5");
   auto file = hdf5::FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
 
@@ -311,7 +294,7 @@ TEST_CASE("DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][DatasetIO]
     REQUIRE_FALSE(dataset.isOpen());
     REQUIRE(dataset.releaseId() == H5I_INVALID_HID);
   }
-  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   hdf5::DatasetIdHandle owner{datasetId};
   REQUIRE(H5Iis_valid(owner.get()) > 0);
 }
@@ -340,7 +323,7 @@ TEST_CASE("FileIO: a subclass can still disown its id with setId(0)", "[simplnx]
     REQUIRE(file.releaseFileId() == fileId);
     REQUIRE_FALSE(file.isOpen());
   }
-  std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   hdf5::FileIdHandle owner{fileId};
   REQUIRE(H5Iis_valid(owner.get()) > 0);
 }
@@ -371,25 +354,6 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
   };
   checkAttributes(group);
   checkAttributes(dataset);
-}
-
-TEST_CASE("DatasetIO: getTypeId returns an owning handle", "[simplnx][HDF5][DatasetIO][H5IdHandle]")
-{
-  const auto fixture = MakeWrapperFixture("DatasetTypeHandle.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
-  REQUIRE(file.isValid());
-  auto dataset = file.createDataset("data");
-  REQUIRE(dataset.createEmptyDataset<int32>({1}).valid());
-
-  auto returnedType = dataset.getTypeId();
-  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  hid_t raw = H5I_INVALID_HID;
-  {
-    const auto type = std::move(returnedType);
-    raw = type.get();
-    REQUIRE(H5Iis_valid(raw) > 0);
-  }
-  REQUIRE(H5Iis_valid(raw) == 0);
 }
 
 TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHandle]")

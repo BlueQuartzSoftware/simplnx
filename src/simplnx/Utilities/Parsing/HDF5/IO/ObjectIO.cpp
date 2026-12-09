@@ -190,7 +190,7 @@ std::string ObjectIO::getAttributeNameByIndex(int64 idx) const
 
 void ObjectIO::deleteAttribute(const std::string& name) const
 {
-  // Open the object so storedId() is valid under the lock.
+  // getId() can take support::ApiLock(), so open the object before locking. deleteAttributeLocked() then reads storedId().
   static_cast<void>(getId());
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   deleteAttributeLocked(name);
@@ -272,21 +272,20 @@ Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const 
   H5Tset_strpad(type.get(), H5T_STR_NULLTERM);
   const DataspaceIdHandle space{H5Screate(H5S_SCALAR)};
   AttributeIdHandle attribute{H5Acreate(selfId, attributeName.c_str(), type.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT)};
-  Result<> returnError;
   if(!attribute.isValid())
   {
-    returnError = MakeErrorResult(attribute.get(), "Error Creating String Attribute");
+    return MakeErrorResult(-20635, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
   }
   const herr_t error = H5Awrite(attribute.get(), type.get(), text.c_str());
-  if(error < 0)
-  {
-    returnError = MakeErrorResult(error, "Error Writing String Attribute");
-  }
   if(attribute.close() < 0)
   {
     return MakeErrorResult(-20632, fmt::format("Cannot close HDF5 attribute '{}' on '{}'.", attributeName, objectName));
   }
-  return returnError;
+  if(error < 0)
+  {
+    return MakeErrorResult(error, "Error Writing String Attribute");
+  }
+  return {};
 }
 
 std::filesystem::path ObjectIO::getFilePath() const
@@ -305,12 +304,6 @@ bool ObjectIO::hasAttribute(const std::string& attributeName) const
   const hid_t selfId = getId();
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return H5Aexists(selfId, attributeName.c_str()) > 0;
-}
-
-usize ObjectIO::GetNumElementsInAttribute(hid_t attribId)
-{
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  return GetNumElementsInAttributeLocked(attribId);
 }
 
 usize ObjectIO::GetNumElementsInAttributeLocked(hid_t attribId)

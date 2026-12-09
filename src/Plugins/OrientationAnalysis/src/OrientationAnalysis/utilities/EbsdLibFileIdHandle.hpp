@@ -9,7 +9,11 @@ namespace nx::core::hdf5
 /** @brief Closes an EbsdLib file and any child objects left open by its readers or writers. */
 struct EbsdLibFileCloser
 {
-  /** @brief Closes the file and returns a negative status on failure. */
+  /**
+   * @brief Closes a file and the ids still open in it.
+   * @param id The file id.
+   * @return The closeFile() status, or -1 if closeFile() throws.
+   */
   herr_t operator()(hid_t id) const noexcept
   {
     try
@@ -17,13 +21,18 @@ struct EbsdLibFileCloser
       return H5Support::H5Utilities::closeFile(id);
     } catch(...)
     {
-      // H5Utilities can throw while collecting child ids. Report the close failure.
+      // closeFile() can throw while it collects the ids still open in the file.
+      // A handle must not throw from its destructor, so report a failed close instead.
       return -1;
     }
   }
 };
 
-/** @brief Owns a file opened or created through H5Utilities. */
+/**
+ * @brief Owns a file id from H5Support::H5Utilities::openFile() or createFile() and closes it with H5Utilities::closeFile().
+ *
+ * Like the other handles, it does not take support::ApiLock().
+ */
 class EbsdLibFileIdHandle final : public H5IdHandle<EbsdLibFileCloser>
 {
 public:

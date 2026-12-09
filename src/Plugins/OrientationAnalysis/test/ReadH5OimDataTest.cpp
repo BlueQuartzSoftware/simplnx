@@ -48,13 +48,6 @@ void WriteOimScans(const fs::path& h5TestFile, int32 secondColumns, int32 second
   REQUIRE(fileId >= 0);
   const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
   std::vector<hdf5::GroupIdHandle> groups;
-  // Close groups in creation order before closing the fixture file.
-  const auto closeGroups = MakeScopeGuard([&groups]() noexcept {
-    for(auto& group : groups)
-    {
-      group.close();
-    }
-  });
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5OIM::Manufacturer, ebsdlib::H5OIM::EDAX) >= 0);
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5OIM::Version8, ebsdlib::H5OIM::OIMAnalysisVersion8) >= 0);
 

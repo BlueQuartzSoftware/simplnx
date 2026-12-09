@@ -118,21 +118,22 @@ before an allocation or a member change.
 `DataspaceIdHandle`, `DatatypeIdHandle`, `AttributeIdHandle`, `PropertyListIdHandle`). The handle closes the id
 when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another close function yourself.
 
-- Hold `hdf5::support::ApiLock()` whenever a handle closes an id. Declare handles after the lock guard when possible
-  so they close under the lock on return or exception. If a handle must span an unlocked call, arrange to reacquire
-  the lock and close it on every exit.
-- The mutex is not recursive. Wrapper methods such as `getId()` and most free functions that access HDF5 ids in
+- Hold `support::ApiLock()` whenever a handle closes an id. Declare handles after the lock guard when possible
+  so they close under the HDF5 lock on return or exception. If a handle must stay open across a call that takes the
+  HDF5 lock, close it in a scope guard that takes the HDF5 lock on every return path.
+- The HDF5 lock is not recursive. Wrapper methods such as `getId()` and most free functions that access HDF5 ids in
   `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
   `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
   lock, call it outside the block or use its `...Locked` variant where one exists.
-- After you write user data, call `close()` on the `DatasetIO` or `FileIO` (or on the handle) and return its error.
-  A close after a read stays silent.
-- Turn off HDF5 error printing only with `H5ErrorPrintingGuard`, declared after the lock, around the one call that is
-  allowed to fail.
+- For writes, see
+  [Check the file close and the stream state before you report a successful write](#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write).
+- Turn off HDF5 error printing only with `H5ErrorPrintingGuard`. Keep it around the call that is allowed to fail,
+  and declare it after the HDF5 lock guard when you hold the HDF5 lock.
 - In OrientationAnalysis, a file opened through EbsdLib's `H5Utilities::openFile()` or `createFile()` is held in an
   `EbsdLibFileIdHandle`, which closes it through `H5Utilities::closeFile()`. OrientationAnalysis currently calls
-  EbsdLib's HDF5 helpers without `ApiLock()`, so these handles close without the lock. This is a known gap. Keep
-  the lock around closes in new code.
+  EbsdLib's HDF5 helpers without the HDF5 lock, so these handles close without it. This is a known gap. Keep
+  the HDF5 lock around closes in new code. OrientationAnalysis readers keep a function-wide `H5ErrorPrintingGuard` where
+  `H5ScopedSentinel` used to silence errors.
 
 This rule covers simplnx, SimplnxOoc and DREAM3D-NX.
 
@@ -155,9 +156,9 @@ path silences HDF5 errors for the whole application.
   still contain raw closes, but those blocks are not compiled.
 - `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`, except in tests that install a counting error handler to check
   that HDF5 error output stays silent.
-- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a handle or wrapper at once.
+- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a
+  handle or wrapper at once.
 - A handle that can close an id outside the lock, or a call inside the locked block to a function that takes the lock.
-- A writer that returns while its `DatasetIO` or `FileIO` is still open.
 
 **Pattern to use:** `DatasetIO::writeString()`:
 
@@ -178,6 +179,3 @@ if(dataset.close() < 0)
   return MakeErrorResult(-20606, fmt::format("Cannot close HDF5 dataset '{}'.", namePath));
 }
 ```
-
-A writer that uses the wrappers ends with `return MergeResults(std::move(result), datasetWriter.close());`, as
-`DataArrayIO::WriteData()` does.

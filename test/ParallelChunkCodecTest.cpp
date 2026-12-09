@@ -49,7 +49,7 @@ namespace
 {
 const std::string k_DatasetName = "data";
 
-/** Keeps a fixture open across codec calls and closes both handles under the API lock. */
+/** @brief Keeps a test file and dataset open across codec calls. close() and the destructor close both under support::ApiLock(). */
 struct CodecDataset
 {
   FileIdHandle file;
@@ -57,15 +57,16 @@ struct CodecDataset
 
   void openReadOnly(const fs::path& filePath)
   {
-    const std::lock_guard lock(support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     file = FileIdHandle{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
     REQUIRE(file.isValid());
     dataset = DatasetIdHandle{H5Dopen(file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
+    REQUIRE(dataset.isValid());
   }
 
   void close()
   {
-    const std::lock_guard lock(support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     dataset.close();
     file.close();
   }
@@ -130,17 +131,17 @@ void CreateChunkedDeflateDataset(const fs::path& filePath, const std::vector<uin
     chunkDims[tupleRank + d] = static_cast<hsize_t>(componentShape[d]);
   }
 
-  const std::lock_guard lock(support::ApiLock());
-  FileIdHandle fileId{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-  REQUIRE(fileId.get() >= 0);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
   DataspaceIdHandle space{H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr)};
-  REQUIRE(space.get() >= 0);
+  REQUIRE(space.isValid());
   PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
-  REQUIRE(dcpl.get() >= 0);
+  REQUIRE(dcpl.isValid());
   REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(fullRank), chunkDims.data()) >= 0);
   REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(deflateLevel)) >= 0);
-  DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
-  REQUIRE(dataset.get() >= 0);
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
   REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 
@@ -154,11 +155,11 @@ void CreateChunkedDeflateDataset(const fs::path& filePath, const std::vector<uin
 std::vector<std::byte> SerialReadWhole(const fs::path& filePath, usize totalBytes, hid_t h5Type)
 {
   std::vector<std::byte> out(totalBytes);
-  const std::lock_guard lock(support::ApiLock());
-  FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
-  REQUIRE(fileId.get() >= 0);
-  DatasetIdHandle dataset{H5Dopen(fileId.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
-  REQUIRE(dataset.get() >= 0);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
+  DatasetIdHandle dataset{H5Dopen(file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
   REQUIRE(H5Dread(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, out.data()) >= 0);
   return out;
 }
@@ -170,11 +171,11 @@ std::vector<std::byte> SerialReadWhole(const fs::path& filePath, usize totalByte
  * @param componentShape Dataset component dimensions.
  * @param chunkShape Tuple-space chunk dimensions.
  * @param h5Type HDF5 element type.
- * @param native CodecDataset that owns the file and dataset and closes both under the HDF5 lock.
+ * @param codecDataset Receives the new file and dataset, and closes both under support::ApiLock().
  * @param deflateLevel Deflate level from 0 through 9.
  */
 void CreateEmptyChunkedDeflateDataset(const fs::path& filePath, const std::vector<uint64>& tupleShape, const std::vector<uint64>& componentShape, const std::vector<uint64>& chunkShape, hid_t h5Type,
-                                      CodecDataset& native, int deflateLevel = 5)
+                                      CodecDataset& codecDataset, int deflateLevel = 5)
 {
   const usize tupleRank = tupleShape.size();
   const usize fullRank = tupleRank + componentShape.size();
@@ -192,17 +193,17 @@ void CreateEmptyChunkedDeflateDataset(const fs::path& filePath, const std::vecto
     chunkDims[tupleRank + d] = static_cast<hsize_t>(componentShape[d]);
   }
 
-  const std::lock_guard lock(support::ApiLock());
-  native.file = FileIdHandle{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-  REQUIRE(native.file.get() >= 0);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  codecDataset.file = FileIdHandle{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(codecDataset.file.isValid());
   DataspaceIdHandle space{H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr)};
   REQUIRE(space.get() >= 0);
   PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
   REQUIRE(dcpl.get() >= 0);
   REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(fullRank), chunkDims.data()) >= 0);
   REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(deflateLevel)) >= 0);
-  native.dataset = DatasetIdHandle{H5Dcreate(native.file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
-  REQUIRE(native.dataset.get() >= 0);
+  codecDataset.dataset = DatasetIdHandle{H5Dcreate(codecDataset.file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(codecDataset.dataset.isValid());
 }
 
 /**
@@ -239,7 +240,7 @@ std::vector<std::byte> SerialReadChunkRegion(hid_t dataset, const Extent& bounds
 
   const usize clampedTuples = Product(clampedTupleDims);
   std::vector<std::byte> out(clampedTuples * numComponents * elementSize);
-  const std::lock_guard lock(support::ApiLock());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   DataspaceIdHandle fileSpace{H5Dget_space(dataset)};
   DataspaceIdHandle memSpace{H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr)};
   REQUIRE(H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, start.data(), nullptr, count.data(), nullptr) >= 0);
@@ -269,13 +270,13 @@ fs::path TestFilePath(const std::string& name)
 void CreateContiguousDataset(const fs::path& filePath, const std::vector<uint64>& dims, hid_t h5Type, const std::vector<std::byte>& bytes)
 {
   std::vector<hsize_t> hDims(dims.begin(), dims.end());
-  const std::lock_guard lock(support::ApiLock());
-  FileIdHandle fileId{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-  REQUIRE(fileId.get() >= 0);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
   DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
-  REQUIRE(space.get() >= 0);
-  DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
-  REQUIRE(dataset.get() >= 0);
+  REQUIRE(space.isValid());
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
   REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 
@@ -293,18 +294,18 @@ void CreateShuffleDeflateDataset(const fs::path& filePath, const std::vector<uin
 {
   std::vector<hsize_t> hDims(dims.begin(), dims.end());
   std::vector<hsize_t> hChunk(chunkShape.begin(), chunkShape.end());
-  const std::lock_guard lock(support::ApiLock());
-  FileIdHandle fileId{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-  REQUIRE(fileId.get() >= 0);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
   DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
-  REQUIRE(space.get() >= 0);
+  REQUIRE(space.isValid());
   PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
-  REQUIRE(dcpl.get() >= 0);
+  REQUIRE(dcpl.isValid());
   REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
   REQUIRE(H5Pset_shuffle(dcpl.get()) >= 0);
   REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
-  DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
-  REQUIRE(dataset.get() >= 0);
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
   REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 } // namespace
@@ -483,14 +484,15 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
       std::vector<hsize_t> dims = {8, 8};
       std::vector<hsize_t> chunkDims = {4, 4};
       {
-        const std::lock_guard lock(support::ApiLock());
-        FileIdHandle fileId{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+        const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+        FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+        REQUIRE(file.isValid());
         DataspaceIdHandle space{H5Screate_simple(2, dims.data(), nullptr)};
         PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
         REQUIRE(H5Pset_chunk(dcpl.get(), 2, chunkDims.data()) >= 0);
         REQUIRE(H5Pset_shuffle(dcpl.get()) >= 0);
         REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
-        DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+        DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
         REQUIRE(H5Dwrite(dataset.get(), H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
       }
 
@@ -524,20 +526,20 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
     const fs::path filePath = TestFilePath("ParallelChunkCodec_fill.h5");
     const std::vector<uint64> writtenChunks = {0, 3};
     {
-      const std::lock_guard lock(support::ApiLock());
-      FileIdHandle fileId{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-      REQUIRE(fileId.get() >= 0);
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+      REQUIRE(file.isValid());
       DataspaceIdHandle space{H5Screate_simple(2, dims.data(), nullptr)};
-      REQUIRE(space.get() >= 0);
+      REQUIRE(space.isValid());
       PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
-      REQUIRE(dcpl.get() >= 0);
+      REQUIRE(dcpl.isValid());
       REQUIRE(H5Pset_chunk(dcpl.get(), 2, chunkDims.data()) >= 0);
       REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
       // Incremental allocation: a chunk's space is allocated only when that chunk is written.
       REQUIRE(H5Pset_alloc_time(dcpl.get(), H5D_ALLOC_TIME_INCR) >= 0);
       REQUIRE(H5Pset_fill_value(dcpl.get(), H5T_NATIVE_UINT16, &fillValue) >= 0);
-      DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
-      REQUIRE(dataset.get() >= 0);
+      DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+      REQUIRE(dataset.isValid());
 
       // Write only chunks 0 and 3 with deflate-compressed bytes.
       // The dataset filter therefore receives already-filtered chunk data.
@@ -577,7 +579,7 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
     // Confirm that only the written subset is allocated.
     // The untouched chunks must use the serial fill-value fallback.
     {
-      const std::lock_guard lock(support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       DataspaceIdHandle allocSpace{H5Dget_space(native.dataset.get())};
       hsize_t allocatedChunks = 0;
       REQUIRE(H5Dget_num_chunks(native.dataset.get(), allocSpace.get(), &allocatedChunks) >= 0);
@@ -622,10 +624,7 @@ TEST_CASE("ParallelChunkCodec batch-locates chunks for parallel inflate", "[Para
   CreateChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, source, /*deflateLevel=*/1);
 
   CodecDataset native;
-  native.file = FileIdHandle{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
-  REQUIRE(native.file.get() >= 0);
-  native.dataset = DatasetIdHandle{H5Dopen(native.file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
-  REQUIRE(native.dataset.get() >= 0);
+  native.openReadOnly(filePath);
   ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
 
@@ -1534,15 +1533,15 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     {
       std::vector<hsize_t> hDims(dimsU64.begin(), dimsU64.end());
       std::vector<hsize_t> hChunk(chunkU64.begin(), chunkU64.end());
-      const std::lock_guard lock(support::ApiLock());
-      FileIdHandle fileId{H5Fcreate(serialPath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
-      REQUIRE(fileId.get() >= 0);
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      FileIdHandle file{H5Fcreate(serialPath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+      REQUIRE(file.isValid());
       DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
       PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
       REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
       REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(kDeflateLevel)) >= 0);
-      DatasetIdHandle dataset{H5Dcreate(fileId.get(), k_DatasetName.c_str(), H5T_NATIVE_FLOAT, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
-      REQUIRE(dataset.get() >= 0);
+      DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_FLOAT, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+      REQUIRE(dataset.isValid());
 
       const auto t0 = ClockType::now();
       REQUIRE(H5Dwrite(dataset.get(), H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, source.data()) >= 0);
@@ -2126,10 +2125,7 @@ TEST_CASE("ParallelChunkCodec observes nominal edge and returned payload lifetim
   const auto path = TestFilePath("ParallelChunkCodec_ownership.h5");
   CreateChunkedDeflateDataset(path, tuples, components, chunks, H5T_NATIVE_UINT8, expected);
   CodecDataset native;
-  native.file = FileIdHandle{H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
-  REQUIRE(native.file.get() >= 0);
-  native.dataset = DatasetIdHandle{H5Dopen2(native.file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
-  REQUIRE(native.dataset.get() >= 0);
+  native.openReadOnly(path);
   ParallelChunkCodec codec(path, k_DatasetName, tuples, chunks, components, 1, native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
   CodecOwnershipCountersForTesting counters;
@@ -2434,7 +2430,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   CodecDataset native;
   DatatypeIdHandle copiedType;
   const auto closeType = MakeScopeGuard([&copiedType]() noexcept {
-    const std::lock_guard lock(support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     copiedType.close();
   });
   {

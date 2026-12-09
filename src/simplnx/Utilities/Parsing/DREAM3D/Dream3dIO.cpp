@@ -1433,8 +1433,8 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
     H5T_class_t classType = H5T_NO_CLASS;
     {
       const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-      const hdf5::DatatypeIdHandle typeId{H5Dget_type(datasetId)};
-      classType = H5Tget_class(typeId.get());
+      const hdf5::DatatypeIdHandle datatype{H5Dget_type(datasetId)};
+      classType = H5Tget_class(datatype.get());
     }
     if(classType == H5T_STRING)
     {
@@ -1552,16 +1552,16 @@ static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::st
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     hdf5::AttributeIdHandle attribute;
     {
-      const hdf5::H5ErrorPrintingGuard guard;
+      const hdf5::H5ErrorPrintingGuard printingGuard;
       attribute = hdf5::AttributeIdHandle{H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT)};
     }
     if(!attribute.isValid())
     {
       return MakeErrorResult(-16565, fmt::format("Unable to open attribute '{}'", attributeName));
     }
-    const hdf5::DatatypeIdHandle typeId{H5Aget_type(attribute.get())};
-    isStringAttribute = H5Tget_class(typeId.get()) == H5T_STRING;
-    type = hdf5::support::GetTypeFromIdLocked(typeId.get());
+    const hdf5::DatatypeIdHandle datatype{H5Aget_type(attribute.get())};
+    isStringAttribute = H5Tget_class(datatype.get()) == H5T_STRING;
+    type = hdf5::support::GetTypeFromIdLocked(datatype.get());
   }
 
   const std::string daName = fmt::format("{}{}", prefix, attributeName);

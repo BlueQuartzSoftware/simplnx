@@ -81,7 +81,7 @@ public:
    * @brief Writes a DataStructure to a new HDF5 file.
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
-   * @return File-creation or write errors.
+   * @return File-creation, write or close errors. -20620 means the file failed to close.
    * @post Replaces an existing file at filepath before creation.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath);
@@ -91,7 +91,7 @@ public:
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
    * @param options Dataset encoding options.
-   * @return File-creation or write errors.
+   * @return File-creation, write or close errors. -20620 means the file failed to close.
    * @post Replaces an existing file at filepath before creation.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options);
@@ -100,8 +100,23 @@ public:
 
   static Result<> WriteFile(const DataStructure& dataStructure, FileIO& fileWriter, const WriteOptions& options);
 
+  /**
+   * @brief Appends one top-level object to an HDF5 file.
+   * @param filepath Destination file path.
+   * @param dataStructure Source data structure.
+   * @param dataPath Top-level object path.
+   * @return File-open, write or close errors. -20620 means the file failed to close.
+   */
   static Result<> AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath);
 
+  /**
+   * @brief Appends one top-level object to an HDF5 file.
+   * @param filepath Destination file path.
+   * @param dataStructure Source data structure.
+   * @param dataPath Top-level object path.
+   * @param options Dataset encoding options.
+   * @return File-open, write or close errors. -20620 means the file failed to close.
+   */
   static Result<> AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
 
   static Result<> AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath);
