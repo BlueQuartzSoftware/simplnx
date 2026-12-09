@@ -27,6 +27,7 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
@@ -590,12 +591,12 @@ fs::path CreateOverflowCurrentArrayFile(const std::string& fileName)
   {
     std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
     const hsize_t zero = 0;
-    const hid_t dataspaceId = H5Screate_simple(1, &zero, nullptr);
-    REQUIRE(dataspaceId >= 0);
-    const hid_t datasetId = H5Dcreate2(groupId, "OverflowArray", H5T_NATIVE_INT32, dataspaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(datasetId >= 0);
-    REQUIRE(H5Dclose(datasetId) >= 0);
-    REQUIRE(H5Sclose(dataspaceId) >= 0);
+    hdf5::DataspaceIdHandle dataspaceId{H5Screate_simple(1, &zero, nullptr)};
+    REQUIRE(dataspaceId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dcreate2(groupId, "OverflowArray", H5T_NATIVE_INT32, dataspaceId.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(dataspaceId.close() >= 0);
   }
 
   auto dataset = dataStructureGroup.openDataset("OverflowArray");
