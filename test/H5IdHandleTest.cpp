@@ -1,5 +1,11 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/DataStructure/ScalarData.hpp"
+#include "simplnx/DataStructure/StringArray.hpp"
+#include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -384,4 +390,33 @@ TEST_CASE("DatasetIO: getTypeId returns an owning handle", "[simplnx][HDF5][Data
     REQUIRE(H5Iis_valid(raw) > 0);
   }
   REQUIRE(H5Iis_valid(raw) == 0);
+}
+
+TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHandle]")
+{
+  unit_test::LoadPlugins();
+  const auto fixture = MakeWrapperFixture("WriteFileIdCounts.dream3d");
+  DataStructure dataStructure;
+  auto* geometryPtr = VertexGeom::Create(dataStructure, "Geometry");
+  REQUIRE(geometryPtr != nullptr);
+  const auto parentId = geometryPtr->getId();
+  auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {2}, {3}, parentId);
+  REQUIRE(verticesPtr != nullptr);
+  geometryPtr->setVertices(*verticesPtr);
+  auto* neighborsPtr = unit_test::CreateTestNeighborList<int32>(dataStructure, "Neighbors", 2, parentId);
+  REQUIRE(neighborsPtr != nullptr);
+  neighborsPtr->addEntry(0, 1);
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Labels", {2}, {"a", "b"}, parentId) != nullptr);
+  REQUIRE(ScalarData<int32>::Create(dataStructure, "Scalar", 7, parentId) != nullptr);
+
+  const auto countOpenIds = [] {
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    return H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_ALL);
+  };
+  const auto before = countOpenIds();
+  REQUIRE(before >= 0);
+  const auto result = dream3d::WriteFile(fixture.path, dataStructure, Pipeline{}, false);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(countOpenIds() == before);
+  REQUIRE(hdf5::FileIO::WriteFile(fixture.path).isValid());
 }

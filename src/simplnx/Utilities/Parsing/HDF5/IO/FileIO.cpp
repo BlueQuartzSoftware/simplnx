@@ -22,7 +22,7 @@ std::function<void(hid_t)> SFaplConfigurator;
 
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.
- * @return An empty handle if no hook is installed.
+ * @return The configured list, or an empty handle if creation fails. With no configurator, the handle is empty and the caller uses H5P_DEFAULT.
  * @pre The caller holds support::ApiLock(). The hook must not acquire that lock.
  */
 nx::core::hdf5::PropertyListIdHandle MakeFaplLocked()

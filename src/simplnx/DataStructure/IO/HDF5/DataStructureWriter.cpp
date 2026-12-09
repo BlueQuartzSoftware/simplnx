@@ -89,7 +89,9 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, cons
   {
     return MakeErrorResult(-8054, fmt::format("Failed to create file at path {}", filepath.string()));
   }
-  return WriteFile(dataStructure, fileWriter, options);
+  auto result = WriteFile(dataStructure, fileWriter, options);
+  AppendWriteResult(result, fileWriter.close());
+  return result;
 }
 
 Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& FileIO)
@@ -220,7 +222,9 @@ Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, 
     return MakeErrorResult(-4, fmt::format("Unable to open file '{}'", filepath.string()));
   }
 
-  return AppendFile(file, dataStructure, dataPath, options);
+  auto result = AppendFile(file, dataStructure, dataPath, options);
+  AppendWriteResult(result, file.close());
+  return result;
 }
 
 Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)

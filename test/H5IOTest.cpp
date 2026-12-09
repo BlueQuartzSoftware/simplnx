@@ -311,6 +311,11 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
     REQUIRE(readResult.valid());
     REQUIRE(values == std::vector<int32>{0, 1, 2, 3});
     REQUIRE(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value()).valid());
+    const hid_t wrapperId = dataset.getId();
+    {
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      REQUIRE(H5Iget_ref(wrapperId) == 1);
+    }
     REQUIRE(dataset.readAsVector<int32>() == values);
   }
 }

@@ -749,11 +749,12 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
   std::vector<hsize_t> memDims(usizeDims.begin(), usizeDims.end());
 
   const auto filePath = getFilePath();
+  const auto namePath = getNamePath();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   const DataspaceIdHandle fileSpace{H5Dget_space(datasetId)};
   if(!fileSpace.isValid())
   {
-    return MakeErrorResult(-1002, fmt::format("DatasetReader error: Unable to open the dataspace for dataset '{}' in file '{}'", getNamePath(), filePath.string()));
+    return MakeErrorResult(-1002, fmt::format("DatasetReader error: Unable to open the dataspace for dataset '{}' in file '{}'", namePath, filePath.string()));
   }
   const DataspaceIdHandle memSpace{H5Screate_simple(static_cast<int>(memDims.size()), memDims.data(), nullptr)};
   if(!memSpace.isValid())
@@ -762,7 +763,7 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
   }
   if(H5Dread(datasetId, dataType, memSpace.get(), fileSpace.get(), H5P_DEFAULT, data.data()) < 0)
   {
-    return MakeErrorResult(-1008, fmt::format("DatasetReader error: Unable to read dataset '{}'", getNamePath()));
+    return MakeErrorResult(-1008, fmt::format("DatasetReader error: Unable to read dataset '{}'", namePath));
   }
 
   return {};

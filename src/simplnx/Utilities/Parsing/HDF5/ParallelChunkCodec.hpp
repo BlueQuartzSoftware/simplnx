@@ -862,7 +862,7 @@ private:
   std::vector<uint64> m_ChunkShape;     // Tuple-space chunk dimensions.
   std::vector<uint64> m_ComponentShape; // Unsplittable trailing component dimensions.
   usize m_ElementSize = 1;
-  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed HDF5 identifier; caller owns its lifetime.
+  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed dataset id. The caller keeps the dataset open while the codec uses it.
 
   usize m_NumComponents = 1;        // Product of component dimensions.
   usize m_NominalChunkElements = 1; // Full padded tuple and component count.

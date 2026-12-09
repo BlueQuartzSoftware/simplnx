@@ -298,7 +298,8 @@ public:
     {
       return result;
     }
-    return WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
+    auto attributeResult = WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
+    return MergeResults(std::move(attributeResult), datasetWriter.close());
   }
 
   /**

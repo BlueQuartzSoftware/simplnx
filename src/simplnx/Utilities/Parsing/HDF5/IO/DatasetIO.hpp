@@ -99,7 +99,7 @@ public:
    */
   Result<nx::core::DataType> getDataType() const;
 
-  /** @brief Returns an owned datatype. Hold support::ApiLock() when closing or destroying it. */
+  /** @brief Returns an owned datatype or an empty handle on failure. Hold support::ApiLock() when closing or destroying it. */
   DatatypeIdHandle getTypeId() const;
 
   hid_t getClassType() const;
@@ -278,7 +278,9 @@ public:
    * @tparam T Specifies the scalar type.
    * @param dims Specifies full dataset shape.
    * @param chunkDims Specifies nominal chunk shape.
-   * @return Open chunk handles or HDF5 setup error.
+   * @return Chunk handles to release with CloseChunkedDataset(), or an HDF5 setup error.
+   * The dataset_id owns a reference in addition to the wrapper's own reference.
+   * The transfer_prop and chunk_prop handles stay empty.
    */
   template <typename T>
   Result<ChunkedDataInfo> initChunkedDataset(const DimsType& dims, const DimsType& chunkDims) const;
