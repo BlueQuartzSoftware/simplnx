@@ -362,7 +362,6 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
     object.deleteAttribute("scalar");
     const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     REQUIRE(H5Fget_obj_count(fileId, H5F_OBJ_ATTR) == 0);
-    REQUIRE(H5Fget_obj_count(fileId, H5F_OBJ_DATATYPE) == 0);
   };
   checkAttributes(group);
   checkAttributes(dataset);

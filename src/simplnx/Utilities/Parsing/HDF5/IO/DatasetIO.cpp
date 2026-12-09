@@ -136,7 +136,10 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
   return {std::move(dcpl)};
 }
 
-// writeSpan takes ownership of the raw property list and manages its own transfer locks.
+/**
+ * @brief Builds chunked deflate properties while holding the HDF5 lock.
+ * @return H5P_DEFAULT must not be closed. The caller owns and closes any other returned id.
+ */
 Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
 {
   const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
@@ -1866,129 +1869,91 @@ nx::core::Result<> DatasetIO::writeChunk<bool>(const ChunkedDataInfo& chunkInfo,
 
 nx::core::Result<> DatasetIO::writeString(const std::string& text)
 {
-  // if(!isValid())
-  //{
-  //   return MakeErrorResult(-100, "Cannot Write to Invalid DatasetIO");
-  // }
-
-  herr_t error = 0;
-  Result<> returnError = {};
-
-  // Pure member access occurs before one leaf lock around all HDF5 string calls.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+  if(!datatype.isValid())
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-
-    /* create a string data type */
-    const hid_t typeId = H5Tcopy(H5T_C_S1);
-    if(typeId >= 0)
-    {
-      size_t size = text.size() + 1;
-      if(H5Tset_size(typeId, size) >= 0)
-      {
-        if(H5Tset_strpad(typeId, H5T_STR_NULLTERM) >= 0)
-        {
-          /* Create the data space for the dataset. */
-          const hid_t dataspaceId = H5Screate(H5S_SCALAR);
-          if(dataspaceId >= 0)
-          {
-            /* Create or open the dataset. */
-            hid_t id = H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-            if(id >= 0)
-            {
-              if(!text.empty())
-              {
-                error = H5Dwrite(id, typeId, H5S_ALL, H5S_ALL, H5P_DEFAULT, text.c_str());
-                if(error < 0)
-                {
-                  returnError = MakeErrorResult(error, "Error Writing String Data");
-                }
-              }
-            }
-            else
-            {
-              returnError = {};
-            }
-            H5Dclose(id);
-          }
-          if(H5Sclose(dataspaceId) < 0)
-          {
-            returnError = MakeErrorResult(error, "Error closing Dataspace");
-          }
-        }
-      }
-      H5Tclose(typeId);
-    }
+    return MakeErrorResult(-20600, fmt::format("Cannot copy the string datatype for HDF5 dataset '{}'.", namePath));
   }
-  return returnError;
+  if(H5Tset_size(datatype.get(), text.size() + 1) < 0)
+  {
+    return MakeErrorResult(-20601, fmt::format("Cannot set the string length for HDF5 dataset '{}'.", namePath));
+  }
+  if(H5Tset_strpad(datatype.get(), H5T_STR_NULLTERM) < 0)
+  {
+    return MakeErrorResult(-20602, fmt::format("Cannot set null termination for HDF5 dataset '{}'.", namePath));
+  }
+  const DataspaceIdHandle space{H5Screate(H5S_SCALAR)};
+  if(!space.isValid())
+  {
+    return MakeErrorResult(-20603, fmt::format("Cannot create the scalar dataspace for HDF5 dataset '{}'.", namePath));
+  }
+  DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  if(!dataset.isValid())
+  {
+    return MakeErrorResult(-20604, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+  }
+  if(!text.empty() && H5Dwrite(dataset.get(), datatype.get(), H5S_ALL, H5S_ALL, H5P_DEFAULT, text.c_str()) < 0)
+  {
+    return MakeErrorResult(-20605, fmt::format("Cannot write the string for HDF5 dataset '{}'.", namePath));
+  }
+  if(dataset.close() < 0)
+  {
+    return MakeErrorResult(-20606, fmt::format("Cannot close HDF5 dataset '{}'.", namePath));
+  }
+  return {};
 }
 
 nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string>& text)
 {
-  // if(!isValid())
-  //{
-  //   return MakeErrorResult(-100, "Cannot Write to Invalid DatasetIO");
-  // }
-
-  // Pure member access occurs before one leaf lock around all HDF5 string calls.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
-  hid_t dataspaceID = -1;
-  hid_t memSpace = -1;
-  hid_t datatype = -1;
-  herr_t error = -1;
-  Result<> returnError = {};
-
-  std::array<hsize_t, 1> dims = {text.size()};
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const hsize_t size = text.size();
+  const DataspaceIdHandle fileSpace{H5Screate_simple(1, &size, nullptr)};
+  if(!fileSpace.isValid())
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataspaceID = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
-    if(dataspaceID >= 0)
-    {
-      dims[0] = 1;
-
-      memSpace = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
-      if(memSpace >= 0)
-      {
-        datatype = H5Tcopy(H5T_C_S1);
-        H5Tset_size(datatype, H5T_VARIABLE);
-
-        auto datasetId = H5Dcreate(parentId, namePath.c_str(), datatype, dataspaceID, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-        setId(datasetId);
-        if(datasetId >= 0)
-        {
-          // Select the "memory" to be written out - just 1 record.
-          hsize_t datasetOffset[] = {0};
-          hsize_t datasetCount[] = {1};
-          H5Sselect_hyperslab(memSpace, H5S_SELECT_SET, datasetOffset, nullptr, datasetCount, nullptr);
-          hsize_t pos = 0;
-          for(const auto& element : text)
-          {
-            // Select the file position, 1 record at position 'pos'
-            hsize_t elementCount[] = {1};
-            hsize_t elementOffset[] = {pos};
-            pos++;
-            H5Sselect_hyperslab(dataspaceID, H5S_SELECT_SET, elementOffset, nullptr, elementCount, nullptr);
-            const char* strPtr = element.c_str();
-            error = H5Dwrite(datasetId, datatype, memSpace, dataspaceID, H5P_DEFAULT, static_cast<const void*>(&strPtr));
-            if(error < 0)
-            {
-              std::cout << "Error Writing String Data: " __FILE__ << "(" << __LINE__ << ")" << '\n';
-              returnError = MakeErrorResult(error, "Error Writing String Data");
-            }
-          }
-          // H5Dclose(datasetId);
-        }
-        H5Tclose(datatype);
-        H5Sclose(memSpace);
-      }
-
-      H5Sclose(dataspaceID);
-    }
+    return MakeErrorResult(-20610, fmt::format("Cannot create the file dataspace for HDF5 dataset '{}'.", namePath));
   }
-
-  return returnError;
+  const hsize_t count = 1;
+  const DataspaceIdHandle memSpace{H5Screate_simple(1, &count, nullptr)};
+  if(!memSpace.isValid())
+  {
+    return MakeErrorResult(-20611, fmt::format("Cannot create the memory dataspace for HDF5 dataset '{}'.", namePath));
+  }
+  const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+  if(!datatype.isValid())
+  {
+    return MakeErrorResult(-20612, fmt::format("Cannot copy the string datatype for HDF5 dataset '{}'.", namePath));
+  }
+  if(H5Tset_size(datatype.get(), H5T_VARIABLE) < 0)
+  {
+    return MakeErrorResult(-20613, fmt::format("Cannot set the variable-length string datatype for HDF5 dataset '{}'.", namePath));
+  }
+  DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), fileSpace.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  if(!dataset.isValid())
+  {
+    return MakeErrorResult(-20614, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+  }
+  // Keep the dataset open for callers that write attributes after the values.
+  storeId(dataset.release());
+  hsize_t offset = 0;
+  for(const auto& element : text)
+  {
+    if(H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, &offset, nullptr, &count, nullptr) < 0)
+    {
+      return MakeErrorResult(-20615, fmt::format("Cannot select string {} in HDF5 dataset '{}'.", offset, namePath));
+    }
+    const char* valuePtr = element.c_str();
+    if(H5Dwrite(storedId(), datatype.get(), memSpace.get(), fileSpace.get(), H5P_DEFAULT, static_cast<const void*>(&valuePtr)) < 0)
+    {
+      return MakeErrorResult(-20616, fmt::format("Cannot write string {} in HDF5 dataset '{}'.", offset, namePath));
+    }
+    ++offset;
+  }
+  return {};
 }
 
 #if 0

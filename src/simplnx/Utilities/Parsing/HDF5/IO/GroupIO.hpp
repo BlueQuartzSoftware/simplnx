@@ -60,6 +60,8 @@ public:
   /**
    * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
    * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
+   * @param other Provides group state.
+   * @return This wrapper.
    */
   GroupIO& operator=(GroupIO&& other) noexcept;
 

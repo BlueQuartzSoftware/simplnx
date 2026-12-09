@@ -198,18 +198,18 @@ public:
   std::vector<usize> getDimensions() const;
 
   /**
-   * @brief Creates or replaces the dataset with one string.
+   * @brief Creates a dataset that contains one string.
    * @param text Specifies the value.
-   * @return HDF5 create/write error, or success.
+   * @return An error if the name already exists or an HDF5 operation fails.
    *
    * Write dataset content before dataset attributes.
    */
   nx::core::Result<> writeString(const std::string& text);
 
   /**
-   * @brief Creates or replaces the dataset with string values.
+   * @brief Creates a dataset that contains variable-length strings.
    * @param text Specifies values.
-   * @return HDF5 create/write error, or success.
+   * @return An error if the name already exists or an HDF5 operation fails.
    *
    * Write dataset content before dataset attributes.
    */

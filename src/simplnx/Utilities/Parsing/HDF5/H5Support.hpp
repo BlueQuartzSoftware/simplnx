@@ -43,7 +43,11 @@
  */
 namespace nx::core::hdf5::support
 {
-/** @brief Maps an HDF5 datatype while the caller holds ApiLock(). */
+/**
+ * @brief Maps an HDF5 datatype to its simplnx type. The caller must hold support::ApiLock().
+ * @param typeId The HDF5 datatype id.
+ * @return The corresponding type, or Type::unknown for an invalid or non-native datatype.
+ */
 Type GetTypeFromIdLocked(hid_t typeId);
 
 /**
