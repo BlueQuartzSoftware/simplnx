@@ -99,12 +99,6 @@ bool BlocksOnApiLock(OperationT&& operation)
   }
   return blocked && completed;
 }
-
-class DatasetIOProbe : public hdf5::DatasetIO
-{
-public:
-  using hdf5::DatasetIO::CreateH5DatasetChunkProperties;
-};
 } // namespace
 
 #if SIMPLNX_BUILD_TESTS
@@ -273,17 +267,6 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
   REQUIRE(group.isValid());
   auto dataset = group.openDataset("a");
   REQUIRE(dataset.getId() > 0);
-
-  SECTION("CreateH5DatasetChunkProperties")
-  {
-    hdf5::PropertyListIdHandle returnedProperties;
-    const bool blocked = BlocksOnApiLock([&]() { returnedProperties = DatasetIOProbe::CreateH5DatasetChunkProperties({4}); });
-    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    auto properties = std::move(returnedProperties);
-    REQUIRE(blocked);
-    REQUIRE(properties.isValid());
-    REQUIRE(properties.close() >= 0);
-  }
 
   SECTION("CloseChunkedDataset")
   {

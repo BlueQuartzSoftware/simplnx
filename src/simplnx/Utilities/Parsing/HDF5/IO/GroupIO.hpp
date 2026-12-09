@@ -58,9 +58,10 @@ public:
 
   GroupIO& operator=(const GroupIO& other) = delete;
   /**
-   * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
-   * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
-   * @param other Provides group state.
+   * @brief Closes the group this wrapper owns, then takes ownership of the other wrapper's group.
+   * Any close error is discarded. Call close() first when the result matters.
+   * Takes support::ApiLock() when a group is open, so do not call it while holding the HDF5 lock.
+   * @param other The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   GroupIO& operator=(GroupIO&& other) noexcept;
@@ -207,7 +208,11 @@ public:
    */
   ObjectType getObjectType(const std::string& childName) const;
 
-  /** @brief Closes the group and reports any HDF5 error. Succeeds when already closed. */
+  /**
+   * @brief Closes the group and reports whether HDF5 closed it.
+   * Takes support::ApiLock() when the group is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when the group is already closed, or -20621 if HDF5 cannot close the group.
+   */
   Result<> close() override;
 
 protected:
@@ -225,10 +230,10 @@ protected:
    */
   hid_t open() const override;
 
-  /** @brief Returns the stored id without opening the object. */
+  /** @copydoc ObjectIO::storedId() */
   hid_t storedId() const override;
 
-  /** @brief Adopts an id without closing the previously stored id. */
+  /** @copydoc ObjectIO::storeId() */
   void storeId(hid_t id) const override;
 
 private:

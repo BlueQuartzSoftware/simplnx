@@ -61,7 +61,7 @@ std::string GetNameFromFilterType(H5Z_filter_t id)
  * @param dims Specifies full dataset dimensions.
  * @param elementByteSize Specifies bytes per value.
  * @param compressionLevel Specifies gzip level from 0 through 9.
- * @return An empty handle for default properties, an owned property list, or a configuration error.
+ * @return An owned property list, an empty handle when compression is disabled or the dataset is below the size threshold (pass H5P_DEFAULT), or an error.
  * @pre The caller holds support::ApiLock().
  *
  * BundleOuterSlabs targets approximately 1 MiB C-order chunks. Large slices use
@@ -80,11 +80,11 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
 
   if(dims.empty())
   {
-    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1303, "BuildChunkedDeflateDcpl called with empty dims");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1303, "BuildChunkedDeflateDcplLocked called with empty dims");
   }
   if(elementByteSize == 0)
   {
-    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1304, "BuildChunkedDeflateDcpl called with zero elementByteSize");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1304, "BuildChunkedDeflateDcplLocked called with zero elementByteSize");
   }
 
   // Total byte size with saturating-overflow detection. In practice unreachable
@@ -95,11 +95,11 @@ Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vect
     const usize castD = static_cast<usize>(d);
     if(castD == 0)
     {
-      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcpl encountered a zero-valued dimension");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcplLocked encountered a zero-valued dimension");
     }
     if(totalBytes > std::numeric_limits<usize>::max() / castD)
     {
-      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1306, "BuildChunkedDeflateDcpl total byte size overflowed usize");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1306, "BuildChunkedDeflateDcplLocked total byte size overflowed usize");
     }
     totalBytes *= castD;
   }
@@ -175,13 +175,12 @@ void DatasetIO::storeId(hid_t id) const
 
 Result<> DatasetIO::close()
 {
-  // Check the stored id before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_DatasetId.isValid())
   {
     herr_t status = 0;
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       status = m_DatasetId.close();
     }
     if(status < 0)
@@ -205,17 +204,11 @@ hid_t DatasetIO::open() const
   hid_t id = H5I_INVALID_HID;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    const H5ErrorPrintingGuard guard;
+    const H5ErrorPrintingGuard printingGuard;
     id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
   storeId(id);
   return id;
-}
-
-hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType propertiesId) const
-{
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  return createOrOpenDatasetLocked(typeId, dataspaceId, propertiesId);
 }
 
 hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, IdType propertiesId) const
@@ -225,11 +218,11 @@ hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, Id
     return storedId();
   }
 
-  // getParentId() and getNamePath() only read stored members.
+  // getParentId() and getNamePath() only read stored members and do not take support::ApiLock(), so they are safe here.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   {
-    const H5ErrorPrintingGuard guard;
+    const H5ErrorPrintingGuard printingGuard;
     storeId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
   }
   if(!isOpen())
@@ -745,7 +738,7 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
     }
   }
 
-  // The serial fallback owns both dataspaces under one lock.
+  // The serial fallback creates and closes both dataspaces while holding support::ApiLock().
   std::vector<hsize_t> memDims(usizeDims.begin(), usizeDims.end());
 
   const auto filePath = getFilePath();
@@ -1166,7 +1159,7 @@ Result<> DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> values
 
   if(!wroteViaCodec)
   {
-    // The serial fallback locks only H5Dwrite. Error formatting stays outside.
+    // The serial fallback holds support::ApiLock() only for H5Dwrite.
     herr_t error = 0;
     const void* dataPtr = static_cast<const void*>(values.data());
     {
@@ -1241,7 +1234,7 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
     return MakeErrorResult(-506, fmt::format("Cannot write dataset '{}' in '{}': the dataset wrapper is not open.", datasetPath, filePathString));
   }
 
-  // Wrapper operations can lock. Resolve the handle and diagnostic paths before the transfer lock.
+  // open() can take support::ApiLock(), so call it before locking. The HDF5 lock then covers the name queries and the write.
   const hid_t datasetId = open();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   // An open dataset can have no links. Keep its stored name when the native name is unavailable.
@@ -1433,7 +1426,6 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
     }();
   }
 
-  // The transfer dataspaces have closed before formatting a failure.
   switch(failure)
   {
   case Failure::None:
@@ -1491,7 +1483,7 @@ nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& 
     return MakeErrorResult<ChunkedDataInfo>(-100, "DataType was unknown");
   }
 
-  // The wrapper retains its reference after the caller closes the chunk handles.
+  // H5Iinc_ref() gives dataset_id its own reference, so the wrapper's dataset stays open after CloseChunkedDataset().
   const hid_t datasetId = createOrOpenDatasetLocked(dataInfo.data_type.get(), dataInfo.dataspace_id.get(), H5P_DEFAULT);
   if(datasetId < 0 || H5Iinc_ref(datasetId) < 0)
   {
@@ -1499,18 +1491,6 @@ nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& 
   }
   dataInfo.dataset_id = DatasetIdHandle{datasetId};
   return {std::move(dataInfo)};
-}
-
-PropertyListIdHandle DatasetIO::CreateH5DatasetChunkProperties(const DimsType& chunkDims)
-{
-  const std::vector<hsize_t> dims(chunkDims.begin(), chunkDims.end());
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  PropertyListIdHandle properties{H5Pcreate(H5P_DATASET_CREATE)};
-  if(H5Pset_chunk(properties.get(), dims.size(), dims.data()) < 0)
-  {
-    return {};
-  }
-  return properties;
 }
 
 nx::core::Result<> DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)

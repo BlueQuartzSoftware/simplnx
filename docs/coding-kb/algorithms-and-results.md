@@ -127,8 +127,8 @@ successful writes before that do not prove that the file is complete.
 written and closed without a state check; an atomic-file commit that follows either.
 
 **Pattern to use:** merge the write result and a checked close before the commit. `FileIO::close()` and
-`DatasetIO::close()` return a `Result<>`, so the writer ends with
-`return MergeResults(std::move(writeResult), fileWriter.close());`, as `dream3d::WriteFile()` does.
+`DatasetIO::close()` return a `Result<>`, so the writer merges the close result before it returns or commits, as
+`dream3d::WriteFile()` does with `result = MergeResults(std::move(result), fileWriter.close());`.
 
 ## Replace files through InstallReplacementFile
 

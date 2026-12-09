@@ -422,7 +422,9 @@ int RunDumpDataStructure(const CliOptions& options, OutputStreams streams, const
   loadPluginsFunction(streams.error.get());
 
   const Result<DataStructure> readResult = [&options] {
-    const hdf5::H5ErrorPrintingGuard guard;
+    // The import calls functions that take support::ApiLock(), so run it outside the HDF5 lock.
+    // It silences HDF5 errors for the whole import. nxinfo runs no other HDF5 work at this point.
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     auto result = dream3d::ImportDataStructureFromFile(options.input_file, /*preflight=*/true);
     if(result.invalid())
     {

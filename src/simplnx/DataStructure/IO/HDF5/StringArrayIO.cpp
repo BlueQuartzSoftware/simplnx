@@ -108,7 +108,6 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   return {};
 }
 
-/** @return Write warnings or errors, including -20622 if the written dataset fails to close. */
 Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable)
 {
   auto datasetWriter = parentGroup.createDataset(stringArray.getName());

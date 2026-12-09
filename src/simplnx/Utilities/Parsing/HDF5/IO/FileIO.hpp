@@ -90,9 +90,10 @@ public:
 
   FileIO& operator=(const FileIO& rhs) = delete;
   /**
-   * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
-   * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
-   * @param rhs Provides file state.
+   * @brief Closes the file this wrapper owns, then takes ownership of the other wrapper's file.
+   * Any close error is discarded. Call close() first when the result matters.
+   * Takes support::ApiLock() when a file is open, so do not call it while holding the HDF5 lock.
+   * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   FileIO& operator=(FileIO&& rhs) noexcept;
@@ -153,7 +154,11 @@ public:
    */
   // hid_t createOrOpenH5Dataset(const std::string& name, const DimsType& dims, DataType dataType) override;
 
-  /** @brief Closes the file and reports any HDF5 error. Succeeds when already closed. */
+  /**
+   * @brief Closes the file and reports whether HDF5 closed it.
+   * Takes support::ApiLock() when the file is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when the file is already closed, or -20620 if HDF5 cannot close the file.
+   */
   Result<> close() override;
 
 protected:
@@ -165,10 +170,10 @@ protected:
   FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
   hid_t open() const override;
-  /** @brief Returns the stored id without opening the object. */
+  /** @copydoc ObjectIO::storedId() */
   hid_t storedId() const override;
 
-  /** @brief Adopts an id without closing the previously stored id. */
+  /** @copydoc ObjectIO::storeId() */
   void storeId(hid_t id) const override;
 
 private:

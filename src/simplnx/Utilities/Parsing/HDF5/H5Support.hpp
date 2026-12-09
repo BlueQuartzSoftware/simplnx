@@ -44,9 +44,10 @@
 namespace nx::core::hdf5::support
 {
 /**
- * @brief Maps an HDF5 datatype to its simplnx type. The caller must hold support::ApiLock().
+ * @brief Maps an HDF5 datatype to its simplnx type.
  * @param typeId The HDF5 datatype id.
- * @return The corresponding type, or Type::unknown for an invalid or non-native datatype.
+ * @return The matching type, or Type::unknown for an invalid id or a type other than a supported native integer, float or double.
+ * @pre The caller holds support::ApiLock(). hdf5::GetTypeFromId() takes the HDF5 lock itself.
  */
 Type SIMPLNX_EXPORT GetTypeFromIdLocked(hid_t typeId);
 
@@ -244,7 +245,7 @@ std::string SIMPLNX_EXPORT GetObjectPath(hid_t locationId);
  * @param datasetName Dataset path.
  * @return Owned data-type identifier, or a negative HDF5 error.
  *
- * Adopt a positive result in a DatatypeIdHandle and destroy it under ApiLock().
+ * Takes support::ApiLock(). Hold a positive result in a DatatypeIdHandle, and close or destroy the handle while holding the HDF5 lock.
  */
 hid_t SIMPLNX_EXPORT GetDatasetType(hid_t locationId, const std::string& datasetName);
 

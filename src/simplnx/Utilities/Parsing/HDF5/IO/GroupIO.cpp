@@ -77,7 +77,7 @@ static IdType GetGroupId(IdType parentId, const std::string& groupName)
 
   herr_t status = -1;
   {
-    const H5ErrorPrintingGuard guard;
+    const H5ErrorPrintingGuard printingGuard;
     status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
   }
 
@@ -148,8 +148,7 @@ void GroupIO::storeId(hid_t id) const
 
 Result<> GroupIO::close()
 {
-  // Check the stored id before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_GroupId.isValid())
   {
     herr_t status = 0;
@@ -278,7 +277,7 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   H5O_info2_t objectInfo{};
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    const H5ErrorPrintingGuard guard;
+    const H5ErrorPrintingGuard printingGuard;
     error = H5Oget_info_by_name3(selfId, childName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
   }
   if(error < 0)

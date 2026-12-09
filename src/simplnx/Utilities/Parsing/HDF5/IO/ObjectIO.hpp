@@ -82,21 +82,21 @@ public:
 
   ObjectIO(const ObjectIO& other) = delete;
   /**
-   * @brief Moves the object path, name, and parent id.
-   * @param other Provides object state.
+   * @brief Moves the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   * @param other The wrapper to move from.
    */
   ObjectIO(ObjectIO&& other) noexcept;
 
   ObjectIO& operator=(const ObjectIO& other) = delete;
   /**
-   * @brief Replaces the object path, name, and parent id.
-   * @param other Provides object state.
+   * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   * @param other The wrapper to move from.
    * @return This wrapper.
    */
   ObjectIO& operator=(ObjectIO&& other) noexcept;
 
   /**
-   * @brief Each derived wrapper closes its own HDF5 id.
+   * @brief Destroys the wrapper. ObjectIO owns no HDF5 id. Each derived wrapper closes its own id.
    */
   virtual ~ObjectIO() noexcept;
 
@@ -219,6 +219,7 @@ public:
   template <typename T>
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
   {
+    // getId() and getName() can take support::ApiLock(), so call them before locking.
     const hid_t objectId = getId();
     const std::string objectName = getName();
     if(objectId <= 0)
@@ -229,7 +230,7 @@ public:
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     AttributeIdHandle attribute;
     {
-      const H5ErrorPrintingGuard guard;
+      const H5ErrorPrintingGuard printingGuard;
       attribute = AttributeIdHandle{H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT)};
     }
     if(!attribute.isValid())
@@ -263,7 +264,9 @@ public:
    * @brief Creates or replaces one string attribute.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the string value.
-   * @return HDF5 create/write/close error, or success.
+   * @return -20635 if the attribute cannot be created, the HDF5 status if the write fails, or -20632 if it fails to close.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   Result<> writeStringAttribute(const std::string& attributeName, const std::string& value) const;
 
@@ -272,11 +275,15 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the scalar value.
-   * @return HDF5 create/write/close error, or success.
+   * @return -101 for an unsupported type, -1 if the dataspace cannot be created, -20633 if the attribute cannot be
+   * created, -20630 if it fails to close, or the HDF5 status if the write fails.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
   Result<> writeScalarAttribute(const std::string& attributeName, const T& value)
   {
+    // getId() can take support::ApiLock(), so call it before locking.
     const hid_t objectId = getId();
     const std::string objectName = getAttributeOwnerName();
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
@@ -314,11 +321,15 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies vector values.
-   * @return HDF5 create/write/close error, or success.
+   * @return -101 for an unsupported type, -1 if the dataspace cannot be created, -20634 if the attribute cannot be
+   * created, -20631 if it fails to close, or the HDF5 status if the write fails.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
   Result<> writeVectorAttribute(const std::string& attributeName, const std::vector<T>& value)
   {
+    // getId() can take support::ApiLock(), so call it before locking.
     const hid_t objectId = getId();
     const std::string objectName = getAttributeOwnerName();
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
@@ -387,19 +398,38 @@ public:
    */
   hid_t getId() const;
 
-  /** @brief Gives up the stored id without opening or closing it. Returns H5I_INVALID_HID when empty. */
+  /**
+   * @brief Gives up ownership of the stored id without opening or closing it. Does not take support::ApiLock().
+   * The caller then owns the id and must close it while holding the HDF5 lock.
+   * @return The id, or H5I_INVALID_HID if the wrapper holds none.
+   */
   hid_t releaseId();
 
-  /** @brief Closes the owned id and reports any HDF5 error. Succeeds when already closed. */
+  /**
+   * @brief Closes the owned id and reports whether HDF5 closed it.
+   *
+   * Call it after writing user data. The destructor also closes the id, but it discards the result.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when no id is open, or the derived wrapper's close error.
+   */
   virtual Result<> close() = 0;
 
   hid_t getParentId() const;
 
 protected:
-  /** @brief Deletes an attribute from the open object while the caller holds support::ApiLock(). */
+  /**
+   * @brief Deletes the named attribute if the object has one.
+   * @param name The attribute name.
+   * @pre The object is open and the caller holds support::ApiLock().
+   */
   void deleteAttributeLocked(const std::string& name) const;
 
-  /** @brief Counts attribute elements while the caller holds support::ApiLock(). */
+  /**
+   * @brief Counts the values in an open attribute.
+   * @param attribId The open attribute id.
+   * @return The number of values, 1 if the dataspace cannot be read, or 0 if its dimensions cannot be read.
+   * @pre The caller holds support::ApiLock().
+   */
   static usize GetNumElementsInAttributeLocked(hid_t attribId);
 
   /**
@@ -494,15 +524,22 @@ protected:
    */
   void setName(const std::string& name);
 
-  /** @brief Returns the stored id without opening the object. */
+  /**
+   * @brief Returns the stored id without opening the object or taking support::ApiLock().
+   * @return The stored id, or H5I_INVALID_HID if none is stored.
+   */
   virtual hid_t storedId() const = 0;
 
-  /** @brief Adopts an id without closing the previously stored id. */
+  /**
+   * @brief Takes ownership of an id. The previous id is released, not closed, so close or release it first.
+   * @param id The id to store. A value of zero or less leaves the wrapper empty.
+   */
   virtual void storeId(hid_t id) const = 0;
 
   /**
-   * @brief Replaces the stored id without closing the previous id.
-   * @deprecated Use releaseId() to give up ownership.
+   * @brief Stores an id without closing the previous one. Same as storeId().
+   * @param id The id to store.
+   * @deprecated Use releaseId() to give up ownership of the stored id.
    */
   void setId(hid_t id) const;
 
@@ -539,15 +576,11 @@ protected:
    */
   virtual hid_t open() const = 0;
 
-  /**
-   * @brief Returns the element count for one open attribute.
-   * @param attribId Specifies the attribute ID.
-   * @return Element count, or 0 after a query failure.
-   */
-  static usize GetNumElementsInAttribute(hid_t attribId);
-
 private:
-  /** @brief Returns the stored object path or, for a file wrapper, its file path. */
+  /**
+   * @brief Names the object in attribute error messages.
+   * @return The stored object path, or the file path when the object path is empty.
+   */
   std::string getAttributeOwnerName() const;
 
   std::filesystem::path m_FilePath;

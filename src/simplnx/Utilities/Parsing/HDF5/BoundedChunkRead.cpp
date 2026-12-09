@@ -1109,7 +1109,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     }
   }
 #if SIMPLNX_BUILD_TESTS
-  // This hook lets tests inject a metadata failure before publication.
+  // Tests inject a metadata failure here, after the metadata ids have closed and before the result is returned.
   if(InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::MetadataCleanup))
   {
     diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Injected bounded-read metadata failure."));

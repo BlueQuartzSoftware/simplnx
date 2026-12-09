@@ -1299,7 +1299,7 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructure with invalid path returns error"
   const fs::path bogusPath("/tmp/nonexistent_dream3d_file_12345.dream3d");
 
   const auto result = [&bogusPath] {
-    const hdf5::H5ErrorPrintingGuard guard;
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     return dream3d::LoadDataStructure(bogusPath);
   }();
 

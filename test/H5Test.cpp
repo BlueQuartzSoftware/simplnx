@@ -2076,12 +2076,9 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
     REQUIRE(fileId.get() >= 0);
     hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
     REQUIRE(datasetId.get() >= 0);
-    const herr_t deleteResult = H5Adelete(datasetId.get(), "TupleDimensions");
-    const herr_t datasetCloseResult = datasetId.close();
-    const herr_t fileCloseResult = fileId.close();
-    REQUIRE(deleteResult >= 0);
-    REQUIRE(datasetCloseResult >= 0);
-    REQUIRE(fileCloseResult >= 0);
+    REQUIRE(H5Adelete(datasetId.get(), "TupleDimensions") >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
   }
 
   auto loaded = dream3d::LoadDataStructure(filePath);
@@ -2123,26 +2120,19 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
     REQUIRE(fileId.get() >= 0);
     hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
     REQUIRE(datasetId.get() >= 0);
-    const herr_t deleteResult = H5Adelete(datasetId.get(), "TupleDimensions");
+    REQUIRE(H5Adelete(datasetId.get(), "TupleDimensions") >= 0);
     const std::string text = "bad";
     hdf5::DatatypeIdHandle typeId{H5Tcopy(H5T_C_S1)};
-    const herr_t sizeResult = H5Tset_size(typeId.get(), text.size());
+    REQUIRE(typeId.isValid());
+    REQUIRE(H5Tset_size(typeId.get(), text.size()) >= 0);
     hdf5::DataspaceIdHandle spaceId{H5Screate(H5S_SCALAR)};
+    REQUIRE(spaceId.isValid());
     hdf5::AttributeIdHandle attribute{H5Acreate2(datasetId.get(), "TupleDimensions", typeId.get(), spaceId.get(), H5P_DEFAULT, H5P_DEFAULT)};
-    const auto attributeId = attribute.get();
-    const herr_t attributeWriteResult = attributeId >= 0 ? H5Awrite(attributeId, typeId.get(), text.c_str()) : -1;
-    const herr_t attributeCloseResult = attributeId >= 0 ? attribute.close() : -1;
-    spaceId.close();
-    typeId.close();
-    const herr_t datasetCloseResult = datasetId.close();
-    const herr_t fileCloseResult = fileId.close();
-    REQUIRE(deleteResult >= 0);
-    REQUIRE(sizeResult >= 0);
-    REQUIRE(attributeId >= 0);
-    REQUIRE(attributeWriteResult >= 0);
-    REQUIRE(attributeCloseResult >= 0);
-    REQUIRE(datasetCloseResult >= 0);
-    REQUIRE(fileCloseResult >= 0);
+    REQUIRE(attribute.isValid());
+    REQUIRE(H5Awrite(attribute.get(), typeId.get(), text.c_str()) >= 0);
+    REQUIRE(attribute.close() >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
   }
 
   // The read error is reported. The dataspace count must not replace a TupleDimensions attribute that is present.
