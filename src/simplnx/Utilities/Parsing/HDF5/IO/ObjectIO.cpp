@@ -190,7 +190,8 @@ std::string ObjectIO::getAttributeNameByIndex(int64 idx) const
 
 void ObjectIO::deleteAttribute(const std::string& name) const
 {
-  getId();
+  // Open the object so storedId() is valid under the lock.
+  static_cast<void>(getId());
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   deleteAttributeLocked(name);
 }

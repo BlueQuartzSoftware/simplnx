@@ -92,6 +92,8 @@ public:
   /**
    * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
    * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
+   * @param rhs Provides file state.
+   * @return This wrapper.
    */
   FileIO& operator=(FileIO&& rhs) noexcept;
 

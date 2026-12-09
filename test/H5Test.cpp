@@ -1299,6 +1299,44 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
   REQUIRE(info.has_deflate == false);
 }
 
+TEST_CASE("DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][DatasetIO]")
+{
+  const fs::path path = GetDataDir() / "dataset_write_string.h5";
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto dataset = file.createDataset("Pipeline");
+  const auto original = dataset.writeString("original");
+  SIMPLNX_RESULT_REQUIRE_VALID(original);
+  const auto replacement = dataset.writeString("replacement");
+  SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
+  REQUIRE(replacement.errors().size() == 1);
+  CHECK(replacement.errors()[0].code == -20604);
+  CHECK(replacement.errors()[0].message.find("Pipeline") != std::string::npos);
+  CHECK(file.openDataset("Pipeline").readAsString() == "original");
+}
+
+TEST_CASE("DatasetIO: a failed string vector write preserves the open dataset", "[simplnx][HDF5][DatasetIO]")
+{
+  const fs::path path = GetDataDir() / "dataset_write_string_vector.h5";
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto dataset = file.createDataset("Labels");
+  const std::vector<std::string> labels{"first", "", "third"};
+  const auto written = dataset.writeVectorOfStrings(labels);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  const auto originalId = dataset.getId();
+  const auto replacement = dataset.writeVectorOfStrings({"replacement"});
+  SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
+  REQUIRE(replacement.errors().size() == 1);
+  CHECK(replacement.errors()[0].code == -20614);
+  CHECK(replacement.errors()[0].message.find("Labels") != std::string::npos);
+  REQUIRE(dataset.isValid());
+  CHECK(dataset.getId() == originalId);
+  CHECK(dataset.readAsVectorOfStrings() == labels);
+}
+
 TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simplnx][HDF5][DatasetIO][Lifetime]")
 {
   const fs::path path = GetDataDir() / "dataset_type_getter_lifetime.h5";
