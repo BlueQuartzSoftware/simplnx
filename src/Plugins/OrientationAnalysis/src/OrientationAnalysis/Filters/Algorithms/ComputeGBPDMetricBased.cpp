@@ -25,6 +25,26 @@ namespace fs = std::filesystem;
 using LaueOpsShPtrType = std::shared_ptr<ebsdlib::LaueOps>;
 using LaueOpsContainerType = std::vector<LaueOpsShPtrType>;
 
+namespace
+{
+/**
+ * @brief Calls appendSample for each angle start + i * step that is at most end, with i counting up from 0.
+ *
+ * An integer counter replaces a floating-point loop variable, so rounding does not build up over the loop.
+ * Calls nothing when end is less than start. The step must be greater than zero.
+ */
+template <typename Function>
+void ForEachSampleAngle(float64 start, float64 end, float64 step, Function appendSample)
+{
+  // Keep the bound in floating point. A small positive step can give a quotient larger than usize.
+  const float64 numSteps = std::floor((end - start) / step);
+  for(usize i = 0; static_cast<float64>(i) <= numSteps; ++i)
+  {
+    appendSample(start + static_cast<float64>(i) * step);
+  }
+}
+} // namespace
+
 namespace gbpd_metric_based
 {
 /**
@@ -513,8 +533,7 @@ Result<> ComputeGBPDMetricBased::operator()()
     AppendSamplePtsFixedAzimuth(samplePtsX, samplePtsY, samplePtsZ, 0.0, 0.0, 45.0 * constants::k_PiOver180D, limitDist);
     AppendSamplePtsFixedAzimuth(samplePtsX, samplePtsY, samplePtsZ, 45.0 * constants::k_PiOver180D, 0.0, std::acos(constants::k_1OverRoot3D), limitDist);
 
-    for(float64 phi = 0; phi <= 45.0 * constants::k_PiOver180D; phi += limitDist)
-    {
+    ForEachSampleAngle(0.0, 45.0 * constants::k_PiOver180D, limitDist, [&](float64 phi) {
       const float64 cosPhi = std::cos(phi);
       const float64 sinPhi = std::sin(phi);
       const float64 atan1OverCosPhi = std::atan(1.0 / cosPhi);
@@ -524,7 +543,7 @@ Result<> ComputeGBPDMetricBased::operator()()
       samplePtsX.push_back(static_cast<float64>(sinAtan1OverCosPhi * cosPhi));
       samplePtsY.push_back(static_cast<float64>(sinAtan1OverCosPhi * sinPhi));
       samplePtsZ.push_back(cosAtan1OverCosPhi);
-    }
+    });
   }
   if(crystal == 2 || crystal == 10) // 6/m ||  -3m
   {
@@ -536,8 +555,7 @@ Result<> ComputeGBPDMetricBased::operator()()
   {
     AppendSamplePtsFixedAzimuth(samplePtsX, samplePtsY, samplePtsZ, 0.0, 0.0, 45.0 * constants::k_PiOver180D, limitDist);
     AppendSamplePtsFixedAzimuth(samplePtsX, samplePtsY, samplePtsZ, 90.0 * constants::k_PiOver180D, 0.0, 45.0 * constants::k_PiOver180D, limitDist);
-    for(float64 phi = 0; phi <= 45.0 * constants::k_PiOver180D; phi += limitDist)
-    {
+    ForEachSampleAngle(0.0, 45.0 * constants::k_PiOver180D, limitDist, [&](float64 phi) {
       const float64 cosPhi = std::cos(phi);
       const float64 sinPhi = std::sin(phi);
       const float64 atan1OverCosPhi = std::atan(1.0 / cosPhi);
@@ -551,7 +569,7 @@ Result<> ComputeGBPDMetricBased::operator()()
       samplePtsX.push_back(static_cast<float64>(sinAtan1OverCosPhi * sinPhi));
       samplePtsY.push_back(static_cast<float64>(sinAtan1OverCosPhi * cosPhi));
       samplePtsZ.push_back(cosAtan1OverCosPhi);
-    }
+    });
   }
   if(crystal == 4) // -1
   {
@@ -735,12 +753,11 @@ Result<> ComputeGBPDMetricBased::operator()()
 
 void ComputeGBPDMetricBased::AppendSamplePtsFixedZenith(std::vector<float64>& xVec, std::vector<float64>& yVec, std::vector<float64>& zVec, float64 theta, float64 minPhi, float64 maxPhi, float64 step)
 {
-  for(float64 phi = minPhi; phi <= maxPhi; phi += step)
-  {
+  ForEachSampleAngle(minPhi, maxPhi, step, [&](float64 phi) {
     xVec.push_back(std::sin(theta) * std::cos(phi));
     yVec.push_back(std::sin(theta) * std::sin(phi));
     zVec.push_back(std::cos(theta));
-  }
+  });
   xVec.push_back(std::sin(theta) * std::cos(maxPhi));
   yVec.push_back(std::sin(theta) * std::sin(maxPhi));
   zVec.push_back(std::cos(theta));
@@ -749,12 +766,11 @@ void ComputeGBPDMetricBased::AppendSamplePtsFixedZenith(std::vector<float64>& xV
 void ComputeGBPDMetricBased::AppendSamplePtsFixedAzimuth(std::vector<float64>& xVec, std::vector<float64>& yVec, std::vector<float64>& zVec, float64 phi, float64 minTheta, float64 maxTheta,
                                                          float64 step)
 {
-  for(double theta = minTheta; theta <= maxTheta; theta += step)
-  {
+  ForEachSampleAngle(minTheta, maxTheta, step, [&](float64 theta) {
     xVec.push_back(std::sin(theta) * std::cos(phi));
     yVec.push_back(std::sin(theta) * std::sin(phi));
     zVec.push_back(std::cos(theta));
-  }
+  });
   xVec.push_back(std::sin(maxTheta) * std::cos(phi));
   yVec.push_back(std::sin(maxTheta) * std::sin(phi));
   zVec.push_back(std::cos(maxTheta));

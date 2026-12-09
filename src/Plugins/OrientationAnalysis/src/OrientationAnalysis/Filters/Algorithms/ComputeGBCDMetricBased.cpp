@@ -499,8 +499,10 @@ Result<> ComputeGBCDMetricBased::operator()()
   }
 
   // Add points at the equator for better performance of some plotting tools
-  for(float64 phi = 0.0; phi <= constants::k_2PiD; phi += planeResolution)
+  const auto numSteps = static_cast<usize>(std::floor(constants::k_2PiD / planeResolution));
+  for(usize i = 0; i <= numSteps; ++i)
   {
+    const float64 phi = static_cast<float64>(i) * planeResolution;
     samplePtsX.push_back(std::cos(phi));
     samplePtsY.push_back(std::sin(phi));
     samplePtsZ.push_back(0.0);

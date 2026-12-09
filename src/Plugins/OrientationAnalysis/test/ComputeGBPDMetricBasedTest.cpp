@@ -5,6 +5,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -243,6 +244,19 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: InValid Filter Exe
   args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_PhasesPath));
   args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
 
+  SECTION("Limiting Distance outside the allowed range")
+  {
+    const float32 limitDist = GENERATE(0.0F, -1.0F, 181.0F);
+    CAPTURE(limitDist);
+    args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_LimitDist_Key, std::make_any<float32>(limitDist));
+    args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_ErrOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedErrorsOutput));
+
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions)
+    const auto expectedCode = limitDist <= 0.0F ? k_NumberBelowLowerBound : k_NumberAboveUpperBound;
+    REQUIRE(result.output_actions.errors().front().code == expectedCode);
+    return;
+  }
   SECTION("Invalid Number of Sample Points")
   {
     args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_PhaseOfInterest_Key, std::make_any<int32>(1));
