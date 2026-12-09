@@ -116,8 +116,9 @@ replaces the old one.
 
 **Example of the broken rule:** **Write DREAM3D-NX File** returned success while its `FileIO` object was still in
 scope, so the destructor closed the file and discarded the result of `H5Fclose()`; an injected close failure still gave
-a valid `Result` (issue #1832; PR #1859 adds `FileIO::closeChecked()`). The same gap is in
-`DataStructureWriter::WriteFile()` and two other functions (issue #1853), and in four filters (issue #1868).
+a valid `Result` (issue #1832; PR #1859 adds `FileIO::closeChecked()`). The same gap was in
+`DataStructureWriter::WriteFile()`, `dream3d::AppendFile()` and `dream3d::WriteXdmf()` (issue #1853), and in four
+filters (issue #1868). PR #2085 adds the checked close to the first two.
 
 **Why:** HDF5 writes buffered metadata when it closes the file, and a stream buffers its last bytes until `flush()`:
 successful writes before that do not prove that the file is complete.
@@ -125,9 +126,9 @@ successful writes before that do not prove that the file is complete.
 **What to look for:** a path-based writer that returns while its file object is still in scope; a stream that is
 written and closed without a state check; an atomic-file commit that follows either.
 
-**Pattern to use:** merge the write result and a checked close before the commit, as the path-based write of
-`DataStructureWriter` does with `closeChecked()` in PR #1859:
-`return MergeResults(std::move(writeResult), fileWriter.closeChecked());`.
+**Pattern to use:** merge the write result and a checked close before the commit. `FileIO::close()` and
+`DatasetIO::close()` return a `Result<>`, so the writer ends with
+`return MergeResults(std::move(writeResult), fileWriter.close());`, as `dream3d::WriteFile()` does.
 
 ## Replace files through InstallReplacementFile
 
