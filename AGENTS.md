@@ -1,28 +1,25 @@
 # AGENTS.md
 
-Guidance for every coding agent working in this repository. The coding rules are in the `bluequartz-skills` skills
-below and in the document they point to, the coding knowledge base. This file holds what they cannot know about this
-checkout.
+Guidance for every coding agent working in this repository. The coding rules are in the coding knowledge base,
+`docs/coding-kb/`. Task procedures, such as implementing a filter or publishing test data, are skills in the
+`bluequartz-skills` plugin. This file holds what neither can know about this checkout.
 
-## Required skills
+## Rules and skills
 
 Every agent that writes, changes or reviews code or project files here (C++, CMake, filter documentation, pipeline
-files), the main session and each subagent, first loads these `bluequartz-skills` skills and applies them. A subagent
-does not inherit them: it loads them itself, and every dispatch prompt says so.
+files), the main session and each subagent, first reads [the coding knowledge base](docs/coding-kb/README.md): its
+README, which indexes every rule, and the area file for each area the change touches. It treats each rule as binding.
+A subagent does not inherit what the main session read: every dispatch prompt names the files to read.
 
-- `bluequartz-skills:cpp-best-practices`
-- `bluequartz-skills:simplnx-best-practices`
+Also load every `bluequartz-skills` task skill whose description matches the work, for example
+`simplnx-filter-implementation` for filters and algorithms, `simplnx-filter-documentation` for filter documentation
+pages, `validate-and-publish-exemplars` and `publish-exemplars` for test data, `pipeline-files` and `write-d3dpipeline`
+for `.d3dpipeline` files, and `pr-review` for pull request reviews. The plugin's skill list gives each skill's
+description.
 
-Also load every task skill whose description matches the work that the change contains, for example
-`filter-implementation` for filters and algorithms, `implement-filter-tests` and `exemplar-testing` for tests,
-`publish-exemplars` for test-data archives, `error-messages` for error and warning messages, `thread-safety` for
-parallel code, `ooc-architecture` for out-of-core storage, `pipeline-files` for `.d3dpipeline` files, and
-`github-workflow` for commits and pull requests. The plugin's skill list gives each skill's description.
-
-The skills, DREAM3D-NX and SimplnxOoc are private BlueQuartz repositories. An agent without access to them follows [the
-coding knowledge base](docs/coding-kb/README.md), which holds the rules of this project, and runs the in-core build
-and tests. The pull request lists what it could not do: the skills it could not load and the out-of-core validation it
-could not run. A maintainer completes that validation.
+The skills, DREAM3D-NX and SimplnxOoc are private BlueQuartz repositories. An agent without access to them still follows
+the coding knowledge base and runs the in-core build and tests. The pull request lists what it could not do: the skills
+it could not load and the out-of-core validation it could not run. A maintainer completes that validation.
 
 ## Where new rules go
 
@@ -34,11 +31,11 @@ update an existing rule instead of adding a second one.
   or a convention that several changes missed. Write it in the entry format of its README, in the area file it belongs
   to: the rule, an example of the broken rule (what broke, where, and the pull request or issue), why it fails, what to
   look for and the pattern to use. A fix that was needed in one place only does not get an entry; a systemic class of
-  defects that produce wrong data always does.
+  defects that produce wrong data always does. A project convention for new code (types, names, file layout) goes in
+  `docs/coding-kb/conventions.md`.
 - Nowhere: a rule that a tool already enforces (`.clang-format` through the *clang-format pr* check, line endings
   through `.gitattributes`).
-- A `bluequartz-skills` skill: a general C++ rule that applies to every BlueQuartz repository
-  (`cpp-best-practices`), or a procedure (how to implement, test, review or publish). Skills point to the knowledge
+- A `bluequartz-skills` skill: a procedure (how to implement, test, review or publish). Skills point to the knowledge
   base above; they do not copy its rules. Skill changes go to the `bluequartz-skills` plugin repository, so
   they cannot be part of a change here: open a pull request or an issue there and link it from this pull request.
   Without access to that repository, describe the proposed skill change in the pull request description.
@@ -94,9 +91,12 @@ simplnx is the C++20 data-processing library behind DREAM3D-NX. It has no UI dep
   It is a CMake cache variable compiled into the test targets: set it when you configure
   (`-DSIMPLNX_TEST_ALGORITHM_PATH=1`) and rebuild the tests. Setting it in the environment when you run ctest does
   nothing.
-- Validate in-core and out-of-core together with `bluequartz-skills:dual-build-protocol` for every change to code that
-  runs when a filter executes or a store is read or written: a new or changed filter or algorithm (with or without
-  `AlgorithmDispatch`), a utility that reads or writes arrays, or a store or I/O class. A change to documentation,
+- Validate in-core and out-of-core together for every change to code that runs when a filter executes or a store is
+  read or written: a new or changed filter or algorithm (with or without `AlgorithmDispatch`), a utility that reads or
+  writes arrays, or a store or I/O class. Build and run the affected tests in an in-core build configured with
+  `SIMPLNX_TEST_ALGORITHM_PATH=0`, which runs both algorithm paths and shows that they give the same result, and in the
+  out-of-core DREAM3D-NX build with `SIMPLNX_TEST_ALGORITHM_PATH=1`. Build the two one after the other, not at the same
+  time. Both must pass; investigate a difference instead of calling it a flaky test. A change to documentation,
   comments or build scripts only does not need it.
 - When out-of-core behavior changes, run every out-of-core test except the benchmarks, in the out-of-core build, not
   one narrow tag:
@@ -106,11 +106,16 @@ simplnx is the C++20 data-processing library behind DREAM3D-NX. It has no UI dep
   cases, and the out-of-core tests that the SimplnxOoc build adds.
   Other hidden cases are not registered with ctest.
 - Format only the files you changed, with clang-format 19.1.1 from inside the repository so `.clang-format` applies
-  (`bluequartz-skills:clang-format` finds the binary). A whole-tree format belongs in its own commit.
+  (check `clang-format --version`: another release formats differently). A whole-tree format belongs in its own commit.
 
 ## Repository
 
 - Pull requests target `develop` on `BlueQuartzSoftware/simplnx`.
+- A commit subject starts with a category prefix and a short description in the imperative mood, under 72 characters:
+  `ENH`, `BUG`, `COMP` (build and dependencies), `DOC`, `FILT` (a new filter), `PERF`, `TEST`, `STY` (no logic change)
+  or `REV` (review changes). The body says what changed and why, and ends with a `Signed-off-by` line. A pull request
+  title has the same form and no issue number; its description ends with a `## Related Issue` section.
+- Commits, pull requests, reviews and comments carry no AI attribution.
 - This repository is public. Its files, issues, pull requests, comments and reviews may name or link private
   repositories (SimplnxOoc, DREAM3D-NX) but contain no code from them.
 - A published test-data archive is immutable once merged code references it; publish changed data under a new
