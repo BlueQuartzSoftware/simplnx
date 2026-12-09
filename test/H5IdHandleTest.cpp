@@ -366,3 +366,22 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
   checkAttributes(group);
   checkAttributes(dataset);
 }
+
+TEST_CASE("DatasetIO: getTypeId returns an owning handle", "[simplnx][HDF5][DatasetIO][H5IdHandle]")
+{
+  const auto fixture = MakeWrapperFixture("DatasetTypeHandle.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  auto dataset = file.createDataset("data");
+  REQUIRE(dataset.createEmptyDataset<int32>({1}).valid());
+
+  auto returnedType = dataset.getTypeId();
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  hid_t raw = H5I_INVALID_HID;
+  {
+    const auto type = std::move(returnedType);
+    raw = type.get();
+    REQUIRE(H5Iis_valid(raw) > 0);
+  }
+  REQUIRE(H5Iis_valid(raw) == 0);
+}

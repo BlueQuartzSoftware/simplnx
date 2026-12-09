@@ -188,9 +188,7 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
   REQUIRE(dataset.writeScalarAttribute<int32>("answer", 42).valid());
 
   const hid_t datasetId = dataset.getId();
-  const hid_t typeId = dataset.getTypeId();
   REQUIRE(datasetId > 0);
-  REQUIRE(typeId > 0);
 
   SECTION("GetPathFromId")
   {
@@ -208,8 +206,14 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
 
   SECTION("getTypeFromId")
   {
+    auto datatype = dataset.getTypeId();
+    const auto closeType = MakeScopeGuard([&]() noexcept {
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      datatype.close();
+    });
+    REQUIRE(datatype.isValid());
     hdf5::Type type = hdf5::Type::unknown;
-    REQUIRE(BlocksOnApiLock([&]() { type = hdf5::GetTypeFromId(typeId); }));
+    REQUIRE(BlocksOnApiLock([&]() { type = hdf5::GetTypeFromId(datatype.get()); }));
     REQUIRE(type == hdf5::Type::int32);
   }
 
@@ -253,11 +257,6 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
     REQUIRE(BlocksOnApiLock([&]() { probe = unit_test::ProbeHdf5Dataset(tmp, "/g/d"); }));
     REQUIRE(probe.has_value());
   }
-
-  {
-    std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    H5Tclose(typeId);
-  }
 }
 
 TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][concurrency]")
@@ -272,47 +271,47 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
 
   SECTION("CreateH5DatasetChunkProperties")
   {
-    hid_t propertiesId = H5I_INVALID_HID;
-    REQUIRE(BlocksOnApiLock([&]() { propertiesId = DatasetIOProbe::CreateH5DatasetChunkProperties({4}); }));
-    REQUIRE(propertiesId > 0);
-    std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    REQUIRE(H5Pclose(propertiesId) >= 0);
+    hdf5::PropertyListIdHandle returnedProperties;
+    const bool blocked = BlocksOnApiLock([&]() { returnedProperties = DatasetIOProbe::CreateH5DatasetChunkProperties({4}); });
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    auto properties = std::move(returnedProperties);
+    REQUIRE(blocked);
+    REQUIRE(properties.isValid());
+    REQUIRE(properties.close() >= 0);
   }
 
-  SECTION("closeChunkedDataset")
+  SECTION("CloseChunkedDataset")
   {
     hdf5::ChunkedDataInfo chunkInfo;
     {
-      std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
       const hsize_t dims = 4;
-      chunkInfo.dataspace_id = H5Screate_simple(1, &dims, nullptr);
+      chunkInfo.dataspace_id = hdf5::DataspaceIdHandle{H5Screate_simple(1, &dims, nullptr)};
     }
-    REQUIRE(chunkInfo.dataspace_id > 0);
+    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo)); });
+    REQUIRE(chunkInfo.dataspace_id.isValid());
     Result<> closeResult;
-    REQUIRE(BlocksOnApiLock([&]() { closeResult = dataset.CloseChunkedDataset(chunkInfo); }));
+    REQUIRE(BlocksOnApiLock([&]() { closeResult = hdf5::DatasetIO::CloseChunkedDataset(chunkInfo); }));
     REQUIRE(closeResult.valid());
+    REQUIRE_FALSE(chunkInfo.dataspace_id.isValid());
   }
 
   SECTION("readChunk")
   {
-    hdf5::ChunkedDataInfo chunkInfo;
-    chunkInfo.data_type = H5T_NATIVE_INT32;
-    chunkInfo.dataset_id = dataset.getId();
-    {
-      std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-      chunkInfo.dataspace_id = H5Dget_space(chunkInfo.dataset_id);
-    }
-    REQUIRE(chunkInfo.dataspace_id > 0);
+    auto chunkInfo = dataset.initChunkedDataset<int32>({4}, {4});
+    REQUIRE(chunkInfo.valid());
+    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value())); });
+    const auto& info = chunkInfo.value();
+    REQUIRE(info.dataspace_id.isValid());
 
     std::vector<int32> values(4);
     Result<> readResult;
     const std::vector<usize> offset = {0};
-    REQUIRE(BlocksOnApiLock([&]() { readResult = dataset.readChunk<int32>(chunkInfo, {4}, nonstd::span<int32>(values.data(), values.size()), {4}, offset); }));
+    REQUIRE(BlocksOnApiLock([&]() { readResult = dataset.readChunk<int32>(info, {4}, nonstd::span<int32>(values.data(), values.size()), {4}, offset); }));
     REQUIRE(readResult.valid());
     REQUIRE(values == std::vector<int32>{0, 1, 2, 3});
-
-    std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    REQUIRE(H5Sclose(chunkInfo.dataspace_id) >= 0);
+    REQUIRE(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value()).valid());
+    REQUIRE(dataset.readAsVector<int32>() == values);
   }
 }
 

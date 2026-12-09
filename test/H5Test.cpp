@@ -83,60 +83,6 @@ struct DatatypeFixtureFile
 };
 
 /**
- * @class CallerOwnedDatatype
- * @brief Closes only the datatype identifier returned to this test by getTypeId().
- */
-class CallerOwnedDatatype
-{
-public:
-  /**
-   * @brief Adopts the identifier that the getter transfers to its caller.
-   * @param identifier Supplies the owned datatype identifier.
-   */
-  explicit CallerOwnedDatatype(hid_t identifier)
-  : m_Id(identifier)
-  {
-  }
-
-  /**
-   * @brief Releases the test's own handle if an assertion skips its explicit close.
-   */
-  ~CallerOwnedDatatype()
-  {
-    if(m_Id >= 0)
-    {
-      static_cast<void>(close());
-    }
-  }
-
-  CallerOwnedDatatype(const CallerOwnedDatatype&) = delete;
-  CallerOwnedDatatype& operator=(const CallerOwnedDatatype&) = delete;
-
-  hid_t getId() const
-  {
-    return m_Id;
-  }
-
-  /**
-   * @brief Explicitly releases the caller-owned identifier under the existing HDF5 API lock.
-   * @return HDF5 close status.
-   */
-  herr_t close()
-  {
-    std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
-    const herr_t status = H5Tclose(m_Id);
-    if(status >= 0)
-    {
-      m_Id = -1;
-    }
-    return status;
-  }
-
-private:
-  hid_t m_Id = -1;
-};
-
-/**
  * @brief Counts datatype identifiers, including transient types without an associated file.
  * @return Open datatype count, or a negative HDF5 error status.
  */
@@ -1371,17 +1317,17 @@ TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simpl
   }
   SECTION("getTypeId preserves caller ownership until explicit close")
   {
-    CallerOwnedDatatype type(dataset.getTypeId());
-    REQUIRE(type.getId() >= 0);
+    auto returnedType = dataset.getTypeId();
     {
-      // Getter calls lock themselves. Only direct HDF5 queries belong inside this leaf scope.
-      std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
-      CHECK(H5Iis_valid(type.getId()) > 0);
-      CHECK(H5Tget_class(type.getId()) == H5T_INTEGER);
-      CHECK(H5Tget_size(type.getId()) == sizeof(int32));
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      auto type = std::move(returnedType);
+      REQUIRE(type.isValid());
+      CHECK(H5Iis_valid(type.get()) > 0);
+      CHECK(H5Tget_class(type.get()) == H5T_INTEGER);
+      CHECK(H5Tget_size(type.get()) == sizeof(int32));
+      CHECK(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_DATATYPE) == baseline + 1);
+      REQUIRE(type.close() >= 0);
     }
-    CHECK(CountHdf5DatatypeIds() == baseline + 1);
-    REQUIRE(type.close() >= 0);
     CHECK(CountHdf5DatatypeIds() == baseline);
   }
 }

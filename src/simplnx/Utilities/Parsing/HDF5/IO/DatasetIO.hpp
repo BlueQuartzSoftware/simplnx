@@ -35,15 +35,16 @@ class GroupIO;
  * @struct ChunkedDataInfo
  * @brief Owns handles used by incremental chunk reads and writes.
  *
- * closeChunkedDataset() releases these handles.
+ * Call DatasetIO::CloseChunkedDataset() to release the handles, or hold support::ApiLock()
+ * when closing or destroying any owned handle.
  */
 struct SIMPLNX_EXPORT ChunkedDataInfo
 {
-  hid_t data_type = 0;
-  hid_t dataset_id = 0;
-  hid_t dataspace_id = 0;
-  hid_t transfer_prop = 0;
-  hid_t chunk_prop = 0;
+  DatatypeIdHandle data_type;
+  DatasetIdHandle dataset_id;
+  DataspaceIdHandle dataspace_id;
+  PropertyListIdHandle transfer_prop;
+  PropertyListIdHandle chunk_prop;
 };
 
 /**
@@ -98,7 +99,8 @@ public:
    */
   Result<nx::core::DataType> getDataType() const;
 
-  hid_t getTypeId() const;
+  /** @brief Returns an owned datatype. Hold support::ApiLock() when closing or destroying it. */
+  DatatypeIdHandle getTypeId() const;
 
   hid_t getClassType() const;
 
@@ -212,6 +214,8 @@ public:
    * @return An error if the name already exists or an HDF5 operation fails.
    *
    * Write dataset content before dataset attributes.
+   * On success the wrapper keeps the new dataset open. If a write fails partway through the loop,
+   * the partly written dataset remains in the file and stays open in the wrapper.
    */
   nx::core::Result<> writeVectorOfStrings(const std::vector<std::string>& text);
 
@@ -281,9 +285,9 @@ public:
   /**
    * @brief Closes handles from initChunkedDataset().
    * @param datasetInfo Provides handles to close.
-   * @return First HDF5 close error, or success.
+   * @return Success after releasing the chunk handles.
    */
-  static nx::core::Result<> CloseChunkedDataset(const ChunkedDataInfo& datasetInfo);
+  static nx::core::Result<> CloseChunkedDataset(ChunkedDataInfo& datasetInfo);
 
   /**
    * @brief Reads one chunk selection through open chunk handles.
@@ -592,11 +596,11 @@ protected:
 #endif
 
   /**
-   * @brief Creates chunked deflate properties for one chunk shape.
+   * @brief Creates dataset creation properties for one chunk shape.
    * @param chunkDims Specifies chunk dimensions.
-   * @return Property-list ID, or a negative HDF5 error value.
+   * @return An owned property list, or an empty handle on failure. Hold support::ApiLock() when closing or destroying it.
    */
-  static hid_t CreateH5DatasetChunkProperties(const DimsType& chunkDims);
+  static PropertyListIdHandle CreateH5DatasetChunkProperties(const DimsType& chunkDims);
 
   /**
    * @brief Opens the target HDF5 dataset.
