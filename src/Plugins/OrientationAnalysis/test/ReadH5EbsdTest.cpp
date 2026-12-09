@@ -40,10 +40,10 @@ namespace
 {
 const std::string k_MaterialName("MaterialName");
 
-fs::path WriteHexagonalH5EbsdFixture(bool ang = false)
+fs::path WriteHexagonalH5EbsdFixture(bool ang = false, const std::string& fileStem = "read_h5ebsd_hex_selection")
 {
   const fs::path outputDir(unit_test::k_BinaryTestOutputDir.view());
-  const auto ctfPath = outputDir / "read_h5ebsd_hex_selection.ctf";
+  const auto ctfPath = outputDir / (fileStem + ".ctf");
   // The .ctf file is only the import source for the .h5ebsd fixture.
   auto ctfFileGuard = MakeScopeGuard([&ctfPath]() noexcept {
     std::error_code errorCode;
@@ -67,7 +67,7 @@ fs::path WriteHexagonalH5EbsdFixture(bool ang = false)
     file.close();
     REQUIRE(file.good());
   }
-  const auto h5Path = outputDir / "read_h5ebsd_hex_selection.h5ebsd";
+  const auto h5Path = outputDir / (fileStem + ".h5ebsd");
   const hid_t fileId = H5Support::H5Utilities::createFile(h5Path.string());
   REQUIRE(fileId >= 0);
   H5Support::H5ScopedFileSentinel sentinel(fileId, true);
@@ -982,7 +982,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL Euler Angles require the phase d
 {
   // The Oxford Euler correction reads each cell's phase, so Euler Angles needs the Phase dataset even when Phases is
   // not selected.
-  const auto inputPath = WriteHexagonalH5EbsdFixture();
+  const auto inputPath = WriteHexagonalH5EbsdFixture(false, "read_h5ebsd_hkl_missing_phase");
   auto inputFileGuard = MakeScopeGuard([&inputPath]() noexcept {
     std::error_code errorCode;
     fs::remove(inputPath, errorCode);

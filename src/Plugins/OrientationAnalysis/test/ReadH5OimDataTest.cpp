@@ -893,7 +893,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal
 
   // The required channels are still read for every selected scan. The stacking-order test checks every pixel; here the
   // first Image Quality value of each slice (the same in both scans of EdaxOIMData.h5) shows that the import continued.
-  constexpr usize k_TuplesPerScan = 186 * 151;
+  constexpr usize k_TuplesPerScan = usize{186} * 151;
   constexpr float32 k_FirstImageQuality = 4514.3828125f;
   const auto& imageQuality = dataStructure.getDataRefAs<Float32ArrayType>(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality));
   REQUIRE(imageQuality.getNumberOfTuples() == k_TuplesPerScan * scanSelections.scan_names.size());
