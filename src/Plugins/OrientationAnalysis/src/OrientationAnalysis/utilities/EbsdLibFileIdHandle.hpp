@@ -9,6 +9,7 @@ namespace nx::core::hdf5
 /** @brief Closes an EbsdLib file and any child objects left open by its readers or writers. */
 struct EbsdLibFileCloser
 {
+  /** @brief Closes the file and returns a negative status on failure. */
   herr_t operator()(hid_t id) const noexcept
   {
     try
@@ -23,7 +24,7 @@ struct EbsdLibFileCloser
 };
 
 /** @brief Owns a file opened or created through H5Utilities. */
-class EbsdLibFileIdHandle final : public nx::core::hdf5::H5IdHandle<EbsdLibFileCloser>
+class EbsdLibFileIdHandle final : public H5IdHandle<EbsdLibFileCloser>
 {
 public:
   using H5IdHandle<EbsdLibFileCloser>::H5IdHandle;

@@ -170,7 +170,7 @@ int TraverseFile(const std::string& fileName)
    * Open file
    */
   hdf5::FileIdHandle file{H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
-  REQUIRE(file.get() > 0);
+  REQUIRE(file.isValid());
   /*
    * Begin iteration using H5Ovisit
    */

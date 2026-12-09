@@ -74,6 +74,7 @@ struct GrainMapperFixtureSpec
   std::array<IpfStorage, 3> ipf_storage = {IpfStorage::Float32, IpfStorage::Float32, IpfStorage::Float32};
   std::string malformed_header_path;
   bool write_absorption = false;
+  bool omit_lab_dct_extent = false;
   bool omit_completeness = false;
   bool rank_two_completeness = false;
   int32 space_group = 1;
@@ -164,6 +165,10 @@ void WriteGrainMapperHeader(hid_t groupId, const std::string& groupName, const G
     std::vector<float64> values = {0.0, 0.0, 0.0};
     if(std::string(name) == "Extent")
     {
+      if(groupName == "LabDCT" && spec.omit_lab_dct_extent)
+      {
+        continue;
+      }
       values = {static_cast<float64>(spec.dimensions[0]), static_cast<float64>(spec.dimensions[1]), static_cast<float64>(spec.dimensions[2])};
     }
     else if(std::string(name) == "Spacing")
@@ -403,11 +408,11 @@ void VerifyGrainMapperOutput(const DataStructure& dataStructure, const DataPath&
 
 } // namespace
 
-TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: a file without the optional group reports no HDF5 error", "[OrientationAnalysis][ReadGrainMapper3D]")
+TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: a missing LabDCT dataset is reported without HDF5 error output", "[OrientationAnalysis][ReadGrainMapper3D]")
 {
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
-  const auto path = WriteGrainMapperFixture("ReadGrainMapper3D_NoAbsorptionCT.h5", {});
+  const auto path = WriteGrainMapperFixture("ReadGrainMapper3D_MissingExtent.h5", {.omit_lab_dct_extent = true});
   const auto cleanup = MakeScopeGuard([&path]() noexcept {
     std::error_code error;
     fs::remove(path, error);
@@ -418,9 +423,10 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: a file without the optional g
   const auto args = GrainMapperArguments(path, DataPath({"LabDCT"}));
   int count = 0;
   const auto handler = InstallCountingHandler(count);
-  const auto result = filter.execute(dataStructure, args).result;
-  SIMPLNX_RESULT_REQUIRE_VALID(result);
-  CHECK(count == 0);
+  const auto result = filter.preflight(dataStructure, args).output_actions;
+  REQUIRE(result.invalid());
+  REQUIRE(result.errors().front().code == -38603);
+  REQUIRE(count == 0);
 }
 
 TEST_CASE("OrientationAnalysis::ReadGrainMapper3D:Default_Parameters", "[OrientationAnalysis][ReadGrainMapper3D]")

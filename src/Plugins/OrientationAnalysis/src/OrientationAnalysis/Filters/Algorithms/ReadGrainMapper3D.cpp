@@ -270,7 +270,8 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
   {
     return MakeErrorResult(-89300, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_LabDCTGroupName));
   }
-  hdf5::GroupIdHandle dataGroup;
+  // Declare dataGidHandle first so it closes after labDctGidHandle, as in the original sentinel.
+  hdf5::GroupIdHandle dataGidHandle;
   const hdf5::GroupIdHandle labDctGidHandle{labDctGid};
   const hdf5::H5ErrorPrintingGuard printingGuard;
 
@@ -279,7 +280,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
   {
     return MakeErrorResult(-89301, fmt::format("ReadGrainMapper3D: Error opening '/LabDCT/{}' group.", gm_3d_dataset_constants::k_DataGroupName));
   }
-  dataGroup = hdf5::GroupIdHandle{dataGid};
+  dataGidHandle = hdf5::GroupIdHandle{dataGid};
 
   auto dctDataSets = reader.getDctDatasetNames();
 
