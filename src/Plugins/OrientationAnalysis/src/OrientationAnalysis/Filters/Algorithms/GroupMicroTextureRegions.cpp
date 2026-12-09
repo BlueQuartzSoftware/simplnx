@@ -156,11 +156,13 @@ Result<> GroupMicroTextureRegions::execute()
   }
 
   std::vector<int32> groupList;
+  // Each visited Feature's neighbor lists are copied once. Indexing a NeighborList returns a copy of the
+  // whole list, so reading one neighbor at a time costs a full copy per neighbor.
+  std::vector<int32> contiguousNeighbors;
+  std::vector<int32> nonContiguousNeighbors;
 
   int32 parentCount = 0;
   int32 featureSeed = 0;
-  int32 list1size = 0;
-  int32 list2size = 0;
 
   while(featureSeed >= 0)
   {
@@ -181,27 +183,16 @@ Result<> GroupMicroTextureRegions::execute()
     for(std::vector<int32>::size_type groupListIdx = 0; groupListIdx < groupList.size(); groupListIdx++)
     {
       const int32 currentFeatureIdx = groupList[groupListIdx];
-      list1size = static_cast<int32>(featureNeighborListRef[currentFeatureIdx].size());
+      contiguousNeighbors = featureNeighborListRef.getList(currentFeatureIdx);
       if(m_InputValues->use_non_contiguous_neighbors)
       {
-        list2size = nonContigNeighListPtr->getListSize(currentFeatureIdx);
+        nonContiguousNeighbors = nonContigNeighListPtr->getList(currentFeatureIdx);
       }
-      // Walk contiguous neighbors (k=0) then optional non-contiguous neighbors (k=1)
-      for(int32 neighborListIdx = 0; neighborListIdx < 2; neighborListIdx++)
+      // Walk contiguous neighbors first, then the optional non-contiguous neighbors
+      for(const std::vector<int32>* neighborsPtr : {&contiguousNeighbors, &nonContiguousNeighbors})
       {
-        const int32 listSize = (neighborListIdx == 0) ? list1size : list2size;
-        for(int32 neighborIdx = 0; neighborIdx < listSize; neighborIdx++)
+        for(const int32 neighborFeatureIdx : *neighborsPtr)
         {
-          int32 neighborFeatureIdx = -1;
-          if(neighborListIdx == 0)
-          {
-            neighborFeatureIdx = featureNeighborListRef[currentFeatureIdx][neighborIdx];
-          }
-          else if(neighborListIdx == 1 && m_InputValues->use_non_contiguous_neighbors)
-          {
-            bool ok = false;
-            neighborFeatureIdx = nonContigNeighListPtr->getValue(currentFeatureIdx, neighborIdx, ok);
-          }
           if(neighborFeatureIdx >= 0 && neighborFeatureIdx != currentFeatureIdx)
           {
             Result<bool> groupingResult = determineGrouping(currentFeatureIdx, neighborFeatureIdx, parentCount);
