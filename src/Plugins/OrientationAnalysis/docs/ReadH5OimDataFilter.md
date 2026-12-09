@@ -41,6 +41,10 @@ The **Scan Names** stacking order controls placement along the **Image Geometry*
 
 Phase values are clamped and Euler components are interleaved into their output array; scalar measurements, including X and Y positions, are copied at that scan's tuple offset. Pattern data uses the same tuple offset multiplied by its pattern component count. Output arrays are written in bounded bulk transfers, which supports out-of-core output storage.
 
+### Optional Fit and SEM Signal
+
+Some OIM HDF5 files do not contain the *Fit* or *SEM Signal* datasets. The filter creates the *Fit* array only when every selected scan contains a *Fit* dataset, and the same rule applies to *SEM Signal*. When only some of the selected scans contain the dataset, preflight reports warning `-9593` and the array is not created. All other scalar channels are required, and a missing one is an error.
+
 ### X Position and Y Position
 
 The *X Position* and *Y Position* arrays hold the location where the microscope measured each pixel. The values are in microns and are copied from the file without change:

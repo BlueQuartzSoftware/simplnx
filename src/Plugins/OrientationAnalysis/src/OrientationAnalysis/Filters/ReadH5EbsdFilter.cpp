@@ -15,6 +15,8 @@
 #include "simplnx/Filter/Actions/UpdateImageGeomAction.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include <EbsdLib/IO/HKL/CtfFields.h>
 #include <EbsdLib/IO/HKL/H5CtfVolumeReader.h>
@@ -26,6 +28,14 @@
 #include <EbsdLib/IO/TSL/H5AngVolumeReader.h>
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_CannotOpenFileForArrayCheck = -67502;
+constexpr int32 k_ArrayMissingFromSomeSlices = -67503;
+constexpr int32 k_RequiredArrayMissingFromSlices = -67504;
+constexpr int32 k_NoSelectedArrayInSlices = -67505;
+} // namespace
 
 namespace nx::core
 {
@@ -139,7 +149,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(dims[0]), static_cast<size_t>(dims[1]),
-                                                            static_cast<size_t>(pReadH5EbsdFilterValue.end_slice - pReadH5EbsdFilterValue.start_slice + 1)};
+                                                            static_cast<size_t>(static_cast<int64>(pReadH5EbsdFilterValue.end_slice) - static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + 1)};
   std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
 
   CreateImageGeometryAction::SpacingType spacing = {1.0F, 1.0F, 1.0F};
@@ -179,12 +189,17 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   }
 
   std::vector<std::string> names;
+  // The source datasets that the Euler Angles and Phases outputs are read from.
+  std::vector<std::string> eulerSourceNames;
+  std::string phaseSourceName;
   if(mManufacturer == ebsdlib::OEM::EDAX)
   {
     ebsdlib::AngFields angFeatures;
     reader = ebsdlib::H5AngVolumeReader::New();
     reader->setFileName(pReadH5EbsdFilterValue.input_file_path);
     names = angFeatures.getFilterFeatures<std::vector<std::string>>();
+    eulerSourceNames = {ebsdlib::Ang::Phi1, ebsdlib::Ang::Phi, ebsdlib::Ang::Phi2};
+    phaseSourceName = ebsdlib::Ang::PhaseData;
 
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
     if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues);
@@ -204,6 +219,9 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     reader = ebsdlib::H5CtfVolumeReader::New();
     reader->setFileName(pReadH5EbsdFilterValue.input_file_path);
     names = cfeatures.getFilterFeatures<std::vector<std::string>>();
+    // The Oxford Euler correction reads the phase of each cell, so Euler Angles also needs the phase dataset.
+    eulerSourceNames = {ebsdlib::Ctf::Euler1, ebsdlib::Ctf::Euler2, ebsdlib::Ctf::Euler3, ebsdlib::Ctf::Phase};
+    phaseSourceName = ebsdlib::Ctf::Phase;
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
     if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues);
        phaseResult.invalid())
@@ -227,6 +245,36 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     mSelectedArrayNames.insert(selectedArrayName);
   }
 
+  // Check which selected slices hold each selected array. An optional array that no selected slice holds is not
+  // created. An array that only some of the selected slices hold is an error, because the other slices would be left
+  // without data. The datasets that Euler Angles and Phases are read from are required in every selected slice.
+  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
+  if(!file.isValid())
+  {
+    return MakePreflightErrorResult(k_CannotOpenFileForArrayCheck, fmt::format("Could not open '{}' to check which selected slices hold the selected arrays.", pReadH5EbsdFilterValue.input_file_path));
+  }
+
+  // Counts the selected slices that do not hold the named dataset and returns that count with the first such slice.
+  // The loop runs over an offset from the start slice, so it never steps past the last slice.
+  auto findMissingSlices = [&](const std::string& datasetName) -> std::pair<usize, int64> {
+    usize missingCount = 0;
+    int64 firstMissingSlice = 0;
+    for(usize offset = 0; offset < imageGeomDims[2]; ++offset)
+    {
+      const int64 slice = static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + static_cast<int64>(offset);
+      if(!hdf5::DatasetIO(file.getId(), fmt::format("{}/{}/{}", slice, ebsdlib::H5Ebsd::Data.view(), datasetName)).exists())
+      {
+        if(missingCount == 0)
+        {
+          firstMissingSlice = slice;
+        }
+        ++missingCount;
+      }
+    }
+    return {missingCount, firstMissingSlice};
+  };
+
+  bool createsCellArray = false;
   std::vector<size_t> cDims = {1ULL};
   for(const auto& name : names)
   {
@@ -235,17 +283,55 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     {
       continue;
     }
+    const auto [missingCount, firstMissingSlice] = findMissingSlices(name);
+    if(missingCount == imageGeomDims[2])
+    {
+      continue;
+    }
+    if(missingCount > 0)
+    {
+      return MakePreflightErrorResult(k_ArrayMissingFromSomeSlices, fmt::format("The '{}' array is missing from {} of the {} selected slices in '{}'. The first slice without it is {}. "
+                                                                                "Deselect the '{}' array or select only slices that hold it.",
+                                                                                name, missingCount, imageGeomDims[2], pReadH5EbsdFilterValue.input_file_path, firstMissingSlice, name));
+    }
     if(reader->getPointerType(name) == ebsdlib::NumericTypes::Type::Int32)
     {
       const DataPath dataArrayPath = cellAttributeMatrixPath.createChildPath(name);
       auto action = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, tupleDims, cDims, dataArrayPath);
       resultOutputActions.value().appendAction(std::move(action));
+      createsCellArray = true;
     }
     else if(reader->getPointerType(name) == ebsdlib::NumericTypes::Type::Float)
     {
       const DataPath dataArrayPath = cellAttributeMatrixPath.createChildPath(name);
       auto action = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, tupleDims, cDims, dataArrayPath);
       resultOutputActions.value().appendAction(std::move(action));
+      createsCellArray = true;
+    }
+  }
+
+  // Euler Angles and Phases are read from required datasets. Each selected slice must hold every one of them.
+  std::vector<std::pair<std::string, std::string>> requiredSources;
+  if(mSelectedArrayNames.find(ebsdlib::CellData::EulerAngles) != mSelectedArrayNames.end())
+  {
+    for(const auto& sourceName : eulerSourceNames)
+    {
+      requiredSources.emplace_back(sourceName, ebsdlib::CellData::EulerAngles.str());
+    }
+  }
+  if(mSelectedArrayNames.find(ebsdlib::H5Ebsd::Phases) != mSelectedArrayNames.end())
+  {
+    requiredSources.emplace_back(phaseSourceName, ebsdlib::H5Ebsd::Phases.str());
+  }
+  for(const auto& [sourceName, outputName] : requiredSources)
+  {
+    const auto [missingCount, firstMissingSlice] = findMissingSlices(sourceName);
+    if(missingCount > 0)
+    {
+      return MakePreflightErrorResult(k_RequiredArrayMissingFromSlices,
+                                      fmt::format("The '{}' array, which '{}' is read from, is missing from {} of the {} selected slices in '{}'. The first slice without it is {}. "
+                                                  "Deselect '{}' or select only slices that hold the '{}' array.",
+                                                  sourceName, outputName, missingCount, imageGeomDims[2], pReadH5EbsdFilterValue.input_file_path, firstMissingSlice, outputName, sourceName));
     }
   }
 
@@ -256,6 +342,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     const DataPath dataArrayPath = cellAttributeMatrixPath.createChildPath(ebsdlib::CellData::EulerAngles);
     auto action = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, tupleDims, cDims, dataArrayPath);
     resultOutputActions.value().appendAction(std::move(action));
+    createsCellArray = true;
   }
 
   // Only read the phases if the user wants it.
@@ -265,6 +352,14 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     const DataPath dataArrayPath = cellAttributeMatrixPath.createChildPath(ebsdlib::H5Ebsd::Phases);
     auto action = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, tupleDims, cDims, dataArrayPath);
     resultOutputActions.value().appendAction(std::move(action));
+    createsCellArray = true;
+  }
+
+  // Execute reads only the arrays created above. EbsdLib cannot read an empty list of arrays.
+  if(!createsCellArray)
+  {
+    return MakePreflightErrorResult(k_NoSelectedArrayInSlices, fmt::format("None of the selected arrays is in the selected slices {} to {} of '{}'. Select at least one array that these slices hold.",
+                                                                           pReadH5EbsdFilterValue.start_slice, pReadH5EbsdFilterValue.end_slice, pReadH5EbsdFilterValue.input_file_path));
   }
 
   // Now create the Ensemble arrays for the XTal Structures, Material Names and LatticeConstants

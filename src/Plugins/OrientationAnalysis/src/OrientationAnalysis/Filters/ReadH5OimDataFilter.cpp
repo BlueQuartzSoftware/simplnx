@@ -17,14 +17,26 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5OIMReader.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
 
+#include <algorithm>
+#include <array>
 #include <filesystem>
+#include <string>
+#include <vector>
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_OptionalChannelInSomeScans = -9593;
+constexpr int32 k_CannotOpenFileForChannelCheck = -9594;
+} // namespace
 
 namespace nx::core
 {
@@ -219,10 +231,41 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
 
   // create the cell data arrays
 
+  // Fit and SEM Signal are optional in an OIM HDF5 file. Create each one only when every selected scan holds it,
+  // so that no slice of the array is left without data.
+  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pSelectedScanNamesValue.input_file_path);
+  if(!file.isValid())
+  {
+    return MakePreflightErrorResult(k_CannotOpenFileForChannelCheck, fmt::format("Could not open '{}' to check which selected scans hold the '{}' and '{}' datasets.",
+                                                                                 pSelectedScanNamesValue.input_file_path.string(), ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal));
+  }
+  std::vector<std::string> skippedChannels;
+  for(const std::string& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
+  {
+    const auto scanCount = static_cast<usize>(
+        std::ranges::count_if(pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
+    if(scanCount == pSelectedScanNamesValue.scan_names.size())
+    {
+      continue;
+    }
+    skippedChannels.push_back(name);
+    if(scanCount != 0)
+    {
+      resultOutputActions.warnings().push_back(
+          Warning{.code = k_OptionalChannelInSomeScans,
+                  .message = fmt::format("{} of the {} selected scans in '{}' hold the '{}' dataset. The '{}' array is created only when every selected scan holds it, so it will not be created.",
+                                         scanCount, pSelectedScanNamesValue.scan_names.size(), pSelectedScanNamesValue.input_file_path.string(), name, name)});
+    }
+  }
+
   ebsdlib::AngFields angFeatures;
   const auto names = angFeatures.getFilterFeatures<std::vector<std::string>>();
   for(const auto& name : names)
   {
+    if(std::ranges::find(skippedChannels, name) != skippedChannels.end())
+    {
+      continue;
+    }
     if(reader->getPointerType(name) == ebsdlib::NumericTypes::Type::Int32)
     {
       auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::int32, tupleDims, std::vector<usize>{1}, cellAMPath.createChildPath(name));

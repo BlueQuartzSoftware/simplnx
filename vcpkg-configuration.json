@@ -8,7 +8,7 @@
     {
       "kind": "git",
       "repository": "https://github.com/bluequartzsoftware/simplnx-registry",
-      "baseline": "dfd8779903446363b9bb2e94643f5a621892f00f",
+      "baseline": "ed7e95e901716ea469acc98fd7de40540f23b99d",
       "packages": [
         "benchmark",
         "blosc",

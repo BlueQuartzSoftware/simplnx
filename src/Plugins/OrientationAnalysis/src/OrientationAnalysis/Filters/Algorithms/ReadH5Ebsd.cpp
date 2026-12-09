@@ -361,7 +361,7 @@ Result<> ReadH5Ebsd::operator()()
   std::array<usize, 3> dcDims = {static_cast<usize>(dims[0]), static_cast<usize>(dims[1]), static_cast<usize>(dims[2])};
 
   // Restrict Z to the inclusive slice range selected by the caller.
-  dcDims[2] = m_InputValues->end_slice - m_InputValues->start_slice + 1;
+  dcDims[2] = static_cast<usize>(static_cast<int64>(m_InputValues->end_slice) - static_cast<int64>(m_InputValues->start_slice) + 1);
 
   std::string manufacturer = volumeInfoReader->getManufacturer();
 
@@ -377,7 +377,11 @@ Result<> ReadH5Ebsd::operator()()
   std::set<std::string> mSelectedArrayNames;
   for(const auto& selectedArrayName : m_InputValues->hdf5_data_paths)
   {
-    mSelectedArrayNames.insert(selectedArrayName);
+    // Preflight does not create a selected array that no selected slice holds, so it is not read.
+    if(m_DataStructure.containsData(m_InputValues->cell_attribute_matrix_path.createChildPath(selectedArrayName)))
+    {
+      mSelectedArrayNames.insert(selectedArrayName);
+    }
   }
 
   if(manufacturer == ebsdlib::Ang::Manufacturer)

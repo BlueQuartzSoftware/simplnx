@@ -103,12 +103,18 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
   }};
   for(const auto& [name, values] : scalarChannels)
   {
+    const DataPath arrayPath = getInputValues()->cell_attribute_matrix_path.createChildPath(name);
+    // Preflight creates Fit and SEM Signal only when every selected scan holds them. Skip a channel it did not create.
+    if(!getDataStructure().containsData(arrayPath))
+    {
+      continue;
+    }
     if(values == nullptr)
     {
       return MakeErrorResult(-34881, fmt::format("Could not read scalar channel '{}' for scan '{}' in file '{}'. Check that the scan contains this dataset.", name, getReader()->getHDF5Path(),
                                                  getReader()->getFileName()));
     }
-    auto& array = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(name));
+    auto& array = getDataStructure().getDataRefAs<Float32ArrayType>(arrayPath);
     auto result = copyScalar(array, values);
     if(result.invalid())
     {
