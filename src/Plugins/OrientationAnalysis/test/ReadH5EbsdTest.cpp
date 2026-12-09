@@ -17,11 +17,12 @@
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include <EbsdLib/IO/HKL/H5CtfImporter.h>
 #include <EbsdLib/IO/TSL/AngConstants.h>
 #include <EbsdLib/IO/TSL/H5AngImporter.h>
 #include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
 #include <H5Support/H5Utilities.h>
 
 #include <catch2/catch.hpp>
@@ -70,7 +71,8 @@ fs::path WriteHexagonalH5EbsdFixture(bool ang = false, const std::string& fileSt
   const auto h5Path = outputDir / (fileStem + ".h5ebsd");
   const hid_t fileId = H5Support::H5Utilities::createFile(h5Path.string());
   REQUIRE(fileId >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   if(ang)
   {
     auto angPath = ctfPath;
@@ -617,7 +619,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HeaderValidation", "[OrientationAnal
   {
     const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     if(field == "LaueGroup")
     {
       REQUIRE(H5Ldelete(id, "0/Header/Phases/1/LaueGroup", H5P_DEFAULT) >= 0);
@@ -709,7 +712,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Float normalization axis", "[Orienta
   {
     const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     REQUIRE(H5Ldelete(id, ebsdlib::H5Ebsd::SampleTransformationAxis.c_str(), H5P_DEFAULT) >= 0);
     REQUIRE(H5Ldelete(id, ebsdlib::H5Ebsd::SampleTransformationAngle.c_str(), H5P_DEFAULT) >= 0);
     REQUIRE(H5Support::H5Lite::writeScalarDataset<float32>(id, ebsdlib::H5Ebsd::SampleTransformationAngle, variant == 5 ? 90.0F : 45.0F) >= 0);
@@ -759,7 +763,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Child preflight errors", "[Orientati
   {
     const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
     REQUIRE(fileId >= 0);
-    H5Support::H5ScopedFileSentinel fileSentinel(fileId, true);
+    const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     namespace H5Lite = H5Support::H5Lite;
     if(invalidEulerTransform)
     {
@@ -803,7 +808,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   {
     const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
     REQUIRE(fileId >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+    const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
     SECTION("Fewer than six lattice constants")
     {
       REQUIRE(H5Ldelete(fileId, "0/Header/Phases/1/LatticeConstants", H5P_DEFAULT) >= 0);

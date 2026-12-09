@@ -13,8 +13,9 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
@@ -269,14 +270,16 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
   {
     return MakeErrorResult(-89300, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_LabDCTGroupName));
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(labDctGid, true);
+  hdf5::GroupIdHandle dataGroup;
+  const hdf5::GroupIdHandle labDctGidHandle{labDctGid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   hid_t dataGid = H5Gopen(labDctGid, gm_3d_dataset_constants::k_DataGroupName.c_str(), H5P_DEFAULT);
   if(dataGid < 0)
   {
     return MakeErrorResult(-89301, fmt::format("ReadGrainMapper3D: Error opening '/LabDCT/{}' group.", gm_3d_dataset_constants::k_DataGroupName));
   }
-  groupSentinel.addGroupId(dataGid);
+  dataGroup = hdf5::GroupIdHandle{dataGid};
 
   auto dctDataSets = reader.getDctDatasetNames();
 
@@ -505,7 +508,8 @@ Result<> ReadGrainMapper3D::copyAbsorptionData(GrainMapperReader& /*reader*/, hi
   {
     return MakeErrorResult(-89350, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_AbsorptionCTName));
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(gid, true);
+  const hdf5::GroupIdHandle gidHandle{gid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   DataPath dataArrayPath =
       m_InputValues->absorption_image_geometry_path.createChildPath(m_InputValues->absorption_cell_attribute_matrix_name).createChildPath(grain_mapper_3d_utilities::constants::k_DataGroupName);
@@ -524,7 +528,7 @@ Result<> ReadGrainMapper3D::operator()()
   {
     return MakeErrorResult(-89350, fmt::format("Grain Mapper 3D File '{}' could not be opened.", m_InputValues->input_file.string()));
   }
-  auto sentinel = H5Support::H5ScopedFileSentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
 
   Result<> result = reader.readLabDCTHeader(fileId);
   if(result.invalid())

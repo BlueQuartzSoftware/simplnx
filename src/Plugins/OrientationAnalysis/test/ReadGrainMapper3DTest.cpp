@@ -16,6 +16,7 @@
 
 #include "H5Support/H5Lite.h"
 #include "H5Support/H5Utilities.h"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
@@ -42,6 +43,21 @@ const std::string k_CellAttributeMatrixName("Cell Data");
 const std::string k_CellEnsembleAttributeMatrixName("Cell Ensemble Data");
 const std::array<std::string, 3> k_IpfDatasetNames = {grain_mapper_3d_utilities::constants::k_IPF001Name, grain_mapper_3d_utilities::constants::k_IPF010Name,
                                                       grain_mapper_3d_utilities::constants::k_IPF100Name};
+
+herr_t CountHdf5Errors(hid_t /*errorStack*/, void* countPtr)
+{
+  ++*static_cast<int*>(countPtr);
+  return 0;
+}
+
+auto InstallCountingHandler(int& count)
+{
+  H5E_auto2_t previousHandlerPtr = nullptr;
+  void* previousDataPtr = nullptr;
+  REQUIRE(H5Eget_auto2(H5E_DEFAULT, &previousHandlerPtr, &previousDataPtr) >= 0);
+  REQUIRE(H5Eset_auto2(H5E_DEFAULT, CountHdf5Errors, &count) >= 0);
+  return MakeScopeGuard([previousHandlerPtr, previousDataPtr]() noexcept { H5Eset_auto2(H5E_DEFAULT, previousHandlerPtr, previousDataPtr); });
+}
 
 enum class IpfStorage
 {
@@ -168,31 +184,31 @@ fs::path WriteGrainMapperFixture(const std::string& fileName, const GrainMapperF
   const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
   REQUIRE(fileId >= 0);
 
-  const auto fileGuard = MakeScopeGuard([fileId]() noexcept { H5Fclose(fileId); });
+  const hdf5::FileIdHandle fileIdHandle{fileId};
   const usize tupleCount = spec.dimensions[0] * spec.dimensions[1] * spec.dimensions[2];
   const usize phaseTupleCount = spec.phase_tuple_count == 0 ? tupleCount : spec.phase_tuple_count;
   const std::vector<hsize_t> scalarDimensions = {spec.dimensions[2], spec.dimensions[1], spec.dimensions[0]};
 
   const hid_t labDctGroupId = OpenOrCreateGroup(fileId, "LabDCT");
-  const auto labDctGroupGuard = MakeScopeGuard([labDctGroupId]() noexcept { H5Gclose(labDctGroupId); });
+  const hdf5::GroupIdHandle labDctGroupIdHandle{labDctGroupId};
   WriteGrainMapperHeader(labDctGroupId, "LabDCT", spec);
   if(spec.write_absorption)
   {
     const hid_t absorptionId = OpenOrCreateGroup(fileId, "AbsorptionCT");
-    const auto absorptionGuard = MakeScopeGuard([absorptionId]() noexcept { H5Gclose(absorptionId); });
+    const hdf5::GroupIdHandle absorptionIdHandle{absorptionId};
     WriteGrainMapperHeader(absorptionId, "AbsorptionCT", spec);
     WriteVector<uint16>(absorptionId, "Data", scalarDimensions, std::vector<uint16>(tupleCount, 1));
   }
 
   const hid_t phaseGroupId = OpenOrCreateGroup(fileId, "PhaseInfo/Phase01");
-  const auto phaseGroupGuard = MakeScopeGuard([phaseGroupId]() noexcept { H5Gclose(phaseGroupId); });
+  const hdf5::GroupIdHandle phaseGroupIdHandle{phaseGroupId};
   REQUIRE(H5Support::H5Lite::writeStringDataset(phaseGroupId, "Name", "Synthetic Phase") >= 0);
   REQUIRE(H5Support::H5Lite::writeStringDataset(phaseGroupId, "UniversalHermannMauguin", "P 1") >= 0);
   REQUIRE(H5Support::H5Lite::writeScalarDataset<int32>(phaseGroupId, "SpaceGroup", spec.space_group) >= 0);
   WriteVector<float64>(phaseGroupId, "UnitCell", {spec.unit_cell.size()}, spec.unit_cell);
 
   const hid_t dataGroupId = OpenOrCreateGroup(fileId, "LabDCT/Data");
-  const auto dataGroupGuard = MakeScopeGuard([dataGroupId]() noexcept { H5Gclose(dataGroupId); });
+  const hdf5::GroupIdHandle dataGroupIdHandle{dataGroupId};
   std::vector<float32> completeness(tupleCount);
   std::vector<uint8> phases(phaseTupleCount);
   std::vector<float32> rodrigues(tupleCount * spec.rodrigues_component_count);
@@ -386,6 +402,26 @@ void VerifyGrainMapperOutput(const DataStructure& dataStructure, const DataPath&
 }
 
 } // namespace
+
+TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: a file without the optional group reports no HDF5 error", "[OrientationAnalysis][ReadGrainMapper3D]")
+{
+  Application::GetOrCreateInstance();
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 0);
+  const auto path = WriteGrainMapperFixture("ReadGrainMapper3D_NoAbsorptionCT.h5", {});
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    fs::remove(path, error);
+  });
+
+  const ReadGrainMapper3DFilter filter;
+  DataStructure dataStructure;
+  const auto args = GrainMapperArguments(path, DataPath({"LabDCT"}));
+  int count = 0;
+  const auto handler = InstallCountingHandler(count);
+  const auto result = filter.execute(dataStructure, args).result;
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(count == 0);
+}
 
 TEST_CASE("OrientationAnalysis::ReadGrainMapper3D:Default_Parameters", "[OrientationAnalysis][ReadGrainMapper3D]")
 {
@@ -745,7 +781,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: HeaderValidation symmetry", "
   {
     const hid_t id = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(id >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(id); });
+    const hdf5::FileIdHandle idHandle{id};
     REQUIRE(H5Ldelete(id, "PhaseInfo/Phase01/SpaceGroup", H5P_DEFAULT) >= 0);
     REQUIRE(H5Support::H5Lite::writeScalarDataset<int32>(id, "PhaseInfo/Phase01/SpaceGroup", spaceGroup) >= 0);
   }
@@ -774,7 +810,7 @@ TEMPLATE_TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression mapp
   {
     const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
+    const hdf5::FileIdHandle fileHandle{file};
     WriteVector<TestType>(file, "LabDCT/Data/GrainId", {1, 1, 2}, {static_cast<TestType>(17), static_cast<TestType>(93)});
   }
   DataStructure ds;
@@ -810,11 +846,11 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: EBSD regression finite header
   {
     const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
+    const hdf5::FileIdHandle fileHandle{file};
     if(group == "AbsorptionCT")
     {
       const hid_t gid = OpenOrCreateGroup(file, group);
-      const auto closeGroup = MakeScopeGuard([&]() noexcept { H5Gclose(gid); });
+      const hdf5::GroupIdHandle gidHandle{gid};
       for(const auto& field : {"Spacing", "Extent", "Center", "VirtualShift"})
       {
         WriteVector<float64>(gid, field, {3}, {1, 1, 1});
@@ -858,7 +894,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Header vector size", "[Orient
   {
     const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
+    const hdf5::FileIdHandle fileHandle{file};
     REQUIRE(H5Ldelete(file, ("LabDCT/" + key).c_str(), H5P_DEFAULT) >= 0);
     WriteVector<float64>(file, "LabDCT/" + key, {2}, {1, 1});
   }
@@ -883,9 +919,9 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Computed origin fits geometry
   {
     const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
+    const hdf5::FileIdHandle fileHandle{file};
     const hid_t gid = OpenOrCreateGroup(file, group);
-    const auto closeGroup = MakeScopeGuard([&]() noexcept { H5Gclose(gid); });
+    const hdf5::GroupIdHandle gidHandle{gid};
     for(const auto& key : {"Spacing", "Extent", "Center", "VirtualShift"})
     {
       if(H5Lexists(gid, key, H5P_DEFAULT) > 0)
@@ -919,9 +955,9 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Large finite headers can canc
   {
     const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(file >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
+    const hdf5::FileIdHandle fileHandle{file};
     const hid_t gid = OpenOrCreateGroup(file, group);
-    const auto closeGroup = MakeScopeGuard([&]() noexcept { H5Gclose(gid); });
+    const hdf5::GroupIdHandle gidHandle{gid};
     for(const auto& key : {"Spacing", "Extent", "Center", "VirtualShift"})
     {
       if(H5Lexists(gid, key, H5P_DEFAULT) > 0)

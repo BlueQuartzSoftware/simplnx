@@ -17,8 +17,9 @@
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5OIMReader.h>
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
 #include <H5Support/H5Utilities.h>
 
 #include <algorithm>
@@ -45,14 +46,22 @@ void WriteOimScans(const fs::path& h5TestFile, int32 secondColumns, int32 second
 {
   const hid_t fileId = H5Support::H5Utilities::createFile(h5TestFile.string());
   REQUIRE(fileId >= 0);
-  H5Support::H5ScopedFileSentinel fileSentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+  std::vector<hdf5::GroupIdHandle> groups;
+  // Close groups in creation order before closing the fixture file.
+  const auto closeGroups = MakeScopeGuard([&groups]() noexcept {
+    for(auto& group : groups)
+    {
+      group.close();
+    }
+  });
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5OIM::Manufacturer, ebsdlib::H5OIM::EDAX) >= 0);
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5OIM::Version8, ebsdlib::H5OIM::OIMAnalysisVersion8) >= 0);
 
-  const auto createGroup = [&fileSentinel](hid_t parentId, const std::string& name) {
+  const auto createGroup = [&groups](hid_t parentId, const std::string& name) {
     const hid_t groupId = H5Support::H5Utilities::createGroup(parentId, name);
     REQUIRE(groupId >= 0);
-    fileSentinel.addGroupId(groupId);
+    groups.emplace_back(groupId);
     return groupId;
   };
   const auto writeScan = [&](const std::string& scanName, int32 columns, int32 rows) {
@@ -188,7 +197,8 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
   {
     const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(fileId >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const hdf5::FileIdHandle fileIdHandle{fileId};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     // The downloaded scans have identical IQ values. Give scan s the exact
     // integer-valued signal IQ(s, p) = 100000*s + p, where p is the pixel index.
     for(int32 scan = 1; scan <= 3; scan++)
@@ -199,10 +209,10 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
         values[pixel] = static_cast<float32>(100000ULL * scan + pixel);
       }
       const std::string datasetPath = fmt::format("/Scan {}/EBSD/Data/IQ", scan);
-      const hid_t datasetId = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
-      REQUIRE(datasetId >= 0);
-      const herr_t writeResult = H5Dwrite(datasetId, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
-      REQUIRE(H5Dclose(datasetId) >= 0);
+      hdf5::DatasetIdHandle dataset{H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT)};
+      REQUIRE(dataset.get() >= 0);
+      const herr_t writeResult = H5Dwrite(dataset.get(), H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
+      REQUIRE(dataset.close() >= 0);
       REQUIRE(writeResult >= 0);
     }
   }
@@ -471,7 +481,8 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
     namespace H5Lite = H5Support::H5Lite;
     const hid_t id = H5Support::H5Utilities::createFile(path.string());
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     for(const std::string scanName : {"Scan", "Scan2"})
     {
       const bool invalidHeader = scanName == (laterScan ? "Scan2" : "Scan");
@@ -550,7 +561,8 @@ void WriteStructuralOimFixture(const fs::path& path, const std::string& field)
   namespace H5Lite = H5Support::H5Lite;
   const hid_t id = H5Support::H5Utilities::createFile(path.string());
   REQUIRE(id >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(id, true);
+  const hdf5::EbsdLibFileIdHandle idHandle{id};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   for(const std::string scanName : {"Scan", "Scan2"})
   {
     const std::string header = scanName + "/EBSD/Header/";
@@ -730,7 +742,8 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: StructuralValidation valid patter
     {
       const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
       REQUIRE(id >= 0);
-      H5Support::H5ScopedFileSentinel sentinel(id, true);
+      const hdf5::EbsdLibFileIdHandle idHandle{id};
+      const hdf5::H5ErrorPrintingGuard printingGuard;
       for(const std::string scan : {"Scan", "Scan2"})
       {
         REQUIRE(H5Lmove(id, (scan + "/EBSD/Header/Phase/1").c_str(), id, (scan + "/EBSD/Header/Phase/2").c_str(), H5P_DEFAULT, H5P_DEFAULT) >= 0);

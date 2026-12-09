@@ -17,8 +17,9 @@
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
 #include <H5Support/H5Utilities.h>
 
 #include <filesystem>
@@ -46,13 +47,21 @@ void WriteEspritScans(const fs::path& path, int32 columns, int32 rows)
   using namespace ebsdlib::H5Esprit;
   const hid_t fileId = H5Support::H5Utilities::createFile(path.string());
   REQUIRE(fileId >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+  std::vector<hdf5::GroupIdHandle> groups;
+  // Close groups in creation order before closing the fixture file.
+  const auto closeGroups = MakeScopeGuard([&groups]() noexcept {
+    for(auto& group : groups)
+    {
+      group.close();
+    }
+  });
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, Manufacturer, BrukerNano) >= 0);
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, Version, "Esprit 2.X") >= 0);
   const auto group = [&](hid_t parent, const std::string& name) {
     const hid_t id = H5Support::H5Utilities::createGroup(parent, name);
     REQUIRE(id >= 0);
-    sentinel.addGroupId(id);
+    groups.emplace_back(id);
     return id;
   };
   const auto scan = [&](const std::string& name, int32 x, int32 y) {
@@ -339,7 +348,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: HeaderValidation", "[Orientati
     namespace H5Lite = H5Support::H5Lite;
     const hid_t id = H5Support::H5Utilities::createFile(path.string());
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     for(const std::string scanName : {"Scan", "Scan2"})
     {
       const bool invalidHeader = scanName == (laterScan ? "Scan2" : "Scan");
@@ -433,7 +443,8 @@ void WriteStructuralEspritFixture(const fs::path& path, const std::string& field
   namespace H5Lite = H5Support::H5Lite;
   const hid_t id = H5Support::H5Utilities::createFile(path.string());
   REQUIRE(id >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(id, true);
+  const hdf5::EbsdLibFileIdHandle idHandle{id};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   for(const std::string scanName : {"Scan", "Scan2"})
   {
     const std::string header = scanName + "/EBSD/Header/";
@@ -614,7 +625,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation valid pat
     {
       const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
       REQUIRE(id >= 0);
-      H5Support::H5ScopedFileSentinel sentinel(id, true);
+      const hdf5::EbsdLibFileIdHandle idHandle{id};
+      const hdf5::H5ErrorPrintingGuard printingGuard;
       for(const std::string scan : {"Scan", "Scan2"})
       {
         REQUIRE(H5Lmove(id, (scan + "/EBSD/Header/Phases/1").c_str(), id, (scan + "/EBSD/Header/Phases/2").c_str(), H5P_DEFAULT, H5P_DEFAULT) >= 0);

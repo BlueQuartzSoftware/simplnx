@@ -9,8 +9,9 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 
 #include <catch2/catch.hpp>
 #include <hdf5.h>
@@ -36,7 +37,8 @@ herr_t ValidateGroupPath(const char* groupPath)
 {
   UNSCOPED_INFO(fmt::format("Validating Group: /{}", groupPath));
   hid_t outFileId = H5Utilities::openFile(SOutputFilePath, true);
-  H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
+  const hdf5::EbsdLibFileIdHandle outFileIdHandle{outFileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   return (H5Utilities::objectExists(outFileId, groupPath) ? 1 : k_GroupDoesNotExist);
 }
@@ -46,7 +48,8 @@ herr_t ValidateDataset(hid_t exemplarFileId, const char* datasetPath)
   UNSCOPED_INFO(fmt::format("Validating Dataset: /{}", datasetPath));
 
   hid_t outFileId = H5Utilities::openFile(SOutputFilePath, true);
-  H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
+  const hdf5::EbsdLibFileIdHandle outFileIdHandle{outFileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   if(!H5Utilities::objectExists(outFileId, datasetPath))
   {
@@ -166,18 +169,18 @@ int TraverseFile(const std::string& fileName)
   /*
    * Open file
    */
-  hid_t file = H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(file > 0);
+  hdf5::FileIdHandle file{H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  REQUIRE(file.get() > 0);
   /*
    * Begin iteration using H5Ovisit
    */
-  herr_t status = H5Ovisit(file, H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, nullptr);
+  herr_t status = H5Ovisit(file.get(), H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, nullptr);
   REQUIRE(status >= 0);
 
   /*
    * Close and release resources.
    */
-  status = H5Fclose(file);
+  status = file.close();
   REQUIRE(status >= 0);
 
   return 0;

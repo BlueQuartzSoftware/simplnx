@@ -16,8 +16,9 @@
 #include <algorithm>
 
 #include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 
 using namespace nx::core;
 
@@ -61,15 +62,14 @@ Result<> EbsdToH5Ebsd::operator()()
   }
   AtomicFile atomicFile = std::move(atomicFileResult.value());
 
-  // Scope file writer in code block to get around file lock on Windows (enforce destructor order)
+  hdf5::EbsdLibFileIdHandle file{H5Support::H5Utilities::createFile(atomicFile.tempFilePath().string())};
+  if(!file.isValid())
   {
-    hid_t fileId = H5Support::H5Utilities::createFile(atomicFile.tempFilePath().string());
-    if(fileId < 0)
-    {
-      return MakeErrorResult(-99501, fmt::format("The output HDF5 file could not be created. Check permissions or if the file is in use by another program"));
-    }
-
-    H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    return MakeErrorResult(-99501, fmt::format("The output HDF5 file could not be created. Check permissions or if the file is in use by another program"));
+  }
+  {
+    const hid_t fileId = file.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
 
     herr_t err = H5Support::H5Lite::writeScalarDataset(fileId, ebsdlib::H5Ebsd::ZResolution, m_InputValues->z_spacing);
     if(err < 0)
@@ -308,6 +308,11 @@ Result<> EbsdToH5Ebsd::operator()()
         return MakeErrorResult(-99520, ss);
       }
     }
+  }
+
+  if(file.close() < 0)
+  {
+    return MakeErrorResult(-99521, fmt::format("Cannot close the output HDF5 file '{}'.", absPath.string()));
   }
 
   m_MessageHandler.sendMessage(IFilter::Message::Type::Info, fmt::format("Saving converted data to '{}'", m_InputValues->output_path.string()));
