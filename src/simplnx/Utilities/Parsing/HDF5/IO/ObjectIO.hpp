@@ -295,7 +295,7 @@ public:
     AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
     if(!attribute.isValid())
     {
-      return MakeErrorResult(attribute.get(), "Error Closing Attribute");
+      return MakeErrorResult(-20633, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
     const herr_t error = H5Awrite(attribute.get(), dataType, &value);
     if(attribute.close() < 0)
@@ -337,7 +337,7 @@ public:
     AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
     if(!attribute.isValid())
     {
-      return MakeErrorResult(attribute.get(), "Error Closing Attribute");
+      return MakeErrorResult(-20634, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
     const herr_t error = value.empty() ? 0 : H5Awrite(attribute.get(), dataType, value.data());
     if(attribute.close() < 0)

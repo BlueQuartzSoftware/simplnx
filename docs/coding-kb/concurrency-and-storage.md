@@ -113,27 +113,32 @@ before an allocation or a member change.
 
 ## Own every HDF5 id with an H5IdHandle
 
-**Rule:** this rule covers every repository that uses the HDF5 layer of simplnx: simplnx, SimplnxOoc and DREAM3D-NX.
+**Rule:** hold every HDF5 id that you open, create or copy in a handle from
+`simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp` (`FileIdHandle`, `GroupIdHandle`, `DatasetIdHandle`,
+`DataspaceIdHandle`, `DatatypeIdHandle`, `AttributeIdHandle`, `PropertyListIdHandle`). The handle closes the id
+when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another close function yourself.
 
-- Hold every HDF5 id that you open or create in a handle from `simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp`
-  (`FileIdHandle`, `GroupIdHandle`, `DatasetIdHandle`, `DataspaceIdHandle`, `DatatypeIdHandle`, `AttributeIdHandle`,
-  `PropertyListIdHandle`). The handle closes the id when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()`
-  or another close function yourself.
-- Close or destroy a handle only while you hold `hdf5::support::ApiLock()`. The lock is not recursive, so a function
-  that owns handles first calls everything that takes the lock itself (`getId()` and the other `FileIO`, `GroupIO` and
-  `DatasetIO` methods, `hdf5::GetTypeFromId()`) and keeps the results in local variables. Then it declares the
-  `std::lock_guard`, and only then the handles. The handles are destroyed before the lock is released, on every
-  return and when an exception is thrown.
+- Hold `hdf5::support::ApiLock()` whenever a handle closes an id. Declare handles after the lock guard when possible
+  so they close under the lock on return or exception. If a handle must span an unlocked call, arrange to reacquire
+  the lock and close it on every exit.
+- The mutex is not recursive. Wrapper methods such as `getId()` and most free functions that access HDF5 ids in
+  `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
+  `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
+  lock, call it outside the block or use its `...Locked` variant where one exists.
 - After you write user data, call `close()` on the `DatasetIO` or `FileIO` (or on the handle) and return its error.
   A close after a read stays silent.
 - Turn off HDF5 error printing only with `H5ErrorPrintingGuard`, declared after the lock, around the one call that is
   allowed to fail.
 - In OrientationAnalysis, a file opened through EbsdLib's `H5Utilities::openFile()` or `createFile()` is held in an
-  `EbsdLibFileIdHandle`, which closes it through `H5Utilities::closeFile()`.
+  `EbsdLibFileIdHandle`, which closes it through `H5Utilities::closeFile()`. OrientationAnalysis currently calls
+  EbsdLib's HDF5 helpers without `ApiLock()`, so these handles close without the lock. This is a known gap. Keep
+  the lock around closes in new code.
+
+This rule covers simplnx, SimplnxOoc and DREAM3D-NX.
 
 **Example of the broken rule:** `DatasetIO::writeString()` returned success when `H5Dcreate()` failed, and then called
 `H5Dclose()` on the invalid id (issue #2060, PR #2074). The move assignment of `ObjectIO` overwrote its id without
-closing it. Before the handles, `develop` had 244 direct close calls in `src` and `test` and 20 places that switched
+closing it. Before the handles, `develop` had 244 direct close calls in `src` and `test` and eight places that switched
 the HDF5 error handler off and on. Many functions kept an id open across a call that took the lock and closed it in a
 second locked block, so an early return or an exception leaked the id or closed it without the lock.
 
@@ -146,11 +151,12 @@ path silences HDF5 errors for the whole application.
 **What to look for:**
 
 - `H5Dclose(`, `H5Sclose(`, `H5Tclose(`, `H5Gclose(`, `H5Aclose(`, `H5Fclose(`, `H5Pclose(` outside
-  `H5IdHandle.hpp`, or a `MakeScopeGuard` that closes an id.
-- `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`.
-- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call.
-- A handle declared before the `std::lock_guard`, or a call to `getId()` or another wrapper method inside the locked
-  block (it deadlocks).
+  `H5IdHandle.hpp`, including raw closes in scope guards. The `#if 0` blocks in `DatasetIO.cpp` and `DatasetIO.hpp`
+  still contain raw closes, but those blocks are not compiled.
+- `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`, except in tests that install a counting error handler to check
+  that HDF5 error output stays silent.
+- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a handle or wrapper at once.
+- A handle that can close an id outside the lock, or a call inside the locked block to a function that takes the lock.
 - A writer that returns while its `DatasetIO` or `FileIO` is still open.
 
 **Pattern to use:** `DatasetIO::writeString()`:

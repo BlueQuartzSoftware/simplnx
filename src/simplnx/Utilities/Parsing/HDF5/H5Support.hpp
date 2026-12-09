@@ -48,7 +48,7 @@ namespace nx::core::hdf5::support
  * @param typeId The HDF5 datatype id.
  * @return The corresponding type, or Type::unknown for an invalid or non-native datatype.
  */
-Type GetTypeFromIdLocked(hid_t typeId);
+Type SIMPLNX_EXPORT GetTypeFromIdLocked(hid_t typeId);
 
 /**
  * @brief Tests whether a named child is an HDF5 group.
