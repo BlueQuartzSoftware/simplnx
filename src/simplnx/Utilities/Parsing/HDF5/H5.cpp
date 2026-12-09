@@ -43,53 +43,8 @@ std::optional<nx::core::DataType> nx::core::hdf5::ToCommonType(Type typeEnum)
 
 nx::core::hdf5::Type nx::core::hdf5::GetTypeFromId(IdType typeId)
 {
-  if(typeId < 0)
-  {
-    return Type::unknown;
-  }
-  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  if(H5Tequal(typeId, H5T_NATIVE_INT8) > 0)
-  {
-    return Type::int8;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_INT16) > 0)
-  {
-    return Type::int16;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_INT32) > 0)
-  {
-    return Type::int32;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_INT64) > 0)
-  {
-    return Type::int64;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_UINT8) > 0)
-  {
-    return Type::uint8;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_UINT16) > 0)
-  {
-    return Type::uint16;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_UINT32) > 0)
-  {
-    return Type::uint32;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_UINT64) > 0)
-  {
-    return Type::uint64;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_FLOAT) > 0)
-  {
-    return Type::float32;
-  }
-  if(H5Tequal(typeId, H5T_NATIVE_DOUBLE) > 0)
-  {
-    return Type::float64;
-  }
-
-  return Type::unknown;
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  return support::GetTypeFromIdLocked(typeId);
 }
 
 nx::core::hdf5::IdType nx::core::hdf5::GetIdForType(Type type)

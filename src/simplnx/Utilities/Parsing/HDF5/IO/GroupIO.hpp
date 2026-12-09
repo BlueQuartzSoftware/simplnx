@@ -57,6 +57,10 @@ public:
   GroupIO(GroupIO&& other) noexcept = default;
 
   GroupIO& operator=(const GroupIO& other) = delete;
+  /**
+   * @brief Closes this wrapper's id, then takes ownership of the other wrapper's id.
+   * Takes the HDF5 lock, so do not call it while holding support::ApiLock().
+   */
   GroupIO& operator=(GroupIO&& other) noexcept;
 
   /**
