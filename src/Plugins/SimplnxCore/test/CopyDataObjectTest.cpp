@@ -137,7 +137,7 @@ TEST_CASE("SimplnxCore::CopyDataObjectFilter(Invalid Parameters)", "[SimplnxCore
   }
   SECTION("Copy data new parent tuple mismatch")
   {
-    auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "TestAttributeMatrix", {10, 5, 1});
+    AttributeMatrix::Create(dataStructure, "TestAttributeMatrix", {10, 5, 1});
 
     const DataPath dataPath({constants::k_SmallIN100, constants::k_EbsdScanData, "Phases"});
     const DataPath copyPath({"TestAttributeMatrix"});

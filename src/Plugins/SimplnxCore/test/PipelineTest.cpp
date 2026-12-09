@@ -77,9 +77,11 @@ public:
     return "DeferredActionTestFilter";
   }
 
+  // A malformed literal fails to compile.
+  static constexpr Uuid k_Uuid = *Uuid::FromString("907b9eb7-c48e-4666-9d9d-21cc70f426f1");
+
   Uuid uuid() const override
   {
-    static constexpr Uuid k_Uuid = *Uuid::FromString("907b9eb7-c48e-4666-9d9d-21cc70f426f1");
     return k_Uuid;
   }
 

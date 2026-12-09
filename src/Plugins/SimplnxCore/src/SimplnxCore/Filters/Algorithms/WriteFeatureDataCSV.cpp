@@ -60,7 +60,13 @@ Result<> WriteFeatureDataCSV::operator()()
   std::vector<DataPath> neighborPaths;
   for(const auto& element : dataTypesToExtract)
   {
-    auto requestedPaths = *std::move(GetAllChildDataPaths(m_DataStructure, m_InputValues->cell_feature_attribute_matrix_path, element));
+    std::optional<std::vector<DataPath>> requestedPathsOpt = GetAllChildDataPaths(m_DataStructure, m_InputValues->cell_feature_attribute_matrix_path, element);
+    if(!requestedPathsOpt.has_value())
+    {
+      return MakeErrorResult(
+          -64642, fmt::format("The Feature Attribute Matrix '{}' does not exist or is not a group, so its arrays cannot be written.", m_InputValues->cell_feature_attribute_matrix_path.toString()));
+    }
+    std::vector<DataPath> requestedPaths = std::move(*requestedPathsOpt);
     if(element == DataObject::Type::NeighborList)
     {
       neighborPaths.insert(neighborPaths.end(), std::make_move_iterator(requestedPaths.begin()), std::make_move_iterator(requestedPaths.end()));

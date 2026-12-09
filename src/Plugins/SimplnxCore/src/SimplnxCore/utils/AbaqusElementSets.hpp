@@ -17,7 +17,7 @@
  */
 namespace nx::core::abaqus_element_sets
 {
-inline constexpr usize k_ChunkSize = 64 * 1024;
+inline constexpr usize k_ChunkSize = 64ULL * 1024;
 inline constexpr int32 k_MaxFeatureId = 100'000'000;
 /** @brief Produces an element-set header with a leading and trailing newline. */
 using HeaderType = std::function<std::string(int32)>;

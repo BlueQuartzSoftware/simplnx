@@ -138,8 +138,6 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Test Algorithm", "[FeatureFa
     INFO("Principal Direction 1");
     DataPath path1 = faceAttribMatrixPath.createChildPath("PrincipalDirection1_D3D");
     const DataPath& path2 = kPrincipalDirection1Path;
-    const auto* dataArray1Ptr = dataStructure.getDataAs<Float64ArrayType>(path1);
-    const auto* dataArray2Ptr = dataStructure.getDataAs<Float64ArrayType>(path2);
     CompareDataArrays<FloatComparison::Absolute>(dataStructure, path1, path2);
   }
 
@@ -147,8 +145,6 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Test Algorithm", "[FeatureFa
     INFO("Principal Direction 2");
     DataPath path1 = faceAttribMatrixPath.createChildPath("PrincipalDirection2_D3D");
     const DataPath& path2 = kPrincipalDirection2Path;
-    const auto* dataArray1Ptr = dataStructure.getDataAs<Float64ArrayType>(path1);
-    const auto* dataArray2Ptr = dataStructure.getDataAs<Float64ArrayType>(path2);
     CompareDataArrays<FloatComparison::Absolute>(dataStructure, path1, path2);
   }
 

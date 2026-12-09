@@ -454,7 +454,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
   {
     DataStructure dataStructure;
     const std::vector<int16> gray = rt::MakePlateauPattern<int16>(8, 8, 1);
-    const std::vector<float32> markers(8 * 8, 0.0f);
+    const std::vector<float32> markers(8ULL * 8, 0.0f);
     const auto [inputPath, markerPath] = BuildGrayscaleAndMarker<int16, float32>(dataStructure, 8, 8, 1, gray, markers);
     WsFilterType filter;
     Arguments args;
@@ -623,11 +623,6 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: ITK 
   REQUIRE(markerArray.getDataType() == DataType::uint8);
   REQUIRE(markerArray.getNumberOfComponents() == 1);
   REQUIRE(markerArray.getNumberOfTuples() == grayArray.getNumberOfTuples());
-
-  const SizeVec3Type dims = dataStructure.getDataRefAs<ImageGeom>(geom).getDimensions();
-  const usize dx = dims[0];
-  const usize dy = dims[1];
-  const usize dz = dims[2];
 
   auto materialize = [](const IDataArray& arr) {
     const auto& store = arr.getIDataStoreRefAs<AbstractDataStore<uint8>>();

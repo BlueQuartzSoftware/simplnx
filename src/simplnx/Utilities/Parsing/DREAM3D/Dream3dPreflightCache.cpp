@@ -432,9 +432,9 @@ Result<NeutralMetadataHandout> Dream3dPreflightCache::fetchMetadata(const fs::pa
   {
     return ConvertInvalidResult<NeutralMetadataHandout>(std::move(hit));
   }
-  if(hit.value().has_value())
+  if(std::optional<NeutralMetadataHandout>& cached = hit.value(); cached.has_value())
   {
-    auto value = std::move(*hit.value());
+    auto value = std::move(*cached);
     return ConvertResultTo<NeutralMetadataHandout>(ConvertResult(std::move(hit)), std::move(value));
   }
 
@@ -445,9 +445,9 @@ Result<NeutralMetadataHandout> Dream3dPreflightCache::fetchMetadata(const fs::pa
   {
     return ConvertInvalidResult<NeutralMetadataHandout>(std::move(hit));
   }
-  if(hit.value().has_value())
+  if(std::optional<NeutralMetadataHandout>& cached = hit.value(); cached.has_value())
   {
-    auto value = std::move(*hit.value());
+    auto value = std::move(*cached);
     return ConvertResultTo<NeutralMetadataHandout>(ConvertResult(std::move(hit)), std::move(value));
   }
   m_Misses++;

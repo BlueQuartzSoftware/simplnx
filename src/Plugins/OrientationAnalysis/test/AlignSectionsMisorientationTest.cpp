@@ -34,7 +34,7 @@ const DataPath k_SmallCrystalPath({"Crystal Structures"});
 void CreateSmallFixture(DataStructure& dataStructure)
 {
   const ShapeType cellShape = {2, 8, 8};
-  constexpr usize k_TupleCount = 2 * 8 * 8;
+  constexpr usize k_TupleCount = 2ULL * 8 * 8;
   auto* imagePtr = ImageGeom::Create(dataStructure, "Small Image");
   imagePtr->setDimensions({8, 8, 2});
   auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", cellShape, imagePtr->getId());
@@ -148,7 +148,7 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMisorientation: Phase Index Bounds"
   CAPTURE(scenario, invalidReferenceSlice, storeAlignmentShifts);
   unit_test::AlgorithmTestScope scope(scenario);
 
-  constexpr usize k_VoxelsPerSlice = 8 * 8;
+  constexpr usize k_VoxelsPerSlice = 8ULL * 8;
   DataStructure dataStructure;
   CreateSmallFixture(dataStructure);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_SmallPhasesPath));

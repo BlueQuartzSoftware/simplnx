@@ -1095,7 +1095,7 @@ public:
                                                  totalSrcTuples * sourceNumComponents, srcTupleOffset * sourceNumComponents, source.getSize()));
     }
 
-    constexpr usize k_TargetBufferBytes = 1024 * 1024;
+    constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
     const usize totalElements = totalSrcTuples * numComponents;
     const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(T)));
     auto buffer = std::make_unique<T[]>(bufferElements);

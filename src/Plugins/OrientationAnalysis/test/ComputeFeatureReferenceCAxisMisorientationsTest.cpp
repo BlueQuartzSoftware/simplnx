@@ -240,25 +240,25 @@ FixtureData BuildRealisticMicrostructure()
   // F1: all Phi=0
   for(usize x = 0; x < 5; ++x)
   {
-    SetCellQuat(td, /*y=0*/ 0 * 5 + x, QuatFromPhiDeg(0.0f));
+    SetCellQuat(td, /*y=0*/ 0ULL * 5 + x, QuatFromPhiDeg(0.0f));
   }
   // F2: Phi = 8, 9, 10, 11, 12
   const std::array<float32, 5> f2Phis = {8.0f, 9.0f, 10.0f, 11.0f, 12.0f};
   for(usize x = 0; x < 5; ++x)
   {
-    SetCellQuat(td, /*y=1*/ 1 * 5 + x, QuatFromPhiDeg(f2Phis[x]));
+    SetCellQuat(td, /*y=1*/ 1ULL * 5 + x, QuatFromPhiDeg(f2Phis[x]));
   }
   // F3: cubic — quats irrelevant (algorithm takes the non-hex skip branch)
   // F4: all Phi=20
   for(usize x = 0; x < 5; ++x)
   {
-    SetCellQuat(td, /*y=3*/ 3 * 5 + x, QuatFromPhiDeg(20.0f));
+    SetCellQuat(td, /*y=3*/ 3ULL * 5 + x, QuatFromPhiDeg(20.0f));
   }
   // F5: Phi = 25, 28, 30, 32, 35
   const std::array<float32, 5> f5Phis = {25.0f, 28.0f, 30.0f, 32.0f, 35.0f};
   for(usize x = 0; x < 5; ++x)
   {
-    SetCellQuat(td, /*y=4*/ 4 * 5 + x, QuatFromPhiDeg(f5Phis[x]));
+    SetCellQuat(td, /*y=4*/ 4ULL * 5 + x, QuatFromPhiDeg(f5Phis[x]));
   }
 
   return td;
@@ -616,7 +616,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureReferenceCAxisMisorientationsFilte
   REQUIRE(Application::Instance()->getIOManager("HDF5-OOC") != nullptr);
   const unit_test::PreferencesSentinel preferencesSentinel(DataStorageMode::ForceOutOfCore, 1);
 
-  constexpr usize k_SliceTuples = 17 * 19;
+  constexpr usize k_SliceTuples = 17ULL * 19;
   constexpr usize k_CellTuples = k_SliceTuples * 4;
   auto fixture = analytical_fixtures::CreateScaffold(17, 19, 4, 2, 2);
   fixture.feature_ids->fill(0);

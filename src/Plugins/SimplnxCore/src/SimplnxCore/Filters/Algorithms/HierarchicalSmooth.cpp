@@ -428,7 +428,7 @@ private:
 SpMatType Laplacian2D(int n, const std::string& type = "serial")
 {
   std::vector<TripletType> tripletList;
-  tripletList.reserve(3 * n);
+  tripletList.reserve(3ULL * n);
   for(int i = 0; i < n; i++)
   {
     tripletList.emplace_back(i, i, -1.0);

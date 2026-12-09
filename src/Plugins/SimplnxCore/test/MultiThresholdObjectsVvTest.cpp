@@ -84,8 +84,6 @@ DataStructure CreateTestDataStructure()
   Float32ArrayType* problemArrayPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_MismatchingTuplesArrayPath.getTargetName(), std::vector<usize>{10}, cDims);
   problemArrayPtr->fill(2.0);
 
-  usize numComponents = multiComponentDataPtr->getNumberOfComponents();
-
   // Fill the float array with {.01,.02,.03,.04,.05,.06,.07,.08}
   // Fill the int array with {0,1,2,3,4,5,6,7}
   // Fill multi-component array with {{0, 0, 0}, {1, -1, 1}, {-2, 2, -2}, {3, -3, 3}, {-4, 4, -4}, {5, -5, 5}, {-6, 6, -6}, {7, -7, 7}}

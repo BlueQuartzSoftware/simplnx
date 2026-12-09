@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/Dream3dImportParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <EbsdLib/IO/HKL/H5CtfImporter.h>
@@ -296,8 +297,8 @@ void ApplyExplicitTransforms(DataStructure& dataStructure)
   const auto eulerResult = eulerFilter.execute(dataStructure, eulerArgs);
   SIMPLNX_RESULT_REQUIRE_VALID(eulerResult.result);
 
-  const auto pluginId = *Uuid::FromString(k_SimplnxCorePluginId.str());
-  const auto filterId = *Uuid::FromString(k_RotateSampleRefFrameFilterId.str());
+  const auto pluginId = unit_test::RequireValue(Uuid::FromString(k_SimplnxCorePluginId.str()));
+  const auto filterId = unit_test::RequireValue(Uuid::FromString(k_RotateSampleRefFrameFilterId.str()));
   auto sampleFilter = Application::Instance()->getFilterList()->createFilter(FilterHandle(filterId, pluginId));
   REQUIRE(sampleFilter != nullptr);
   Arguments sampleArgs;
@@ -429,8 +430,6 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Valid filter execution", "[Orientati
 
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "Small_IN100_h5ebsd.tar.gz", "Small_IN100.h5ebsd");
 
-  auto* filterListPtr = Application::Instance()->getFilterList();
-
   auto exemplarFilePath = fs::path(fmt::format("{}/Small_IN100.dream3d", unit_test::k_TestFilesDir));
   DataStructure exemplarDataStructure = LoadDataStructure(exemplarFilePath);
 
@@ -548,12 +547,12 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Single sample rotation origin", "[Or
       preflightOrigin = updatePtr->origin();
     }
   }
-  REQUIRE(preflightOrigin.has_value());
+  const auto& expectedOrigin = unit_test::RequireValue(preflightOrigin);
   const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto& geometry = GetImageGeometry(dataStructure);
   CheckRotatedGeometry(geometry, static_cast<usize>(endSlice));
-  CHECK(geometry.getOrigin() == preflightOrigin.value());
+  CHECK(geometry.getOrigin() == expectedOrigin);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 

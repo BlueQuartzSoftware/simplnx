@@ -565,8 +565,8 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Rodrigues Analytical Ora
   const auto& avgEuler = dataStructure.getDataRefAs<Float32ArrayType>(k_FeatureDataPath.createChildPath(k_AvgEulerName));
   for(usize c = 0; c < 3; c++)
   {
-    REQUIRE(avgEuler.getDataStoreRef().getValue(1 * 3 + c) == Approx(0.0f).margin(1.0e-6f)); // F1 identity
-    REQUIRE(avgEuler.getDataStoreRef().getValue(5 * 3 + c) == Approx(0.0f).margin(1.0e-6f)); // F5 empty
+    REQUIRE(avgEuler.getDataStoreRef().getValue(1ULL * 3 + c) == Approx(0.0f).margin(1.0e-6f)); // F1 identity
+    REQUIRE(avgEuler.getDataStoreRef().getValue(5ULL * 3 + c) == Approx(0.0f).margin(1.0e-6f)); // F5 empty
   }
   // Pure z rotations are Euler-gimbal-degenerate. Check Phi and finite values
   // instead of individual phi1 and phi2 values.

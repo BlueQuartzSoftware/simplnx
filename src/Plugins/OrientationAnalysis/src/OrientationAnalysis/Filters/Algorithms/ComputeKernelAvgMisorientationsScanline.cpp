@@ -696,7 +696,8 @@ Result<> ExecuteRollingWindow(DataStructure& dataStructure, const ComputeKernelA
     }
 
     assert(plan.window_slices > 0);
-    const usize windowZMin = plane - std::min(plane, kZ);
+    // Read only by the assert below.
+    [[maybe_unused]] const usize windowZMin = plane - std::min(plane, kZ);
     const usize windowZMax = plane + std::min(kZ, (zPoints - 1) - plane);
 
     // Monotonic Z loads reuse only slots below the clamped window. The ring

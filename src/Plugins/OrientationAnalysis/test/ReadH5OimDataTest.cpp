@@ -184,7 +184,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
   const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5OimData_StackingOrder.h5";
   fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
 
-  constexpr usize k_TuplesPerScan = 186 * 151;
+  constexpr usize k_TuplesPerScan = 186ULL * 151;
   {
     const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(fileId >= 0);
@@ -196,7 +196,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
       std::vector<float32> values(k_TuplesPerScan);
       for(usize pixel = 0; pixel < k_TuplesPerScan; pixel++)
       {
-        values[pixel] = static_cast<float32>(100000 * scan + pixel);
+        values[pixel] = static_cast<float32>(100000ULL * scan + pixel);
       }
       const std::string datasetPath = fmt::format("/Scan {}/EBSD/Data/IQ", scan);
       const hid_t datasetId = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
@@ -251,7 +251,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
     for(usize pixel = 0; pixel < k_TuplesPerScan; pixel++)
     {
       CAPTURE(slice, pixel);
-      REQUIRE(imageQuality[slice * k_TuplesPerScan + pixel] == static_cast<float32>(100000 * expectedScans[slice] + pixel));
+      REQUIRE(imageQuality[slice * k_TuplesPerScan + pixel] == static_cast<float32>(100000ULL * expectedScans[slice] + pixel));
     }
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);

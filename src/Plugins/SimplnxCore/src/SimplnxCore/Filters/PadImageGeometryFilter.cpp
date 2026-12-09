@@ -305,7 +305,12 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
       {
         hasCopiedAttributeMatrix = true;
       }
-      const DataPath copiedChildPath = childPath.rebase(srcImagePath, destImagePath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, srcImagePath, destImagePath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       if(dataStructure.getDataAs<BaseGroup>(childPath) != nullptr)
       {
         std::vector<DataPath> allCreatedPaths = {copiedChildPath};
@@ -315,7 +320,12 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
           for(const auto& sourcePath : pathsToBeCopied.value())
           {
             hasCopiedAttributeMatrix = hasCopiedAttributeMatrix || dataStructure.getDataAs<AttributeMatrix>(sourcePath) != nullptr;
-            allCreatedPaths.push_back(sourcePath.rebase(srcImagePath, destImagePath).value());
+            Result<DataPath> createdPathResult = RebaseChildDataPath(sourcePath, srcImagePath, destImagePath);
+            if(createdPathResult.invalid())
+            {
+              return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(createdPathResult))};
+            }
+            allCreatedPaths.push_back(std::move(createdPathResult.value()));
           }
         }
         resultOutputActions.value().appendAction(std::make_unique<CopyDataObjectAction>(childPath, copiedChildPath, allCreatedPaths));

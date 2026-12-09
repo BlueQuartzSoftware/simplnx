@@ -593,7 +593,8 @@ Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::at
   constexpr uint64 k_RecordsPerRead = k_HistogramChunkTuples;
   std::vector<std::byte> bytes(static_cast<usize>(k_RecordsPerRead * k_ModalRecordSize<T>));
   std::optional<int32> currentFeature;
-  std::optional<T> currentValue;
+  // Meaningful only while currentFeature holds a value. The loop always sets the two together.
+  T currentValue{};
   uint64 currentCount = 0;
   const uint64 totalRecords = externalSort.recordCount();
   for(uint64 offset = 0; offset < totalRecords; offset += k_RecordsPerRead)
@@ -620,11 +621,11 @@ Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::at
       uint64 originalIndex = 0;
       const usize byteOffset = static_cast<usize>(index * k_ModalRecordSize<T>);
       DecodeModalRecord(nonstd::span<const std::byte>(bytes.data() + byteOffset, k_ModalRecordSize<T>), feature, value, originalIndex);
-      if(currentFeature.has_value() && *currentFeature == feature && EquivalentModalValues(*currentValue, value))
+      if(currentFeature.has_value() && *currentFeature == feature && EquivalentModalValues(currentValue, value))
       {
         if(currentCount == std::numeric_limits<uint64>::max())
         {
-          return MakeErrorResult(-23812, fmt::format("ComputeArrayHistogramByFeature: modal-value count for FeatureId {} and value {} exceeds uint64.", *currentFeature, *currentValue));
+          return MakeErrorResult(-23812, fmt::format("ComputeArrayHistogramByFeature: modal-value count for FeatureId {} and value {} exceeds uint64.", *currentFeature, currentValue));
         }
         ++currentCount;
       }
@@ -632,7 +633,7 @@ Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::at
       {
         if(currentFeature.has_value())
         {
-          groupFunction(*currentFeature, *currentValue, currentCount);
+          groupFunction(*currentFeature, currentValue, currentCount);
         }
         currentFeature = feature;
         currentValue = value;
@@ -642,7 +643,7 @@ Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::at
   }
   if(currentFeature.has_value())
   {
-    groupFunction(*currentFeature, *currentValue, currentCount);
+    groupFunction(*currentFeature, currentValue, currentCount);
   }
   return {};
 }

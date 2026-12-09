@@ -512,7 +512,7 @@ static DataStructure Create2DImageDataStructure()
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.
@@ -579,7 +579,7 @@ static DataStructure Create3DImageDataStructure()
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, imageGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.
@@ -694,7 +694,7 @@ static DataStructure CreateRectGridDataStructure()
 
   Int32ArrayType* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIdsName, cellDataPtr->getShape(), ShapeType{1}, cellDataPtr->getId());
 
-  AttributeMatrix* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, rectGridGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureAMName, ShapeType{4}, rectGridGeomPtr->getId());
 
   // clang-format off
   // The following values are the analytical outputs.

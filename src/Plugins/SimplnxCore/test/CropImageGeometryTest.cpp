@@ -21,6 +21,7 @@
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -47,7 +48,7 @@ namespace fs = std::filesystem;
 namespace
 {
 inline constexpr StringLiteralType k_DataContainer("DataContainer2");
-inline constexpr usize k_CropScratchBytes = 1024 * 1024;
+inline constexpr usize k_CropScratchBytes = 1024ULL * 1024;
 
 /**
  * @class CropProbeStore
@@ -281,7 +282,7 @@ DataStructure CreateDataStructure()
   auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ImageGeom::k_CellAttributeMatrixName, cellDataDims, imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
-  Int32ArrayType* phasesDataPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", cellDataDims, {1}, cellDataPtr->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", cellDataDims, {1}, cellDataPtr->getId());
 
   return dataStructure;
 }
@@ -1126,8 +1127,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter)", "[SimplnxCore]
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1211,8 +1212,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - XY", "[Simplnx
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1294,8 +1295,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - XZ", "[Simplnx
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1377,8 +1378,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - YZ", "[Simplnx
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1461,8 +1462,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - X", "[SimplnxC
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1545,8 +1546,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - Y", "[SimplnxC
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1629,8 +1630,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - Z", "[SimplnxC
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1710,8 +1711,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Physical Bounds", "[Simpln
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1839,8 +1840,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop XY Physical Bounds", "[Sim
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -1926,8 +1927,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop XZ Physical Bounds", "[Sim
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -2009,8 +2010,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop YZ Physical Bounds", "[Sim
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -2093,8 +2094,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop X Physical Bounds", "[Simp
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -2177,8 +2178,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Y Physical Bounds", "[Simp
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);
@@ -2261,8 +2262,8 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Z Physical Bounds", "[Simp
   DataPath exemplarCellFeatureDataPath = exemplarGeoPath.createChildPath(constants::k_CellFeatureData);
 
   // check the data arrays
-  const auto exemplarCellDataArrays = GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath).value();
-  const auto calculatedCellDataArrays = GetAllChildArrayDataPaths(dataStructure, destCellDataPath).value();
+  const auto exemplarCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, exemplarCellDataPath));
+  const auto calculatedCellDataArrays = unit_test::RequireValue(GetAllChildArrayDataPaths(dataStructure, destCellDataPath));
   for(usize i = 0; i < exemplarCellDataArrays.size(); ++i)
   {
     const IDataArray& exemplarArray = dataStructure.getDataRefAs<IDataArray>(exemplarCellDataArrays[i]);

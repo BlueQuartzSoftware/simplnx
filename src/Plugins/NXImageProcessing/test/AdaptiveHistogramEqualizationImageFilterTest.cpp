@@ -9,6 +9,7 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 
 #include <array>
 #include <limits>
@@ -156,7 +157,7 @@ void ReportDivergence(const std::string& tag, const std::vector<uint8>& a, const
 // runs on the grayscale. Returns the created grayscale array path <cellData>/GrayScale_<inputName>.
 DataPath RunColorToGrayScale(DataStructure& dataStructure, const DataPath& inputDataPath)
 {
-  const Uuid kColorToGrayScaleUuid = *Uuid::FromString("d938a2aa-fee2-4db9-aa2f-2c34a9736580");
+  const Uuid kColorToGrayScaleUuid = unit_test::RequireValue(Uuid::FromString("d938a2aa-fee2-4db9-aa2f-2c34a9736580"));
   IFilter::UniquePointerType filter = Application::Instance()->getFilterList()->createFilter(kColorToGrayScaleUuid);
   REQUIRE(filter != nullptr);
 

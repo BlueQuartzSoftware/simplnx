@@ -155,9 +155,14 @@ Result<> WriteGBCDGMTFile::operator()()
 
   {
     const float32 misAngle = m_InputValues->misorientation_rotation[0] * nx::core::constants::k_PiOver180F;
-    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
-    const std::array<float64, 3> normAxis =
-        orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3]).value();
+    const std::optional<std::array<float64, 3>> normalizedAxis =
+        orientation_utilities::NormalizeDirection(m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3]);
+    if(!normalizedAxis.has_value())
+    {
+      // Preflight already rejects this axis. Return the same error in case execute runs without it.
+      return ValidateMisorientationAxis(m_InputValues->misorientation_rotation);
+    }
+    const std::array<float64, 3>& normAxis = *normalizedAxis;
     // Convert the normalized degree-axis input to a misorientation matrix.
     auto out = ebsdlib::AxisAngleDType(normAxis[0], normAxis[1], normAxis[2], misAngle).toOrientationMatrix();
     dg = Matrix3X3Type(out.data());

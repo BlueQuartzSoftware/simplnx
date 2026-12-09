@@ -6,6 +6,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayThreshold.hpp"
 
@@ -246,40 +247,35 @@ TEST_CASE("FileSystemPathParameter::MatchExtension")
   {
     const ExtensionsType accepted = {".nii"};
     auto m = FileSystemPathParameter::MatchExtension("scan.nii", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".nii");
+    REQUIRE(unit_test::RequireValue(m) == ".nii");
   }
 
   SECTION("compound .nii.gz match")
   {
     const ExtensionsType accepted = {".nii.gz"};
     auto m = FileSystemPathParameter::MatchExtension("scan.nii.gz", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".nii.gz");
+    REQUIRE(unit_test::RequireValue(m) == ".nii.gz");
   }
 
   SECTION("longest-wins when .gz and .nii.gz are both registered")
   {
     const ExtensionsType accepted = {".gz", ".nii.gz"};
     auto m = FileSystemPathParameter::MatchExtension("scan.nii.gz", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".nii.gz");
+    REQUIRE(unit_test::RequireValue(m) == ".nii.gz");
   }
 
   SECTION(".gz still wins for plain .gz when no compound is registered")
   {
     const ExtensionsType accepted = {".gz", ".nii.gz"};
     auto m = FileSystemPathParameter::MatchExtension("archive.tar.gz", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".gz");
+    REQUIRE(unit_test::RequireValue(m) == ".gz");
   }
 
   SECTION("case-insensitive matching on both sides")
   {
     const ExtensionsType accepted = {".NII.GZ"};
     auto m = FileSystemPathParameter::MatchExtension("Scan.nii.gz", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".NII.GZ");
+    REQUIRE(unit_test::RequireValue(m) == ".NII.GZ");
   }
 
   SECTION("non-matching suffix returns nullopt")
@@ -309,8 +305,7 @@ TEST_CASE("FileSystemPathParameter::MatchExtension")
     // files that happen to end in ".nii.gz" regardless of the stem.
     const ExtensionsType accepted = {".nii.gz"};
     auto m = FileSystemPathParameter::MatchExtension("subject42.nii.gz", accepted);
-    REQUIRE(m.has_value());
-    REQUIRE(*m == ".nii.gz");
+    REQUIRE(unit_test::RequireValue(m) == ".nii.gz");
   }
 
   SECTION("file that merely contains '.gz' inside its name is not matched as .gz")

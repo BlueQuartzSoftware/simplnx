@@ -26,6 +26,10 @@ using namespace nx::core;
 
 namespace
 {
+// A malformed literal fails to compile: the dereference runs in a constant expression.
+constexpr Uuid k_SimplnxCorePluginId = *Uuid::FromString("05cc618b-781f-4ac0-b9ac-43f26ce1854f");
+constexpr Uuid k_RotateSampleRefFrameFilterId = *Uuid::FromString("d2451dc1-a5a1-4ac2-a64d-7991669dcffc");
+
 constexpr nx::core::StringLiteralType k_RotationRepresentation_Key = "rotation_representation_index";
 constexpr nx::core::StringLiteralType k_RotationAxisAngle_Key = "rotation_axis_angle";
 constexpr nx::core::StringLiteralType k_SelectedImageGeometryPath_Key = "input_image_geometry_path";
@@ -434,11 +438,9 @@ Result<> ReadH5Ebsd::operator()()
 
     if(sampleTransAngle > 0)
     {
-      const Uuid kSimplnxCorePluginId = *Uuid::FromString("05cc618b-781f-4ac0-b9ac-43f26ce1854f");
       auto* filterListPtr = Application::Instance()->getFilterList();
 
-      const Uuid kRotateSampleRefFrameFilterId = *Uuid::FromString("d2451dc1-a5a1-4ac2-a64d-7991669dcffc");
-      const FilterHandle kRotateSampleRefFrameFilterHandle(kRotateSampleRefFrameFilterId, kSimplnxCorePluginId);
+      const FilterHandle kRotateSampleRefFrameFilterHandle(k_RotateSampleRefFrameFilterId, k_SimplnxCorePluginId);
 
       auto filter = filterListPtr->createFilter(kRotateSampleRefFrameFilterHandle);
       if(nullptr == filter)

@@ -130,7 +130,12 @@ IFilter::PreflightResult CopyDataObjectFilter::preflightImpl(const DataStructure
       {
         for(const auto& sourcePath : pathsToBeCopied.value())
         {
-          allCreatedPaths.push_back(sourcePath.rebase(dataArrayPath, newDataPath).value());
+          Result<DataPath> createdPathResult = RebaseChildDataPath(sourcePath, dataArrayPath, newDataPath);
+          if(createdPathResult.invalid())
+          {
+            return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(createdPathResult))};
+          }
+          allCreatedPaths.push_back(std::move(createdPathResult.value()));
         }
       }
     }

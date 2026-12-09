@@ -38,12 +38,13 @@ private:
   const float64* m_Gbcd;
   int32 m_PhaseOfInterest = 0;
   const std::vector<float32>& m_MisorientationRotation;
+  std::array<float64, 3> m_NormalizedAxis = {};
   usize m_OutputOffset = 0;
 
 public:
   ComputeGBCDPoleFigureImpl(float64* poleFigurePtr, const std::array<int32, 2>& dimensions, ebsdlib::LaueOps::Pointer orientOps, const std::vector<float32>& gbcdDeltasArray,
                             const std::vector<float32>& gbcdLimitsArray, const std::vector<int32>& gbcdSizesArray, const float64* gbcdPtr, int32 phaseOfInterest,
-                            const std::vector<float32>& misorientationRotation, usize outputOffset)
+                            const std::vector<float32>& misorientationRotation, const std::array<float64, 3>& normalizedAxis, usize outputOffset)
   : m_PoleFigure(poleFigurePtr)
   , m_Dimensions(dimensions)
   , m_OrientOps(std::move(orientOps))
@@ -53,6 +54,7 @@ public:
   , m_Gbcd(gbcdPtr)
   , m_PhaseOfInterest(phaseOfInterest)
   , m_MisorientationRotation(misorientationRotation)
+  , m_NormalizedAxis(normalizedAxis)
   , m_OutputOffset(outputOffset)
   {
   }
@@ -72,8 +74,7 @@ public:
     ebsdlib::Matrix3X3<float32> sym2t;
 
     float32 misAngle = m_MisorientationRotation[0] * nx::core::constants::k_PiOver180F;
-    // Preflight (ValidateMisorientationAxis()) rejected an axis that cannot be normalized.
-    const std::array<float64, 3> normAxis = orientation_utilities::NormalizeDirection(m_MisorientationRotation[1], m_MisorientationRotation[2], m_MisorientationRotation[3]).value();
+    const std::array<float64, 3>& normAxis = m_NormalizedAxis;
     ebsdlib::Matrix3X3<float32> dg =
         ebsdlib::AxisAngleFType(static_cast<float32>(normAxis[0]), static_cast<float32>(normAxis[1]), static_cast<float32>(normAxis[2]), misAngle).toOrientationMatrix().toGMatrix();
     ebsdlib::Matrix3X3<float32> dgt = dg.transpose();
@@ -96,8 +97,6 @@ public:
     int32 shift2 = m_GbcdSizes[0] * m_GbcdSizes[1];
     int32 shift3 = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2];
     int32 shift4 = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3];
-
-    int64 totalGbcdBins = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3] * m_GbcdSizes[4] * 2;
 
     for(int32 k = yStart; k < yEnd; k++)
     {
@@ -246,6 +245,14 @@ const std::atomic_bool& ComputeGBCDPoleFigureScanline::getCancel()
 // -----------------------------------------------------------------------------
 Result<> ComputeGBCDPoleFigureScanline::operator()()
 {
+  const std::vector<float32>& misorientationRotation = m_InputValues->misorientation_rotation;
+  const std::optional<std::array<float64, 3>> normalizedAxis = orientation_utilities::NormalizeDirection(misorientationRotation[1], misorientationRotation[2], misorientationRotation[3]);
+  if(!normalizedAxis.has_value())
+  {
+    // Preflight already rejects this axis. Return the same error in case execute runs without it.
+    return ComputeGBCDPoleFigureDirect::ValidateMisorientationAxis(misorientationRotation);
+  }
+
   auto& gbcd = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->gbcd_array_path);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   DataPath cellIntensityArrayPath = m_InputValues->image_geometry_path.createChildPath(m_InputValues->cell_attribute_matrix_name).createChildPath(m_InputValues->cell_intensity_array_name);
@@ -312,7 +319,7 @@ Result<> ComputeGBCDPoleFigureScanline::operator()()
   gbcdDeltas[3] = (gbcdLimits[8] - gbcdLimits[3]) / static_cast<float32>(gbcdSizes[3]);
   gbcdDeltas[4] = (gbcdLimits[9] - gbcdLimits[4]) / static_cast<float32>(gbcdSizes[4]);
 
-  int64 totalGbcdBins = gbcdSizes[0] * gbcdSizes[1] * gbcdSizes[2] * gbcdSizes[3] * gbcdSizes[4] * 2;
+  int64 totalGbcdBins = static_cast<int64>(gbcdSizes[0]) * gbcdSizes[1] * gbcdSizes[2] * gbcdSizes[3] * gbcdSizes[4] * 2;
 
   // Read only the contiguous phase slice required by this pole figure.
   const usize phaseOffset = static_cast<usize>(m_InputValues->phase_of_interest) * static_cast<usize>(totalGbcdBins);
@@ -352,7 +359,7 @@ Result<> ComputeGBCDPoleFigureScanline::operator()()
     ParallelData2DAlgorithm dataAlg;
     dataAlg.setRange(0, xPoints, yOffset, yOffset + rowCount);
     dataAlg.execute(ComputeGBCDPoleFigureImpl(poleFigurePage.get(), {xPoints, yPoints}, orientOps, gbcdDeltas, gbcdLimits, gbcdSizes, gbcdPhaseCache.get(), 0, m_InputValues->misorientation_rotation,
-                                              outputOffset));
+                                              *normalizedAxis, outputOffset));
 
     if(Result<> result = poleFigure.getDataStoreRef().copyFromBuffer(outputOffset, nonstd::span<const float64>(poleFigurePage.get(), pageSize)); result.invalid())
     {

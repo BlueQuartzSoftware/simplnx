@@ -176,7 +176,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientations: Invalid preflight", "[Orien
     REQUIRE(!preflightResult.output_actions.valid());
   }
 
-  Float32ArrayType* anglesPtr = unit_test::CreateTestDataArray<float>(dataStructure, nx::core::constants::k_EulerAngles, tupleShape, componentShape, scanDataPtr->getId());
+  unit_test::CreateTestDataArray<float>(dataStructure, nx::core::constants::k_EulerAngles, tupleShape, componentShape, scanDataPtr->getId());
 
   // Create default Parameters for the filter.
   {

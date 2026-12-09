@@ -423,8 +423,12 @@ TEST_CASE("Array")
   REQUIRE(v1[1] == 2);
   REQUIRE(v1[2] == 3);
 
-  auto v1Tuple = v1.toTuple();
-  FloatVec3Type v1F32 = v1.convertType<float>();
+  const auto v1Tuple = v1.toTuple();
+  REQUIRE(v1Tuple == std::make_tuple(1, 2, 3));
+  const FloatVec3Type v1F32 = v1.convertType<float>();
+  REQUIRE(v1F32[0] == 1.0F);
+  REQUIRE(v1F32[1] == 2.0F);
+  REQUIRE(v1F32[2] == 3.0F);
 
   FloatVec3Type v2(-3.0F, -4.0F, -5.0F);
   FloatVec3Type cross = vec0.cross(v2);
@@ -1874,7 +1878,7 @@ TEST_CASE("Unknown store-copy formats obey the compiled build policy", "[simplnx
 
 TEST_CASE("Numeric store transfer bounds and late failures retain ownership", "[simplnx][DataStore][DeepCopy]")
 {
-  constexpr usize k_PageValues = 1024 * 1024 / sizeof(int32);
+  constexpr usize k_PageValues = 1024ULL * 1024 / sizeof(int32);
   const std::string format = "store-copy-probed-backend";
   auto probe = std::make_shared<StoreCopyProbe>();
   auto manager = std::make_shared<CopyTestManager>(format, [probe, format](DataType, const ShapeType& tuples, const ShapeType& components, const std::optional<ShapeType>&,

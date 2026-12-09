@@ -166,7 +166,7 @@ void CreateLargeMetadataFile(const fs::path& filePath)
   {
     std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     const std::array<hsize_t, 1> dimensions{static_cast<hsize_t>(k_LogicalBytes)};
-    const std::array<hsize_t, 1> chunkDimensions{1024 * 1024};
+    const std::array<hsize_t, 1> chunkDimensions{1024ULL * 1024};
     const hid_t dataspaceId = H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr);
     REQUIRE(dataspaceId >= 0);
     auto dataspaceGuard = MakeScopeGuard([dataspaceId]() noexcept { H5Sclose(dataspaceId); });

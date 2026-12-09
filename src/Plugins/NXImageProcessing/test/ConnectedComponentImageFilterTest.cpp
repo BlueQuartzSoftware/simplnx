@@ -20,6 +20,7 @@
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Filter/Parameters.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ImageProcessing/ConnectedComponentEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
@@ -169,10 +170,9 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies prese
   (void)image_processing::detail::TakeConnectedComponentPolicyForTesting();
   const auto executeResult = filter.execute(dataStructure, arguments);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  const auto observed = image_processing::detail::TakeConnectedComponentPolicyForTesting();
-  REQUIRE(observed.has_value());
+  const auto observed = unit_test::RequireValue(image_processing::detail::TakeConnectedComponentPolicyForTesting());
   const auto expectedPolicy = handling == 0 ? image_processing::LabelConversionHandling::Error : image_processing::LabelConversionHandling::WarnAndContinueLegacy;
-  REQUIRE(*observed == expectedPolicy);
+  REQUIRE(observed == expectedPolicy);
   REQUIRE(executeResult.result.warnings().empty());
   const DataPath outputPath = inputPath.replaceName("Output");
   const IDataArray* arrayPtr = nullptr;

@@ -218,7 +218,7 @@ void RequireSmallOutputValues(const DataStructure& dataStructure)
   const auto& features = dataStructure.getDataRefAs<Float32ArrayType>(facePath.createChildPath("FeatureVector"));
   // The 4x3x2 box has 52 exterior voxel faces. Its labels add 12
   // internal y-faces and four internal x-faces. Each face gives two triangles.
-  constexpr usize k_TriangleCount = 2 * (52 + 12 + 4);
+  constexpr usize k_TriangleCount = 2ULL * (52 + 12 + 4);
   REQUIRE(faces.getNumberOfTuples() == k_TriangleCount);
   REQUIRE(faces.getNumberOfComponents() == 3);
   REQUIRE(vertices.getNumberOfComponents() == 3);
@@ -271,7 +271,7 @@ void RequireSmallOutputValues(const DataStructure& dataStructure)
       CHECK(bools[side] == (sourceIdx % 2 == 0));
       for(usize compIdx = 0; compIdx < 3; ++compIdx)
       {
-        CHECK(features[3 * side + compIdx] == static_cast<float32>(3 * label + compIdx) + 0.125F);
+        CHECK(features[3 * side + compIdx] == static_cast<float32>(3ULL * label + compIdx) + 0.125F);
       }
     }
     // Face labels are sorted; tuple transfer preserves source-side order.

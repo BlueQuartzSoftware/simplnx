@@ -140,7 +140,7 @@ Result<> ReadFile(const std::filesystem::path& filename, AbstractDataStore<T>& d
   int scalarNumComp = data.getNumberOfComponents();
 
   size_t totalSize = numTuples * static_cast<size_t>(scalarNumComp);
-  constexpr size_t k_TargetBufferBytes = 1024 * 1024;
+  constexpr size_t k_TargetBufferBytes = 1024ULL * 1024;
   const size_t bufferSize = std::max<size_t>(1, std::min(totalSize, k_TargetBufferBytes / sizeof(T)));
   auto valueBuffer = std::make_unique<T[]>(bufferSize);
   size_t bufferedValues = 0;
@@ -273,7 +273,7 @@ Result<> ReadFile(const std::filesystem::path& filename, AbstractDataStore<T>& d
   int scalarNumComp = data.getNumberOfComponents();
 
   size_t totalSize = numTuples * static_cast<size_t>(scalarNumComp);
-  constexpr size_t k_TargetBufferBytes = 1024 * 1024;
+  constexpr size_t k_TargetBufferBytes = 1024ULL * 1024;
   const size_t bufferSize = std::max<size_t>(1, std::min(totalSize, k_TargetBufferBytes / sizeof(T)));
   auto valueBuffer = std::make_unique<T[]>(bufferSize);
   size_t bufferedValues = 0;

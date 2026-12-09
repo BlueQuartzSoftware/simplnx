@@ -27,6 +27,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
@@ -290,8 +291,7 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
     std::vector<usize> vertTupleShape = {4};
     AttributeMatrix* vertAttMatrixPtr = AttributeMatrix::Create(dataStruct, constants::k_VertexDataGroupName, vertTupleShape, vertexGeomPtr->getId());
     vertexGeomPtr->setVertexAttributeMatrix(*vertAttMatrixPtr);
-    StringArray* testStringArrayPtr =
-        StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
+    StringArray::CreateWithValues(dataStruct, k_StringArray, vertAttMatrixPtr->getShape(), {"stringone", "stringtwo", "stringthree", "stringfour"}, vertAttMatrixPtr->getId());
     Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStruct, constants::k_Float32DataSet, vertTupleShape, {3}, vertexGeomPtr->getId());
     (*vertListArrayPtr)[0] = 0;
     (*vertListArrayPtr)[1] = 0;
@@ -314,7 +314,7 @@ DataStructure CreateTestDataStructure(DynamicListMode dynamicListMode = DynamicL
   {
     EdgeGeom* edgeGeomPtr = EdgeGeom::Create(dataStruct, k_EdgeGeo);
 
-    auto* scalarPtr = ScalarData<int64>::Create(dataStruct, k_ScalarData, 60, edgeGeomPtr->getId());
+    ScalarData<int64>::Create(dataStruct, k_ScalarData, 60, edgeGeomPtr->getId());
     std::vector<usize> edgeTupleShape = {4};
     AttributeMatrix* edgeAttMatrixPtr = AttributeMatrix::Create(dataStruct, EdgeGeom::k_EdgeAttributeMatrixName, edgeTupleShape, edgeGeomPtr->getId());
     edgeGeomPtr->setEdgeAttributeMatrix(*edgeAttMatrixPtr);
@@ -1159,23 +1159,20 @@ TEST_CASE("DataPathTest")
   REQUIRE(dataStr.removeData(c1Path));
   REQUIRE(dataStr.getData(gcPath1) == nullptr);
   REQUIRE(dataStr.getData(DataPath({"Foo", "Bar2"})) != nullptr);
-  auto* gc2Ptr = dataStr.getData(gcPath2);
   REQUIRE(dataStr.getData(gcPath2) != nullptr);
 
   dataStr.removeData(child2Id);
   REQUIRE(dataStr.getData(gcPath2) == nullptr);
 
-  DataPath fromStringTest = DataPath::FromString("/Group/Data").value();
+  DataPath fromStringTest = unit_test::RequireValue(DataPath::FromString("/Group/Data"));
   REQUIRE(fromStringTest.getLength() == 2);
-  fromStringTest = DataPath::FromString("/Group/").value();
+  fromStringTest = unit_test::RequireValue(DataPath::FromString("/Group/"));
   REQUIRE(fromStringTest.getLength() == 1);
 
-  auto empty1 = DataPath::FromString("/");
-  REQUIRE(empty1.has_value());
-  REQUIRE(empty1.value().empty());
-  auto empty2 = DataPath::FromString("");
-  REQUIRE(empty2.has_value());
-  REQUIRE(empty2.value().empty());
+  const DataPath empty1 = unit_test::RequireValue(DataPath::FromString("/"));
+  REQUIRE(empty1.empty());
+  const DataPath empty2 = unit_test::RequireValue(DataPath::FromString(""));
+  REQUIRE(empty2.empty());
 }
 
 TEST_CASE("LinkedPathTest")
@@ -1259,8 +1256,6 @@ TEST_CASE("DataStructureCopyTest")
   REQUIRE(dataStrCopy.getData(child2Id));
   REQUIRE(dataStrCopy.getData(grandchildId));
 
-  DataObject* dataPtr = dataStr.getData(groupId);
-  DataObject* dataCopyPtr = dataStrCopy.getData(groupId);
   REQUIRE(dataStrCopy.getData(groupId) != dataStr.getData(groupId));
   REQUIRE(dataStrCopy.getData(child1Id) != dataStr.getData(child1Id));
   REQUIRE(dataStrCopy.getData(child2Id) != dataStr.getData(child2Id));
@@ -1408,10 +1403,10 @@ TEST_CASE("DataStructureDuplicateNames")
   // Nested test
 
   DataGroup* childGroup1Ptr = DataGroup::Create(dataStructure, k_Name, group1Ptr->getId());
-  REQUIRE(group1Ptr != nullptr);
+  REQUIRE(childGroup1Ptr != nullptr);
 
   DataGroup* childGroup2Ptr = DataGroup::Create(dataStructure, k_Name, group1Ptr->getId());
-  REQUIRE(group2Ptr == nullptr);
+  REQUIRE(childGroup2Ptr == nullptr);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -1440,10 +1435,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcImageGeoPath);
     std::shared_ptr<DataObject> imageGeoCopy = dataPtr->deepCopy(destImageGeoPath);
 
-    auto allSrcImageGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcImageGeoPath).value();
-    auto destImageGeoResults = GetAllChildDataPathsRecursive(dataStruct, destImageGeoPath);
-    REQUIRE(destImageGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destImageGeoResults.value();
+    auto allSrcImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcImageGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destImageGeoPath));
     REQUIRE(allSrcImageGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     auto* const srcImageGeoPtr = dataStruct.getDataAs<ImageGeom>(srcImageGeoPath);
@@ -1493,10 +1486,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcRectGeoPath);
     std::shared_ptr<DataObject> rectGeoCopy = dataPtr->deepCopy(destRectGeoPath);
 
-    auto allSrcRectGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcRectGeoPath).value();
-    auto destRectGeoResults = GetAllChildDataPathsRecursive(dataStruct, destRectGeoPath);
-    REQUIRE(destRectGeoResults.has_value());
-    const auto& allDestRectGeoDataPaths = destRectGeoResults.value();
+    auto allSrcRectGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcRectGeoPath));
+    const auto allDestRectGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destRectGeoPath));
     REQUIRE(allSrcRectGeoDataPaths.size() == allDestRectGeoDataPaths.size() - 3);
 
     auto* const srcRectGeoPtr = dataStruct.getDataAs<RectGridGeom>(srcRectGeoPath);
@@ -1532,10 +1523,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);
@@ -1568,10 +1557,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcVertAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);
@@ -1635,10 +1622,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcVertAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);
@@ -1700,10 +1685,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcVertAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);
@@ -1765,10 +1748,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcVertAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);
@@ -1840,10 +1821,8 @@ TEST_CASE("DataObjectsDeepCopyTest")
     auto* dataPtr = dataStruct.getData(srcGeoPath);
     std::shared_ptr<DataObject> geoCopy = dataPtr->deepCopy(destGeoPath);
 
-    auto allSrcGeoDataPaths = GetAllChildDataPathsRecursive(dataStruct, srcGeoPath).value();
-    auto destGeoResults = GetAllChildDataPathsRecursive(dataStruct, destGeoPath);
-    REQUIRE(destGeoResults.has_value());
-    const auto& allDestImageGeoDataPaths = destGeoResults.value();
+    auto allSrcGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, srcGeoPath));
+    const auto allDestImageGeoDataPaths = unit_test::RequireValue(GetAllChildDataPathsRecursive(dataStruct, destGeoPath));
     REQUIRE(allSrcGeoDataPaths.size() == allDestImageGeoDataPaths.size());
 
     const DataPath srcVertAttMatrixPath = srcGeoPath.createChildPath(constants::k_VertexDataGroupName);

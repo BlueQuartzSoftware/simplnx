@@ -69,7 +69,7 @@ Result<> ComputeFeatureNeighborMisorientations::operator()()
     for(usize neighborListIdx = 0; neighborListIdx < featureNeighborList.size(); neighborListIdx++)
     {
       const int32 neighborFeatureIdx = featureNeighborList[neighborListIdx];
-      quatIndex = neighborFeatureIdx * 4;
+      quatIndex = static_cast<usize>(neighborFeatureIdx) * 4;
       ebsdlib::QuatD q2(avgQuatsArrayRef[quatIndex], avgQuatsArrayRef[quatIndex + 1], avgQuatsArrayRef[quatIndex + 2], avgQuatsArrayRef[quatIndex + 3]);
       const int32 neighborFeaturePhaseIdx = featurePhasesArrayRef[neighborFeatureIdx];
       if(neighborFeaturePhaseIdx < 0 || static_cast<usize>(neighborFeaturePhaseIdx) >= numCrystalStructures)

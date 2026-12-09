@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/Utilities/InMemoryTemporaryRecordStore.hpp"
 
 #include <array>
@@ -846,8 +847,7 @@ void RequireOriginalError(const Error& error, FaultKind kind, bool primary)
 void RequireDual(const Outcome& outcome, const FailureState& state)
 {
   REQUIRE(outcome.thrown == FaultKind::None);
-  REQUIRE(outcome.result.has_value());
-  const auto& result = outcome.result.value();
+  const auto& result = unit_test::RequireValue(outcome.result);
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 2);
   RequireOriginalError(result.errors()[0], state.primary, true);
@@ -939,8 +939,7 @@ TEST_CASE("IdentifySample batch preserves lone plane failures and skips an empty
   REQUIRE(state.writes == (plane == 0 ? 0 : k_Z));
   if(kind == FaultKind::Result)
   {
-    REQUIRE(outcome.result.has_value());
-    const auto& result = outcome.result.value();
+    const auto& result = unit_test::RequireValue(outcome.result);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
     RequireOriginalError(result.errors()[0], kind, true);
@@ -996,8 +995,7 @@ TEST_CASE("IdentifySample batch preserves primary when diagnostic assembly fails
   REQUIRE(state.writes == 2);
   if(primary == FaultKind::Result)
   {
-    REQUIRE(outcome.result.has_value());
-    const auto& result = outcome.result.value();
+    const auto& result = unit_test::RequireValue(outcome.result);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
     RequireOriginalError(result.errors()[0], primary, true);
@@ -1024,8 +1022,7 @@ TEST_CASE("IdentifySample batch cancellation publishes only completed planes", "
   const auto outcome =
       useBool ? RunFailure<bool>(state, HandlerKind::Capturing, completed, completed == 0 ? 0 : k_Z) : RunFailure<uint8>(state, HandlerKind::Capturing, completed, completed == 0 ? 0 : k_Z);
   REQUIRE(state.cancel_fired);
-  REQUIRE(outcome.result.has_value());
-  SIMPLNX_RESULT_REQUIRE_VALID(outcome.result.value());
+  SIMPLNX_RESULT_REQUIRE_VALID(unit_test::RequireValue(outcome.result));
   REQUIRE(state.aggregate_calls == 0);
   REQUIRE_FALSE(state.primary_fired);
   REQUIRE_FALSE(state.secondary_fired);
@@ -1092,8 +1089,7 @@ TEST_CASE("IdentifySample cancellation cannot hide a lone publication failure", 
   REQUIRE(state.writes == 2);
   if(kind == FaultKind::Result)
   {
-    REQUIRE(outcome.result.has_value());
-    const auto& result = outcome.result.value();
+    const auto& result = unit_test::RequireValue(outcome.result);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
     RequireOriginalError(result.errors()[0], kind, false);
@@ -1255,8 +1251,7 @@ void CheckAllocationFailure(usize failOn, bool matchIdentity, bool hasHeadroom =
   }
   else
   {
-    REQUIRE(outcome.result.has_value());
-    SIMPLNX_RESULT_REQUIRE_VALID(outcome.result.value());
+    SIMPLNX_RESULT_REQUIRE_VALID(unit_test::RequireValue(outcome.result));
     REQUIRE(control.calls == 0);
     REQUIRE(observations.counts.extra_allocation_count == (hasHeadroom ? 3 : 0));
     REQUIRE(observations.counts.batch_count == (hasHeadroom ? 3 : k_X));
@@ -1632,7 +1627,7 @@ TEST_CASE("IdentifySample orthogonal CCL owns only its used plane carrier", "[.I
     }
     RequireReleased(counts);
     REQUIRE(counts.allocation_events == 1);
-    REQUIRE(counts.named_carrier_peak == 11 * 13 * sizeof(T));
+    REQUIRE(counts.named_carrier_peak == 11ULL * 13 * sizeof(T));
     REQUIRE(counts.extra_request_count == 0);
     REQUIRE(counts.batch_count == 0);
     REQUIRE(counts.reads == (plane == 0 ? 19 : 19 * 13));
@@ -1756,7 +1751,7 @@ struct OrthogonalTransferState
   bool slice_order_matches = true;
   std::atomic_bool cancel = false;
   // Two XZ planes require thirteen read rows and thirteen write rows each.
-  std::array<OrthogonalTransfer, 2 * 13 * 2> transfers{};
+  std::array<OrthogonalTransfer, 2ULL * 13 * 2> transfers{};
 
   /**
    * @brief Records the actual requested range before the selected operation can fail.
@@ -2027,7 +2022,7 @@ Outcome RunOrthogonalTransfer(ChoicesParameter::ValueType plane, OrthogonalStop 
   REQUIRE(transferIdx == state.transfer_count);
   RequireReleased(counts);
   REQUIRE(counts.allocation_events == 1);
-  REQUIRE(counts.named_carrier_peak == 11 * 13 * sizeof(T));
+  REQUIRE(counts.named_carrier_peak == 11ULL * 13 * sizeof(T));
   REQUIRE(counts.extra_request_count == 0);
   REQUIRE(counts.batch_count == 0);
   REQUIRE(counts.reads == state.reads);
@@ -2053,8 +2048,7 @@ TEST_CASE("IdentifySample orthogonal transfer failures preserve exact completed 
     if(fault == FaultKind::Result)
     {
       REQUIRE(outcome.thrown == FaultKind::None);
-      REQUIRE(outcome.result.has_value());
-      const auto& result = outcome.result.value();
+      const auto& result = unit_test::RequireValue(outcome.result);
       SIMPLNX_RESULT_REQUIRE_INVALID(result);
       REQUIRE(result.errors().size() == 1);
       REQUIRE(result.errors()[0].code == k_SecondaryCode);
@@ -2082,8 +2076,7 @@ TEST_CASE("IdentifySample orthogonal cancellation preserves per-plane publicatio
   {
     const auto outcome = useBool ? RunOrthogonalTransfer<bool>(plane, stop, FaultKind::None) : RunOrthogonalTransfer<uint8>(plane, stop, FaultKind::None);
     REQUIRE(outcome.thrown == FaultKind::None);
-    REQUIRE(outcome.result.has_value());
-    const auto& result = outcome.result.value();
+    const auto& result = unit_test::RequireValue(outcome.result);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
     REQUIRE(result.warnings().empty());
   }

@@ -27,7 +27,7 @@ constexpr int32 k_ErrorBufferSizeMismatch = -20303;
 constexpr int32 k_ErrorOpenFailed = -20304;
 constexpr int32 k_ErrorCompressionFailed = -20305;
 constexpr int32 k_ErrorWriteFailed = -20306;
-constexpr usize k_CompressionBufferSize = 1024 * 1024;
+constexpr usize k_CompressionBufferSize = 1024ULL * 1024;
 constexpr int k_CompressedSizeFieldWidth = 20;
 
 std::optional<std::string_view> MetaElementType(DataType dataType)

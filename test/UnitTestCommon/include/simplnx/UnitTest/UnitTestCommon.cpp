@@ -2,6 +2,7 @@
 
 #include "CellTupleCountTest.hpp"
 #include "ReaderGeometryTest.hpp"
+#include "RequireValue.hpp"
 
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
@@ -1007,23 +1008,23 @@ DataStructure CreateDataStructure()
   usize numComponents = 1;
   ShapeType tupleShape = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
 
-  Float32ArrayType* ciDataPtr = CreateTestDataArray<float32>(dataStructure, constants::k_ConfidenceIndex, tupleShape, {numComponents}, scanDataPtr->getId());
-  Int32ArrayType* featureIdsDataPtr = CreateTestDataArray<int32>(dataStructure, constants::k_FeatureIds, tupleShape, {numComponents}, scanDataPtr->getId());
-  Int32ArrayType* phasesDataPtr = CreateTestDataArray<int32>(dataStructure, "Phases", tupleShape, {numComponents}, scanDataPtr->getId());
-  UInt64ArrayType* voxelIndicesPtr = CreateTestDataArray<uint64>(dataStructure, "Voxel Indices", tupleShape, {numComponents}, scanDataPtr->getId());
+  CreateTestDataArray<float32>(dataStructure, constants::k_ConfidenceIndex, tupleShape, {numComponents}, scanDataPtr->getId());
+  CreateTestDataArray<int32>(dataStructure, constants::k_FeatureIds, tupleShape, {numComponents}, scanDataPtr->getId());
+  CreateTestDataArray<int32>(dataStructure, "Phases", tupleShape, {numComponents}, scanDataPtr->getId());
+  CreateTestDataArray<uint64>(dataStructure, "Voxel Indices", tupleShape, {numComponents}, scanDataPtr->getId());
 
   BoolArrayType* conditionalArrayPtr = CreateTestDataArray<bool>(dataStructure, constants::k_ConditionalArray, tupleShape, {1}, scanDataPtr->getId());
   conditionalArrayPtr->fill(true);
 
   numComponents = 3;
-  UInt8ArrayType* ipfColorDataPtr = CreateTestDataArray<uint8>(dataStructure, "IPF Colors", tupleShape, {numComponents}, scanDataPtr->getId());
+  CreateTestDataArray<uint8>(dataStructure, "IPF Colors", tupleShape, {numComponents}, scanDataPtr->getId());
   Float32ArrayType* eulerDataPtr = CreateTestDataArray<float32>(dataStructure, "Euler", tupleShape, {numComponents}, scanDataPtr->getId());
 
   // The ensemble group stores phase-level data, such as the Laue class.
   DataGroup* ensembleGroupPtr = DataGroup::Create(dataStructure, "Phase Data", topLevelGroupPtr->getId());
   numComponents = 1;
   usize numTuples = 2;
-  Int32ArrayType* laueDataPtr = CreateTestDataArray<int32>(dataStructure, "Laue Class", {numTuples}, {numComponents}, ensembleGroupPtr->getId());
+  CreateTestDataArray<int32>(dataStructure, "Laue Class", {numTuples}, {numComponents}, ensembleGroupPtr->getId());
 
   VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStructure, constants::k_VertexGeometry, scanDataPtr->getId());
   vertexGeomPtr->setVertices(*eulerDataPtr);
@@ -1262,7 +1263,7 @@ DataStructure CreateComplexMultiLevelDataGraph()
   groupBPtr->insert(dataStructure.getSharedData(groupEPtr->getId()));
   groupFPtr->insert(dataStructure.getSharedData(groupEPtr->getId()));
   auto* groupGPtr = DataGroup::Create(dataStructure, constants::k_GroupGName, groupFPtr->getId());
-  auto* arrayNPtr = CreateTestDataArray<int8>(dataStructure, constants::k_ArrayNName, {1ULL}, {1ULL}, groupHPtr->getId());
+  CreateTestDataArray<int8>(dataStructure, constants::k_ArrayNName, {1ULL}, {1ULL}, groupHPtr->getId());
 
   // groupAHPath.createChildPath(arrayN->getName());
 
@@ -1309,15 +1310,13 @@ DataStructure CreateComplexMultiLevelDataGraph()
 // -----------------------------------------------------------------------------
 void CheckArraysInheritTupleDims(const DataStructure& dataStructure, const std::vector<DataPath>& ignoredPaths)
 {
-  std::optional<std::vector<DataPath>> amPathsOpt = GetAllChildDataPathsRecursive(dataStructure, {}, DataObject::Type::AttributeMatrix);
-  REQUIRE(amPathsOpt.has_value());
-  for(const auto& amPath : amPathsOpt.value())
+  const std::vector<DataPath> amPaths = RequireValue(GetAllChildDataPathsRecursive(dataStructure, {}, DataObject::Type::AttributeMatrix));
+  for(const auto& amPath : amPaths)
   {
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(amPath));
     const auto& attrMatrix = dataStructure.getDataRefAs<AttributeMatrix>(amPath);
-    std::optional<std::vector<DataPath>> daPathsOpt = GetAllChildArrayDataPaths(dataStructure, amPath, ignoredPaths);
-    REQUIRE(daPathsOpt.has_value());
-    for(const auto& daPath : daPathsOpt.value())
+    const std::vector<DataPath> daPaths = RequireValue(GetAllChildArrayDataPaths(dataStructure, amPath, ignoredPaths));
+    for(const auto& daPath : daPaths)
     {
       INFO(fmt::format("AttributeMatrix: {}  Array: '{}'", amPath.toString(), daPath.toString()));
       const auto& arr = dataStructure.getDataAs<IArray>(daPath);

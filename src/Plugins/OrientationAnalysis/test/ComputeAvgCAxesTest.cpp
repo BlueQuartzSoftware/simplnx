@@ -132,7 +132,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Class 1 Oracle (hand-buil
   // ---------------------------------------------------------------------------
   DYNAMIC_SECTION("F7: magnitude == 1.0 invariant (precision-sensitive direction)")
   {
-    const usize idx = 3 * 7;
+    const usize idx = 3ULL * 7;
     const float32 x = avgCAxes[idx];
     const float32 y = avgCAxes[idx + 1];
     const float32 z = avgCAxes[idx + 2];
@@ -384,7 +384,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Phase Index Bounds", "[Or
   const ShapeType cellTupleShape = {1, 1, k_NumVoxels};
   auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", cellTupleShape, imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "CellFeatureData", ShapeType{k_NumFeatures}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "CellFeatureData", ShapeType{k_NumFeatures}, imageGeomPtr->getId());
   auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{k_NumCrystalStructures}, imageGeomPtr->getId());
 
   const DataPath imageGeomPath({"ImageGeometry"});

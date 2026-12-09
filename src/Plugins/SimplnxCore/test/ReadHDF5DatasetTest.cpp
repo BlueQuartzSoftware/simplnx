@@ -6,6 +6,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/ReadHDF5DatasetParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -144,9 +145,9 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
 {
   Arguments args;
   DataStructure dataStructure;
-  DataGroup* levelZeroGroupPtr = DataGroup::Create(dataStructure, constants::k_LevelZero);
+  DataGroup::Create(dataStructure, constants::k_LevelZero);
   std::string levelZeroAMName = constants::k_LevelZero.str() + "AM";
-  AttributeMatrix* levelZeroAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, levelZeroAMName, {k_Compdimprod * k_Tupledimprod});
+  AttributeMatrix::Create(dataStructure, levelZeroAMName, {k_Compdimprod * k_Tupledimprod});
   const std::optional<DataPath> levelZeroPath = DataPath::FromString(constants::k_LevelZero.view());
   REQUIRE(levelZeroPath.has_value());
 
@@ -291,7 +292,7 @@ void DatasetTest(ReadHDF5DatasetFilter& filter, const std::list<ReadHDF5DatasetP
   std::optional<DataPath> parentGroup{};
   if(useParentGroup)
   {
-    parentGroup = {DataPath::FromString(constants::k_LevelZero.view()).value()};
+    parentGroup = {unit_test::RequireValue(DataPath::FromString(constants::k_LevelZero.view()))};
   }
 
   std::list<ReadHDF5DatasetParameter::DatasetImportInfo> dsetInfoList = importInfoList;
@@ -363,7 +364,7 @@ void DatasetTest(ReadHDF5DatasetFilter& filter, const std::list<ReadHDF5DatasetP
 
       std::string dsetPath = info.data_set_path;
       std::string dsetName = string_utilities::Replace(dsetPath, "/Pointer/", "");
-      auto dataArrayPath = DataPath::FromString(constants::k_LevelZero.str() + "/" + dsetName).value();
+      auto dataArrayPath = unit_test::RequireValue(DataPath::FromString(constants::k_LevelZero.str() + "/" + dsetName));
       auto da = dataStructure.getSharedDataAs<DataArray<T>>(dataArrayPath);
       REQUIRE(da != nullptr);
       auto daNumTuples = da->getNumberOfTuples();

@@ -491,9 +491,9 @@ void RequireOtsuLabels(const DataStructure& dataStructure, const DataPath& input
   SIMPLNX_RESULT_REQUIRE_VALID(readResult);
   for(usize index = 0; index < expected.size(); ++index)
   {
-    if(expected[index].has_value())
+    if(const auto& expectedValue = expected[index]; expectedValue.has_value())
     {
-      REQUIRE(actual[index] == *expected[index]);
+      REQUIRE(actual[index] == *expectedValue);
     }
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);

@@ -93,7 +93,7 @@ void GetColorTable(int numColors, std::vector<float>& colorsOut)
       g = color[currColorBin][1];
       b = color[currColorBin][2];
     }
-    colorsOut[3 * i] = r;
+    colorsOut[3ULL * i] = r;
     colorsOut[3 * i + 1] = g;
     colorsOut[3 * i + 2] = b;
   }

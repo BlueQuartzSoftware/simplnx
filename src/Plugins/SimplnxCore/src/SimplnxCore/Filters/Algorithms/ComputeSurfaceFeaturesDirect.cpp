@@ -135,7 +135,6 @@ void FindSurfaceFeatures3D(DataStructure& dataStructure, const DataPath& feature
   const usize xPoints = featureGeometry.getNumXCells();
   const usize yPoints = featureGeometry.getNumYCells();
   const usize zPoints = featureGeometry.getNumZCells();
-  const usize totalSlices = zPoints;
   for(usize z = 0; z < zPoints; z++)
   {
     if(shouldCancel)

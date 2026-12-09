@@ -2351,7 +2351,7 @@ TEST_CASE("NXImageProcessing::MorphologyEngine: packed binary rings retain logic
   REQUIRE(image_processing::detail::ExtractPackedBinaryWord(wrappedView, kBoundDims, 0, 0, 8, true) == std::numeric_limits<BinaryMorphWordType>::max());
 
   const StructuringElement boxRadiusOne = MakeStructuringElement(KernelType::Box, {1, 1, 1});
-  std::vector<uint8> rawOutput(65 * 2, uint8{0xA5});
+  std::vector<uint8> rawOutput(65ULL * 2, uint8{0xA5});
   std::vector<BinaryMorphWordType> packedOutput(layout.plane_words, BinaryMorphWordType{0xDEADBEEFDEADBEEF});
   std::atomic_bool shouldCancel{true};
   const bool rawCompleted = image_processing::detail::RunPrepackedBinaryMorphologyBlock<uint8, true>(wrappedView, rawOutput.data(), kBoundDims, SizeVec3Type{65, 2, 1}, SizeVec3Type{0, 0, 6},

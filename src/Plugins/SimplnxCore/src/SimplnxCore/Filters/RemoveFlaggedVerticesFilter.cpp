@@ -238,7 +238,12 @@ IFilter::PreflightResult RemoveFlaggedVerticesFilter::preflightImpl(const DataSt
     AppendUnchangedAttributeMatricesWarning(dataStructure, childPaths.value(), ignorePaths, "reduced geometry", resultOutputActions);
     for(const auto& childPath : childPaths.value())
     {
-      const DataPath copiedChildPath = childPath.rebase(vertexGeomPath, reducedVertexPath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, vertexGeomPath, reducedVertexPath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       AppendCopyDataObjectAction(dataStructure, resultOutputActions.value(), childPath, copiedChildPath, clearFeatureAttributeMatrix ? featureAmPath : DataPath{});
     }
   }

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <catch2/catch.hpp>
 
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 
 #include <array>
@@ -419,7 +420,7 @@ TEST_CASE("CacheMemoryBudgetManager reserves bounded temporary working bytes", "
   REQUIRE(reusableEvictions.empty());
 
   const auto reservation = mgr.reservePinned("working-reservation", "request", 400);
-  REQUIRE(reservation.has_value());
+  const auto& reservationHandle = unit_test::RequireValue(reservation);
   CHECK(reusableEntryEvicted);
   CHECK(mgr.usedBytes() == 400);
   CHECK(mgr.pinnedBytes() == 400);
@@ -428,7 +429,7 @@ TEST_CASE("CacheMemoryBudgetManager reserves bounded temporary working bytes", "
   CHECK(mgr.usedBytes() == 400);
   CHECK(mgr.pinnedBytes() == 400);
 
-  mgr.release(*reservation);
+  mgr.release(reservationHandle);
   CHECK(mgr.usedBytes() == 0);
   CHECK(mgr.pinnedBytes() == 0);
   mgr.release(reusableHandle);

@@ -96,9 +96,7 @@ IFilter::PreflightResult WriteNodesAndElementsFilesFilter::preflightImpl(const D
 {
   DataPath selectedGeometryPath = filterArgs.value<GeometrySelectionParameter::ValueType>(k_SelectedGeometry);
   bool writeNodeFile = filterArgs.value<BoolParameter::ValueType>(k_WriteNodeFile);
-  bool numberNodes = filterArgs.value<BoolParameter::ValueType>(k_NumberNodes);
   bool writeElementFile = filterArgs.value<BoolParameter::ValueType>(k_WriteElementFile);
-  bool numberElements = filterArgs.value<BoolParameter::ValueType>(k_NumberElements);
 
   if(!writeNodeFile && !writeElementFile)
   {

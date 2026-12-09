@@ -177,9 +177,9 @@ inline StructuringElement MakeStructuringElement(KernelType type, const std::arr
   const double outerHz = rz + 0.5;
 
   // Annulus inner-shell half-axes (only used for Annulus).
-  const double innerHx = 0.5 * std::max<int64>(2 * rx + 1 - 2 * detail::k_AnnulusThickness, 1);
-  const double innerHy = 0.5 * std::max<int64>(2 * ry + 1 - 2 * detail::k_AnnulusThickness, 1);
-  const double innerHz = 0.5 * std::max<int64>(2 * rz + 1 - 2 * detail::k_AnnulusThickness, 1);
+  const double innerHx = 0.5 * std::max<int64>(2 * rx + 1 - 2LL * detail::k_AnnulusThickness, 1);
+  const double innerHy = 0.5 * std::max<int64>(2 * ry + 1 - 2LL * detail::k_AnnulusThickness, 1);
+  const double innerHz = 0.5 * std::max<int64>(2 * rz + 1 - 2LL * detail::k_AnnulusThickness, 1);
 
   // A checked bounding-box reservation avoids reallocation without wrapping the element count.
   usize bound = 1;

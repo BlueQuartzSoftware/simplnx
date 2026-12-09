@@ -294,8 +294,11 @@ Result<> QuickSurfaceMeshDirect::operator()()
                                                              m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef(), m_ShouldCancel, m_MessageHandler);
 
     // Connectivity lists are temporary winding scratch. Remove them after repair.
-    m_DataStructure.removeData(triangleGeom.getElementContainingVertId().value());
-    m_DataStructure.removeData(triangleGeom.getElementNeighborsId().value());
+    if(const std::optional<DataObject::IdType> containingVertId = triangleGeom.getElementContainingVertId(); containingVertId.has_value())
+    {
+      m_DataStructure.removeData(*containingVertId);
+    }
+    m_DataStructure.removeData(*optionalId);
   }
 
   if(m_InputValues->bounding_box_skin_mode == bounding_box_skin_mode::k_BackgroundBackedWallsOnly && windingResult.valid())

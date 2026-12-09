@@ -4,6 +4,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 
@@ -1288,7 +1289,7 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D slab plan charges two 
   auto largePlanResult = image_processing::detail::CreateMaurer3DSlabMemoryPlan<uint8>(largeDims, largeGrant);
   SIMPLNX_RESULT_REQUIRE_VALID(largePlanResult);
   REQUIRE(largePlanResult.value().max_y_rows == 512);
-  REQUIRE(largePlanResult.value().staging_values == 512 * 512 * 128);
+  REQUIRE(largePlanResult.value().staging_values == 512ULL * 512 * 128);
   REQUIRE(largePlanResult.value().resident_bytes == largeGrant);
   REQUIRE(largePlanResult.value().resident_bytes <= largeGrant);
 }
@@ -1390,9 +1391,8 @@ TEST_CASE("NXImageProcessing::MaurerDistanceMapEngine: 3D scratch inherits a val
 {
   const ShapeType outputChunkShape{1, 7, 32};
   const ShapeType scratchTupleShape{8, 17, 32};
-  const auto scratchHint = image_processing::detail::SelectMaurer3DScratchChunkHint(outputChunkShape, scratchTupleShape);
-  REQUIRE(scratchHint.has_value());
-  REQUIRE(*scratchHint == outputChunkShape);
+  const ShapeType scratchHint = unit_test::RequireValue(image_processing::detail::SelectMaurer3DScratchChunkHint(outputChunkShape, scratchTupleShape));
+  REQUIRE(scratchHint == outputChunkShape);
   REQUIRE_FALSE(image_processing::detail::SelectMaurer3DScratchChunkHint(ShapeType{1, 18, 32}, scratchTupleShape).has_value());
 }
 

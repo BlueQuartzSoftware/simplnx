@@ -58,7 +58,6 @@ Result<> WriteHeader(const DataStructure& dataStructure, const WriteSPParksSites
 Result<> WriteFile(const DataStructure& dataStructure, const WriteSPParksSitesInputValues* inputValues, std::ofstream& outfile, const IFilter::MessageHandler& messageHandler,
                    const std::atomic_bool& shouldCancel)
 {
-  SizeVec3Type dims = dataStructure.getDataAs<ImageGeom>(inputValues->image_geom_path)->getDimensions();
   const auto& featureIds = dataStructure.getDataAs<Int32ArrayType>(inputValues->feature_ids_array_path)->getDataStoreRef();
 
   size_t totalpoints = featureIds.getNumberOfTuples();
@@ -66,7 +65,7 @@ Result<> WriteFile(const DataStructure& dataStructure, const WriteSPParksSitesIn
   ThrottledMessageHandler progressThrottle(messageHandler);
   progressThrottle.reset(totalpoints, "Writing Sites");
 
-  constexpr usize k_TargetBufferBytes = 1024 * 1024;
+  constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
   const usize bufferElements = std::max<usize>(1, std::min(totalpoints, k_TargetBufferBytes / sizeof(int32)));
   auto featureIdBuffer = std::make_unique<int32[]>(bufferElements);
 

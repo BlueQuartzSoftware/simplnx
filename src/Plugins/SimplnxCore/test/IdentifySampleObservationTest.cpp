@@ -332,7 +332,7 @@ TEST_CASE("IdentifySample positive headroom batches YZ transfers", "[.IdentifySa
       const BudgetRestore restoreBudget;
       REQUIRE_FALSE(budget.setBudgetBytes(4ULL * 1024 * 1024));
       const uint64 capacity = budget.maximumWorkingMemoryBytes();
-      constexpr uint64 k_ExtraBytes = 7 * 11 * 13 * sizeof(T);
+      constexpr uint64 k_ExtraBytes = 7ULL * 11 * 13 * sizeof(T);
       auto occupied = budget.reserveWorkingMemory(capacity - k_ExtraBytes);
       REQUIRE(occupied.sizeBytes() == capacity - k_ExtraBytes);
       LogicalCounters counters;
@@ -359,11 +359,11 @@ TEST_CASE("IdentifySample positive headroom batches YZ transfers", "[.IdentifySa
       REQUIRE(counters.plane_live == 0);
       REQUIRE(counters.xy_live == 0);
       REQUIRE(counters.concurrent == 1);
-      REQUIRE(counters.maximum_span == 19 * 11);
+      REQUIRE(counters.maximum_span == 19ULL * 11);
       identify_sample_batch_test::RequireOutput<T>(data, 2, fillHoles);
       // Nineteen columns require three batches of at most eight columns.
-      CHECK(counters.reads == 2 * 3 * 13);
-      CHECK(counters.writes == 3 * 13);
+      CHECK(counters.reads == 2ULL * 3 * 13);
+      CHECK(counters.writes == 3ULL * 13);
       CHECK(counters.read_success == counters.reads);
       CHECK(counters.write_success == counters.writes);
     };

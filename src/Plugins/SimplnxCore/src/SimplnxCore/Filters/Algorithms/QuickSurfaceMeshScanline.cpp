@@ -396,14 +396,7 @@ Result<> QuickSurfaceMeshScanline::operator()()
     return sentinelCheck;
   }
 
-  auto& grid = m_DataStructure.getDataRefAs<IGridGeometry>(m_InputValues->grid_geom_data_path);
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
-
-  SizeVec3Type udims = grid.getDimensions();
-
-  usize xP = udims[0];
-  usize yP = udims[1];
-  usize zP = udims[2];
 
   MeshIndexType nodeCount = 0;
   MeshIndexType triangleCount = 0;
@@ -521,8 +514,11 @@ Result<> QuickSurfaceMeshScanline::operator()()
       const auto& connectivity = m_DataStructure.getDataRefAs<IGeometry::ElementDynamicListType>(optionalId.value());
       windingResult = meshing_utilities::RepairTriangleWinding(triangleGeom.getFaces()->getDataStoreRef(), connectivity,
                                                                m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_data_path)->getDataStoreRef(), m_ShouldCancel, m_MessageHandler);
-      m_DataStructure.removeData(triangleGeom.getElementContainingVertId().value());
-      m_DataStructure.removeData(triangleGeom.getElementNeighborsId().value());
+      if(const std::optional<DataObject::IdType> containingVertId = triangleGeom.getElementContainingVertId(); containingVertId.has_value())
+      {
+        m_DataStructure.removeData(*containingVertId);
+      }
+      m_DataStructure.removeData(*optionalId);
     }
   }
 

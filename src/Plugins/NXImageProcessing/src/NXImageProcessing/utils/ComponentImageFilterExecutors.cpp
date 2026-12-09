@@ -282,7 +282,7 @@ struct RelabelComponentExecuteFn
     const auto& inStore = data_structure.getDataRefAs<DataArray<T>>(input_array_path).getDataStoreRef();
     auto& outArray = data_structure.getDataRefAs<DataArray<T>>(output_array_path);
     auto& outStore = outArray.getDataStoreRef();
-    constexpr usize k_TargetChunkBytes = 32 * 1024 * 1024;
+    constexpr usize k_TargetChunkBytes = 32ULL * 1024 * 1024;
     constexpr bool k_UseDenseLabels = sizeof(T) <= sizeof(uint16);
     const auto denseIndex = [](T value) -> usize { return static_cast<usize>(static_cast<int64>(value) - static_cast<int64>(std::numeric_limits<T>::lowest())); };
     const bool bothStoresInMemory = inStore.getStoreType() == IDataStore::StoreType::InMemory && outStore.getStoreType() == IDataStore::StoreType::InMemory;

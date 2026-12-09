@@ -46,7 +46,8 @@ public:
     InconsistentGeometryElementArrayTypes = -461,
     InconsistentGeometryElementDataTypes = -462,
     InconsistentGeometryElementCompDims = -463,
-    NodeGeometryHasNoElements = -464
+    NodeGeometryHasNoElements = -464,
+    ArrayHasNoDataType = -465
   };
 
   Result<> operator()();

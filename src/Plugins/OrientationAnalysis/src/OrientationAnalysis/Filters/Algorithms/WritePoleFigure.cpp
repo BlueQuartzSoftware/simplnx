@@ -53,7 +53,7 @@ public:
 
   void operator()() const
   {
-    m_Intensity->resizeTuples(m_Config->imageDim * m_Config->imageDim);
+    m_Intensity->resizeTuples(static_cast<usize>(m_Config->imageDim) * m_Config->imageDim);
     m_Intensity->initializeWithZeros();
 
     if(m_Config->discrete)
@@ -144,9 +144,9 @@ std::vector<ebsdlib::DoubleArrayType::Pointer> CreateIntensityPoleFigures(ebsdli
   ops.generateSphereCoordsFromEulers(config.eulers, xyz001.get(), xyz011.get(), xyz111.get(), config.hexConvention);
 
   // Each intensity array receives a Lambert or discrete stereographic image.
-  const ebsdlib::DoubleArrayType::Pointer intensity001 = ebsdlib::DoubleArrayType::CreateArray(config.imageDim * config.imageDim, label0 + "_Intensity_Image", true);
-  const ebsdlib::DoubleArrayType::Pointer intensity011 = ebsdlib::DoubleArrayType::CreateArray(config.imageDim * config.imageDim, label1 + "_Intensity_Image", true);
-  const ebsdlib::DoubleArrayType::Pointer intensity111 = ebsdlib::DoubleArrayType::CreateArray(config.imageDim * config.imageDim, label2 + "_Intensity_Image", true);
+  const ebsdlib::DoubleArrayType::Pointer intensity001 = ebsdlib::DoubleArrayType::CreateArray(static_cast<usize>(config.imageDim) * config.imageDim, label0 + "_Intensity_Image", true);
+  const ebsdlib::DoubleArrayType::Pointer intensity011 = ebsdlib::DoubleArrayType::CreateArray(static_cast<usize>(config.imageDim) * config.imageDim, label1 + "_Intensity_Image", true);
+  const ebsdlib::DoubleArrayType::Pointer intensity111 = ebsdlib::DoubleArrayType::CreateArray(static_cast<usize>(config.imageDim) * config.imageDim, label2 + "_Intensity_Image", true);
 
   // Pole families use independent arrays and can run in parallel.
   ParallelTaskAlgorithm taskRunner;

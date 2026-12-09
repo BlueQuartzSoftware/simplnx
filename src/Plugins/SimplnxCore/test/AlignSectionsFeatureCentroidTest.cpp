@@ -505,7 +505,7 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Reference slice rela
     runList(cumulativeData, cumulativeInput, 1);
     // The top section (Z = 3) keeps its input values.
     const auto& alignedValues = relativeData.getDataRefAs<Int32ArrayType>(valuesPath);
-    for(usize i = 3 * 81; i < 4 * 81; i++)
+    for(usize i = 3ULL * 81; i < 4ULL * 81; i++)
     {
       CAPTURE(i);
       REQUIRE(alignedValues[i] == static_cast<int32>(i + 1));

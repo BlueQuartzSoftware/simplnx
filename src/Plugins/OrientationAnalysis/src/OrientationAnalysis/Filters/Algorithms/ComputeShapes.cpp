@@ -214,7 +214,6 @@ Result<> ComputeShapes::findMoments()
   size_t yPoints = imageGeom.getNumYCells();
   size_t zPoints = imageGeom.getNumZCells();
   FloatVec3Type spacing = imageGeom.getSpacing();
-  FloatVec3Type origin = imageGeom.getOrigin();
 
   // using a modified resolution to keep the moment calculations "small" and prevent exceeding numerical bounds.
   // scaleFactor is applied later to rescale the calculated axis lengths
@@ -533,14 +532,14 @@ Result<> ComputeShapes::findMoments2D()
       float x2 = x - (modXRes / 4.0f);
       float y1 = y + (modYRes / 4.0f);
       float y2 = y - (modYRes / 4.0f);
-      float xdist1 = (x1 - (localCentroids[gnum * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
-      float ydist1 = (y1 - (localCentroids[gnum * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
-      float xdist2 = (x1 - (localCentroids[gnum * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
-      float ydist2 = (y2 - (localCentroids[gnum * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
-      float xdist3 = (x2 - (localCentroids[gnum * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
-      float ydist3 = (y1 - (localCentroids[gnum * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
-      float xdist4 = (x2 - (localCentroids[gnum * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
-      float ydist4 = (y2 - (localCentroids[gnum * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
+      float xdist1 = (x1 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
+      float ydist1 = (y1 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
+      float xdist2 = (x1 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
+      float ydist2 = (y2 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
+      float xdist3 = (x2 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
+      float ydist3 = (y1 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
+      float xdist4 = (x2 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[0]] * static_cast<float>(m_ScaleFactor)));
+      float ydist4 = (y2 - (localCentroids[static_cast<usize>(gnum) * 3 + axes[1]] * static_cast<float>(m_ScaleFactor)));
       xx = ((ydist1) * (ydist1)) + ((ydist2) * (ydist2)) + ((ydist3) * (ydist3)) + ((ydist4) * (ydist4));
       yy = ((xdist1) * (xdist1)) + ((xdist2) * (xdist2)) + ((xdist3) * (xdist3)) + ((xdist4) * (xdist4));
       xy = ((xdist1) * (ydist1)) + ((xdist2) * (ydist2)) + ((xdist3) * (ydist3)) + ((xdist4) * (ydist4));
@@ -778,17 +777,10 @@ void ComputeShapes::findAxisEulers2D()
       }
     }
     double i1 = (ixx + iyy) / 2.0 + std::sqrt(((ixx + iyy) * (ixx + iyy)) / 4.0 + (ixy * ixy - ixx * iyy));
-    double i2 = (ixx + iyy) / 2.0 - std::sqrt(((ixx + iyy) * (ixx + iyy)) / 4.0 + (ixy * ixy - ixx * iyy));
     double n1x = (ixx - i1) / ixy;
     double n1y = 1.0;
-    double n2x = (ixx - i2) / ixy;
-    double n2y = 1.0;
     double norm1 = sqrt((n1x * n1x + n1y * n1y));
-    double norm2 = sqrt((n2x * n2x + n2y * n2y));
     n1x = n1x / norm1;
-    n1y = n1y / norm1;
-    n2x = n2x / norm2;
-    n2y = n2y / norm2;
     double cosine1 = n1x;
     double ea1 = acos(cosine1);
     if(ea1 > nx::core::numbers::k_Pi)

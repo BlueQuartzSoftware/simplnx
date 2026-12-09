@@ -256,7 +256,6 @@ void CalculateTriangleGroupCurvatures::operator()() const
     // If something got removed, redo this part again.
     if(triPatch.size() != beforeSize)
     {
-      beforeSize = triPatch.size();
       patchNormals = ExtractPatchData(triId, triPatch, m_SurfaceMeshFaceNormals->getDataStoreRef());
       patchCentroids = ExtractPatchData(triId, triPatch, m_SurfaceMeshTriangleCentroids->getDataStoreRef());
     }

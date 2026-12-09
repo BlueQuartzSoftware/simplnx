@@ -272,7 +272,7 @@ Result<> ComputeFeatureClustering::operator()()
 
   const float32 stepSize = (max - min) / m_InputValues->number_of_bins;
 
-  minMaxDistancesStore[(m_InputValues->phase_number * 2)] = max;
+  minMaxDistancesStore[(static_cast<usize>(m_InputValues->phase_number) * 2)] = max;
   minMaxDistancesStore[(m_InputValues->phase_number * 2) + 1] = min;
 
   if(m_InputValues->remove_biased_features && maskCompare != nullptr)

@@ -290,9 +290,14 @@ Result<> ComputeMisorientations::operator()()
   {
     const auto& inputOrientations1Ref = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->input_orientation_path1).getDataStoreRef();
     const usize chunkTuples = CalculateChunkTuples(inputOrientations1Ref);
-    // Preflight (ValidateReferenceAxis()) rejected an axis that cannot be normalized.
-    const std::array<float64, 3> axis =
-        orientation_utilities::NormalizeDirection(m_InputValues->reference_orientation[0], m_InputValues->reference_orientation[1], m_InputValues->reference_orientation[2]).value();
+    const std::optional<std::array<float64, 3>> normalizedAxis =
+        orientation_utilities::NormalizeDirection(m_InputValues->reference_orientation[0], m_InputValues->reference_orientation[1], m_InputValues->reference_orientation[2]);
+    if(!normalizedAxis.has_value())
+    {
+      // Preflight already rejects this axis. Return the same error in case execute runs without it.
+      return ValidateReferenceAxis(*m_InputValues);
+    }
+    const std::array<float64, 3>& axis = *normalizedAxis;
     const ebsdlib::AxisAngleDType referenceOrientation(axis[0], axis[1], axis[2], m_InputValues->reference_orientation[3] * nx::core::constants::k_PiOver180D);
     const ebsdlib::QuatD referenceQuaternion = referenceOrientation.toQuaternion();
     ReferenceSecondOrientationProvider secondOrientationProvider(referenceQuaternion);

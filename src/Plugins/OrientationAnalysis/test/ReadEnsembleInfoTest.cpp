@@ -41,7 +41,7 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfoFilter: Valid Filter Execution",
   // Instantiate the filter, a DataStructure object and an Arguments Object
   ReadEnsembleInfoFilter filter;
   DataStructure dataStructure;
-  DataGroup* topLevelGroupPtr = DataGroup::Create(dataStructure, constants::k_DataContainer);
+  DataGroup::Create(dataStructure, constants::k_DataContainer);
   Arguments args;
   args.insertOrAssign(ReadEnsembleInfoFilter::k_ParentGroupPath_Key, std::make_any<DataPath>(DataPath({constants::k_DataContainer})));
   args.insertOrAssign(ReadEnsembleInfoFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
@@ -95,7 +95,7 @@ TEST_CASE("OrientationAnalysis::ReadEnsembleInfoFilter: InValid Filter Execution
   // Instantiate the filter, a DataStructure object and an Arguments Object
   ReadEnsembleInfoFilter filter;
   DataStructure dataStructure;
-  DataGroup* topLevelGroupPtr = DataGroup::Create(dataStructure, constants::k_DataContainer);
+  DataGroup::Create(dataStructure, constants::k_DataContainer);
   Arguments args;
   args.insertOrAssign(ReadEnsembleInfoFilter::k_ParentGroupPath_Key, std::make_any<DataPath>(DataPath({constants::k_DataContainer})));
   args.insertOrAssign(ReadEnsembleInfoFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));

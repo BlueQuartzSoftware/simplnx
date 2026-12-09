@@ -1,6 +1,7 @@
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Montage/GridMontage.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -50,9 +51,8 @@ void CheckMontageReverseLookup(usize rows, usize columns, usize depth, const Siz
   }
   montagePtr->setGeometry(position, tileAPtr);
 
-  const auto actualPosition = montagePtr->getTilePosOfGeometry(tileAPtr);
-  REQUIRE(actualPosition.has_value());
-  CHECK(*actualPosition == position);
+  const auto actualPosition = unit_test::RequireValue(montagePtr->getTilePosOfGeometry(tileAPtr));
+  CHECK(actualPosition == position);
   const auto tileIndexPtr = montagePtr->getTileIndex(tileAPtr);
   REQUIRE(tileIndexPtr != nullptr);
   CHECK(montagePtr->getGeometry(tileIndexPtr.get()) == tileAPtr);

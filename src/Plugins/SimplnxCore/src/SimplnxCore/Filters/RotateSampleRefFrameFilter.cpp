@@ -374,7 +374,12 @@ IFilter::PreflightResult RotateSampleRefFrameFilter::preflightImpl(const DataStr
     AppendUnchangedAttributeMatricesWarning(dataStructure, childPaths.value(), ignorePaths, "rotated geometry", resultOutputActions);
     for(const auto& childPath : childPaths.value())
     {
-      const DataPath copiedChildPath = childPath.rebase(srcImagePath, destImagePath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, srcImagePath, destImagePath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       AppendCopyDataObjectAction(dataStructure, resultOutputActions.value(), childPath, copiedChildPath, clearFeatureAttributeMatrix ? cellFeatureAttributeMatrixPath : DataPath{});
     }
   }
@@ -401,8 +406,6 @@ Result<> RotateSampleRefFrameFilter::executeImpl(DataStructure& dataStructure, c
   auto removeOriginalGeometry = filterArgs.value<bool>(k_RemoveOriginalGeometry_Key);
   inputValues.keep_input_geometry_origin = filterArgs.value<bool>(k_KeepInputGeometryOrigin_Key);
 
-  auto& srcImageGeom = dataStructure.getDataRefAs<ImageGeom>(inputValues.source_geometry_path);
-  auto sourceImageGeomorigin = srcImageGeom.getOrigin();
   if(removeOriginalGeometry)
   {
     auto tempPathVector = inputValues.source_geometry_path.getPathVector();

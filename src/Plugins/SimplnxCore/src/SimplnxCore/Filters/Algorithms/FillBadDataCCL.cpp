@@ -645,9 +645,9 @@ Result<> FillBadDataCCL::phaseFourIterativeFill(Int32AbstractDataStoreType& feat
               if(feature > 0)
               {
                 featureNumber[feature]++;
+                // The last vote needs no update of 'most'.
                 if(featureNumber[feature] > most)
                 {
-                  most = featureNumber[feature];
                   bestNeighbor = (z + 1) * dims[0] * dims[1] + y * dims[0] + x;
                 }
               }

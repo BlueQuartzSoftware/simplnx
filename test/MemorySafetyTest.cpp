@@ -173,9 +173,12 @@ public:
   {
     return "MockOomFilter";
   }
+  // A malformed literal fails to compile.
+  static constexpr Uuid k_Uuid = *Uuid::FromString("11111111-1111-1111-1111-111111111111");
+
   Uuid uuid() const override
   {
-    return *Uuid::FromString("11111111-1111-1111-1111-111111111111");
+    return k_Uuid;
   }
   std::string humanName() const override
   {

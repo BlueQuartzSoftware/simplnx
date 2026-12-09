@@ -46,7 +46,7 @@ constexpr usize k_DimX = 800;
 constexpr usize k_DimY = 800;
 constexpr usize k_DimZ = 400;
 constexpr usize k_VoxelCount = k_DimX * k_DimY * k_DimZ;
-constexpr usize k_FillBlockElements = 1024 * 1024;
+constexpr usize k_FillBlockElements = 1024ULL * 1024;
 
 const DataPath k_ImageGeomPath({"Image Geometry"});
 const DataPath k_CellDataPath = k_ImageGeomPath.createChildPath("Cell Data");

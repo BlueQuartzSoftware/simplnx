@@ -96,7 +96,7 @@ DataStructure CreateValidTestDataStructure()
 
   auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* cellFeatureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIds, dims, {1}, cellAmPtr->getId());
   auto& featureIdsDataStore = featureIdsPtr->getDataStoreRef();
@@ -340,8 +340,8 @@ DataStructure CreateInvalidTestDataStructure(bool geomIs3d)
 
   auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* cellFeatureAmPtr = AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
-  auto* testAmPtr = AttributeMatrix::Create(dataStructure, k_CellEnsembleData, {2}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellEnsembleData, {2}, imageGeomPtr->getId());
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIds, dims, {1}, cellAmPtr->getId());
   auto& featureIdsDataStore = featureIdsPtr->getDataStoreRef();

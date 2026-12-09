@@ -35,7 +35,6 @@ Result<> ComputeTriangleGeomVolumes::operator()()
   using SharedVertexListType = AbstractDataStore<IGeometry::SharedVertexListType::value_type>;
 
   const auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->triangle_geometry_path);
-  IGeometry::MeshIndexType numTriangles = triangleGeom.getNumberOfFaces();
   const SharedVertexListType& vertexCoords = triangleGeom.getVertices()->getDataStoreRef();
   const auto& faceLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->face_labels_array_path)->getDataStoreRef();
 

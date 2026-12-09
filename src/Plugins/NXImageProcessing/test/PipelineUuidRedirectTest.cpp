@@ -7,6 +7,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 #include "simplnx/Plugin/PluginLoader.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include "NXImageProcessing/Filters/ImportFijiMontageFilter.hpp"
@@ -63,8 +64,8 @@ TEST_CASE("NXImageProcessing::Plugin exposes ITK->new Threshold redirect", "[NXI
   REQUIRE(pluginPtr != nullptr);
 
   const auto replacements = pluginPtr->getFilterReplacementMap();
-  const Uuid oldItkUuid = *Uuid::FromString("ddf222f3-4af2-4583-967d-3eb9b86e77b4");
-  const Uuid newUuid = *Uuid::FromString("9c8f6b2e-3a41-4e7d-b5c9-0f21a7d84e63");
+  const Uuid oldItkUuid = unit_test::RequireValue(Uuid::FromString("ddf222f3-4af2-4583-967d-3eb9b86e77b4"));
+  const Uuid newUuid = unit_test::RequireValue(Uuid::FromString("9c8f6b2e-3a41-4e7d-b5c9-0f21a7d84e63"));
 
   REQUIRE(replacements.count(oldItkUuid) == 1);
   REQUIRE(replacements.at(oldItkUuid) == newUuid);
@@ -91,7 +92,7 @@ TEST_CASE("NXImageProcessing::Plugin owns Write Image and exposes the ITK writer
   }
   REQUIRE(nxImageProcessingPluginPtr != nullptr);
 
-  const Uuid oldItkUuid = *Uuid::FromString("a181ee3e-1678-4133-b9c5-a9dd7bfec62f");
+  const Uuid oldItkUuid = unit_test::RequireValue(Uuid::FromString("a181ee3e-1678-4133-b9c5-a9dd7bfec62f"));
   const Uuid newUuid = FilterTraits<WriteImageFilter>::uuid;
   if(itkImageProcessingPluginPtr != nullptr)
   {
@@ -108,7 +109,7 @@ TEST_CASE("NXImageProcessing::Plugin owns Write Image and exposes the ITK writer
 TEST_CASE("NXImageProcessing::Pipeline loads the ITK writer as Write Image when ITKImageProcessing is absent", "[NXImageProcessing][WriteImageFilter][PipelineUuidRedirect]")
 {
   const std::shared_ptr<FilterList> filterList = MakeNXImageProcessingOnlyFilterList();
-  const Uuid oldItkUuid = *Uuid::FromString("a181ee3e-1678-4133-b9c5-a9dd7bfec62f");
+  const Uuid oldItkUuid = unit_test::RequireValue(Uuid::FromString("a181ee3e-1678-4133-b9c5-a9dd7bfec62f"));
   REQUIRE(filterList->createFilter(oldItkUuid) == nullptr);
 
   nlohmann::json args;

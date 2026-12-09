@@ -128,11 +128,6 @@ TEST_CASE("SimplnxCore::TriangleDihedralAngleFilter[valid results]", "[SimplnxCo
   std::vector<float64> officialDihedralAngleMinimums = {53.1301002502441, 18.4349555969238, 0.0, 0.0};
   Float64ArrayType& calculatedDihedralAngleMinimums = dataStructure.getDataRefAs<Float64ArrayType>(triangleDihedralAnglesDataPath);
 
-  auto debug1 = calculatedDihedralAngleMinimums[0];
-  auto debug2 = calculatedDihedralAngleMinimums[1];
-  auto debug3 = calculatedDihedralAngleMinimums[2];
-  auto debug4 = calculatedDihedralAngleMinimums[3];
-
   auto result1 = fabs(officialDihedralAngleMinimums[0] - calculatedDihedralAngleMinimums[0]);
   REQUIRE(result1 < ::k_MaxDifference);
   auto result2 = fabs(officialDihedralAngleMinimums[1] - calculatedDihedralAngleMinimums[1]);

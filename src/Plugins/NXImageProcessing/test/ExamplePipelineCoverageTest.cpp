@@ -3,6 +3,7 @@
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <algorithm>
@@ -268,9 +269,8 @@ TEST_CASE("NXImageProcessing::Every registered filter has an enabled real-world 
     REQUIRE(registeredFilters.contains(filterName));
     REQUIRE(assignedFilters.insert(filterName).second);
 
-    const std::optional<Uuid> uuid = Uuid::FromString(uuidString);
-    REQUIRE(uuid.has_value());
-    REQUIRE(Application::Instance()->getFilterList()->createFilter(*uuid) != nullptr);
+    const Uuid uuid = unit_test::RequireValue(Uuid::FromString(uuidString));
+    REQUIRE(Application::Instance()->getFilterList()->createFilter(uuid) != nullptr);
 
     const fs::path pipelinePath = exampleDir / pipelineName;
     INFO("Pipeline: " << pipelinePath.string());

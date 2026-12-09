@@ -19,6 +19,7 @@
 #include "simplnx/Parameters/ComponentShapeCompatibility.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -972,9 +973,8 @@ Arguments CreateSupportFixture(DataStructure& dataStructure, bool incidence, boo
   }
   if(neighbors && !incidence)
   {
-    const auto id = triGeomPtr->getElementContainingVertId();
-    REQUIRE(id.has_value());
-    REQUIRE(dataStructure.removeData(id.value()));
+    const auto id = unit_test::RequireValue(triGeomPtr->getElementContainingVertId());
+    REQUIRE(dataStructure.removeData(id));
     triGeomPtr->setElementContainingVertId(std::nullopt);
   }
   if(incidence)

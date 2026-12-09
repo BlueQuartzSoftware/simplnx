@@ -352,7 +352,12 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
     AppendUnchangedAttributeMatricesWarning(dataStructure, childPaths.value(), ignorePaths, "cropped geometry", resultOutputActions);
     for(const auto& childPath : childPaths.value())
     {
-      const DataPath copiedChildPath = childPath.rebase(srcEdgeGeomPath, destEdgeGeomPath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, srcEdgeGeomPath, destEdgeGeomPath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       AppendCopyDataObjectAction(dataStructure, resultOutputActions.value(), childPath, copiedChildPath, clearFeatureAttributeMatrix ? featureAmPath : DataPath{});
     }
   }

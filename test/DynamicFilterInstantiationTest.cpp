@@ -2,6 +2,7 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
@@ -103,8 +104,9 @@ TEST_CASE("Number Parameter Value Bounds", "[simplnx][Parameters]")
   using namespace nx::core;
 
   Float32ParameterType spacing("spacing", "Hatch Spacing", "", 1.0F, Float32ParameterType::BoundsType::Positive());
-  CHECK(spacing.bounds()->lower()->value == 0.0F);
-  CHECK_FALSE(spacing.bounds()->lower()->inclusive);
+  const auto& spacingLower = unit_test::RequireValue(unit_test::RequireValue(spacing.bounds()).lower());
+  CHECK(spacingLower.value == 0.0F);
+  CHECK_FALSE(spacingLower.inclusive);
   RequireValid(spacing.validateNumber(std::numeric_limits<float32>::min()));
   const auto zero = spacing.validateNumber(0.0F);
   RequireCode(zero, k_NumberBelowLowerBound);

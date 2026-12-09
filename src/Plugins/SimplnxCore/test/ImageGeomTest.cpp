@@ -1,5 +1,6 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Filter/Arguments.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -77,36 +78,31 @@ TEST_CASE("SimplnxCore::ImageGeom: Test Coords To Index", "[Geometry][ImageGeom]
   {
     std::array<float, 3> coords = {-9.9f, 5.25f, 2.15f};
     std::optional<size_t> result = imageGeomPtr->getIndex(coords[0], coords[1], coords[2]);
-    REQUIRE(result.has_value());
-    REQUIRE(result.value() == 0);
+    REQUIRE(unit_test::RequireValue(result) == 0);
   }
 
   {
     std::array<float, 3> coords = {-9.26f, 5.25f, 2.1f};
     std::optional<size_t> result = imageGeomPtr->getIndex(coords[0], coords[1], coords[2]);
-    REQUIRE(result.has_value());
-    REQUIRE(result.value() == 1);
+    REQUIRE(unit_test::RequireValue(result) == 1);
   }
 
   {
     std::array<float, 3> coords = {-9.8f, 5.8f, 2.05f};
     std::optional<size_t> result = imageGeomPtr->getIndex(coords[0], coords[1], coords[2]);
-    REQUIRE(result.has_value());
-    REQUIRE(result.value() == 10);
+    REQUIRE(unit_test::RequireValue(result) == 10);
   }
 
   {
     std::array<float, 3> coords = {-6.55f, 5.6f, 2.45f};
     std::optional<size_t> result = imageGeomPtr->getIndex(coords[0], coords[1], coords[2]);
-    REQUIRE(result.has_value());
-    REQUIRE(result.value() == 16);
+    REQUIRE(unit_test::RequireValue(result) == 16);
   }
 
   {
     std::array<float, 3> coords = {-6.95f, 5.9f, 2.55f};
     std::optional<size_t> result = imageGeomPtr->getIndex(coords[0], coords[1], coords[2]);
-    REQUIRE(result.has_value());
-    REQUIRE(result.value() == 216);
+    REQUIRE(unit_test::RequireValue(result) == 216);
   }
 
   {

@@ -22,7 +22,7 @@ using namespace nx::core;
 namespace
 {
 const std::string k_TempGeometryName = ".cropped_image_geometry";
-constexpr usize k_CropScratchBytes = 1024 * 1024;
+constexpr usize k_CropScratchBytes = 1024ULL * 1024;
 constexpr usize k_ZSliceBatch = 32;
 
 /**
@@ -338,7 +338,6 @@ Result<> CropImageGeometry::operator()()
   }
 
   auto& destImageGeom = m_DataStructure.getDataRefAs<ImageGeom>(destImagePath);
-  FloatVec3Type oldOrigin = destImageGeom.getOrigin();
 
   // Check to make sure the new dimensions are not "out of bounds" and warn the user if they are
   if(dims[0] <= xMax)

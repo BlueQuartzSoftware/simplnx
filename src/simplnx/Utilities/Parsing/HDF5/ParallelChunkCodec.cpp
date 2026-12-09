@@ -318,9 +318,9 @@ void ObserveCodecIoForTesting(const std::filesystem::path& filePath, std::string
 
 namespace
 {
-constexpr usize k_IncompressibilityProbeBytes = 4 * 1024;
+constexpr usize k_IncompressibilityProbeBytes = 4ULL * 1024;
 constexpr usize k_IncompressibilityProbeSegments = 4;
-constexpr usize k_MaxPreparedBatchBytes = 64 * 1024 * 1024;
+constexpr usize k_MaxPreparedBatchBytes = 64ULL * 1024 * 1024;
 constexpr usize k_MaxPreparedBatchChunks = 64;
 
 /**

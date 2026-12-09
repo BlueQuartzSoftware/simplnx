@@ -425,7 +425,7 @@ TEST_CASE("NXImageProcessing::WatershedExternalMemory: packed resident-status ti
   REQUIRE(plan.use_tiled_voxel_layout);
   REQUIRE(plan.voxel_record_bytes == 5);
   REQUIRE(plan.voxel_records_per_page == 12'288);
-  REQUIRE(plan.voxel_records_per_page % (32 * 32) == 0);
+  REQUIRE(plan.voxel_records_per_page % (32ULL * 32) == 0);
   REQUIRE(plan.voxel_records_per_page * plan.voxel_record_bytes == 61'440);
 }
 

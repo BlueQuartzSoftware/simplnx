@@ -10,6 +10,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -388,9 +389,9 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: OOC staging aligns co
 {
   const ShapeType tupleShape{4, 12, 12};
   const auto slabPlan = image_processing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{1, 12, 12}, /*numValues=*/576, sizeof(int32));
-  REQUIRE(slabPlan.has_value());
-  REQUIRE(slabPlan->slab_values == 144);
-  REQUIRE(slabPlan->slab_bytes == 144 * sizeof(int32));
+  const auto& slabPlanValue = unit_test::RequireValue(slabPlan);
+  REQUIRE(slabPlanValue.slab_values == 144);
+  REQUIRE(slabPlanValue.slab_bytes == 144 * sizeof(int32));
   REQUIRE(image_processing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/1024, sizeof(int32), slabPlan) == 144);
   REQUIRE(image_processing::detail::SelectRelabelStagingValues(/*numValues=*/576, /*grantedBytes=*/575, sizeof(int32), slabPlan) == 143);
   REQUIRE_FALSE(image_processing::detail::CreateRelabelChunkSlabPlan(tupleShape, ShapeType{0, 12, 12}, /*numValues=*/576, sizeof(int32)).has_value());

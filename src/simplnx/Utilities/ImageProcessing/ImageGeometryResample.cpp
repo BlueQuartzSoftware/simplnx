@@ -488,7 +488,12 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
     AppendUnchangedAttributeMatricesWarning(dataStructure, childPaths.value(), ignorePaths, "resampled geometry", resultOutputActions);
     for(const auto& childPath : childPaths.value())
     {
-      const DataPath copiedChildPath = childPath.rebase(srcImagePath, destImagePath).value();
+      Result<DataPath> copiedChildPathResult = RebaseChildDataPath(childPath, srcImagePath, destImagePath);
+      if(copiedChildPathResult.invalid())
+      {
+        return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(copiedChildPathResult))};
+      }
+      const DataPath& copiedChildPath = copiedChildPathResult.value();
       AppendCopyDataObjectAction(dataStructure, resultOutputActions.value(), childPath, copiedChildPath,
                                  inputValues.clear_feature_attribute_matrix ? inputValues.cell_feature_attribute_matrix : DataPath{});
     }

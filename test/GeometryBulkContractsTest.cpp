@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/Geometry/TetrahedralGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
+#include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/GeometryUtilities.hpp"
@@ -536,7 +537,7 @@ TEST_CASE("RectGrid element sizes return bulk failures and clear cached IDs", "[
   {
     const usize failingWrite = GENERATE(1, 2);
     CAPTURE(failingWrite);
-    auto* sizesPtr = dataStructure.getDataAs<Float32ArrayType>(*geometryPtr->getElementSizesId());
+    auto* sizesPtr = dataStructure.getDataAs<Float32ArrayType>(unit_test::RequireValue(geometryPtr->getElementSizesId()));
     REQUIRE(sizesPtr != nullptr);
     auto store = std::make_shared<FailingResidentStore<float32>>(sizesPtr->getTupleShape(), sizesPtr->getComponentShape(), -77.0F);
     store->failing_write_call = failingWrite;

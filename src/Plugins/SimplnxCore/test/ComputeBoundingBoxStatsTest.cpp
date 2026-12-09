@@ -90,7 +90,7 @@ DataStructure InitializeImageDataStructure()
   dims.resize(1);
   dims[0] = 2;
   AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, dims, imageGeomPtr->getId());
-  Float32ArrayType* unifiedBoundsArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, dims, std::vector<usize>{6}, featureAmPtr->getId());
+  Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, k_UnifiedBoundsName, dims, std::vector<usize>{6}, featureAmPtr->getId());
 
   return dataStructure;
 }
@@ -1122,7 +1122,7 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Attribute Matrix Handling
 
   constexpr StringLiteralType k_NewAmName = "newAM";
 
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_NewAmName, ShapeType(1, 1));
+  AttributeMatrix::Create(dataStructure, k_NewAmName, ShapeType(1, 1));
 
   {
     ComputeBoundingBoxStatsFilter filter;

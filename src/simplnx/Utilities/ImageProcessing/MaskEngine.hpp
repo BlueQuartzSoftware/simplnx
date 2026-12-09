@@ -54,7 +54,7 @@ Result<> ApplyTypedMask(const AbstractDataStore<T>& inputStore, AbstractDataStor
     return {};
   }
 
-  constexpr usize k_TargetWorkingSetBytes = 32 * 1024 * 1024;
+  constexpr usize k_TargetWorkingSetBytes = 32ULL * 1024 * 1024;
   if(numComponents > (std::numeric_limits<usize>::max() - sizeof(MaskT)) / sizeof(T))
   {
     return MakeErrorResult(-8110, fmt::format("Mask working-set size overflows usize for {} input components of {} bytes each and a {}-byte mask value.", numComponents, sizeof(T), sizeof(MaskT)));
