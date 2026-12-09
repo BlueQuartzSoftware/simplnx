@@ -210,7 +210,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
       }
       const std::string datasetPath = fmt::format("/Scan {}/EBSD/Data/IQ", scan);
       hdf5::DatasetIdHandle dataset{H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT)};
-      REQUIRE(dataset.get() >= 0);
+      REQUIRE(dataset.isValid());
       const herr_t writeResult = H5Dwrite(dataset.get(), H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data());
       REQUIRE(dataset.close() >= 0);
       REQUIRE(writeResult >= 0);
