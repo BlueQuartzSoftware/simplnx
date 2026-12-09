@@ -24,6 +24,16 @@ line number. simplnx is public: an entry can name a private repository, but cont
 
 ## Index
 
+### [Conventions](conventions.md)
+
+Read when you add or change C++ code in simplnx or a plugin. Short rules, not entries.
+
+- [Types and names](conventions.md#types-and-names)
+- [File layout](conventions.md#file-layout)
+- [Filters](conventions.md#filters)
+- [Test data](conventions.md#test-data)
+- [When a contract changes](conventions.md#when-a-contract-changes)
+
 ### [Public code](public-code.md)
 
 Read when you add or change code, names, comments or documentation that touch out-of-core storage or another private
