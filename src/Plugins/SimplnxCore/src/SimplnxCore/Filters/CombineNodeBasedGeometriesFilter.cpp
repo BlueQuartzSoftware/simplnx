@@ -530,14 +530,11 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
                                                              fmt::format("Only one input geometry path has been chosen.  Please choose at least two input geometry paths."))};
   }
 
-  // Use an optional so that the first input geometry type sets the optional
-  // and subsequent input geometries' types are checked against the optional
+  // The first input determines the geometry type required for all remaining inputs.
   std::optional<IGeometry::Type> geometryTypeOpt;
   std::set<IGeometry::LengthUnit> inputUnits;
 
-  // All of these structures are used to keep track of which attribute matrices
-  // and arrays exist in each input geometry.  These are then used later in preflight
-  // to check that all data is consistent across all the input geometries.
+  // Record each input's arrays and attribute matrices so preflight can check that they match.
   std::vector<bool> vertexArraysExist(inputGeometryPaths.size());
   std::vector<bool> vertexAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> vertexDataArraysExistMap;
@@ -551,8 +548,6 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   std::vector<bool> polyAttrMatricesExist(inputGeometryPaths.size());
   std::map<std::string, std::vector<std::optional<GeometryArrayInfo>>> polyDataArraysExistMap;
 
-  // Loop over all the input geometries, check that each one is a node geometry of the same type,
-  // and then record each geometry's vertex, edge, face, and polyhedra data in the various structures
   for(usize i = 0; i < inputGeometryPaths.size(); ++i)
   {
     const auto& inputGeometryPath = inputGeometryPaths[i];
@@ -898,8 +893,9 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
 
   // Create the output geometry with all its vertex, edge, face, and polyhedra attribute matrices and arrays
   OutputActions actions;
-  const bool mixedUnits = inputUnits.size() > 1;
-  const auto outputUnits = mixedUnits ? IGeometry::LengthUnit::Meter : *inputUnits.begin();
+  // Existing pipelines use Meter for mixed units and append the coordinates without rescaling them.
+  const bool hasMixedUnits = inputUnits.size() > 1;
+  const auto outputUnits = hasMixedUnits ? IGeometry::LengthUnit::Meter : *inputUnits.begin();
   switch(geometryType)
   {
   case IGeometry::Type::Vertex: {
@@ -982,7 +978,7 @@ IFilter::PreflightResult CombineNodeBasedGeometriesFilter::preflightImpl(const D
   }
 
   PreflightResult result = {.output_actions = {std::move(actions)}};
-  if(mixedUnits)
+  if(hasMixedUnits)
   {
     const auto unitNames = inputUnits | std::views::transform(IGeometry::LengthUnitToString);
     result.output_actions.warnings().push_back(

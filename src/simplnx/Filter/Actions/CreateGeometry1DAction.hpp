@@ -19,11 +19,11 @@ namespace nx::core
 
 /**
  * @class CreateGeometry1DAction
- * @brief Creates a one-dimensional geometry and its support arrays.
- * @tparam Geometry1DType Edge-geometry type to create.
+ * @brief Creates an edge geometry with vertex and edge attribute matrices.
+ * @tparam Geometry1DType Edge geometry type.
  *
- * Copy, Move, and Reference attach supplied topology arrays. Create allocates
- * new topology arrays and attribute matrices. The length unit labels the vertex coordinates.
+ * The length unit describes the vertex coordinates. Applying the action leaves their scale unchanged.
+ * When reusing coordinates from another geometry, pass that geometry's length unit.
  */
 template <typename Geometry1DType>
 class CreateGeometry1DAction : public IDataCreationAction
@@ -31,6 +31,17 @@ class CreateGeometry1DAction : public IDataCreationAction
 public:
   using DimensionType = std::vector<size_t>;
 
+  /**
+   * @brief Configures the action to allocate new coordinate and connectivity arrays.
+   * @param geometryPath Destination path for the new geometry.
+   * @param numEdges Number of edges in the connectivity array.
+   * @param numVertices Number of XYZ coordinate tuples.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with one tuple per vertex.
+   * @param edgeAttributeMatrixName Name of the attribute matrix with one tuple per edge.
+   * @param sharedVerticesName Name of the vertex coordinate array.
+   * @param sharedEdgesName Name of the array that holds two vertex indices per edge.
+   * @param units Length unit of the vertex coordinates. Defaults to Meter.
+   */
   CreateGeometry1DAction(const DataPath& geometryPath, size_t numEdges, size_t numVertices, std::string vertexAttributeMatrixName, std::string edgeAttributeMatrixName, std::string sharedVerticesName,
                          std::string sharedEdgesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
@@ -44,6 +55,16 @@ public:
   {
   }
 
+  /**
+   * @brief Configures the action to use existing vertex coordinates and edge connectivity.
+   * @param geometryPath Destination path for the new geometry.
+   * @param inputVerticesArrayPath Path to the float32 array of XYZ coordinates.
+   * @param inputEdgesArrayPath Path to the mesh index array with two vertex indices per edge.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with the same tuple shape as the vertices.
+   * @param edgeAttributeMatrixName Name of the attribute matrix with the same tuple shape as the edges.
+   * @param arrayType Copy duplicates both arrays. Move transfers them from their source parents. Reference shares them.
+   * @param units Length unit of the supplied coordinates. Defaults to Meter.
+   */
   CreateGeometry1DAction(const DataPath& geometryPath, const DataPath& inputVerticesArrayPath, const DataPath& inputEdgesArrayPath, std::string vertexAttributeMatrixName,
                          std::string edgeAttributeMatrixName, const ArrayHandlingType& arrayType, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
@@ -66,12 +87,11 @@ public:
   CreateGeometry1DAction& operator=(CreateGeometry1DAction&&) noexcept = delete;
 
   /**
-   * @brief Creates and configures the edge geometry.
+   * @brief Creates the geometry and sets its length unit in both preflight and execution.
    * @param dataStructure Destination data structure.
-   * @param mode Preflight or execute action mode.
-   * @return Validation, allocation, or reparenting errors.
-   *
-   * Copy, Move, and Reference preserve the supplied topology-array storage.
+   * @param mode Controls storage allocation for new arrays during preflight or execution.
+   * @return Success, or an error if the action cannot create the geometry or attach its arrays or attribute matrices.
+   * @throws std::runtime_error If a newly allocated coordinate or connectivity array cannot be retrieved at its path.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override
   {
@@ -224,6 +244,10 @@ public:
     return {};
   }
 
+  /**
+   * @brief Copies the action configuration, including the length unit and array handling mode.
+   * @return A new action for the same destination path.
+   */
   UniquePointerType clone() const override
   {
     auto action = std::make_unique<CreateGeometry1DAction>(getCreatedPath(), m_NumEdges, m_NumVertices, m_VertexDataName, m_EdgeDataName, m_SharedVerticesName, m_SharedEdgesName, m_Units);

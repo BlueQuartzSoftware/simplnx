@@ -92,6 +92,7 @@ Result<usize> ComputeCheckedSampleCount(float32 distance, float32 spacing)
     return MakeErrorResult<usize>(k_SampleCountRepresentation,
                                   fmt::format("Sampling Spacing {} and edge length {} give too many samples on one edge ({}). Increase Sampling Spacing.", spacing, distance, quotient));
   }
+  // Each subdivision contributes one midpoint. An edge exactly as long as the target spacing gets two samples.
   return {static_cast<usize>(quotient) + 1};
 }
 

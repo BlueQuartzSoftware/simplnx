@@ -185,9 +185,9 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
 
   BoolArrayType* conditionalArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, constants::k_ConditionalArray, vertexTupleDims, {1}, vertexAttributeMatrixPtr->getId());
   conditionalArrayPtr->fill(false);
-  // initialize the coords just to have something other than 0.0
   const usize removedCount = GENERATE(0U, 25U);
   CAPTURE(removedCount);
+  // Store the source index in both coordinates and attributes so the test can identify each surviving vertex.
   for(size_t i = 0; i < vertexTupleDims[0]; i++)
   {
     coordsPtr->initializeTuple(i, static_cast<float>(i));

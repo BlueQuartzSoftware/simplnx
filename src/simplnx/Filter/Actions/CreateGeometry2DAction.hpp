@@ -20,11 +20,11 @@ namespace nx::core
 
 /**
  * @class CreateGeometry2DAction
- * @brief Creates a two-dimensional geometry and its support arrays.
- * @tparam Geometry2DType Triangle or quad geometry type to create.
+ * @brief Creates a face geometry with vertex and face attribute matrices.
+ * @tparam Geometry2DType Triangle or quadrilateral geometry type.
  *
- * Copy, Move, and Reference attach supplied topology arrays. Create allocates
- * new topology arrays and attribute matrices. The length unit labels the vertex coordinates.
+ * The length unit describes the vertex coordinates. Applying the action leaves their scale unchanged.
+ * When reusing coordinates from another geometry, pass that geometry's length unit.
  */
 template <typename Geometry2DType>
 class CreateGeometry2DAction : public IDataCreationAction
@@ -32,6 +32,17 @@ class CreateGeometry2DAction : public IDataCreationAction
 public:
   using DimensionType = std::vector<size_t>;
 
+  /**
+   * @brief Configures the action to allocate new coordinate and connectivity arrays.
+   * @param geometryPath Destination path for the new geometry.
+   * @param numFaces Number of faces in the connectivity array.
+   * @param numVertices Number of XYZ coordinate tuples.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with one tuple per vertex.
+   * @param faceAttributeMatrixName Name of the attribute matrix with one tuple per face.
+   * @param sharedVerticesName Name of the vertex coordinate array.
+   * @param sharedFacesName Name of the array that holds one vertex index for each corner of a face.
+   * @param units Length unit of the vertex coordinates. Defaults to Meter.
+   */
   CreateGeometry2DAction(const DataPath& geometryPath, size_t numFaces, size_t numVertices, std::string vertexAttributeMatrixName, std::string faceAttributeMatrixName, std::string sharedVerticesName,
                          std::string sharedFacesName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
@@ -45,6 +56,16 @@ public:
   {
   }
 
+  /**
+   * @brief Configures the action to use existing vertex coordinates and face connectivity.
+   * @param geometryPath Destination path for the new geometry.
+   * @param inputVerticesArrayPath Path to the float32 array of XYZ coordinates.
+   * @param inputFacesArrayPath Path to the mesh index array with one vertex index for each corner of a face.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with the same tuple shape as the vertices.
+   * @param faceAttributeMatrixName Name of the attribute matrix with the same tuple shape as the faces.
+   * @param arrayType Copy duplicates both arrays. Move transfers them from their source parents. Reference shares them.
+   * @param units Length unit of the supplied coordinates. Defaults to Meter.
+   */
   CreateGeometry2DAction(const DataPath& geometryPath, const DataPath& inputVerticesArrayPath, const DataPath& inputFacesArrayPath, std::string vertexAttributeMatrixName,
                          std::string faceAttributeMatrixName, const ArrayHandlingType& arrayType, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
@@ -67,12 +88,11 @@ public:
   CreateGeometry2DAction& operator=(CreateGeometry2DAction&&) noexcept = delete;
 
   /**
-   * @brief Creates and configures the face geometry.
+   * @brief Creates the geometry and sets its length unit in both preflight and execution.
    * @param dataStructure Destination data structure.
-   * @param mode Preflight or execute action mode.
-   * @return Validation, allocation, or reparenting errors.
-   *
-   * Copy, Move, and Reference preserve the supplied topology-array storage.
+   * @param mode Controls storage allocation for new arrays during preflight or execution.
+   * @return Success, or an error if the action cannot create the geometry or attach its arrays or attribute matrices.
+   * @throws std::runtime_error If a newly allocated coordinate or connectivity array cannot be retrieved at its path.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override
   {
@@ -224,6 +244,10 @@ public:
     return {};
   }
 
+  /**
+   * @brief Copies the action configuration, including the length unit and array handling mode.
+   * @return A new action for the same destination path.
+   */
   UniquePointerType clone() const override
   {
     auto action = std::make_unique<CreateGeometry2DAction>(getCreatedPath(), m_NumFaces, m_NumVertices, m_VertexDataName, m_FaceDataName, m_SharedVerticesName, m_SharedFacesName, m_Units);

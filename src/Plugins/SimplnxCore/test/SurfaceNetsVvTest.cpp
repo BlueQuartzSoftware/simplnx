@@ -22,13 +22,9 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Anisotropic spacing places Z corr
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
 
-  // Regression test for a bug where the Z half-voxel relocation offset used voxelSize[1] (Y
-  // spacing) instead of voxelSize[2] (Z spacing). On isotropic data (the exemplar dataset used
-  // by the other SurfaceNetsFilter tests above) voxelSize[1] == voxelSize[2], so the bug is
-  // invisible there. Y and Z spacing are chosen sharply different here (1.0 vs 4.0) so a
-  // Y-for-Z substitution is unmistakable in the resulting mesh's Z bounding box.
   unit_test::LoadPlugins();
 
+  // Different Y and Z spacings expose a wrong-axis offset that an isotropic image would hide.
   const FloatVec3Type kSpacing = {0.25F, 1.0F, 4.0F};
   DataStructure dataStructure = surface_meshing_test::CreateCylinderInBox(/*flushWithBottom=*/true, kSpacing);
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(surface_meshing_test::k_ImageGeomPath);
@@ -51,10 +47,8 @@ TEST_CASE("SimplnxCore::SurfaceNetsFilter V&V: Anisotropic spacing places Z corr
   CHECK(triangleGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
   const auto boundingBox = triangleGeomPtr->getBoundingBox();
 
-  // The cylinder is flush with the box's bottom Z wall, and the box's top Z wall is pure
-  // background over its full X/Y extent, so the mesh's Z bounding box exactly spans the box:
-  // [0, dimZ * spacingZ]. With the bug (Y spacing substituted for Z spacing), every vertex's Z
-  // is shifted by 0.5*(spacingZ - spacingY) = 1.5, moving both bounds to [1.5, 49.5].
+  // The cylinder touches the bottom wall and the mesh includes the background at the top wall.
+  // Its Z bounds span the full box. Using half the Y spacing for the Z offset shifts both bounds by 1.5 µm.
   const float32 kExpectedMinZ = 0.0F;
   const float32 kExpectedMaxZ = static_cast<float32>(surface_meshing_test::k_BoxDim) * kSpacing[2];
   const float32 kTolerance = 1.0e-4F;

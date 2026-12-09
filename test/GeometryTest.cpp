@@ -652,13 +652,13 @@ TEMPLATE_TEST_CASE("Mesh geometry actions preserve length units through cloning"
   DataStructure dataStructure;
   const DataPath meshPath({"Mesh"});
   const DataPath referencedPath({"Referenced"});
-  const TestType create(meshPath, 1, 4, "Vertex Data", "Element Data", "Vertices", "Elements", IGeometry::LengthUnit::Millimeter);
-  const TestType reference(referencedPath, meshPath.createChildPath("Vertices"), meshPath.createChildPath("Elements"), "Vertex Data", "Element Data", ArrayHandlingType::Reference,
-                           IGeometry::LengthUnit::Micrometer);
+  const TestType createAction(meshPath, 1, 4, "Vertex Data", "Element Data", "Vertices", "Elements", IGeometry::LengthUnit::Millimeter);
+  const TestType referenceAction(referencedPath, meshPath.createChildPath("Vertices"), meshPath.createChildPath("Elements"), "Vertex Data", "Element Data", ArrayHandlingType::Reference,
+                                 IGeometry::LengthUnit::Micrometer);
 
-  const auto createResult = useClone ? create.clone()->apply(dataStructure, mode) : create.apply(dataStructure, mode);
+  const auto createResult = useClone ? createAction.clone()->apply(dataStructure, mode) : createAction.apply(dataStructure, mode);
   SIMPLNX_RESULT_REQUIRE_VALID(createResult);
-  const auto referenceResult = useClone ? reference.clone()->apply(dataStructure, mode) : reference.apply(dataStructure, mode);
+  const auto referenceResult = useClone ? referenceAction.clone()->apply(dataStructure, mode) : referenceAction.apply(dataStructure, mode);
   SIMPLNX_RESULT_REQUIRE_VALID(referenceResult);
 
   const auto* meshPtr = dataStructure.getDataAs<IGeometry>(meshPath);

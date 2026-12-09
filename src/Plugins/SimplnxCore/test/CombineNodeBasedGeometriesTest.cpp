@@ -697,28 +697,28 @@ TEST_CASE("Combine Node Geometries: Hexahedral", "[SimplnxCore][CombineNodeBased
 
 TEST_CASE("SimplnxCore::CombineNodeBasedGeometriesFilter: Preflight warns for mixed length units", "[SimplnxCore][CombineNodeBasedGeometries]")
 {
-  const bool mixedUnits = GENERATE(false, true);
-  CAPTURE(mixedUnits);
-  const std::vector<DataPath> paths = {k_InputGeometry1Path, k_InputGeometry2Path, k_InputGeometry3Path};
-  const std::array units = {IGeometry::LengthUnit::Meter, IGeometry::LengthUnit::Micrometer, IGeometry::LengthUnit::Millimeter};
+  const bool useMixedUnits = GENERATE(false, true);
+  CAPTURE(useMixedUnits);
+  const std::vector<DataPath> inputPaths = {k_InputGeometry1Path, k_InputGeometry2Path, k_InputGeometry3Path};
+  const std::array inputUnits = {IGeometry::LengthUnit::Meter, IGeometry::LengthUnit::Micrometer, IGeometry::LengthUnit::Millimeter};
   DataStructure dataStructure;
-  for(usize i = 0; i < paths.size(); ++i)
+  for(usize inputIndex = 0; inputIndex < inputPaths.size(); ++inputIndex)
   {
-    auto* geomPtr = VertexGeom::Create(dataStructure, paths[i].getTargetName());
+    auto* geomPtr = VertexGeom::Create(dataStructure, inputPaths[inputIndex].getTargetName());
     REQUIRE(geomPtr != nullptr);
     auto* verticesPtr = CreateNodeArray<float32>(*geomPtr, dataStructure, INodeGeometry0D::k_SharedVertexListName, 1, 3);
     REQUIRE(verticesPtr != nullptr);
     geomPtr->setVertices(*verticesPtr);
-    geomPtr->setUnits(mixedUnits ? units[i] : IGeometry::LengthUnit::Unspecified);
+    geomPtr->setUnits(useMixedUnits ? inputUnits[inputIndex] : IGeometry::LengthUnit::Unspecified);
   }
   CombineNodeBasedGeometriesFilter filter;
   Arguments args;
-  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_InputGeometries_Key, paths);
+  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_InputGeometries_Key, inputPaths);
   args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_OutputGeometryPath_Key, k_OutputGeometryPath1);
   const auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto& warnings = preflight.output_actions.warnings();
-  if(mixedUnits)
+  if(useMixedUnits)
   {
     REQUIRE(warnings.size() == 1);
     CHECK(warnings.front().code == -465);
