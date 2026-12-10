@@ -12,11 +12,7 @@ DataAddedMessage::DataAddedMessage(const DataStructure* dataStructure, DataObjec
 
 DataAddedMessage::DataAddedMessage(const DataAddedMessage& other) = default;
 
-DataAddedMessage::DataAddedMessage(DataAddedMessage&& other) noexcept
-: AbstractDataStructureMessage(other)
-, m_Id(other.m_Id)
-{
-}
+DataAddedMessage::DataAddedMessage(DataAddedMessage&& other) noexcept = default;
 
 DataAddedMessage::~DataAddedMessage() = default;
 

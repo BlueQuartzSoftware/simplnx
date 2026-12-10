@@ -16,13 +16,7 @@ DataRenamedMessage::DataRenamedMessage(const DataStructure* dataStructure, DataO
 
 DataRenamedMessage::DataRenamedMessage(const DataRenamedMessage& other) = default;
 
-DataRenamedMessage::DataRenamedMessage(DataRenamedMessage&& other) noexcept
-: AbstractDataStructureMessage(other)
-, m_Id(other.m_Id)
-, m_OldName(std::move(other.m_OldName))
-, m_NewName(std::move(other.m_NewName))
-{
-}
+DataRenamedMessage::DataRenamedMessage(DataRenamedMessage&& other) noexcept = default;
 
 DataRenamedMessage::~DataRenamedMessage() = default;
 

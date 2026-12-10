@@ -13,12 +13,7 @@ DataRemovedMessage::DataRemovedMessage(const DataStructure* dataStructure, DataO
 
 DataRemovedMessage::DataRemovedMessage(const DataRemovedMessage& other) = default;
 
-DataRemovedMessage::DataRemovedMessage(DataRemovedMessage&& other) noexcept
-: AbstractDataStructureMessage(other)
-, m_Name(std::move(other.m_Name))
-, m_Id(other.m_Id)
-{
-}
+DataRemovedMessage::DataRemovedMessage(DataRemovedMessage&& other) noexcept = default;
 
 DataRemovedMessage::~DataRemovedMessage() = default;
 
