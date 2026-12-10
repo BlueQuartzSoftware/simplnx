@@ -2894,8 +2894,8 @@ static Result<> WritePipeline(nx::core::hdf5::FileIO& fileWriter, const Pipeline
 
   auto pipelineDatasetWriter = pipelineGroupWriter.createDataset(k_PipelineJsonTag);
   std::string pipelineString = pipeline.toJson().dump();
-  auto result = pipelineDatasetWriter.writeString(pipelineString);
-  return MergeResults(std::move(result), pipelineDatasetWriter.close());
+  // writeString() closes the dataset it creates and reports a failed close (-20606).
+  return pipelineDatasetWriter.writeString(pipelineString);
 }
 
 static Result<> WriteDataStructure(nx::core::hdf5::FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)

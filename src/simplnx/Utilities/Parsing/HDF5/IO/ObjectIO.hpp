@@ -214,7 +214,8 @@ public:
    * @brief Reads one vector attribute.
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
-   * @return Values or HDF5 read error.
+   * @return Values, -102 if the attribute is not numeric, -20636 if its number of values cannot be read, or the HDF5
+   * open or read error.
    */
   template <typename T>
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
@@ -238,13 +239,19 @@ public:
       return MakeErrorResult<std::vector<T>>(attribute.get(), fmt::format("Error Opening Attribute '{}' within '{}'", attributeName, objectName));
     }
 
-    std::vector<T> values(GetNumElementsInAttributeLocked(attribute.get()));
     const DatatypeIdHandle fileType{H5Aget_type(attribute.get())};
     const auto typeClass = fileType.isValid() ? H5Tget_class(fileType.get()) : H5T_NO_CLASS;
     if(typeClass != H5T_INTEGER && typeClass != H5T_FLOAT && typeClass != H5T_ENUM)
     {
       return MakeErrorResult<std::vector<T>>(-102, fmt::format("Attribute '{}' within '{}' is not numeric.", attributeName, objectName));
     }
+    const DataspaceIdHandle space{H5Aget_space(attribute.get())};
+    const hssize_t numElements = space.isValid() ? H5Sget_simple_extent_npoints(space.get()) : -1;
+    if(numElements < 0)
+    {
+      return MakeErrorResult<std::vector<T>>(-20636, fmt::format("Cannot read the number of values of attribute '{}' within '{}'.", attributeName, objectName));
+    }
+    std::vector<T> values(static_cast<usize>(numElements));
     herr_t error = 0;
     if(!values.empty())
     {
@@ -425,14 +432,6 @@ protected:
    * @pre The object is open and the caller holds support::ApiLock().
    */
   void deleteAttributeLocked(const std::string& name) const;
-
-  /**
-   * @brief Counts the values in an open attribute.
-   * @param attribId The open attribute id.
-   * @return The number of values, 1 if the dataspace cannot be read, or 0 if its dimensions cannot be read.
-   * @pre The caller holds support::ApiLock().
-   */
-  static usize GetNumElementsInAttributeLocked(hid_t attribId);
 
   /**
    * @brief Maps a C++ scalar type to its native HDF5 type.
