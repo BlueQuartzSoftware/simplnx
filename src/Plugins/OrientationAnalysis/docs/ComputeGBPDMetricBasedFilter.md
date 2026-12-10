@@ -31,7 +31,7 @@ is the relative error of the distribution function at a given point, *f* is the 
 See also the documentation for [Compute GBCD (Metric-Based Approach)](ComputeGBCDMetricBasedFilter.md) for additional information.
 
 
-**Number of Sampling Points (on a Hemisphere)** accepts 1 to 2,147,483,647. The filter generates twice this many candidate directions on the whole sphere. Preflight warns above 5,000 because large requests can take substantial time and memory.
+**Number of Sampling Points (on a Hemisphere)** accepts 1 to 2,147,483,647. The filter generates twice this many candidate directions on the whole sphere. Preflight warns above 5,000, because more points are rarely necessary. The run time increases with the number of points. A request for one billion points also needs tens of gigabytes of memory.
 
 ## Format of Output Files
 
