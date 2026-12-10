@@ -178,7 +178,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
     DataPath cellAMPath = pLabDCTImageGeometryPath.createChildPath(pLabDCTCellAttributeMatrixNameValue);
 
     auto nameToDataTypeMap = reader.getNameToDataTypeMap();
-    auto nameToCompDimMap = reader.GetNameToCompDimMap();
+    auto nameToCompDimMap = GrainMapperReader::GetNameToCompDimMap();
     auto availableDataSets = reader.getDctDatasetNames();
     for(const auto& dataSetName : availableDataSets)
     {

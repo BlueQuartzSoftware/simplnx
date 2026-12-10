@@ -2863,7 +2863,7 @@ TEST_CASE("ReadDREAM3DFilter: only validates selected image geometries and share
   auto& cache = dream3d::Dream3dPreflightCache::Instance();
   cache.invalidate(file);
   cache.resetStats();
-  fs::last_write_time(file, fs::file_time_type::clock::now() - 2 * cache.k_MtimeTrustWindow);
+  fs::last_write_time(file, fs::file_time_type::clock::now() - 2 * dream3d::Dream3dPreflightCache::k_MtimeTrustWindow);
   const ReadDREAM3DFilter filter;
   Arguments args;
   Dream3dImportParameter::ImportData input(file);
