@@ -1,5 +1,7 @@
 #include "StlUtilities.hpp"
 
+#include "SimplnxCore/utils/ReadStlFileLayout.hpp"
+
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <fmt/format.h>
@@ -9,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -177,6 +180,15 @@ stl_constants::StlFileCheck stl_utilities::SanityCheckFile(const fs::path& path)
     stlFileCheck.error = stl_constants::k_StlFileLengthError;
     stlFileCheck.error_message =
         fmt::format("STL file '{}' declares {} triangles and requires at least {} bytes, but the file is only {} bytes long.", path.string(), triCount, sizeWithoutPayload, fileSize);
+    return stlFileCheck;
+  }
+
+  constexpr usize k_MaxTriangleCount = read_stl_file_detail::MaxTriangleCount(std::numeric_limits<usize>::max());
+  if(static_cast<usize>(triCount) > k_MaxTriangleCount)
+  {
+    stlFileCheck.error = stl_constants::k_StlMeshSizeError;
+    stlFileCheck.error_message = fmt::format("STL file '{}' declares {} triangles. The mesh arrays can address at most {} triangles on this platform. Split the mesh into smaller files.",
+                                             path.string(), triCount, k_MaxTriangleCount);
     return stlFileCheck;
   }
 

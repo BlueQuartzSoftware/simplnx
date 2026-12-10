@@ -2,6 +2,8 @@
 
 #include "SimplnxCore/SimplnxCore_export.hpp"
 
+#include "simplnx/Common/Types.hpp"
+
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -43,6 +45,7 @@ inline constexpr int32_t k_TriangleCountParseError = -1105;
 inline constexpr int32_t k_TriangleParseError = -1106;
 inline constexpr int32_t k_AttributeParseError = -1107;
 inline constexpr int32_t k_StlFileLengthError = -1108;
+inline constexpr int32 k_StlMeshSizeError = -1109;
 
 enum class StlFileType : int
 {
@@ -145,6 +148,7 @@ SIMPLNXCORE_EXPORT int32_t NumFacesFromHeader(const fs::path& path);
  * - A file smaller than that is truncated and is reported as @c k_StlFileLengthError.
  * - A larger file does carry extra bytes, so the attribute fields are honored, unless the
  *   header identifies a vendor known to misuse them.
+ * A triangle count that would make a mesh array too large to address returns @c k_StlMeshSizeError.
  *
  * @param path The path to the input STL file
  * @return StlFileCheck struct. Check @c error before using any other member.
