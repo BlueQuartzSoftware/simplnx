@@ -29,7 +29,10 @@ public:
   {
   }
 
-  /** @brief Closes the owned id, if any, and discards the result. Call close() first when the result matters, for example after a write. */
+  /**
+   * @brief Closes the owned id, if any, and discards the result. Call close() first when the result matters, for example after a write.
+   * If this close fails and HDF5 keeps the id open, the id is given up without being closed.
+   */
   ~H5IdHandle() noexcept
   {
     close();
@@ -52,6 +55,9 @@ public:
 
   /**
    * @brief Closes the current id, then takes ownership of the other handle's id.
+   *
+   * Move assignment cannot report a failed close. If HDF5 keeps the current id open after a failed close, that id
+   * is given up without being closed. Call close() first and check its status when the result matters.
    * @param other The handle to move from. It is left empty. Assigning a handle to itself keeps its id.
    * @return This handle.
    */
@@ -59,7 +65,7 @@ public:
   {
     if(this != &other)
     {
-      close();
+      static_cast<void>(close());
       m_Id = other.release();
     }
     return *this;
@@ -93,12 +99,26 @@ public:
   }
 
   /**
-   * @brief Closes the owned id now and leaves the handle empty.
+   * @brief Closes the owned id now.
+   *
+   * The handle is left empty when the close succeeds, and also when it fails but HDF5 has released the id anyway.
+   * When the close fails and the id is still valid (for example H5Fclose() with H5F_CLOSE_SEMI while an object in
+   * the file is open), the handle keeps the id, so a later close() or the destructor can still release it.
    * @return The HDF5 close status, which is negative on failure, or zero if the handle was already empty.
    */
   herr_t close() noexcept
   {
-    return isValid() ? CloserT{}(release()) : 0;
+    if(!isValid())
+    {
+      return 0;
+    }
+    const herr_t status = CloserT{}(m_Id);
+    if(status < 0 && H5Iis_valid(m_Id) > 0)
+    {
+      return status;
+    }
+    m_Id = H5I_INVALID_HID;
+    return status;
   }
 
 private:

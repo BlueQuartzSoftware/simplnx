@@ -36,7 +36,8 @@ class GroupIO;
  * @brief Holds the handles that incremental chunk reads and writes use.
  *
  * The handles close when the struct is destroyed, so destroy it while holding support::ApiLock(),
- * or call DatasetIO::CloseChunkedDataset(), which takes the HDF5 lock and closes them.
+ * or call DatasetIO::CloseChunkedDataset(), which takes the HDF5 lock, closes them and reports a failed dataset close.
+ * Call CloseChunkedDataset() after writing chunks: destroying the struct discards the close result.
  */
 struct SIMPLNX_EXPORT ChunkedDataInfo
 {
@@ -296,9 +297,14 @@ public:
   Result<ChunkedDataInfo> initChunkedDataset(const DimsType& dims, const DimsType& chunkDims) const;
   /**
    * @brief Closes the handles from initChunkedDataset() and leaves datasetInfo empty.
+   *
+   * When datasetInfo holds the last reference to the dataset (the wrapper was closed first), HDF5 writes the cached
+   * chunks during this close, so a failed dataset close is reported. Close failures of the dataspace and the
+   * datatype are not reported. If HDF5 keeps an id open after a failed close, datasetInfo keeps that handle, and
+   * destroying it (under the HDF5 lock) tries the close again.
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    * @param datasetInfo The handles to close.
-   * @return Always succeeds. Close errors are not reported.
+   * @return Success, or -20624 if the dataset close fails.
    */
   static nx::core::Result<> CloseChunkedDataset(ChunkedDataInfo& datasetInfo);
 

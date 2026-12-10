@@ -128,7 +128,11 @@ written and closed without a state check; an atomic-file commit that follows eit
 
 **Pattern to use:** merge the write result and a checked close before the commit. `FileIO::close()` and
 `DatasetIO::close()` return a `Result<>`, so the writer merges the close result before it returns or commits, as
-`dream3d::WriteFile()` does with `result = MergeResults(std::move(result), fileWriter.close());`.
+`dream3d::WriteFile()` does with `result = MergeResults(std::move(result), fileWriter.close());`. HDF5 writes a file
+only when its last holder closes, so close every group, dataset and attribute wrapper before the file:
+`FileIO::close()` refuses with -20623 while one is open. A test of the close injects the failure with the driver in
+`simplnx/UnitTest/FailCloseVfd.hpp`, as the "Writers report a failed file close" test does; a test that only
+counts open ids after a successful write passes even when the writer discards the close result.
 
 ## Replace files through InstallReplacementFile
 

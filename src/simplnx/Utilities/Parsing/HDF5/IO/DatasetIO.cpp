@@ -1495,8 +1495,18 @@ nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& 
 
 nx::core::Result<> DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)
 {
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  datasetInfo = {};
+  herr_t datasetStatus = 0;
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    // When dataset_id holds the last reference, HDF5 flushes the cached chunks here, so this status is checked.
+    datasetStatus = datasetInfo.dataset_id.close();
+    static_cast<void>(datasetInfo.dataspace_id.close());
+    static_cast<void>(datasetInfo.data_type.close());
+  }
+  if(datasetStatus < 0)
+  {
+    return MakeErrorResult(-20624, "Cannot close the HDF5 dataset used for chunk transfers. Chunks written through it may not be on disk. Check the free disk space and write the data again.");
+  }
   return {};
 }
 

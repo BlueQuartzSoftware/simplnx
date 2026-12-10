@@ -9,6 +9,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <string>
 
 namespace
 {
@@ -34,6 +35,36 @@ nx::core::hdf5::PropertyListIdHandle MakeFaplLocked()
   nx::core::hdf5::PropertyListIdHandle fapl{H5Pcreate(H5P_FILE_ACCESS)};
   SFaplConfigurator(fapl.get());
   return fapl;
+}
+
+/**
+ * @brief Describes what besides this file id keeps the file open.
+ * @param fileId The file id that is about to close.
+ * @return An empty string when this id is the only holder of the file, otherwise a description of the other holders.
+ * @pre The caller holds support::ApiLock().
+ */
+std::string DescribeOtherFileHoldersLocked(hid_t fileId)
+{
+  const int referenceCount = H5Iget_ref(fileId);
+  const ssize_t fileIdCount = H5Fget_obj_count(fileId, H5F_OBJ_FILE);
+  const ssize_t childCount = H5Fget_obj_count(fileId, H5F_OBJ_DATASET | H5F_OBJ_GROUP | H5F_OBJ_DATATYPE | H5F_OBJ_ATTR);
+  if(referenceCount < 0 || fileIdCount < 0 || childCount < 0)
+  {
+    return "its open HDF5 objects could not be counted";
+  }
+  if(referenceCount != 1)
+  {
+    return fmt::format("its file identifier holds {} references instead of 1", referenceCount);
+  }
+  if(fileIdCount != 1)
+  {
+    return "another identifier of this file is open";
+  }
+  if(childCount != 0)
+  {
+    return fmt::format("{} HDF5 objects in it are still open", childCount);
+  }
+  return {};
 }
 } // namespace
 namespace nx::core::hdf5
@@ -97,11 +128,12 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
 
 FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
 {
-  // The constructor does not call HDF5. Lock only the H5Fopen call.
+  // The constructor does not call HDF5. Lock only the property list and the H5Fopen call.
   hid_t fileId = H5I_INVALID_HID;
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   return {filepath, fileId};
 }
@@ -116,7 +148,7 @@ FileIO& FileIO::operator=(FileIO&& rhs) noexcept
 {
   if(this != &rhs)
   {
-    static_cast<void>(FileIO::close());
+    closeUnchecked();
     m_FileId = std::move(rhs.m_FileId);
     GroupIO::operator=(std::move(rhs));
   }
@@ -125,7 +157,17 @@ FileIO& FileIO::operator=(FileIO&& rhs) noexcept
 
 FileIO::~FileIO() noexcept
 {
-  static_cast<void>(FileIO::close());
+  closeUnchecked();
+}
+
+void FileIO::closeUnchecked() noexcept
+{
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
+  if(m_FileId.isValid())
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    static_cast<void>(m_FileId.close());
+  }
 }
 
 hid_t FileIO::open() const
@@ -158,18 +200,28 @@ void FileIO::storeId(hid_t id) const
 
 Result<> FileIO::close()
 {
-  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
-  if(m_FileId.isValid())
+  if(!m_FileId.isValid())
   {
-    herr_t status = 0;
+    return {};
+  }
+  // The holder check and the close form one critical section, so no other thread can open an object in the file in between.
+  std::string holderCause;
+  herr_t status = 0;
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    holderCause = DescribeOtherFileHoldersLocked(m_FileId.get());
+    if(holderCause.empty())
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
       status = m_FileId.close();
     }
-    if(status < 0)
-    {
-      return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'.", getFilePath().string()));
-    }
+  }
+  if(!holderCause.empty())
+  {
+    return MakeErrorResult(-20623, fmt::format("The HDF5 file '{}' was not closed because {}. Close every group, dataset and attribute in the file first.", getFilePath().string(), holderCause));
+  }
+  if(status < 0)
+  {
+    return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'. Its contents on disk may be incomplete. Check the free disk space and write the file again.", getFilePath().string()));
   }
   return {};
 }

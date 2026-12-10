@@ -81,19 +81,7 @@ public:
   ObjectIO();
 
   ObjectIO(const ObjectIO& other) = delete;
-  /**
-   * @brief Moves the file path, object name and parent id. Each derived wrapper moves its own id handle.
-   * @param other The wrapper to move from.
-   */
-  ObjectIO(ObjectIO&& other) noexcept;
-
   ObjectIO& operator=(const ObjectIO& other) = delete;
-  /**
-   * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
-   * @param other The wrapper to move from.
-   * @return This wrapper.
-   */
-  ObjectIO& operator=(ObjectIO&& other) noexcept;
 
   /**
    * @brief Destroys the wrapper. ObjectIO owns no HDF5 id. Each derived wrapper closes its own id.
@@ -426,6 +414,24 @@ public:
   hid_t getParentId() const;
 
 protected:
+  /**
+   * @brief Moves the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   *
+   * Protected so that a wrapper cannot be moved through an ObjectIO reference: that would move the metadata
+   * without the id, and the destination would then name one object and write to another.
+   * @param other The wrapper to move from.
+   */
+  ObjectIO(ObjectIO&& other) noexcept;
+
+  /**
+   * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   *
+   * Protected for the same reason as the move constructor. Move a FileIO, GroupIO or DatasetIO as its own type.
+   * @param other The wrapper to move from.
+   * @return This wrapper.
+   */
+  ObjectIO& operator=(ObjectIO&& other) noexcept;
+
   /**
    * @brief Deletes the named attribute if the object has one.
    * @param name The attribute name.
