@@ -205,27 +205,27 @@ TEST_CASE("PipelineTest:Simplnx Pipeline")
 
   // Test Moving nodex
   {
-    constexpr Pipeline::index_type k_FromIndex = 1;
-    constexpr Pipeline::index_type k_ToIndex = 3;
+    constexpr Pipeline::index_type k_OriginalIndex = 1;
+    constexpr Pipeline::index_type k_MovedIndex = 3;
 
-    auto* movedNodePtr = pipeline.at(k_FromIndex);
+    auto* movedNodePtr = pipeline.at(k_OriginalIndex);
 
-    REQUIRE(pipeline.move(k_FromIndex, k_ToIndex));
+    REQUIRE(pipeline.move(k_OriginalIndex, k_MovedIndex));
 
     // Check node index
     {
       auto nodeIter = pipeline.find(movedNodePtr);
       const auto nodeIndex = nodeIter - pipeline.begin();
-      REQUIRE(nodeIndex == k_ToIndex);
+      REQUIRE(nodeIndex == k_MovedIndex);
     }
 
-    REQUIRE(pipeline.move(k_ToIndex, k_FromIndex));
+    REQUIRE(pipeline.move(k_MovedIndex, k_OriginalIndex));
 
     // Check node index
     {
       auto nodeIter = pipeline.find(movedNodePtr);
       const auto nodeIndex = nodeIter - pipeline.begin();
-      REQUIRE(nodeIndex == k_FromIndex);
+      REQUIRE(nodeIndex == k_OriginalIndex);
     }
   }
 }

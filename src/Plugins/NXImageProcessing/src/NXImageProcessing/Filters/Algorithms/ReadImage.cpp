@@ -163,16 +163,16 @@ struct DispatchConversionFunctor
   /**
    * @brief Invokes one source/destination conversion specialization.
    * @tparam SrcT Specifies the decoder scalar type.
-   * @param destType Selects the destination scalar type.
+   * @param destinationPixelType Selects the destination scalar type.
    * @param dataArray Receives converted values.
    * @param bytes Provides a complete number of source values.
    * @param destinationOffset Specifies the first destination value.
    * @return Destination bulk-write result.
    */
   template <typename SrcT>
-  Result<> operator()(DataType destType, IDataArray& dataArray, std::span<const uint8> bytes, usize destinationOffset)
+  Result<> operator()(DataType destinationPixelType, IDataArray& dataArray, std::span<const uint8> bytes, usize destinationOffset)
   {
-    return ExecuteDataFunction(ConvertPixelDataFunctor<SrcT>{}, destType, dataArray, bytes, destinationOffset);
+    return ExecuteDataFunction(ConvertPixelDataFunctor<SrcT>{}, destinationPixelType, dataArray, bytes, destinationOffset);
   }
 };
 
@@ -316,16 +316,16 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
     return layoutResult;
   }
 
-  const DataType destType = imageArray.getDataType();
-  const DataType srcType = metadata.data_type;
+  const DataType destinationPixelType = imageArray.getDataType();
+  const DataType sourcePixelType = metadata.data_type;
 
-  const bool convertData = inputValues.change_data_type && srcType != destType;
+  const bool convertData = inputValues.change_data_type && sourcePixelType != destinationPixelType;
   if(convertData)
   {
-    messageHandler.sendMessage(IFilter::Message::Type::Info, fmt::format("Converting pixel data from {} to {}", DataTypeToString(srcType), DataTypeToString(destType)));
+    messageHandler.sendMessage(IFilter::Message::Type::Info, fmt::format("Converting pixel data from {} to {}", DataTypeToString(sourcePixelType), DataTypeToString(destinationPixelType)));
   }
 
-  const usize bytesPerComponent = GetDataTypeSize(srcType);
+  const usize bytesPerComponent = GetDataTypeSize(sourcePixelType);
   const usize bytesPerPixel = stream.num_components * bytesPerComponent;
   const usize sliceElements = stream.dst_width * stream.dst_height * stream.num_components; // destination component (element) count per Z slice
 
@@ -408,8 +408,8 @@ Result<> ReadRasterBackend(DataStructure& dataStructure, const ReadImageInputVal
           const std::span<const uint8> copiedSpan = pixels.subspan(sourceByteOffset, copiedBytes);
           const usize destinationOffset = destSliceBase + (((sourceRow - stream.y_start) * stream.dst_width) + (copyStart - stream.x_start)) * stream.num_components;
 
-          auto copyResult = convertData ? ExecuteDataFunction(DispatchConversionFunctor{}, srcType, destType, imageArray, copiedSpan, destinationOffset) :
-                                          ExecuteDataFunction(CopyPixelDataFunctor{}, srcType, imageArray, copiedSpan, destinationOffset);
+          auto copyResult = convertData ? ExecuteDataFunction(DispatchConversionFunctor{}, sourcePixelType, destinationPixelType, imageArray, copiedSpan, destinationOffset) :
+                                          ExecuteDataFunction(CopyPixelDataFunctor{}, sourcePixelType, imageArray, copiedSpan, destinationOffset);
           if(copyResult.valid())
           {
             reportDecodedSegment();
