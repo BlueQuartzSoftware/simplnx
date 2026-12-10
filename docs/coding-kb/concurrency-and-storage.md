@@ -125,6 +125,9 @@ when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another clo
   `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
   `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
   lock, call it outside the block or use its `...Locked` variant where one exists.
+- A handle whose close fails keeps the id when HDF5 keeps it open, so a later `close()` or the destructor can still
+  release it. Never move a wrapper through an `ObjectIO` reference; its move operations are protected, because they
+  move the name without the id.
 - For writes, see
   [Check the file close and the stream state before you report a successful write](#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write).
 - Turn off HDF5 error printing only with `H5ErrorPrintingGuard`. Keep it around the call that is allowed to fail,

@@ -1,9 +1,12 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/ScalarData.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Pipeline/Pipeline.hpp"
+#include "simplnx/UnitTest/FailCloseVfd.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
@@ -14,11 +17,14 @@
 #include <catch2/catch.hpp>
 #include <hdf5.h>
 
+#include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <system_error>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -408,4 +414,180 @@ TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHan
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(countOpenIds() == before);
   REQUIRE(hdf5::FileIO::WriteFile(fixture.path).isValid());
+}
+
+// A move through an ObjectIO reference would move the metadata without the id, so it must not compile.
+static_assert(!std::is_move_assignable_v<hdf5::ObjectIO>, "ObjectIO move assignment must not be public");
+static_assert(std::is_move_assignable_v<hdf5::FileIO>, "FileIO must stay move assignable");
+static_assert(std::is_move_assignable_v<hdf5::GroupIO>, "GroupIO must stay move assignable");
+static_assert(std::is_move_assignable_v<hdf5::DatasetIO>, "DatasetIO must stay move assignable");
+
+TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simplnx][HDF5][H5IdHandle]")
+{
+  const auto fixture = MakeWrapperFixture("HandleFailedCloseKeepsId.h5");
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  const hdf5::PropertyListIdHandle fapl{H5Pcreate(H5P_FILE_ACCESS)};
+  REQUIRE(fapl.isValid());
+  // With H5F_CLOSE_SEMI, H5Fclose() fails while an object in the file is open, and the file id stays valid.
+  REQUIRE(H5Pset_fclose_degree(fapl.get(), H5F_CLOSE_SEMI) >= 0);
+  hdf5::FileIdHandle file{H5Fcreate(fixture.path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, fapl.get())};
+  REQUIRE(file.isValid());
+  const hid_t fileId = file.get();
+  hdf5::GroupIdHandle group{H5Gcreate(fileId, "group", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(group.isValid());
+
+  herr_t failedStatus = 0;
+  {
+    const hdf5::H5ErrorPrintingGuard printingGuard;
+    failedStatus = file.close();
+  }
+  REQUIRE(failedStatus < 0);
+  REQUIRE(H5Iis_valid(fileId) > 0);
+  REQUIRE(file.isValid());
+  REQUIRE(file.get() == fileId);
+
+  REQUIRE(group.close() >= 0);
+  REQUIRE(file.close() >= 0);
+  REQUIRE_FALSE(file.isValid());
+  REQUIRE(H5Iis_valid(fileId) == 0);
+}
+
+TEST_CASE("FileIO: close refuses while an object in the file is open", "[simplnx][HDF5][FileIO]")
+{
+  const auto fixture = MakeWrapperFixture("FileCloseWithOpenChild.h5");
+  FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+  REQUIRE(file.isOpen());
+  const hid_t fileId = file.getId();
+  auto group = file.createGroup("group");
+  REQUIRE(group.isValid());
+
+  const auto refused = file.close();
+  SIMPLNX_RESULT_REQUIRE_INVALID(refused);
+  REQUIRE(refused.errors().front().code == -20623);
+  REQUIRE(file.isOpen());
+  REQUIRE(H5Iis_valid(fileId) > 0);
+
+  const auto groupCloseResult = group.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(groupCloseResult);
+  const auto fileCloseResult = file.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(fileCloseResult);
+  REQUIRE_FALSE(file.isOpen());
+  REQUIRE(H5Iis_valid(fileId) == 0);
+}
+
+namespace
+{
+DataStructure MakeCloseTestStructure(const std::string& groupName)
+{
+  DataStructure dataStructure;
+  auto* groupPtr = DataGroup::Create(dataStructure, groupName);
+  REQUIRE(groupPtr != nullptr);
+  REQUIRE(unit_test::CreateTestDataArray<int32>(dataStructure, "Values", {4}, {1}, groupPtr->getId()) != nullptr);
+  return dataStructure;
+}
+
+/**
+ * @brief Runs a writer while every file close fails and requires that the writer reports -20620.
+ * @param write The writer to run. Every file it creates or opens through FileIO uses the failing driver.
+ */
+void RequireWriterReportsFailedClose(const std::function<Result<>()>& write)
+{
+  const hid_t driverId = unit_test::fail_close_vfd::RegisterFailCloseVfd();
+  REQUIRE(driverId >= 0);
+  const int32 failuresBefore = unit_test::fail_close_vfd::CloseFailureCount();
+  Result<> result;
+  {
+    const unit_test::fail_close_vfd::FailCloseArmGuard armGuard(driverId);
+    result = write();
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(unit_test::fail_close_vfd::CloseFailureCount() > failuresBefore);
+  const auto& errors = result.errors();
+  REQUIRE(std::ranges::any_of(errors, [](const Error& error) { return error.code == -20620; }));
+}
+} // namespace
+
+TEST_CASE("Writers report a failed file close", "[simplnx][HDF5][FileIO]")
+{
+  unit_test::LoadPlugins();
+  const DataStructure dataStructure = MakeCloseTestStructure("Values");
+
+  SECTION("dream3d::WriteFile reports the close and skips the XDMF file")
+  {
+    const auto fixture = MakeWrapperFixture("WriterCloseFailure.dream3d");
+    const fs::path xdmfPath = fs::path(fixture.path).replace_extension(".xdmf");
+    std::error_code errorCode;
+    fs::remove(xdmfPath, errorCode);
+    RequireWriterReportsFailedClose([&]() { return dream3d::WriteFile(fixture.path, dataStructure, Pipeline{}, true); });
+    REQUIRE_FALSE(fs::exists(xdmfPath));
+  }
+  SECTION("DataStructureWriter::WriteFile")
+  {
+    const auto fixture = MakeWrapperFixture("WriterCloseFailure.h5");
+    RequireWriterReportsFailedClose([&]() { return hdf5::DataStructureWriter::WriteFile(dataStructure, fixture.path); });
+  }
+  SECTION("dream3d::WriteRecoveryFile with all data")
+  {
+    const auto fixture = MakeWrapperFixture("WriterCloseFailureFullRecovery.dream3d");
+    RequireWriterReportsFailedClose([&]() { return dream3d::WriteRecoveryFile(fixture.path, dataStructure, Pipeline{}); });
+  }
+  SECTION("dream3d::WriteRecoveryFile with a user data path")
+  {
+    const auto fixture = MakeWrapperFixture("WriterCloseFailureRedirectRecovery.dream3d");
+    const fs::path userDataPath = fs::path(fixture.path).replace_extension(".user.dream3d");
+    RequireWriterReportsFailedClose([&]() { return dream3d::WriteRecoveryFile(fixture.path, dataStructure, Pipeline{}, userDataPath); });
+  }
+  SECTION("dream3d::AppendFile and DataStructureWriter::AppendFile")
+  {
+    const auto fixture = MakeWrapperFixture("WriterCloseFailureAppend.dream3d");
+    const auto firstFixtureResult = dream3d::WriteFile(fixture.path, MakeCloseTestStructure("Existing"));
+    SIMPLNX_RESULT_REQUIRE_VALID(firstFixtureResult);
+    const DataStructure appendStructure = MakeCloseTestStructure("Appended");
+    RequireWriterReportsFailedClose([&]() { return dream3d::AppendFile(fixture.path, appendStructure, DataPath({"Appended"})); });
+
+    const auto secondFixtureResult = dream3d::WriteFile(fixture.path, MakeCloseTestStructure("Existing"));
+    SIMPLNX_RESULT_REQUIRE_VALID(secondFixtureResult);
+    RequireWriterReportsFailedClose([&]() { return hdf5::DataStructureWriter::AppendFile(fixture.path, appendStructure, DataPath({"Appended"})); });
+  }
+}
+
+TEST_CASE("DatasetIO: CloseChunkedDataset reports a failed dataset close", "[simplnx][HDF5][DatasetIO]")
+{
+  const auto fixture = MakeWrapperFixture("ChunkedCloseFailure.h5");
+  const hid_t driverId = unit_test::fail_close_vfd::RegisterFailCloseVfd();
+  REQUIRE(driverId >= 0);
+  const unit_test::fail_close_vfd::DriverRouteGuard routeGuard(driverId);
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  {
+    // A chunked layout keeps written chunks in the HDF5 chunk cache until the dataset closes.
+    const hid_t fileId = file.getId();
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hsize_t dims = 4;
+    const hdf5::DataspaceIdHandle space{H5Screate_simple(1, &dims, nullptr)};
+    const hdf5::PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(H5Pset_chunk(dcpl.get(), 1, &dims) >= 0);
+    const hdf5::DatasetIdHandle created{H5Dcreate2(fileId, "data", H5T_NATIVE_INT32, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+    REQUIRE(created.isValid());
+  }
+  auto dataset = file.openDataset("data");
+  auto chunkInfo = dataset.initChunkedDataset<int32>({4}, {4});
+  SIMPLNX_RESULT_REQUIRE_VALID(chunkInfo);
+  const std::vector<int32> values = {1, 2, 3, 4};
+  const std::vector<usize> offset = {0};
+  const auto writeResult = dataset.writeChunk<int32>(chunkInfo.value(), {4}, values, {4}, {4}, offset);
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  // Close the wrapper first, so the chunk handles hold the last reference and their close writes the buffered data.
+  const auto wrapperCloseResult = dataset.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(wrapperCloseResult);
+
+  const int32 failuresBefore = unit_test::fail_close_vfd::WriteFailureCount();
+  Result<> closeResult;
+  {
+    const unit_test::fail_close_vfd::FailWriteArmGuard armGuard;
+    closeResult = hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value());
+  }
+  SIMPLNX_RESULT_REQUIRE_INVALID(closeResult);
+  REQUIRE(closeResult.errors().front().code == -20624);
+  REQUIRE(unit_test::fail_close_vfd::WriteFailureCount() > failuresBefore);
 }
