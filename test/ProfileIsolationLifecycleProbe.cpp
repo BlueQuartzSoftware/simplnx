@@ -22,14 +22,9 @@ std::optional<std::string> EnvironmentValue(const char* name)
 struct LateWitness
 {
   LateWitness() = default;
+  // Rvalues also copy the path so the source keeps its shutdown check.
   LateWitness(const LateWitness&) = default;
   LateWitness& operator=(const LateWitness&) = default;
-
-  // Rvalues copy the path so the source keeps its shutdown check.
-  LateWitness(LateWitness&& other) noexcept
-  : LateWitness(static_cast<const LateWitness&>(other))
-  {
-  }
 
   LateWitness& operator=(LateWitness&& other) noexcept
   {
