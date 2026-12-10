@@ -1297,10 +1297,9 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructure with invalid path returns error"
   const fs::path bogusPath("/tmp/nonexistent_dream3d_file_12345.dream3d");
 
   // Suppress HDF5 error output temporarily
-  H5Eset_auto(H5E_DEFAULT, nullptr, nullptr);
+  HDF_ERROR_HANDLER_OFF
   Result<DataStructure> result = dream3d::LoadDataStructure(bogusPath);
-  // Restore default error handling
-  H5Eset_auto(H5E_DEFAULT, (H5E_auto_t)H5Eprint, stderr);
+  HDF_ERROR_HANDLER_ON
 
   REQUIRE(result.invalid());
   REQUIRE(!result.errors().empty());
