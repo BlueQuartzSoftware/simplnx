@@ -19,8 +19,8 @@
 | Code paths enumerated | 17 of 28 exercised. Gaps include guards, cancellation, progress messages, empty input, and I/O failures. |
 | Tests today | 8 test cases: 7 ordinary cases cover conversions, validation and component shapes, and 1 hidden case checks a 4,096-tuple boundary. The out-of-core build runs the hidden case. |
 | Exemplar archive | None. Expected values and synthetic inputs are in `test/ConvertOrientationsTest.cpp`. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced all four v7.4.2 release outputs, so the legacy comparison applies to the current build. All six interior conversions match stock. D5 explains the Euler normalization difference. |
-| Bug flags | None. |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-09-17. On 2026-12-07 both storage modes reproduced all four v7.4.2 release outputs, so the legacy comparison applies to the current build. All six interior conversions match stock. D5 explains the Euler normalization difference. On 2026-12-10 a comparison with SIMPLNX built on EbsdLib commit `4a514ea` measured D6: DREAM.3D returns the identity for 1,054 to 5,770 of 10,000 rotations by `pi` converted to Cubochoric, and SIMPLNX returns none. |
+| Bug flags | `ConvertOrientationsFilter-D6`: a library defect in the Cubochoric conversion at rotations by `pi`. The EbsdLib fix is not yet released. |
 | V&V phase | COMPLETE. |
 
 ## Summary
@@ -31,7 +31,7 @@
 
 *Classification:* Rewrite
 
-*Evidence:* `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/OrientationAnalysisLegacyUUIDMapping.hpp` maps the legacy UUID to this filter; eight EbsdLib member-function dispatch groups replace seven legacy converter classes, with differences documented in D2 through D5.
+*Evidence:* `src/Plugins/OrientationAnalysis/src/OrientationAnalysis/OrientationAnalysisLegacyUUIDMapping.hpp` maps the legacy UUID to this filter; eight EbsdLib member-function dispatch groups replace seven legacy converter classes, with differences documented in D2 through D6.
 
 ## Oracle
 
@@ -45,11 +45,12 @@
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. DREAM3D-NX v7.4.1 contains the fix for `ConvertOrientationsFilter-D5`.
+DREAM3D-NX v7.4.1 contains the fix for `ConvertOrientationsFilter-D5`. The fix for `ConvertOrientationsFilter-D6` is EbsdLib PR #92 (commit `4a514ea`), which no EbsdLib release contains yet.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
 | `ConvertOrientationsFilter-D5` | Euler normalization can change the represented rotation, including at the float32 `Phi = pi` boundary. DREAM.3D also overwrites the stored input. | DREAM3D-NX v7.0.0 through v7.4.0 applied the normalization to a local copy. DREAM.3D v6.5.171 was affected. | Convert the supplied Euler tuple without the modulo and sign-flip normalization; preserve the stored input. |
+| `ConvertOrientationsFilter-D6` | Conversion to Cubochoric can return the identity rotation for a rotation by `pi`. | Every DREAM3D-NX release through v7.4.2. DREAM.3D v6.5.171 was affected. | EbsdLib accepts points within `max(1e-8, 16 * epsilon)` outside the ball and moves them back onto the surface. Pending an EbsdLib release. |
 
 ## Code path coverage
 
@@ -122,3 +123,4 @@ See `vv/deviations/ConvertOrientationsFilter.md` for the root cause, affected us
 | `ConvertOrientationsFilter-D3` | SIMPLNX adds Stereographic input and output. |
 | `ConvertOrientationsFilter-D4` | Invalid inputs return different error codes. |
 | `ConvertOrientationsFilter-D5` | SIMPLNX preserves Euler input and omits the legacy normalization that can change the rotation. |
+| `ConvertOrientationsFilter-D6` | With an EbsdLib release that contains commit `4a514ea`, SIMPLNX converts rotations by `pi` to Cubochoric correctly; DREAM.3D v6.5.171 returns the identity rotation for 10% to 58% of the tested inputs. |
