@@ -377,6 +377,38 @@ TEST_CASE("SimplnxCore::ComputeEuclideanDistMap", "[SimplnxCore][ComputeEuclidea
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::ComputeEuclideanDistMap: physical distances at row and slice boundaries", "[SimplnxCore][ComputeEuclideanDistMap]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  DataStructure dataStructure;
+  auto* geomPtr = ImageGeom::Create(dataStructure, k_LargeGeomPath.getTargetName());
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions({49, 4, 3});
+  const auto spacingResult = geomPtr->setSpacing({2.0F, 3.0F, 5.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+  const ShapeType tupleShape = {3, 4, 49};
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, tupleShape, geomPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geomPtr->setCellData(*cellsPtr);
+  auto store = std::make_shared<DataStore<int32>>(tupleShape, ShapeType{1}, 1);
+  REQUIRE(Int32ArrayType::Create(dataStructure, constants::k_FeatureIds, store, cellsPtr->getId()) != nullptr);
+
+  // The three face neighbors of this single background voxel are boundary seeds.
+  store->setValue(0, 0);
+
+  ComputeEuclideanDistMapFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, CreateDistanceMapArguments(false, false));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& distances = dataStructure.getDataRefAs<Float32ArrayType>(k_LargeCellDataPath.createChildPath(k_GBDistancesArrayName));
+  CHECK(distances[49] == 0.0F);  // (0, 1, 0) is a seed.
+  CHECK(distances[98] == 3.0F);  // (0, 2, 0) is one Y spacing away.
+  CHECK(distances[196] == 0.0F); // (0, 0, 1) is a seed.
+  CHECK(distances[392] == 5.0F); // (0, 0, 2) is one Z spacing away.
+}
+
 TEST_CASE("SimplnxCore::ComputeEuclideanDistMap: Euclidean direct and OOC equivalence", "[SimplnxCore][ComputeEuclideanDistMap]")
 {
   unit_test::LoadPlugins();
