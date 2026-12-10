@@ -19,6 +19,8 @@
 
 #include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include <H5Support/H5Lite.h>
 #include <H5Support/H5Utilities.h>
 
@@ -27,6 +29,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -846,9 +849,11 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal
   const auto inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadH5OimData_OptionalChannels.h5";
   fs::copy_file(sourceFile, inputFile, fs::copy_options::overwrite_existing);
   {
-    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     for(const auto& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
     {
       const std::string datasetPath = fmt::format("/{}/EBSD/Data/{}", k_ScanName1, name);
