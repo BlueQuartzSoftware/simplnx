@@ -115,6 +115,7 @@ Result<uint64> WriteCompressedPayload(std::ofstream& output, std::span<const uin
   {
     const usize remaining = buffer.size() - inputOffset;
     const usize inputSize = std::min(remaining, k_CompressionBufferSize);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) zlib reads next_in through a legacy mutable pointer.
     stream.next_in = inputSize == 0 ? nullptr : const_cast<Bytef*>(buffer.data() + inputOffset);
     stream.avail_in = static_cast<uInt>(inputSize);
     inputOffset += inputSize;
