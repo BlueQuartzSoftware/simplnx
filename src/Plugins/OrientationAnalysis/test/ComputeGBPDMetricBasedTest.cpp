@@ -320,6 +320,12 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: InValid Filter Exe
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions)
+  if(args.value<int32>(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key) == 0)
+  {
+    const auto& errors = preflightResult.output_actions.errors();
+    REQUIRE(errors.size() == 1);
+    CHECK(errors.front().code == k_NumberBelowLowerBound);
+  }
 
   // Execute the filter and check the result
   auto executeResult = filter.execute(dataStructure, args);
