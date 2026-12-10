@@ -2234,9 +2234,9 @@ Creation Actions
    Description
    ~~~~~~~~~~~
 
-   Allocate a new array of XYZ coordinates or use an existing array. Both constructors
-   set the geometry's length unit. When reusing coordinates from another geometry,
-   pass its ``units`` property to preserve the physical scale.
+   Allocate a new vertex array or use an existing ``float32`` array of XYZ coordinates.
+   Both constructors set the geometry's length unit. When reusing coordinates from another
+   geometry, pass its ``units`` property to preserve the physical scale.
 
    Inputs
    ~~~~~~
