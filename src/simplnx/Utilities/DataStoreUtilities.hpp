@@ -29,7 +29,19 @@ class DataStructure;
  */
 namespace array_creation_utilities
 {
-// This declaration avoids an include cycle with ArrayCreationUtilities.hpp, which owns the API documentation.
+/**
+ * @brief Resolves a storage format with one shared priority order.
+ * @param dataStructure Contains or will contain the object.
+ * @param path Identifies the object.
+ * @param numericType Specifies the element data type.
+ * @param dataSizeBytes Total bytes, or zero when size is unknown.
+ * @param requestedFormat Explicit format, or an empty name to use the resolver.
+ * @return Registered format name, or an empty name for the in-memory default.
+ *
+ * A nonempty requestedFormat wins. The DataStructure resolver handles the
+ * remaining automatic request.
+ * All array and list creation routes use this function to keep that order consistent.
+ */
 SIMPLNX_EXPORT std::string ResolveStorageFormat(const DataStructure& dataStructure, const DataPath& path, DataType numericType, uint64 dataSizeBytes, const std::string& requestedFormat);
 } // namespace array_creation_utilities
 } // namespace nx::core
