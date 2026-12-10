@@ -1660,7 +1660,7 @@ TEST_CASE("ParallelChunkCodec: ParallelLoadChunks fills every slot", "[ParallelL
 
   ParallelLoadChunks<uint64>(
       nonstd::span<const uint64>(chunkIndices.data(), chunkIndices.size()), [](uint64 chunkIndex) -> uint64 { return chunkIndex * 10; },
-      [&results](usize localIndex, uint64&& value) { results[localIndex] = value; });
+      [&results](usize localIndex, uint64 value) { results[localIndex] = value; });
 
   REQUIRE(results == std::vector<uint64>{0, 10, 20, 30, 40});
 }
@@ -1685,7 +1685,7 @@ TEST_CASE("ParallelChunkCodec: ParallelLoadChunks dispatches concurrent loader w
         activeLoaders.fetch_sub(1, std::memory_order_relaxed);
         return chunkIndex;
       },
-      [](usize, uint64&&) {});
+      [](usize, uint64) {});
 
 #ifdef SIMPLNX_ENABLE_MULTICORE
   if(tbb::global_control::active_value(tbb::global_control::max_allowed_parallelism) > 1)
@@ -1715,7 +1715,7 @@ TEST_CASE("ParallelChunkCodec: ParallelLoadChunks skips unallocated chunks", "[P
         }
         return chunkIndex * 10;
       },
-      [&results](usize localIndex, uint64&& value) { results[localIndex] = value; });
+      [&results](usize localIndex, uint64 value) { results[localIndex] = value; });
 
   // Slot 2 is skipped (sink never called); every other slot is filled.
   REQUIRE(results == std::vector<uint64>{0, 10, k_Untouched, 30, 40});
@@ -1736,7 +1736,7 @@ TEST_CASE("ParallelChunkCodec: ParallelLoadChunks rethrows a non-skip error", "[
                           }
                           return chunkIndex * 10;
                         },
-                        [&results](usize localIndex, uint64&& value) { results[localIndex] = value; }),
+                        [&results](usize localIndex, uint64 value) { results[localIndex] = value; }),
                     std::runtime_error);
 }
 
@@ -2247,7 +2247,7 @@ TEST_CASE("ParallelChunkCodec checks stranded receipts on each worker exit", "[P
   const auto path = TestFilePath("ownership-worker-control.h5");
   const std::array<uint64, 2> selected{0, 1};
   const auto loader = [](uint64 index) { return index; };
-  const auto sink = [&](usize index, uint64&& value) {
+  const auto sink = [&](usize index, uint64 value) {
     (void)value;
     LegacyPayloadTicketForTesting ticket;
     const std::vector<std::byte> bytes(64);
@@ -2286,7 +2286,7 @@ TEST_CASE("ParallelChunkCodec releases a throwing vector sink before error aggre
     ticket.forwardReturn();
     return bytes;
   };
-  const auto sink = [](usize, std::vector<std::byte>&&) { throw std::runtime_error("throwing vector sink"); };
+  const auto sink = [](usize, const std::vector<std::byte>&) { throw std::runtime_error("throwing vector sink"); };
   CHECK_THROWS_AS(ParallelLoadChunks<std::vector<std::byte>>(selected, loader, sink), std::runtime_error);
   const auto after = GetCodecOwnershipStateForTesting();
   REQUIRE(after.error_aggregations == before.error_aggregations + 1);
@@ -2382,7 +2382,7 @@ TEST_CASE("ParallelChunkCodec labels a non-codec vector return as unobserved", "
   auto restore = MakeScopeGuard([&]() noexcept { (void)SetCodecIoObserverForTesting(previous); });
   const std::array<uint64, 1> selected{0};
   const auto loader = [](uint64) { return std::vector<std::byte>(64); };
-  const auto sink = [](usize, std::vector<std::byte>&& bytes) { REQUIRE(bytes.size() == 64); };
+  const auto sink = [](usize, const std::vector<std::byte>& bytes) { REQUIRE(bytes.size() == 64); };
   ParallelLoadChunks<std::vector<std::byte>>(selected, loader, sink);
   const auto after = GetCodecOwnershipStateForTesting();
   REQUIRE(after.unobserved_returns == before.unobserved_returns + 1);

@@ -228,7 +228,7 @@ ConversionState ConversionChecks(TempT temp)
 }
 
 template <class OutputT>
-Result<OutputT> FormatErrorMessage(std::string&& prefix, ConversionState convState)
+Result<OutputT> FormatErrorMessage(const std::string& prefix, ConversionState convState)
 {
   if(convState == ConversionState::Underflow)
   {
