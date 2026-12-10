@@ -13,6 +13,8 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
+#include <tuple>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -165,6 +167,75 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Eight Vertices", "[SimplnxCore][W
   REQUIRE(std::string(contents.begin(), contents.end()) == expected);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[SimplnxCore][WriteLAMMPSFileFilter]")
+{
+  const usize vertexCount = GENERATE(as<usize>{}, 0, 3);
+  CAPTURE(vertexCount);
+  DataStructure dataStructure;
+  CreateVertexGeometryAction createGeometry(k_VertexGeom, vertexCount, constants::k_VertexDataWithSpaces, VertexGeom::k_SharedVertexListName);
+  const auto geometryResult = createGeometry.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(geometryResult);
+  CreateArrayAction createLabels(DataType::int32, {vertexCount}, {1}, k_AtomLabelsGeom);
+  const auto labelsResult = createLabels.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
+  if(vertexCount != 0)
+  {
+    auto& coords = dataStructure.getDataRefAs<Float32ArrayType>(k_VertexGeom.createChildPath(VertexGeom::k_SharedVertexListName));
+    const std::array<float32, 9> xyz = {-1.0F, 2.0e9F, 4.0F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
+    const auto writeResult = coords.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(xyz.data(), xyz.size()));
+    SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+    dataStructure.getDataRefAs<Int32ArrayType>(k_AtomLabelsGeom).fill(1);
+  }
+
+  const fs::path output = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "LAMMPSBounds.txt";
+  auto cleanup = MakeScopeGuard([&output]() noexcept {
+    std::error_code error;
+    fs::remove(output, error);
+  });
+  {
+    std::ofstream previous(output);
+    REQUIRE(previous.is_open());
+    previous << "previous export";
+  }
+
+  const WriteLAMMPSFileFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(WriteLAMMPSFileFilter::k_OutputFile_Key, std::make_any<fs::path>(output));
+  args.insertOrAssign(WriteLAMMPSFileFilter::k_VertexGeomPath, std::make_any<DataPath>(k_VertexGeom));
+  args.insertOrAssign(WriteLAMMPSFileFilter::k_AtomLabelsPath_Key, std::make_any<DataPath>(k_AtomLabelsGeom));
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  const auto bytes = ReadIn(output);
+  const std::string contents(bytes.begin(), bytes.end());
+  if(vertexCount == 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().front().code == -77461);
+    CHECK(contents == "previous export");
+    return;
+  }
+
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const std::string header = "atom types\n";
+  const auto offset = contents.find(header);
+  REQUIRE(offset != std::string::npos);
+  std::istringstream bounds(contents.substr(offset + header.size()));
+  for(const auto& [axis, expectedLo, expectedHi] : {std::tuple{'x', -10.0, -1.0}, std::tuple{'y', 2.0e9, 3.0e9}, std::tuple{'z', -3.0, 4.0}})
+  {
+    CAPTURE(axis);
+    float64 lo = 0;
+    float64 hi = 0;
+    std::string loName;
+    std::string hiName;
+    REQUIRE(static_cast<bool>(bounds >> lo >> hi >> loName >> hiName));
+    CHECK(loName == fmt::format("{}lo", axis));
+    CHECK(hiName == fmt::format("{}hi", axis));
+    CHECK(lo == expectedLo);
+    CHECK(hi == expectedHi);
+  }
 }
 
 TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteLAMMPSFileFilter][BackwardsCompatibility]")
