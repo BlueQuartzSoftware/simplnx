@@ -305,30 +305,4 @@ bool ObjectIO::hasAttribute(const std::string& attributeName) const
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return H5Aexists(selfId, attributeName.c_str()) > 0;
 }
-
-usize ObjectIO::GetNumElementsInAttributeLocked(hid_t attribId)
-{
-  const DatatypeIdHandle attrType{H5Aget_type(attribId)};
-  const DataspaceIdHandle space{H5Aget_space(attribId)};
-  if(!space.isValid())
-  {
-    return 1;
-  }
-  if(support::GetTypeFromIdLocked(attrType.get()) == Type::string)
-  {
-    return H5Tget_size(attrType.get());
-  }
-  const int rank = H5Sget_simple_extent_ndims(space.get());
-  if(rank < 0)
-  {
-    return 0;
-  }
-  std::vector<hsize_t> dims(rank);
-  if(H5Sget_simple_extent_dims(space.get(), dims.data(), nullptr) < 0)
-  {
-    std::cout << "Error Getting Attribute dims" << '\n';
-    return 0;
-  }
-  return std::accumulate(dims.cbegin(), dims.cend(), hsize_t{1}, std::multiplies<>());
-}
 } // namespace nx::core::hdf5
