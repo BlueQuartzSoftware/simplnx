@@ -563,8 +563,8 @@ Result<> ReadCSVFileFilter::executeImpl(DataStructure& dataStructure, const Argu
     }
   }
 
-  return ReadCSVFile().ReadFile(dataStructure, readCSVData.input_file_path, readCSVData.start_import_row, headers, readCSVData.data_types, readCSVData.skipped_array_mask, groupPath, tupleDims,
-                                readCSVData.delimiters, readCSVData.consecutive_delimiters, shouldCancel, messageHandler);
+  return ReadCSVFile::ReadFile(dataStructure, readCSVData.input_file_path, readCSVData.start_import_row, headers, readCSVData.data_types, readCSVData.skipped_array_mask, groupPath, tupleDims,
+                               readCSVData.delimiters, readCSVData.consecutive_delimiters, shouldCancel, messageHandler);
 }
 
 namespace
