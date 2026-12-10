@@ -82,13 +82,14 @@ parameters have a `linkParameters()` call for each mode that uses them.
 **Pattern to use**
 
 ```cpp
-params.insert(std::make_unique<Float32Parameter>(k_HatchSpacing_Key, "Hatch Spacing",
-    "Distance between adjacent scan lines.", 0.14F, Float32Parameter::Bounds::Positive()));
+using BoundsType = Float32ParameterType::BoundsType;
+params.insert(std::make_unique<Float32ParameterType>(k_HatchSpacing_Key, "Hatch Spacing",
+    "Distance between adjacent scan lines.", 0.14F, BoundsType::Positive()));
 ```
 
-Use `Bounds::AtLeast(1)` for integer counts that start at one. Use `Bounds::NonNegative()` when zero is valid.
+Use `BoundsType::AtLeast(1)` for integer counts that start at one. Use `BoundsType::NonNegative()` when zero is valid.
 For a range with an exclusive lower end and an upper end, chain `andAtMost()` or `andLessThan()`, for example
-`Bounds::GreaterThan(0.0F).andAtMost(180.0F)`.
+`BoundsType::GreaterThan(0.0F).andAtMost(180.0F)`.
 Keep supported no-op values, such as zero iterations, valid.
 Keep parameter combinations, size products, and checks on available geometry metadata in `preflightImpl()`.
 Check values that depend on the final geometry in execute.

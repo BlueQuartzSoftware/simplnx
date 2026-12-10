@@ -498,11 +498,14 @@ Result<> ComputeGBCDMetricBased::operator()()
     }
   }
 
-  // Add points at the equator for better performance of some plotting tools
-  const auto numSteps = static_cast<usize>(std::floor(constants::k_2PiD / planeResolution));
+  // Add points at the equator for better performance of some plotting tools.
+  // Count whole steps with a small tolerance and clamp to 2 pi, so 360 degrees is sampled when the plane resolution
+  // divides it: in radians the quotient can fall a few ulps short of a whole number (360 / 3 gives 119.99999999999999).
+  constexpr float64 k_StepCountTolerance = 1.0e-9;
+  const auto numSteps = static_cast<usize>(std::floor((constants::k_2PiD / planeResolution) + k_StepCountTolerance));
   for(usize i = 0; i <= numSteps; ++i)
   {
-    const float64 phi = static_cast<float64>(i) * planeResolution;
+    const float64 phi = std::min(static_cast<float64>(i) * planeResolution, constants::k_2PiD);
     samplePtsX.push_back(std::cos(phi));
     samplePtsY.push_back(std::sin(phi));
     samplePtsZ.push_back(0.0);

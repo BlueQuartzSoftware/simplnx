@@ -12,9 +12,13 @@
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 #include "OrientationAnalysisTestUtils.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string>
+#include <vector>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -42,6 +46,60 @@ const DataPath k_ExemplarDistributionPath({"6_6_distribution"});
 const DataPath k_ExemplarErrorPath({"6_6_errors"});
 const DataPath k_ComputedDistributionPath({"NX_distribution"});
 const DataPath k_ComputedErrorPath({"NX_errors"});
+
+// Number of sample points, and so of data records, in the 6.6 exemplar output files.
+constexpr usize k_NumExemplarRecords = 3052;
+
+// Tolerance, in degrees, for comparing output angles. Equator sample points have an elevation of exactly 0, and the
+// nearest golden-section spiral point lies far above this.
+constexpr float64 k_AngleTolerance = 1.0e-6;
+
+/**
+ * @brief Counts the data records in a GBCD or GBPD output file: every non-blank line after the one header line.
+ *
+ * ReadTextDataArray reads only the number of tuples it is given and ignores any records after them, so the tests
+ * count the records through the end of the file to catch extra or missing sample points.
+ */
+usize CountDataRecords(const fs::path& filePath)
+{
+  std::ifstream inStream(filePath);
+  REQUIRE(inStream.is_open());
+  std::string line;
+  std::getline(inStream, line); // header line
+  usize count = 0;
+  while(std::getline(inStream, line))
+  {
+    if(line.find_first_not_of(" \t\r") != std::string::npos)
+    {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * @brief Returns the azimuth, in degrees, of every record of a GBCD output file that lies on the equator.
+ */
+std::vector<float64> ReadEquatorAzimuths(const fs::path& filePath)
+{
+  std::ifstream inStream(filePath);
+  REQUIRE(inStream.is_open());
+  std::string line;
+  std::getline(inStream, line); // header line
+  std::vector<float64> azimuths;
+  float64 azimuth = 0.0;
+  float64 elevation = 0.0;
+  float64 value = 0.0;
+  while(inStream >> azimuth >> elevation >> value)
+  {
+    if(std::fabs(elevation) < k_AngleTolerance)
+    {
+      azimuths.push_back(azimuth);
+    }
+  }
+  REQUIRE(inStream.eof());
+  return azimuths;
+}
 } // namespace
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execution", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
@@ -106,7 +164,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
       Arguments args;
       args.insertOrAssign(read_text_data_array_filter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(exemplarDistOutput));
       args.insertOrAssign(read_text_data_array_filter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(nx::core::NumericType::float32));
-      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(3052)}}));
+      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(k_NumExemplarRecords)}}));
       args.insertOrAssign(read_text_data_array_filter::k_NComp_Key, std::make_any<uint64>(3));
       args.insertOrAssign(read_text_data_array_filter::k_NSkipLines_Key, std::make_any<uint64>(1));
       args.insertOrAssign(read_text_data_array_filter::k_DelimiterChoice_Key, std::make_any<ChoicesParameter::ValueType>(2));
@@ -120,7 +178,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
       Arguments args;
       args.insertOrAssign(read_text_data_array_filter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(exemplarErrorsOutput));
       args.insertOrAssign(read_text_data_array_filter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(nx::core::NumericType::float32));
-      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(3052)}}));
+      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(k_NumExemplarRecords)}}));
       args.insertOrAssign(read_text_data_array_filter::k_NComp_Key, std::make_any<uint64>(3));
       args.insertOrAssign(read_text_data_array_filter::k_NSkipLines_Key, std::make_any<uint64>(1));
       args.insertOrAssign(read_text_data_array_filter::k_DelimiterChoice_Key, std::make_any<ChoicesParameter::ValueType>(2));
@@ -134,7 +192,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
       Arguments args;
       args.insertOrAssign(read_text_data_array_filter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedDistOutput));
       args.insertOrAssign(read_text_data_array_filter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(nx::core::NumericType::float32));
-      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(3052)}}));
+      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(k_NumExemplarRecords)}}));
       args.insertOrAssign(read_text_data_array_filter::k_NComp_Key, std::make_any<uint64>(3));
       args.insertOrAssign(read_text_data_array_filter::k_NSkipLines_Key, std::make_any<uint64>(1));
       args.insertOrAssign(read_text_data_array_filter::k_DelimiterChoice_Key, std::make_any<ChoicesParameter::ValueType>(2));
@@ -148,7 +206,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
       Arguments args;
       args.insertOrAssign(read_text_data_array_filter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedErrorsOutput));
       args.insertOrAssign(read_text_data_array_filter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(nx::core::NumericType::float32));
-      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(3052)}}));
+      args.insertOrAssign(read_text_data_array_filter::k_NTuples_Key, std::make_any<DynamicTableParameter::ValueType>(DynamicTableInfo::TableDataType{{static_cast<double>(k_NumExemplarRecords)}}));
       args.insertOrAssign(read_text_data_array_filter::k_NComp_Key, std::make_any<uint64>(3));
       args.insertOrAssign(read_text_data_array_filter::k_NSkipLines_Key, std::make_any<uint64>(1));
       args.insertOrAssign(read_text_data_array_filter::k_DelimiterChoice_Key, std::make_any<ChoicesParameter::ValueType>(2));
@@ -158,6 +216,12 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
       SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
     }
   }
+
+  // The reader above stops after k_NumExemplarRecords tuples, so check that every file ends there.
+  REQUIRE(CountDataRecords(exemplarDistOutput) == k_NumExemplarRecords);
+  REQUIRE(CountDataRecords(exemplarErrorsOutput) == k_NumExemplarRecords);
+  REQUIRE(CountDataRecords(computedDistOutput) == k_NumExemplarRecords);
+  REQUIRE(CountDataRecords(computedErrorsOutput) == k_NumExemplarRecords);
 
   // compare results
   unit_test::CompareArrays<float32>(dataStructure, k_ExemplarDistributionPath, k_ComputedDistributionPath);
@@ -353,4 +417,53 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Zero Fixed Misorie
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors()[0].code == k_ExpectedCode);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Equator Includes Both Endpoints", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
+{
+  const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "compute_gbcd_metric_based.tar.gz", "compute_gbcd_metric_based");
+
+  auto exemplarInputFilePath = fs::path(fmt::format("{}/compute_gbcd_metric_based/compute_gbcd_metric_based.dream3d", unit_test::k_TestFilesDir));
+  DataStructure dataStructure = unit_test::LoadDataStructure(exemplarInputFilePath);
+
+  const fs::path computedDistOutput(fmt::format("{}/computed_gbcd_equator_distribution_1.dat", unit_test::k_BinaryTestOutputDir));
+  const fs::path computedErrorsOutput(fmt::format("{}/computed_gbcd_equator_distribution_errors_1.dat", unit_test::k_BinaryTestOutputDir));
+
+  // Limiting Distances choice 6 is {8 degrees for misorientations, 8 degrees for planes}. 360 / 8 = 45 steps, so the
+  // equator gets 46 sample points from 0 through 360 degrees. The earlier floating-point loop stopped at 352 degrees.
+  constexpr ChoicesParameter::ValueType k_EightDegreeChoice = 6;
+  constexpr usize k_ExpectedEquatorPoints = 46;
+
+  const ComputeGBCDMetricBasedFilter filter;
+  Arguments args;
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_PhaseOfInterest_Key, std::make_any<int32>(1));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_MisorientationRotation_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{1.0f, 1.0f, 1.0f, 60.0f}));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_ChosenLimitDists_Key, std::make_any<ChoicesParameter::ValueType>(k_EightDegreeChoice));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(100));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_ExcludeTripleLines_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_DistOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedDistOutput));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_ErrOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedErrorsOutput));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SaveRelativeErr_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_TriangleGeometryPath_Key, std::make_any<DataPath>(k_TriangleDataContainerPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NodeTypesArrayPath_Key, std::make_any<DataPath>(k_NodeTypesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(k_FaceLabelsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(k_FaceNormalsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceAreasArrayPath_Key, std::make_any<DataPath>(k_FaceAreasPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFeatureFaceLabelsArrayPath_Key, std::make_any<DataPath>(k_FeatureFaceLabelsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(k_AvgEulerAnglesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_PhasesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
+
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
+
+  const std::vector<float64> equatorAzimuths = ReadEquatorAzimuths(computedDistOutput);
+  REQUIRE(equatorAzimuths.size() == k_ExpectedEquatorPoints);
+
+  // The output gives azimuths from atan2, so the 0 and 360 degree endpoints both appear at an azimuth of about 0.
+  const auto numAtZero = std::ranges::count_if(equatorAzimuths, [](float64 azimuth) { return std::fabs(azimuth) < k_AngleTolerance; });
+  REQUIRE(numAtZero == 2);
 }

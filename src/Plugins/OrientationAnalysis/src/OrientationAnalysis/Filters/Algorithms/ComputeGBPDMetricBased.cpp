@@ -27,20 +27,26 @@ using LaueOpsContainerType = std::vector<LaueOpsShPtrType>;
 
 namespace
 {
+// Fraction of a step by which (end - start) / step may fall short of a whole number and still count that step.
+// Converting degrees to radians leaves the quotient a few ulps off: 45 degrees / 3 degrees gives 14.999999999999998.
+constexpr float64 k_StepCountTolerance = 1.0e-9;
+
 /**
  * @brief Calls appendSample for each angle start + i * step that is at most end, with i counting up from 0.
  *
  * An integer counter replaces a floating-point loop variable, so rounding does not build up over the loop.
- * Calls nothing when end is less than start. The step must be greater than zero.
+ * A last angle that lies within k_StepCountTolerance of a step past end is passed as end, so an endpoint that is a
+ * whole number of steps from start is always sampled. Calls nothing when end is less than start. The step must be
+ * greater than zero.
  */
 template <typename Function>
 void ForEachSampleAngle(float64 start, float64 end, float64 step, Function appendSample)
 {
   // Keep the bound in floating point. A small positive step can give a quotient larger than usize.
-  const float64 numSteps = std::floor((end - start) / step);
+  const float64 numSteps = std::floor(((end - start) / step) + k_StepCountTolerance);
   for(usize i = 0; static_cast<float64>(i) <= numSteps; ++i)
   {
-    appendSample(start + static_cast<float64>(i) * step);
+    appendSample(std::min(start + (static_cast<float64>(i) * step), end));
   }
 }
 } // namespace
