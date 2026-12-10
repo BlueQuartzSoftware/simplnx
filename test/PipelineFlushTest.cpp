@@ -301,7 +301,10 @@ private:
 class InterfaceCompletionNode : public PipelineFilter
 {
 public:
-  using PipelineFilter::PipelineFilter;
+  InterfaceCompletionNode(IFilter::UniquePointerType filter, Arguments args)
+  : PipelineFilter(std::move(filter), std::move(args))
+  {
+  }
 
   ~InterfaceCompletionNode() override = default;
   InterfaceCompletionNode(const InterfaceCompletionNode&) = delete;

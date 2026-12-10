@@ -923,7 +923,7 @@ Result<> WriteStlFile::operator()()
   return m_Result;
 }
 
-void WriteStlFile::sendThreadSafeProgressMessage(Result<>&& result)
+void WriteStlFile::sendThreadSafeProgressMessage(Result<> result)
 {
   std::lock_guard<std::mutex> guard(m_ProgressMessageMutex);
 

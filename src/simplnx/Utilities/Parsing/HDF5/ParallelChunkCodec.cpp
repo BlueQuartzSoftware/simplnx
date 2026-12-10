@@ -923,7 +923,7 @@ void ParallelChunkCodec::inflateChunksIntoSpan(nonstd::span<std::byte> out, nons
   };
 
   // Distinct chunk indices give tasks disjoint scatter regions without an output lock.
-  auto sink = [&](usize localIndex, std::vector<std::byte>&& bytes) {
+  auto sink = [&](usize localIndex, const std::vector<std::byte>& bytes) {
     const Extent bounds = GetChunkBounds(flatChunkIndices[localIndex], m_TupleShape, m_ChunkShape);
     scatter(bounds, bytes);
   };

@@ -101,7 +101,7 @@ public:
    * The first error is kept so that a later worker cannot bury the original cause,
    * while every warning from every worker is collected.
    */
-  void sendThreadSafeProgressMessage(Result<>&& result);
+  void sendThreadSafeProgressMessage(Result<> result);
 
   /**
    * @brief Returns a copy of the latched worker result.
