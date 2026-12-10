@@ -272,22 +272,4 @@ std::string SIMPLNX_EXPORT StringForHDFType(hid_t dataTypeIdentifier);
  */
 std::string SIMPLNX_EXPORT GetNameFromFilterType(H5Z_filter_t id);
 
-/**
- * @brief Returns the process-wide HDF5 API mutex.
- * @return Immortal non-recursive mutex shared by all simplnx HDF5 call sites.
- *
- * The configured HDF5 library is not thread-safe. Threads serialize HDF5 C API
- * calls with this single lock. A second lock would not protect the same library state.
- *
- * SIMPLNX_H5SUPPORT_MUTEX_LOCK() uses this mutex when mutex support is enabled. Direct
- * HDF5 call sites must explicitly acquire the same mutex.
- *
- * The mutex is non-recursive. Hold it only around leaf HDF5 calls. Do not call a
- * helper that acquires it or perform compression while the lock is held.
- *
- * Heap allocation intentionally keeps the mutex alive during static destruction,
- * when an HDF5 handle can still close.
- */
-SIMPLNX_EXPORT std::mutex& ApiLock();
-
 } // namespace nx::core::hdf5::support
