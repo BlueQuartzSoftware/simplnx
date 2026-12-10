@@ -2,54 +2,20 @@
 
 #include "simplnx/DataStructure/IDataStore.hpp"
 
+#include <algorithm>
+
 namespace
 {
 // -----------------------------------------------------------------------------
 bool CheckStoresInMemory(const nx::core::IParallelAlgorithm::AlgorithmStoresType& stores)
 {
-  if(stores.empty())
-  {
-    return true;
-  }
-
-  for(const auto* storePtr : stores)
-  {
-    if(storePtr == nullptr)
-    {
-      continue;
-    }
-
-    if(storePtr->getStoreType() == nx::core::IDataStore::StoreType::OutOfCore)
-    {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::none_of(stores, [](const auto* storePtr) { return storePtr != nullptr && storePtr->getStoreType() == nx::core::IDataStore::StoreType::OutOfCore; });
 }
 
 // -----------------------------------------------------------------------------
 bool CheckArraysInMemory(const nx::core::IParallelAlgorithm::AlgorithmArraysType& arrays)
 {
-  if(arrays.empty())
-  {
-    return true;
-  }
-
-  for(const auto* arrayPtr : arrays)
-  {
-    if(arrayPtr == nullptr)
-    {
-      continue;
-    }
-
-    if(arrayPtr->getIDataStoreRef().getStoreType() == nx::core::IDataStore::StoreType::OutOfCore)
-    {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::none_of(arrays, [](const auto* arrayPtr) { return arrayPtr != nullptr && arrayPtr->getIDataStoreRef().getStoreType() == nx::core::IDataStore::StoreType::OutOfCore; });
 }
 } // namespace
 

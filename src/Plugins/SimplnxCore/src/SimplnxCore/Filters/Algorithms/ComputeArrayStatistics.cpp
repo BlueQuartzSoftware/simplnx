@@ -40,25 +40,7 @@ namespace
  */
 bool CheckArraysInMemory(const nx::core::IParallelAlgorithm::AlgorithmArraysType& arrays)
 {
-  if(arrays.empty())
-  {
-    return true;
-  }
-
-  for(const auto* arrayPtr : arrays)
-  {
-    if(arrayPtr == nullptr)
-    {
-      continue;
-    }
-
-    if(arrayPtr->getIDataStoreRef().getStoreType() == nx::core::IDataStore::StoreType::OutOfCore)
-    {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::none_of(arrays, [](const auto* arrayPtr) { return arrayPtr != nullptr && arrayPtr->getIDataStoreRef().getStoreType() == nx::core::IDataStore::StoreType::OutOfCore; });
 }
 #endif
 

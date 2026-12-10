@@ -646,14 +646,7 @@ bool DirectedEdgesConflict(const std::array<IGeometry::MeshIndexType, 3>& triang
   const std::array<std::pair<IGeometry::MeshIndexType, IGeometry::MeshIndexType>, 3> neighborEdges =
       neighborUnmodified ? std::array{std::make_pair(neighbor[0], neighbor[2]), std::make_pair(neighbor[2], neighbor[1]), std::make_pair(neighbor[1], neighbor[0])} :
                            std::array{std::make_pair(neighbor[0], neighbor[1]), std::make_pair(neighbor[1], neighbor[2]), std::make_pair(neighbor[2], neighbor[0])};
-  for(const auto& triangleEdge : triangleEdges)
-  {
-    if(std::ranges::find(neighborEdges, triangleEdge) != neighborEdges.end())
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(triangleEdges, [&neighborEdges](const auto& triangleEdge) { return std::ranges::find(neighborEdges, triangleEdge) != neighborEdges.end(); });
 }
 
 /**
