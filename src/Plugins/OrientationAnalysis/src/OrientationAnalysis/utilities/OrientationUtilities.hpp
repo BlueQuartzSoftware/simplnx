@@ -18,6 +18,16 @@
 namespace nx::core::orientation_utilities
 {
 /**
+ * @brief Returns the number of spiral directions generated before selecting a hemisphere.
+ * @param hemisphereCount Requested number of sampling points on a hemisphere.
+ * @return Twice the requested count, exact for the entire Int32 parameter range.
+ */
+constexpr int64 WholeSphereSampleCount(int32 hemisphereCount)
+{
+  return 2 * static_cast<int64>(hemisphereCount);
+}
+
+/**
  *
  * @param crystalStructureType
  * @return

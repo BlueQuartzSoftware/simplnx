@@ -470,14 +470,14 @@ Result<> ComputeGBCDMetricBased::operator()()
   m_MessageHandler.sendInfoMessage("Generating sampling points");
 
   // generate "Golden Section Spiral", see http://www.softimageblog.com/archives/115
-  const int32 numSamplePtsWholeSphere = 2 * m_InputValues->num_sampl_pts; // here we generate points on the whole sphere
+  const int64 numSamplePtsWholeSphere = orientation_utilities::WholeSphereSampleCount(m_InputValues->num_sampl_pts); // here we generate points on the whole sphere
   std::vector<float64> samplePtsX(0);
   std::vector<float64> samplePtsY(0);
   std::vector<float64> samplePtsZ(0);
 
   const float64 off = 2.0 / static_cast<float64>(numSamplePtsWholeSphere);
   const float64 kConst1 = constants::k_PiD * (3.0 - std::sqrt(5.0));
-  for(int32 ptIdxWholeSph = 0; ptIdxWholeSph < numSamplePtsWholeSphere; ptIdxWholeSph++)
+  for(int64 ptIdxWholeSph = 0; ptIdxWholeSph < numSamplePtsWholeSphere; ptIdxWholeSph++)
   {
     if(getCancel())
     {
