@@ -2731,6 +2731,7 @@ TEST_CASE("C8 ReadDREAM3DFilter retains metadata warnings on unsupported policy"
   const auto originalPaths = destination.getAllDataPaths();
   ReadDREAM3DFilter filter;
   Arguments args;
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange) Exercise rejection of an unrecognized path import policy.
   args.insertOrAssign(ReadDREAM3DFilter::k_ImportFileData, Dream3dImportParameter::ImportData(path, static_cast<Dream3dImportParameter::PathImportPolicy>(99), {}));
   cache.resetStats();
   Result<> result;
