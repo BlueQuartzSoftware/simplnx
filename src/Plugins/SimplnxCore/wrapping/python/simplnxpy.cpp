@@ -94,6 +94,7 @@
 #include <string_view>
 
 #include <filesystem>
+#include <optional>
 #include <utility>
 
 using namespace nx::core;
@@ -562,12 +563,15 @@ static Result<> ExecutePipeline(Pipeline& pipeline, DataStructure& dataStructure
  * @brief Parses a DataPath for the Python constructor binding.
  * @param path DataPath text.
  * @return The parsed DataPath.
- * @pre path must contain a valid DataPath because this helper accesses Result::value().
+ * @throws std::bad_optional_access If the path cannot be parsed.
  */
 static nx::core::DataPath CreateDataPath(std::string_view path)
 {
-  auto result = DataPath::FromString(path);
-  return result.value();
+  if(auto result = DataPath::FromString(path); result.has_value())
+  {
+    return std::move(*result);
+  }
+  throw std::bad_optional_access{};
 }
 
 /**
@@ -1276,7 +1280,7 @@ PYBIND11_MODULE(simplnx, mod)
   lengthUnit.value("Fathom", IGeometry::LengthUnit::Fathom);
   lengthUnit.value("Unspecified", IGeometry::LengthUnit::Unspecified);
   lengthUnit.value("Unknown", IGeometry::LengthUnit::Unknown);
-  iGeometry.def_property_readonly("units", &IGeometry::getUnits);
+  iGeometry.def_property("units", &IGeometry::getUnits, &IGeometry::setUnits, "Length unit of the geometry. Assigning a unit leaves the coordinate values unchanged.");
 
   py::class_<IGridGeometry, IGeometry, std::shared_ptr<IGridGeometry>> iGridGeometry(mod, "IGridGeometry");
   iGridGeometry.def_property_readonly("dimensions", [](const IGridGeometry& self) { return self.getDimensions().toTuple(); });
@@ -1527,10 +1531,10 @@ PYBIND11_MODULE(simplnx, mod)
   createStringArrayAction.def(py::init<const ShapeType&, const DataPath&, const std::string&>(), "t_dims"_a, "path"_a, "initialize_value"_a = std::string(""));
 
   auto createVertexGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateVertexGeometryAction, "CreateVertexGeometryAction", IDataCreationAction);
-  createVertexGeometryAction.def(py::init<const DataPath&, IGeometry::MeshIndexType, const std::string&, const std::string&>(), "geometry_path"_a, "num_vertices"_a, "vertex_attribute_matrix_name"_a,
-                                 "shared_vertex_list_name"_a);
-  createVertexGeometryAction.def(py::init<const DataPath&, const DataPath&, const std::string&, const ArrayHandlingType&>(), "geometry_path"_a, "input_vertices_array_path"_a,
-                                 "vertex_attribute_matrix_name"_a, "array_type"_a);
+  createVertexGeometryAction.def(py::init<const DataPath&, IGeometry::MeshIndexType, const std::string&, const std::string&, IGeometry::LengthUnit>(), "geometry_path"_a, "num_vertices"_a,
+                                 "vertex_attribute_matrix_name"_a, "shared_vertex_list_name"_a, "units"_a = IGeometry::LengthUnit::Meter);
+  createVertexGeometryAction.def(py::init<const DataPath&, const DataPath&, const std::string&, const ArrayHandlingType&, IGeometry::LengthUnit>(), "geometry_path"_a, "input_vertices_array_path"_a,
+                                 "vertex_attribute_matrix_name"_a, "array_type"_a, "units"_a = IGeometry::LengthUnit::Meter);
 
   auto deleteDataAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, DeleteDataAction, "DeleteDataAction", IDataAction);
 

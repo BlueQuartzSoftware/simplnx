@@ -28,7 +28,7 @@ More specifically, this bit of code:
 
    .. code:: python
 
-      nxtest.check_filter_result(nxor.ReadAngDataFilter, result)
+      nxtest.check_filter_result(nx.CreateGeometryFilter, result)
 
 is used by the simplnx unit testing framework and should be replaced by your own
 error checking code. You are welcome to look up the function definition and use
@@ -37,8 +37,6 @@ that.
 """
 import simplnx as nx
 
-import nximageprocessing as nximgproc
-import orientationanalysis as nxor
 import simplnx_test_dirs as nxtest
 
 import numpy as np
@@ -69,6 +67,8 @@ nxtest.check_filter_result(nx.CreateGeometryFilter, result)
 
 
 data_object = data_structure["Image Geometry"]
+# The synthetic image models 1 µm voxels. The unit labels the existing spacing.
+data_object.units = nx.IGeometry.LengthUnit.Micrometer
 print(f'data_object: {type(data_object)}')
 print(f'data_object: {data_object.type}')
 if data_object.type == nx.DataObject.DataObjectType.ImageGeom:
@@ -194,14 +194,14 @@ vertex_coords = data_structure[array_path].npview()
 file_path = nxtest.get_simplnx_source_dir() / 'test/Data/VertexCoordinates.csv'
 vertex_coords[:] = np.loadtxt(file_path, delimiter=',', skiprows=1)
 
-result = nx.CreateGeometryFilter.execute(data_structure=data_structure,
-                                         array_handling_index=1,  # Move the arrays from their original location.
-                                         output_geometry_path=nx.DataPath("Vertex Geometry"),
-                                         geometry_type_index=2,
-                                         vertex_attribute_matrix_name="Vertex Data",
-                                         vertex_list_path=nx.DataPath('Vertices'),
-                                         )
-nxtest.check_filter_result(nx.CreateGeometryFilter, result)
+# The CSV supplies XYZ coordinates without a length unit.
+vertex_action = nx.CreateVertexGeometryAction(
+    nx.DataPath("Vertex Geometry"), array_path, "Vertex Data", nx.ArrayHandlingType.Move,
+    units=nx.IGeometry.LengthUnit.Unspecified,
+)
+result = vertex_action.apply(data_structure, nx.IDataAction.Mode.Execute)
+if not result.valid():
+    raise RuntimeError(result.errors)
 
 # ------------------------------------------------------------------------------
 # Lets try a Triangle Geometry

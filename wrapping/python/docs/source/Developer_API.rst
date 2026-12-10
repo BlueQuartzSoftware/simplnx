@@ -2228,13 +2228,15 @@ Creation Actions
 
    .. code-block:: python
 
-      CreateVertexGeometryAction(geometry_path: DataPath, num_vertices: int, vertex_attribute_matrix_name: str, shared_vertex_list_name: str) -> None
-      CreateVertexGeometryAction(geometry_path: DataPath, input_vertices_array_path: DataPath, vertex_attribute_matrix_name: str, array_type: IDataCreationAction.ArrayHandlingType) -> None
+      CreateVertexGeometryAction(geometry_path: nx.DataPath, num_vertices: int, vertex_attribute_matrix_name: str, shared_vertex_list_name: str, units: nx.IGeometry.LengthUnit = nx.IGeometry.LengthUnit.Meter) -> None
+      CreateVertexGeometryAction(geometry_path: nx.DataPath, input_vertices_array_path: nx.DataPath, vertex_attribute_matrix_name: str, array_type: nx.ArrayHandlingType, units: nx.IGeometry.LengthUnit = nx.IGeometry.LengthUnit.Meter) -> None
 
    Description
    ~~~~~~~~~~~
 
-   The ``CreateVertexGeometryAction`` is used to create a vertex geometry within the data structure, either by specifying the number of vertices and a vertex data array name, or by utilizing an existing vertex data array.
+   Allocate a new array of XYZ coordinates or use an existing array. Both constructors
+   set the geometry's length unit. When reusing coordinates from another geometry,
+   pass its ``units`` property to preserve the physical scale.
 
    Inputs
    ~~~~~~
@@ -2266,8 +2268,14 @@ Creation Actions
       - **Description**: The name for the newly created vertex attribute matrix.
       - **Type**: str
    - ``array_type``
-      - **Description**: Specifies how the input array should be handled when creating new arrays in the vertex geometry. Possible values are Copy, Move, Reference, or Create.
-      - **Type**: IDataCreationAction.ArrayHandlingType
+      - **Description**: Use ``nx.ArrayHandlingType.Copy`` to copy the vertices or ``nx.ArrayHandlingType.Move`` to move the array into the new geometry.
+      - **Type**: nx.ArrayHandlingType
+
+   Both constructors:
+
+   - ``units``
+      - **Description**: Length unit of the vertex coordinates. Defaults to ``nx.IGeometry.LengthUnit.Meter``.
+      - **Type**: nx.IGeometry.LengthUnit
 
    Usage
    ~~~~~
@@ -2276,13 +2284,24 @@ Creation Actions
 
       import simplnx as nx
 
-      # Example using the first constructor to create a vertex geometry
-      output_actions = nx.OutputActions()
-      output_actions.append_action(nx.CreateVertexGeometryAction(nx.DataPath('Vertex Geometry'), 1000, 'Vertex Matrix', 'Shared Vertex List'))
+      data_structure = nx.DataStructure()
+      cloud_path = nx.DataPath(["Cloud"])
+      create_cloud = nx.CreateVertexGeometryAction(
+          cloud_path, 2, "Vertex Data", "Vertices", units=nx.IGeometry.LengthUnit.Millimeter
+      )
+      result = create_cloud.apply(data_structure, nx.IDataAction.Mode.Execute)
+      if not result.valid():
+          raise RuntimeError(result.errors)
+      cloud = data_structure[cloud_path]
+      cloud.vertices.npview()[:] = [[0, 0, 0], [1, 0, 0]]
 
-      # Example using the second constructor to create a vertex geometry using an existing array
-      vertices_path = nx.DataPath('Other Vertex Geometry/Vertices')
-      output_actions.append_action(nx.CreateVertexGeometryAction(nx.DataPath('Vertex Geometry'), vertices_path, 'Vertex Matrix', nx.IDataCreationAction.ArrayHandlingType.Reference))
+      copy_cloud = nx.CreateVertexGeometryAction(
+          nx.DataPath(["Cloud Copy"]), nx.DataPath(["Cloud", "Vertices"]),
+          "Vertex Data", nx.ArrayHandlingType.Copy, units=cloud.units,
+      )
+      result = copy_cloud.apply(data_structure, nx.IDataAction.Mode.Execute)
+      if not result.valid():
+          raise RuntimeError(result.errors)
 
 .. _CreateEdgeGeometryAction:
 .. py:class:: CreateEdgeGeometryAction
