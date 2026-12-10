@@ -686,7 +686,7 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   for(uint32_t row = 0; row < h; row++)
   {
     const uint8_t* rowDataPtr = buffer.data() + (static_cast<usize>(row) * rowBytes);
-    // libtiff does not modify the row, but its C API accepts a non-const pointer.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
     if(TIFFWriteScanline(tiffPtr, const_cast<uint8_t*>(rowDataPtr), row) < 0)
     {
       return MakeErrorResult(k_ErrorWriteFailed, fmt::format("Failed to write scanline {} to TIFF '{}': {}", row, pathStr, tiffFile.errorMessage()));

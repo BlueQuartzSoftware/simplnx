@@ -526,6 +526,7 @@ std::vector<uint8_t> ZlibCompress(const std::vector<uint8_t>& data)
   z_stream zs{};
   REQUIRE(deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15, 8, Z_DEFAULT_STRATEGY) == Z_OK);
   std::vector<uint8_t> out(deflateBound(&zs, static_cast<uLong>(data.size())));
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) zlib reads next_in through a legacy mutable pointer.
   zs.next_in = const_cast<Bytef*>(data.data());
   zs.avail_in = static_cast<uInt>(data.size());
   zs.next_out = out.data();
