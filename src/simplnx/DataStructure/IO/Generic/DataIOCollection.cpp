@@ -105,14 +105,7 @@ Result<std::unique_ptr<ITemporaryRecordStore>> DataIOCollection::createTemporary
 
 bool DataIOCollection::hasDataStoreCreationFunction(const std::string& type) const
 {
-  for(const auto& [ioType, ioManager] : m_ManagerMap)
-  {
-    if(ioManager->hasDataStoreCreationFnc(type))
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(m_ManagerMap, [&type](const auto& entry) { return entry.second->hasDataStoreCreationFnc(type); });
 }
 std::unique_ptr<IDataStore> DataIOCollection::createDataStore(const std::string& type, DataType dataType, const ShapeType& tupleShape, const ShapeType& componentShape,
                                                               const std::optional<ShapeType>& chunkShapeHint, DataStoreInitializationMode initializationMode)
@@ -148,14 +141,7 @@ std::unique_ptr<IListStore> DataIOCollection::createListStore(const std::string&
 
 bool DataIOCollection::hasStringStoreCreationFnc(const std::string& type) const
 {
-  for(const auto& [ioType, ioManager] : m_ManagerMap)
-  {
-    if(ioManager->hasStringStoreCreationFnc(type))
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(m_ManagerMap, [&type](const auto& entry) { return entry.second->hasStringStoreCreationFnc(type); });
 }
 
 std::unique_ptr<AbstractStringStore> DataIOCollection::createStringStore(const std::string& type, const ShapeType& tupleShape)
@@ -182,14 +168,7 @@ void DataIOCollection::finalizeStores(DataStructure& dataStructure)
 
 bool DataIOCollection::anyManagerFinalizesImport() const
 {
-  for(const auto& [ioType, ioManager] : m_ManagerMap)
-  {
-    if(ioManager->finalizesImport())
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(m_ManagerMap, [](const auto& entry) { return entry.second->finalizesImport(); });
 }
 
 std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::FileIO& fileReader)

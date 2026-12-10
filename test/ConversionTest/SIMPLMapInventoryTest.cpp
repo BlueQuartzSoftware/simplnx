@@ -6,6 +6,8 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
+#include <algorithm>
+
 #include <filesystem>
 #include <fmt/format.h>
 #include <iostream>
@@ -26,15 +28,8 @@ bool HasBackwardsCompatFixture(const std::string& filterName)
 {
   // Check all plugin directories for a 6_5 fixture
   // Includes both in-tree plugins and known external plugins
-  for(const auto& pluginDir : nx::core::unit_test::k_PluginSourceDirs)
-  {
-    fs::path fixturePath = pluginDir / "test" / "simpl_conversion" / "6_5" / (filterName + ".json");
-    if(fs::exists(fixturePath))
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(nx::core::unit_test::k_PluginSourceDirs,
+                             [&filterName](const auto& pluginDir) { return fs::exists(pluginDir / "test" / "simpl_conversion" / "6_5" / (filterName + ".json")); });
 }
 } // namespace
 

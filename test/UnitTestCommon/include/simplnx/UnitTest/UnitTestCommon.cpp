@@ -369,14 +369,7 @@ uint64 ParseOctal(const char* data, size_t length)
  */
 bool IsZeroBlock(const std::array<char, 512>& block)
 {
-  for(char c : block)
-  {
-    if(c != '\0')
-    {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::all_of(block, [](char c) { return c == '\0'; });
 }
 
 /**
