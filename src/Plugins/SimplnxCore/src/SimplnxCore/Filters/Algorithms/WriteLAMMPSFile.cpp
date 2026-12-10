@@ -40,6 +40,7 @@ Result<> WriteLAMMPSFile::operator()()
   const AbstractDataStore<VertexGeom::SharedVertexListType::value_type>& verts = vertexGeom->getVertices()->getDataStoreRef();
 
   const usize numVerts = verts.getNumberOfTuples();
+  // An upstream filter can report zero vertices in preflight and populate them during execution.
   if(numVerts == 0)
   {
     return MakeErrorResult(k_EmptyVertexGeometry,
