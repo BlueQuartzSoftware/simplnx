@@ -342,15 +342,15 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Chunk Boundaries", "[Orientat
   GbcdBoundaryFixture compactFixture = CreateGbcdBoundaryFixture(k_CompactContributorFaceIndices.size(), k_CompactContributorFaceIndices, k_ContributorIndices);
   ExecuteGbcd(compactFixture);
   REQUIRE_NOTHROW(compactFixture.data_structure.getDataRefAs<Float64ArrayType>(compactFixture.output_path));
-  const auto& compactGbcdArrayRef = compactFixture.data_structure.getDataRefAs<Float64ArrayType>(compactFixture.output_path);
-  const std::set<usize> compactBinSet = GetPositiveGbcdBins(compactGbcdArrayRef);
+  const auto& expectedGbcdArrayRef = compactFixture.data_structure.getDataRefAs<Float64ArrayType>(compactFixture.output_path);
+  const std::set<usize> compactBinSet = GetPositiveGbcdBins(expectedGbcdArrayRef);
   REQUIRE(compactBinSet == singleFaceBinUnion);
 
   GbcdBoundaryFixture expandedFixture = CreateGbcdBoundaryFixture(k_GbcdChunkBoundaryFaceCount, k_GbcdContributorFaceIndices, k_ContributorIndices);
   ExecuteGbcd(expandedFixture);
   REQUIRE_NOTHROW(expandedFixture.data_structure.getDataRefAs<Float64ArrayType>(expandedFixture.output_path));
-  const auto& expandedGbcdArrayRef = expandedFixture.data_structure.getDataRefAs<Float64ArrayType>(expandedFixture.output_path);
-  RequireExactGbcdEquality(expandedGbcdArrayRef, compactGbcdArrayRef);
+  const auto& actualGbcdArrayRef = expandedFixture.data_structure.getDataRefAs<Float64ArrayType>(expandedFixture.output_path);
+  RequireExactGbcdEquality(actualGbcdArrayRef, expectedGbcdArrayRef);
 }
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase and Laue Index Bounds", "[OrientationAnalysis][ComputeGBCDFilter]")
