@@ -9,6 +9,13 @@ To preserve the previous default, pass ``IGeometry::LengthUnit::Micrometer`` in 
 or ``nx.IGeometry.LengthUnit.Micrometer`` in Python. For a derived grid, pass the
 source geometry's unit. For coordinates without a physical scale, use ``Unspecified``.
 
+Geometry length units in Python
+-------------------------------
+
+Assign an ``nx.IGeometry.LengthUnit`` value to ``geometry.units`` to set the unit
+label. Both Python constructors for ``CreateVertexGeometryAction`` now accept
+an optional ``units`` argument. Omitting it keeps the existing Meter default.
+
 Geometry metadata validation
 ----------------------------
 

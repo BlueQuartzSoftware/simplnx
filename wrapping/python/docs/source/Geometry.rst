@@ -10,8 +10,10 @@ of geometric features in regular cartesian space. There are three main types of 
 - Semi-Regular Grid
 - Unstructured Grids
 
-Read a geometry's length unit from its ``units`` property. It returns a value of
-``nx.IGeometry.LengthUnit``, such as ``nx.IGeometry.LengthUnit.Millimeter``.
+Read or assign a geometry's length unit with its ``units`` property. For example,
+if the vertex coordinates in an imported point cloud are in millimeters, set
+``geometry.units = nx.IGeometry.LengthUnit.Millimeter``. Assignment updates the
+unit label and leaves the coordinate values unchanged.
 
 .. _ImageGeom:
 
