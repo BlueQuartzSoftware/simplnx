@@ -10,6 +10,7 @@
 
 #include "OrientationAnalysis/Filters/ComputeGBCDMetricBasedFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
+#include "OrientationAnalysis/utilities/OrientationUtilities.hpp"
 #include "OrientationAnalysisTestUtils.hpp"
 
 #include <algorithm>
@@ -101,6 +102,14 @@ std::vector<float64> ReadEquatorAzimuths(const fs::path& filePath)
   return azimuths;
 }
 } // namespace
+
+TEST_CASE("OrientationAnalysis::Metric-based sampling: Whole-sphere count", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter][ComputeGBPDMetricBasedFilter]")
+{
+  CHECK(orientation_utilities::WholeSphereSampleCount(1) == 2);
+  CHECK(orientation_utilities::WholeSphereSampleCount(1073741823) == 2147483646LL);
+  CHECK(orientation_utilities::WholeSphereSampleCount(1073741824) == 2147483648LL);
+  CHECK(orientation_utilities::WholeSphereSampleCount(std::numeric_limits<int32>::max()) == 4294967294LL);
+}
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execution", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
 {

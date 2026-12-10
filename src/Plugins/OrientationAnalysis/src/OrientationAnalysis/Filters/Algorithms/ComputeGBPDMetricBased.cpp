@@ -421,7 +421,7 @@ Result<> ComputeGBPDMetricBased::operator()()
   m_MessageHandler.sendInfoMessage("Generating sampling points");
 
   // The golden-section spiral distributes points across the sphere.
-  const int numSamplePtsWholeSphere = 2 * m_InputValues->num_sampl_pts;
+  const int64 numSamplePtsWholeSphere = orientation_utilities::WholeSphereSampleCount(m_InputValues->num_sampl_pts);
   std::vector<float64> samplePtsXHemisphere(0);
   std::vector<float64> samplePtsYHemisphere(0);
   std::vector<float64> samplePtsZHemisphere(0);
@@ -431,7 +431,7 @@ Result<> ComputeGBPDMetricBased::operator()()
 
   const float64 off = 2.0 / static_cast<float64>(numSamplePtsWholeSphere);
   const float64 kConst1 = constants::k_PiD * (3.0 - std::sqrt(5.0));
-  for(int32 ptIdxWholeSphere = 0; ptIdxWholeSphere < numSamplePtsWholeSphere; ptIdxWholeSphere++)
+  for(int64 ptIdxWholeSphere = 0; ptIdxWholeSphere < numSamplePtsWholeSphere; ptIdxWholeSphere++)
   {
     if(getCancel())
     {
