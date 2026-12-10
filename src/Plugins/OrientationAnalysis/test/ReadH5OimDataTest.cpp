@@ -11,6 +11,8 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include <fmt/format.h>
+
 #include <catch2/catch.hpp>
 
 #include <EbsdLib/IO/TSL/AngConstants.h>
@@ -488,7 +490,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
       REQUIRE(H5Support::H5Utilities::createGroupsFromPath(header + "Phase/1", id) >= 0);
       for(const auto& key : {ebsdlib::Ang::XStar, ebsdlib::Ang::YStar, ebsdlib::Ang::ZStar})
       {
-        REQUIRE(H5Lite::writeScalarDataset<float32>(id, header + "Pattern Center Calibration/" + key, 0.5F) >= 0);
+        REQUIRE(H5Lite::writeScalarDataset<float32>(id, fmt::format("{}Pattern Center Calibration/{}", header, key), 0.5F) >= 0);
       }
       REQUIRE(H5Lite::writeScalarDataset<float32>(id, header + ebsdlib::Ang::Working_Distance, 15.0F) >= 0);
       intValue(ebsdlib::Ang::nColumns, "columns", 1);
@@ -565,7 +567,7 @@ void WriteStructuralOimFixture(const fs::path& path, const std::string& field)
     REQUIRE(H5Support::H5Utilities::createGroupsFromPath(header + "Phase/1", id) >= 0);
     for(const auto& key : {ebsdlib::Ang::XStar, ebsdlib::Ang::YStar, ebsdlib::Ang::ZStar})
     {
-      REQUIRE(H5Lite::writeScalarDataset<float32>(id, header + "Pattern Center Calibration/" + key, 0.5F) >= 0);
+      REQUIRE(H5Lite::writeScalarDataset<float32>(id, fmt::format("{}Pattern Center Calibration/{}", header, key), 0.5F) >= 0);
     }
     REQUIRE(H5Lite::writeScalarDataset<float32>(id, header + ebsdlib::Ang::Working_Distance, 15.0F) >= 0);
     intValue(ebsdlib::Ang::nColumns, "columns", field == "short" ? 2 : 1);
@@ -603,14 +605,14 @@ void WriteStructuralOimFixture(const fs::path& path, const std::string& field)
       for(const auto& name :
           {ebsdlib::Ang::Phi1, ebsdlib::Ang::Phi, ebsdlib::Ang::Phi2, ebsdlib::Ang::IQ, ebsdlib::Ang::CI, ebsdlib::Ang::XPosition, ebsdlib::Ang::YPosition, ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
       {
-        REQUIRE(H5Lite::writeVectorDataset<float32>(id, scanName + "/EBSD/Data/" + name, {1}, {0.25F}) >= 0);
+        REQUIRE(H5Lite::writeVectorDataset<float32>(id, fmt::format("{}/EBSD/Data/{}", scanName, name), {1}, {0.25F}) >= 0);
       }
       for(const auto& name : {ebsdlib::Ang::Phase})
       {
-        REQUIRE(H5Lite::writeVectorDataset<int32>(id, scanName + "/EBSD/Data/" + name, {1}, {name == ebsdlib::Ang::Phase ? 1 : 0}) >= 0);
+        REQUIRE(H5Lite::writeVectorDataset<int32>(id, fmt::format("{}/EBSD/Data/{}", scanName, name), {1}, {name == ebsdlib::Ang::Phase ? 1 : 0}) >= 0);
       }
     }
-    const std::string dataset = scanName + "/EBSD/Data/" + ebsdlib::Ang::PatternData;
+    const std::string dataset = fmt::format("{}/EBSD/Data/{}", scanName, ebsdlib::Ang::PatternData);
     if(!(scanName == "Scan2" && field == "missing"))
     {
       if(field == "type")

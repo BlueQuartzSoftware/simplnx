@@ -579,12 +579,20 @@ Result<> MergeCsv(const std::string& incoreCsv, const std::string& oocCsv, const
       row.new_ooc_ms = it->second->new_ooc_ms;
       if(!it->second->notes.empty())
       {
-        notes = notes.empty() ? it->second->notes : (notes + "; " + it->second->notes);
+        if(!notes.empty())
+        {
+          notes += "; ";
+        }
+        notes += it->second->notes;
       }
     }
     else
     {
-      notes = notes.empty() ? "no OOC row matched on filter+type" : (notes + "; no OOC row matched on filter+type");
+      if(!notes.empty())
+      {
+        notes += "; ";
+      }
+      notes += "no OOC row matched on filter+type";
     }
     row.notes = notes;
     merged.push_back(std::move(row));

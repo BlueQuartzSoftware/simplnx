@@ -20,6 +20,8 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
+#include <fmt/format.h>
+
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5OIMReader.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
@@ -242,8 +244,8 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
   std::vector<std::string> skippedChannels;
   for(const std::string& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
   {
-    const auto scanCount = static_cast<usize>(
-        std::ranges::count_if(pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
+    const auto scanCount = static_cast<usize>(std::ranges::count_if(
+        pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), fmt::format("{}/EBSD/Data/{}", scanName, name)).exists(); }));
     if(scanCount == pSelectedScanNamesValue.scan_names.size())
     {
       continue;

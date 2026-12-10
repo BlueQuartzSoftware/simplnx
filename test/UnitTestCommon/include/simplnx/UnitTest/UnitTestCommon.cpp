@@ -8,6 +8,8 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 
+#include <fmt/format.h>
+
 #include <zlib.h>
 
 #include <algorithm>
@@ -447,7 +449,7 @@ std::error_code TestFileSentinel::decompress()
     // The tar prefix starts at byte 345. The entry name starts at byte 0.
     std::string prefix(header.data() + 345, strnlen(header.data() + 345, 155));
     std::string name(header.data(), strnlen(header.data(), 100));
-    std::string entryPath = prefix.empty() ? name : (prefix + "/" + name);
+    std::string entryPath = prefix.empty() ? name : fmt::format("{}/{}", prefix, name);
 
     // A preceding GNU long-name entry replaces the fixed-width header name.
     if(!gnuLongName.empty())

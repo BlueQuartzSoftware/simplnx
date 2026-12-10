@@ -10,6 +10,8 @@
 #include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
 
+#include <fmt/format.h>
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -57,7 +59,7 @@ Result<> ValidateDataSetExtents(const std::filesystem::path& filePath, const std
   const std::string dataGroupPath = fmt::format("/{}/{}/{}", scanName, ebsdlib::H5OINA::EBSD, ebsdlib::H5OINA::Data);
   for(const auto& [dataSetName, componentCount] : k_RequiredDataSets)
   {
-    const std::string dataSetPath = dataGroupPath + "/" + dataSetName;
+    const std::string dataSetPath = fmt::format("{}/{}", dataGroupPath, dataSetName);
     std::vector<hsize_t> dims;
     H5T_class_t classType = H5T_NO_CLASS;
     usize typeSize = 0;
