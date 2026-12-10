@@ -213,7 +213,7 @@ Result<> ReadGrainMapper3D::copyPhaseInformation(const GrainMapperReader& reader
     return {};
   }
   const auto phases = reader.getPhaseVector();
-  const auto validationResult = ValidateSpaceGroups(phases, m_InputValues->input_file.string());
+  auto validationResult = ValidateSpaceGroups(phases, m_InputValues->input_file.string());
   if(validationResult.invalid())
   {
     return validationResult;

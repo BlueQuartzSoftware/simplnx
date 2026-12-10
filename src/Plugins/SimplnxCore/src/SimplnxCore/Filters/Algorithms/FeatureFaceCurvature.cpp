@@ -100,7 +100,7 @@ Result<> FeatureFaceCurvature::operator()()
   // FindNRingNeighbors requires vertex incidence before its workers start.
   const auto entryIncidenceId = triangleGeomPtr->getElementContainingVertId();
   const bool incidenceChildExisted = m_DataStructure.getData(m_InputValues->triangle_geom_path.createChildPath(TriangleGeom::k_EltsContainingVert)) != nullptr;
-  const auto incidenceResult = triangleGeomPtr->findElementsContainingVert(false);
+  auto incidenceResult = triangleGeomPtr->findElementsContainingVert(false);
   if(incidenceResult.invalid())
   {
     CleanupCreatedIncidence(m_DataStructure, *triangleGeomPtr, m_InputValues->triangle_geom_path, entryIncidenceId, incidenceChildExisted);
