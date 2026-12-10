@@ -1,5 +1,6 @@
 #include "ReadStlFile.hpp"
 
+#include "SimplnxCore/utils/ReadStlFileLayout.hpp"
 #include "SimplnxCore/utils/StlUtilities.hpp"
 
 #include "simplnx/Common/Range.hpp"
@@ -37,7 +38,8 @@ Result<> ReadStlFile::operator()()
   {
     return MakeErrorResult(stlFileCheck.error, stlFileCheck.error_message);
   }
-  const int32_t triCount = stlFileCheck.num_triangles;
+  // SanityCheckFile verifies that the triangle count and its mesh arrays fit.
+  const auto triCount = static_cast<usize>(stlFileCheck.num_triangles);
   const uintmax_t stlFileSize = stlFileCheck.file_size;
 
   // Open File
@@ -62,7 +64,7 @@ Result<> ReadStlFile::operator()()
   {
     return resizeResult;
   }
-  resizeResult = triangleGeom.resizeVertexList(static_cast<usize>(triCount) * 3);
+  resizeResult = triangleGeom.resizeVertexList(triCount * 3);
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -93,8 +95,8 @@ Result<> ReadStlFile::operator()()
   uintmax_t fileOffset = stl_constants::k_StlFixedHeaderBytes;
 
   // Check progress every 10,000 triangles to reduce work in the read loop.
-  constexpr int32_t k_ProgressStride = 10000;
-  for(int32_t t = 0; t < triCount; ++t)
+  constexpr usize k_ProgressStride = 10000;
+  for(usize t = 0; t < triCount; ++t)
   {
     if(t % k_ProgressStride == 0)
     {
@@ -144,21 +146,17 @@ Result<> ReadStlFile::operator()()
       fileOffset += attrByteCount;
     }
 
-    faceNormalsStore[3 * t + 0] = static_cast<double>(fileVert[0]);
-    faceNormalsStore[3 * t + 1] = static_cast<double>(fileVert[1]);
-    faceNormalsStore[3 * t + 2] = static_cast<double>(fileVert[2]);
-    nodes[3 * (3 * t + 0) + 0] = fileVert[3];
-    nodes[3 * (3 * t + 0) + 1] = fileVert[4];
-    nodes[3 * (3 * t + 0) + 2] = fileVert[5];
-    nodes[3 * (3 * t + 1) + 0] = fileVert[6];
-    nodes[3 * (3 * t + 1) + 1] = fileVert[7];
-    nodes[3 * (3 * t + 1) + 2] = fileVert[8];
-    nodes[3 * (3 * t + 2) + 0] = fileVert[9];
-    nodes[3 * (3 * t + 2) + 1] = fileVert[10];
-    nodes[3 * (3 * t + 2) + 2] = fileVert[11];
-    triangles[static_cast<usize>(t) * 3] = 3 * t + 0;
-    triangles[t * 3 + 1] = 3 * t + 1;
-    triangles[t * 3 + 2] = 3 * t + 2;
+    const read_stl_file_detail::TriangleOffsets offsets(t);
+    for(usize component = 0; component < 3; ++component)
+    {
+      const usize faceIndex = offsets.face + component;
+      faceNormalsStore[faceIndex] = static_cast<float64>(fileVert[component]);
+      triangles[faceIndex] = static_cast<IGeometry::MeshIndexType>(faceIndex);
+    }
+    for(usize component = 0; component < 9; ++component)
+    {
+      nodes[offsets.coordinate + component] = fileVert[3 + component];
+    }
   }
 
   return geometry_utilities::EliminateDuplicateNodes(triangleGeom, m_InputValues->scale_output ? std::optional<float32>(m_InputValues->scale_factor) : std::nullopt);
