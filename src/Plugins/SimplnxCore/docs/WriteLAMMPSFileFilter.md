@@ -12,6 +12,8 @@ The typical workflow first builds an atomistic representation of a microstructur
 
 Atom coordinates are written in the physical units of the **Vertex Geometry** (the same units as the vertex positions, typically Angstroms or nanometers for atomistic data). The *Atom Feature Labels* array assigns each atom an atom type, so atoms belonging to different grains can be distinguished in the simulation.
 
+The simulation box uses the minimum and maximum vertex coordinates on each axis. The geometry must contain at least one vertex when the filter runs.
+
 ### Example Output
 
 A LAMMPS data file begins with header lines giving the atom and type counts and the simulation box bounds, followed by an `Atoms` section listing, for each atom, its ID, type, and x/y/z coordinates:
