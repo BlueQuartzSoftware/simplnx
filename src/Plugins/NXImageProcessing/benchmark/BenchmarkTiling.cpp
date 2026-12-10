@@ -476,7 +476,7 @@ Result<> BuildTiledInput(DataStructure& dataStructure, const fs::path& realInput
 
   // NoBool: image voxel data is never boolean, and std::vector<bool> has no contiguous buffer to stream.
   const DataPath destinationArrayPath = geomPath.createChildPath(cellAmName).createChildPath(arrayName);
-  const Result<> fillResult = ExecuteDataFunctionNoBool(FillTiledFunctor{}, dataType, dataStructure, cellAmPtr->getId(), *srcArrayPtr, destinationArrayPath, params);
+  Result<> fillResult = ExecuteDataFunctionNoBool(FillTiledFunctor{}, dataType, dataStructure, cellAmPtr->getId(), *srcArrayPtr, destinationArrayPath, params);
   if(fillResult.invalid())
   {
     return fillResult;
@@ -549,7 +549,7 @@ Result<> AddTiledArray(DataStructure& dataStructure, const fs::path& realInput, 
   params.store_mode = storeMode;
 
   const DataPath destinationArrayPath = cellAmPath.createChildPath(arrayName);
-  const Result<> fillResult = ExecuteDataFunctionNoBool(FillTiledFunctor{}, srcArrayPtr->getDataType(), dataStructure, cellAmPtr->getId(), *srcArrayPtr, destinationArrayPath, params);
+  Result<> fillResult = ExecuteDataFunctionNoBool(FillTiledFunctor{}, srcArrayPtr->getDataType(), dataStructure, cellAmPtr->getId(), *srcArrayPtr, destinationArrayPath, params);
   if(fillResult.invalid())
   {
     return fillResult;
