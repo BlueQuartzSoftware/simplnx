@@ -83,13 +83,13 @@ struct ProjectionScalar
     switch(dataType)
     {
     case DataType::uint8:
-      return func.template operator()<uint8>();
+      return std::forward<FuncT>(func).template operator()<uint8>();
     case DataType::int16:
-      return func.template operator()<int16>();
+      return std::forward<FuncT>(func).template operator()<int16>();
     case DataType::uint16:
-      return func.template operator()<uint16>();
+      return std::forward<FuncT>(func).template operator()<uint16>();
     case DataType::float32:
-      return func.template operator()<float32>();
+      return std::forward<FuncT>(func).template operator()<float32>();
     default:
       return MakeErrorResult(k_UnsupportedDataType, fmt::format("Axis projection does not support DataType '{}'. Supported types: uint8, int16, uint16, float32.", DataTypeToString(dataType)));
     }
@@ -104,17 +104,17 @@ struct SignedScalar
     switch(dataType)
     {
     case DataType::int8:
-      return func.template operator()<int8>();
+      return std::forward<FuncT>(func).template operator()<int8>();
     case DataType::int16:
-      return func.template operator()<int16>();
+      return std::forward<FuncT>(func).template operator()<int16>();
     case DataType::int32:
-      return func.template operator()<int32>();
+      return std::forward<FuncT>(func).template operator()<int32>();
     case DataType::int64:
-      return func.template operator()<int64>();
+      return std::forward<FuncT>(func).template operator()<int64>();
     case DataType::float32:
-      return func.template operator()<float32>();
+      return std::forward<FuncT>(func).template operator()<float32>();
     case DataType::float64:
-      return func.template operator()<float64>();
+      return std::forward<FuncT>(func).template operator()<float64>();
     default:
       return MakeErrorResult(k_UnsupportedDataType,
                              fmt::format("SmoothingRecursiveGaussian supports only signed scalar types (int8/int16/int32/int64/float32/float64), not '{}'.", DataTypeToString(dataType)));
@@ -135,9 +135,9 @@ struct FloatingScalar
     switch(dataType)
     {
     case DataType::float32:
-      return func.template operator()<float32>();
+      return std::forward<FuncT>(func).template operator()<float32>();
     case DataType::float64:
-      return func.template operator()<float64>();
+      return std::forward<FuncT>(func).template operator()<float64>();
     default:
       return MakeErrorResult(k_UnsupportedDataType, fmt::format("This filter supports only floating-point scalar types (float32/float64), not '{}'.", DataTypeToString(dataType)));
     }

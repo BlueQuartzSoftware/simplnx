@@ -55,7 +55,7 @@ constexpr usize k_MaximumTransferValues = 65536;
  */
 template <typename T, typename Callback>
 Result<> ReadDatasetInBatches(const nx::core::hdf5::DatasetIO& datasetReader, const std::string& datasetName, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
-                              usize maximumValues, Callback&& callback, const std::function<Result<>(Result<>)>& transformReadError = {})
+                              usize maximumValues, const Callback& callback, const std::function<Result<>(Result<>)>& transformReadError = {})
 {
   const auto dimensions = datasetReader.getDimensions();
   if(dimensions.empty())

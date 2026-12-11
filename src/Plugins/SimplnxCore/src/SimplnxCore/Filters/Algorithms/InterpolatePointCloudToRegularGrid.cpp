@@ -297,7 +297,7 @@ private:
  * converter hides storage details from filter-specific output code.
  */
 template <typename RecordT, typename OutputT, typename Converter>
-Result<> WriteAccumulatorOutput(AbstractDataStore<OutputT>& outputStore, const AccumulatorStorage<RecordT>& records, usize arrayIndex, usize recordCount, Converter&& converter,
+Result<> WriteAccumulatorOutput(AbstractDataStore<OutputT>& outputStore, const AccumulatorStorage<RecordT>& records, usize arrayIndex, usize recordCount, const Converter& converter,
                                 const std::atomic_bool& shouldCancel)
 {
   const usize pageSize = std::min(recordCount, records.recordsPerPage());

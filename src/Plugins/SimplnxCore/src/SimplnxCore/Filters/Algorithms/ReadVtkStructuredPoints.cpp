@@ -51,7 +51,7 @@ constexpr StringLiteralType k_VectorsKeyword = "VECTORS";
  * next VTK header in the shared stream.
  */
 template <typename TokenHandler>
-Result<> ReadAsciiTokens(std::istream& in, usize totalTokens, const DataPath& dataArrayPath, const std::atomic_bool& shouldCancel, TokenHandler&& tokenHandler)
+Result<> ReadAsciiTokens(std::istream& in, usize totalTokens, const DataPath& dataArrayPath, const std::atomic_bool& shouldCancel, const TokenHandler& tokenHandler)
 {
   if(totalTokens == 0)
   {

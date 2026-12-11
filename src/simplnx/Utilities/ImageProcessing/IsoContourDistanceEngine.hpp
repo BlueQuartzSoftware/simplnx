@@ -175,7 +175,7 @@ inline constexpr usize k_IsoContourDirectGroupValues = usize{16} << 20;
  */
 template <class T, class Gather>
 inline void IsoContourRow(const T* previousPlaneRow, const T* previousRow, const T* row, const T* nextRow, const T* nextPlaneRow, float32* output, usize nx, IsoRealType<T> levelSet, float32 farValue,
-                          float32 negativeFar, Gather&& gather)
+                          float32 negativeFar, const Gather& gather)
 {
   using RealTType = IsoRealType<T>;
   const usize lastX = nx - 1;
@@ -670,7 +670,7 @@ private:
   }
 
   template <class SampleReal, class SampleFloat>
-  float32 evaluate2DGather(SampleReal&& sampleReal, SampleFloat&& sampleFloat, int64 x, int64 y, int64 nx, int64 ny, const double spacing[3], float32 negativeFar) const
+  float32 evaluate2DGather(const SampleReal& sampleReal, const SampleFloat& sampleFloat, int64 x, int64 y, int64 nx, int64 ny, const double spacing[3], float32 negativeFar) const
   {
     const RealTType centerValue = sampleReal(0, 0);
     float32 best = centerValue > m_LevelSet ? m_FarValue : (centerValue < m_LevelSet ? negativeFar : 0.0f);
@@ -767,7 +767,7 @@ private:
    * Relative samplers let resident and slab routes use the same kernel.
    */
   template <class SampleReal, class SampleFloat>
-  float32 evaluate3DGather(SampleReal&& sampleReal, SampleFloat&& sampleFloat, int64 x, int64 y, int64 z, int64 nx, int64 ny, int64 nz, const double spacing[3], float32 negativeFar) const
+  float32 evaluate3DGather(const SampleReal& sampleReal, const SampleFloat& sampleFloat, int64 x, int64 y, int64 z, int64 nx, int64 ny, int64 nz, const double spacing[3], float32 negativeFar) const
   {
     const RealTType centerValue = sampleReal(0, 0, 0);
     float32 best = centerValue > m_LevelSet ? m_FarValue : (centerValue < m_LevelSet ? negativeFar : 0.0f);

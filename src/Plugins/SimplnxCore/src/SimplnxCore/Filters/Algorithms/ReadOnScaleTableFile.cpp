@@ -229,7 +229,7 @@ Result<int32> ParseMaterial(std::string_view token, usize lineNumber, const std:
 
 template <class ParseToken>
 Result<> ReadSectionTokens(std::ifstream& input, std::string& line, usize& lineNumber, const std::filesystem::path& inputFile, Section section, usize expectedCount, bool stopAtSectionHeader,
-                           int32 tooShortError, ParseToken&& parseToken)
+                           int32 tooShortError, const ParseToken& parseToken)
 {
   usize parsedCount = 0;
   while(parsedCount < expectedCount && std::getline(input, line))

@@ -5,6 +5,7 @@
 #include <fmt/format.h>
 
 #include <stdexcept>
+#include <utility>
 
 namespace nx::core
 {
@@ -15,77 +16,77 @@ auto ExecuteParallelFunction(DataType dataType, ParallelRunnerT&& runner, ArgsT&
   {
     if(dataType == DataType::boolean)
     {
-      return runner.template execute<>(ClassT<bool>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<bool>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingInt8)
   {
     if(dataType == DataType::int8)
     {
-      return runner.template execute<>(ClassT<int8>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<int8>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingInt16)
   {
     if(dataType == DataType::int16)
     {
-      return runner.template execute<>(ClassT<int16>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<int16>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingInt32)
   {
     if(dataType == DataType::int32)
     {
-      return runner.template execute<>(ClassT<int32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<int32>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingInt64)
   {
     if(dataType == DataType::int64)
     {
-      return runner.template execute<>(ClassT<int64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<int64>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingUInt8)
   {
     if(dataType == DataType::uint8)
     {
-      return runner.template execute<>(ClassT<uint8>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<uint8>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingUInt16)
   {
     if(dataType == DataType::uint16)
     {
-      return runner.template execute<>(ClassT<uint16>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<uint16>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingUInt32)
   {
     if(dataType == DataType::uint32)
     {
-      return runner.template execute<>(ClassT<uint32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<uint32>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingUInt64)
   {
     if(dataType == DataType::uint64)
     {
-      return runner.template execute<>(ClassT<uint64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<uint64>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingFloat32)
   {
     if(dataType == DataType::float32)
     {
-      return runner.template execute<>(ClassT<float32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<float32>(std::forward<ArgsT>(args)...));
     }
   }
   if constexpr(ArrayTypeOptions::k_UsingFloat64)
   {
     if(dataType == DataType::float64)
     {
-      return runner.template execute<>(ClassT<float64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(ClassT<float64>(std::forward<ArgsT>(args)...));
     }
   }
 }
@@ -112,76 +113,77 @@ auto ExecuteParallelFunctor(FuncT&& func, DataType dataType, ParallelRunnerT&& r
   case DataType::boolean: {
     if constexpr(ArrayTypeOptions::k_UsingBoolean)
     {
-      return runner.template execute<>(func.template operator()<bool>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<bool>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::int8: {
     if constexpr(ArrayTypeOptions::k_UsingInt8)
     {
-      return runner.template execute<>(func.template operator()<int8>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<int8>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::int16: {
     if constexpr(ArrayTypeOptions::k_UsingInt16)
     {
-      return runner.template execute<>(func.template operator()<int16>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<int16>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::int32: {
     if constexpr(ArrayTypeOptions::k_UsingInt32)
     {
-      return runner.template execute<>(func.template operator()<int32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<int32>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::int64: {
     if constexpr(ArrayTypeOptions::k_UsingInt64)
     {
-      return runner.template execute<>(func.template operator()<int64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<int64>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::uint8: {
     if constexpr(ArrayTypeOptions::k_UsingUInt8)
     {
-      return runner.template execute<>(func.template operator()<uint8>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<uint8>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::uint16: {
     if constexpr(ArrayTypeOptions::k_UsingUInt16)
     {
-      return runner.template execute<>(func.template operator()<uint16>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<uint16>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::uint32: {
     if constexpr(ArrayTypeOptions::k_UsingUInt32)
     {
-      return runner.template execute<>(func.template operator()<uint32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<uint32>(std::forward<ArgsT>(args)...));
     }
+    break;
   }
   case DataType::uint64: {
     if constexpr(ArrayTypeOptions::k_UsingUInt64)
     {
-      return runner.template execute<>(func.template operator()<uint64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<uint64>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::float32: {
     if constexpr(ArrayTypeOptions::k_UsingFloat32)
     {
-      return runner.template execute<>(func.template operator()<float32>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<float32>(std::forward<ArgsT>(args)...));
     }
     break;
   }
   case DataType::float64: {
     if constexpr(ArrayTypeOptions::k_UsingFloat64)
     {
-      return runner.template execute<>(func.template operator()<float64>(std::forward<ArgsT>(args)...));
+      return std::forward<ParallelRunnerT>(runner).template execute<>(std::forward<FuncT>(func).template operator()<float64>(std::forward<ArgsT>(args)...));
     }
     break;
   }

@@ -339,7 +339,7 @@ bool Equivalent(const T& lhs, const T& rhs)
  */
 template <typename T, class FunctionT>
 Result<> ForEachBoxValue(const ImageGeom& imageGeom, const AbstractDataStore<T>& inputStore, const std::array<usize, 6>& voxelIndices, T* buffer, const std::atomic_bool& shouldCancel,
-                         const ScanProgressType& reportProgress, std::string_view progressLabel, FunctionT&& function)
+                         const ScanProgressType& reportProgress, std::string_view progressLabel, const FunctionT& function)
 {
   if(voxelIndices[k_MinXIndex] >= voxelIndices[k_MaxXIndex] || voxelIndices[k_MinYIndex] >= voxelIndices[k_MaxYIndex] || voxelIndices[k_MinZIndex] >= voxelIndices[k_MaxZIndex])
   {
@@ -411,7 +411,7 @@ Result<> ForEachBoxValue(const ImageGeom& imageGeom, const AbstractDataStore<T>&
  * earlier groups.
  */
 template <typename T, class FunctionT>
-Result<> ScanSortedGroups(const std::filesystem::path& path, usize count, const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress, FunctionT&& function)
+Result<> ScanSortedGroups(const std::filesystem::path& path, usize count, const std::atomic_bool& shouldCancel, const ScanProgressType& reportProgress, const FunctionT& function)
 {
   BinaryRunReader<T> reader(path, 0, count);
   std::optional<T> currentValue;
