@@ -158,6 +158,17 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: Valid Filter Execu
     args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_PhasesPath));
     args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
 
+    auto boundaryArgs = args;
+    for(const int32 count : {1, 5000, 5001, 20000})
+    {
+      CAPTURE(count);
+      boundaryArgs.insertOrAssign(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(count));
+      const auto preflight = filter.preflight(dataStructure, boundaryArgs);
+      SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+      const bool samplingWarning = std::ranges::any_of(preflight.output_actions.warnings(), [](const Warning& warning) { return warning.code == -8321; });
+      CHECK(samplingWarning == (count > 5000));
+    }
+
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
@@ -295,7 +306,9 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: InValid Filter Exe
   SECTION("Invalid Number of Sample Points")
   {
     args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_PhaseOfInterest_Key, std::make_any<int32>(1));
-    args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(0));
+    const int32 invalidCount = GENERATE(0, 20001);
+    CAPTURE(invalidCount);
+    args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(invalidCount));
     args.insertOrAssign(ComputeGBPDMetricBasedFilter::k_ErrOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedErrorsOutput));
   }
   SECTION("Invalid Phase Of Interest Value (must be > 0)")
@@ -320,11 +333,12 @@ TEST_CASE("OrientationAnalysis::ComputeGBPDMetricBasedFilter: InValid Filter Exe
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions)
-  if(args.value<int32>(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key) == 0)
+  const int32 count = args.value<int32>(ComputeGBPDMetricBasedFilter::k_NumSamplPts_Key);
+  if(count == 0 || count == 20001)
   {
     const auto& errors = preflightResult.output_actions.errors();
     REQUIRE(errors.size() == 1);
-    CHECK(errors.front().code == k_NumberBelowLowerBound);
+    CHECK(errors.front().code == (count == 0 ? k_NumberBelowLowerBound : k_NumberAboveUpperBound));
   }
 
   // Execute the filter and check the result

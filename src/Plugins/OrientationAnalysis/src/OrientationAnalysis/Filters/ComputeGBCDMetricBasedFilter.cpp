@@ -77,7 +77,7 @@ Parameters ComputeGBCDMetricBasedFilter::parameters() const
   params.insert(std::make_unique<ChoicesParameter>(k_ChosenLimitDists_Key, "Limiting Distances",
                                                    "The max angles from within which boundary segments are selected for the misorientations and plane inclinations", 2, choices));
   params.insert(std::make_unique<Int32ParameterType>(k_NumSamplPts_Key, "Number of Sampling Points (on a Hemisphere)", "The approximate number of sampling directions", 3000,
-                                                     Int32ParameterType::BoundsType::AtLeast(1)));
+                                                     Int32ParameterType::BoundsType::Between(1, 20000)));
   params.insert(std::make_unique<BoolParameter>(k_ExcludeTripleLines_Key, "Exclude Triangles Directly Neighboring Triple Lines", "If checked, only interiors of Faces are included in GBCD", false));
   params.insert(std::make_unique<BoolParameter>(k_SaveRelativeErr_Key, "Save Relative Errors Instead of Their Absolute Values",
                                                 "Whether or not to save the distribution errors as relative (if exceeds 100%, then rounded down) or absolute", false));
@@ -160,7 +160,7 @@ IFilter::PreflightResult ComputeGBCDMetricBasedFilter::preflightImpl(const DataS
   // Set some reasonable value, but allow user to use more if they know what they're doing
   if(pNumSamplePtsValue > 5000)
   {
-    resultOutputActions.warnings().push_back({-7233, "The number of sampling points is greater than 5000, but it is unlikely that many are needed"});
+    resultOutputActions.warnings().push_back({.code = -7233, .message = "The number of sampling points is greater than 5000, but it is unlikely that many are needed"});
   }
 
   if(pDistOutputFileValue == pErrOutputFileValue)

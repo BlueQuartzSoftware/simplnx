@@ -37,7 +37,7 @@ where &epsilon; is the relative error of the distribution function at a given po
 
 The **Fixed Misorientation** angle must be greater than 0 and at most 180 degrees (error -7230). The values must be finite, and the axis must not be (0, 0, 0) (error -7231).
 
-**Number of Sampling Points (on a Hemisphere)** accepts 1 to 2,147,483,647. The filter generates twice this many candidate directions on the whole sphere. Preflight warns above 5,000, because more points are rarely necessary. The run time increases with the number of points. A request for one billion points also needs tens of gigabytes of memory.
+**Number of Sampling Points (on a Hemisphere)** accepts 1 through 20,000, inclusive. The default is 3,000. Preflight warns above 5,000 because more points are rarely needed. Higher counts increase the time required to compute the distribution.
 
 ## Format of Output Files
 
