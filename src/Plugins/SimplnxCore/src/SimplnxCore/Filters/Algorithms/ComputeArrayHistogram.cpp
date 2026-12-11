@@ -175,7 +175,7 @@ public:
   }
 
   template <class FunctionT>
-  Result<> forEach(usize numValues, FunctionT&& function)
+  Result<> forEach(usize numValues, const FunctionT& function)
   {
     for(usize offset = 0; offset < numValues;)
     {

@@ -53,7 +53,7 @@ constexpr usize k_InitializationChunkValues = 65536;
  * wider than the target creates a larger one-tuple buffer. Bool uses a raw array.
  */
 template <typename T, typename ValueGenerator>
-Result<> WriteGeneratedValues(AbstractDataStore<T>& dataStore, ValueGenerator&& generateValue, const std::atomic_bool& shouldCancel)
+Result<> WriteGeneratedValues(AbstractDataStore<T>& dataStore, const ValueGenerator& generateValue, const std::atomic_bool& shouldCancel)
 {
   const usize numComponents = dataStore.getNumberOfComponents();
   const usize numTuples = dataStore.getNumberOfTuples();

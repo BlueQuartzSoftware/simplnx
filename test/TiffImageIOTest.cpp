@@ -84,7 +84,7 @@ TiffHandleType CreateTiledTiff(const fs::path& path, uint16_t samplesPerPixel, u
 }
 
 template <class GeneratorT>
-void WriteTiledUInt8(const fs::path& path, uint16_t samplesPerPixel, uint16_t photometric, uint16_t orientation, uint16_t planarConfig, GeneratorT&& generator)
+void WriteTiledUInt8(const fs::path& path, uint16_t samplesPerPixel, uint16_t photometric, uint16_t orientation, uint16_t planarConfig, const GeneratorT& generator)
 {
   TiffHandleType tiff = CreateTiledTiff(path, samplesPerPixel, 8, SAMPLEFORMAT_UINT, photometric, orientation, planarConfig);
   if(samplesPerPixel == 4)
@@ -141,7 +141,7 @@ void WriteTiledUInt8(const fs::path& path, uint16_t samplesPerPixel, uint16_t ph
 }
 
 template <class T, class GeneratorT>
-void WriteTiledScalar(const fs::path& path, uint16_t sampleFormat, GeneratorT&& generator)
+void WriteTiledScalar(const fs::path& path, uint16_t sampleFormat, const GeneratorT& generator)
 {
   static_assert(std::is_trivially_copyable_v<T>);
   TiffHandleType tiff = CreateTiledTiff(path, 1, static_cast<uint16_t>(sizeof(T) * 8), sampleFormat, PHOTOMETRIC_MINISBLACK, ORIENTATION_TOPLEFT, PLANARCONFIG_CONTIG);

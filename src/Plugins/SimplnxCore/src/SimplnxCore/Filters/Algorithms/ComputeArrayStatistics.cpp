@@ -1721,7 +1721,7 @@ bool EquivalentStatisticsValues(const T& left, const T& right)
  * @return Sort I/O, callback, or cancellation result.
  */
 template <typename T, typename RunFunction>
-Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize groupCount, const std::atomic_bool& shouldCancel, RunFunction&& runFunction)
+Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize groupCount, const std::atomic_bool& shouldCancel, const RunFunction& runFunction)
 {
   std::vector<std::byte> bytes(k_ChunkTuples * static_cast<usize>(k_StatisticsRecordSize<T>));
   std::optional<int32> currentGroup;

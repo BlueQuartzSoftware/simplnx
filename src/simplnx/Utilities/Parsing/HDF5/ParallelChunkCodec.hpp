@@ -17,6 +17,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nx::core::hdf5
@@ -384,9 +385,9 @@ SIMPLNX_EXPORT void ObserveMetadataCallForTesting(CodecIoEventForTesting event) 
  * @return The unchanged native result, including failed status.
  */
 template <typename Function>
-auto InvokeMetadataForTesting(CodecIoEventForTesting event, Function&& function) -> decltype(function())
+auto InvokeMetadataForTesting(CodecIoEventForTesting event, Function&& function) -> decltype(std::forward<Function>(function)())
 {
-  auto result = function();
+  auto result = std::forward<Function>(function)();
   ObserveMetadataCallForTesting(event);
   return result;
 }
@@ -401,10 +402,10 @@ auto InvokeMetadataForTesting(CodecIoEventForTesting event, Function&& function)
  * @return Unchanged native read status.
  */
 template <typename Function>
-auto InvokeTypedReadForTesting(const std::filesystem::path& file, std::string_view dataset, uint64 bytes, Function&& function) -> decltype(function())
+auto InvokeTypedReadForTesting(const std::filesystem::path& file, std::string_view dataset, uint64 bytes, Function&& function) -> decltype(std::forward<Function>(function)())
 {
   ObserveCodecIoForTesting(file, dataset, CodecIoEventForTesting::TypedReadAttempt, bytes, 0);
-  auto result = function();
+  auto result = std::forward<Function>(function)();
   ObserveCodecIoForTesting(file, dataset, result >= 0 ? CodecIoEventForTesting::TypedReadCompleted : CodecIoEventForTesting::TypedReadFailed, bytes, 0);
   return result;
 }
@@ -451,17 +452,17 @@ inline std::optional<uint64> CheckedTypedWriteBytesForTesting(nonstd::span<const
  * @return The unchanged native status.
  */
 template <class Function>
-auto InvokeTypedWriteForTesting(const std::filesystem::path& file, std::string_view dataset, std::optional<uint64> bytes, Function&& function) -> decltype(function())
+auto InvokeTypedWriteForTesting(const std::filesystem::path& file, std::string_view dataset, std::optional<uint64> bytes, Function&& function) -> decltype(std::forward<Function>(function)())
 {
   if(!bytes)
   {
     ObserveCodecIoForTesting(file, dataset, CodecIoEventForTesting::TypedWriteSizeInvalid, 0, 0);
-    return function();
+    return std::forward<Function>(function)();
   }
   ObserveCodecIoForTesting(file, dataset, CodecIoEventForTesting::TypedWriteAttempt, *bytes, 0);
   try
   {
-    auto result = function();
+    auto result = std::forward<Function>(function)();
     ObserveCodecIoForTesting(file, dataset, result >= 0 ? CodecIoEventForTesting::TypedWriteCompleted : CodecIoEventForTesting::TypedWriteFailed, *bytes, 0);
     return result;
   } catch(...)

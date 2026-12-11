@@ -83,7 +83,7 @@ void AppendTransferFailureContext(Result<>& failure, MakeContext&& makeContext)
 {
   try
   {
-    auto context = makeContext();
+    auto context = std::forward<MakeContext>(makeContext)();
     auto& errors = failure.errors();
     auto& extra = context.errors();
     if(extra.size() > errors.max_size() - errors.size())
