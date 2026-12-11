@@ -216,9 +216,15 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
 {
   std::vector<float32> xyz;
   std::string flatAxis;
+  int32 lastLabel = 1;
   SECTION("Negative, large, and sub-micro coordinates")
   {
     xyz = {-1.0F, 2.0e9F, 1.0e-8F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
+  }
+  SECTION("Nonpositive atom type")
+  {
+    xyz = {0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
+    lastLabel = GENERATE(0, -7);
   }
   SECTION("No atoms")
   {
@@ -247,7 +253,9 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
     auto& coords = dataStructure.getDataRefAs<Float32ArrayType>(k_VertexGeom.createChildPath(VertexGeom::k_SharedVertexListName));
     const auto writeResult = coords.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(xyz.data(), xyz.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-    dataStructure.getDataRefAs<Int32ArrayType>(k_AtomLabelsGeom).fill(1);
+    auto& labels = dataStructure.getDataRefAs<Int32ArrayType>(k_AtomLabelsGeom);
+    labels.fill(1);
+    labels[vertexCount - 1] = lastLabel;
   }
 
   const fs::path output = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "LAMMPSBounds.txt";
@@ -279,6 +287,15 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
     return;
   }
 
+  if(lastLabel < 1)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    const auto& error = result.result.errors().front();
+    CHECK(error.code == -77463);
+    CHECK(error.message.find(fmt::format("Atom 2 has type {}", lastLabel)) != std::string::npos);
+    CHECK(contents == "previous export");
+    return;
+  }
   if(!flatAxis.empty())
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result.result);

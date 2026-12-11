@@ -18,6 +18,7 @@ namespace
 {
 constexpr int32 k_EmptyVertexGeometry = -77461;
 constexpr int32 k_InvalidBoxExtent = -77462;
+constexpr int32 k_InvalidAtomType = -77463;
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -75,7 +76,11 @@ Result<> WriteLAMMPSFile::operator()()
     {
       return {};
     }
-    int32 atomLabel = atomLabels.getValue(i);
+    const int32 atomLabel = atomLabels.getValue(i);
+    if(atomLabel < 1)
+    {
+      return MakeErrorResult(k_InvalidAtomType, fmt::format("Atom {} has type {} in '{}'. Assign a positive atom type to each vertex.", i + 1, atomLabel, m_InputValues->atom_labels_path.toString()));
+    }
     atomTypes = std::max(atomLabel, atomTypes);
   }
 
