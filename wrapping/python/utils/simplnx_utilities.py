@@ -8,9 +8,11 @@ Usage:
     print(generate_python_pipeline(pipeline))
 """
 
+import math
 import pathlib
+import struct
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 import simplnx as nx
 import orientationanalysis as nxor
@@ -90,8 +92,6 @@ def _encode_simple_value(value: Any) -> str:
         return repr(value.as_posix())
     if isinstance(value, bool):
         return repr(value)
-    if isinstance(value, float):
-        return _encode_float(value)
     if isinstance(value, int):
         return repr(value)
     if isinstance(value, str):
@@ -101,23 +101,27 @@ def _encode_simple_value(value: Any) -> str:
     return repr(value)
 
 
-def _encode_float(value: float) -> str:
-    """Encode a float, rounding away float32 precision artifacts."""
-    for digits in (6, 8, 10):
-        rounded = round(value, digits)
-        if abs(rounded - value) < abs(value) * 1e-7 or abs(rounded - value) < 1e-12:
-            s = f"{rounded:.{digits}f}".rstrip("0").rstrip(".")
-            if "." not in s:
-                s += ".0"
-            return s
+def _encode_float32_value(value: float) -> str:
+    """Return a short literal that preserves the stored Float32 value."""
+    if not math.isfinite(value):
+        return repr(value)
+
+    for digits in range(1, 10):
+        candidate = float(f"{value:.{digits}g}")
+        try:
+            if struct.unpack("!f", struct.pack("!f", candidate))[0] == value:
+                return repr(candidate)
+        except OverflowError:
+            # Rounding to fewer digits can put a value above the Float32 limit.
+            continue
     return repr(value)
 
 
-def _encode_list(values: list) -> str:
-    """Encode a list, handling DataPath and enum elements."""
+def _encode_list(values: list, encode_item: Callable[[Any], str] = _encode_simple_value) -> str:
+    """Encode a list and wrap long expressions."""
     if not values:
         return "[]"
-    items = [_encode_simple_value(v) for v in values]
+    items = [encode_item(value) for value in values]
     joined = ", ".join(items)
     if len(joined) > 80:
         inner = ",\n    ".join(items)
@@ -132,6 +136,16 @@ def _encode_list(values: list) -> str:
 def _encode_default(name: str, value: Any, context: CodeGenContext) -> list[str]:
     """Fallback encoder using repr() with special handling for DataPath and enums."""
     return [_encode_simple_value(value)]
+
+
+def _encode_float32(name: str, value: Any, context: CodeGenContext) -> list[str]:
+    """Encode a scalar at its stored Float32 precision."""
+    return [_encode_float32_value(value)]
+
+
+def _encode_vector_float32(name: str, value: Any, context: CodeGenContext) -> list[str]:
+    """Encode each vector component at its stored Float32 precision."""
+    return [_encode_list(value, _encode_float32_value)]
 
 
 def _encode_array_threshold_set(name: str, value: Any, context: CodeGenContext) -> list[str]:
@@ -312,6 +326,8 @@ def _encode_dynamic_table(name: str, value: Any, context: CodeGenContext) -> lis
 # Maps parameter type UUID -> encoder function.
 # Parameters not in this map use _encode_default.
 _PARAMETER_CODECS: dict[nx.Uuid, Any] = {
+    nx.Uuid("e4452dfe-2f70-4833-819e-0cbbec21289b") : _encode_float32,                # Float32Parameter
+    nx.Uuid("88f231a1-7956-41f5-98b7-4471705d2805") : _encode_vector_float32,         # VectorFloat32Parameter
     nx.Uuid("e93251bc-cdad-44c2-9332-58fe26aedfbe") : _encode_array_threshold_set,     # ArrayThresholdsParameter
     nx.Uuid("aac15aa6-b367-508e-bf73-94ab6be0058b") : _encode_generated_file_list,     # GeneratedFileListParameter
     nx.Uuid("fac15aa6-b367-508e-bf73-94ab6be0058b") : _encode_read_h5ebsd,             # ReadH5EbsdFileParameter

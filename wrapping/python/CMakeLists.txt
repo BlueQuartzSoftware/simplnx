@@ -348,6 +348,12 @@ if(SIMPLNX_BUILD_PYTHON_TESTS)
     INPUT_DIR ${simplnx_SOURCE_DIR}/wrapping/python/testing
     TEST_NAMES geometry_units_test storage_contract_test
   )
+  if(TARGET nximageprocessing AND TARGET orientationanalysis)
+    CreatePythonTests(PREFIX "PY_SIMPLNX"
+      INPUT_DIR ${simplnx_SOURCE_DIR}/wrapping/python/testing
+      TEST_NAMES python_export_precision_test
+    )
+  endif()
   AddPythonTest(NAME PY_SIMPLNX_array_selection_test
     FILE ${simplnx_SOURCE_DIR}/wrapping/python/testing/array_selection_test.py
     PYTHONPATH
