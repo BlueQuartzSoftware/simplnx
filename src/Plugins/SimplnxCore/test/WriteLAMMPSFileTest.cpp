@@ -212,8 +212,27 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Eight Vertices", "[SimplnxCore][W
 
 TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[SimplnxCore][WriteLAMMPSFileFilter]")
 {
-  const usize vertexCount = GENERATE(as<usize>{}, 0, 3);
-  CAPTURE(vertexCount);
+  std::vector<float32> xyz;
+  std::string flatAxis;
+  SECTION("Negative, large, and sub-micro coordinates")
+  {
+    xyz = {-1.0F, 2.0e9F, 1.0e-8F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
+  }
+  SECTION("No atoms")
+  {
+    xyz.clear();
+  }
+  SECTION("A single atom")
+  {
+    xyz = {-1.0F, -2.0F, -3.0F};
+    flatAxis = "X";
+  }
+  SECTION("A planar cloud")
+  {
+    xyz = {-1.0F, -2.0F, -3.0F, 1.0F, -2.0F, 3.0F};
+    flatAxis = "Y";
+  }
+  const usize vertexCount = xyz.size() / 3;
   DataStructure dataStructure;
   CreateVertexGeometryAction createGeometry(k_VertexGeom, vertexCount, constants::k_VertexDataWithSpaces, VertexGeom::k_SharedVertexListName);
   const auto geometryResult = createGeometry.apply(dataStructure, IDataAction::Mode::Execute);
@@ -224,7 +243,6 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
   if(vertexCount != 0)
   {
     auto& coords = dataStructure.getDataRefAs<Float32ArrayType>(k_VertexGeom.createChildPath(VertexGeom::k_SharedVertexListName));
-    const std::array<float32, 9> xyz = {-1.0F, 2.0e9F, 1.0e-8F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
     const auto writeResult = coords.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(xyz.data(), xyz.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
     dataStructure.getDataRefAs<Int32ArrayType>(k_AtomLabelsGeom).fill(1);
@@ -255,6 +273,16 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
     REQUIRE(result.result.errors().front().code == -77461);
+    CHECK(contents == "previous export");
+    return;
+  }
+
+  if(!flatAxis.empty())
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    const auto& error = result.result.errors().front();
+    CHECK(error.code == -77462);
+    CHECK(error.message.find(flatAxis + " axis") != std::string::npos);
     CHECK(contents == "previous export");
     return;
   }
