@@ -45,22 +45,63 @@ std::vector<char> ReadIn(const fs::path& filePath)
   return {};
 }
 
-void CompareResults() // compare hash of both file strings
+void CompareResults()
 {
-  REQUIRE(fs::exists(k_WrittenFilePath));
-  REQUIRE(fs::exists(k_ExemplarFilePath));
-  const std::vector<char> exemplar = ReadIn(k_ExemplarFilePath);
-  const std::vector<char> data = ReadIn(k_WrittenFilePath);
-  for(size_t i = 0; i < 1024; i++)
+  std::ifstream reference(k_ExemplarFilePath);
+  std::ifstream actual(k_WrittenFilePath);
+  REQUIRE(reference.is_open());
+  REQUIRE(actual.is_open());
+
+  // The reference uses six decimal places. Its half-integer coordinates are exact.
+  std::string expectedLine;
+  std::string actualLine;
+  bool inAtoms = false;
+  while(std::getline(reference, expectedLine))
   {
-    if(exemplar[i] != data[i])
+    REQUIRE(static_cast<bool>(std::getline(actual, actualLine)));
+    if(expectedLine.ends_with("lo xhi") || expectedLine.ends_with("lo yhi") || expectedLine.ends_with("lo zhi"))
     {
-      std::cout << "Output difference at byte offset " << i << '\n';
-      REQUIRE(exemplar[i] == data[i]);
-      break;
+      std::istringstream expectedBounds(expectedLine);
+      std::istringstream actualBounds(actualLine);
+      float64 expectedLo = 0;
+      float64 expectedHi = 0;
+      float64 actualLo = 0;
+      float64 actualHi = 0;
+      REQUIRE(static_cast<bool>(expectedBounds >> expectedLo >> expectedHi));
+      REQUIRE(static_cast<bool>(actualBounds >> actualLo >> actualHi));
+      std::string expectedAxis;
+      std::string actualAxis;
+      std::getline(expectedBounds, expectedAxis);
+      std::getline(actualBounds, actualAxis);
+      CHECK(actualAxis == expectedAxis);
+      CHECK(actualLo == expectedLo);
+      CHECK(actualHi == expectedHi);
+    }
+    else if(inAtoms && !expectedLine.empty())
+    {
+      std::istringstream expectedRow(expectedLine);
+      std::istringstream actualRow(actualLine);
+      for(usize field = 0; field < 8; field++)
+      {
+        float64 expected = 0;
+        float64 value = 0;
+        REQUIRE(static_cast<bool>(expectedRow >> expected));
+        REQUIRE(static_cast<bool>(actualRow >> value));
+        REQUIRE(value == expected);
+      }
+      std::string extra;
+      REQUIRE_FALSE(static_cast<bool>(actualRow >> extra));
+    }
+    else
+    {
+      REQUIRE(actualLine == expectedLine);
+      if(expectedLine == "Atoms")
+      {
+        inAtoms = true;
+      }
     }
   }
-  REQUIRE(exemplar.size() == data.size());
+  CHECK(actual.peek() == std::char_traits<char>::eof());
 }
 
 const DataPath k_VertexGeom = DataPath({"LAMMPS Geometry"});
@@ -147,20 +188,20 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Eight Vertices", "[SimplnxCore][W
                                "\n"
                                "2 atom types\n"
                                "\n"
-                               "0.000000 1.000000 xlo xhi\n"
-                               "0.000000 2.000000 ylo yhi\n"
-                               "0.000000 3.000000 zlo zhi\n"
+                               "0 1 xlo xhi\n"
+                               "0 2 ylo yhi\n"
+                               "0 3 zlo zhi\n"
                                "\n"
                                "Atoms\n"
                                "\n"
-                               "1 1 0.000000 0.000000 0.000000 0 0 0\n"
-                               "2 2 1.000000 0.000000 0.000000 0 0 0\n"
-                               "3 1 0.000000 2.000000 0.000000 0 0 0\n"
-                               "4 2 1.000000 2.000000 0.000000 0 0 0\n"
-                               "5 2 0.000000 0.000000 3.000000 0 0 0\n"
-                               "6 1 1.000000 0.000000 3.000000 0 0 0\n"
-                               "7 2 0.000000 2.000000 3.000000 0 0 0\n"
-                               "8 1 1.000000 2.000000 3.000000 0 0 0\n"
+                               "1 1 0 0 0 0 0 0\n"
+                               "2 2 1 0 0 0 0 0\n"
+                               "3 1 0 2 0 0 0 0\n"
+                               "4 2 1 2 0 0 0 0\n"
+                               "5 2 0 0 3 0 0 0\n"
+                               "6 1 1 0 3 0 0 0\n"
+                               "7 2 0 2 3 0 0 0\n"
+                               "8 1 1 2 3 0 0 0\n"
                                "\n";
   REQUIRE(fs::exists(outputPath));
   const std::vector<char> contents = ReadIn(outputPath);
@@ -183,7 +224,7 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
   if(vertexCount != 0)
   {
     auto& coords = dataStructure.getDataRefAs<Float32ArrayType>(k_VertexGeom.createChildPath(VertexGeom::k_SharedVertexListName));
-    const std::array<float32, 9> xyz = {-1.0F, 2.0e9F, 4.0F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
+    const std::array<float32, 9> xyz = {-1.0F, 2.0e9F, 1.0e-8F, -10.0F, 3.0e9F, -3.0F, -5.0F, 2.5e9F, 0.0F};
     const auto writeResult = coords.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(xyz.data(), xyz.size()));
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
     dataStructure.getDataRefAs<Int32ArrayType>(k_AtomLabelsGeom).fill(1);
@@ -222,8 +263,24 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
   const std::string header = "atom types\n";
   const auto offset = contents.find(header);
   REQUIRE(offset != std::string::npos);
+  const std::string atomMarker = "\nAtoms\n\n";
+  const auto atomsOffset = contents.find(atomMarker);
+  REQUIRE(atomsOffset != std::string::npos);
+  std::istringstream atoms(contents.substr(atomsOffset + atomMarker.size()));
+  int32 id = 0;
+  int32 type = 0;
+  float64 x = 0;
+  float64 y = 0;
+  float64 z = 0;
+  REQUIRE(static_cast<bool>(atoms >> id >> type >> x >> y >> z));
+  CHECK(id == 1);
+  CHECK(type == 1);
+  CHECK(x == -1);
+  CHECK(y == 2.0e9);
+  CHECK(z == static_cast<float64>(1.0e-8F));
+
   std::istringstream bounds(contents.substr(offset + header.size()));
-  for(const auto& [axis, expectedLo, expectedHi] : {std::tuple{'x', -10.0, -1.0}, std::tuple{'y', 2.0e9, 3.0e9}, std::tuple{'z', -3.0, 4.0}})
+  for(const auto& [axis, expectedLo, expectedHi] : {std::tuple{'x', -10.0, -1.0}, std::tuple{'y', 2.0e9, 3.0e9}, std::tuple{'z', -3.0, static_cast<float64>(1.0e-8F)}})
   {
     CAPTURE(axis);
     float64 lo = 0;

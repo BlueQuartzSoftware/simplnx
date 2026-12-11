@@ -99,9 +99,9 @@ Result<> WriteLAMMPSFile::operator()()
   file << "\n";
   file << fmt::format("{} atom types\n", static_cast<long long int>(atomTypes));
   file << "\n";
-  file << fmt::format("{:f} {:f} xlo xhi\n", minima[0], maxima[0]);
-  file << fmt::format("{:f} {:f} ylo yhi\n", minima[1], maxima[1]);
-  file << fmt::format("{:f} {:f} zlo zhi\n", minima[2], maxima[2]);
+  file << fmt::format("{} {} xlo xhi\n", static_cast<float64>(minima[0]), static_cast<float64>(maxima[0]));
+  file << fmt::format("{} {} ylo yhi\n", static_cast<float64>(minima[1]), static_cast<float64>(maxima[1]));
+  file << fmt::format("{} {} zlo zhi\n", static_cast<float64>(minima[2]), static_cast<float64>(maxima[2]));
   file << "\n";
   file << "Atoms\n";
   file << "\n";
@@ -122,8 +122,8 @@ Result<> WriteLAMMPSFile::operator()()
       progressThrottle.updatePercent("Exporting Data", i, numVerts);
     }
     // Write the positions to the output file
-    file << fmt::format("{} {:d} {:f} {:f} {:f} {:d} {:d} {:d}\n", i + 1LL, atomLabels.getValue(i), verts.getValue((i * 3) + 0), verts.getValue((i * 3) + 1), verts.getValue((i * 3) + 2), dummy, dummy,
-                        dummy);
+    file << fmt::format("{} {:d} {} {} {} {:d} {:d} {:d}\n", i + 1LL, atomLabels.getValue(i), static_cast<float64>(verts.getValue((i * 3) + 0)), static_cast<float64>(verts.getValue((i * 3) + 1)),
+                        static_cast<float64>(verts.getValue((i * 3) + 2)), dummy, dummy, dummy);
   }
 
   // newline at end of file
