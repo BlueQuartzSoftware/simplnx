@@ -20,6 +20,8 @@ The *Write Binary File* parameter controls the on-disk encoding. When *false* (t
 
 The file records the exact **cell count** in both encodings. When the total **point count** exceeds 2,147,483,647, the header uses `EXTENT` to describe the grid. Use a legacy VTK reader that supports `EXTENT` and 64-bit IDs to open these large files. Each axis point dimension must still fit in a signed 32-bit integer. If the grid exceeds the writer's size limits, crop or split it into smaller grids before exporting.
 
+ParaView 6.1.1 can open the tested large binary export, but its default Python `servermanager.Fetch` operation crashed when gathering a grid with 2,197,000,000 cells. This is a limitation of that ParaView operation. Reader compatibility and behavior can vary by version.
+
 ASCII coordinates retain the precision of the computed float values, including small spacing such as `1e-7`. This corrects the six-decimal rounding in DREAM3D 6.5.171, so ASCII coordinate output can differ from that version.
 
 Arrays are written as legacy VTK `SCALARS`, which supports 1 to 4 components. Preflight rejects arrays with more than 4 components, including 6- and 9-component arrays. This corrects DREAM3D 6.5.171 behavior, which wrote these arrays with invalid `SCALARS` headers.
