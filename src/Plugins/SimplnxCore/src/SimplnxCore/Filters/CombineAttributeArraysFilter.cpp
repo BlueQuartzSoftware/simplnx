@@ -55,7 +55,9 @@ Parameters CombineAttributeArraysFilter::parameters() const
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
 
-  params.insert(std::make_unique<BoolParameter>(k_NormalizeData_Key, "Normalize Data", "Whether to normalize the combine data on the interval [0, 1]", false));
+  params.insert(std::make_unique<BoolParameter>(k_NormalizeData_Key, "Normalize Array (Float32 output)",
+                                                "Scale each component independently to [0, 1] and write Float32 values. Constant components become zero. When off, keep the input values and type.",
+                                                false));
   params.insert(std::make_unique<BoolParameter>(k_MoveValues_Key, "Move Data", "Whether to remove the original arrays after combining the data", false));
 
   params.insertSeparator(Parameters::Separator{"Input Data Objects"});
@@ -86,7 +88,7 @@ IFilter::UniquePointerType CombineAttributeArraysFilter::clone() const
 IFilter::PreflightResult CombineAttributeArraysFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                      const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
-  // auto normalizeDataValue = filterArgs.value<bool>(k_NormalizeData_Key);
+  const bool normalize = filterArgs.value<bool>(k_NormalizeData_Key);
   auto moveValuesValue = filterArgs.value<bool>(k_MoveValues_Key);
   auto selectedDataArrayPathsValue = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_SelectedDataArrayPaths_Key);
   auto stackedDataArrayName = filterArgs.value<DataObjectNameParameter::ValueType>(k_StackedDataArrayName_Key);
@@ -125,7 +127,8 @@ IFilter::PreflightResult CombineAttributeArraysFilter::preflightImpl(const DataS
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedDataArrayPathsValue[0]);
     auto tupleShape = dataArrayPtr->getTupleShape();
-    auto action = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), tupleShape, std::vector<usize>{numComps}, selectedDataArrayPathsValue[0].replaceName(stackedDataArrayName));
+    const DataType outputType = normalize ? DataType::float32 : dataArrayPtr->getDataType();
+    auto action = std::make_unique<CreateArrayAction>(outputType, tupleShape, std::vector<usize>{numComps}, selectedDataArrayPathsValue[0].replaceName(stackedDataArrayName));
     resultOutputActions.value().appendAction(std::move(action));
   }
 
