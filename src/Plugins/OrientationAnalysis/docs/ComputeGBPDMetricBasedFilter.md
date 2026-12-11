@@ -16,6 +16,8 @@ This filter uses a metric-based approach adapted from the [Compute GBCD (Metric-
 
 The distribution is sampled at evenly distributed directions. For each sampling direction, the areas of mesh segments whose normals fall within a limiting angle &rho;<sub>p</sub> of that direction are summed. Crystal symmetry is applied so that each boundary segment is represented by up to 4 &times; *n*<sub>S</sub> equivalent vectors (where *n*<sub>S</sub> is the number of symmetry transformations). Only directions within the standard stereographic triangle need to be sampled; values at other points are obtained from symmetry.
 
+The Limiting Distance must be greater than 0 and at most 180 degrees.
+
 After summing boundary areas, the distribution is normalized to multiples of a random distribution (MRD). A value of 1.0 means that plane orientation is as frequent as in a random polycrystal; values above 1.0 indicate preferred boundary plane orientations.
 
 ![Fig. 1: GBPD obtained for Small IN100 with the limiting distance set to 7&deg; and with triangles adjacent to triple lines removed. Units are MRDs.](Images/ComputeGBPDMetricBased_example.png)

@@ -127,6 +127,32 @@ struct NumberBounds
     return bounds;
   }
 
+  /**
+   * @brief Returns a copy of these bounds with an inclusive upper endpoint.
+   *
+   * The copy keeps the lower endpoint and replaces any upper endpoint. Use it to build a range whose
+   * lower endpoint is exclusive, for example `GreaterThan(0.0F).andAtMost(180.0F)` for 0 < x <= 180.
+   */
+  constexpr NumberBounds andAtMost(T value) const
+  {
+    NumberBounds bounds = *this;
+    bounds.m_Upper = Limit{value, true};
+    return bounds;
+  }
+
+  /**
+   * @brief Returns a copy of these bounds with an exclusive upper endpoint.
+   *
+   * The copy keeps the lower endpoint and replaces any upper endpoint, for example
+   * `AtLeast(0.0F).andLessThan(360.0F)` for 0 <= x < 360.
+   */
+  constexpr NumberBounds andLessThan(T value) const
+  {
+    NumberBounds bounds = *this;
+    bounds.m_Upper = Limit{value, false};
+    return bounds;
+  }
+
 private:
   std::optional<Limit> m_Lower;
   std::optional<Limit> m_Upper;
