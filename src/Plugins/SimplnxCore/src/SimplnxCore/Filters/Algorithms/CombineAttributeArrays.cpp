@@ -22,7 +22,7 @@ namespace
 constexpr usize k_ChunkValues = 65536;
 
 // Color-table normalization uses exact integer differences and handles very wide finite ranges.
-// Preserve this filter's arithmetic for nonfinite inputs, including its constant-component rule.
+// For a nonfinite sample or bound, equal bounds give zero. Otherwise, the normalization formula uses Float64 intermediates.
 template <typename T>
 float32 NormalizeComponent(T value, T low, T high)
 {
