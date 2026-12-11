@@ -14,7 +14,8 @@ using namespace nx::core;
 namespace
 {
 constexpr int32 k_EmptyVertexGeometry = -77461;
-}
+constexpr int32 k_InvalidBoxExtent = -77462;
+} // namespace
 
 // -----------------------------------------------------------------------------
 WriteLAMMPSFile::WriteLAMMPSFile(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, WriteLAMMPSFileInputValues* inputValues)
@@ -89,6 +90,16 @@ Result<> WriteLAMMPSFile::operator()()
       const float32 coordinate = verts.getValue((i * 3) + axis);
       minima[axis] = std::min(coordinate, minima[axis]);
       maxima[axis] = std::max(coordinate, maxima[axis]);
+    }
+  }
+
+  constexpr std::array<char, 3> k_AxisNames = {'X', 'Y', 'Z'};
+  for(usize axis = 0; axis < minima.size(); axis++)
+  {
+    if(!(minima[axis] < maxima[axis]))
+    {
+      return MakeErrorResult(k_InvalidBoxExtent, fmt::format("Vertex Geometry '{}' has no positive box width on the {} axis. Select a geometry whose atoms span a positive distance on every axis.",
+                                                             m_InputValues->vertex_geom_path.toString(), k_AxisNames[axis]));
     }
   }
 
