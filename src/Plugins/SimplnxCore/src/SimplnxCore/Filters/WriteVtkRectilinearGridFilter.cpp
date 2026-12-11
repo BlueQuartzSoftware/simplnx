@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/WriteVtkRectilinearGrid.hpp"
 
 #include "simplnx/Common/AtomicFile.hpp"
+#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
@@ -12,7 +13,9 @@
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <algorithm>
 #include <filesystem>
+#include <limits>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -91,13 +94,41 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
     return MakePreflightErrorResult(-2070, "No cell data arrays are selected. You must select at least one array.");
   }
 
+  const auto dims = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getDimensions();
+  constexpr usize k_MaxAxisPoints = std::min<usize>(std::numeric_limits<int32>::max(), std::numeric_limits<usize>::max() / sizeof(float32));
+  constexpr auto k_MaxTotalPoints = std::min<uint64>(std::numeric_limits<usize>::max(), std::numeric_limits<int64>::max());
+  uint64 pointCount = 1;
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    const usize cells = dims[axis];
+    if(cells >= k_MaxAxisPoints)
+    {
+      return MakePreflightErrorResult(-12075,
+                                      fmt::format("Image Geometry '{}' has {} cells along {}. Its point dimension or coordinate array is too large for legacy VTK export. Crop or split the geometry.",
+                                                  pImageGeometryPathValue.toString(), cells, "XYZ"[axis]));
+    }
+    const usize points = cells + 1;
+    if(pointCount > k_MaxTotalPoints / points)
+    {
+      return MakePreflightErrorResult(
+          -12076, fmt::format("Image Geometry '{}' exceeds the legacy VTK point count limit of {}. Crop or split the geometry.", pImageGeometryPathValue.toString(), k_MaxTotalPoints));
+    }
+    pointCount *= points;
+  }
+
+  const usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getNumberOfCells();
   for(const auto& arrayPath : pSelectedDataArrayPathsValue)
   {
-    const usize components = dataStructure.getDataRefAs<IDataArray>(arrayPath).getNumberOfComponents();
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(arrayPath);
+    const usize components = array.getNumberOfComponents();
     if(components < 1 || components > 4)
     {
       return MakePreflightErrorResult(
           -12073, fmt::format("Array '{}' has {} components. Legacy VTK SCALARS requires 1 to 4 components. Select an array with 1 to 4 components.", arrayPath.toString(), components));
+    }
+    if(numCells > k_MaxTotalPoints / components / GetDataTypeSize(array.getDataType()))
+    {
+      return MakePreflightErrorResult(-12078, fmt::format("Cell data array '{}' is too large for legacy VTK export. Crop or split the geometry.", arrayPath.toString()));
     }
   }
 
@@ -108,7 +139,6 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
   }
 
   usize numTuples = dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPathsValue[0]).getNumberOfTuples();
-  usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getNumberOfCells();
   if(numCells != numTuples)
   {
     return MakePreflightErrorResult(
