@@ -61,7 +61,7 @@ void geometry_utilities::FindUniqueIdsImpl::operator()(const Range& range) const
 
 BoundingBox3DfType geometry_utilities::GetPaddedNodePartitionBounds(const INodeGeometry0D& geometry)
 {
-  const auto bounds = geometry.getBoundingBox();
+  auto bounds = geometry.getBoundingBox();
   if(!bounds.isValid())
   {
     return bounds;

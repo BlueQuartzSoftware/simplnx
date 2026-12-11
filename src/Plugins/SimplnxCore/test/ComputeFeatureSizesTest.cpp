@@ -892,7 +892,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: real OOC output writes preserve ana
   test::ActualOocExecutionScope executionScope;
   const auto executeResult = executionScope.execute([&] { return filter.execute(dataStructure, args); });
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  executionScope.RequireOocStoreExecution();
+  test::ActualOocExecutionScope::RequireOocStoreExecution();
 
   const auto& numElements = test::GetRequiredDataRef<Int32ArrayType>(dataStructure, test::k_NumElementsPath);
   const auto& volumes = test::GetRequiredDataRef<Float32ArrayType>(dataStructure, test::k_VolumesPath);
@@ -931,7 +931,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureSizes: real OOC multi-block output writes"
   test::ActualOocExecutionScope executionScope;
   const auto executeResult = executionScope.execute([&] { return filter.execute(dataStructure, args); });
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
-  executionScope.RequireOocStoreExecution();
+  test::ActualOocExecutionScope::RequireOocStoreExecution();
 
   const auto& numElements = test::GetRequiredDataRef<Int32ArrayType>(dataStructure, test::k_NumElementsPath);
   const auto& volumes = test::GetRequiredDataRef<Float32ArrayType>(dataStructure, test::k_VolumesPath);

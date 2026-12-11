@@ -44,6 +44,6 @@ template <class T>
 T RequireValue(std::optional<T>&& optional)
 {
   REQUIRE(optional.has_value());
-  return std::move(*optional); // NOLINT(bugprone-unchecked-optional-access) The REQUIRE above ends the test case when the optional is empty.
+  return *std::move(optional); // NOLINT(bugprone-unchecked-optional-access) The REQUIRE above ends the test case when the optional is empty.
 }
 } // namespace nx::core::unit_test

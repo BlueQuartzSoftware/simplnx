@@ -16,7 +16,7 @@ namespace
 constexpr int32_t k_UnsupportedTypeError = -5001;
 
 template <typename T>
-Result<> DoCopy(IDataArray* inputDataArray, DataStructure& dataStructure, DataPath&& path, IDataAction::Mode mode)
+Result<> DoCopy(IDataArray* inputDataArray, DataStructure& dataStructure, const DataPath& path, IDataAction::Mode mode)
 {
   auto* castInputArrayPtr = dynamic_cast<DataArray<T>*>(inputDataArray);
   ShapeType tupleShape = castInputArrayPtr->getDataStore()->getTupleShape();

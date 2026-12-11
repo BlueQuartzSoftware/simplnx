@@ -517,7 +517,7 @@ Float64ArrayType* AddDihedralReportingOutput(DihedralFixture& fixture, DihedralT
 {
   TriangleDihedralAngleFilter filter;
   REQUIRE(fixture.data_structure.getData(k_DihedralOutputPath) == nullptr);
-  const auto preflight = filter.preflight(fixture.data_structure, fixture.MakeArguments());
+  const auto preflight = filter.preflight(fixture.data_structure, DihedralFixture::MakeArguments());
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   auto store = std::make_shared<DihedralReportingStore<float64>>(fixture.faces_ptr->getNumberOfTuples(), state, DihedralStoreRole::Angles);
   store->fill(k_DihedralSentinel);
@@ -538,7 +538,7 @@ TEST_CASE("SimplnxCore::TriangleDihedralAngleFilter: computation block tail", "[
   scope.requireExpectedStore(*fixture.faces_ptr);
   REQUIRE(fixture.data_structure.getData(k_DihedralOutputPath) == nullptr);
   TriangleDihedralAngleFilter filter;
-  const auto args = fixture.MakeArguments();
+  const auto args = DihedralFixture::MakeArguments();
   const auto preflight = filter.preflight(fixture.data_structure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = scope.executeFilter(filter, fixture.data_structure, args);
@@ -710,7 +710,7 @@ TEST_CASE("SimplnxCore::TriangleDihedralAngleFilter: empty geometry", "[SimplnxC
   scope.requireExpectedStore(*fixture.faces_ptr);
   REQUIRE(fixture.data_structure.getData(k_DihedralOutputPath) == nullptr);
   TriangleDihedralAngleFilter filter;
-  const auto args = fixture.MakeArguments();
+  const auto args = DihedralFixture::MakeArguments();
   const auto preflight = filter.preflight(fixture.data_structure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   const auto result = scope.executeFilter(filter, fixture.data_structure, args);

@@ -370,7 +370,7 @@ TEST_CASE("SimplnxCore::WriteAbaqusCrystalPlasticityFilter: OocStoreContract Syn
   }
   ActualOocExecutionScope executionScope;
   auto executeResult = executionScope.execute([&] { return filter.execute(dataStructure, args); });
-  executionScope.RequireOocStoreExecution();
+  ActualOocExecutionScope::RequireOocStoreExecution();
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   CompareSyntheticTwoGrain(outputPath, prefix);

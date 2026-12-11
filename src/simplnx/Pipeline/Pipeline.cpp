@@ -616,19 +616,10 @@ bool Pipeline::contains(AbstractPipelineNode* node) const
 
 bool Pipeline::contains(IFilter* filter) const
 {
-  for(const auto& node : *this)
-  {
-    auto* filterNodePtr = dynamic_cast<PipelineFilter*>(node.get());
-    if(filterNodePtr == nullptr)
-    {
-      continue;
-    }
-    if(filterNodePtr->getFilter() == filter)
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(*this, [filter](const auto& node) {
+    const auto* filterNodePtr = dynamic_cast<const PipelineFilter*>(node.get());
+    return filterNodePtr != nullptr && filterNodePtr->getFilter() == filter;
+  });
 }
 
 bool Pipeline::contains(const Uuid& id) const

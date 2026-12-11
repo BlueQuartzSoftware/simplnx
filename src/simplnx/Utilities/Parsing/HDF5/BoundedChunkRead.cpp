@@ -30,7 +30,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -109,7 +108,7 @@ struct DecoderQuota
       return nullptr;
     }
 #endif
-    auto* headerPtr = static_cast<DecoderHeader*>(std::malloc(static_cast<usize>(bytes)));
+    auto* headerPtr = static_cast<DecoderHeader*>(::operator new(static_cast<usize>(bytes), std::nothrow));
     if(headerPtr == nullptr)
     {
       quota.allocation_failed = true;
@@ -137,7 +136,7 @@ struct DecoderQuota
     auto& quota = *static_cast<DecoderQuota*>(opaque);
     auto* headerPtr = static_cast<DecoderHeader*>(address) - 1;
     const uint64 bytes = headerPtr->bytes;
-    std::free(headerPtr);
+    ::operator delete(headerPtr);
     quota.live -= bytes;
 #if SIMPLNX_BUILD_TESTS
     quota.identity->observe(CodecIoEventForTesting::BoundedReleased, bytes, BoundedCarrier::Decoder);

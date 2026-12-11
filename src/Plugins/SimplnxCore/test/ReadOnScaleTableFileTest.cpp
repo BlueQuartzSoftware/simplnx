@@ -632,7 +632,7 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: C Locale Float Parsing", "[S
 {
   unit_test::LoadPlugins();
   LocaleGuard localeGuard;
-  if(!localeGuard.Set("de_DE.UTF-8"))
+  if(!LocaleGuard::Set("de_DE.UTF-8"))
   {
     SUCCEED("The de_DE.UTF-8 locale is not installed; locale-specific parsing test skipped.");
     return;

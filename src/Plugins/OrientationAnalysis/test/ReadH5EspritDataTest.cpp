@@ -11,6 +11,8 @@
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include <fmt/format.h>
+
 #include <catch2/catch.hpp>
 
 #include <EbsdLib/IO/BrukerNano/EspritConstants.h>
@@ -377,7 +379,7 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: HeaderValidation", "[Orientati
       REQUIRE(H5Lite::writeScalarDataset<int32>(id, phase + ebsdlib::H5Esprit::IT, invalidHeader && field == "symmetry" ? 999 : 225) >= 0);
       REQUIRE(H5Lite::writeScalarDataset<int32>(id, phase + ebsdlib::H5Esprit::Setting, 1) >= 0);
       REQUIRE(H5Lite::writeVectorDataset<float32>(id, phase + ebsdlib::H5Esprit::LatticeConstants, {6}, {1, 1, 1, 90, 90, 90}) >= 0);
-      REQUIRE(H5Lite::writeVectorDataset<uint8>(id, scanName + "/EBSD/Data/" + ebsdlib::H5Esprit::RawPatterns, {1, 1, 1}, {0}) >= 0);
+      REQUIRE(H5Lite::writeVectorDataset<uint8>(id, fmt::format("{}/EBSD/Data/{}", scanName, ebsdlib::H5Esprit::RawPatterns), {1, 1, 1}, {0}) >= 0);
     }
   }
   DataStructure ds;
@@ -484,14 +486,14 @@ void WriteStructuralEspritFixture(const fs::path& path, const std::string& field
     {
       for(const auto& name : {ebsdlib::H5Esprit::phi1, ebsdlib::H5Esprit::PHI, ebsdlib::H5Esprit::phi2, ebsdlib::H5Esprit::MAD, ebsdlib::H5Esprit::RadonQuality})
       {
-        REQUIRE(H5Lite::writeVectorDataset<float32>(id, scanName + "/EBSD/Data/" + name, {1}, {0.25F}) >= 0);
+        REQUIRE(H5Lite::writeVectorDataset<float32>(id, fmt::format("{}/EBSD/Data/{}", scanName, name), {1}, {0.25F}) >= 0);
       }
       for(const auto& name : {ebsdlib::H5Esprit::NIndexedBands, ebsdlib::H5Esprit::Phase, ebsdlib::H5Esprit::RadonBandCount, ebsdlib::H5Esprit::XBEAM, ebsdlib::H5Esprit::YBEAM})
       {
-        REQUIRE(H5Lite::writeVectorDataset<int32>(id, scanName + "/EBSD/Data/" + name, {1}, {name == ebsdlib::H5Esprit::Phase ? 1 : 0}) >= 0);
+        REQUIRE(H5Lite::writeVectorDataset<int32>(id, fmt::format("{}/EBSD/Data/{}", scanName, name), {1}, {name == ebsdlib::H5Esprit::Phase ? 1 : 0}) >= 0);
       }
     }
-    const std::string dataset = scanName + "/EBSD/Data/" + ebsdlib::H5Esprit::RawPatterns;
+    const std::string dataset = fmt::format("{}/EBSD/Data/{}", scanName, ebsdlib::H5Esprit::RawPatterns);
     if(!(scanName == "Scan2" && field == "missing"))
     {
       if(field == "type")

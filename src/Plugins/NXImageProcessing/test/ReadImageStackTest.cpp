@@ -1309,7 +1309,7 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
     for(uint32_t row = 0; row < height; ++row)
     {
-      // TIFFWriteScanline takes a non-const void* but does not modify the buffer.
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
       REQUIRE(TIFFWriteScanline(tifPtr, const_cast<uint8_t*>(pixels.data() + static_cast<size_t>(row) * width), row, 0) >= 0);
     }
     REQUIRE(TIFFWriteDirectory(tifPtr) != 0);

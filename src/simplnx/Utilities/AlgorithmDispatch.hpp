@@ -8,6 +8,8 @@
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/INeighborList.hpp"
 
+#include <algorithm>
+
 #include <initializer_list>
 #include <utility>
 #include <vector>
@@ -98,14 +100,7 @@ private:
  */
 inline bool AnyOutOfCore(std::initializer_list<const IDataArray*> arrays)
 {
-  for(const auto* arrayPtr : arrays)
-  {
-    if(arrayPtr != nullptr && IsOutOfCore(*arrayPtr))
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(arrays, [](const auto* arrayPtr) { return arrayPtr != nullptr && IsOutOfCore(*arrayPtr); });
 }
 
 /**
@@ -115,14 +110,7 @@ inline bool AnyOutOfCore(std::initializer_list<const IDataArray*> arrays)
  */
 inline bool AnyOutOfCore(const AlgorithmArrayTargets& targets)
 {
-  for(const auto* arrayPtr : targets.arrays())
-  {
-    if(arrayPtr != nullptr && IsOutOfCore(*arrayPtr))
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(targets.arrays(), [](const auto* arrayPtr) { return arrayPtr != nullptr && IsOutOfCore(*arrayPtr); });
 }
 
 /**

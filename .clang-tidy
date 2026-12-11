@@ -29,31 +29,18 @@
 #                                                   do-while loops in algorithms are intentional.
 # nxcleanup P4 check bugprone-narrowing-conversions
 # nxcleanup P4 check clang-analyzer-*
-# nxcleanup P4 check clang-analyzer-optin.core.EnumCastOutOfRange
 # nxcleanup P4 check cppcoreguidelines-avoid-non-const-global-variables
 # nxcleanup P4 check cppcoreguidelines-missing-std-forward
-# nxcleanup P4 check cppcoreguidelines-no-malloc
 # nxcleanup P4 check cppcoreguidelines-pro-bounds-array-to-pointer-decay
-# nxcleanup P4 check cppcoreguidelines-pro-type-const-cast
-# nxcleanup P4 check cppcoreguidelines-pro-type-cstyle-cast
 # nxcleanup P4 check cppcoreguidelines-pro-type-reinterpret-cast
 # nxcleanup P4 check cppcoreguidelines-pro-type-vararg
-# nxcleanup P4 check cppcoreguidelines-rvalue-reference-param-not-moved
 # nxcleanup P4 check cppcoreguidelines-special-member-functions
 # nxcleanup P4 check misc-use-anonymous-namespace
 # nxcleanup P4 check modernize-avoid-c-arrays
-# nxcleanup P4 check performance-inefficient-string-concatenation
-# nxcleanup P4 check performance-move-constructor-init
-# nxcleanup P4 check performance-no-automatic-move
-# nxcleanup P4 check performance-noexcept-destructor
 # nxcleanup P4 check readability-avoid-nested-conditional-operator
 # nxcleanup P4 check readability-avoid-unconditional-preprocessor-if
 # nxcleanup P4 check readability-identifier-length
 # nxcleanup P4 check readability-inconsistent-declaration-parameter-name
-# nxcleanup P4 check readability-redundant-declaration
-# nxcleanup P4 check readability-static-accessed-through-instance
-# nxcleanup P4 check readability-suspicious-call-argument
-# nxcleanup P4 check readability-use-anyofallof
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
 # nxcleanup disabled-by-decision misc-include-cleaner: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Include removal can break other platforms or build configurations.
 
@@ -66,7 +53,7 @@ Checks: -abseil-*, bugprone-*, -bugprone-easily-swappable-parameters, -boost-*, 
   -modernize-use-nodiscard, -modernize-use-auto, -mpi-*, -objc-*, -openmp-*, performance-*,
   -performance-enum-size, -portability-*, readability-*, -readability-function-cognitive-complexity,
   -readability-function-size, -readability-math-missing-parentheses, -readability-uppercase-literal-suffix,
-  -readability-magic-numbers,-bugprone-chained-comparison,-bugprone-narrowing-conversions,-clang-analyzer-*,-clang-analyzer-optin.core.EnumCastOutOfRange,-cppcoreguidelines-avoid-c-arrays,-cppcoreguidelines-avoid-do-while,-cppcoreguidelines-avoid-non-const-global-variables,-cppcoreguidelines-c-copy-assignment-signature,-cppcoreguidelines-missing-std-forward,-cppcoreguidelines-narrowing-conversions,-cppcoreguidelines-no-malloc,-cppcoreguidelines-non-private-member-variables-in-classes,-cppcoreguidelines-pro-bounds-array-to-pointer-decay,-cppcoreguidelines-pro-type-const-cast,-cppcoreguidelines-pro-type-cstyle-cast,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-type-vararg,-cppcoreguidelines-rvalue-reference-param-not-moved,-cppcoreguidelines-special-member-functions,-misc-use-anonymous-namespace,-modernize-avoid-c-arrays,-performance-inefficient-string-concatenation,-performance-move-constructor-init,-performance-no-automatic-move,-performance-noexcept-destructor,-readability-avoid-nested-conditional-operator,-readability-avoid-unconditional-preprocessor-if,-readability-identifier-length,-readability-inconsistent-declaration-parameter-name,-readability-redundant-declaration,-readability-static-accessed-through-instance,-readability-suspicious-call-argument,-readability-use-anyofallof,-misc-const-correctness,-misc-include-cleaner,clang-analyzer-core.NullDereference,clang-analyzer-cplusplus.NewDeleteLeaks,clang-analyzer-unix.Errno,clang-analyzer-cplusplus.NewDelete,clang-analyzer-core.CallAndMessage,clang-analyzer-unix.Stream,clang-analyzer-core.DivideZero,clang-analyzer-optin.cplusplus.VirtualCall,clang-analyzer-cplusplus.Move,clang-analyzer-deadcode.DeadStores,clang-analyzer-security.FloatLoopCounter
+  -readability-magic-numbers,-bugprone-chained-comparison,-bugprone-narrowing-conversions,-clang-analyzer-*,-cppcoreguidelines-avoid-c-arrays,-cppcoreguidelines-avoid-do-while,-cppcoreguidelines-avoid-non-const-global-variables,-cppcoreguidelines-c-copy-assignment-signature,-cppcoreguidelines-missing-std-forward,-cppcoreguidelines-narrowing-conversions,-cppcoreguidelines-non-private-member-variables-in-classes,-cppcoreguidelines-pro-bounds-array-to-pointer-decay,-cppcoreguidelines-pro-type-reinterpret-cast,-cppcoreguidelines-pro-type-vararg,-cppcoreguidelines-special-member-functions,-misc-use-anonymous-namespace,-modernize-avoid-c-arrays,-readability-avoid-nested-conditional-operator,-readability-avoid-unconditional-preprocessor-if,-readability-identifier-length,-readability-inconsistent-declaration-parameter-name,-misc-const-correctness,-misc-include-cleaner,clang-analyzer-core.NullDereference,clang-analyzer-cplusplus.NewDeleteLeaks,clang-analyzer-unix.Errno,clang-analyzer-cplusplus.NewDelete,clang-analyzer-core.CallAndMessage,clang-analyzer-unix.Stream,clang-analyzer-core.DivideZero,clang-analyzer-optin.cplusplus.VirtualCall,clang-analyzer-cplusplus.Move,clang-analyzer-deadcode.DeadStores,clang-analyzer-security.FloatLoopCounter,clang-analyzer-optin.core.EnumCastOutOfRange
 WarningsAsErrors: '*'
 HeaderFilterRegex: .*/simplnx/([^/]+/)?(src|test|wrapping|utilities/benchmark|cmake)/.*\.(h|hpp)$
 ExcludeHeaderFilterRegex: .*/3rd[Pp]arty/.*

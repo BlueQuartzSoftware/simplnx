@@ -2731,6 +2731,7 @@ TEST_CASE("C8 ReadDREAM3DFilter retains metadata warnings on unsupported policy"
   const auto originalPaths = destination.getAllDataPaths();
   ReadDREAM3DFilter filter;
   Arguments args;
+  // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange) Exercise rejection of an unrecognized path import policy.
   args.insertOrAssign(ReadDREAM3DFilter::k_ImportFileData, Dream3dImportParameter::ImportData(path, static_cast<Dream3dImportParameter::PathImportPolicy>(99), {}));
   cache.resetStats();
   Result<> result;
@@ -2862,7 +2863,7 @@ TEST_CASE("ReadDREAM3DFilter: only validates selected image geometries and share
   auto& cache = dream3d::Dream3dPreflightCache::Instance();
   cache.invalidate(file);
   cache.resetStats();
-  fs::last_write_time(file, fs::file_time_type::clock::now() - 2 * cache.k_MtimeTrustWindow);
+  fs::last_write_time(file, fs::file_time_type::clock::now() - 2 * dream3d::Dream3dPreflightCache::k_MtimeTrustWindow);
   const ReadDREAM3DFilter filter;
   Arguments args;
   Dream3dImportParameter::ImportData input(file);

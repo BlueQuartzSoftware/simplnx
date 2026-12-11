@@ -85,6 +85,7 @@ herr_t nx::core::hdf5::support::FindAttribute(hid_t locationId, const std::strin
   herr_t returnError = 0;
 
   attributeNum = 0;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) H5Aiterate takes void* context and FindAttr only reads the name.
   returnError = H5Aiterate(locationId, H5_INDEX_NAME, H5_ITER_INC, &attributeNum, FindAttr, const_cast<char*>(attributeName.c_str()));
 
   return returnError;
