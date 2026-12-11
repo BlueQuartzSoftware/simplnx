@@ -453,17 +453,6 @@ public:
    */
   // GroupIO* parentGroup() const;
 
-#if 0
-  /**
-   * @brief Returns the HighFive::File for the current IO handler.
-   * Returns an empty optional if the file could not be determined.
-   *
-   * This method should only be called by simplnx HDF5 IO wrapper classes.
-   * @return std::optional<HighFive::File>
-   */
-  virtual std::optional<HighFive::File> h5File() const;
-#endif
-
   /**
    * @brief Returns or opens the HDF5 object ID.
    * @return Object ID, or a negative HDF5 error value.

@@ -15,14 +15,6 @@ using namespace nx::core::constants;
 
 namespace fs = std::filesystem;
 
-namespace create_image_geometry_unit_test
-{
-
-const fs::path k_DataDir = "test/data";
-const fs::path k_TestFile = "CreateImageGeometry_Test.dream3d";
-
-} // namespace create_image_geometry_unit_test
-
 TEST_CASE("SimplnxCore::CreateImageGeometryFilter", "[SimplnxCore]")
 {
   unit_test::LoadPlugins();
@@ -60,20 +52,6 @@ TEST_CASE("SimplnxCore::CreateImageGeometryFilter", "[SimplnxCore]")
   // Execute the filter and check the result
   executeResult = filter.execute(dataStructure, args);
   REQUIRE(executeResult.result.valid() == false);
-
-#if 0
-  fs::path filePath = SIMPLNX_BUILD_DIR / CreateImageGeometryUnitTest::k_DataDir / CreateImageGeometryUnitTest::k_TestFile;
-
-  H5::FileWriter::ResultType result = H5::FileWriter::CreateFile(filePath);
-  REQUIRE(result.valid());
-
-  H5::FileWriter& fileWriter = *(result.value());
-  REQUIRE(fileWriter.isValid());
-
-  herr_t err;
-  err = dataStructure.writeHdf5(fileWriter);
-  REQUIRE(err >= 0);
-#endif
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

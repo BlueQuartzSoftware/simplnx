@@ -145,37 +145,6 @@ IFilter::PreflightResult ExampleFilter1Filter::preflightImpl(const DataStructure
   //  auto vec4f = filterArgs.value<VectorFloat32Parameter::ValueType>("Vec4F_Key");
   //  auto vec6 = filterArgs.value<VectorFloat32Parameter::ValueType>("Vec6F_Key");
 
-#if 0
-  for(const auto& value : vec2)
-  {
-    std::cout << value << ", ";
-  }
-  std::cout << std::endl;
-
-  for(const auto& value : vec3)
-  {
-    std::cout << value << ", ";
-  }
-  std::cout << std::endl;
-
-  for(const auto& value : vec4)
-  {
-    std::cout << value << ", ";
-  }
-  std::cout << std::endl;
-
-  for(const auto& value : vec4f)
-  {
-    std::cout << value << ", ";
-  }
-  std::cout << std::endl;
-
-  for(const auto& value : vec6)
-  {
-    std::cout << value << ", ";
-  }
-  std::cout << std::endl;
-#endif
   return {};
 }
 
