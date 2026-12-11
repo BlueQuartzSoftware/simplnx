@@ -16,24 +16,25 @@ The writer preserves the stored Float32 coordinates when LAMMPS reads the text a
 
 ### Example Output
 
-A LAMMPS data file begins with header lines giving the atom and type counts and the simulation box bounds, followed by an `Atoms` section listing, for each atom, its ID, type, and x/y/z coordinates:
+Use the LAMMPS `atom_style atomic` command before `read_data`. Each row in the `Atoms` section gives the atom ID, atom type, and X, Y, and Z coordinates, followed by three zero image flags.
+
+In this example the atoms occupy opposite corners of a unit cube. The written upper bounds keep the second atom inside all three fixed upper faces.
 
 ```text
-Number of Atoms
+LAMMPS data file
 
-8000 atoms
-25 atom types
+2 atoms
 
-0.0 100.0 xlo xhi
-0.0 100.0 ylo yhi
-0.0 100.0 zlo zhi
+2 atom types
+
+0 1.0000000000000002 xlo xhi
+0 1.0000000000000002 ylo yhi
+0 1.0000000000000002 zlo zhi
 
 Atoms
 
-1 1 0.000000 0.000000 0.000000
-2 1 1.500000 0.000000 0.000000
-3 2 3.000000 0.000000 0.000000
-   ..
+1 1 0 0 0 0 0 0
+2 2 1 1 1 0 0 0
 ```
 
 ### Required Input Sources
