@@ -12,7 +12,7 @@ The typical workflow first builds an atomistic representation of a microstructur
 
 Atom coordinates are written in the physical units of the **Vertex Geometry** (the same units as the vertex positions, typically Angstroms or nanometers for atomistic data). The *Atom Feature Labels* array assigns each atom an atom type, so atoms belonging to different grains can be distinguished in the simulation.
 
-The writer preserves the stored Float32 coordinates when LAMMPS reads the text as double precision. The simulation box uses the minimum and maximum vertex coordinates on each axis. At execution the geometry must contain atoms and span a positive distance on every axis. The filter rejects a single atom or a flat axis and preserves any existing destination file.
+The writer preserves the stored Float32 coordinates when LAMMPS reads the text as double precision. Each lower box face is at the smallest atom coordinate on that axis. Each upper face is one representable double above the largest coordinate so that atoms on a fixed boundary import inside the box. This box encloses the atoms. A periodic crystal may require a different repeat distance. At execution the geometry must contain atoms and span a positive distance on every axis. The filter rejects a single atom or a flat axis and preserves any existing destination file.
 
 ### Example Output
 

@@ -7,7 +7,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
+#include <limits>
+#include <string_view>
 
 using namespace nx::core;
 
@@ -110,9 +113,13 @@ Result<> WriteLAMMPSFile::operator()()
   file << "\n";
   file << fmt::format("{} atom types\n", static_cast<long long int>(atomTypes));
   file << "\n";
-  file << fmt::format("{} {} xlo xhi\n", static_cast<float64>(minima[0]), static_cast<float64>(maxima[0]));
-  file << fmt::format("{} {} ylo yhi\n", static_cast<float64>(minima[1]), static_cast<float64>(maxima[1]));
-  file << fmt::format("{} {} zlo zhi\n", static_cast<float64>(minima[2]), static_cast<float64>(maxima[2]));
+  // Fixed upper faces are exclusive in LAMMPS, which reads coordinates as doubles.
+  constexpr std::array<std::string_view, 3> k_BoundNames = {"xlo xhi", "ylo yhi", "zlo zhi"};
+  for(usize axis = 0; axis < minima.size(); axis++)
+  {
+    const float64 upper = std::nextafter(static_cast<float64>(maxima[axis]), std::numeric_limits<float64>::infinity());
+    file << fmt::format("{} {} {}\n", static_cast<float64>(minima[axis]), upper, k_BoundNames[axis]);
+  }
   file << "\n";
   file << "Atoms\n";
   file << "\n";
