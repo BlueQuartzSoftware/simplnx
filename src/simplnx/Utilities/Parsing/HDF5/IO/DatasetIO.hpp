@@ -7,11 +7,9 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 
-#include <H5Apublic.h>
 #include <H5Dpublic.h>
 #include <H5Ppublic.h>
 
-#include <fmt/format.h>
 #include <nonstd/span.hpp>
 
 #include <string>
@@ -172,17 +170,6 @@ public:
   template <class T>
   nx::core::Result<> readIntoSpan(nonstd::span<T> data, const std::optional<std::vector<uint64>>& start, const std::optional<std::vector<uint64>>& count) const;
 
-#if 0
-  /**
-   * @brief Reads a chunk of the dataset into the given span. Requires the span to be the
-   * correct size. Returns false if unable to read.
-   * @tparam T
-   * @param data
-   */
-  template <class T>
-  nx::core::Result<> readChunkIntoSpan(nonstd::span<T> data, nonstd::span<const usize> offset, nonstd::span<const usize> chunkDims) const;
-#endif
-
   /**
    * @brief Returns configured HDF5 chunk dimensions.
    * @return Chunk dimensions, or empty vector for a contiguous or invalid dataset.
@@ -311,234 +298,6 @@ public:
   nx::core::Result<> writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const T> values, const DimsType& chunkDims, const DimsType& trueChunkDims,
                                 nonstd::span<const usize> offset);
 
-#if 0
-  /**
-   * @brief Returns the number of attributes in the object. Returns 0 if the
-   * object is not valid.
-   * @return usize
-   */
-  usize getNumAttributes() const override;
-
-  /**
-   * @brief Returns a vector with each attribute name.
-   * @return std::vector<std::string>
-   */
-  std::vector<std::string> getAttributeNames() const override;
-
-  /**
-   * @brief Deletes the attribute with the specified name.
-   * @param name
-   */
-  void deleteAttribute(const std::string& name) override;
-
-  /**
-   * @brief Creates an attribute with the specified name and value.
-   * @param name
-   * @param value
-   */
-  template <typename T>
-  nx::core::Result<> createAttribute(const std::string& attributeName, const T& value)
-  {
-    try
-    {
-      auto dataset = openH5Dataset();
-      if(dataset.hasAttribute(attributeName))
-      {
-        dataset.deleteAttribute(attributeName);
-      }
-      dataset.createAttribute(attributeName, value);
-      return {};
-    } catch(const std::exception& e)
-    {
-      try
-      {
-        return createScalarAttribute(attributeName, value);
-      }
-      catch (const std::exception& e)
-      {
-        std::string msg = fmt::format("Error writing Dataset Attribute '{}': {}", attributeName, e.what());
-        return MakeErrorResult(-6452, msg);
-      }
-    }
-  }
-
-  /**
-   * @brief Creates a string attribute with the specified name and value.
-   * @param name
-   * @param value
-   */
-  template <>
-  nx::core::Result<> createAttribute<std::string>(const std::string& attributeName, const std::string& value)
-  {
-    auto dataset = openH5Dataset();
-    if(dataset.hasAttribute(attributeName))
-    {
-      dataset.deleteAttribute(attributeName);
-    }
-    writeStringAttribute(dataset.getId(), attributeName, value);
-    return {};
-  }
-
-  template <typename T>
-  nx::core::Result<> createScalarAttribute(const std::string& attributeName, const T& value)
-  {
-    herr_t error = 0;
-    nx::core::Result<> returnError = {};
-
-    hid_t dataType = HdfTypeForPrimitive<T>();
-    if(dataType == -1)
-    {
-      return MakeErrorResult(-101, "Cannot write specified data type");
-    }
-
-    int32_t rank = 1;
-    hsize_t dims = 1;
-    hid_t dataspaceId = H5Screate_simple(rank, &dims, nullptr);
-    if(dataspaceId >= 0)
-    {
-      // Delete existing attribute
-      auto result = deleteH5Attribute(attributeName);
-      if(result.valid())
-      {
-        /* Create the attribute. */
-        hid_t attributeId = H5Acreate(getId(), attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
-        if(attributeId >= 0)
-        {
-          /* Write the attribute data. */
-          error = H5Awrite(attributeId, dataType, &value);
-          if(error < 0)
-          {
-            returnError = MakeErrorResult(error, "Error Writing Attribute");
-          }
-        }
-        /* Close the attribute. */
-        error = H5Aclose(attributeId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Attribute");
-        }
-      }
-      /* Close the dataspace. */
-      error = H5Sclose(dataspaceId);
-      if(error < 0)
-      {
-        returnError = MakeErrorResult(error, "Error Closing Dataspace");
-      }
-    }
-    else
-    {
-      returnError = MakeErrorResult(dataspaceId, "Invalid Dataspace ID");
-    }
-
-    return returnError;
-  }
-
-  template <typename T>
-  nx::core::Result<> createVectorAttribute(const std::string& attributeName, const std::vector<T>& vector)
-  {
-    try
-    {
-      auto dataset = openH5Dataset();
-      if(dataset.hasAttribute(attributeName))
-      {
-        dataset.deleteAttribute(attributeName);
-      }
-      dataset.createAttribute(attributeName, vector);
-      return {};
-    } catch(const std::exception& e)
-    {
-      DimsType dims{vector.size()};
-      return createVectorAttribute(attributeName, dims, vector);
-    }
-  }
-
-  template <typename T>
-  nx::core::Result<> createVectorAttribute(const std::string& attributeName, const DimsType& dims, const std::vector<T>& vector)
-  {
-    nx::core::Result<> returnError = {};
-    ErrorType error = 0;
-    int32_t rank = static_cast<int32_t>(dims.size());
-
-    hid_t dataType = HdfTypeForPrimitive<T>();
-    if(dataType == -1)
-    {
-      return MakeErrorResult(-101, "Unknown data type");
-    }
-    std::vector<hsize_t> hDims(dims.size());
-    std::transform(dims.begin(), dims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-    hid_t dataspaceId = H5Screate_simple(rank, hDims.data(), nullptr);
-    if(dataspaceId >= 0)
-    {
-      // Delete any existing attribute
-      auto result = findAndDeleteAttribute();
-      if(result.valid())
-      {
-        /* Create the attribute. */
-        hid_t h5dId = getRawH5Id();
-        hid_t attributeId = H5Acreate(h5dId, attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
-        if(attributeId >= 0)
-        {
-          /* Write the attribute data. */
-          error = H5Awrite(attributeId, dataType, static_cast<const void*>(vector.data()));
-          if(error < 0)
-          {
-            returnError = MakeErrorResult(error, "Error Writing Attribute");
-          }
-        }
-        /* Close the attribute. */
-        error = H5Aclose(attributeId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Attribute");
-        }
-      }
-      /* Close the dataspace. */
-      error = H5Sclose(dataspaceId);
-      if(error < 0)
-      {
-        returnError = MakeErrorResult(error, "Error Closing Dataspace");
-      }
-    }
-    else
-    {
-      returnError = MakeErrorResult(dataspaceId, "Error Opening Dataspace ID");
-    }
-
-    return returnError;
-  }
-
-  /**
-   * @brief Reads an attribute with the specified name.
-   * @param name
-   * @param value
-   */
-  template <typename T>
-  void readAttribute(const std::string& attributeName, T& value) const
-  {
-    auto dataset = openH5Dataset();
-    if(dataset.hasAttribute(attributeName))
-    {
-      dataset.getAttribute(attributeName).read(value);
-    }
-  }
-
-  /**
-   * @brief Reads a string attribute with the specified name.
-   * @param name
-   * @param value
-   */
-  template <>
-  void readAttribute<std::string>(const std::string& attributeName, std::string& value) const
-  {
-    auto dataset = openH5Dataset();
-    if(dataset.hasAttribute(attributeName))
-    {
-      auto attrib = dataset.getAttribute(attributeName);
-      value = readStringAttribute(attrib.getId());
-    }
-  }
-#endif
-
   /**
    * @brief Checks if the dataset already exists in HDF5 file.
    * @return True if the dataset exists.
@@ -569,22 +328,6 @@ protected:
   {
     return createOrOpenDataset(HdfTypeForPrimitive<T>(), dataspaceId, propertiesId);
   }
-
-  /**
-   * @brief Deletes one dataset attribute when it exists.
-   * @param name Specifies the attribute.
-   * @return HDF5 deletion error or success.
-   */
-  nx::core::Result<> deleteH5Attribute(const std::string& name);
-
-#if 0
-  /**
-   * @brief Finds and deletes any existing attribute with the current name.
-   * Returns any error that might occur when deleting the attribute.
-   * @return nx::core::Result<>
-   */
-  nx::core::Result<> findAndDeleteAttribute();
-#endif
 
   /**
    * @brief Creates chunked deflate properties for one chunk shape.
@@ -681,21 +424,6 @@ extern template nx::core::Result<> DatasetIO::readIntoSpan<double>(nonstd::span<
 template <>
 SIMPLNX_EXPORT nx::core::Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> /*data*/, const std::optional<std::vector<uint64>>& /*start*/,
                                                                 const std::optional<std::vector<uint64>>& /*count*/) const;
-
-#if 0
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<char>(nonstd::span<char>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<int8_t>(nonstd::span<int8_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<int16_t>(nonstd::span<int16_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<int32_t>(nonstd::span<int32_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<int64_t>(nonstd::span<int64_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<uint8_t>(nonstd::span<uint8_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<uint16_t>(nonstd::span<uint16_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<uint32_t>(nonstd::span<uint32_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<uint64_t>(nonstd::span<uint64_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<float>(nonstd::span<float>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-extern template nx::core::Result<> DatasetIO::readChunkIntoSpan<double>(nonstd::span<double>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-#endif
 
 extern template nx::core::Result<> DatasetIO::writeSpan<int8_t>(const DimsType&, nonstd::span<const int8_t>);
 extern template nx::core::Result<> DatasetIO::writeSpan<int16_t>(const DimsType&, nonstd::span<const int16_t>);

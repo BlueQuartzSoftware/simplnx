@@ -701,10 +701,6 @@ Result<> LaplacianSmoothing::edgeBasedSmoothing()
 
       for(IGeometry::MeshIndexType j = 0; j < 3; j++)
       {
-#if 0
-        Q_ASSERT(static_cast<size_t>((3 * in1) + j) < static_cast<size_t>(numberOfVertices * 3));
-        Q_ASSERT(static_cast<size_t>((3 * in2) + j) < static_cast<size_t>(numberOfVertices * 3));
-#endif
         dlta = static_cast<double>(vertices[(3 * in2) + j] - vertices[(3 * in1) + j]);
         deltaArray[(3 * in1) + j] += dlta;
         deltaArray[(3 * in2) + j] += -1.0 * dlta;
@@ -748,10 +744,6 @@ Result<> LaplacianSmoothing::edgeBasedSmoothing()
 
         for(int32_t j = 0; j < 3; j++)
         {
-#if 0
-          Q_ASSERT(static_cast<size_t>((3 * in1) + j) < static_cast<size_t>(numberOfVertices * 3));
-          Q_ASSERT(static_cast<size_t>((3 * in2) + j) < static_cast<size_t>(numberOfVertices * 3));
-#endif
           dlta = vertices[(3 * in2) + j] - vertices[(3 * in1) + j];
           deltaArray[(3 * in1) + j] += dlta;
           deltaArray[(3 * in2) + j] += -1.0 * dlta;
@@ -828,123 +820,3 @@ Result<> LaplacianSmoothing::generateLambdaArray(std::vector<float>& lambdas) co
 
   return result;
 }
-
-// -----------------------------------------------------------------------------
-// This is just here for some debugging issues.
-// -----------------------------------------------------------------------------
-#if 0
-void LaplacianSmoothing::writeVTKFile(const QString& outputVtkFile)
-{
-
-  DataContainer::Pointer sm = getDataContainerArray()->getDataContainer(getSurfaceDataContainerName());  /* Place all your code to execute your filter here. */
-  VertexArray& nodes = *(sm->getVertices());
-  int nNodes = nodes.getNumberOfTuples();
-  bool m_WriteBinaryFile = true;
-
-  FILE* vtkFile = nullptr;
-  vtkFile = fopen(outputVtkFile.toLatin1().data(), "wb");
-  if (nullptr == vtkFile)
-  {
-    QString ss = QObject::tr("Error creating file '%1'").arg(outputVtkFile);
-    setErrorCondition(-90123, ss);
-    return;
-  }
-  Detail::ScopedFileMonitor vtkFileMonitor(vtkFile);
-
-  fprintf(vtkFile, "# vtk DataFile Version 2.0\n");
-  fprintf(vtkFile, "Data set from DREAM3D-NX Surface Meshing Module\n");
-  if (m_WriteBinaryFile)
-  {
-    fprintf(vtkFile, "BINARY\n");
-  }
-  else
-  {
-    fprintf(vtkFile, "ASCII\n");
-  }
-  fprintf(vtkFile, "DATASET POLYDATA\n");
-
-
-  fprintf(vtkFile, "POINTS %d float\n", nNodes);
-  float pos[3] = {0.0f, 0.0f, 0.0f};
-
-  size_t totalWritten = 0;
-  // Write the POINTS data (Vertex)
-  for (int i = 0; i < nNodes; i++)
-  {
-    VertexArray::Vert_t& n = nodes[i]; // Get the current Node
-    //  if (m_SurfaceMeshNodeType[i] > 0)
-    {
-      pos[0] = static_cast<float>(n.pos[0]);
-      pos[1] = static_cast<float>(n.pos[1]);
-      pos[2] = static_cast<float>(n.pos[2]);
-      if (m_WriteBinaryFile == true)
-      {
-        SIMPLib::Endian::FromSystemToBig::convert<float>(pos[0]);
-        SIMPLib::Endian::FromSystemToBig::convert<float>(pos[1]);
-        SIMPLib::Endian::FromSystemToBig::convert<float>(pos[2]);
-        totalWritten = fwrite(pos, sizeof(float), 3, vtkFile);
-        if (totalWritten != sizeof(float) * 3)
-        {
-
-        }
-      }
-      else
-      {
-        fprintf(vtkFile, "%4.4f %4.4f %4.4f\n", pos[0], pos[1], pos[2]); // Write the positions to the output file
-      }
-    }
-  }
-
-  // Write the triangle indices into the vtk File
-  FaceArray& triangles = *(sm->getFaces());
-  int triangleCount = 0;
-  int end = triangles.getNumberOfTuples();
-  int featureInterest = 9;
-  for(int i = 0; i < end; ++i)
-  {
-    //FaceArray::Face_t* tri = triangles.getPointer(i);
-    if (m_SurfaceMeshFaceLabels[i * 2] == featureInterest || m_SurfaceMeshFaceLabels[i * 2 + 1] == featureInterest)
-    {
-      ++triangleCount;
-    }
-  }
-
-
-  int tData[4];
-  // Write the CELLS Data
-  //  int start = 3094380;
-  //  int end = 3094450;
-  //  int triangleCount = end - start;
-  qDebug() << "---------------------------------------------------------------------------" << "\n";
-  qDebug() << outputVtkFile << "\n";
-  fprintf(vtkFile, "\nPOLYGONS %d %d\n", triangleCount, (triangleCount * 4));
-  for (int tid = 0; tid < end; ++tid)
-  {
-    //FaceArray::Face_t* tri = triangles.getPointer(tid);
-    if (m_SurfaceMeshFaceLabels[tid * 2] == featureInterest || m_SurfaceMeshFaceLabels[tid * 2 + 1] == featureInterest)
-    {
-      tData[1] = triangles[tid].verts[0];
-      tData[2] = triangles[tid].verts[1];
-      tData[3] = triangles[tid].verts[2];
-      //      qDebug() << tid << "\n  " << nodes[tData[1]].coord[0] << " " << nodes[tData[1]].coord[1]  << " " << nodes[tData[1]].coord[2]  << "\n";
-      //      qDebug() << "  " << nodes[tData[2]].coord[0] << " " << nodes[tData[2]].coord[1]  << " " << nodes[tData[2]].coord[2]  << "\n";
-      //      qDebug() << "  " << nodes[tData[3]].coord[0] << " " << nodes[tData[3]].coord[1]  << " " << nodes[tData[3]].coord[2]  << "\n";
-      if (m_WriteBinaryFile == true)
-      {
-        tData[0] = 3; // Push on the total number of entries for this entry
-        SIMPLib::Endian::FromSystemToBig::convert<int>(tData[0]);
-        SIMPLib::Endian::FromSystemToBig::convert<int>(tData[1]); // Index of Vertex 0
-        SIMPLib::Endian::FromSystemToBig::convert<int>(tData[2]); // Index of Vertex 1
-        SIMPLib::Endian::FromSystemToBig::convert<int>(tData[3]); // Index of Vertex 2
-        fwrite(tData, sizeof(int), 4, vtkFile);
-      }
-      else
-      {
-        fprintf(vtkFile, "3 %d %d %d\n", tData[1], tData[2], tData[3]);
-      }
-    }
-  }
-
-  fprintf(vtkFile, "\n");
-}
-#endif

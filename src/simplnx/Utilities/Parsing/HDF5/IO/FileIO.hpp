@@ -113,28 +113,6 @@ public:
    */
   std::string getObjectPath() const override;
 
-#if 0
-  /**
-   * @brief Returns true if the target child is a group. Returns false
-   * otherwise.
-   *
-   * This will always return false if the GroupIO is invalid.
-   * @param childName
-   * @return bool
-   */
-  bool isGroup(const std::string& childName) const override;
-
-  /**
-   * @brief Returns true if the target child is a dataset. Returns false
-   * otherwise.
-   *
-   * This will always return false if the GroupIO is invalid.
-   * @param childName
-   * @return bool
-   */
-  bool isDataset(const std::string& childName) const override;
-#endif
-
   /**
    * @brief Creates or opens an HDF5 dataset with the given name, dimensions, and datatype.
    *

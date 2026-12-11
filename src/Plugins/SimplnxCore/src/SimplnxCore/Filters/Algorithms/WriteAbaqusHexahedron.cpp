@@ -39,19 +39,13 @@ std::array<int64, 8> GetNodeIds(usize x, usize y, usize z, const usize* pDims)
   nodeId[6] = static_cast<int64>(1 + (pDims[0] * pDims[1] * (z + 1)) + (pDims[0] * (y + 1)) + x);
   nodeId[7] = static_cast<int64>(1 + (pDims[0] * pDims[1] * (z + 1)) + (pDims[0] * (y + 1)) + (x + 1));
 
-#if 0
-  {
-    printf("           %lld-------%lld  \n", static_cast<long long int>(nodeId[4]), static_cast<long long int>(nodeId[5]));
-    printf("            /|        /|   \n");
-    printf("           / |       / |   \n");
-    printf("          /  |      /  |   \n");
-    printf("       %lld--------%lld  |   \n", static_cast<long long int>(nodeId[6]), static_cast<long long int>(nodeId[7]));
-    printf("         |   |      |  |   \n");
-    printf("         | %lld------|-%lld  \n", static_cast<long long int>(nodeId[0]), static_cast<long long int>(nodeId[1]));
-    printf("         |  /       | /    \n");
-    printf("         | /        |/     \n");
-    printf("        %lld--------%lld     \n", static_cast<long long int>(nodeId[2]), static_cast<long long int>(nodeId[3]));
-#endif
+  // nodeId indices increase by 1 along x, 2 along y, and 4 along z.
+  //      4-------5
+  //     /|      /|
+  //    6-------7 |
+  //    | 0-----|-1
+  //    |/      |/
+  //    2-------3
   return nodeId;
 }
 

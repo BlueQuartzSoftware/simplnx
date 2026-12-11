@@ -227,19 +227,6 @@ inline std::string HdfTypeForPrimitiveAsStr()
   }
 }
 
-#if 0
-/**
- * @brief Returns the H5T value for a given dataset.
- *
- * Returns the type of data stored in the dataset. You MUST use H5Tclose(typeId)
- * on the returned value or resource leaks will occur.
- * @param locationId A Valid H5 file or group identifier.
- * @param datasetName Path to the dataset
- * @return
- */
-hid_t SIMPLNX_EXPORT getDatasetType(hid_t locationId, const std::string& datasetName);
-#endif
-
 /**
  * @brief Returns an HDF5 object's path.
  * @param locationId HDF5 object identifier.
