@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
 
 #include <H5Gpublic.h>
@@ -56,7 +57,14 @@ public:
   GroupIO(GroupIO&& other) noexcept = default;
 
   GroupIO& operator=(const GroupIO& other) = delete;
-  GroupIO& operator=(GroupIO&& other) noexcept = default;
+  /**
+   * @brief Closes the group this wrapper owns, then takes ownership of the other wrapper's group.
+   * Any close error is discarded. Call close() first when the result matters.
+   * Takes support::ApiLock() when a group is open, so do not call it while holding the HDF5 lock.
+   * @param other The wrapper to move from. It is left empty unless assigned to itself.
+   * @return This wrapper.
+   */
+  GroupIO& operator=(GroupIO&& other) noexcept;
 
   /**
    * @brief Releases the wrapped HDF5 group.
@@ -200,6 +208,13 @@ public:
    */
   ObjectType getObjectType(const std::string& childName) const;
 
+  /**
+   * @brief Closes the group and reports whether HDF5 closed it.
+   * Takes support::ApiLock() when the group is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when the group is already closed, or -20621 if HDF5 cannot close the group.
+   */
+  Result<> close() override;
+
 protected:
   /**
    * @brief Prepares wrapper metadata and adopts the supplied group identifier.
@@ -215,11 +230,13 @@ protected:
    */
   hid_t open() const override;
 
-  /**
-   * @brief Closes the owned group identifier when it is open.
-   */
-  void close() override;
+  /** @copydoc ObjectIO::storedId() */
+  hid_t storedId() const override;
+
+  /** @copydoc ObjectIO::storeId() */
+  void storeId(hid_t id) const override;
 
 private:
+  mutable GroupIdHandle m_GroupId;
 };
 } // namespace nx::core::hdf5

@@ -74,11 +74,10 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
     hssize_t npoints = -1;
     {
       const std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-      const hid_t dataspaceId = H5Dget_space(datasetId);
-      if(dataspaceId >= 0)
+      const DataspaceIdHandle dataspace{H5Dget_space(datasetId)};
+      if(dataspace.isValid())
       {
-        npoints = H5Sget_simple_extent_npoints(dataspaceId);
-        H5Sclose(dataspaceId);
+        npoints = H5Sget_simple_extent_npoints(dataspace.get());
       }
     }
     if(npoints < 0)
@@ -130,7 +129,8 @@ Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, cons
     }
   }
 
-  return WriteObjectAttributes(dataStructureWriter, stringArray, datasetWriter, importable);
+  auto attributeResult = WriteObjectAttributes(dataStructureWriter, stringArray, datasetWriter, importable);
+  return MergeResults(std::move(attributeResult), datasetWriter.close());
 }
 
 Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& parentGroupReader) const

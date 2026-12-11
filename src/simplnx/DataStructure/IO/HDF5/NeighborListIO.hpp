@@ -241,7 +241,7 @@ public:
    * @param neighborList Source NeighborList.
    * @param parentGroupWriter Destination HDF5 group.
    * @param importable Stored importable state.
-   * @return Write warnings or errors.
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    * @pre Each list size fits int32 and the packed value count fits usize.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const NeighborList<T>& neighborList, GroupWriterType& parentGroupWriter, bool importable)
@@ -298,7 +298,8 @@ public:
     {
       return result;
     }
-    return WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
+    auto attributeResult = WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
+    return MergeResults(std::move(attributeResult), datasetWriter.close());
   }
 
   /**

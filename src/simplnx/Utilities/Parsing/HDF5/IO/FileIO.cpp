@@ -9,6 +9,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <string>
 
 namespace
 {
@@ -22,31 +23,48 @@ std::function<void(hid_t)> SFaplConfigurator;
 
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.
- * @return H5P_DEFAULT when no hook exists. Otherwise, returns an identifier that the caller must close.
- * @pre The caller holds support::ApiLock(). The hook can call raw HDF5 functions, but it must not call a wrapper that acquires this non-recursive lock.
+ * @return The configured property list. The handle is empty when no hook is installed (the caller then passes H5P_DEFAULT) or when creation fails.
+ * @pre The caller holds support::ApiLock(). The hook must not acquire the HDF5 lock.
  */
-hid_t MakeFaplId()
+nx::core::hdf5::PropertyListIdHandle MakeFaplLocked()
 {
   if(!SFaplConfigurator)
   {
-    return H5P_DEFAULT;
+    return {};
   }
-  hid_t faplId = H5Pcreate(H5P_FILE_ACCESS);
-  SFaplConfigurator(faplId);
-  return faplId;
+  nx::core::hdf5::PropertyListIdHandle fapl{H5Pcreate(H5P_FILE_ACCESS)};
+  SFaplConfigurator(fapl.get());
+  return fapl;
 }
 
 /**
- * @brief Closes a file-access property list that MakeFaplId() created.
- * @param faplId Identifies the property list. H5P_DEFAULT does not require a close operation.
+ * @brief Describes what besides this file id keeps the file open.
+ * @param fileId The file id that is about to close.
+ * @return An empty string when this id is the only holder of the file, otherwise a description of the other holders.
  * @pre The caller holds support::ApiLock().
  */
-void CloseFaplId(hid_t faplId)
+std::string DescribeOtherFileHoldersLocked(hid_t fileId)
 {
-  if(faplId != H5P_DEFAULT)
+  const int referenceCount = H5Iget_ref(fileId);
+  const ssize_t fileIdCount = H5Fget_obj_count(fileId, H5F_OBJ_FILE);
+  const ssize_t childCount = H5Fget_obj_count(fileId, H5F_OBJ_DATASET | H5F_OBJ_GROUP | H5F_OBJ_DATATYPE | H5F_OBJ_ATTR);
+  if(referenceCount < 0 || fileIdCount < 0 || childCount < 0)
   {
-    H5Pclose(faplId);
+    return "its open HDF5 objects could not be counted";
   }
+  if(referenceCount != 1)
+  {
+    return fmt::format("its file identifier holds {} references instead of 1", referenceCount);
+  }
+  if(fileIdCount != 1)
+  {
+    return "another identifier of this file is open";
+  }
+  if(childCount != 0)
+  {
+    return fmt::format("{} HDF5 objects in it are still open", childCount);
+  }
+  return {};
 }
 } // namespace
 namespace nx::core::hdf5
@@ -57,10 +75,9 @@ FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t faplId = MakeFaplId();
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, faplId);
-    CloseFaplId(faplId);
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   return {filepath, fileId};
 }
@@ -98,10 +115,9 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
 
   hid_t fileId = H5I_INVALID_HID;
   {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t faplId = MakeFaplId();
-    fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, faplId);
-    CloseFaplId(faplId);
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   if(fileId > 0)
   {
@@ -112,25 +128,46 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
 
 FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
 {
-  // The constructor does not call HDF5. Lock only the H5Fopen call.
+  // The constructor does not call HDF5. Lock only the property list and the H5Fopen call.
   hid_t fileId = H5I_INVALID_HID;
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    const auto fapl = MakeFaplLocked();
+    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, SFaplConfigurator ? fapl.get() : H5P_DEFAULT);
   }
   return {filepath, fileId};
 }
 
 FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)
-
 {
   setFilePath(filepath);
-  setId(fileId);
+  m_FileId = FileIdHandle{fileId};
+}
+
+FileIO& FileIO::operator=(FileIO&& rhs) noexcept
+{
+  if(this != &rhs)
+  {
+    closeUnchecked();
+    m_FileId = std::move(rhs.m_FileId);
+    GroupIO::operator=(std::move(rhs));
+  }
+  return *this;
 }
 
 FileIO::~FileIO() noexcept
 {
-  FileIO::close();
+  closeUnchecked();
+}
+
+void FileIO::closeUnchecked() noexcept
+{
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
+  if(m_FileId.isValid())
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    static_cast<void>(m_FileId.close());
+  }
 }
 
 hid_t FileIO::open() const
@@ -146,23 +183,47 @@ hid_t FileIO::open() const
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     id = H5Fopen(pathStr.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
-  setId(id);
+  storeId(id);
   return id;
 }
 
-void FileIO::close()
+hid_t FileIO::storedId() const
 {
-  // Resolve the identifier before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
-  if(isOpen())
+  return m_FileId.get();
+}
+
+void FileIO::storeId(hid_t id) const
+{
+  static_cast<void>(m_FileId.release());
+  m_FileId = FileIdHandle{id};
+}
+
+Result<> FileIO::close()
+{
+  if(!m_FileId.isValid())
   {
-    const hid_t selfId = getId();
-    {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Fclose(selfId);
-    }
-    setId(0);
+    return {};
   }
+  // The holder check and the close form one critical section, so no other thread can open an object in the file in between.
+  std::string holderCause;
+  herr_t status = 0;
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    holderCause = DescribeOtherFileHoldersLocked(m_FileId.get());
+    if(holderCause.empty())
+    {
+      status = m_FileId.close();
+    }
+  }
+  if(!holderCause.empty())
+  {
+    return MakeErrorResult(-20623, fmt::format("The HDF5 file '{}' was not closed because {}. Close every group, dataset and attribute in the file first.", getFilePath().string(), holderCause));
+  }
+  if(status < 0)
+  {
+    return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'. Its contents on disk may be incomplete. Check the free disk space and write the file again.", getFilePath().string()));
+  }
+  return {};
 }
 
 std::string FileIO::getName() const

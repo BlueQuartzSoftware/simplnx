@@ -689,6 +689,8 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/DREAM3D/ImageMetadataImport.hpp
 
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/H5.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/H5IdHandle.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/H5Support.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/H5DataStore.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/ChunkIndex.hpp

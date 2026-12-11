@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
 
 #include "simplnx/Common/Result.hpp"
@@ -32,17 +33,17 @@ namespace nx::core::hdf5
 class GroupIO;
 /**
  * @struct ChunkedDataInfo
- * @brief Owns handles used by incremental chunk reads and writes.
+ * @brief Holds the handles that incremental chunk reads and writes use.
  *
- * closeChunkedDataset() releases these handles.
+ * The handles close when the struct is destroyed, so destroy it while holding support::ApiLock(),
+ * or call DatasetIO::CloseChunkedDataset(), which takes the HDF5 lock, closes them and reports a failed dataset close.
+ * Call CloseChunkedDataset() after writing chunks: destroying the struct discards the close result.
  */
 struct SIMPLNX_EXPORT ChunkedDataInfo
 {
-  hid_t data_type = 0;
-  hid_t dataset_id = 0;
-  hid_t dataspace_id = 0;
-  hid_t transfer_prop = 0;
-  hid_t chunk_prop = 0;
+  DatatypeIdHandle data_type;     ///< Copy of the native element type.
+  DatasetIdHandle dataset_id;     ///< Second reference to the wrapper's dataset.
+  DataspaceIdHandle dataspace_id; ///< Dataspace of the full dataset.
 };
 
 /**
@@ -79,8 +80,10 @@ public:
 
   DatasetIO& operator=(const DatasetIO& rhs) = delete;
   /**
-   * @brief Replaces this wrapper with moved dataset ownership.
-   * @param rhs Provides dataset state.
+   * @brief Closes the dataset this wrapper owns, then takes ownership of the other wrapper's dataset.
+   * Any close error is discarded. Call close() first when the result matters.
+   * Takes support::ApiLock() when a dataset is open, so do not call it while holding the HDF5 lock.
+   * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   DatasetIO& operator=(DatasetIO&& rhs) noexcept;
@@ -96,7 +99,11 @@ public:
    */
   Result<nx::core::DataType> getDataType() const;
 
-  hid_t getTypeId() const;
+  /**
+   * @brief Returns the dataset's datatype. Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
+   * @return An owned datatype handle, or an empty handle on failure. Close or destroy it while holding the HDF5 lock.
+   */
+  DatatypeIdHandle getTypeId() const;
 
   hid_t getClassType() const;
 
@@ -196,20 +203,28 @@ public:
   std::vector<usize> getDimensions() const;
 
   /**
-   * @brief Creates or replaces the dataset with one string.
+   * @brief Creates a dataset that contains one string.
    * @param text Specifies the value.
-   * @return HDF5 create/write error, or success.
+   * @return -20600 to -20603 if the string type or dataspace cannot be set up, -20604 if the dataset cannot be
+   * created (for example, because the name already exists), -20605 if the write fails, or -20606 if the dataset
+   * fails to close.
+   *
+   * Takes support::ApiLock(). The wrapper does not keep the new dataset open.
    *
    * Write dataset content before dataset attributes.
    */
   nx::core::Result<> writeString(const std::string& text);
 
   /**
-   * @brief Creates or replaces the dataset with string values.
+   * @brief Creates a dataset that contains variable-length strings.
    * @param text Specifies values.
-   * @return HDF5 create/write error, or success.
+   * @return -20610 to -20613 if the dataspaces or string type cannot be set up, -20614 if the dataset cannot be
+   * created (for example, because the name already exists), -20615 if a string cannot be selected, or -20616 if it cannot be written.
    *
    * Write dataset content before dataset attributes.
+   * Takes support::ApiLock(). The wrapper keeps the new dataset open, so call close() and check its result when
+   * you are done. If a write fails after the dataset is created, the partly written dataset stays in the file and
+   * stays open in the wrapper.
    */
   nx::core::Result<> writeVectorOfStrings(const std::vector<std::string>& text);
 
@@ -272,16 +287,26 @@ public:
    * @tparam T Specifies the scalar type.
    * @param dims Specifies full dataset shape.
    * @param chunkDims Specifies nominal chunk shape.
-   * @return Open chunk handles or HDF5 setup error.
+   * @return Handles to pass to CloseChunkedDataset(), or -120, -100 or -110 if the dataspace, type or dataset
+   * cannot be set up.
+   *
+   * Takes support::ApiLock(). dataset_id holds its own reference to the dataset, so the wrapper's dataset stays
+   * open after the handles close.
    */
   template <typename T>
   Result<ChunkedDataInfo> initChunkedDataset(const DimsType& dims, const DimsType& chunkDims) const;
   /**
-   * @brief Closes handles from initChunkedDataset().
-   * @param datasetInfo Provides handles to close.
-   * @return First HDF5 close error, or success.
+   * @brief Closes the handles from initChunkedDataset() and leaves datasetInfo empty.
+   *
+   * When datasetInfo holds the last reference to the dataset (the wrapper was closed first), HDF5 writes the cached
+   * chunks during this close, so a failed dataset close is reported. Close failures of the dataspace and the
+   * datatype are not reported. If HDF5 keeps an id open after a failed close, datasetInfo keeps that handle, and
+   * destroying it (under the HDF5 lock) tries the close again.
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
+   * @param datasetInfo The handles to close.
+   * @return Success, or -20624 if the dataset close fails.
    */
-  static nx::core::Result<> CloseChunkedDataset(const ChunkedDataInfo& datasetInfo);
+  static nx::core::Result<> CloseChunkedDataset(ChunkedDataInfo& datasetInfo);
 
   /**
    * @brief Reads one chunk selection through open chunk handles.
@@ -547,29 +572,14 @@ public:
 
   std::string getFilterName() const;
 
+  /**
+   * @brief Closes the dataset and reports whether HDF5 closed it.
+   * Takes support::ApiLock() when the dataset is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when the dataset is already closed, or -20622 if HDF5 cannot close the dataset.
+   */
+  Result<> close() override;
+
 protected:
-  /**
-   * @brief Opens an existing dataset or creates one with supplied properties.
-   * @param typeId Specifies HDF5 scalar type.
-   * @param dataspaceId Specifies HDF5 dataspace.
-   * @param propertiesId Specifies dataset creation properties.
-   * @return Open dataset ID, or a negative HDF5 error value.
-   */
-  hid_t createOrOpenDataset(hid_t typeId, hid_t dataspaceId, hid_t propertiesId = H5P_DEFAULT) const;
-
-  /**
-   * @brief Opens or creates a dataset for a C++ scalar type.
-   * @tparam T Specifies the scalar type.
-   * @param dataspaceId Specifies HDF5 dataspace.
-   * @param propertiesId Specifies dataset creation properties.
-   * @return Open dataset ID, or a negative HDF5 error value.
-   */
-  template <typename T>
-  hid_t createOrOpenDataset(hid_t dataspaceId, hid_t propertiesId = H5P_DEFAULT) const
-  {
-    return createOrOpenDataset(HdfTypeForPrimitive<T>(), dataspaceId, propertiesId);
-  }
-
   /**
    * @brief Deletes one dataset attribute when it exists.
    * @param name Specifies the attribute.
@@ -587,24 +597,29 @@ protected:
 #endif
 
   /**
-   * @brief Creates chunked deflate properties for one chunk shape.
-   * @param chunkDims Specifies chunk dimensions.
-   * @return Property-list ID, or a negative HDF5 error value.
-   */
-  static hid_t CreateH5DatasetChunkProperties(const DimsType& chunkDims);
-
-  /**
    * @brief Opens the target HDF5 dataset.
    * @return Dataset ID, or a negative HDF5 error value.
    */
   hid_t open() const override;
 
-  /**
-   * @brief Closes the owned dataset handle.
-   */
-  void close() override;
+  /** @copydoc ObjectIO::storedId() */
+  hid_t storedId() const override;
+
+  /** @copydoc ObjectIO::storeId() */
+  void storeId(hid_t id) const override;
 
 private:
+  /**
+   * @brief Returns the open dataset id. Otherwise tries to open the dataset, then tries to create it if opening fails.
+   * @param typeId The datatype for a new dataset.
+   * @param dataspaceId The dataspace for a new dataset.
+   * @param propertiesId The dataset creation properties for a new dataset, or H5P_DEFAULT.
+   * @return The dataset id, which the wrapper still owns, or a negative value on failure.
+   * @pre The caller holds support::ApiLock().
+   */
+  hid_t createOrOpenDatasetLocked(hid_t typeId, hid_t dataspaceId, hid_t propertiesId) const;
+
+  mutable DatasetIdHandle m_DatasetId;
   int32 m_CompressionLevel = 0;
 };
 

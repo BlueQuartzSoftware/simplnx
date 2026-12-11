@@ -17,11 +17,14 @@
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include <EbsdLib/IO/HKL/H5CtfImporter.h>
 #include <EbsdLib/IO/TSL/AngConstants.h>
 #include <EbsdLib/IO/TSL/H5AngImporter.h>
 #include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
 #include <H5Support/H5Utilities.h>
 
 #include <catch2/catch.hpp>
@@ -29,6 +32,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <numbers>
 #include <optional>
 #include <system_error>
@@ -70,7 +74,8 @@ fs::path WriteHexagonalH5EbsdFixture(bool ang = false, const std::string& fileSt
   const auto h5Path = outputDir / (fileStem + ".h5ebsd");
   const hid_t fileId = H5Support::H5Utilities::createFile(h5Path.string());
   REQUIRE(fileId >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   if(ang)
   {
     auto angPath = ctfPath;
@@ -617,7 +622,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HeaderValidation", "[OrientationAnal
   {
     const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     if(field == "LaueGroup")
     {
       REQUIRE(H5Ldelete(id, "0/Header/Phases/1/LaueGroup", H5P_DEFAULT) >= 0);
@@ -709,7 +715,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Float normalization axis", "[Orienta
   {
     const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     REQUIRE(H5Ldelete(id, ebsdlib::H5Ebsd::SampleTransformationAxis.c_str(), H5P_DEFAULT) >= 0);
     REQUIRE(H5Ldelete(id, ebsdlib::H5Ebsd::SampleTransformationAngle.c_str(), H5P_DEFAULT) >= 0);
     REQUIRE(H5Support::H5Lite::writeScalarDataset<float32>(id, ebsdlib::H5Ebsd::SampleTransformationAngle, variant == 5 ? 90.0F : 45.0F) >= 0);
@@ -759,7 +766,8 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Child preflight errors", "[Orientati
   {
     const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
     REQUIRE(fileId >= 0);
-    H5Support::H5ScopedFileSentinel fileSentinel(fileId, true);
+    const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     namespace H5Lite = H5Support::H5Lite;
     if(invalidEulerTransform)
     {
@@ -803,7 +811,7 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Phase table validation", "[Orientati
   {
     const hid_t fileId = H5Support::H5Utilities::openFile(inputPath.string(), false);
     REQUIRE(fileId >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+    const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
     SECTION("Fewer than six lattice constants")
     {
       REQUIRE(H5Ldelete(fileId, "0/Header/Phases/1/LatticeConstants", H5P_DEFAULT) >= 0);
@@ -859,9 +867,11 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Selected array missing from some or 
     fs::remove(inputFile, errorCode);
   });
   {
-    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     const std::string datasetPath = fmt::format("/2/Data/{}", ebsdlib::Ang::Fit);
     REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
   }
@@ -936,9 +946,11 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Euler and phase source datasets are 
     fs::remove(inputFile, errorCode);
   });
   {
-    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     for(const auto& name : {ebsdlib::Ang::Phi1, ebsdlib::Ang::PhaseData})
     {
       const std::string datasetPath = fmt::format("/2/Data/{}", name);
@@ -988,9 +1000,11 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL Euler Angles require the phase d
     fs::remove(inputPath, errorCode);
   });
   {
-    const hid_t fileId = H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     const std::string datasetPath = fmt::format("/0/Data/{}", ebsdlib::Ctf::Phase);
     REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
   }
@@ -1032,9 +1046,11 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Slice at the largest int32 index", "
     fs::remove(inputFile, errorCode);
   });
   {
-    const hid_t fileId = H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::FileIdHandle fileIdHandle{H5Fopen(inputFile.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileIdHandle.isValid());
+    const hid_t fileId = fileIdHandle.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     const std::string lastSliceGroup = fmt::format("/{}", k_LargestSlice);
     REQUIRE(H5Lmove(fileId, "/1", fileId, lastSliceGroup.c_str(), H5P_DEFAULT, H5P_DEFAULT) >= 0);
     for(const auto& name : {ebsdlib::H5Ebsd::ZStartIndex, ebsdlib::H5Ebsd::ZEndIndex})

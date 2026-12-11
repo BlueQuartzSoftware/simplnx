@@ -24,31 +24,15 @@ ObjectIO::ObjectIO(std::filesystem::path filepath, std::string objectName)
 {
 }
 
-ObjectIO::ObjectIO(ObjectIO&& other) noexcept
-: m_FilePath(std::move(other.m_FilePath))
-, m_ObjectName(std::move(other.m_ObjectName))
-, m_ParentId(other.m_ParentId)
-, m_Id(other.m_Id)
-{
-  other.m_Id = -1;
-}
+ObjectIO::ObjectIO(ObjectIO&& other) noexcept = default;
 
-ObjectIO& ObjectIO::operator=(ObjectIO&& other) noexcept
-{
-  m_Id = other.m_Id;
-  m_FilePath = std::move(other.m_FilePath);
-  m_ObjectName = std::move(other.m_ObjectName);
-  m_ParentId = other.m_ParentId;
-
-  other.m_Id = -1;
-  return *this;
-}
+ObjectIO& ObjectIO::operator=(ObjectIO&& other) noexcept = default;
 
 ObjectIO::~ObjectIO() noexcept = default;
 
 bool ObjectIO::isValid() const
 {
-  return m_Id > 0;
+  return storedId() > 0;
 }
 
 std::string ObjectIO::getName() const
@@ -94,21 +78,29 @@ void ObjectIO::setName(const std::string& name)
 
 bool ObjectIO::isOpen() const
 {
-  return m_Id > 0;
+  return storedId() > 0;
 }
 
 hid_t ObjectIO::getId() const
 {
-  if(m_Id <= 0)
+  const hid_t id = storedId();
+  if(id <= 0)
   {
     return open();
   }
-  return m_Id;
+  return id;
+}
+
+hid_t ObjectIO::releaseId()
+{
+  const hid_t id = storedId();
+  storeId(H5I_INVALID_HID);
+  return id;
 }
 
 void ObjectIO::setId(hid_t id) const
 {
-  m_Id = id;
+  storeId(id);
 }
 
 void ObjectIO::setParentId(hid_t parentId)
@@ -159,14 +151,6 @@ ObjectIO::ObjectType ObjectIO::getObjectType() const
   return ObjectType::Unknown;
 }
 
-void ObjectIO::moveObj(ObjectIO&& rhs) noexcept
-{
-  m_FilePath = std::move(rhs.m_FilePath);
-  m_ObjectName = std::move(rhs.m_ObjectName);
-  m_ParentId = rhs.m_ParentId;
-  m_Id = rhs.m_Id;
-}
-
 usize ObjectIO::getNumAttributes() const
 {
   if(!isValid())
@@ -193,25 +177,28 @@ std::vector<std::string> ObjectIO::getAttributeNames() const
 
 std::string ObjectIO::getAttributeNameByIndex(int64 idx) const
 {
-  // getId() self-locks; resolve it before the leaf-locked bare H5A* calls, which form one
-  // leaf critical section (open, query name, close).
   const hid_t selfId = getId();
-  const size_t size = 1024;
-  char buffer[size];
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const AttributeIdHandle attribute{H5Aopen_idx(selfId, idx)};
+  char buffer[1024]{};
+  if(!attribute.isValid() || H5Aget_name(attribute.get(), sizeof(buffer), buffer) < 0)
   {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t attrId = H5Aopen_idx(selfId, idx);
-    H5Aget_name(attrId, size, buffer);
-    H5Aclose(attrId);
+    return {};
   }
   return GetNameFromBuffer(buffer);
 }
 
 void ObjectIO::deleteAttribute(const std::string& name) const
 {
-  // getId() self-locks; resolve it before the leaf-locked existence-check + delete.
-  const hid_t selfId = getId();
-  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  // getId() can take support::ApiLock(), so open the object before locking. deleteAttributeLocked() then reads storedId().
+  static_cast<void>(getId());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  deleteAttributeLocked(name);
+}
+
+void ObjectIO::deleteAttributeLocked(const std::string& name) const
+{
+  const hid_t selfId = storedId();
   if(H5Aexists(selfId, name.c_str()) != 0)
   {
     H5Adelete(selfId, name.c_str());
@@ -229,100 +216,76 @@ void ObjectIO::deleteAttributes() const
 
 Result<std::string> ObjectIO::readStringAttribute(const std::string& attributeName) const
 {
-  std::string data;
-  std::vector<char> attributeOutput;
-  Result<std::string> returnResult = {};
-
-  // Resolve self-locking accessors before the attribute leaf critical section.
-  open();
-  if(!hasAttribute(attributeName))
-  {
-    return MakeErrorResult<std::string>(-445, fmt::format("Attribute '{}' does not exist in Object '{}'", attributeName, getName()));
-  }
-
   const hid_t selfId = getId();
-  bool isVariableString = false;
-  herr_t readError = 0;
-  bool attributeOpened = false;
+  const std::string objectName = getName();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  if(H5Aexists(selfId, attributeName.c_str()) <= 0)
   {
-    // One leaf critical section spanning the bare H5A*/H5T* open, read and close calls.
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t attribId = H5Aopen(selfId, attributeName.c_str(), H5P_DEFAULT);
-    hid_t attrTypeId = H5Aget_type(attribId);
-    if(H5Tis_variable_str(attrTypeId) == 1) // Test if the string is variable length
-    {
-      H5Aclose(attribId);
-      H5Tclose(attrTypeId);
-      isVariableString = true;
-    }
-    else
-    {
-      if(attribId >= 0)
-      {
-        attributeOpened = true;
-        hsize_t size = H5Aget_storage_size(attribId);
-        attributeOutput.resize(static_cast<size_t>(size)); // Resize the vector to the proper length
-        if(attrTypeId >= 0)
-        {
-          readError = H5Aread(attribId, attrTypeId, attributeOutput.data());
-          if(readError >= 0)
-          {
-            if(size > 0 && attributeOutput[size - 1] == 0) // null Terminated string
-            {
-              size -= 1;
-            }
-            data.append(attributeOutput.data(), size); // Append the data to the passed in string
-          }
-        }
-      }
-      H5Aclose(attribId);
-      H5Tclose(attrTypeId);
-    }
+    return MakeErrorResult<std::string>(-445, fmt::format("Attribute '{}' does not exist in Object '{}'", attributeName, objectName));
   }
 
-  if(isVariableString)
+  const AttributeIdHandle attribute{H5Aopen(selfId, attributeName.c_str(), H5P_DEFAULT)};
+  if(!attribute.isValid())
+  {
+    return {std::string{}};
+  }
+  const DatatypeIdHandle type{H5Aget_type(attribute.get())};
+  if(!type.isValid())
+  {
+    return {std::string{}};
+  }
+  if(H5Tis_variable_str(type.get()) == 1)
   {
     return MakeErrorResult<std::string>(-440, fmt::format("Cannot read attribute '{}'. Invalid string type.", attributeName));
   }
-  if(attributeOpened && readError < 0)
+  std::string data(H5Aget_storage_size(attribute.get()), '\0');
+  if(H5Aread(attribute.get(), type.get(), data.data()) < 0)
   {
     std::cout << "Error Reading Attribute." << '\n';
     return MakeErrorResult<std::string>(-450, fmt::format("Error reading attribute: '{}'", attributeName));
   }
-  returnResult = {data};
-  return returnResult;
+  if(!data.empty() && data.back() == '\0')
+  {
+    data.pop_back();
+  }
+  return {std::move(data)};
+}
+
+std::string ObjectIO::getAttributeOwnerName() const
+{
+  auto path = getNamePath();
+  if(path.empty())
+  {
+    return getFilePath().string();
+  }
+  return path;
 }
 
 Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const std::string& text) const
 {
-  Result<> returnError = {};
-  size_t size = text.size();
-
-  // Resolve self-locking deletion and ID access before the attribute leaf section.
-  deleteAttribute(attributeName);
   const hid_t selfId = getId();
-
-  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  hid_t attributeType = H5Tcopy(H5T_C_S1);
-  H5Tset_size(attributeType, size);
-  H5Tset_strpad(attributeType, H5T_STR_NULLTERM);
-  hid_t attributeSpaceID = H5Screate(H5S_SCALAR);
-  hid_t attributeId = H5Acreate(selfId, attributeName.c_str(), attributeType, attributeSpaceID, H5P_DEFAULT, H5P_DEFAULT);
-  if(attributeId < 0)
+  const std::string objectName = getAttributeOwnerName();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  deleteAttributeLocked(attributeName);
+  const DatatypeIdHandle type{H5Tcopy(H5T_C_S1)};
+  H5Tset_size(type.get(), text.size());
+  H5Tset_strpad(type.get(), H5T_STR_NULLTERM);
+  const DataspaceIdHandle space{H5Screate(H5S_SCALAR)};
+  AttributeIdHandle attribute{H5Acreate(selfId, attributeName.c_str(), type.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT)};
+  if(!attribute.isValid())
   {
-    returnError = MakeErrorResult(attributeId, "Error Creating String Attribute");
+    return MakeErrorResult(-20635, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
   }
-
-  herr_t error = H5Awrite(attributeId, attributeType, text.c_str());
+  const herr_t error = H5Awrite(attribute.get(), type.get(), text.c_str());
+  if(attribute.close() < 0)
+  {
+    return MakeErrorResult(-20632, fmt::format("Cannot close HDF5 attribute '{}' on '{}'.", attributeName, objectName));
+  }
   if(error < 0)
   {
-    returnError = MakeErrorResult(error, "Error Writing String Attribute");
+    return MakeErrorResult(error, "Error Writing String Attribute");
   }
-  H5Aclose(attributeId);
-  H5Sclose(attributeSpaceID);
-  H5Tclose(attributeType);
-
-  return returnError;
+  return {};
 }
 
 std::filesystem::path ObjectIO::getFilePath() const
@@ -341,57 +304,5 @@ bool ObjectIO::hasAttribute(const std::string& attributeName) const
   const hid_t selfId = getId();
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   return H5Aexists(selfId, attributeName.c_str()) > 0;
-}
-
-usize ObjectIO::GetNumElementsInAttribute(hid_t attribId)
-{
-  // getTypeFromId() self-locks, so retain the local HDF5 handles across the
-  // lock boundary and call it without holding the non-recursive ApiLock.
-  std::vector<hsize_t> dims;
-  hid_t attrType = -1;
-  hid_t dataspaceId = -1;
-  size_t typeSize = 0;
-  {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    attrType = H5Aget_type(attribId);
-    typeSize = H5Tget_size(attrType);
-    dataspaceId = H5Aget_space(attribId);
-  }
-  const Type type = GetTypeFromId(attrType);
-  {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    if(dataspaceId >= 0)
-    {
-      if(type == Type::string)
-      {
-        size_t rank = 1;
-        dims.resize(rank);
-        dims[0] = typeSize;
-      }
-      else
-      {
-        size_t rank = H5Sget_simple_extent_ndims(dataspaceId);
-        std::vector<hsize_t> hdims(rank, 0);
-        /* Get dimensions */
-        herr_t error = H5Sget_simple_extent_dims(dataspaceId, hdims.data(), nullptr);
-        if(error < 0)
-        {
-          std::cout << "Error Getting Attribute dims" << '\n';
-          H5Sclose(dataspaceId);
-          H5Tclose(attrType);
-          return 0;
-        }
-        // Copy the dimensions into the dims vector
-        dims.clear(); // Erase everything in the Vector
-        dims.resize(rank);
-        std::ranges::copy(hdims, dims.begin());
-      }
-    }
-    H5Sclose(dataspaceId);
-    H5Tclose(attrType);
-  }
-
-  hsize_t numElements = std::accumulate(dims.cbegin(), dims.cend(), static_cast<hsize_t>(1), std::multiplies<>());
-  return numElements;
 }
 } // namespace nx::core::hdf5

@@ -26,6 +26,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -80,60 +81,6 @@ struct DatatypeFixtureFile
     std::error_code error;
     fs::remove(path, error);
   }
-};
-
-/**
- * @class CallerOwnedDatatype
- * @brief Closes only the datatype identifier returned to this test by getTypeId().
- */
-class CallerOwnedDatatype
-{
-public:
-  /**
-   * @brief Adopts the identifier that the getter transfers to its caller.
-   * @param identifier Supplies the owned datatype identifier.
-   */
-  explicit CallerOwnedDatatype(hid_t identifier)
-  : m_Id(identifier)
-  {
-  }
-
-  /**
-   * @brief Releases the test's own handle if an assertion skips its explicit close.
-   */
-  ~CallerOwnedDatatype()
-  {
-    if(m_Id >= 0)
-    {
-      static_cast<void>(close());
-    }
-  }
-
-  CallerOwnedDatatype(const CallerOwnedDatatype&) = delete;
-  CallerOwnedDatatype& operator=(const CallerOwnedDatatype&) = delete;
-
-  hid_t getId() const
-  {
-    return m_Id;
-  }
-
-  /**
-   * @brief Explicitly releases the caller-owned identifier under the existing HDF5 API lock.
-   * @return HDF5 close status.
-   */
-  herr_t close()
-  {
-    std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
-    const herr_t status = H5Tclose(m_Id);
-    if(status >= 0)
-    {
-      m_Id = -1;
-    }
-    return status;
-  }
-
-private:
-  hid_t m_Id = -1;
 };
 
 /**
@@ -1299,6 +1246,44 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
   REQUIRE(info.has_deflate == false);
 }
 
+TEST_CASE("DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][DatasetIO]")
+{
+  const fs::path path = GetDataDir() / "dataset_write_string.h5";
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto dataset = file.createDataset("Pipeline");
+  const auto original = dataset.writeString("original");
+  SIMPLNX_RESULT_REQUIRE_VALID(original);
+  const auto replacement = dataset.writeString("replacement");
+  SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
+  REQUIRE(replacement.errors().size() == 1);
+  CHECK(replacement.errors()[0].code == -20604);
+  CHECK(replacement.errors()[0].message.find("Pipeline") != std::string::npos);
+  CHECK(file.openDataset("Pipeline").readAsString() == "original");
+}
+
+TEST_CASE("DatasetIO: a failed string vector write preserves the open dataset", "[simplnx][HDF5][DatasetIO]")
+{
+  const fs::path path = GetDataDir() / "dataset_write_string_vector.h5";
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto dataset = file.createDataset("Labels");
+  const std::vector<std::string> labels{"first", "", "third"};
+  const auto written = dataset.writeVectorOfStrings(labels);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  const auto originalId = dataset.getId();
+  const auto replacement = dataset.writeVectorOfStrings({"replacement"});
+  SIMPLNX_RESULT_REQUIRE_INVALID(replacement);
+  REQUIRE(replacement.errors().size() == 1);
+  CHECK(replacement.errors()[0].code == -20614);
+  CHECK(replacement.errors()[0].message.find("Labels") != std::string::npos);
+  REQUIRE(dataset.isValid());
+  CHECK(dataset.getId() == originalId);
+  CHECK(dataset.readAsVectorOfStrings() == labels);
+}
+
 TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simplnx][HDF5][DatasetIO][Lifetime]")
 {
   const fs::path path = GetDataDir() / "dataset_type_getter_lifetime.h5";
@@ -1333,17 +1318,17 @@ TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simpl
   }
   SECTION("getTypeId preserves caller ownership until explicit close")
   {
-    CallerOwnedDatatype type(dataset.getTypeId());
-    REQUIRE(type.getId() >= 0);
+    auto returnedType = dataset.getTypeId();
     {
-      // Getter calls lock themselves. Only direct HDF5 queries belong inside this leaf scope.
-      std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
-      CHECK(H5Iis_valid(type.getId()) > 0);
-      CHECK(H5Tget_class(type.getId()) == H5T_INTEGER);
-      CHECK(H5Tget_size(type.getId()) == sizeof(int32));
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      auto type = std::move(returnedType);
+      REQUIRE(type.isValid());
+      CHECK(H5Iis_valid(type.get()) > 0);
+      CHECK(H5Tget_class(type.get()) == H5T_INTEGER);
+      CHECK(H5Tget_size(type.get()) == sizeof(int32));
+      CHECK(H5Fget_obj_count(H5F_OBJ_ALL, H5F_OBJ_DATATYPE) == baseline + 1);
+      REQUIRE(type.close() >= 0);
     }
-    CHECK(CountHdf5DatatypeIds() == baseline + 1);
-    REQUIRE(type.close() >= 0);
     CHECK(CountHdf5DatatypeIds() == baseline);
   }
 }
@@ -2085,20 +2070,16 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   REQUIRE(StringArray::CreateWithValues(source, "Strings", ShapeType{3}, {"a", "b", "c"}) != nullptr);
   auto writeResult = dream3d::WriteFile(filePath, source);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t datasetId = H5Dopen2(fileId, "DataStructure/Strings", H5P_DEFAULT);
-  if(datasetId < 0)
   {
-    H5Fclose(fileId);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    REQUIRE(H5Adelete(datasetId.get(), "TupleDimensions") >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
   }
-  REQUIRE(datasetId >= 0);
-  const herr_t deleteResult = H5Adelete(datasetId, "TupleDimensions");
-  const herr_t datasetCloseResult = H5Dclose(datasetId);
-  const herr_t fileCloseResult = H5Fclose(fileId);
-  REQUIRE(deleteResult >= 0);
-  REQUIRE(datasetCloseResult >= 0);
-  REQUIRE(fileCloseResult >= 0);
 
   auto loaded = dream3d::LoadDataStructure(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
@@ -2133,33 +2114,26 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
   // Replace the numeric TupleDimensions attribute with text, so it exists but cannot be read as a shape.
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t datasetId = H5Dopen2(fileId, "DataStructure/Strings", H5P_DEFAULT);
-  if(datasetId < 0)
   {
-    H5Fclose(fileId);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    hdf5::FileIdHandle fileId{H5Fopen(filePath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(fileId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId.get(), "DataStructure/Strings", H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    REQUIRE(H5Adelete(datasetId.get(), "TupleDimensions") >= 0);
+    const std::string text = "bad";
+    hdf5::DatatypeIdHandle typeId{H5Tcopy(H5T_C_S1)};
+    REQUIRE(typeId.isValid());
+    REQUIRE(H5Tset_size(typeId.get(), text.size()) >= 0);
+    hdf5::DataspaceIdHandle spaceId{H5Screate(H5S_SCALAR)};
+    REQUIRE(spaceId.isValid());
+    hdf5::AttributeIdHandle attribute{H5Acreate2(datasetId.get(), "TupleDimensions", typeId.get(), spaceId.get(), H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(attribute.isValid());
+    REQUIRE(H5Awrite(attribute.get(), typeId.get(), text.c_str()) >= 0);
+    REQUIRE(attribute.close() >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(fileId.close() >= 0);
   }
-  REQUIRE(datasetId >= 0);
-  const herr_t deleteResult = H5Adelete(datasetId, "TupleDimensions");
-  const std::string text = "bad";
-  const hid_t typeId = H5Tcopy(H5T_C_S1);
-  const herr_t sizeResult = H5Tset_size(typeId, text.size());
-  const hid_t spaceId = H5Screate(H5S_SCALAR);
-  const hid_t attributeId = H5Acreate2(datasetId, "TupleDimensions", typeId, spaceId, H5P_DEFAULT, H5P_DEFAULT);
-  const herr_t attributeWriteResult = attributeId >= 0 ? H5Awrite(attributeId, typeId, text.c_str()) : -1;
-  const herr_t attributeCloseResult = attributeId >= 0 ? H5Aclose(attributeId) : -1;
-  H5Sclose(spaceId);
-  H5Tclose(typeId);
-  const herr_t datasetCloseResult = H5Dclose(datasetId);
-  const herr_t fileCloseResult = H5Fclose(fileId);
-  REQUIRE(deleteResult >= 0);
-  REQUIRE(sizeResult >= 0);
-  REQUIRE(attributeId >= 0);
-  REQUIRE(attributeWriteResult >= 0);
-  REQUIRE(attributeCloseResult >= 0);
-  REQUIRE(datasetCloseResult >= 0);
-  REQUIRE(fileCloseResult >= 0);
 
   // The read error is reported. The dataspace count must not replace a TupleDimensions attribute that is present.
   const auto reportsAttribute = [](const auto& result) {

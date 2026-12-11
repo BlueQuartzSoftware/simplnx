@@ -53,7 +53,7 @@ public:
    * @param scalarData
    * @param parentGroup
    * @param importable
-   * @return Result<>
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const ScalarData<T>& scalarData, GroupWriterType& parentGroup, bool importable)
   {
@@ -66,7 +66,8 @@ public:
     {
       return MakeErrorResult(-460, fmt::format("Failed to write ScalarData '{}'", scalarData.getName()));
     }
-    return WriteObjectAttributes(dataStructureWriter, scalarData, datasetWriter, importable);
+    auto attributeResult = WriteObjectAttributes(dataStructureWriter, scalarData, datasetWriter, importable);
+    return MergeResults(std::move(attributeResult), datasetWriter.close());
   }
 
   /**

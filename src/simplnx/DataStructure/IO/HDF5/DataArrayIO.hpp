@@ -298,7 +298,7 @@ public:
    * @param dataArray Source array.
    * @param parentGroup Destination HDF5 group.
    * @param importable Stored importable state.
-   * @return Write warnings or errors.
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable)
   {
@@ -314,7 +314,7 @@ public:
     auto storeWarnings = std::move(storeResult.warnings());
     auto attributeResult = WriteObjectAttributes(dataStructureWriter, dataArray, datasetWriter, importable);
     attributeResult.warnings().insert(attributeResult.warnings().begin(), std::make_move_iterator(storeWarnings.begin()), std::make_move_iterator(storeWarnings.end()));
-    return attributeResult;
+    return MergeResults(std::move(attributeResult), datasetWriter.close());
   }
 
   DataObject::Type getDataType() const override

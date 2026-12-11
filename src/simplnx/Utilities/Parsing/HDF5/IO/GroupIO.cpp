@@ -1,6 +1,7 @@
 #include "GroupIO.hpp"
 #include "ObjectIO.hpp"
 
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 
@@ -74,9 +75,11 @@ static IdType GetGroupId(IdType parentId, const std::string& groupName)
   // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 
-  HDF_ERROR_HANDLER_OFF
-  auto status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
-  HDF_ERROR_HANDLER_ON
+  herr_t status = -1;
+  {
+    const H5ErrorPrintingGuard printingGuard;
+    status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
+  }
 
   if(status == 0)
   {
@@ -94,13 +97,24 @@ GroupIO::GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId)
 #else
 : ObjectIO(parentId, groupName)
 #endif
+, m_GroupId(groupId)
 {
-  setId(groupId);
+}
+
+GroupIO& GroupIO::operator=(GroupIO&& other) noexcept
+{
+  if(this != &other)
+  {
+    static_cast<void>(GroupIO::close());
+    m_GroupId = std::move(other.m_GroupId);
+    ObjectIO::operator=(std::move(other));
+  }
+  return *this;
 }
 
 GroupIO::~GroupIO() noexcept
 {
-  GroupIO::close();
+  static_cast<void>(GroupIO::close());
 }
 
 hid_t GroupIO::open() const
@@ -117,23 +131,37 @@ hid_t GroupIO::open() const
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     id = H5Gopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
-  setId(id);
+  storeId(id);
   return id;
 }
 
-void GroupIO::close()
+hid_t GroupIO::storedId() const
 {
-  // Resolve the identifier before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
-  if(isOpen())
+  return m_GroupId.get();
+}
+
+void GroupIO::storeId(hid_t id) const
+{
+  static_cast<void>(m_GroupId.release());
+  m_GroupId = GroupIdHandle{id};
+}
+
+Result<> GroupIO::close()
+{
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
+  if(m_GroupId.isValid())
   {
-    const hid_t selfId = getId();
+    herr_t status = 0;
     {
       std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Gclose(selfId);
+      status = m_GroupId.close();
     }
-    setId(0);
+    if(status < 0)
+    {
+      return MakeErrorResult(-20621, fmt::format("Cannot close HDF5 group '{}'.", getNamePath()));
+    }
   }
+  return {};
 }
 
 GroupIO GroupIO::openGroup(const std::string& name) const
@@ -151,7 +179,7 @@ GroupIO GroupIO::openGroup(const std::string& name) const
   group.setFilePath(getFilePath());
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    group.setId(H5Gopen(selfId, name.c_str(), H5P_DEFAULT));
+    group.storeId(H5Gopen(selfId, name.c_str(), H5P_DEFAULT));
   }
   if(!group.isValid())
   {
@@ -249,9 +277,8 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   H5O_info2_t objectInfo{};
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
+    const H5ErrorPrintingGuard printingGuard;
     error = H5Oget_info_by_name3(selfId, childName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
   }
   if(error < 0)
   {
@@ -293,11 +320,11 @@ GroupIO GroupIO::createGroup(const std::string& childName)
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(childIsGroup)
     {
-      group.setId(H5Gopen(selfId, childName.c_str(), H5P_DEFAULT));
+      group.storeId(H5Gopen(selfId, childName.c_str(), H5P_DEFAULT));
     }
     else if(!childExists)
     {
-      group.setId(H5Gcreate(selfId, childName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT));
+      group.storeId(H5Gcreate(selfId, childName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT));
     }
   }
   if(group.isValid())

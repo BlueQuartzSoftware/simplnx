@@ -7,8 +7,8 @@
 #include "simplnx/Utilities/ProgressEstimator.hpp"
 
 #include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 
 #include <algorithm>
 #include <array>
@@ -52,7 +52,7 @@ Result<> ValidateDataSetExtents(const std::filesystem::path& filePath, const std
     return MakeErrorResult(
         -34971, fmt::format("The file '{}' could not be reopened to verify the extents of scan '{}'. The file may have been moved or changed since preflight.", filePath.string(), scanName));
   }
-  H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
 
   const std::string dataGroupPath = fmt::format("/{}/{}/{}", scanName, ebsdlib::H5OINA::EBSD, ebsdlib::H5OINA::Data);
   for(const auto& [dataSetName, componentCount] : k_RequiredDataSets)

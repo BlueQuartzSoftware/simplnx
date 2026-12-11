@@ -2,10 +2,11 @@
 
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <H5Apublic.h>
-#include <H5Epublic.h>
 #include <H5Ipublic.h>
 #include <H5Opublic.h>
 #include <H5Ppublic.h>
@@ -21,22 +22,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-/**
- * @def HDF_ERROR_HANDLER_OFF
- * @brief Saves and disables the current HDF5 error callback in the active scope.
- */
-#define HDF_ERROR_HANDLER_OFF                                                                                                                                                                          \
-  herr_t (*_oldHDF_error_func)(hid_t, void*);                                                                                                                                                          \
-  void* _oldHDF_error_client_data;                                                                                                                                                                     \
-  H5Eget_auto(H5E_DEFAULT, &_oldHDF_error_func, &_oldHDF_error_client_data);                                                                                                                           \
-  H5Eset_auto(H5E_DEFAULT, nullptr, nullptr);
-
-/**
- * @def HDF_ERROR_HANDLER_ON
- * @brief Restores the HDF5 error callback saved by HDF_ERROR_HANDLER_OFF.
- */
-#define HDF_ERROR_HANDLER_ON H5Eset_auto(H5E_DEFAULT, _oldHDF_error_func, _oldHDF_error_client_data);
 
 /**
  * @namespace nx::core::HDF5
@@ -96,22 +81,10 @@ public:
   ObjectIO();
 
   ObjectIO(const ObjectIO& other) = delete;
-  /**
-   * @brief Moves wrapped object ownership.
-   * @param other Provides object state.
-   */
-  ObjectIO(ObjectIO&& other) noexcept;
-
   ObjectIO& operator=(const ObjectIO& other) = delete;
-  /**
-   * @brief Replaces this wrapper with moved object ownership.
-   * @param other Provides object state.
-   * @return This wrapper.
-   */
-  ObjectIO& operator=(ObjectIO&& other) noexcept;
 
   /**
-   * @brief Releases the wrapped HDF5 object.
+   * @brief Destroys the wrapper. ObjectIO owns no HDF5 id. Each derived wrapper closes its own id.
    */
   virtual ~ObjectIO() noexcept;
 
@@ -229,56 +202,49 @@ public:
    * @brief Reads one vector attribute.
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
-   * @return Values or HDF5 read error.
+   * @return Values, -102 if the attribute is not numeric, -20636 if its number of values cannot be read, or the HDF5
+   * open or read error.
    */
   template <typename T>
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
   {
-    // getId() self-locks; resolve it before the leaf locks below. HDF5 is not thread-safe, so
-    // every bare H5A* call must run under support::ApiLock().
+    // getId() and getName() can take support::ApiLock(), so call them before locking.
     const hid_t objectId = getId();
+    const std::string objectName = getName();
     if(objectId <= 0)
     {
-      return MakeErrorResult<std::vector<T>>(-1, fmt::format("Cannot Read Attribute '{}' within Invalid Object '{}'", attributeName, getName()));
+      return MakeErrorResult<std::vector<T>>(-1, fmt::format("Cannot Read Attribute '{}' within Invalid Object '{}'", attributeName, objectName));
     }
 
-    hid_t attribId = H5I_INVALID_HID;
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    AttributeIdHandle attribute;
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      HDF_ERROR_HANDLER_OFF
-      attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
-      HDF_ERROR_HANDLER_ON
+      const H5ErrorPrintingGuard printingGuard;
+      attribute = AttributeIdHandle{H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT)};
     }
-    if(attribId < 0)
+    if(!attribute.isValid())
     {
-      return MakeErrorResult<std::vector<T>>(attribId, fmt::format("Error Opening Attribute '{}' within '{}'", attributeName, getName()));
+      return MakeErrorResult<std::vector<T>>(attribute.get(), fmt::format("Error Opening Attribute '{}' within '{}'", attributeName, objectName));
     }
 
-    // getNumElementsInAttribute() self-locks, so it runs between the leaf locks (holding the open
-    // attribId across it needs no lock — only the H5 calls do).
-    std::vector<T> values(GetNumElementsInAttribute(attribId));
-
+    const DatatypeIdHandle fileType{H5Aget_type(attribute.get())};
+    const auto typeClass = fileType.isValid() ? H5Tget_class(fileType.get()) : H5T_NO_CLASS;
+    if(typeClass != H5T_INTEGER && typeClass != H5T_FLOAT && typeClass != H5T_ENUM)
+    {
+      return MakeErrorResult<std::vector<T>>(-102, fmt::format("Attribute '{}' within '{}' is not numeric.", attributeName, objectName));
+    }
+    const DataspaceIdHandle space{H5Aget_space(attribute.get())};
+    const hssize_t numElements = space.isValid() ? H5Sget_simple_extent_npoints(space.get()) : -1;
+    if(numElements < 0)
+    {
+      return MakeErrorResult<std::vector<T>>(-20636, fmt::format("Cannot read the number of values of attribute '{}' within '{}'.", attributeName, objectName));
+    }
+    std::vector<T> values(static_cast<usize>(numElements));
     herr_t error = 0;
-    bool compatibleType = false;
+    if(!values.empty())
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      const hid_t fileTypeId = H5Aget_type(attribId);
-      if(fileTypeId >= 0)
-      {
-        const H5T_class_t typeClass = H5Tget_class(fileTypeId);
-        compatibleType = typeClass == H5T_INTEGER || typeClass == H5T_FLOAT || typeClass == H5T_ENUM;
-        H5Tclose(fileTypeId);
-      }
-      if(compatibleType && !values.empty())
-      {
-        const hid_t memoryTypeId = HdfTypeForPrimitive<T>();
-        error = memoryTypeId < 0 ? -1 : H5Aread(attribId, memoryTypeId, values.data());
-      }
-      H5Aclose(attribId);
-    }
-    if(!compatibleType)
-    {
-      return MakeErrorResult<std::vector<T>>(-102, fmt::format("Attribute '{}' within '{}' is not numeric.", attributeName, getName()));
+      const hid_t memoryTypeId = HdfTypeForPrimitive<T>();
+      error = memoryTypeId < 0 ? -1 : H5Aread(attribute.get(), memoryTypeId, values.data());
     }
     if(error < 0)
     {
@@ -293,7 +259,9 @@ public:
    * @brief Creates or replaces one string attribute.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the string value.
-   * @return HDF5 create/write error, or success.
+   * @return -20635 if the attribute cannot be created, the HDF5 status if the write fails, or -20632 if it fails to close, even after a failed write.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   Result<> writeStringAttribute(const std::string& attributeName, const std::string& value) const;
 
@@ -302,66 +270,46 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies the scalar value.
-   * @return HDF5 create/write/close error, or success.
+   * @return -101 if the native HDF5 type is unavailable, -1 if the dataspace cannot be created, -20633 if the attribute cannot be
+   * created, the HDF5 status if the write fails, or -20630 if it fails to close, even after a failed write.
+   * @throws std::runtime_error If T is not a supported scalar type.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
   Result<> writeScalarAttribute(const std::string& attributeName, const T& value)
   {
-    herr_t error = 0;
-    Result<> returnError = {};
-
-    hid_t dataType = HdfTypeForPrimitive<T>();
+    // getId() can take support::ApiLock(), so call it before locking.
+    const hid_t objectId = getId();
+    const std::string objectName = getAttributeOwnerName();
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const hid_t dataType = HdfTypeForPrimitive<T>();
     if(dataType == -1)
     {
       return MakeErrorResult(-101, "Cannot write specified data type");
     }
-
-    /* Create the data space for the attribute. */
-    int32_t rank = 1;
-    hsize_t dims = 1;
-    hid_t dataspaceId = H5I_INVALID_HID;
+    const hsize_t size = 1;
+    const DataspaceIdHandle space{H5Screate_simple(1, &size, nullptr)};
+    if(!space.isValid())
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      dataspaceId = H5Screate_simple(rank, &dims, nullptr);
+      return MakeErrorResult(space.get(), "Invalid Dataspace ID");
     }
-    if(dataspaceId >= 0)
+    deleteAttributeLocked(attributeName);
+    AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
+    if(!attribute.isValid())
     {
-      // Delete existing attribute
-      deleteAttribute(attributeName);
-      const hid_t selfId = getId();
-      {
-        std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-        /* Create the attribute. */
-        hid_t attributeId = H5Acreate(selfId, attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
-        if(attributeId >= 0)
-        {
-          /* Write the attribute data. */
-          error = H5Awrite(attributeId, dataType, &value);
-          if(error < 0)
-          {
-            returnError = MakeErrorResult(error, "Error Writing Attribute");
-          }
-        }
-        /* Close the attribute. */
-        error = H5Aclose(attributeId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Attribute");
-        }
-        /* Close the dataspace. */
-        error = H5Sclose(dataspaceId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Dataspace");
-        }
-      }
+      return MakeErrorResult(-20633, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
-    else
+    const herr_t error = H5Awrite(attribute.get(), dataType, &value);
+    if(attribute.close() < 0)
     {
-      returnError = MakeErrorResult(dataspaceId, "Invalid Dataspace ID");
+      return MakeErrorResult(-20630, fmt::format("Cannot close HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
-
-    return returnError;
+    if(error < 0)
+    {
+      return MakeErrorResult(error, "Error Writing Attribute");
+    }
+    return {};
   }
 
   /**
@@ -369,70 +317,46 @@ public:
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
    * @param value Specifies vector values.
-   * @return HDF5 create/write/close error, or success.
+   * @return -101 if the native HDF5 type is unavailable, -1 if the dataspace cannot be created, -20634 if the attribute cannot be
+   * created, the HDF5 status if the write fails, or -20631 if it fails to close, even after a failed write.
+   * @throws std::runtime_error If T is not a supported scalar type.
+   *
+   * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
   Result<> writeVectorAttribute(const std::string& attributeName, const std::vector<T>& value)
   {
-    Result<> returnError = {};
-    herr_t error = 0;
-
-    std::vector<usize> dims = {value.size()};
-    int32_t rank = static_cast<int32_t>(dims.size());
-
-    hid_t dataType = HdfTypeForPrimitive<T>();
+    // getId() can take support::ApiLock(), so call it before locking.
+    const hid_t objectId = getId();
+    const std::string objectName = getAttributeOwnerName();
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    const hid_t dataType = HdfTypeForPrimitive<T>();
     if(dataType == -1)
     {
       return MakeErrorResult(-101, "Unknown data type");
     }
-    std::vector<hsize_t> hDims(dims.size());
-    std::transform(dims.begin(), dims.end(), hDims.begin(), [](usize x) { return static_cast<hsize_t>(x); });
-    hid_t dataspaceId = H5I_INVALID_HID;
+    const hsize_t size = value.size();
+    const DataspaceIdHandle space{H5Screate_simple(1, &size, nullptr)};
+    if(!space.isValid())
     {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      dataspaceId = H5Screate_simple(rank, hDims.data(), nullptr);
+      return MakeErrorResult(space.get(), "Error Opening Dataspace ID");
     }
-    if(dataspaceId >= 0)
+    deleteAttributeLocked(attributeName);
+    AttributeIdHandle attribute{H5Acreate(objectId, attributeName.c_str(), dataType, space.get(), H5P_DEFAULT, H5P_DEFAULT)};
+    if(!attribute.isValid())
     {
-      // Delete any existing attribute
-      deleteAttribute(attributeName);
-      const hid_t selfId = getId();
-      {
-        std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-        /* Create the attribute. */
-        hid_t attributeId = H5Acreate(selfId, attributeName.c_str(), dataType, dataspaceId, H5P_DEFAULT, H5P_DEFAULT);
-        if(attributeId >= 0)
-        {
-          /* Write the attribute data. */
-          if(!value.empty())
-          {
-            error = H5Awrite(attributeId, dataType, static_cast<const void*>(value.data()));
-          }
-          if(error < 0)
-          {
-            returnError = MakeErrorResult(error, "Error Writing Attribute");
-          }
-        }
-        /* Close the attribute. */
-        error = H5Aclose(attributeId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Attribute");
-        }
-        /* Close the dataspace. */
-        error = H5Sclose(dataspaceId);
-        if(error < 0)
-        {
-          returnError = MakeErrorResult(error, "Error Closing Dataspace");
-        }
-      }
+      return MakeErrorResult(-20634, fmt::format("Cannot create HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
-    else
+    const herr_t error = value.empty() ? 0 : H5Awrite(attribute.get(), dataType, value.data());
+    if(attribute.close() < 0)
     {
-      returnError = MakeErrorResult(dataspaceId, "Error Opening Dataspace ID");
+      return MakeErrorResult(-20631, fmt::format("Cannot close HDF5 attribute '{}' on '{}'.", attributeName, objectName));
     }
-
-    return returnError;
+    if(error < 0)
+    {
+      return MakeErrorResult(error, "Error Writing Attribute");
+    }
+    return {};
   }
 
   /**
@@ -471,9 +395,50 @@ public:
    */
   hid_t getId() const;
 
+  /**
+   * @brief Gives up ownership of the stored id without opening or closing it. Does not take support::ApiLock().
+   * The caller then owns the id and must close it while holding the HDF5 lock.
+   * @return The id, or H5I_INVALID_HID if the wrapper holds none.
+   */
+  hid_t releaseId();
+
+  /**
+   * @brief Closes the owned id and reports whether HDF5 closed it.
+   *
+   * Call it after writing user data. The destructor also closes the id, but it discards the result.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
+   * @return Success, also when no id is open, or the derived wrapper's close error.
+   */
+  virtual Result<> close() = 0;
+
   hid_t getParentId() const;
 
 protected:
+  /**
+   * @brief Moves the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   *
+   * Protected so that a wrapper cannot be moved through an ObjectIO reference: that would move the metadata
+   * without the id, and the destination would then name one object and write to another.
+   * @param other The wrapper to move from.
+   */
+  ObjectIO(ObjectIO&& other) noexcept;
+
+  /**
+   * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
+   *
+   * Protected for the same reason as the move constructor. Move a FileIO, GroupIO or DatasetIO as its own type.
+   * @param other The wrapper to move from.
+   * @return This wrapper.
+   */
+  ObjectIO& operator=(ObjectIO&& other) noexcept;
+
+  /**
+   * @brief Deletes the named attribute if the object has one.
+   * @param name The attribute name.
+   * @pre The object is open and the caller holds support::ApiLock().
+   */
+  void deleteAttributeLocked(const std::string& name) const;
+
   /**
    * @brief Maps a C++ scalar type to its native HDF5 type.
    * @tparam T Specifies the scalar type.
@@ -567,14 +532,21 @@ protected:
   void setName(const std::string& name);
 
   /**
-   * @brief Moves another wrapper's state into this object.
-   * @param rhs Provides object state.
+   * @brief Returns the stored id without opening the object or taking support::ApiLock().
+   * @return The stored id, or H5I_INVALID_HID if none is stored.
    */
-  void moveObj(ObjectIO&& rhs) noexcept;
+  virtual hid_t storedId() const = 0;
 
   /**
-   * @brief Sets the wrapped HDF5 object ID.
-   * @param id Specifies the object ID.
+   * @brief Takes ownership of an id. The previous id is released, not closed, so close or release it first.
+   * @param id The id to store. A value of zero or less leaves the wrapper empty.
+   */
+  virtual void storeId(hid_t id) const = 0;
+
+  /**
+   * @brief Stores an id without closing the previous one. Same as storeId().
+   * @param id The id to store.
+   * @deprecated Use releaseId() to give up ownership of the stored id.
    */
   void setId(hid_t id) const;
 
@@ -610,22 +582,16 @@ protected:
    * @return Object ID, or a negative HDF5 error value.
    */
   virtual hid_t open() const = 0;
-  /**
-   * @brief Closes the wrapped HDF5 object.
-   */
-  virtual void close() = 0;
-
-  /**
-   * @brief Returns the element count for one open attribute.
-   * @param attribId Specifies the attribute ID.
-   * @return Element count, or 0 after a query failure.
-   */
-  static usize GetNumElementsInAttribute(hid_t attribId);
 
 private:
+  /**
+   * @brief Names the object in attribute error messages.
+   * @return The stored object path, or the file path when the object path is empty.
+   */
+  std::string getAttributeOwnerName() const;
+
   std::filesystem::path m_FilePath;
   std::string m_ObjectName;
-  mutable hid_t m_Id = -1;
   hid_t m_ParentId = 0;
 };
 } // namespace nx::core::hdf5

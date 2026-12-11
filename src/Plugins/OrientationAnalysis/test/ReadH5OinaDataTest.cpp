@@ -66,6 +66,7 @@
 #include "OrientationAnalysis/Filters/ReadH5OinaDataFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 #include "OrientationAnalysis/Parameters/OEMEbsdScanSelectionParameter.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
@@ -186,6 +187,7 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
 {
   const fs::path filePath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fileName;
   const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+  hdf5::FileIdHandle fileIdHandle{fileId};
   REQUIRE(fileId >= 0);
 
   if(writeFormatVersion)
@@ -201,6 +203,7 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
   {
     const std::string headerPath = fmt::format("{}/{}/{}", scan.name, ebsdlib::H5OINA::EBSD, ebsdlib::H5OINA::Header);
     const hid_t headerGid = OpenOrCreateGroup(fileId, headerPath);
+    hdf5::GroupIdHandle headerGidHandle{headerGid};
     REQUIRE(H5Lite::writeScalarDataset<int32>(headerGid, ebsdlib::H5OINA::XCells, scan.x_cells) >= 0);
     REQUIRE(H5Lite::writeScalarDataset<int32>(headerGid, ebsdlib::H5OINA::YCells, scan.y_cells) >= 0);
     REQUIRE(H5Lite::writeScalarDataset<float32>(headerGid, ebsdlib::H5OINA::XStep, scan.x_step) >= 0);
@@ -211,6 +214,7 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
       const PhaseSpec& phaseSpec = scan.phases[i];
       const std::string groupName = phaseSpec.group_name.empty() ? std::to_string(i + 1) : phaseSpec.group_name;
       const hid_t phaseGid = OpenOrCreateGroup(fileId, fmt::format("{}/{}/{}", headerPath, ebsdlib::H5OINA::Phases, groupName));
+      hdf5::GroupIdHandle phaseGidHandle{phaseGid};
       REQUIRE(H5Lite::writeStringDataset(phaseGid, ebsdlib::H5OINA::PhaseName, phaseSpec.name) >= 0);
       WriteVector<float32>(phaseGid, ebsdlib::H5OINA::LatticeDimensions, {1, 3}, {phaseSpec.lattice_dimensions[0], phaseSpec.lattice_dimensions[1], phaseSpec.lattice_dimensions[2]});
       if(!phaseSpec.omit_lattice_angles)
@@ -219,11 +223,12 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
       }
       REQUIRE(H5Lite::writeScalarDataset<int32>(phaseGid, ebsdlib::H5OINA::LaueGroup, phaseSpec.laue_group) >= 0);
       REQUIRE(H5Lite::writeScalarDataset<int32>(phaseGid, ebsdlib::H5OINA::SpaceGroup, phaseSpec.space_group) >= 0);
-      REQUIRE(H5Gclose(phaseGid) >= 0);
+      REQUIRE(phaseGidHandle.close() >= 0);
     }
-    REQUIRE(H5Gclose(headerGid) >= 0);
+    REQUIRE(headerGidHandle.close() >= 0);
 
     const hid_t dataGid = OpenOrCreateGroup(fileId, fmt::format("{}/{}/{}", scan.name, ebsdlib::H5OINA::EBSD, ebsdlib::H5OINA::Data));
+    hdf5::GroupIdHandle dataGidHandle{dataGid};
     const auto pointCount = static_cast<hsize_t>(scan.phase.size());
     WriteVector<uint8>(dataGid, ebsdlib::H5OINA::BandContrast, {pointCount}, scan.band_contrast);
     WriteVector<uint8>(dataGid, ebsdlib::H5OINA::BandSlope, {pointCount}, scan.band_slope);
@@ -237,10 +242,10 @@ fs::path WriteH5OinaFixture(const std::string& fileName, const std::vector<ScanS
     WriteVector<uint8>(dataGid, ebsdlib::H5OINA::Phase, {pointCount}, scan.phase);
     WriteVector<float32>(dataGid, ebsdlib::H5OINA::X, {pointCount}, scan.x);
     WriteVector<float32>(dataGid, ebsdlib::H5OINA::Y, {pointCount}, scan.y);
-    REQUIRE(H5Gclose(dataGid) >= 0);
+    REQUIRE(dataGidHandle.close() >= 0);
   }
 
-  REQUIRE(H5Fclose(fileId) >= 0);
+  REQUIRE(fileIdHandle.close() >= 0);
   return filePath;
 }
 
@@ -479,14 +484,13 @@ void CompareStringArrayValues(const DataStructure& dataStructure, const DataPath
 template <typename T>
 std::vector<T> ReadRawDataset(const fs::path& filePath, const std::string& datasetPath)
 {
-  // H5Utilities::closeFile() takes its argument by non-const reference and assigns -1 to
-  // it, so this identifier cannot be const.
-  hid_t fileId = H5Utilities::openFile(filePath.string(), true);
+  const hid_t fileId = H5Utilities::openFile(filePath.string(), true);
+  hdf5::EbsdLibFileIdHandle fileHandle{fileId};
   REQUIRE(fileId >= 0);
   std::vector<T> data;
   const herr_t err = H5Lite::readVectorDataset<T>(fileId, datasetPath, data);
   REQUIRE(err >= 0);
-  REQUIRE(H5Utilities::closeFile(fileId) >= 0);
+  REQUIRE(fileHandle.close() >= 0);
   return data;
 }
 } // namespace
@@ -1517,7 +1521,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OinaData: HeaderValidation optional Space 
   {
     const hid_t id = H5Fopen(path.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
     REQUIRE(id >= 0);
-    const auto close = MakeScopeGuard([&]() noexcept { H5Fclose(id); });
+    const hdf5::FileIdHandle idHandle{id};
     REQUIRE(H5Ldelete(id, "1/EBSD/Header/Phases/1/Space Group", H5P_DEFAULT) >= 0);
   }
   DataStructure ds;

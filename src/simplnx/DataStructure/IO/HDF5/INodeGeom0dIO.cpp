@@ -97,6 +97,11 @@ Result<> INodeGeom0dIO::WriteNodeGeom0dData(DataStructureWriter& dataStructureWr
       errorResult.warnings() = std::move(result.warnings());
       return errorResult;
     }
+    AppendWriteResult(result, datasetWriter.close());
+    if(result.invalid())
+    {
+      return result;
+    }
   }
 
   AppendWriteResult(result, groupWriter.writeScalarAttribute(io_constants::k_H5Units, nx::core::to_underlying(geometry.getUnits())));

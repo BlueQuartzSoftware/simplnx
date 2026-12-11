@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/ChunkIndex.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ChunkShapePolicy.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
@@ -60,32 +61,30 @@ std::string GetNameFromFilterType(H5Z_filter_t id)
  * @param dims Specifies full dataset dimensions.
  * @param elementByteSize Specifies bytes per value.
  * @param compressionLevel Specifies gzip level from 0 through 9.
- * @return H5P_DEFAULT, an owned property-list ID, or an HDF5/configuration error.
- *
- * Level 0 and small arrays use H5P_DEFAULT, which the caller must not close.
- * Other successful results are caller-owned and require H5Pclose().
+ * @return An owned property list, an empty handle when compression is disabled or the dataset is below the size threshold (pass H5P_DEFAULT), or an error.
+ * @pre The caller holds support::ApiLock().
  *
  * BundleOuterSlabs targets approximately 1 MiB C-order chunks. Large slices use
  * row bands. Small outer slabs can share one chunk.
  */
-nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
+Result<hdf5::PropertyListIdHandle> BuildChunkedDeflateDcplLocked(const std::vector<usize>& dims, usize elementByteSize, int32 compressionLevel)
 {
   if(compressionLevel < 0 || compressionLevel > 9)
   {
-    return nx::core::MakeErrorResult<hid_t>(-1300, fmt::format("Invalid gzip level {}; expected [0, 9]", compressionLevel));
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1300, fmt::format("Invalid gzip level {}; expected [0, 9]", compressionLevel));
   }
   if(compressionLevel == 0)
   {
-    return {H5P_DEFAULT};
+    return {hdf5::PropertyListIdHandle{}};
   }
 
   if(dims.empty())
   {
-    return nx::core::MakeErrorResult<hid_t>(-1303, "BuildChunkedDeflateDcpl called with empty dims");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1303, "BuildChunkedDeflateDcplLocked called with empty dims");
   }
   if(elementByteSize == 0)
   {
-    return nx::core::MakeErrorResult<hid_t>(-1304, "BuildChunkedDeflateDcpl called with zero elementByteSize");
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1304, "BuildChunkedDeflateDcplLocked called with zero elementByteSize");
   }
 
   // Total byte size with saturating-overflow detection. In practice unreachable
@@ -96,17 +95,17 @@ nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, 
     const usize castD = static_cast<usize>(d);
     if(castD == 0)
     {
-      return nx::core::MakeErrorResult<hid_t>(-1305, "BuildChunkedDeflateDcpl encountered a zero-valued dimension");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1305, "BuildChunkedDeflateDcplLocked encountered a zero-valued dimension");
     }
     if(totalBytes > std::numeric_limits<usize>::max() / castD)
     {
-      return nx::core::MakeErrorResult<hid_t>(-1306, "BuildChunkedDeflateDcpl total byte size overflowed usize");
+      return MakeErrorResult<hdf5::PropertyListIdHandle>(-1306, "BuildChunkedDeflateDcplLocked total byte size overflowed usize");
     }
     totalBytes *= castD;
   }
   if(totalBytes < nx::core::hdf5::k_SmallArrayThresholdBytes)
   {
-    return {H5P_DEFAULT};
+    return {hdf5::PropertyListIdHandle{}};
   }
 
   // The chunk shape comes from the shared core policy. dims already includes the component
@@ -121,43 +120,22 @@ nx::core::Result<hid_t> BuildChunkedDeflateDcpl(const std::vector<usize>& dims, 
     chunkDims[i] = static_cast<hsize_t>(chunk[i]);
   }
 
-  // computeChunkShape above is pure CPU (no HDF5). The DCPL creation and configuration are
-  // bare HDF5 C calls, so they self-lock as one leaf critical section. The error-string
-  // construction below runs after the lock releases (each branch closes the DCPL before
-  // unlocking).
-  hid_t dcpl = H5I_INVALID_HID;
-  int errorCode = 0;
+  hdf5::PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+  if(!dcpl.isValid())
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    dcpl = H5Pcreate(H5P_DATASET_CREATE);
-    if(dcpl < 0)
-    {
-      errorCode = -1300;
-    }
-    else if(H5Pset_chunk(dcpl, static_cast<int>(chunkDims.size()), chunkDims.data()) < 0)
-    {
-      H5Pclose(dcpl);
-      errorCode = -1301;
-    }
-    else if(H5Pset_deflate(dcpl, static_cast<unsigned int>(compressionLevel)) < 0)
-    {
-      H5Pclose(dcpl);
-      errorCode = -1302;
-    }
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(dcpl.get(), "H5Pcreate(H5P_DATASET_CREATE) failed");
   }
-
-  switch(errorCode)
+  if(H5Pset_chunk(dcpl.get(), static_cast<int>(chunkDims.size()), chunkDims.data()) < 0)
   {
-  case -1300:
-    return nx::core::MakeErrorResult<hid_t>(static_cast<int64>(dcpl), "H5Pcreate(H5P_DATASET_CREATE) failed");
-  case -1301:
-    return nx::core::MakeErrorResult<hid_t>(-1301, "H5Pset_chunk failed");
-  case -1302:
-    return nx::core::MakeErrorResult<hid_t>(-1302, fmt::format("H5Pset_deflate(level={}) failed", compressionLevel));
-  default:
-    return {dcpl};
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1301, "H5Pset_chunk failed");
   }
+  if(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(compressionLevel)) < 0)
+  {
+    return MakeErrorResult<hdf5::PropertyListIdHandle>(-1302, fmt::format("H5Pset_deflate(level={}) failed", compressionLevel));
+  }
+  return {std::move(dcpl)};
 }
+
 } // namespace
 
 namespace nx::core::hdf5
@@ -181,24 +159,36 @@ DatasetIO::DatasetIO(DatasetIO&& other) noexcept = default;
 
 DatasetIO::~DatasetIO() noexcept
 {
-  DatasetIO::close();
+  static_cast<void>(DatasetIO::close());
 }
 
-void DatasetIO::close()
+hid_t DatasetIO::storedId() const
 {
-  // Self-locks the bare H5Dclose leaf call. Invoked by ~DatasetIO, so destroying a
-  // DatasetIO on any thread serializes its close against every other HDF5 C call. The id
-  // is captured before the lock (isOpen() already guarantees it is open) so nothing
-  // lock-taking runs inside the leaf scope.
-  if(isOpen())
+  return m_DatasetId.get();
+}
+
+void DatasetIO::storeId(hid_t id) const
+{
+  static_cast<void>(m_DatasetId.release());
+  m_DatasetId = DatasetIdHandle{id};
+}
+
+Result<> DatasetIO::close()
+{
+  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
+  if(m_DatasetId.isValid())
   {
-    const hid_t selfId = getId();
+    herr_t status = 0;
     {
       const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Dclose(selfId);
+      status = m_DatasetId.close();
     }
-    setId(0);
+    if(status < 0)
+    {
+      return MakeErrorResult(-20622, fmt::format("Cannot close HDF5 dataset '{}'.", getNamePath()));
+    }
   }
+  return {};
 }
 
 hid_t DatasetIO::open() const
@@ -208,45 +198,38 @@ hid_t DatasetIO::open() const
     return getId();
   }
   // Resolve the parent id and path (no HDF5 work) before locking the bare H5Dopen leaf.
-  // The error-handler toggles set thread-global HDF5 error state, so they belong inside
-  // the same leaf critical section as the call they guard.
+  // Keep the error-printing guard inside the HDF5 lock so the handler is restored before unlocking.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   hid_t id = H5I_INVALID_HID;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF /* Does not matter what the 'id' is, we are accepting that value. */
-        id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
+    const H5ErrorPrintingGuard printingGuard;
+    id = H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT);
   }
-  setId(id);
+  storeId(id);
   return id;
 }
 
-hid_t DatasetIO::createOrOpenDataset(IdType typeId, IdType dataspaceId, IdType propertiesId) const
+hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, IdType propertiesId) const
 {
   if(isOpen())
   {
-    return getId();
+    return storedId();
   }
 
-  // Resolve the parent id and path before the leaf-locked open-then-create sequence. The
-  // error-handler toggles around H5Dopen set thread-global state, so they stay inside the
-  // leaf critical section.
+  // getParentId() and getNamePath() only read stored members and do not take support::ApiLock(), so they are safe here.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
-    setId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
-    HDF_ERROR_HANDLER_ON
-    if(!isOpen()) // dataset does not exist so create it
-    {
-      setId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
-    }
+    const H5ErrorPrintingGuard printingGuard;
+    storeId(H5Dopen(parentId, namePath.c_str(), H5P_DEFAULT));
   }
-
-  return getId();
+  if(!isOpen())
+  {
+    storeId(H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, propertiesId, H5P_DEFAULT));
+  }
+  return storedId();
 }
 
 void DatasetIO::setCompressionLevel(int32 level) noexcept
@@ -314,7 +297,8 @@ DatasetIO& DatasetIO::operator=(DatasetIO&& rhs) noexcept
     return *this;
   }
 
-  close();
+  static_cast<void>(DatasetIO::close());
+  m_DatasetId = std::move(rhs.m_DatasetId);
   m_CompressionLevel = rhs.m_CompressionLevel;
   ObjectIO::operator=(std::move(rhs));
   return *this;
@@ -346,13 +330,13 @@ Result<> DatasetIO::findAndDeleteAttribute()
 //   return dataset.getDataType();
 // }
 
-hid_t DatasetIO::getTypeId() const
+DatatypeIdHandle DatasetIO::getTypeId() const
 {
   // getId() self-locks (it may lazily open the dataset); resolve it before the leaf-locked
   // bare H5Dget_type.
   auto identifier = getId();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  return H5Dget_type(identifier);
+  return DatatypeIdHandle{H5Dget_type(identifier)};
 }
 
 hid_t DatasetIO::getClassType() const
@@ -360,15 +344,12 @@ hid_t DatasetIO::getClassType() const
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
   const hid_t identifier = getId();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  const hid_t typeId = H5Dget_type(identifier);
-  if(typeId < 0)
+  const DatatypeIdHandle type{H5Dget_type(identifier)};
+  if(!type.isValid())
   {
     return H5T_NO_CLASS;
   }
-  // The owned temporary stays inside one leaf scope, with no intervening lock acquisition.
-  const H5T_class_t classType = H5Tget_class(typeId);
-  H5Tclose(typeId);
-  return classType;
+  return H5Tget_class(type.get());
 }
 
 size_t DatasetIO::getTypeSize() const
@@ -376,15 +357,12 @@ size_t DatasetIO::getTypeSize() const
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
   const hid_t identifier = getId();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  const hid_t typeId = H5Dget_type(identifier);
-  if(typeId < 0)
+  const DatatypeIdHandle type{H5Dget_type(identifier)};
+  if(!type.isValid())
   {
     return 0;
   }
-  // The owned temporary stays inside one leaf scope, with no intervening lock acquisition.
-  const size_t typeSize = H5Tget_size(typeId);
-  H5Tclose(typeId);
-  return typeSize;
+  return H5Tget_size(type.get());
 }
 
 #if 0
@@ -437,30 +415,19 @@ Result<nx::core::hdf5::Type> DatasetIO::getDataType() const
 #else
 Result<nx::core::DataType> DatasetIO::getDataType() const
 {
-  // open() and getTypeFromId() self-lock, so neither may run while the
-  // non-recursive leaf lock below is held.
   auto datasetId = open();
   if(datasetId < 0)
   {
     return MakeErrorResult<nx::core::DataType>(-20013, fmt::format("The selected data set '{}' could not be opened.", getNamePath()));
   }
 
-  hid_t typeId = -1;
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const DatatypeIdHandle datatype{H5Dget_type(datasetId)};
+  if(H5Tget_class(datatype.get()) == H5T_COMPOUND)
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    typeId = H5Dget_type(datasetId);
-    const H5T_class_t classType = H5Tget_class(typeId);
-    if(classType == H5T_COMPOUND)
-    {
-      H5Tclose(typeId);
-      return MakeErrorResult<nx::core::DataType>(-20016, fmt::format("H5T_COMPOUND data type is not supported for importing '{}'.", getNamePath()));
-    }
+    return MakeErrorResult<nx::core::DataType>(-20016, fmt::format("H5T_COMPOUND data type is not supported for importing '{}'.", getNamePath()));
   }
-  const Type type = GetTypeFromId(typeId);
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    H5Tclose(typeId);
-  }
+  const Type type = support::GetTypeFromIdLocked(datatype.get());
   if(type == Type::unknown)
   {
     return MakeErrorResult<nx::core::DataType>(-20014, fmt::format("The selected data set '{}' typeid is unknown.", getNamePath()));
@@ -535,47 +502,30 @@ std::string DatasetIO::readAsString() const
     return "";
   }
 
-  // Inspect string type under one leaf lock. Call the self-locking vector reader
-  // only after releasing this nonrecursive lock.
-  bool isVariableString = false;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    const hid_t typeID = H5Dget_type(datasetId);
-    isVariableString = (H5Tis_variable_str(typeID) == 1);
-    H5Tclose(typeID);
-  }
-
-  if(isVariableString)
-  {
-    auto stringVec = readAsVectorOfStrings();
-    if(stringVec.size() > 1)
+    const DatatypeIdHandle type{H5Dget_type(datasetId)};
+    if(H5Tis_variable_str(type.get()) != 1)
     {
-      std::cout << "Error Reading string dataset. There were multiple strings "
-                   "and the program asked for a single string."
-                << '\n';
-      return "";
+      const hsize_t size = H5Dget_storage_size(datasetId);
+      std::vector<char> buffer(static_cast<size_t>(size + 1), 0);
+      if(H5Dread(datasetId, type.get(), H5S_ALL, H5S_ALL, H5P_DEFAULT, buffer.data()) < 0)
+      {
+        std::cout << "Error Reading string dataset." << '\n';
+        return "";
+      }
+      return buffer.data();
     }
-    return stringVec.empty() ? std::string{} : stringVec[0];
   }
-
-  // Fixed-length string: read the raw bytes under one leaf lock.
-  std::string data;
+  auto stringVec = readAsVectorOfStrings();
+  if(stringVec.size() > 1)
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    const hid_t typeID = H5Dget_type(datasetId);
-    const hsize_t size = H5Dget_storage_size(datasetId);
-    std::vector<char> buffer(static_cast<size_t>(size + 1), 0x00); // Allocate and zero the array
-    const herr_t error = H5Dread(datasetId, typeID, H5S_ALL, H5S_ALL, H5P_DEFAULT, buffer.data());
-    H5Tclose(typeID);
-    if(error < 0)
-    {
-      std::cout << "Error Reading string dataset." << '\n';
-      return "";
-    }
-    data.append(buffer.data()); // Append the read bytes to the result string
+    std::cout << "Error Reading string dataset. There were multiple strings "
+                 "and the program asked for a single string."
+              << '\n';
+    return "";
   }
-
-  return data;
+  return stringVec.empty() ? std::string{} : stringVec[0];
 }
 
 std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
@@ -585,40 +535,24 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
   {
     return {};
   }
-  // auto dataset = openH5Dataset();
-
   std::vector<std::string> strings;
 
   // One leaf critical section spanning every bare H5 call below (type/space query,
   // memory-type build, vlen read, and reclaim). open()/isValid() were resolved
   // above and no other self-locking helper runs inside this scope.
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  hid_t typeID = H5Dget_type(datasetId);
+  const DatatypeIdHandle type{H5Dget_type(datasetId)};
 
-  if(typeID >= 0)
+  if(type.isValid())
   {
-    hsize_t dims[1] = {0};
+    std::array<hsize_t, H5S_MAX_RANK> dims{};
     /*
      * Get dataspace and allocate memory for read buffer.
      */
-    hid_t dataspaceID = H5Dget_space(datasetId);
-    hid_t memtype = -1;
-    // Closes every handle opened here, on each return path.
-    auto closeHandles = [&]() {
-      if(memtype >= 0)
-      {
-        H5Tclose(memtype);
-      }
-      if(dataspaceID >= 0)
-      {
-        H5Sclose(dataspaceID);
-      }
-      H5Tclose(typeID);
-    };
-    int nDims = H5Sget_simple_extent_dims(dataspaceID, dims, nullptr);
+    const DataspaceIdHandle space{H5Dget_space(datasetId)};
+    const int nDims = H5Sget_simple_extent_dims(space.get(), dims.data(), nullptr);
     if(nDims != 1)
     {
-      closeHandles();
       std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Number of dims should be 1 but it was " << nDims << ". Returning early. Is your data file correct?" << '\n';
       return {};
     }
@@ -628,10 +562,9 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     /*
      * Create the memory datatype.
      */
-    memtype = H5Tcopy(H5T_C_S1);
-    if(memtype < 0 || H5Tset_size(memtype, H5T_VARIABLE) < 0 || H5Tset_cset(memtype, H5Tget_cset(typeID)) < 0)
+    const DatatypeIdHandle memType{H5Tcopy(H5T_C_S1)};
+    if(!memType.isValid() || H5Tset_size(memType.get(), H5T_VARIABLE) < 0 || H5Tset_cset(memType.get(), H5Tget_cset(type.get())) < 0)
     {
-      closeHandles();
       std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Error creating the string memory type for dataset (" << getNamePath() << ")" << '\n';
       return {};
     }
@@ -639,10 +572,11 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     /*
      * Read the data.
      */
-    if(H5Dread(datasetId, memtype, H5S_ALL, H5S_ALL, H5P_DEFAULT, static_cast<void*>(rData.data())) < 0)
+    const herr_t status = H5Dread(datasetId, memType.get(), H5S_ALL, H5S_ALL, H5P_DEFAULT, static_cast<void*>(rData.data()));
+    const auto reclaim = [&]() noexcept { H5Dvlen_reclaim(memType.get(), space.get(), H5P_DEFAULT, static_cast<void*>(rData.data())); };
+    const auto reclaimGuard = MakeScopeGuard(reclaim);
+    if(status < 0)
     {
-      H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
-      closeHandles();
       std::cout << "H5DatasetReader.cpp::readVectorOfStrings(" << __LINE__ << ") Error reading Dataset at locationID (" << getParentId() << ") with object name (" << getNamePath() << ")" << '\n';
       return {};
     }
@@ -654,14 +588,6 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
     {
       strings[i] = std::string(rData[i]);
     }
-    /*
-     * Close and release resources.  Note that H5Dvlen_reclaim works
-     * for variable-length strings as well as variable-length arrays.
-     * Also note that we must still free the array of pointers stored
-     * in rData, as H5Tvlen_reclaim only frees the data these point to.
-     */
-    H5Dvlen_reclaim(memtype, dataspaceID, H5P_DEFAULT, static_cast<void*>(rData.data()));
-    closeHandles();
   }
 
   return strings;
@@ -812,39 +738,25 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
     }
   }
 
-  // The serial fallback locks only bare HDF5 calls. Error formatting stays outside
-  // because path accessors can acquire the same nonrecursive lock.
+  // The serial fallback creates and closes both dataspaces while holding support::ApiLock().
   std::vector<hsize_t> memDims(usizeDims.begin(), usizeDims.end());
 
-  hid_t fileSpaceId = H5I_INVALID_HID;
-  hid_t memSpaceId = H5I_INVALID_HID;
-  herr_t readStatus = 0;
+  const auto filePath = getFilePath();
+  const auto namePath = getNamePath();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const DataspaceIdHandle fileSpace{H5Dget_space(datasetId)};
+  if(!fileSpace.isValid())
   {
-    std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-    fileSpaceId = H5Dget_space(datasetId);
-    if(fileSpaceId >= 0)
-    {
-      memSpaceId = H5Screate_simple(static_cast<int>(memDims.size()), memDims.data(), nullptr);
-      if(memSpaceId >= 0)
-      {
-        readStatus = H5Dread(datasetId, dataType, memSpaceId, fileSpaceId, H5P_DEFAULT, data.data());
-        H5Sclose(memSpaceId);
-      }
-      H5Sclose(fileSpaceId);
-    }
+    return MakeErrorResult(-1002, fmt::format("DatasetReader error: Unable to open the dataspace for dataset '{}' in file '{}'", namePath, filePath.string()));
   }
-
-  if(fileSpaceId < 0)
-  {
-    return MakeErrorResult(-1002, fmt::format("DatasetReader error: Unable to open the dataspace for dataset '{}' in file '{}'", getNamePath(), getFilePath().string()));
-  }
-  if(memSpaceId < 0)
+  const DataspaceIdHandle memSpace{H5Screate_simple(static_cast<int>(memDims.size()), memDims.data(), nullptr)};
+  if(!memSpace.isValid())
   {
     return MakeErrorResult(-1007, "DatasetReader error: Unable to create memory dataspace.");
   }
-  if(readStatus < 0)
+  if(H5Dread(datasetId, dataType, memSpace.get(), fileSpace.get(), H5P_DEFAULT, data.data()) < 0)
   {
-    return MakeErrorResult(-1008, fmt::format("DatasetReader error: Unable to read dataset '{}'", getNamePath()));
+    return MakeErrorResult(-1008, fmt::format("DatasetReader error: Unable to read dataset '{}'", namePath));
   }
 
   return {};
@@ -873,24 +785,17 @@ Result<> DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std::
     return MakeErrorResult(-505, fmt::format("Cannot open HDF5 data at {} / {}", getFilePath().string(), getNamePath()));
   }
 
-  hid_t dataType = H5I_INVALID_HID;
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataType = HdfTypeForPrimitive<T>();
-  }
-  if(dataType == -1)
-  {
-    return MakeErrorResult(-1001, "DatasetReader error: Unsupported span data type.");
-  }
-
-  // open() manages its own lock and must run before the leaf critical section.
-  // Dataspaces close inside the lock. Error formatting stays outside it.
   const hid_t datasetId = open();
-
   int errorCode = 0;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t fileSpaceId = H5Dget_space(datasetId);
+    const hid_t dataType = HdfTypeForPrimitive<T>();
+    if(dataType == -1)
+    {
+      return MakeErrorResult(-1001, "DatasetReader error: Unsupported span data type.");
+    }
+    const DataspaceIdHandle fileSpace{H5Dget_space(datasetId)};
+    const hid_t fileSpaceId = fileSpace.get();
     if(fileSpaceId < 0)
     {
       errorCode = -1002;
@@ -966,22 +871,20 @@ Result<> DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std::
         }
         else
         {
-          hid_t memSpaceId = H5Screate_simple(memDims.size(), memDims.data(), nullptr);
-          if(memSpaceId < 0)
+          const DataspaceIdHandle memSpace{H5Screate_simple(memDims.size(), memDims.data(), nullptr)};
+          if(!memSpace.isValid())
           {
             errorCode = -1007;
           }
           else
           {
-            if(H5Dread(datasetId, dataType, memSpaceId, fileSpaceId, H5P_DEFAULT, data.data()) < 0)
+            if(H5Dread(datasetId, dataType, memSpace.get(), fileSpaceId, H5P_DEFAULT, data.data()) < 0)
             {
               errorCode = -1008;
             }
-            H5Sclose(memSpaceId);
           }
         }
       }
-      H5Sclose(fileSpaceId);
     }
   }
 
@@ -1142,18 +1045,14 @@ std::vector<nx::core::usize> DatasetIO::getChunkDimensions() const
   const usize numDims = getDimensions().size();
 
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  auto propertyListId = H5Dget_create_plist(selfId);
-  H5D_layout_t layout = H5Pget_layout(propertyListId);
+  const PropertyListIdHandle properties{H5Dget_create_plist(selfId)};
+  H5D_layout_t layout = H5Pget_layout(properties.get());
   std::vector<usize> result;
   if(layout == H5D_CHUNKED)
   {
     std::vector<hsize_t> chunkDimsOut(numDims);
-    H5Pget_chunk(propertyListId, static_cast<int>(numDims), chunkDimsOut.data());
+    H5Pget_chunk(properties.get(), static_cast<int>(numDims), chunkDimsOut.data());
     result = std::vector<usize>(chunkDimsOut.begin(), chunkDimsOut.end());
-  }
-  if(propertyListId >= 0)
-  {
-    H5Pclose(propertyListId);
   }
   return result;
 }
@@ -1167,26 +1066,24 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
   std::vector<hsize_t> dims;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    auto dataspaceId = H5Dget_space(selfId);
-    if(dataspaceId >= 0)
+    const DataspaceIdHandle space{H5Dget_space(selfId)};
+    if(space.isValid())
     {
       if(classType == H5T_STRING)
       {
-        auto typeId = H5Dget_type(selfId);
-        size_t typeSize = H5Tget_size(typeId);
-        H5Tclose(typeId);
+        const DatatypeIdHandle type{H5Dget_type(selfId)};
+        size_t typeSize = H5Tget_size(type.get());
         dims = {typeSize};
       }
       else
       {
-        size_t rank = H5Sget_simple_extent_ndims(dataspaceId);
+        size_t rank = H5Sget_simple_extent_ndims(space.get());
         std::vector<hsize_t> hdims(rank, 0);
         /* Get dimensions */
-        auto error = H5Sget_simple_extent_dims(dataspaceId, hdims.data(), nullptr);
+        auto error = H5Sget_simple_extent_dims(space.get(), hdims.data(), nullptr);
         if(error < 0)
         {
           std::cout << "Error Getting Attribute dims" << '\n';
-          H5Sclose(dataspaceId);
           return {dims.begin(), dims.end()};
         }
         // Copy the dimensions into the dims vector
@@ -1194,7 +1091,6 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
         dims.resize(rank);
         std::ranges::copy(hdims, dims.begin());
       }
-      H5Sclose(dataspaceId);
     }
   }
   return {dims.begin(), dims.end()};
@@ -1203,103 +1099,79 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
 template <typename T>
 Result<> DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> values)
 {
-  Result<> returnError = {};
-  int32_t rank = static_cast<int32_t>(dims.size());
+  const auto namePath = getNamePath();
+  const auto filePath = getFilePath();
+  const std::vector<hsize_t> hDims(dims.begin(), dims.end());
   hid_t dataType = H5I_INVALID_HID;
+  hid_t datasetId = H5I_INVALID_HID;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     dataType = HdfTypeForPrimitive<T>();
-  }
-  if(dataType == -1)
-  {
-    return MakeErrorResult(-1, fmt::format("DataType was unknown when writing dataset '{}' in file '{}'", getNamePath(), getFilePath().string()));
-  }
-
-  std::vector<hsize_t> hDims(dims.size());
-  std::transform(dims.begin(), dims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-
-  // Each wrapper call manages its own nonrecursive HDF5 lock. No lock spans
-  // another public wrapper call.
-  hid_t dataspaceId = H5I_INVALID_HID;
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataspaceId = H5Screate_simple(rank, hDims.data(), nullptr);
-  }
-
-  if(dataspaceId >= 0)
-  {
-    auto dcplResult = BuildChunkedDeflateDcpl(dims, sizeof(T), m_CompressionLevel);
-    if(dcplResult.invalid())
+    if(dataType == -1)
     {
-      returnError = MakeErrorResult(dcplResult.errors().front().code, fmt::format("Error building dataset creation property list for dataset '{}' in file '{}': {}", getNamePath(),
-                                                                                  getFilePath().string(), dcplResult.errors().front().message));
+      return MakeErrorResult(-1, fmt::format("DataType was unknown when writing dataset '{}' in file '{}'", namePath, filePath.string()));
     }
-    else
+    const DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+    if(!space.isValid())
     {
-      const hid_t dcpl = dcplResult.value();
-      auto datasetId = createOrOpenDataset(dataType, dataspaceId, dcpl);
-      ErrorType error = 0;
-      if(datasetId >= 0)
-      {
-        // H5Dwrite compresses under the process-wide HDF5 lock. Eligible datasets
-        // instead compress on workers and commit precompressed chunks serially.
-        // Eligibility calls manage their own nonrecursive HDF5 lock.
-        bool wroteViaCodec = false;
-        const std::vector<usize> usizeChunkDims = getChunkDimensions(); // empty when contiguous (level 0 / small array)
-        if(!usizeChunkDims.empty())
-        {
-          // Model the complete flat array as one-component tuple space.
-          std::vector<uint64> tupleShape(dims.begin(), dims.end());
-          std::vector<uint64> chunkShape(usizeChunkDims.begin(), usizeChunkDims.end());
-          hdf5::ParallelChunkCodec codec(getFilePath(), getNamePath(), tupleShape, chunkShape, /*componentShape=*/{}, sizeof(T), datasetId, dataType);
-          if(codec.isEligible())
-          {
-            const uint64 numChunks = hdf5::GetNumberOfChunks(tupleShape, chunkShape);
-            std::vector<uint64> allChunkIndices(numChunks);
-            std::iota(allChunkIndices.begin(), allChunkIndices.end(), uint64{0});
+      return MakeErrorResult(space.get(), fmt::format("Error opening dataspace for dataset '{}' in file '{}'", namePath, filePath.string()));
+    }
+    auto dcpl = BuildChunkedDeflateDcplLocked(dims, sizeof(T), m_CompressionLevel);
+    if(dcpl.invalid())
+    {
+      return MakeErrorResult(dcpl.errors().front().code,
+                             fmt::format("Error building dataset creation property list for dataset '{}' in file '{}': {}", namePath, filePath.string(), dcpl.errors().front().message));
+    }
+    datasetId = createOrOpenDatasetLocked(dataType, space.get(), dcpl.value().isValid() ? dcpl.value().get() : H5P_DEFAULT);
+    if(datasetId < 0)
+    {
+      return MakeErrorResult(datasetId, fmt::format("Error creating dataset '{}' in file '{}'", namePath, filePath.string()));
+    }
+  }
 
-            const nonstd::span<const std::byte> source(reinterpret_cast<const std::byte*>(values.data()), values.size_bytes());
-            // The codec manages metadata and chunk-commit locks internally. A false
-            // result selects the serial H5Dwrite fallback.
-            std::string codecError;
-            if(codec.deflateSpanIntoChunks(source, allChunkIndices, /*sourceStartTuple=*/0, &codecError))
-            {
-              wroteViaCodec = true;
-            }
-          }
-        }
+  // H5Dwrite compresses under the process-wide HDF5 lock. Eligible datasets
+  // instead compress on workers and commit precompressed chunks serially.
+  // Eligibility calls manage their own nonrecursive HDF5 lock.
+  bool wroteViaCodec = false;
+  const std::vector<usize> usizeChunkDims = getChunkDimensions(); // empty when contiguous (level 0 / small array)
+  if(!usizeChunkDims.empty())
+  {
+    // Model the complete flat array as one-component tuple space.
+    std::vector<uint64> tupleShape(dims.begin(), dims.end());
+    std::vector<uint64> chunkShape(usizeChunkDims.begin(), usizeChunkDims.end());
+    hdf5::ParallelChunkCodec codec(filePath, namePath, tupleShape, chunkShape, /*componentShape=*/{}, sizeof(T), datasetId, dataType);
+    if(codec.isEligible())
+    {
+      const uint64 numChunks = hdf5::GetNumberOfChunks(tupleShape, chunkShape);
+      std::vector<uint64> allChunkIndices(numChunks);
+      std::iota(allChunkIndices.begin(), allChunkIndices.end(), uint64{0});
 
-        if(!wroteViaCodec)
-        {
-          // The serial fallback locks only H5Dwrite. Error formatting stays outside.
-          const void* dataPtr = static_cast<const void*>(values.data());
-          {
-            const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-            error = H5Dwrite(datasetId, dataType, H5S_ALL, H5S_ALL, H5P_DEFAULT, dataPtr);
-          }
-          if(error < 0)
-          {
-            returnError = MakeErrorResult(error, fmt::format("Error writing data to dataset '{}' in file '{}'", getNamePath(), getFilePath().string()));
-          }
-        }
-      }
-      else
+      const nonstd::span<const std::byte> source(reinterpret_cast<const std::byte*>(values.data()), values.size_bytes());
+      // The codec manages metadata and chunk-commit locks internally. A false
+      // result selects the serial H5Dwrite fallback.
+      std::string codecError;
+      if(codec.deflateSpanIntoChunks(source, allChunkIndices, /*sourceStartTuple=*/0, &codecError))
       {
-        returnError = MakeErrorResult(datasetId, fmt::format("Error creating dataset '{}' in file '{}'", getNamePath(), getFilePath().string()));
-      }
-
-      if(dcpl != H5P_DEFAULT)
-      {
-        const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-        H5Pclose(dcpl);
+        wroteViaCodec = true;
       }
     }
   }
-  else
+
+  if(!wroteViaCodec)
   {
-    returnError = MakeErrorResult(dataspaceId, fmt::format("Error opening dataspace for dataset '{}' in file '{}'", getNamePath(), getFilePath().string()));
+    // The serial fallback holds support::ApiLock() only for H5Dwrite.
+    herr_t error = 0;
+    const void* dataPtr = static_cast<const void*>(values.data());
+    {
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      error = H5Dwrite(datasetId, dataType, H5S_ALL, H5S_ALL, H5P_DEFAULT, dataPtr);
+    }
+    if(error < 0)
+    {
+      return MakeErrorResult(error, fmt::format("Error writing data to dataset '{}' in file '{}'", namePath, filePath.string()));
+    }
   }
-  return returnError;
+  return {};
 }
 
 template <>
@@ -1321,48 +1193,29 @@ Result<> DatasetIO::writeSpan<bool>(const DimsType& dims, nonstd::span<const boo
 template <typename T>
 Result<> DatasetIO::createEmptyDataset(const DimsType& dims)
 {
-  hid_t dataType = HdfTypeForPrimitive<T>();
+  const auto namePath = getNamePath();
+  const auto filePath = getFilePath();
+  std::vector<hsize_t> hDims(dims.begin(), dims.end());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const hid_t dataType = HdfTypeForPrimitive<T>();
   if(dataType == -1)
   {
     return MakeErrorResult(-1020, "createEmptyDataset error: Unsupported data type.");
   }
-
-  // Each dataset-creation wrapper manages its own nonrecursive HDF5 lock.
-  std::vector<hsize_t> hDims(dims.size());
-  std::transform(dims.begin(), dims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-  hid_t dataspaceId = H5I_INVALID_HID;
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataspaceId = H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr);
-  }
-  if(dataspaceId < 0)
+  const DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+  if(!space.isValid())
   {
     return MakeErrorResult(-1021, "createEmptyDataset error: Unable to create dataspace.");
   }
 
-  // Use the full-span compression policy before later OOC hyperslab transfers.
-  auto dcplResult = BuildChunkedDeflateDcpl(dims, sizeof(T), m_CompressionLevel);
+  auto dcplResult = BuildChunkedDeflateDcplLocked(dims, sizeof(T), m_CompressionLevel);
   if(dcplResult.invalid())
   {
-    {
-      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Sclose(dataspaceId);
-    }
-    return MakeErrorResult(dcplResult.errors().front().code, fmt::format("createEmptyDataset error: unable to build dataset creation property list for dataset '{}' in file '{}': {}", getNamePath(),
-                                                                         getFilePath().string(), dcplResult.errors().front().message));
+    return MakeErrorResult(dcplResult.errors().front().code, fmt::format("createEmptyDataset error: unable to build dataset creation property list for dataset '{}' in file '{}': {}", namePath,
+                                                                         filePath.string(), dcplResult.errors().front().message));
   }
-  const hid_t dcpl = dcplResult.value();
-
-  // createOrOpenDataset() locks itself. Close local properties in a later leaf scope.
-  auto datasetId = createOrOpenDataset<T>(dataspaceId, dcpl);
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    H5Sclose(dataspaceId);
-    if(dcpl != H5P_DEFAULT)
-    {
-      H5Pclose(dcpl);
-    }
-  }
+  const auto& dcpl = dcplResult.value();
+  const hid_t datasetId = createOrOpenDatasetLocked(dataType, space.get(), dcpl.isValid() ? dcpl.get() : H5P_DEFAULT);
   if(datasetId < 0)
   {
     return MakeErrorResult(-1022, "createEmptyDataset error: Unable to create dataset.");
@@ -1381,11 +1234,11 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
     return MakeErrorResult(-506, fmt::format("Cannot write dataset '{}' in '{}': the dataset wrapper is not open.", datasetPath, filePathString));
   }
 
-  // Wrapper operations can lock. Resolve the handle and diagnostic paths before the transfer lock.
+  // open() can take support::ApiLock(), so call it before locking. The HDF5 lock then covers the name queries and the write.
   const hid_t datasetId = open();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   // An open dataset can have no links. Keep its stored name when the native name is unavailable.
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const ssize_t nameLength = H5Iget_name(datasetId, nullptr, 0);
     if(nameLength > 0 && std::cmp_less(nameLength, std::numeric_limits<usize>::max()))
     {
@@ -1402,10 +1255,9 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
   {
     datasetPath = "<unavailable>";
   }
-  // Group-created wrappers can lack a stored file path. Query the owning file in a separate leaf lock.
+  // Group-created wrappers can lack a stored file path.
   if(filePathString.empty())
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const ssize_t nameLength = H5Fget_name(datasetId, nullptr, 0);
     if(nameLength > 0 && std::cmp_less(nameLength, std::numeric_limits<usize>::max()))
     {
@@ -1458,7 +1310,6 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
   uint64 selectedElements = 1;
   Failure failure = Failure::None;
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     // Early returns close owned dataspaces before the nonrecursive lock is released.
     failure = [&]() -> Failure {
       const hid_t dataType = HdfTypeForPrimitive<T>();
@@ -1473,11 +1324,10 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
       {
         return Failure::Native;
       }
-      const hid_t fileSpaceId = nativeStatus;
-      auto fileSpaceGuard = MakeScopeGuard([fileSpaceId]() noexcept { H5Sclose(fileSpaceId); });
+      const DataspaceIdHandle fileSpace{nativeStatus};
 
       nativeOperationPtr = "H5Sget_simple_extent_type";
-      spaceType = H5Sget_simple_extent_type(fileSpaceId);
+      spaceType = H5Sget_simple_extent_type(fileSpace.get());
       if(spaceType == H5S_NO_CLASS)
       {
         nativeStatus = static_cast<hid_t>(spaceType);
@@ -1489,7 +1339,7 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
       }
 
       nativeOperationPtr = "H5Sget_simple_extent_ndims";
-      rank = H5Sget_simple_extent_ndims(fileSpaceId);
+      rank = H5Sget_simple_extent_ndims(fileSpace.get());
       if(rank < 0)
       {
         nativeStatus = rank;
@@ -1502,7 +1352,7 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
 
       std::vector<hsize_t> dimensions(static_cast<usize>(rank));
       nativeOperationPtr = "H5Sget_simple_extent_dims";
-      nativeStatus = H5Sget_simple_extent_dims(fileSpaceId, dimensions.data(), nullptr);
+      nativeStatus = H5Sget_simple_extent_dims(fileSpace.get(), dimensions.data(), nullptr);
       if(nativeStatus < 0)
       {
         return Failure::Native;
@@ -1554,7 +1404,7 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
 
       nativeErrorCode = -1012;
       nativeOperationPtr = "H5Sselect_hyperslab";
-      nativeStatus = H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, nativeStart.data(), nullptr, nativeCount.data(), nullptr);
+      nativeStatus = H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, nativeStart.data(), nullptr, nativeCount.data(), nullptr);
       if(nativeStatus < 0)
       {
         return Failure::Native;
@@ -1567,17 +1417,15 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
       {
         return Failure::Native;
       }
-      const hid_t memSpaceId = nativeStatus;
-      auto memSpaceGuard = MakeScopeGuard([memSpaceId]() noexcept { H5Sclose(memSpaceId); });
+      const DataspaceIdHandle memSpace{nativeStatus};
 
       nativeErrorCode = -1014;
       nativeOperationPtr = "H5Dwrite";
-      nativeStatus = H5Dwrite(datasetId, dataType, memSpaceId, fileSpaceId, H5P_DEFAULT, values.data());
+      nativeStatus = H5Dwrite(datasetId, dataType, memSpace.get(), fileSpace.get(), H5P_DEFAULT, values.data());
       return nativeStatus < 0 ? Failure::Native : Failure::None;
     }();
   }
 
-  // Error formatting stays outside the lock, after all owned dataspaces close.
   switch(failure)
   {
   case Failure::None:
@@ -1616,89 +1464,49 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
 template <typename T>
 nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& h5Dims, const DimsType& /*chunkDims*/) const
 {
+  const std::vector<hsize_t> h5DimsVec(h5Dims.begin(), h5Dims.end());
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   ChunkedDataInfo dataInfo;
-  std::vector<hsize_t> h5DimsVec(h5Dims.begin(), h5Dims.end());
-
-  // Create the dataspace before the separately locked dataset open or create call.
-  {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataInfo.dataspace_id = H5Screate_simple(h5Dims.size(), h5DimsVec.data(), nullptr);
-  }
-  if(dataInfo.dataspace_id < 0)
+  dataInfo.dataspace_id = DataspaceIdHandle{H5Screate_simple(h5Dims.size(), h5DimsVec.data(), nullptr)};
+  if(!dataInfo.dataspace_id.isValid())
   {
     return MakeErrorResult<ChunkedDataInfo>(-120, "Failed to open HDF5 Dataspace");
   }
 
-  dataInfo.data_type = HdfTypeForPrimitive<T>();
-  if(dataInfo.data_type == -1)
+  const hid_t nativeType = HdfTypeForPrimitive<T>();
+  if(nativeType >= 0)
+  {
+    dataInfo.data_type = DatatypeIdHandle{H5Tcopy(nativeType)};
+  }
+  if(!dataInfo.data_type.isValid())
   {
     return MakeErrorResult<ChunkedDataInfo>(-100, "DataType was unknown");
   }
 
-  // dataInfo.chunkProp = CreateH5DatasetChunkProperties(chunkDims);
-  // dataInfo.datasetId = createOrOpenDataset(dataInfo.dataType, dataInfo.dataspaceId, dataInfo.chunkProp);
-  dataInfo.dataset_id = createOrOpenDataset(dataInfo.data_type, dataInfo.dataspace_id);
-  if(dataInfo.dataset_id < 0)
+  // H5Iinc_ref() gives dataset_id its own reference, so the wrapper's dataset stays open after CloseChunkedDataset().
+  const hid_t datasetId = createOrOpenDatasetLocked(dataInfo.data_type.get(), dataInfo.dataspace_id.get(), H5P_DEFAULT);
+  if(datasetId < 0 || H5Iinc_ref(datasetId) < 0)
   {
     return MakeErrorResult<ChunkedDataInfo>(-110, "Failed to open HDF5 Dataset");
   }
-
-  // dataInfo.transferProp = H5Pcreate(H5P_DATASET_XFER);
-  // if(dataInfo.transferProp < 0)
-  //{
-  //   return MakeErrorResult<ChunkedDataInfo>(-130, "Failed to create HDF5 transfer properties");
-  // }
-
-  setId(dataInfo.dataset_id);
-  return {dataInfo};
+  dataInfo.dataset_id = DatasetIdHandle{datasetId};
+  return {std::move(dataInfo)};
 }
 
-hid_t DatasetIO::CreateH5DatasetChunkProperties(const DimsType& chunkDims)
+nx::core::Result<> DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)
 {
-  std::vector<hsize_t> hDims(chunkDims.size());
-  std::ranges::transform(chunkDims, hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  auto cparms = H5Pcreate(H5P_DATASET_CREATE);
-  auto status = H5Pset_chunk(cparms, hDims.size(), hDims.data());
-  if(status < 0)
-  {
-    return H5P_DEFAULT;
-  }
-  return cparms;
-}
-
-nx::core::Result<> DatasetIO::CloseChunkedDataset(const ChunkedDataInfo& datasetInfo)
-{
-  // herr_t error = H5Pclose(datasetInfo.transferProp);
-  // if(error < 0)
-  //{
-  //   return MakeErrorResult(error, "Error Closing Transfer Property");
-  // }
-  /*herr_t error = H5Dclose(datasetInfo.datasetId);
-  if(error < 0)
-  {
-    return MakeErrorResult(error, "Error Closing DataSet");
-  }*/
-  // else
-  //{
-  //   setId(-1);
-  // }
-
-  /*error = H5Pclose(datasetInfo.chunkProp);
-  if(error < 0)
-  {
-    return MakeErrorResult(error, "Error Closing Chunk Property");
-  }*/
-  herr_t error = 0;
+  herr_t datasetStatus = 0;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    error = H5Sclose(datasetInfo.dataspace_id);
+    // When dataset_id holds the last reference, HDF5 flushes the cached chunks here, so this status is checked.
+    datasetStatus = datasetInfo.dataset_id.close();
+    static_cast<void>(datasetInfo.dataspace_id.close());
+    static_cast<void>(datasetInfo.data_type.close());
   }
-  if(error < 0)
+  if(datasetStatus < 0)
   {
-    return MakeErrorResult(error, "Error Closing Dataspace");
+    return MakeErrorResult(-20624, "Cannot close the HDF5 dataset used for chunk transfers. Chunks written through it may not be on disk. Check the free disk space and write the data again.");
   }
-
   return {};
 }
 
@@ -1714,14 +1522,14 @@ nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const 
   Result<> returnError = {};
   herr_t error = 0;
   int32_t rank = static_cast<int32_t>(dims.size());
-  hid_t dataType = chunkInfo.data_type;
+  hid_t dataType = chunkInfo.data_type.get();
   if(dataType == -1)
   {
     return MakeErrorResult(-100, "DataType was unknown");
   }
   std::vector<hsize_t> hDims(dims.size());
   std::transform(dims.begin(), dims.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
-  hid_t dataspaceId = chunkInfo.dataspace_id;
+  hid_t dataspaceId = chunkInfo.dataspace_id.get();
   if(dataspaceId >= 0)
   {
     // auto result = findAndDeleteAttribute();
@@ -1732,7 +1540,7 @@ nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const 
     // else
     {
       /* Create the attribute. */
-      auto h5Id = chunkInfo.dataset_id;
+      auto h5Id = chunkInfo.dataset_id.get();
       if(h5Id >= 0)
       {
         /* Write the attribute data. */
@@ -1741,12 +1549,8 @@ nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const 
         std::vector<hsize_t> chunkShapeVec(chunkShape.begin(), chunkShape.end());
         {
           const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-          const hid_t plistId = H5Dget_create_plist(h5Id);
-          if(plistId > 0)
-          {
-            H5Pclose(plistId);
-          }
-          else
+          const PropertyListIdHandle properties{H5Dget_create_plist(h5Id)};
+          if(!properties.isValid())
           {
             std::cout << "Error Writing Chunk: No PList ID found" << '\n';
           }
@@ -1755,12 +1559,10 @@ nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const 
           error = H5Sselect_hyperslab(dataspaceId, H5S_SELECT_SET, offsetVec.data(), nullptr, chunkShapeVec.data(), nullptr);
 
           // Create memory dataspace for the hyperslab
-          const hid_t memspaceId = H5Screate_simple(rank, chunkShapeVec.data(), nullptr);
+          const DataspaceIdHandle memSpace{H5Screate_simple(rank, chunkShapeVec.data(), nullptr)};
 
           // Read hyperslab from the dataset
-          error = H5Dread(h5Id, HdfTypeForPrimitive<T>(), memspaceId, dataspaceId, H5P_DEFAULT, dataPtr);
-
-          H5Sclose(memspaceId);
+          error = H5Dread(h5Id, HdfTypeForPrimitive<T>(), memSpace.get(), dataspaceId, H5P_DEFAULT, dataPtr);
         }
         if(error < 0)
         {
@@ -1809,7 +1611,7 @@ Result<> DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType&
   Result<> returnError = {};
   herr_t error = 0;
   int32_t rank = static_cast<int32_t>(dims.size());
-  hid_t dataType = chunkInfo.data_type;
+  hid_t dataType = chunkInfo.data_type.get();
   if(dataType == -1)
   {
     return MakeErrorResult(-100, "DataType was unknown");
@@ -1817,11 +1619,11 @@ Result<> DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType&
   // std::vector<hsize_t> hDims(chunkShape.size());
   // std::transform(chunkShape.begin(), chunkShape.end(), hDims.begin(), [](DimsType::value_type x) { return static_cast<hsize_t>(x); });
   // hid_t dataspaceId = H5Screate_simple(rank, hDims.data(), nullptr);
-  hid_t dataspaceId = chunkInfo.dataspace_id;
+  hid_t dataspaceId = chunkInfo.dataspace_id.get();
   if(dataspaceId >= 0)
   {
     /* Create the attribute. */
-    auto h5Id = chunkInfo.dataset_id;
+    auto h5Id = chunkInfo.dataset_id.get();
     if(h5Id >= 0)
     {
       /* Write the attribute data. */
@@ -1838,20 +1640,18 @@ Result<> DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType&
         error = H5Sselect_hyperslab(dataspaceId, H5S_SELECT_SET, offsetVec.data(), nullptr, trueChunkShapeVec.data(), nullptr);
 
         // Create memory dataspace for the hyperslab
-        hid_t memspaceId = H5Screate_simple(rank, chunkShapeVec.data(), nullptr);
+        const DataspaceIdHandle memSpace{H5Screate_simple(rank, chunkShapeVec.data(), nullptr)};
 
         if(chunkShape != trueChunkDims)
         {
           std::vector<hsize_t> chunkOffset(rank, 0);
           std::vector<hsize_t> count(rank, 1);
 
-          error = H5Sselect_hyperslab(memspaceId, H5S_SELECT_SET, chunkOffset.data(), nullptr, count.data(), trueChunkShapeVec.data());
+          error = H5Sselect_hyperslab(memSpace.get(), H5S_SELECT_SET, chunkOffset.data(), nullptr, count.data(), trueChunkShapeVec.data());
         }
 
         // Write hyperslab into the dataset
-        error = H5Dwrite(h5Id, HdfTypeForPrimitive<T>(), memspaceId, dataspaceId, H5P_DEFAULT, dataPtr);
-
-        H5Sclose(memspaceId);
+        error = H5Dwrite(h5Id, HdfTypeForPrimitive<T>(), memSpace.get(), dataspaceId, H5P_DEFAULT, dataPtr);
       }
 
       if(error < 0)
@@ -1883,129 +1683,91 @@ nx::core::Result<> DatasetIO::writeChunk<bool>(const ChunkedDataInfo& chunkInfo,
 
 nx::core::Result<> DatasetIO::writeString(const std::string& text)
 {
-  // if(!isValid())
-  //{
-  //   return MakeErrorResult(-100, "Cannot Write to Invalid DatasetIO");
-  // }
-
-  herr_t error = 0;
-  Result<> returnError = {};
-
-  // Pure member access occurs before one leaf lock around all HDF5 string calls.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+  if(!datatype.isValid())
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-
-    /* create a string data type */
-    const hid_t typeId = H5Tcopy(H5T_C_S1);
-    if(typeId >= 0)
-    {
-      size_t size = text.size() + 1;
-      if(H5Tset_size(typeId, size) >= 0)
-      {
-        if(H5Tset_strpad(typeId, H5T_STR_NULLTERM) >= 0)
-        {
-          /* Create the data space for the dataset. */
-          const hid_t dataspaceId = H5Screate(H5S_SCALAR);
-          if(dataspaceId >= 0)
-          {
-            /* Create or open the dataset. */
-            hid_t id = H5Dcreate(parentId, namePath.c_str(), typeId, dataspaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-            if(id >= 0)
-            {
-              if(!text.empty())
-              {
-                error = H5Dwrite(id, typeId, H5S_ALL, H5S_ALL, H5P_DEFAULT, text.c_str());
-                if(error < 0)
-                {
-                  returnError = MakeErrorResult(error, "Error Writing String Data");
-                }
-              }
-            }
-            else
-            {
-              returnError = {};
-            }
-            H5Dclose(id);
-          }
-          if(H5Sclose(dataspaceId) < 0)
-          {
-            returnError = MakeErrorResult(error, "Error closing Dataspace");
-          }
-        }
-      }
-      H5Tclose(typeId);
-    }
+    return MakeErrorResult(-20600, fmt::format("Cannot copy the string datatype for HDF5 dataset '{}'.", namePath));
   }
-  return returnError;
+  if(H5Tset_size(datatype.get(), text.size() + 1) < 0)
+  {
+    return MakeErrorResult(-20601, fmt::format("Cannot set the string length for HDF5 dataset '{}'.", namePath));
+  }
+  if(H5Tset_strpad(datatype.get(), H5T_STR_NULLTERM) < 0)
+  {
+    return MakeErrorResult(-20602, fmt::format("Cannot set null termination for HDF5 dataset '{}'.", namePath));
+  }
+  const DataspaceIdHandle space{H5Screate(H5S_SCALAR)};
+  if(!space.isValid())
+  {
+    return MakeErrorResult(-20603, fmt::format("Cannot create the scalar dataspace for HDF5 dataset '{}'.", namePath));
+  }
+  DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  if(!dataset.isValid())
+  {
+    return MakeErrorResult(-20604, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+  }
+  if(!text.empty() && H5Dwrite(dataset.get(), datatype.get(), H5S_ALL, H5S_ALL, H5P_DEFAULT, text.c_str()) < 0)
+  {
+    return MakeErrorResult(-20605, fmt::format("Cannot write the string for HDF5 dataset '{}'.", namePath));
+  }
+  if(dataset.close() < 0)
+  {
+    return MakeErrorResult(-20606, fmt::format("Cannot close HDF5 dataset '{}'.", namePath));
+  }
+  return {};
 }
 
 nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string>& text)
 {
-  // if(!isValid())
-  //{
-  //   return MakeErrorResult(-100, "Cannot Write to Invalid DatasetIO");
-  // }
-
-  // Pure member access occurs before one leaf lock around all HDF5 string calls.
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
-  hid_t dataspaceID = -1;
-  hid_t memSpace = -1;
-  hid_t datatype = -1;
-  herr_t error = -1;
-  Result<> returnError = {};
-
-  std::array<hsize_t, 1> dims = {text.size()};
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  const hsize_t size = text.size();
+  const DataspaceIdHandle fileSpace{H5Screate_simple(1, &size, nullptr)};
+  if(!fileSpace.isValid())
   {
-    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    dataspaceID = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
-    if(dataspaceID >= 0)
-    {
-      dims[0] = 1;
-
-      memSpace = H5Screate_simple(static_cast<int>(dims.size()), dims.data(), nullptr);
-      if(memSpace >= 0)
-      {
-        datatype = H5Tcopy(H5T_C_S1);
-        H5Tset_size(datatype, H5T_VARIABLE);
-
-        auto datasetId = H5Dcreate(parentId, namePath.c_str(), datatype, dataspaceID, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-        setId(datasetId);
-        if(datasetId >= 0)
-        {
-          // Select the "memory" to be written out - just 1 record.
-          hsize_t datasetOffset[] = {0};
-          hsize_t datasetCount[] = {1};
-          H5Sselect_hyperslab(memSpace, H5S_SELECT_SET, datasetOffset, nullptr, datasetCount, nullptr);
-          hsize_t pos = 0;
-          for(const auto& element : text)
-          {
-            // Select the file position, 1 record at position 'pos'
-            hsize_t elementCount[] = {1};
-            hsize_t elementOffset[] = {pos};
-            pos++;
-            H5Sselect_hyperslab(dataspaceID, H5S_SELECT_SET, elementOffset, nullptr, elementCount, nullptr);
-            const char* strPtr = element.c_str();
-            error = H5Dwrite(datasetId, datatype, memSpace, dataspaceID, H5P_DEFAULT, static_cast<const void*>(&strPtr));
-            if(error < 0)
-            {
-              std::cout << "Error Writing String Data: " __FILE__ << "(" << __LINE__ << ")" << '\n';
-              returnError = MakeErrorResult(error, "Error Writing String Data");
-            }
-          }
-          // H5Dclose(datasetId);
-        }
-        H5Tclose(datatype);
-        H5Sclose(memSpace);
-      }
-
-      H5Sclose(dataspaceID);
-    }
+    return MakeErrorResult(-20610, fmt::format("Cannot create the file dataspace for HDF5 dataset '{}'.", namePath));
   }
-
-  return returnError;
+  const hsize_t count = 1;
+  const DataspaceIdHandle memSpace{H5Screate_simple(1, &count, nullptr)};
+  if(!memSpace.isValid())
+  {
+    return MakeErrorResult(-20611, fmt::format("Cannot create the memory dataspace for HDF5 dataset '{}'.", namePath));
+  }
+  const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+  if(!datatype.isValid())
+  {
+    return MakeErrorResult(-20612, fmt::format("Cannot copy the string datatype for HDF5 dataset '{}'.", namePath));
+  }
+  if(H5Tset_size(datatype.get(), H5T_VARIABLE) < 0)
+  {
+    return MakeErrorResult(-20613, fmt::format("Cannot set the variable-length string datatype for HDF5 dataset '{}'.", namePath));
+  }
+  DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), fileSpace.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  if(!dataset.isValid())
+  {
+    return MakeErrorResult(-20614, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+  }
+  // Keep the dataset open for callers that write attributes after the values.
+  storeId(dataset.release());
+  hsize_t offset = 0;
+  for(const auto& element : text)
+  {
+    if(H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, &offset, nullptr, &count, nullptr) < 0)
+    {
+      return MakeErrorResult(-20615, fmt::format("Cannot select string {} in HDF5 dataset '{}'.", offset, namePath));
+    }
+    const char* valuePtr = element.c_str();
+    if(H5Dwrite(storedId(), datatype.get(), memSpace.get(), fileSpace.get(), H5P_DEFAULT, static_cast<const void*>(&valuePtr)) < 0)
+    {
+      return MakeErrorResult(-20616, fmt::format("Cannot write string {} in HDF5 dataset '{}'.", offset, namePath));
+    }
+    ++offset;
+  }
+  return {};
 }
 
 #if 0
@@ -2075,8 +1837,8 @@ std::string DatasetIO::getFilterName() const
   std::string filterNames;
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    const hid_t cpListId = H5Dget_create_plist(selfId);
-    const int numFilters = H5Pget_nfilters(cpListId);
+    const PropertyListIdHandle properties{H5Dget_create_plist(selfId)};
+    const int numFilters = H5Pget_nfilters(properties.get());
     for(int j = 0; j < numFilters; ++j)
     {
       unsigned int flags = 0;
@@ -2084,18 +1846,14 @@ std::string DatasetIO::getFilterName() const
       size_t cdNElements = 0;
       char name[1024];
       // The first call reads only the number of client data values.
-      H5Pget_filter2(cpListId, j, &flags, &cdNElements, nullptr, std::size(name) / sizeof(*name), name, &filterConfig);
+      H5Pget_filter2(properties.get(), j, &flags, &cdNElements, nullptr, std::size(name) / sizeof(*name), name, &filterConfig);
       std::vector<unsigned int> cdValues(cdNElements);
-      const H5Z_filter_t filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, cdValues.data(), std::size(name) / sizeof(*name), name, &filterConfig);
+      const H5Z_filter_t filter = H5Pget_filter2(properties.get(), j, &flags, &cdNElements, cdValues.data(), std::size(name) / sizeof(*name), name, &filterConfig);
       if(j != 0)
       {
         filterNames += ", ";
       }
       filterNames += GetNameFromFilterType(filter);
-    }
-    if(cpListId >= 0)
-    {
-      H5Pclose(cpListId);
     }
   }
   if(filterNames.empty())
