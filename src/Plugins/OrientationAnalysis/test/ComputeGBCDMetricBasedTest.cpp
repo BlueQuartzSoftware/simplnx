@@ -11,7 +11,6 @@
 
 #include "OrientationAnalysis/Filters/ComputeGBCDMetricBasedFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
-#include "OrientationAnalysis/utilities/OrientationUtilities.hpp"
 #include "OrientationAnalysisTestUtils.hpp"
 
 #include <algorithm>
@@ -104,14 +103,6 @@ std::vector<float64> ReadEquatorAzimuths(const fs::path& filePath)
 }
 } // namespace
 
-TEST_CASE("OrientationAnalysis::Metric-based sampling: Whole-sphere count", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter][ComputeGBPDMetricBasedFilter]")
-{
-  CHECK(orientation_utilities::WholeSphereSampleCount(1) == 2);
-  CHECK(orientation_utilities::WholeSphereSampleCount(1073741823) == 2147483646LL);
-  CHECK(orientation_utilities::WholeSphereSampleCount(1073741824) == 2147483648LL);
-  CHECK(orientation_utilities::WholeSphereSampleCount(std::numeric_limits<int32>::max()) == 4294967294LL);
-}
-
 TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execution", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
 {
   unit_test::LoadPlugins();
@@ -154,6 +145,17 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Valid Filter Execu
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(k_AvgEulerAnglesPath));
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_PhasesPath));
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
+
+    auto boundaryArgs = args;
+    for(const int32 count : {1, 5000, 5001, 20000})
+    {
+      CAPTURE(count);
+      boundaryArgs.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(count));
+      const auto preflight = filter.preflight(dataStructure, boundaryArgs);
+      SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+      const bool samplingWarning = std::ranges::any_of(preflight.output_actions.warnings(), [](const Warning& warning) { return warning.code == -7233; });
+      CHECK(samplingWarning == (count > 5000));
+    }
 
     // Preflight the filter and check result
     auto preflightResult = filter.preflight(dataStructure, args);
@@ -289,7 +291,9 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: InValid Filter Exe
   SECTION("Invalid Number of Sample Points")
   {
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_PhaseOfInterest_Key, std::make_any<int32>(1));
-    args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(0));
+    const int32 invalidCount = GENERATE(0, 20001);
+    CAPTURE(invalidCount);
+    args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(invalidCount));
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_MisorientationRotation_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{1, 1, 1, 17.9f}));
     args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_ErrOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedErrorsOutput));
   }
@@ -318,11 +322,12 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: InValid Filter Exe
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions)
-  if(args.value<int32>(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key) == 0)
+  const int32 count = args.value<int32>(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key);
+  if(count == 0 || count == 20001)
   {
     const auto& errors = preflightResult.output_actions.errors();
     REQUIRE(errors.size() == 1);
-    CHECK(errors.front().code == k_NumberBelowLowerBound);
+    CHECK(errors.front().code == (count == 0 ? k_NumberBelowLowerBound : k_NumberAboveUpperBound));
   }
 
   // Execute the filter and check the result
