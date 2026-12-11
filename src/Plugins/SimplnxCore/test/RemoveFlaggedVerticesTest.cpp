@@ -173,6 +173,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
 
   // Create a Vertex Geometry grid for the Scan Data
   VertexGeom* vertexGeomPtr = VertexGeom::Create(dataStructure, constants::k_VertexGeometry, topLevelGroupPtr->getId());
+  vertexGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   Float32ArrayType* coordsPtr = unit_test::CreateTestDataArray<float>(dataStructure, "coords", vertexTupleDims, vertexCompDims, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*coordsPtr); // Add the vertices to the VertexGeom object
 
@@ -183,18 +184,15 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   Int32ArrayType* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, constants::k_FeatureIds, vertexTupleDims, {1}, vertexAttributeMatrixPtr->getId());
 
   BoolArrayType* conditionalArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, constants::k_ConditionalArray, vertexTupleDims, {1}, vertexAttributeMatrixPtr->getId());
-  conditionalArrayPtr->fill(false);
-  // initialize the coords just to have something other than 0.0
-  // Set the first 25 values of the conditional array to true, thus keeping 75 vertices
+  const usize removedCount = GENERATE(0U, 25U);
+  CAPTURE(removedCount);
+  // Store the source index in both coordinates and attributes so the test can identify each surviving vertex.
   for(size_t i = 0; i < vertexTupleDims[0]; i++)
   {
     coordsPtr->initializeTuple(i, static_cast<float>(i));
     slipVectorPtr->initializeTuple(i, static_cast<int32>(i));
     featureIdsPtr->initializeTuple(i, static_cast<int32>(i));
-    if(i < 25)
-    {
-      conditionalArrayPtr->initializeTuple(i, true);
-    }
+    conditionalArrayPtr->initializeTuple(i, i < removedCount);
   }
 
   DataPath vertexGeomPath({constants::k_SmallIN100, constants::k_VertexGeometry});
@@ -228,24 +226,26 @@ TEST_CASE("SimplnxCore::RemoveFlaggedVerticesFilter: From Scratch", "[SimplnxCor
   auto* reducedVertexGeomPtr = dataStructure.getDataAs<VertexGeom>(reducedVertexPath);
 
   size_t reducedTupleCount = reducedVertexGeomPtr->getNumberOfVertices();
-  REQUIRE(reducedTupleCount == 75);
+  CHECK(reducedVertexGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
+  REQUIRE(reducedTupleCount == vertexTupleDims[0] - removedCount);
 
   auto& reducedFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(reducedVertexAMPath.createChildPath(constants::k_FeatureIds));
-  REQUIRE((reducedFeatureIds.getNumberOfTuples() == 75));
+  REQUIRE(reducedFeatureIds.getNumberOfTuples() == reducedTupleCount);
 
   auto& reducedSlipVectors = dataStructure.getDataRefAs<Int32ArrayType>(reducedVertexAMPath.createChildPath(constants::k_SlipVector));
-  REQUIRE((reducedSlipVectors.getNumberOfTuples() == 75));
+  REQUIRE(reducedSlipVectors.getNumberOfTuples() == reducedTupleCount);
 
   for(size_t i = 0; i < reducedTupleCount; i++)
   {
     Vec3<float> coord = reducedVertexGeomPtr->getVertexCoordinate(i);
-    float compValue = static_cast<float>(i) + 25.0F;
+    const auto sourceIndex = i + removedCount;
+    float compValue = static_cast<float>(sourceIndex);
     REQUIRE(((coord[0] == compValue) && (coord[1] == compValue) && (coord[2] == compValue)));
 
-    REQUIRE(reducedFeatureIds[i] == i + 25);
-    REQUIRE(reducedSlipVectors[i * 3] == i + 25);
-    REQUIRE(reducedSlipVectors[i * 3 + 1] == i + 25);
-    REQUIRE(reducedSlipVectors[i * 3 + 2] == i + 25);
+    REQUIRE(reducedFeatureIds[i] == static_cast<int32>(sourceIndex));
+    REQUIRE(reducedSlipVectors[i * 3] == static_cast<int32>(sourceIndex));
+    REQUIRE(reducedSlipVectors[i * 3 + 1] == static_cast<int32>(sourceIndex));
+    REQUIRE(reducedSlipVectors[i * 3 + 2] == static_cast<int32>(sourceIndex));
   }
 
   // Write out the DataStructure for later viewing/debugging

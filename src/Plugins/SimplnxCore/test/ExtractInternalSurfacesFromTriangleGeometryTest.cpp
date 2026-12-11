@@ -141,11 +141,17 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter(Data)"
   args.insert(ExtractInternalSurfacesFromTriangleGeometryFilter::k_VertexAttributeMatrixName_Key, std::make_any<std::string>("Vertex Data"));
   args.insert(ExtractInternalSurfacesFromTriangleGeometryFilter::k_TriangleAttributeMatrixName_Key, std::make_any<std::string>("Face Data"));
 
+  auto* inputGeomPtr = dataStructure.getDataAs<TriangleGeom>(k_TriangleGeomPath);
+  REQUIRE(inputGeomPtr != nullptr);
+  inputGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
 
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* computedGeomPtr = dataStructure.getDataAs<TriangleGeom>(k_ComputedTrianglePath);
+  REQUIRE(computedGeomPtr != nullptr);
+  CHECK(computedGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
 
 #ifdef SIMPLNX_WRITE_TEST_OUTPUT
   WriteTestDataStructure(dataStructure, fs::path(fmt::format("{}/extract_internal_surface_test.dream3d", unit_test::k_BinaryTestOutputDir)));
@@ -192,6 +198,9 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter: Face 
   surface_meshing_test::MeshResult fullMeshResult = RunQuickSurfaceMeshForExtraction(bounding_box_skin_mode::k_Off);
   DataStructure dataStructure = std::move(fullMeshResult.structure);
   const DataPath faceLabelsPath = fullMeshResult.face_labels_path;
+  auto* inputGeomPtr = dataStructure.getDataAs<TriangleGeom>(k_QuickMeshPath);
+  REQUIRE(inputGeomPtr != nullptr);
+  inputGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
   const DataPath extractedPath({"Internal"});
   {
@@ -215,19 +224,20 @@ TEST_CASE("SimplnxCore::ExtractInternalSurfacesFromTriangleGeometryFilter: Face 
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(extractedPath));
-  const auto& extractedGeom = dataStructure.getDataRefAs<TriangleGeom>(extractedPath);
+  const auto* extractedGeomPtr = dataStructure.getDataAs<TriangleGeom>(extractedPath);
+  REQUIRE(extractedGeomPtr != nullptr);
+  CHECK(extractedGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
 
   // Face-label stripping does not erode the rim, so the cylinder stays closed.
-  REQUIRE(surface_meshing_test::IsWatertight(extractedGeom));
+  REQUIRE(surface_meshing_test::IsWatertight(*extractedGeomPtr));
 
   // Same face and vertex counts as meshing with QuickSurfaceMesh's own option turned on directly:
   // both code paths must agree on what "internal" means.
   surface_meshing_test::MeshResult directMeshResult = RunQuickSurfaceMeshForExtraction(bounding_box_skin_mode::k_BackgroundBackedWallsOnly);
   const auto& directGeom = directMeshResult.structure.getDataRefAs<TriangleGeom>(k_QuickMeshPath);
 
-  REQUIRE(extractedGeom.getNumberOfFaces() == directGeom.getNumberOfFaces());
-  REQUIRE(extractedGeom.getNumberOfVertices() == directGeom.getNumberOfVertices());
+  REQUIRE(extractedGeomPtr->getNumberOfFaces() == directGeom.getNumberOfFaces());
+  REQUIRE(extractedGeomPtr->getNumberOfVertices() == directGeom.getNumberOfVertices());
 
   // The two paths must agree exactly, not just on counts: compare the Face Labels array copied
   // into the extracted geometry against the one QuickSurfaceMesh produced directly.

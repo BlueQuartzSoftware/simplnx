@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/PointSampleTriangleGeometry.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Filter/Actions/CopyArrayInstanceAction.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
@@ -134,7 +135,9 @@ IFilter::PreflightResult PointSampleTriangleGeometryFilter::preflightImpl(const 
       numTuples = dataStructure.getDataAs<IDataArray>(pSelectedDataArrayPaths[0])->getNumberOfTuples();
     }
 
-    auto createVertexGeometryAction = std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, numTuples, pVertexGroupDataName, VertexGeom::k_SharedVertexListName);
+    const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(pTriangleGeometry);
+    auto createVertexGeometryAction =
+        std::make_unique<CreateVertexGeometryAction>(pVertexGeometryDataPath, numTuples, pVertexGroupDataName, VertexGeom::k_SharedVertexListName, triangleGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createVertexGeometryAction));
   }
 

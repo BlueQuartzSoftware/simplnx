@@ -411,6 +411,7 @@ void CreateCountTriangle(DataStructure& ds)
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE_NOTHROW(ds.getDataRefAs<TriangleGeom>(DataPath({"Triangle"})));
   auto& geom = ds.getDataRefAs<TriangleGeom>(DataPath({"Triangle"}));
+  geom.setUnits(IGeometry::LengthUnit::Micrometer);
   const std::array<float32, 9> coords = {0, 0, 0, 1, 0, 0, 0, 1, 0};
   auto write = geom.getVerticesRef().getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(coords));
   SIMPLNX_RESULT_REQUIRE_VALID(write);
@@ -463,6 +464,7 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(DataPath({"Samples"})));
     const auto& geom = ds.getDataRefAs<VertexGeom>(DataPath({"Samples"}));
+    CHECK(geom.getUnits() == IGeometry::LengthUnit::Micrometer);
     CHECK(geom.getNumberOfVertices() == static_cast<usize>(count));
     CHECK(geom.getVertexAttributeMatrixRef().getNumberOfTuples() == static_cast<usize>(count));
     std::vector<float32> coordinates;

@@ -161,7 +161,7 @@ void RunSolidBlockHullTest(float32 resolution, const std::array<float32, 3>& xs,
   DataStructure dataStructure;
   const DataPath inputPath({"Points"});
   const DataPath outputPath({"Hull"});
-  CreateVertexGeometryAction action(inputPath, 27, INodeGeometry0D::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName);
+  CreateVertexGeometryAction action(inputPath, 27, INodeGeometry0D::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName, IGeometry::LengthUnit::Micrometer);
   auto createResult = action.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(createResult);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<VertexGeom>(inputPath));
@@ -193,6 +193,7 @@ void RunSolidBlockHullTest(float32 resolution, const std::array<float32, 3>& xs,
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<VertexGeom>(outputPath));
   const auto& hull = dataStructure.getDataRefAs<VertexGeom>(outputPath);
+  CHECK(hull.getUnits() == IGeometry::LengthUnit::Micrometer);
   REQUIRE(hull.getNumberOfVertices() == 26);
   const auto& hullPoints = *hull.getVertices();
   usize outputIndex = 0;

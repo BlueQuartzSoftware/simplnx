@@ -84,15 +84,15 @@ Result<usize> ComputeCheckedSampleCount(float32 distance, float32 spacing)
   const float32 quotient = distance / spacing;
   if(!std::isfinite(quotient) || quotient < 0)
   {
-    return MakeErrorResult<usize>(
-        k_InvalidSampleCount,
-        fmt::format("Sampling Spacing (mm) {} and edge length {} give an invalid sample count ({}). Check the edge length or increase Sampling Spacing (mm).", spacing, distance, quotient));
+    return MakeErrorResult<usize>(k_InvalidSampleCount, fmt::format("Sampling Spacing {} and edge length {} give an invalid sample count ({}). Check the edge length or increase Sampling Spacing.",
+                                                                    spacing, distance, quotient));
   }
   if(static_cast<float64>(quotient) >= std::numeric_limits<int32>::max())
   {
     return MakeErrorResult<usize>(k_SampleCountRepresentation,
-                                  fmt::format("Sampling Spacing (mm) {} and edge length {} give too many samples on one edge ({}). Increase Sampling Spacing (mm).", spacing, distance, quotient));
+                                  fmt::format("Sampling Spacing {} and edge length {} give too many samples on one edge ({}). Increase Sampling Spacing.", spacing, distance, quotient));
   }
+  // Each subdivision contributes one midpoint. An edge exactly as long as the target spacing gets two samples.
   return {static_cast<usize>(quotient) + 1};
 }
 
@@ -311,7 +311,7 @@ Result<usize> nx::core::detail::AddSampleCounts(usize total, usize increment)
   if(increment > std::numeric_limits<usize>::max() - total)
   {
     return MakeErrorResult<usize>(k_TotalSampleCountTooLarge,
-                                  fmt::format("The total sample count is too large ({} previous samples and {} on the next edge). Increase Sampling Spacing (mm).", total, increment));
+                                  fmt::format("The total sample count is too large ({} previous samples and {} on the next edge). Increase Sampling Spacing.", total, increment));
   }
   return {total + increment};
 }
@@ -321,7 +321,7 @@ Result<> nx::core::detail::CheckSampleIndexCount(usize count)
 {
   if(count > static_cast<uint64>(std::numeric_limits<int64>::max()))
   {
-    return MakeErrorResult(k_SampleIndexCountTooLarge, fmt::format("The sample index count {} exceeds the maximum of {}. Increase Sampling Spacing (mm).", count, std::numeric_limits<int64>::max()));
+    return MakeErrorResult(k_SampleIndexCountTooLarge, fmt::format("The sample index count {} exceeds the maximum of {}. Increase Sampling Spacing.", count, std::numeric_limits<int64>::max()));
   }
   return {};
 }
@@ -332,12 +332,12 @@ Result<> nx::core::detail::CheckSampleArraySize(usize tuples, usize components, 
   if(components != 0 && tuples > std::numeric_limits<usize>::max() / components)
   {
     return MakeErrorResult(k_SampleValueCountTooLarge,
-                           fmt::format("Array '{}' has too many sample values ({} samples with {} components each). Increase Sampling Spacing (mm).", arrayName, tuples, components));
+                           fmt::format("Array '{}' has too many sample values ({} samples with {} components each). Increase Sampling Spacing.", arrayName, tuples, components));
   }
   const usize values = tuples * components;
   if(elementBytes != 0 && values > std::numeric_limits<usize>::max() / elementBytes)
   {
-    return MakeErrorResult(k_SampleByteCountTooLarge, fmt::format("Array '{}' is too large ({} sample values at {} bytes each). Increase Sampling Spacing (mm).", arrayName, values, elementBytes));
+    return MakeErrorResult(k_SampleByteCountTooLarge, fmt::format("Array '{}' is too large ({} sample values at {} bytes each). Increase Sampling Spacing.", arrayName, values, elementBytes));
   }
   return {};
 }

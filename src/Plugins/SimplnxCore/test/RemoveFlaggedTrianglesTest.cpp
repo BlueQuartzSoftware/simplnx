@@ -105,6 +105,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   DataStructure dataStructure;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Triangles");
   REQUIRE(geomPtr != nullptr);
+  geomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   auto* verticesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Vertices", {3}, {3}, geomPtr->getId());
   geomPtr->setVertices(*verticesPtr);
   geomPtr->setVertexCoordinate(0, {0, 0, 0});
@@ -143,6 +144,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* reducedPtr = dataStructure.getDataAs<TriangleGeom>(outputPath);
   REQUIRE(reducedPtr != nullptr);
+  CHECK(reducedPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
   CHECK(reducedPtr->getNumberOfFaces() == 1);
   CHECK(reducedPtr->getNumberOfVertices() == 3);
   const auto* outputAmPtr = dataStructure.getDataAs<AttributeMatrix>(outputPath.createChildPath("FacesCustom"));

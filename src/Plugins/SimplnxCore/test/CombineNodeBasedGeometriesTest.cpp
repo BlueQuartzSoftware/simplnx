@@ -14,6 +14,7 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include <algorithm>
+#include <array>
 #include <catch2/catch.hpp>
 
 using namespace nx::core;
@@ -213,6 +214,7 @@ static void InitializeNodeGeometry(TGeom& geom, DataStructure& dataStructure, Da
 
 static void InitializeNode0DGeometry(INodeGeometry0D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption)
 {
+  geom.setUnits(IGeometry::LengthUnit::Micrometer);
   usize numOfVertexComps = 3;
   InitializeNodeGeometry<INodeGeometry0D, float32>(
       geom, dataStructure, vertexDataInitOption, INodeGeometry0D::k_VertexAttributeMatrixName, INodeGeometry0D::k_SharedVertexListName, geom.getNumberOfVertices(),
@@ -414,7 +416,8 @@ static void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, co
 }
 
 template <typename NodeGeom>
-static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure)
+static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure,
+                                           IGeometry::LengthUnit expectedUnits = IGeometry::LengthUnit::Micrometer)
 {
   CombineNodeBasedGeometriesFilter filter;
   Arguments args;
@@ -424,61 +427,62 @@ static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(inputGeom1Path));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(inputGeom2Path));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NodeGeom>(outputGeomPath));
-  auto& inputGeom1 = dataStructure.getDataRefAs<NodeGeom>(inputGeom1Path);
-  auto& inputGeom2 = dataStructure.getDataRefAs<NodeGeom>(inputGeom2Path);
-  auto& combinedGeom = dataStructure.getDataRefAs<NodeGeom>(outputGeomPath);
+  auto* inputGeom1Ptr = dataStructure.getDataAs<NodeGeom>(inputGeom1Path);
+  auto* inputGeom2Ptr = dataStructure.getDataAs<NodeGeom>(inputGeom2Path);
+  auto* combinedGeomPtr = dataStructure.getDataAs<NodeGeom>(outputGeomPath);
+  REQUIRE(inputGeom1Ptr != nullptr);
+  REQUIRE(inputGeom2Ptr != nullptr);
+  REQUIRE(combinedGeomPtr != nullptr);
+  CHECK(combinedGeomPtr->getUnits() == expectedUnits);
 
-  auto* inputVertices1Ptr = inputGeom1.getVertices();
+  auto* inputVertices1Ptr = inputGeom1Ptr->getVertices();
   REQUIRE(inputVertices1Ptr != nullptr);
 
   if constexpr(std::is_base_of_v<INodeGeometry0D, NodeGeom>)
   {
-    auto* inputVertices2Ptr = inputGeom2.getVertices();
-    auto* combinedVerticesPtr = combinedGeom.getVertices();
+    auto* inputVertices2Ptr = inputGeom2Ptr->getVertices();
+    auto* combinedVerticesPtr = combinedGeomPtr->getVertices();
     ValidateElementsArray(inputVertices1Ptr, inputVertices2Ptr, combinedVerticesPtr);
 
-    auto* vertexAM1Ptr = inputGeom1.getVertexAttributeMatrix();
-    auto* vertexAM2Ptr = inputGeom2.getVertexAttributeMatrix();
-    auto* combinedVertexAmPtr = combinedGeom.getVertexAttributeMatrix();
+    auto* vertexAM1Ptr = inputGeom1Ptr->getVertexAttributeMatrix();
+    auto* vertexAM2Ptr = inputGeom2Ptr->getVertexAttributeMatrix();
+    auto* combinedVertexAmPtr = combinedGeomPtr->getVertexAttributeMatrix();
     ValidateAttributeMatrixArrays(dataStructure, vertexAM1Ptr, vertexAM2Ptr, combinedVertexAmPtr);
   }
   if constexpr(std::is_base_of_v<INodeGeometry1D, NodeGeom>)
   {
-    auto* inputEdges1Ptr = inputGeom1.getEdges();
-    auto* inputEdges2Ptr = inputGeom2.getEdges();
-    auto* combinedEdgesPtr = combinedGeom.getEdges();
+    auto* inputEdges1Ptr = inputGeom1Ptr->getEdges();
+    auto* inputEdges2Ptr = inputGeom2Ptr->getEdges();
+    auto* combinedEdgesPtr = combinedGeomPtr->getEdges();
     ValidateElementsArray(inputEdges1Ptr, inputEdges2Ptr, combinedEdgesPtr, inputVertices1Ptr->getNumberOfTuples());
 
-    auto* edgesAM1Ptr = inputGeom1.getEdgeAttributeMatrix();
-    auto* edgesAM2Ptr = inputGeom2.getEdgeAttributeMatrix();
-    auto* combinedEdgesAmPtr = combinedGeom.getEdgeAttributeMatrix();
+    auto* edgesAM1Ptr = inputGeom1Ptr->getEdgeAttributeMatrix();
+    auto* edgesAM2Ptr = inputGeom2Ptr->getEdgeAttributeMatrix();
+    auto* combinedEdgesAmPtr = combinedGeomPtr->getEdgeAttributeMatrix();
     ValidateAttributeMatrixArrays(dataStructure, edgesAM1Ptr, edgesAM2Ptr, combinedEdgesAmPtr);
   }
   if constexpr(std::is_base_of_v<INodeGeometry2D, NodeGeom>)
   {
-    auto* inputFaces1Ptr = inputGeom1.getFaces();
-    auto* inputFaces2Ptr = inputGeom2.getFaces();
-    auto* combinedFacesPtr = combinedGeom.getFaces();
+    auto* inputFaces1Ptr = inputGeom1Ptr->getFaces();
+    auto* inputFaces2Ptr = inputGeom2Ptr->getFaces();
+    auto* combinedFacesPtr = combinedGeomPtr->getFaces();
     ValidateElementsArray(inputFaces1Ptr, inputFaces2Ptr, combinedFacesPtr, inputVertices1Ptr->getNumberOfTuples());
 
-    auto* facesAM1Ptr = inputGeom1.getFaceAttributeMatrix();
-    auto* facesAM2Ptr = inputGeom2.getFaceAttributeMatrix();
-    auto* combinedFacesAmPtr = combinedGeom.getFaceAttributeMatrix();
+    auto* facesAM1Ptr = inputGeom1Ptr->getFaceAttributeMatrix();
+    auto* facesAM2Ptr = inputGeom2Ptr->getFaceAttributeMatrix();
+    auto* combinedFacesAmPtr = combinedGeomPtr->getFaceAttributeMatrix();
     ValidateAttributeMatrixArrays(dataStructure, facesAM1Ptr, facesAM2Ptr, combinedFacesAmPtr);
   }
   if constexpr(std::is_base_of_v<INodeGeometry3D, NodeGeom>)
   {
-    auto* inputPolyhedra1Ptr = inputGeom1.getPolyhedra();
-    auto* inputPolyhedra2Ptr = inputGeom2.getPolyhedra();
-    auto* combinedPolyhedraPtr = combinedGeom.getPolyhedra();
+    auto* inputPolyhedra1Ptr = inputGeom1Ptr->getPolyhedra();
+    auto* inputPolyhedra2Ptr = inputGeom2Ptr->getPolyhedra();
+    auto* combinedPolyhedraPtr = combinedGeomPtr->getPolyhedra();
     ValidateElementsArray(inputPolyhedra1Ptr, inputPolyhedra2Ptr, combinedPolyhedraPtr, inputVertices1Ptr->getNumberOfTuples());
 
-    auto* polyAM1Ptr = inputGeom1.getPolyhedraAttributeMatrix();
-    auto* polyAM2Ptr = inputGeom2.getPolyhedraAttributeMatrix();
-    auto* combinedPolyAmPtr = combinedGeom.getPolyhedraAttributeMatrix();
+    auto* polyAM1Ptr = inputGeom1Ptr->getPolyhedraAttributeMatrix();
+    auto* polyAM2Ptr = inputGeom2Ptr->getPolyhedraAttributeMatrix();
+    auto* combinedPolyAmPtr = combinedGeomPtr->getPolyhedraAttributeMatrix();
     ValidateAttributeMatrixArrays(dataStructure, polyAM1Ptr, polyAM2Ptr, combinedPolyAmPtr);
   }
 }
@@ -572,7 +576,10 @@ static void LoadAndExecute1DNodeGeometriesTest(const fs::path& inputFilePath)
   SECTION("Nothing Shared")
   {
     // Test two 1D node-based geometries that do not share anything
-    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry2Path, k_InputGeometry3Path, k_OutputGeometryPath4, dataStructure);
+    auto* geom3Ptr = dataStructure.getDataAs<NodeGeom>(k_InputGeometry3Path);
+    REQUIRE(geom3Ptr != nullptr);
+    geom3Ptr->setUnits(IGeometry::LengthUnit::Millimeter);
+    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry2Path, k_InputGeometry3Path, k_OutputGeometryPath4, dataStructure, IGeometry::LengthUnit::Meter);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -599,7 +606,13 @@ static void LoadAndExecute2DNodeGeometriesTest(const fs::path& inputFilePath)
   SECTION("Nothing Shared")
   {
     // Test two 2D node-based geometries that do not share anything
-    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry3Path, k_InputGeometry4Path, k_OutputGeometryPath4, dataStructure);
+    auto* geom3Ptr = dataStructure.getDataAs<NodeGeom>(k_InputGeometry3Path);
+    auto* geom4Ptr = dataStructure.getDataAs<NodeGeom>(k_InputGeometry4Path);
+    REQUIRE(geom3Ptr != nullptr);
+    REQUIRE(geom4Ptr != nullptr);
+    geom3Ptr->setUnits(IGeometry::LengthUnit::Unspecified);
+    geom4Ptr->setUnits(IGeometry::LengthUnit::Unspecified);
+    CombineNodeBasedGeometriesImpl<NodeGeom>(k_InputGeometry3Path, k_InputGeometry4Path, k_OutputGeometryPath4, dataStructure, IGeometry::LengthUnit::Unspecified);
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -680,6 +693,43 @@ TEST_CASE("Combine Node Geometries: Hexahedral", "[SimplnxCore][CombineNodeBased
 
   auto inputFilePath = std::filesystem::path(fmt::format("{}/combine_node_based_geometries/combine_hexahedral_geometries.dream3d", unit_test::k_TestFilesDir));
   LoadAndExecute3DNodeGeometriesTest<HexahedralGeom>(inputFilePath);
+}
+
+TEST_CASE("SimplnxCore::CombineNodeBasedGeometriesFilter: Preflight warns for mixed length units", "[SimplnxCore][CombineNodeBasedGeometries]")
+{
+  const bool useMixedUnits = GENERATE(false, true);
+  CAPTURE(useMixedUnits);
+  const std::vector<DataPath> inputPaths = {k_InputGeometry1Path, k_InputGeometry2Path, k_InputGeometry3Path};
+  const std::array inputUnits = {IGeometry::LengthUnit::Meter, IGeometry::LengthUnit::Micrometer, IGeometry::LengthUnit::Millimeter};
+  DataStructure dataStructure;
+  for(usize inputIndex = 0; inputIndex < inputPaths.size(); ++inputIndex)
+  {
+    auto* geomPtr = VertexGeom::Create(dataStructure, inputPaths[inputIndex].getTargetName());
+    REQUIRE(geomPtr != nullptr);
+    auto* verticesPtr = CreateNodeArray<float32>(*geomPtr, dataStructure, INodeGeometry0D::k_SharedVertexListName, 1, 3);
+    REQUIRE(verticesPtr != nullptr);
+    geomPtr->setVertices(*verticesPtr);
+    geomPtr->setUnits(useMixedUnits ? inputUnits[inputIndex] : IGeometry::LengthUnit::Unspecified);
+  }
+  CombineNodeBasedGeometriesFilter filter;
+  Arguments args;
+  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_InputGeometries_Key, inputPaths);
+  args.insertOrAssign(CombineNodeBasedGeometriesFilter::k_OutputGeometryPath_Key, k_OutputGeometryPath1);
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto& warnings = preflight.output_actions.warnings();
+  if(useMixedUnits)
+  {
+    REQUIRE(warnings.size() == 1);
+    CHECK(warnings.front().code == to_underlying(CombineNodeBasedGeometries::WarningCodes::MixedLengthUnits));
+    CHECK(warnings.front().code != to_underlying(CombineNodeBasedGeometries::ErrorCodes::ArrayHasNoDataType));
+    CHECK_THAT(warnings.front().message, Catch::Matchers::Contains("Micrometer, Millimeter, Meter"));
+  }
+  else
+  {
+    CHECK(warnings.empty());
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("Combine Node Geometries: Error Conditions", "[SimplnxCore][CombineNodeBasedGeometries]")

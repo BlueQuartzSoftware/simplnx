@@ -85,7 +85,8 @@ IFilter::PreflightResult ApproximatePointCloudHullFilter::preflightImpl(const Da
   const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(vertexGeomPath);
 
   usize numVertices = vertexGeomPtr->getNumberOfVertices();
-  auto action = std::make_unique<CreateVertexGeometryAction>(hullVertexGeomPath, numVertices, INodeGeometry0D::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName);
+  auto action =
+      std::make_unique<CreateVertexGeometryAction>(hullVertexGeomPath, numVertices, INodeGeometry0D::k_VertexAttributeMatrixName, VertexGeom::k_SharedVertexListName, vertexGeomPtr->getUnits());
 
   OutputActions actions;
   actions.appendAction(std::move(action));

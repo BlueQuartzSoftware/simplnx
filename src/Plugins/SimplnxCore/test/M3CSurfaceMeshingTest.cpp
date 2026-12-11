@@ -802,6 +802,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Mesh lies within the source vol
   {
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
+    imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
     imageGeomPtr->setDimensions({static_cast<usize>(dimX), static_cast<usize>(dimY), static_cast<usize>(dimZ)});
     REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
     REQUIRE(imageGeomPtr->setOrigin(origin).valid());
@@ -840,6 +841,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Mesh lies within the source vol
     // The mesh must also REACH the volume boundary on every axis, not merely stay inside it. Without
     // this a mesher that collapsed everything to a point would satisfy the bounds check above.
     const auto& tri = dataStructure.getDataRefAs<TriangleGeom>(k_ExemplarMeshPath);
+    CHECK(tri.getUnits() == IGeometry::LengthUnit::Micrometer);
     const auto& vertStore = tri.getVertices()->getDataStoreRef();
     const std::array<usize, 3> dims = {static_cast<usize>(dimX), static_cast<usize>(dimY), static_cast<usize>(dimZ)};
     for(usize ax = 0; ax < 3; ax++)

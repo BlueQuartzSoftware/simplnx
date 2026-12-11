@@ -50,6 +50,11 @@ public:
     ArrayHasNoDataType = -465
   };
 
+  enum class WarningCodes : int32
+  {
+    MixedLengthUnits = -466
+  };
+
   Result<> operator()();
 
   const std::atomic_bool& getCancel();

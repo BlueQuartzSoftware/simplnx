@@ -233,8 +233,8 @@ IFilter::PreflightResult CropEdgeGeometryFilter::preflightImpl(const DataStructu
       const auto& edgeAttrMatrix = srcEdgeGeom.getEdgeAttributeMatrixRef();
       const auto& verticesArray = srcEdgeGeom.getVerticesRef();
       const auto& edgesArray = srcEdgeGeom.getEdgesRef();
-      resultOutputActions.value().appendAction(
-          std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, 1, 1, vertexAttrMatrix.getName(), edgeAttrMatrix.getName(), verticesArray.getName(), edgesArray.getName()));
+      resultOutputActions.value().appendAction(std::make_unique<CreateEdgeGeometryActionType>(destEdgeGeomPath, 1, 1, vertexAttrMatrix.getName(), edgeAttrMatrix.getName(), verticesArray.getName(),
+                                                                                              edgesArray.getName(), srcEdgeGeom.getUnits()));
 
       auto vertexAttrMatDataPaths = vertexAttrMatrix.getDataPaths();
       auto edgeAttrMatDataPaths = edgeAttrMatrix.getDataPaths();

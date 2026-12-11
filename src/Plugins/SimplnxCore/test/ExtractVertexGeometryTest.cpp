@@ -5,6 +5,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
@@ -154,6 +155,9 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays", "[Simplnx
   auto baseDataFilePath = fs::path(fmt::format("{}/extract_vertex_geometry/extract_vertex_geometry.dream3d", unit_test::k_TestFilesDir));
 
   DataStructure dataStructure = unit_test::LoadDataStructure(baseDataFilePath);
+  auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_InputImageGeometryPath);
+  REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
 
   // Instantiate the filter, a DataStructure object and an Arguments Object
   ExtractVertexGeometryFilter filter;
@@ -182,6 +186,9 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays", "[Simplnx
   // Execute the filter and check the result
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(k_ComputedVertexDataPath);
+  REQUIRE(vertexGeomPtr != nullptr);
+  CHECK(vertexGeomPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
 
   // Write out the .dream3d file now
 #ifdef SIMPLNX_WRITE_TEST_OUTPUT

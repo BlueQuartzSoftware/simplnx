@@ -45,6 +45,7 @@ void RequirePreflightWithoutCellAttributeMatrix(unit_test::AlgorithmTestScope* a
   DataStructure dataStructure;
   auto* gridGeomPtr = GeometryT::Create(dataStructure, "Grid Geometry");
   REQUIRE((gridGeomPtr != nullptr));
+  gridGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
   gridGeomPtr->setDimensions({4, 1, 1});
   if constexpr(std::is_same_v<GeometryT, ImageGeom>)
   {
@@ -98,6 +99,8 @@ void RequirePreflightWithoutCellAttributeMatrix(unit_test::AlgorithmTestScope* a
       const auto triangleGeomPath = args.value<DataPath>(QuickSurfaceMeshFilter::k_CreatedTriangleGeometryPath_Key);
       REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(triangleGeomPath));
       const auto& triangleGeomRef = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomPath);
+      CHECK(triangleGeomRef.getUnits() == IGeometry::LengthUnit::Micrometer);
+      CHECK(triangleGeomRef.getBoundingBox() == BoundingBox3DfType({0, 0, 0}, {4, 1, 1}));
       // The 18 exterior quads and one interface quad each give two triangles.
       // All 5 x 2 x 2 lattice vertices lie on the strip boundary.
       CHECK((triangleGeomRef.getNumberOfFaces() == 38));

@@ -209,17 +209,21 @@ TEST_CASE("SimplnxCore::ExtractTripleLinesFilter: Quadruple point line from a fo
   DataStructure dataStructure;
   BuildFourGrainBlock(dataStructure);
   RunQuickSurfaceMesh(dataStructure);
+  auto* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(k_TriangleGeomPath);
+  REQUIRE(triangleGeomPtr != nullptr);
+  triangleGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
 
   auto executeResult = RunExtractTripleLines(dataStructure);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<EdgeGeom>(k_TripleLineGeomPath));
-  const auto& tripleLineGeom = dataStructure.getDataRefAs<EdgeGeom>(k_TripleLineGeomPath);
+  const auto* tripleLineGeomPtr = dataStructure.getDataAs<EdgeGeom>(k_TripleLineGeomPath);
+  REQUIRE(tripleLineGeomPtr != nullptr);
+  CHECK(tripleLineGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
 
   // Four grains meet along the single interior grid edge, so exactly one segment bordering four
   // unique Feature Ids - a quadruple point line.
-  REQUIRE(tripleLineGeom.getNumberOfEdges() == 1);
-  REQUIRE(tripleLineGeom.getNumberOfVertices() == 2);
+  REQUIRE(tripleLineGeomPtr->getNumberOfEdges() == 1);
+  REQUIRE(tripleLineGeomPtr->getNumberOfVertices() == 2);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath));
   const auto& numFeatures = dataStructure.getDataRefAs<Int8ArrayType>(k_OutNumFeaturesPath);

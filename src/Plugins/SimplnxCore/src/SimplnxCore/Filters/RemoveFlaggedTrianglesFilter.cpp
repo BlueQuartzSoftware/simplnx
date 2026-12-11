@@ -127,24 +127,9 @@ IFilter::PreflightResult RemoveFlaggedTrianglesFilter::preflightImpl(const DataS
   DataPath reducedVertexAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedVertexAttributeMatrixName);
   DataPath reducedFaceAttributeMatrixPath = pReducedGeometryPathValue.createChildPath(reducedFaceAttributeMatrixName);
 
-  std::vector<usize> triangleDataShape = {initialGeomPtr->getNumberOfFaces()};
-  std::vector<usize> vertexDataShape = {initialGeomPtr->getNumberOfVertices()};
-
-  if(initialGeomPtr->getGeomType() == IGeometry::Type::Triangle)
-  {
-    auto createGeometryAction =
-        std::make_unique<CreateGeometry2DAction<TriangleGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                               reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName());
-    resultOutputActions.value().appendAction(std::move(createGeometryAction));
-  }
-
-  if(initialGeomPtr->getGeomType() == IGeometry::Type::Quad)
-  {
-    auto createGeometryAction =
-        std::make_unique<CreateGeometry2DAction<QuadGeom>>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
-                                                           reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName());
-    resultOutputActions.value().appendAction(std::move(createGeometryAction));
-  }
+  resultOutputActions.value().appendAction(
+      std::make_unique<CreateTriangleGeometryActionType>(pReducedGeometryPathValue, initialGeomPtr->getNumberOfFaces(), initialGeomPtr->getNumberOfVertices(), reducedVertexAttributeMatrixName,
+                                                         reducedFaceAttributeMatrixName, initialGeomPtr->getVertices()->getName(), initialGeomPtr->getFaces()->getName(), initialGeomPtr->getUnits()));
 
   /** This section is for copying the Face Data ***/
   // This _could_ be nullptr. We are going to hold off doing that check until inside each of the

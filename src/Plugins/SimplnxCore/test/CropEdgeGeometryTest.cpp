@@ -169,6 +169,7 @@ DataStructure CreateFeatureCropFixture()
   dataStructure.setFormatResolver(std::make_shared<InMemoryFormatResolver>());
   auto* edgeGeomPtr = EdgeGeom::Create(dataStructure, "Edge");
   REQUIRE(edgeGeomPtr != nullptr);
+  edgeGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);
   auto* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices", {5}, {3}, edgeGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   verticesPtr->fill(0);
@@ -989,6 +990,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON in place", "[SimplnxCor
   CHECK(am.getShape() == std::vector<usize>{3});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<EdgeGeom>(DataPath({"Edge"})));
   const auto& edgeGeom = dataStructure.getDataRefAs<EdgeGeom>(DataPath({"Edge"}));
+  CHECK(edgeGeom.getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(edgeGeom.getNumberOfEdges() == 2);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Edge", "Edge Data", "FeatureIds"}));
@@ -1092,6 +1094,7 @@ TEST_CASE("SimplnxCore::CropEdgeGeometryFilter: Clear ON keeps Feature Ids with 
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* croppedPtr = ds.getDataAs<EdgeGeom>(DataPath({"Cropped"}));
   REQUIRE(croppedPtr != nullptr);
+  CHECK(croppedPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(croppedPtr->getNumberOfVertices() == 4);
   CHECK(croppedPtr->getNumberOfEdges() == 2);
   CHECK(croppedPtr->getVerticesRef()[6] == Approx(2.1F));

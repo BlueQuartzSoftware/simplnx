@@ -8,7 +8,9 @@ Core (Combining)
 
 This **Filter** merges two or more **node-based geometries** into a single combined geometry. A **node-based geometry** is any geometry built from a shared list of vertices (nodes) plus a connectivity that defines its elements: a **Vertex Geometry** (points only), an **Edge Geometry** (line segments), a **Triangle** or **Quadrilateral Geometry** (surface faces), or a **Tetrahedral** or **Hexahedral Geometry** (solid cells).
 
-When combining, the filter concatenates the vertex lists of all inputs into one list and then renumbers the connectivity. The element (cell) indices from each input geometry are shifted by the running total number of vertices contributed by all preceding geometries, so that every element continues to reference the correct vertices in the merged vertex list. **Duplicate or coincident vertices are *not* detected or merged** — if two inputs contain a vertex at the same physical location, both copies appear in the output.
+The filter appends the input vertex lists in order. It adds the number of preceding vertices to each vertex index in an element, so each element still refers to the correct vertices. If two inputs contain a vertex at the same location, both vertices appear in the output.
+
+If all inputs use the same length unit, the combined geometry inherits that unit. If the units differ, preflight lists them in a warning. In that case, the filter copies the coordinate values unchanged and labels the output **Meter**.
 
 The algorithm is governed by several rules:
 

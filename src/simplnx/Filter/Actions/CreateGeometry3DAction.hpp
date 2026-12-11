@@ -12,6 +12,7 @@
 
 #include <fmt/core.h>
 
+#include <memory>
 #include <utility>
 
 namespace nx::core
@@ -19,11 +20,11 @@ namespace nx::core
 
 /**
  * @class CreateGeometry3DAction
- * @brief Creates a three-dimensional geometry and its support arrays.
- * @tparam Geometry3DType Tetrahedral or hexahedral geometry type to create.
+ * @brief Creates a cell geometry with vertex and cell attribute matrices.
+ * @tparam Geometry3DType Tetrahedral or hexahedral geometry type.
  *
- * Copy, Move, and Reference attach supplied topology arrays. Create allocates
- * new topology arrays and attribute matrices.
+ * The length unit describes the vertex coordinates. Applying the action leaves their scale unchanged.
+ * When reusing coordinates from another geometry, pass that geometry's length unit.
  */
 template <typename Geometry3DType>
 class CreateGeometry3DAction : public IDataCreationAction
@@ -31,8 +32,19 @@ class CreateGeometry3DAction : public IDataCreationAction
 public:
   using DimensionType = std::vector<size_t>;
 
+  /**
+   * @brief Configures the action to allocate new coordinate and connectivity arrays.
+   * @param geometryPath Destination path for the new geometry.
+   * @param numCells Number of cells in the connectivity array.
+   * @param numVertices Number of XYZ coordinate tuples.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with one tuple per vertex.
+   * @param cellAttributeMatrixName Name of the attribute matrix with one tuple per cell.
+   * @param sharedVerticesName Name of the vertex coordinate array.
+   * @param sharedCellsName Name of the array that holds one vertex index for each corner of a cell.
+   * @param units Length unit of the vertex coordinates. Defaults to Meter.
+   */
   CreateGeometry3DAction(const DataPath& geometryPath, size_t numCells, size_t numVertices, std::string vertexAttributeMatrixName, std::string cellAttributeMatrixName, std::string sharedVerticesName,
-                         std::string sharedCellsName)
+                         std::string sharedCellsName, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_NumCells(numCells)
   , m_NumVertices(numVertices)
@@ -40,11 +52,22 @@ public:
   , m_CellDataName(std::move(cellAttributeMatrixName))
   , m_SharedVerticesName(std::move(sharedVerticesName))
   , m_SharedCellsName(std::move(sharedCellsName))
+  , m_Units(units)
   {
   }
 
+  /**
+   * @brief Configures the action to use existing vertex coordinates and cell connectivity.
+   * @param geometryPath Destination path for the new geometry.
+   * @param inputVerticesArrayPath Path to the float32 array of XYZ coordinates.
+   * @param inputCellsArrayPath Path to the mesh index array with one vertex index for each corner of a cell.
+   * @param vertexAttributeMatrixName Name of the attribute matrix with the same tuple shape as the vertices.
+   * @param cellAttributeMatrixName Name of the attribute matrix with the same tuple shape as the cells.
+   * @param arrayType Copy duplicates both arrays. Move transfers them from their source parents. Reference shares them.
+   * @param units Length unit of the supplied coordinates. Defaults to Meter.
+   */
   CreateGeometry3DAction(const DataPath& geometryPath, const DataPath& inputVerticesArrayPath, const DataPath& inputCellsArrayPath, std::string vertexAttributeMatrixName,
-                         std::string cellAttributeMatrixName, const ArrayHandlingType& arrayType)
+                         std::string cellAttributeMatrixName, const ArrayHandlingType& arrayType, IGeometry::LengthUnit units = IGeometry::LengthUnit::Meter)
   : IDataCreationAction(geometryPath)
   , m_VertexDataName(std::move(vertexAttributeMatrixName))
   , m_CellDataName(std::move(cellAttributeMatrixName))
@@ -53,6 +76,7 @@ public:
   , m_InputVertices(inputVerticesArrayPath)
   , m_InputCells(inputCellsArrayPath)
   , m_ArrayHandlingType(arrayType)
+  , m_Units(units)
   {
   }
 
@@ -64,12 +88,11 @@ public:
   CreateGeometry3DAction& operator=(CreateGeometry3DAction&&) noexcept = delete;
 
   /**
-   * @brief Creates and configures the cell geometry.
+   * @brief Creates the geometry and sets its length unit in both preflight and execution.
    * @param dataStructure Destination data structure.
-   * @param mode Preflight or execute action mode.
-   * @return Validation, allocation, or reparenting errors.
-   *
-   * Copy, Move, and Reference preserve the supplied topology-array storage.
+   * @param mode Controls storage allocation for new arrays during preflight or execution.
+   * @return Success, or an error if the action cannot create the geometry or attach its arrays or attribute matrices.
+   * @throws std::runtime_error If a newly allocated coordinate or connectivity array cannot be retrieved at its path.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override
   {
@@ -216,14 +239,18 @@ public:
       return MakeErrorResult(-5612, fmt::format("{}CreateGeometry3DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));
     }
     geometry3dPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
+    geometry3dPtr->setUnits(m_Units);
 
     return {};
   }
 
+  /**
+   * @brief Copies the action configuration, including the length unit and array handling mode.
+   * @return A new action for the same destination path.
+   */
   UniquePointerType clone() const override
   {
-    auto action =
-        std::unique_ptr<CreateGeometry3DAction>(new CreateGeometry3DAction(getCreatedPath(), m_NumCells, m_NumVertices, m_VertexDataName, m_CellDataName, m_SharedVerticesName, m_SharedCellsName));
+    auto action = std::make_unique<CreateGeometry3DAction>(getCreatedPath(), m_NumCells, m_NumVertices, m_VertexDataName, m_CellDataName, m_SharedVerticesName, m_SharedCellsName, m_Units);
     action->m_InputVertices = m_InputVertices;
     action->m_InputCells = m_InputCells;
     action->m_ArrayHandlingType = m_ArrayHandlingType;
@@ -285,6 +312,7 @@ private:
   DataPath m_InputVertices;
   DataPath m_InputCells;
   ArrayHandlingType m_ArrayHandlingType = ArrayHandlingType::Create;
+  IGeometry::LengthUnit m_Units = IGeometry::LengthUnit::Meter;
 };
 
 using CreateTetrahedralGeometryActionType = CreateGeometry3DAction<TetrahedralGeom>;
