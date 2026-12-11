@@ -14,9 +14,13 @@ Although the input to this filter is an **Image Geometry** (which has a single u
 
 The user selects which **Cell** **Data Array**s from the **Image Geometry** are written into the file. Each selected array becomes a cell-data field in the VTK file.
 
-The exported coordinates are cell boundaries. On each axis the first coordinate is the image origin and the last is the origin plus the number of cells times their spacing.
+The exported coordinates are cell boundaries. On each axis the writer computes each boundary from the image origin, the boundary index, and the cell spacing. Both ASCII and binary files store these coordinates with **Float32 precision**. When the spacing is small relative to the coordinate magnitude, adjacent boundaries can round to the same value. For example, with an X origin of 16,777,216 and X spacing of 1, the first two X boundaries both export as 16,777,216. The file still records the exact cell count, but the first cell has zero width along X.
 
 The *Write Binary File* parameter controls the on-disk encoding. When *false* (the default), the data is written as plain ASCII text, which is portable and easy to inspect but larger and slower to read. When *true*, the data is written in VTK's binary form, producing smaller files that load faster.
+
+The file records the exact **cell count** in both encodings. When the total **point count** exceeds 2,147,483,647, the header uses `EXTENT` to describe the grid. Use a legacy VTK reader that supports `EXTENT` and 64-bit IDs to open these large files. Each axis point dimension must still fit in a signed 32-bit integer. If the grid exceeds the writer's size limits, crop or split it into smaller grids before exporting.
+
+ParaView 6.1.1 can open the tested large binary export, but its default Python `servermanager.Fetch` operation crashed when gathering a grid with 2,197,000,000 cells. This is a limitation of that ParaView operation. Reader compatibility and behavior can vary by version.
 
 ASCII coordinates retain the precision of the computed float values, including small spacing such as `1e-7`. This corrects the six-decimal rounding in DREAM3D 6.5.171, so ASCII coordinate output can differ from that version.
 
