@@ -128,6 +128,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ReadHDF5DatasetTest.cpp
   ReadOnScaleTableFileTest.cpp
   ReadRawBinaryTest.cpp
+  ReadStlFileLayoutTest.cpp
   ReadStlFileTest.cpp
   ReadStringDataArrayTest.cpp
   ReadTextDataArrayTest.cpp
