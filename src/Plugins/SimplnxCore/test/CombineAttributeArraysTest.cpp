@@ -4,6 +4,7 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
@@ -17,6 +18,7 @@
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <optional>
 
@@ -458,6 +460,82 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Normalization", "[SimplnxCore][C
   for(usize index = 0; index < expected.size(); index++)
   {
     REQUIRE((*outputPtr)[index] == expected[index]);
+  }
+}
+
+namespace
+{
+template <typename InputT, typename OutputT>
+void CheckCombineValues(const std::array<InputT, 3>& values, const std::array<OutputT, 6>& expected, bool normalize)
+{
+  DataStructure dataStructure;
+  auto* valuesPtr = DataArray<InputT>::template CreateWithStore<DataStore<InputT>>(dataStructure, k_Array1, ShapeType{3}, ShapeType{1});
+  auto* constantPtr = DataArray<InputT>::template CreateWithStore<DataStore<InputT>>(dataStructure, k_Array2, ShapeType{3}, ShapeType{1});
+  REQUIRE(valuesPtr != nullptr);
+  REQUIRE(constantPtr != nullptr);
+  constantPtr->fill(static_cast<InputT>(1));
+  for(usize index = 0; index < values.size(); ++index)
+  {
+    (*valuesPtr)[index] = values[index];
+  }
+
+  CombineAttributeArraysFilter filter;
+  Arguments args;
+  if(normalize)
+  {
+    args.insertOrAssign(CombineAttributeArraysFilter::k_NormalizeData_Key, std::make_any<bool>(true));
+  }
+  args.insertOrAssign(CombineAttributeArraysFilter::k_SelectedDataArrayPaths_Key,
+                      std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{DataPath({k_Array1}), DataPath({k_Array2})}));
+  args.insertOrAssign(CombineAttributeArraysFilter::k_StackedDataArrayName_Key, std::make_any<std::string>(k_OutputArrayPath.getTargetName()));
+
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  REQUIRE_FALSE(preflight.output_actions.value().actions.empty());
+  const auto* actionPtr = dynamic_cast<const CreateArrayAction*>(preflight.output_actions.value().actions.front().get());
+  REQUIRE(actionPtr != nullptr);
+  CHECK(actionPtr->type() == GetDataType<OutputT>());
+
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* outputPtr = dataStructure.getDataAs<DataArray<OutputT>>(k_OutputArrayPath);
+  REQUIRE(outputPtr != nullptr);
+  REQUIRE(outputPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(outputPtr->getComponentShape() == ShapeType{2});
+  for(usize index = 0; index < expected.size(); ++index)
+  {
+    CAPTURE(index);
+    CHECK((*outputPtr)[index] == expected[index]);
+  }
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::CombineAttributeArrays: Output type and native input ranges", "[SimplnxCore][CombineAttributeArrays]")
+{
+  constexpr auto k_MaxUInt64 = std::numeric_limits<uint64>::max();
+  constexpr std::array<uint64, 3> k_Adjacent = {k_MaxUInt64 - 2, k_MaxUInt64 - 1, k_MaxUInt64};
+  constexpr std::array<float32, 6> k_Normalized = {0.0F, 0.0F, 0.5F, 0.0F, 1.0F, 0.0F};
+
+  SECTION("Default copies adjacent UInt64 values exactly")
+  {
+    CheckCombineValues<uint64, uint64>(k_Adjacent, {k_MaxUInt64 - 2, 1, k_MaxUInt64 - 1, 1, k_MaxUInt64, 1}, false);
+  }
+  SECTION("Signed range exceeds Int32")
+  {
+    CheckCombineValues<int32, float32>({-2000000000, 0, 2000000000}, k_Normalized, true);
+  }
+  SECTION("Adjacent UInt64 values above Float64 integer precision")
+  {
+    CheckCombineValues<uint64, float32>(k_Adjacent, k_Normalized, true);
+  }
+  SECTION("Finite Float64 extremes span more than Float64 max")
+  {
+    constexpr auto k_Max = std::numeric_limits<float64>::max();
+    CheckCombineValues<float64, float32>({-k_Max, 0.0, k_Max}, k_Normalized, true);
+  }
+  SECTION("Boolean inputs produce Float32 normalized components")
+  {
+    CheckCombineValues<bool, float32>({false, true, false}, {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F}, true);
   }
 }
 
