@@ -11,8 +11,10 @@
 #include "SimplnxCore/Filters/WriteLAMMPSFileFilter.hpp"
 
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <tuple>
 
@@ -75,7 +77,7 @@ void CompareResults()
       std::getline(actualBounds, actualAxis);
       CHECK(actualAxis == expectedAxis);
       CHECK(actualLo == expectedLo);
-      CHECK(actualHi == expectedHi);
+      CHECK(actualHi == std::nextafter(expectedHi, std::numeric_limits<float64>::infinity()));
     }
     else if(inAtoms && !expectedLine.empty())
     {
@@ -188,9 +190,9 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Eight Vertices", "[SimplnxCore][W
                                "\n"
                                "2 atom types\n"
                                "\n"
-                               "0 1 xlo xhi\n"
-                               "0 2 ylo yhi\n"
-                               "0 3 zlo zhi\n"
+                               "0 1.0000000000000002 xlo xhi\n"
+                               "0 2.0000000000000004 ylo yhi\n"
+                               "0 3.0000000000000004 zlo zhi\n"
                                "\n"
                                "Atoms\n"
                                "\n"
@@ -319,7 +321,8 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
     CHECK(loName == fmt::format("{}lo", axis));
     CHECK(hiName == fmt::format("{}hi", axis));
     CHECK(lo == expectedLo);
-    CHECK(hi == expectedHi);
+    CHECK(hi > expectedHi);
+    CHECK(std::nextafter(hi, -std::numeric_limits<float64>::infinity()) == expectedHi);
   }
 }
 
