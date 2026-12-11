@@ -578,7 +578,7 @@ inline Result<AdaptiveHistogramEqualization2DPlan> CreateAdaptiveHistogramEquali
 template <class T, class BlockFunction>
 Result<> ExecuteAdaptiveHistogramEqualization2D(const AbstractDataStore<T>& inputStore, AbstractDataStore<T>& outputStore, const SizeVec3Type& dims, const std::array<usize, 3>& radius,
                                                 const AdaptiveHistogramEqualization2DPlan& plan, const std::atomic_bool& shouldCancel, ThrottledMessageHandler& progressThrottle,
-                                                BlockFunction&& blockFunction)
+                                                const BlockFunction& blockFunction)
 {
   auto inputBuffer = std::make_unique<T[]>(plan.input_buffer_values);
   std::unique_ptr<uint64[]> horizontalBuffer;

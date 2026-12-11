@@ -77,7 +77,7 @@ inline std::vector<AxisVisit> BuildAxisVisits(int64 n)
 
 /** @brief Emits the reflective axis visits without retaining an axis-sized vector. */
 template <class Function>
-void ForEachAxisVisit(int64 n, Function&& function)
+void ForEachAxisVisit(int64 n, const Function& function)
 {
   if(n <= 1)
   {

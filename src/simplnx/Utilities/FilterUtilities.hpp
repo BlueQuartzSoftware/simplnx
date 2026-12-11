@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace nx::core
 {
@@ -114,37 +115,37 @@ auto ExecuteDataFunction(FuncT&& func, DataType dataType, ArgsT&&... args)
   switch(dataType)
   {
   case DataType::boolean: {
-    return func.template operator()<bool>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<bool>(std::forward<ArgsT>(args)...);
   }
   case DataType::int8: {
-    return func.template operator()<int8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int8>(std::forward<ArgsT>(args)...);
   }
   case DataType::int16: {
-    return func.template operator()<int16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int16>(std::forward<ArgsT>(args)...);
   }
   case DataType::int32: {
-    return func.template operator()<int32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int32>(std::forward<ArgsT>(args)...);
   }
   case DataType::int64: {
-    return func.template operator()<int64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int64>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint8: {
-    return func.template operator()<uint8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint8>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint16: {
-    return func.template operator()<uint16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint16>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint32: {
-    return func.template operator()<uint32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint32>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint64: {
-    return func.template operator()<uint64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint64>(std::forward<ArgsT>(args)...);
   }
   case DataType::float32: {
-    return func.template operator()<float32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float32>(std::forward<ArgsT>(args)...);
   }
   case DataType::float64: {
-    return func.template operator()<float64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float64>(std::forward<ArgsT>(args)...);
   }
   default: {
     throw std::runtime_error("nx::core::ExecuteDataFunction<...>(FuncT&& func, DataType dataType, ArgsT&&... args). Error: Invalid DataType");
@@ -167,34 +168,34 @@ auto ExecuteDataFunctionNoBool(FuncT&& func, DataType dataType, ArgsT&&... args)
   switch(dataType)
   {
   case DataType::int8: {
-    return func.template operator()<int8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int8>(std::forward<ArgsT>(args)...);
   }
   case DataType::int16: {
-    return func.template operator()<int16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int16>(std::forward<ArgsT>(args)...);
   }
   case DataType::int32: {
-    return func.template operator()<int32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int32>(std::forward<ArgsT>(args)...);
   }
   case DataType::int64: {
-    return func.template operator()<int64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int64>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint8: {
-    return func.template operator()<uint8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint8>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint16: {
-    return func.template operator()<uint16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint16>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint32: {
-    return func.template operator()<uint32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint32>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint64: {
-    return func.template operator()<uint64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint64>(std::forward<ArgsT>(args)...);
   }
   case DataType::float32: {
-    return func.template operator()<float32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float32>(std::forward<ArgsT>(args)...);
   }
   case DataType::float64: {
-    return func.template operator()<float64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float64>(std::forward<ArgsT>(args)...);
   }
   default: {
     throw std::runtime_error("nx::core::ExecuteDataFunctionNoBool<...>(FuncT&& func, DataType dataType, ArgsT&&... args). Error: Invalid DataType");
@@ -217,28 +218,28 @@ auto ExecuteDataFunctionIntType(FuncT&& func, DataType dataType, ArgsT&&... args
   switch(dataType)
   {
   case DataType::int8: {
-    return func.template operator()<int8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int8>(std::forward<ArgsT>(args)...);
   }
   case DataType::int16: {
-    return func.template operator()<int16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int16>(std::forward<ArgsT>(args)...);
   }
   case DataType::int32: {
-    return func.template operator()<int32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int32>(std::forward<ArgsT>(args)...);
   }
   case DataType::int64: {
-    return func.template operator()<int64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int64>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint8: {
-    return func.template operator()<uint8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint8>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint16: {
-    return func.template operator()<uint16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint16>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint32: {
-    return func.template operator()<uint32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint32>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint64: {
-    return func.template operator()<uint64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint64>(std::forward<ArgsT>(args)...);
   }
   default: {
     throw std::runtime_error("nx::core::ExecuteDataFunctionIntType<...>(FuncT&& func, DataType dataType, ArgsT&&... args). Error: Invalid DataType");
@@ -261,34 +262,34 @@ auto ExecuteNeighborFunction(FuncT&& func, DataType dataType, ArgsT&&... args)
   switch(dataType)
   {
   case DataType::int8: {
-    return func.template operator()<int8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int8>(std::forward<ArgsT>(args)...);
   }
   case DataType::int16: {
-    return func.template operator()<int16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int16>(std::forward<ArgsT>(args)...);
   }
   case DataType::int32: {
-    return func.template operator()<int32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int32>(std::forward<ArgsT>(args)...);
   }
   case DataType::int64: {
-    return func.template operator()<int64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<int64>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint8: {
-    return func.template operator()<uint8>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint8>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint16: {
-    return func.template operator()<uint16>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint16>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint32: {
-    return func.template operator()<uint32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint32>(std::forward<ArgsT>(args)...);
   }
   case DataType::uint64: {
-    return func.template operator()<uint64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<uint64>(std::forward<ArgsT>(args)...);
   }
   case DataType::float32: {
-    return func.template operator()<float32>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float32>(std::forward<ArgsT>(args)...);
   }
   case DataType::float64: {
-    return func.template operator()<float64>(std::forward<ArgsT>(args)...);
+    return std::forward<FuncT>(func).template operator()<float64>(std::forward<ArgsT>(args)...);
   }
   case DataType::boolean: {
     throw std::runtime_error("Cannot create a NeighborList of booleans.");

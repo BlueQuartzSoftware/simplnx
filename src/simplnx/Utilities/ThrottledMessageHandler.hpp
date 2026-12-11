@@ -15,6 +15,7 @@
 #include <string_view>
 #include <thread>
 #include <type_traits>
+#include <utility>
 
 namespace nx::core
 {
@@ -173,7 +174,7 @@ public:
     {
       return;
     }
-    m_MessageHandler.sendInfoMessage(functor());
+    m_MessageHandler.sendInfoMessage(std::forward<CallableT>(functor)());
   }
 
   /**

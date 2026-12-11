@@ -292,7 +292,7 @@ inline Result<RadiusOneStencil2DPlan> CreateRadiusOneStencil2DPlan(usize dimX, u
 
 template <class InputT, class OutputT, class BodyFactory>
 Result<> ExecuteRadiusOneStencil2D(const AbstractDataStore<InputT>& inputStore, AbstractDataStore<OutputT>& outputStore, const SizeVec3Type& dims, const std::atomic_bool& shouldCancel,
-                                   usize targetBytes, usize workerScratchBytes, usize maximumWorkers, BodyFactory&& bodyFactory)
+                                   usize targetBytes, usize workerScratchBytes, usize maximumWorkers, const BodyFactory& bodyFactory)
 {
   if(dims[2] != 1)
   {

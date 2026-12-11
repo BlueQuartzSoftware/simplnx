@@ -17,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -692,7 +693,7 @@ Outcome CaptureOutcome(Callable&& callable)
   Outcome outcome;
   try
   {
-    outcome.result.emplace(callable());
+    outcome.result.emplace(std::forward<Callable>(callable)());
   } catch(const AllocationFailure& error)
   {
     outcome.thrown = FaultKind::Allocation;

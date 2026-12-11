@@ -148,7 +148,7 @@ WriteStatus OpenOutput(const fs::path& filePath, std::ofstream& output)
 }
 
 template <class Generator>
-void WriteEntries(fmt::memory_buffer& buffer, usize count, usize maxEntriesPerLine, Generator&& generator)
+void WriteEntries(fmt::memory_buffer& buffer, usize count, usize maxEntriesPerLine, const Generator& generator)
 {
   // The legacy format writes each separator before its entry and leaves matrix data without a trailing newline.
   for(usize index = 0; index < count; index++)
