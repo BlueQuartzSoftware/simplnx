@@ -169,12 +169,6 @@ DatasetIO::DatasetIO() = default;
 DatasetIO::DatasetIO(hid_t parentId, const std::string& dataName)
 : ObjectIO(parentId, dataName)
 {
-#if 0
-  if(!tryOpeningDataset(datasetName, dataType))
-  {
-    tryCreatingDataset(datasetName, dataType);
-  }
-#endif
 }
 
 DatasetIO::DatasetIO(DatasetIO&& other) noexcept = default;
@@ -320,26 +314,6 @@ DatasetIO& DatasetIO::operator=(DatasetIO&& rhs) noexcept
   return *this;
 }
 
-#if 0
-Result<> DatasetIO::findAndDeleteAttribute()
-{
-  hsize_t attributeNum = 0;
-  //int32_t hasAttribute = H5Aiterate(getParentId(), H5_INDEX_NAME, H5_ITER_INC, &attributeNum, support::FindAttr, const_cast<char*>(getNamePath().c_str()));
-
-  /* The attribute already exists, delete it */
-  if(hasAttribute())
-  {
-    herr_t error = H5Adelete(getId(), getNamePath().c_str());
-    if(error < 0)
-    {
-      std::string ss = fmt::format("Error Deleting Attribute '{}' from Object '{}'", getNamePath(), getParentName());
-      return MakeErrorResult(error, ss);
-    }
-  }
-  return {};
-}
-#endif
-
 // DataType DatasetIO::getType() const
 //{
 //   auto dataset = open();
@@ -387,54 +361,6 @@ size_t DatasetIO::getTypeSize() const
   return typeSize;
 }
 
-#if 0
-Result<nx::core::hdf5::Type> DatasetIO::getDataType() const
-{
-  auto datasetId = open();
-  hid_t typeId = H5Dget_type(datasetId);
-  auto type = getTypeFromId(typeId);
-  Result<Type> result;
-  switch(type)
-  {
-  case Type::float32:
-    result = {Type::float32};
-    break;
-  case Type::float64:
-    result = {Type::float64};
-    break;
-  case Type::int8:
-    result = {Type::int8};
-    break;
-  case Type::int16:
-    result = {Type::int16};
-    break;
-  case Type::int32:
-    result = {Type::int32};
-    break;
-  case Type::int64:
-    result = {Type::int64};
-    break;
-  case Type::uint8:
-    result = {Type::uint8};
-    break;
-  case Type::uint16:
-    result = {Type::uint16};
-    break;
-  case Type::uint32:
-    result = {Type::uint32};
-    break;
-  case Type::uint64:
-    result = {Type::uint64};
-    break;
-  default:
-    result = {nonstd::make_unexpected(std::vector<Error>{Error{-20012, "The selected datatset is not a supported type for "
-                                                                       "importing. Please select a different data set"}})};
-    break;
-  }
-  H5Tclose(typeId);
-  return result;
-}
-#else
 Result<nx::core::DataType> DatasetIO::getDataType() const
 {
   // open() and getTypeFromId() self-lock, so neither may run while the
@@ -507,7 +433,6 @@ Result<nx::core::DataType> DatasetIO::getDataType() const
   }
   return result;
 }
-#endif
 
 size_t DatasetIO::getNumElements() const
 {
@@ -1024,99 +949,6 @@ Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optio
   std::ranges::copy(span2, data.begin());
   return result;
 }
-
-#if 0
-template <class T>
-Result<> DatasetIO::readChunkIntoSpan(nonstd::span<T> data, nonstd::span<const usize> chunkOffset, nonstd::span<const usize> chunkDims) const
-{
-  if(!isValid())
-  {
-    return MakeErrorResult(-1000, "DatasetReader error: DatasetReader object is not valid.");
-  }
-
-  hid_t dataType = support::HdfTypeForPrimitive<T>();
-  if(dataType == -1)
-  {
-    return MakeErrorResult(-1001, "DatasetReader error: Unsupported span data type.");
-  }
-
-  hid_t datasetId = getId();
-  hid_t fileSpaceId = H5Dget_space(datasetId);
-  if(fileSpaceId < 0)
-  {
-    return MakeErrorResult(-1002, "DatasetReader error: Unable to open the dataspace.");
-  }
-
-  hsize_t totalElements;
-  std::vector<hsize_t> memDims;
-  int rank = H5Sget_simple_extent_ndims(fileSpaceId);
-  std::vector<hsize_t> dims(rank), maxDims(rank);
-  H5Sget_simple_extent_dims(fileSpaceId, dims.data(), maxDims.data());
-  if(start.has_value() && count.has_value())
-  {
-    // Both start and count are provided
-    if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, start->data(), NULL, count->data(), NULL) < 0)
-    {
-      return MakeErrorResult(-1003, "DatasetReader error: Unable to select hyperslab.");
-    }
-    memDims = count.value();
-  }
-  else if(start.has_value())
-  {
-    // Only start is provided
-    std::vector<hsize_t> countRemaining(rank);
-    for(int i = 0; i < rank; ++i)
-    {
-      countRemaining[i] = dims[i] - start->at(i);
-    }
-    if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, start->data(), NULL, countRemaining.data(), NULL) < 0)
-    {
-      return MakeErrorResult(-1004, "DatasetReader error: Unable to select hyperslab.");
-    }
-    memDims = countRemaining;
-  }
-  else if(count.has_value())
-  {
-    // Only count is provided
-    std::vector<hsize_t> startZeros(rank, 0);
-    if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startZeros.data(), NULL, count->data(), NULL) < 0)
-    {
-      return MakeErrorResult(-1005, "DatasetReader error: Unable to select hyperslab.");
-    }
-    memDims = count.value();
-  }
-  else
-  {
-    // Neither start nor count is provided
-    memDims = dims;
-  }
-
-  totalElements = std::accumulate(memDims.begin(), memDims.end(), static_cast<hsize_t>(1), std::multiplies<hsize_t>());
-
-  if(data.size() != totalElements)
-  {
-    return MakeErrorResult(-1006, "DatasetReader error: Span size does not match the number of elements to read.");
-  }
-
-  hid_t memSpaceId = H5Screate_simple(memDims.size(), memDims.data(), NULL);
-  if(memSpaceId < 0)
-  {
-    return MakeErrorResult(-1007, "DatasetReader error: Unable to create memory dataspace.");
-  }
-
-  if(H5Dread(datasetId, dataType, memSpaceId, fileSpaceId, H5P_DEFAULT, data.data()) < 0)
-  {
-    H5Sclose(memSpaceId);
-    H5Sclose(fileSpaceId);
-    return MakeErrorResult(-1008, fmt::format("DatasetReader error: Unable to read dataset '{}'", getNamePath()));
-  }
-
-  H5Sclose(memSpaceId);
-  H5Sclose(fileSpaceId);
-
-  return {};
-}
-#endif
 
 // template <>
 // Result<> DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool> data, nonstd::span<const usize> chunkOffset, nonstd::span<const usize> chunkDims) const
@@ -2008,61 +1840,6 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
   return returnError;
 }
 
-#if 0
-usize DatasetIO::getNumAttributes() const
-{
-  if(!exists())
-  {
-    return 0;
-  }
-  return openH5Dataset().getNumberAttributes();
-}
-
-std::vector<std::string> DatasetIO::getAttributeNames() const
-{
-  if(!exists())
-  {
-    return {};
-  }
-  return openH5Dataset().listAttributeNames();
-}
-
-void DatasetIO::deleteAttribute(const std::string& name)
-{
-  try
-  {
-    if(!exists())
-    {
-      return;
-    }
-    openH5Dataset().deleteAttribute(name);
-  }
-  catch (const std::exception& e)
-  {
-    deleteH5Attribute(name);
-  }
-}
-
-Result<> DatasetIO::deleteH5Attribute(const std::string& name)
-{
-  auto parentId = parentGroupRef().getId();
-  hsize_t attributeNum = 0;
-  int32_t hasAttribute = H5Aiterate(parentId, H5_INDEX_NAME, H5_ITER_INC, &attributeNum, support::FindAttr, const_cast<char*>(getNamePath().c_str()));
-
-  /* The attribute already exists, delete it */
-  if(hasAttribute == 1)
-  {
-    herr_t error = H5Adelete(parentId, getNamePath().c_str());
-    if(error < 0)
-    {
-      std::string ss = fmt::format("Error Deleting Attribute '{}' from Object '{}'", getNamePath(), getParentName());
-      return MakeErrorResult(error, ss);
-    }
-  }
-  return {};
-}
-#endif
-
 bool DatasetIO::exists() const
 {
   return getId() > 0;
@@ -2180,24 +1957,6 @@ template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<size_t>(nonstd::span<si
 #endif
 template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<float>(nonstd::span<float>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
 template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<double>(nonstd::span<double>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-
-#if 0
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<int8_t>(nonstd::span<int8_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<int16_t>(nonstd::span<int16_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<int32_t>(nonstd::span<int32_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<int64_t>(nonstd::span<int64_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<uint8_t>(nonstd::span<uint8_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<uint16_t>(nonstd::span<uint16_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<uint32_t>(nonstd::span<uint32_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<uint64_t>(nonstd::span<uint64_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<char>(nonstd::span<char>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-#ifdef __APPLE__
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<size_t>(nonstd::span<size_t>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-#endif
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<float>(nonstd::span<float>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunkIntoSpan<double>(nonstd::span<double>, nonstd::span<const usize>, nonstd::span<const usize>) const;
-#endif
 
 template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int8_t>(const DimsType&, nonstd::span<const int8_t>);
 template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int16_t>(const DimsType&, nonstd::span<const int16_t>);

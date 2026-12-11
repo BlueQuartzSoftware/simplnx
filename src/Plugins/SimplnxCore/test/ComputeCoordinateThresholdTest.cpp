@@ -167,14 +167,6 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Rectangle Preflight Bo
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
 
-#if 0
-      0, 0, 0, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 0, 0, 0;
-#endif
-
   VectorFloat32ParameterType::ValueType minCoord = {5.5f, 5.5f, 1.5f};
   VectorFloat32ParameterType::ValueType maxCoord = {6.5f, 6.5f, 1.5f};
 
@@ -205,14 +197,6 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere Preflight Bound
   imageGeomPtr->setDimensions(k_DimsIn);
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
-
-#if 0
-      0, 0, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 0, 0;
-#endif
 
   VectorFloat32ParameterType::ValueType sphereInfo = {5.5f, 5.5f, 1.5f, 0.5f};
 
@@ -351,13 +335,12 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Image Geom Test - Rect
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
 
-#if 0
-      0, 0, 0, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 0, 0, 0;
-#endif
+  // Expected baseline mask for the rectangle.
+  // 0 0 0 0 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 0 0 0 0
 
   VectorFloat32ParameterType::ValueType minCoord = {1.0f, 1.0f, 0.0f};
   VectorFloat32ParameterType::ValueType maxCoord = {4.0f, 4.0f, 1.0f};
@@ -452,13 +435,12 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Image Geom Test - Sphe
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
 
-#if 0
-      0, 0, 0, 0, 0,
-      0, 0, 1, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 1, 0, 0,
-      0, 0, 0, 0, 0;
-#endif
+  // Expected baseline mask for the sphere.
+  // 0 0 0 0 0
+  // 0 0 1 0 0
+  // 0 1 1 1 0
+  // 0 0 1 0 0
+  // 0 0 0 0 0
 
   VectorFloat32ParameterType::ValueType sphereInfo = {2.5f, 2.5f, 0.5f, 1.66f};
 

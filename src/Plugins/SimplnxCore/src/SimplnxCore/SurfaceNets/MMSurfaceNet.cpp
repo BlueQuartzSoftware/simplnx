@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <set>
 #include <string>
 
 #include <ctime>
@@ -37,46 +36,3 @@ void MMSurfaceNet::relax(const RelaxAttrs& relaxAttrs) const
   }
   m_CellMap->relax(relaxAttrs);
 }
-
-#if 0
-std::vector<int> MMSurfaceNet::labels()
-{
-  std::vector<int> labels;
-  if(m_cellMap != nullptr)
-  {
-    // Find the unique material labels
-    std::set<int> labelSet;
-    for(int idxVtx = 0; idxVtx < m_cellMap->numVertices(); idxVtx++)
-    {
-      int vertexIndices[4];
-      int32_t quadLabels[2];
-
-      // Back-bottom edge
-      if(m_cellMap->getEdgeQuad(idxVtx, MMCellFlag::Edge::BackBottomEdge, vertexIndices, quadLabels) == true)
-      {
-        labelSet.insert((int)quadLabels[0]);
-        labelSet.insert((int)quadLabels[1]);
-      }
-
-      // Left-bottom edge
-      if(m_cellMap->getEdgeQuad(idxVtx, MMCellFlag::Edge::LeftBottomEdge, vertexIndices, quadLabels) == true)
-      {
-        labelSet.insert(quadLabels[0]);
-        labelSet.insert(quadLabels[1]);
-      }
-
-      // Left-back edge
-      if(m_cellMap->getEdgeQuad(idxVtx, MMCellFlag::Edge::LeftBackEdge, vertexIndices, quadLabels) == true)
-      {
-        labelSet.insert(quadLabels[0]);
-        labelSet.insert(quadLabels[1]);
-      }
-    }
-    // Removed the reserved padding index
-    labelSet.erase(ReservedLabel::Padding);
-    labels.assign(labelSet.begin(), labelSet.end());
-  }
-
-  return labels;
-}
-#endif
