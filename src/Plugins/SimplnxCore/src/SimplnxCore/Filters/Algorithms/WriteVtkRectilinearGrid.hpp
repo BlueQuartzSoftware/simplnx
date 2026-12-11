@@ -56,10 +56,11 @@ public:
 
   /**
    * @brief Writes the header, coordinates, and selected cell arrays.
-   * @return File-open, coordinate-write, source-read, or binary-write error.
+   * @return File-open, source-read, output-write, or close error.
+   * @pre Axis point dimensions fit int32, coordinate bytes fit usize, and the
+   * total point count fits both usize and int64.
    *
    * The writer replaces the destination directly and does not inspect cancellation.
-   * Header and ASCII FILE write status is not reported.
    */
   Result<> operator()();
 
@@ -68,6 +69,7 @@ public:
   /**
    * @brief Writes the configured VTK rectilinear-grid header.
    * @param outputFile Receives header text.
+   * @pre Axis point dimensions fit int32 and their product fits usize.
    *
    * The method does not report FILE write status.
    */

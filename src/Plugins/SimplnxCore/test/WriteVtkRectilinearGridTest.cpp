@@ -6,12 +6,14 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
+#include "SimplnxCore/Filters/Algorithms/WriteVtkRectilinearGrid.hpp"
 #include "SimplnxCore/Filters/WriteVtkRectilinearGridFilter.hpp"
 
 #include <fmt/format.h>
@@ -23,6 +25,7 @@
 #include <fstream>
 #include <istream>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -715,4 +718,67 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy scalar component l
     REQUIRE(result.output_actions.errors()[0].code == -12073);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy header dimension limits", "[SimplnxCore][WriteVtkRectilinearGridFilter]")
+{
+  constexpr usize k_MaxPointDimension = std::numeric_limits<int32>::max();
+  const auto dims = GENERATE_COPY(SizeVec3Type(1300, 1300, 1300), SizeVec3Type(k_MaxPointDimension, 1, 1), SizeVec3Type(3000000, 3000000, 3000000), SizeVec3Type(1500000, 1500000, 1500000));
+  const bool valid = dims[0] == 1300;
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, k_BulkImagePath.getTargetName());
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions(dims);
+
+  // Use metadata only. For the rejected cases no matching value buffer is needed.
+  const usize tuples = valid ? 2197000000ULL : 1;
+  auto storeResult = EmptyDataStore<bool>::Create({tuples}, {dims[0] == 1500000 ? 4U : 1U}, "");
+  SIMPLNX_RESULT_REQUIRE_VALID(storeResult);
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), {tuples}, imagePtr->getId());
+  REQUIRE(cellAmPtr != nullptr);
+  imagePtr->setCellData(*cellAmPtr);
+  std::shared_ptr<AbstractDataStore<bool>> store = std::move(storeResult.value());
+  auto* arrayPtr = BoolArrayType::Create(dataStructure, k_BulkBoolPath.getTargetName(), std::move(store), cellAmPtr->getId());
+  REQUIRE(arrayPtr != nullptr);
+
+  const auto outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "vtk_layout_limit.vtk";
+  const WriteVtkRectilinearGridFilter filter;
+  const auto result = filter.preflight(dataStructure, CreateWriterArguments(outputPath, true));
+  if(valid)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors()[0].code == (dims[0] == k_MaxPointDimension ? -12075 : (dims[0] == 1500000 ? -12078 : -12076)));
+  }
+}
+
+TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Header describes large rectilinear grids", "[SimplnxCore][WriteVtkRectilinearGridFilter]")
+{
+  const bool binary = GENERATE(false, true);
+  const auto [cellsPerAxis, shapeRecord, cellRecord] = GENERATE(table<usize, std::string, std::string>({
+      {1289, "DIMENSIONS 1290 1290 1290", "CELL_DATA 2141700569"},
+      {1290, "EXTENT 0 1290 0 1290 0 1290", "CELL_DATA 2146689000"},
+      {1300, "EXTENT 0 1300 0 1300 0 1300", "CELL_DATA 2197000000"},
+  }));
+  CAPTURE(binary, cellsPerAxis);
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, k_BulkImagePath.getTargetName());
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({cellsPerAxis, cellsPerAxis, cellsPerAxis});
+  // With no selected arrays the writer emits the grid coordinates and CELL_DATA line without a cell payload.
+  const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "vtk_layout_header.dat";
+  WriteVtkRectilinearGridInputValues inputs{.output_file = path, .write_binary_file = binary, .image_geometry_path = k_BulkImagePath};
+  const std::atomic_bool cancel = false;
+  const IFilter::MessageHandler messages;
+
+  const auto result = WriteVtkRectilinearGrid(dataStructure, messages, cancel, &inputs)();
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  std::ifstream stream(path, std::ios::binary);
+  REQUIRE(stream.is_open());
+  const std::string header{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+  CHECK(header.find("\n" + shapeRecord + "\n") != std::string::npos);
+  CHECK(header.ends_with("\n" + cellRecord + "\n"));
 }
