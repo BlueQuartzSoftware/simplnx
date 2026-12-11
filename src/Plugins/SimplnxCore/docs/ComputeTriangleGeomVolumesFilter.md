@@ -10,6 +10,8 @@ This filter computes the enclosed volume of each **Feature** in a **Triangle Geo
 
 In a surface mesh, each triangle carries a **Face Labels** value: a pair of **Feature** Ids naming the two features on either side of that triangle. The set of triangles that reference a given **Feature** Id forms the closed shell of that feature. The **winding** of a triangle is the order in which its three corner vertices are listed; that order defines which way the triangle's surface normal points (inward vs. outward).
 
+Negative face labels are ignored. If no face references a nonnegative feature ID, the filter keeps the shape of the selected **Face Feature Attribute Matrix** and sets each **Calculated Volumes** value to zero. Other arrays in that matrix retain their values.
+
 The volume of any generic closed polyhedron is computed as follows:
 
 1. Triangulate each face of the polyhedron (here, each face is already a triangle in the **Triangle Geometry**).
