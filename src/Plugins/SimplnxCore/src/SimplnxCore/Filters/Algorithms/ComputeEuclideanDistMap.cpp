@@ -329,8 +329,6 @@ public:
       float64 z1 = 0.0;
       float64 z2 = 0.0;
       float64 dist = 0.0;
-      float64 oneOverzBlock = 1.0 / static_cast<float64>(zBlock);
-      float64 oneOverxpoints = 1.0 / static_cast<float64>(xpoints);
       for(int64_t m = 0; m < zpoints; m++)
       {
         if(m_ShouldCancel || m_TaskResult.shouldAbort())
@@ -348,9 +346,10 @@ public:
             z1 = static_cast<float64>(m) * m_Spacing[2];
             if(int64_t nearestNeighbor = voxelNearestNeighbor[zStride + yStride + p]; nearestNeighbor >= 0)
             {
-              x2 = m_Spacing[0] * static_cast<float64>(nearestNeighbor % xpoints);                                        // find_xcoord(nearestneighbor);
-              y2 = m_Spacing[1] * static_cast<float64>(static_cast<int64_t>(nearestNeighbor * oneOverxpoints) % ypoints); // find_ycoord(nearestneighbor);
-              z2 = m_Spacing[2] * floor(nearestNeighbor * oneOverzBlock);                                                 // find_zcoord(nearestneighbor);
+              x2 = m_Spacing[0] * static_cast<float64>(nearestNeighbor % xpoints);
+              y2 = m_Spacing[1] * static_cast<float64>((nearestNeighbor / xpoints) % ypoints);
+              const int64 seedSlice = nearestNeighbor / zBlock;
+              z2 = m_Spacing[2] * static_cast<float64>(seedSlice);
               dist = ((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)) + ((z1 - z2) * (z1 - z2));
               dist = sqrt(dist);
               voxelDistance[zStride + yStride + p] = dist;

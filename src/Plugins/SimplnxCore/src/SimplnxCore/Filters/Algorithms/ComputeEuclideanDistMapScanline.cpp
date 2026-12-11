@@ -767,8 +767,6 @@ Result<> ConvertToEuclideanDistances(Float32AbstractDataStoreType& distances, co
   const usize dimY = dims[1];
   const usize dimZ = dims[2];
   const usize sliceSize = dimX * dimY;
-  const float64 oneOverX = 1.0 / static_cast<float64>(dimX);
-  const float64 oneOverSlice = 1.0 / static_cast<float64>(sliceSize);
 
   std::vector<float32> distanceBuffer(sliceSize);
   std::vector<int64> seedBuffer(sliceSize);
@@ -805,9 +803,11 @@ Result<> ConvertToEuclideanDistances(Float32AbstractDataStoreType& distances, co
         const float64 x1 = static_cast<float64>(xIndex) * spacing[0];
         const float64 y1 = static_cast<float64>(yIndex) * spacing[1];
         const float64 z1 = static_cast<float64>(zIndex) * spacing[2];
-        const float64 x2 = spacing[0] * static_cast<float64>(nearestSeed % static_cast<int64>(dimX));
-        const float64 y2 = spacing[1] * static_cast<float64>(static_cast<int64>(static_cast<float64>(nearestSeed) * oneOverX) % static_cast<int64>(dimY));
-        const float64 z2 = spacing[2] * std::floor(static_cast<float64>(nearestSeed) * oneOverSlice);
+        const usize seedIndex = static_cast<usize>(nearestSeed);
+        const float64 x2 = spacing[0] * static_cast<float64>(seedIndex % dimX);
+        const float64 y2 = spacing[1] * static_cast<float64>((seedIndex / dimX) % dimY);
+        const usize seedSlice = seedIndex / sliceSize;
+        const float64 z2 = spacing[2] * static_cast<float64>(seedSlice);
         const float64 xDistance = x1 - x2;
         const float64 yDistance = y1 - y2;
         const float64 zDistance = z1 - z2;
