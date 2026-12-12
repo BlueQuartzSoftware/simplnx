@@ -719,6 +719,91 @@ TEST_CASE("DataStore Test")
   REQUIRE(dataStore.getComponentValue(2, 2) == 99);
 }
 
+namespace
+{
+/**
+ * @brief Returns the list of every tuple of a list store.
+ * @param store Source list store.
+ * @return Lists in tuple order.
+ */
+std::vector<std::vector<int32>> AllLists(const ListStore<int32>& store)
+{
+  std::vector<std::vector<int32>> lists;
+  lists.reserve(store.getNumberOfTuples());
+  for(usize i = 0; i < store.getNumberOfTuples(); ++i)
+  {
+    lists.push_back(store.getList(static_cast<int32>(i)));
+  }
+  return lists;
+}
+} // namespace
+
+TEST_CASE("AbstractDataStore iterators swap values between stores", "[simplnx][DataStore][ValueProxy]")
+{
+  SECTION("two stores")
+  {
+    DataStore<int32> first({1}, {1}, 10);
+    DataStore<int32> second({1}, {1}, 20);
+    std::iter_swap(first.begin(), second.begin());
+    REQUIRE(first[0] == 20);
+    REQUIRE(second[0] == 10);
+  }
+  SECTION("one store")
+  {
+    DataStore<int32> store({3}, {1}, 0);
+    store[0] = 1;
+    store[2] = 3;
+    std::iter_swap(store.begin(), store.begin() + 2);
+    REQUIRE(store[0] == 3);
+    REQUIRE(store[1] == 0);
+    REQUIRE(store[2] == 1);
+  }
+  SECTION("two bool stores")
+  {
+    DataStore<bool> first({1}, {1}, true);
+    DataStore<bool> second({1}, {1}, false);
+    std::iter_swap(first.begin(), second.begin());
+    REQUIRE_FALSE(first[0]);
+    REQUIRE(second[0]);
+  }
+}
+
+TEST_CASE("AbstractListStore iterators write lists to their own tuples", "[simplnx][ListStore][ReferenceList]")
+{
+  ListStore<int32> first(ShapeType{3});
+  first.setList(0, std::vector<int32>{1});
+  first.setList(1, std::vector<int32>{2, 2});
+  first.setList(2, std::vector<int32>{3, 3, 3});
+  ListStore<int32> second(ShapeType{3});
+  second.setList(0, std::vector<int32>{10});
+  second.setList(1, std::vector<int32>{20, 20});
+  second.setList(2, std::vector<int32>{30, 30, 30});
+
+  SECTION("swap in one store")
+  {
+    std::iter_swap(first.begin(), first.begin() + 1);
+    REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{2, 2}, {1}, {3, 3, 3}});
+  }
+  SECTION("swap between stores")
+  {
+    std::iter_swap(first.begin(), second.begin() + 1);
+    REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{20, 20}, {2, 2}, {3, 3, 3}});
+    REQUIRE(AllLists(second) == std::vector<std::vector<int32>>{{10}, {1}, {30, 30, 30}});
+  }
+  SECTION("assignment through iterators")
+  {
+    *(first.begin() + 2) = *second.begin();
+    REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{1}, {2, 2}, {10}});
+    REQUIRE(AllLists(second) == std::vector<std::vector<int32>>{{10}, {20, 20}, {30, 30, 30}});
+  }
+  SECTION("copy between stores")
+  {
+    std::copy(second.begin() + 1, second.begin() + 2, first.begin());
+    REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{20, 20}, {2, 2}, {3, 3, 3}});
+    REQUIRE(AllLists(second) == std::vector<std::vector<int32>>{{10}, {20, 20}, {30, 30, 30}});
+  }
+}
+
 TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 {
   SECTION("initialized growth preserves the prefix and initializes the tail")

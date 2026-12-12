@@ -482,26 +482,6 @@ public:
   }
 
   /**
-   * @brief Rejects binary-file writes.
-   * @param absoluteFilePath Destination file path.
-   * @return Error code and message because this store has no values.
-   */
-  std::pair<int32, std::string> writeBinaryFile(const std::string& absoluteFilePath) const override
-  {
-    return {-10175, fmt::format("EmptyDataStore cannot read or write files", absoluteFilePath)};
-  }
-
-  /**
-   * @brief Rejects binary-stream writes.
-   * @param outputStream Destination stream.
-   * @return Error code and message because this store has no values.
-   */
-  std::pair<int32, std::string> writeBinaryFile(std::ostream& /*outputStream*/) const override
-  {
-    return {-10175, fmt::format("EmptyDataStore cannot read or write files")};
-  }
-
-  /**
    * @brief Rejects HDF5 reads.
    * @param dataset HDF5 dataset to read.
    * @return Error because this store has no values.

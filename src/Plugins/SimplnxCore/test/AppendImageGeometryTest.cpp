@@ -12,6 +12,7 @@
 #include "SimplnxCore/Filters/DeleteDataFilter.hpp"
 #include "SimplnxCore/Filters/RenameDataObjectFilter.hpp"
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 
@@ -92,6 +93,96 @@ void RemoveArray(DataStructure& dataStructure, const DataPath& dataArrayPath)
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
 }
 
+/**
+ * @brief Returns the neighbor list that the test creates for one tuple of the uncropped geometry.
+ * @param sourceIndex Tuple index in the uncropped geometry.
+ * @return Neighbor list of that tuple.
+ */
+std::vector<float32> CreateSourceNeighborList(usize sourceIndex)
+{
+  const float32 factor = static_cast<float32>(sourceIndex) * 0.001;
+  return {factor * 117, factor * 875, factor * 1035, factor * 3905, factor * 4214};
+}
+
+/**
+ * @brief Checks that the appended neighbor list is the uncropped one mirrored along the append axis.
+ * @param dataStructure Holds the appended geometry.
+ * @param appendedCellDataPath Cell attribute matrix of the appended geometry.
+ * @param appendDimension Append axis: 0 for X, 1 for Y, 2 for Z.
+ *
+ * The exemplar contains unmirrored neighbor lists. The mirrored cases therefore compare against the source lists
+ * created by this test.
+ */
+void CheckMirroredNeighborList(const DataStructure& dataStructure, const DataPath& appendedCellDataPath, usize appendDimension)
+{
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(appendedCellDataPath.getParent()));
+  const auto& geometry = dataStructure.getDataRefAs<ImageGeom>(appendedCellDataPath.getParent());
+  const SizeVec3Type dims = geometry.getDimensions();
+  const DataPath neighborListPath = appendedCellDataPath.createChildPath("NeighborList");
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<float32>>(neighborListPath));
+  const auto& neighborList = dataStructure.getDataRefAs<NeighborList<float32>>(neighborListPath);
+  REQUIRE(neighborList.getNumberOfTuples() == dims[0] * dims[1] * dims[2]);
+
+  for(usize z = 0; z < dims[2]; ++z)
+  {
+    for(usize y = 0; y < dims[1]; ++y)
+    {
+      for(usize x = 0; x < dims[0]; ++x)
+      {
+        std::array<usize, 3> source = {x, y, z};
+        source[appendDimension] = dims[appendDimension] - 1 - source[appendDimension];
+        const usize sourceIndex = (source[2] * dims[1] + source[1]) * dims[0] + source[0];
+        const usize index = (z * dims[1] + y) * dims[0] + x;
+        INFO(fmt::format("Appended tuple ({}, {}, {}) mirrors source tuple ({}, {}, {})", x, y, z, source[0], source[1], source[2]));
+        REQUIRE(neighborList.copyOfList(static_cast<int32>(index)) == CreateSourceNeighborList(sourceIndex));
+      }
+    }
+  }
+}
+
+/**
+ * @brief Creates one slab of an uncut block as an image geometry with a neighbor list in its cell data.
+ * @param dataStructure Receives the geometry.
+ * @param name Name of the geometry.
+ * @param blockDims Dimensions of the uncut block as X, Y, Z.
+ * @param axis Axis along which the block is cut: 0 for X, 1 for Y, 2 for Z.
+ * @param firstPlane First plane of the slab along that axis.
+ * @param planeCount Number of planes in the slab.
+ *
+ * Each tuple gets the list that CreateSourceNeighborList returns for its tuple index in the uncut block.
+ */
+void CreateNeighborListSlab(DataStructure& dataStructure, const std::string& name, const std::array<usize, 3>& blockDims, usize axis, usize firstPlane, usize planeCount)
+{
+  std::array<usize, 3> slabDims = blockDims;
+  slabDims[axis] = planeCount;
+
+  auto* geometryPtr = ImageGeom::Create(dataStructure, name);
+  REQUIRE(geometryPtr != nullptr);
+  geometryPtr->setDimensions({slabDims[0], slabDims[1], slabDims[2]});
+  const ShapeType tupleShape = {slabDims[2], slabDims[1], slabDims[0]};
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellData, tupleShape, geometryPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  geometryPtr->setCellData(*cellDataPtr);
+  auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", tupleShape, cellDataPtr->getId());
+  REQUIRE(neighborListPtr != nullptr);
+
+  int32 slabIndex = 0;
+  for(usize z = 0; z < slabDims[2]; ++z)
+  {
+    for(usize y = 0; y < slabDims[1]; ++y)
+    {
+      for(usize x = 0; x < slabDims[0]; ++x)
+      {
+        std::array<usize, 3> source = {x, y, z};
+        source[axis] += firstPlane;
+        const usize sourceIndex = (source[2] * blockDims[1] + source[1]) * blockDims[0] + source[0];
+        neighborListPtr->setList(slabIndex, CreateSourceNeighborList(sourceIndex));
+        slabIndex++;
+      }
+    }
+  }
+}
+
 void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std::vector<uint64>& minBottomVoxel, const std::vector<uint64>& maxBottomVoxel, const std::vector<uint64>& minMiddleVoxel,
                                         const std::vector<uint64>& maxMiddleVoxel, const std::vector<uint64>& minTopVoxel, const std::vector<uint64>& maxTopVoxel, const DataPath& bottomPath,
                                         const DataPath& middlePath, const DataPath& topPath)
@@ -105,8 +196,7 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
   for(usize i = 0; i < numTuples; ++i)
   {
     const float32 factor = static_cast<float32>(i) * 0.001;
-    std::vector<float32> list = {factor * 117, factor * 875, factor * 1035, factor * 3905, factor * 4214};
-    neighborListPtr->setList(i, std::make_shared<std::vector<float32>>(list));
+    neighborListPtr->setList(i, std::make_shared<std::vector<float32>>(CreateSourceNeighborList(i)));
     stringArrayValues[i] = "String_" + string_utilities::Number(factor);
   }
 
@@ -314,11 +404,42 @@ TEST_CASE("SimplnxCore::AppendImageGeometryFilter: Valid Filter Execution", "[Si
       const usize numAppendedArrays = dataStructure.getDataRefAs<AttributeMatrix>(appendedCellDataPath).getSize();
       REQUIRE(numAppendedArrays == exemplarNumAppendedArrays);
 
+      if(mirror)
+      {
+        CheckMirroredNeighborList(dataStructure, appendedCellDataPath, appendDimension);
+        // Without its exemplar array, the comparison below skips the neighbor list.
+        dataStructure.removeData(exemplarGeometryPath.createChildPath(k_CellData).createChildPath("NeighborList"));
+      }
+
       CompareExemplarToGeneratedData(dataStructure, dataStructure, appendedCellDataPath, exemplarGeometryPath.getTargetName());
     }
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure, small_in100::k_TupleCheckIgnoredPaths);
+}
+
+TEST_CASE("SimplnxCore::AppendImageGeometryFilter: Mirrors neighbor lists of a geometry with unequal dimensions", "[SimplnxCore][AppendImageGeometryFilter]")
+{
+  // With unequal dimensions, a tuple index that uses the length of the wrong axis points at another tuple.
+  const std::array<usize, 3> blockDims = {5, 4, 3};
+  const usize axis = GENERATE(usize{0}, usize{1}, usize{2});
+  CAPTURE(axis);
+
+  DataStructure dataStructure;
+  const DataPath bottomPath({"Bottom"});
+  const DataPath middlePath({"Middle"});
+  const DataPath topPath({"Top"});
+  CreateNeighborListSlab(dataStructure, bottomPath.getTargetName(), blockDims, axis, 0, 1);
+  CreateNeighborListSlab(dataStructure, middlePath.getTargetName(), blockDims, axis, 1, 1);
+  CreateNeighborListSlab(dataStructure, topPath.getTargetName(), blockDims, axis, 2, blockDims[axis] - 2);
+
+  AppendGeometries(dataStructure, bottomPath, std::vector<DataPath>{middlePath, topPath}, axis, {}, true);
+
+  const SizeVec3Type appendedDims = dataStructure.getDataRefAs<ImageGeom>(bottomPath).getDimensions();
+  REQUIRE(appendedDims[0] == blockDims[0]);
+  REQUIRE(appendedDims[1] == blockDims[1]);
+  REQUIRE(appendedDims[2] == blockDims[2]);
+  CheckMirroredNeighborList(dataStructure, bottomPath.createChildPath(k_CellData), axis);
 }
 
 TEST_CASE("SimplnxCore::AppendImageGeometryFilter: Invalid Filter Execution", "[SimplnxCore][AppendImageGeometryFilter]")

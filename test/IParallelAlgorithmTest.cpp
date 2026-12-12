@@ -248,16 +248,6 @@ public:
     return std::make_unique<MockOocDataStore>(m_TupleShape, m_ComponentShape);
   }
 
-  std::pair<int32, std::string> writeBinaryFile(const std::string& /*absoluteFilePath*/) const override
-  {
-    return {-1, "MockOocDataStore cannot write files"};
-  }
-
-  std::pair<int32, std::string> writeBinaryFile(std::ostream& /*outputStream*/) const override
-  {
-    return {-1, "MockOocDataStore cannot write files"};
-  }
-
   Result<> readHdf5(const hdf5::DatasetIO& /*dataset*/) override
   {
     return MakeErrorResult(-1, "MockOocDataStore cannot read HDF5");
