@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/Filter/FilterList.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
@@ -15,12 +16,6 @@
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
-
-#ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
-#include "SimplnxOoc/HDF5ChunkedStore.hpp"
-#include "SimplnxOoc/OocDataIOManager.hpp"
-#include "SimplnxOoc/PreferenceFormatResolver.hpp"
-#endif
 
 #include <fmt/format.h>
 
@@ -65,14 +60,6 @@ struct Options
   bool retain_output = false;
 };
 
-struct OocCounters
-{
-  uint64 returned_extent_reads = 0;
-  uint64 caller_extent_reads = 0;
-  uint64 chunk_cache_misses = 0;
-  uint64 metadata_batches = 0;
-};
-
 struct OutputStats
 {
   uint64 file_count = 0;
@@ -91,7 +78,6 @@ struct TimingRow
   double median_ms = 0.0;
   double minimum_ms = 0.0;
   OutputStats output;
-  OocCounters counter_delta;
 };
 
 std::string FirstError(const Result<>& result)
@@ -293,51 +279,28 @@ Result<> BuildInput(DataStructure& dataStructure, DataStorageMode storageMode)
   return {};
 }
 
-template <typename T>
-OocCounters ReadOocCounters([[maybe_unused]] const AbstractDataStore<T>& store)
+/**
+ * @brief Formats the chunk shape of a store, such as "8x64x64".
+ * @param store The store to describe.
+ * @return The chunk shape, or an empty string when the store is not chunked.
+ */
+std::string ChunkShape(const IDataStore& store)
 {
-#ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
-  if(const auto* oocStore = dynamic_cast<const simplnx_ooc::HDF5ChunkedStore<T>*>(&store); oocStore != nullptr)
+  const std::optional<ShapeType> shape = store.getChunkShape();
+  if(!shape.has_value())
   {
-    return {oocStore->getReturnedExtentReadCount(), oocStore->getCallerProvidedExtentReadCount(), oocStore->getParallelChunkCacheMissCount(), oocStore->getParallelChunkMetadataBatchCount()};
+    return {};
   }
-#endif
-  return {};
-}
-
-OocCounters SubtractCounters(const OocCounters& after, const OocCounters& before)
-{
-  return {.returned_extent_reads = after.returned_extent_reads - before.returned_extent_reads,
-          .caller_extent_reads = after.caller_extent_reads - before.caller_extent_reads,
-          .chunk_cache_misses = after.chunk_cache_misses - before.chunk_cache_misses,
-          .metadata_batches = after.metadata_batches - before.metadata_batches};
-}
-
-template <typename T>
-std::string ChunkShape([[maybe_unused]] const AbstractDataStore<T>& store)
-{
-#ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
-  if(const auto* oocStore = dynamic_cast<const simplnx_ooc::HDF5ChunkedStore<T>*>(&store); oocStore != nullptr)
+  std::string result;
+  for(usize index = 0; index < shape->size(); ++index)
   {
-    const std::optional<ShapeType> shapeResult = oocStore->getChunkShape();
-    if(!shapeResult.has_value())
+    if(index != 0)
     {
-      return {};
+      result += 'x';
     }
-    const ShapeType& shape = *shapeResult;
-    std::string result;
-    for(usize index = 0; index < shape.size(); ++index)
-    {
-      if(index != 0)
-      {
-        result += 'x';
-      }
-      result += std::to_string(shape[index]);
-    }
-    return result;
+    result += std::to_string((*shape)[index]);
   }
-#endif
-  return {};
+  return result;
 }
 
 OutputStats MeasureOutput(const fs::path& directory)
@@ -411,7 +374,6 @@ Result<TimingRow> RunCase(DataStructure& dataStructure, const Options& options, 
   }
 
   const auto& store = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath).getDataStoreRef();
-  const OocCounters before = ReadOocCounters(store);
   std::vector<double> samples;
   samples.reserve(static_cast<usize>(options.repeats));
   OutputStats outputStats;
@@ -435,7 +397,6 @@ Result<TimingRow> RunCase(DataStructure& dataStructure, const Options& options, 
       samples.push_back(std::chrono::duration<double, std::milli>(stop - start).count());
     }
   }
-  const OocCounters after = ReadOocCounters(store);
 
   if(!options.retain_output)
   {
@@ -458,7 +419,6 @@ Result<TimingRow> RunCase(DataStructure& dataStructure, const Options& options, 
   row.median_ms = sorted[sorted.size() / 2];
   row.minimum_ms = sorted.front();
   row.output = outputStats;
-  row.counter_delta = SubtractCounters(after, before);
   return {std::move(row)};
 }
 
@@ -478,8 +438,7 @@ Result<> AppendCsv(const fs::path& csvPath, const std::vector<TimingRow>& rows, 
   }
   if(writeHeader)
   {
-    output << "mode,writer,case,type,dims,voxels,warmup,repeats,sample_1_ms,sample_2_ms,sample_3_ms,median_ms,min_ms,output_files,output_bytes,data_format,chunk_shape,returned_extent_reads,caller_"
-              "extent_reads,chunk_cache_misses,metadata_batches\n";
+    output << "mode,writer,case,type,dims,voxels,warmup,repeats,sample_1_ms,sample_2_ms,sample_3_ms,median_ms,min_ms,output_files,output_bytes,data_format,chunk_shape\n";
   }
   for(const TimingRow& row : rows)
   {
@@ -494,8 +453,7 @@ Result<> AppendCsv(const fs::path& csvPath, const std::vector<TimingRow>& rows, 
       }
     }
     output << ',' << fmt::format("{:.3f}", row.median_ms) << ',' << fmt::format("{:.3f}", row.minimum_ms) << ',' << row.output.file_count << ',' << row.output.byte_count << ',' << row.data_format
-           << ',' << row.chunk_shape << ',' << row.counter_delta.returned_extent_reads << ',' << row.counter_delta.caller_extent_reads << ',' << row.counter_delta.chunk_cache_misses << ','
-           << row.counter_delta.metadata_batches << '\n';
+           << ',' << row.chunk_shape << '\n';
   }
   return {};
 }
@@ -507,9 +465,7 @@ void PrintRow(const TimingRow& row)
   {
     fmt::print("{}{:.3f}", index == 0 ? "" : ";", row.samples_ms[index]);
   }
-  fmt::print(" files={} bytes={} format={} chunk={} returned_extent_reads={} caller_extent_reads={} chunk_cache_misses={} metadata_batches={}\n", row.output.file_count, row.output.byte_count,
-             row.data_format, row.chunk_shape.empty() ? "n/a" : row.chunk_shape, row.counter_delta.returned_extent_reads, row.counter_delta.caller_extent_reads, row.counter_delta.chunk_cache_misses,
-             row.counter_delta.metadata_batches);
+  fmt::print(" files={} bytes={} format={} chunk={}\n", row.output.file_count, row.output.byte_count, row.data_format, row.chunk_shape.empty() ? "n/a" : row.chunk_shape);
 }
 
 template <typename T>
@@ -611,11 +567,6 @@ int RunBenchmark(int argc, char** argv)
     return 1;
   }
 
-#ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
-  simplnx_ooc::RegisterIoManager(application->getIOCollection());
-  DataStructure::SetDefaultFormatResolver(std::make_shared<simplnx_ooc::PreferenceFormatResolver>());
-#endif
-
   if(options.storage_mode == DataStorageMode::ForceOutOfCore && !data_store_utilities::GetIOCollection().anyManagerFinalizesImport())
   {
     fmt::print(stderr, "The OOC benchmark requires a registered disk-backed IO manager.\n");
@@ -643,9 +594,8 @@ int RunBenchmark(int argc, char** argv)
     return 1;
   }
 
-#ifdef SIMPLNX_WRITE_IMAGE_BENCH_HAS_OOC
-  simplnx_ooc::Shutdown();
-#endif
+  // Out-of-core stores write their pending changes and release their files here.
+  application->getIOCollection().shutdownManagers();
   return 0;
 }
 } // namespace

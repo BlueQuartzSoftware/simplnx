@@ -3,16 +3,15 @@
 #
 # The pipeline creates a 32 MiB int32 array with the "HDF5-OOC" data format and then asks
 # Compute Array Statistics to read every tuple of it. SIMPLNX_OOC_FAULT_INJECT tells the
-# out-of-core layer to truncate that array's session file once, right after the pipeline flushes
-# the data structure at the end of the creating filter. The read in the next filter therefore
-# meets a genuinely damaged file.
+# out-of-core store to damage the file behind that array once, after the creating filter ends.
+# The read in the next filter therefore meets a genuinely damaged file.
 #
 # The armed run must fail loudly and survive with nxrunner's pipeline error status. One output line
 # must carry storage error -6032 and the reading filter's bulk-read failure for 'Data/Array'. The
 # unarmed control must exit successfully.
 # Anything quieter means a storage error was swallowed somewhere between the store and the user.
 #
-# This script runs only where the fault seam is compiled in; SimplnxOoc's OOC.cmake registers it there.
+# Only an out-of-core build of DREAM3D-NX, which compiles in the fault seam, registers this script.
 #
 # Set VERBOSE to have a passing run print the captured output.
 
