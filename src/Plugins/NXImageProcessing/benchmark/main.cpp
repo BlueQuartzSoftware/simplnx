@@ -7,18 +7,9 @@
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
+#include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
-
-#ifdef SIMPLNX_NXIMAGEPROCESSING_BENCH_HAS_OOC
-// Only present in the OOC harness build (where the SimplnxOoc target exists). These wire up the disk-backed
-// "HDF5-OOC" backend so `--mode ooc` produces real out-of-core stores; the standalone build compiles none of it.
-#include "SimplnxOoc/OocDataIOManager.hpp"         // simplnx_ooc::RegisterIoManager / simplnx_ooc::Shutdown
-#include "SimplnxOoc/PreferenceFormatResolver.hpp" // simplnx_ooc::PreferenceFormatResolver
-#include "simplnx/DataStructure/DataStructure.hpp" // DataStructure::SetDefaultFormatResolver
-
-#include <memory>
-#endif
 
 #include <fmt/format.h>
 
@@ -275,15 +266,9 @@ int main(int argc, char** argv)
     fmt::print("WARNING: one or more plugins failed to load from '{}': {}\n", std::string(SIMPLNX_BUILD_DIR), FirstErrorMessage(loadResult.errors()));
   }
 
-#ifdef SIMPLNX_NXIMAGEPROCESSING_BENCH_HAS_OOC
-  // Register the out-of-core backend + preference-driven resolver so `--mode ooc` produces disk-backed "HDF5-OOC"
-  // stores. Mirrors SimplnxOoc's unit-test bootstrap: the ForceOutOfCore preference set below is INERT without BOTH
-  // the registered manager AND the resolver that maps that preference to the "HDF5-OOC" format. Only compiled in the
-  // OOC harness build; the standalone build has no backend, so its OOC column self-skips (as designed).
-  simplnx_ooc::RegisterIoManager(app->getIOCollection());
-  DataStructure::SetDefaultFormatResolver(std::make_shared<simplnx_ooc::PreferenceFormatResolver>());
-  fmt::print("OOC backend registered: yes\n");
-#endif
+  // An out-of-core build registers its disk-backed store before main() runs. Without one, `--mode ooc` skips the
+  // out-of-core timings.
+  fmt::print("Out-of-core store registered: {}\n", app->getIOCollection().anyManagerFinalizesImport() ? "yes" : "no");
 
   // --- Select filters. ---
   const auto& registry = ip_bench::GetBenchmarkFilterRegistry();
@@ -380,9 +365,7 @@ int main(int argc, char** argv)
     }
     if(missingResult)
     {
-#ifdef SIMPLNX_NXIMAGEPROCESSING_BENCH_HAS_OOC
-      simplnx_ooc::Shutdown();
-#endif
+      app->getIOCollection().shutdownManagers();
       return 1;
     }
   }
@@ -399,9 +382,8 @@ int main(int argc, char** argv)
     fmt::print("\nWrote CSV: {}\n", opts.out_csv);
   }
 
-#ifdef SIMPLNX_NXIMAGEPROCESSING_BENCH_HAS_OOC
-  simplnx_ooc::Shutdown(); // flush dirty chunks + release OOC session files before exit
-#endif
+  // Out-of-core stores write their pending changes and release their files here.
+  app->getIOCollection().shutdownManagers();
 
   return 0;
 }
