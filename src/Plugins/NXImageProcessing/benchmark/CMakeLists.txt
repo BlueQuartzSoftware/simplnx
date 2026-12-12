@@ -63,12 +63,9 @@ target_compile_definitions(WriteImageBenchmark
     SIMPLNX_BUILD_DIR="$<TARGET_FILE_DIR:WriteImageBenchmark>"
 )
 
-# Out-of-core support is opt-in via the SIMPLNX_NXIMAGEPROCESSING_BENCH_HAS_OOC compile definition (see main.cpp).
-# An out-of-core-enabled consumer build (e.g. the SimplnxOoc harness, which compiles the OOC backend straight into
-# libsimplnx and exports its headers on simplnx's PUBLIC include path) defines that macro on this target AFTER it is
-# created; main.cpp then registers the OOC IO manager + resolver so `--mode ooc` yields disk-backed stores. The
-# standalone build never defines it, so the OOC column self-skips (no backend registered) exactly as before. Nothing
-# is linked here: when the macro is defined, both the OOC symbols and headers already arrive through `simplnx`.
+# Out-of-core runs need a disk-backed store, which only an out-of-core build of DREAM3D-NX registers. A simplnx build
+# registers none, so `--mode ooc` skips the out-of-core timings of NXImageProcessingBenchmark and WriteImageBenchmark
+# reports an error.
 
 if(MSVC)
   target_compile_options(NXImageProcessingBenchmark PRIVATE /bigobj /MP)
