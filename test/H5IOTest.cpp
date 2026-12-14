@@ -4,9 +4,9 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 #include <H5Dpublic.h>
 #include <H5Fpublic.h>
@@ -50,12 +50,12 @@ std::filesystem::path BuildFixtureFile(const std::filesystem::path& path, usize 
   std::vector<int32> sourceB(numElems);
   std::iota(sourceB.begin(), sourceB.end(), 1000);
 
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto group = file.createGroup("g");
   REQUIRE(group.isValid());
 
-  hdf5::ObjectIO::DimsType dims{numElems};
+  hdf5::H5ObjectIO::DimsType dims{numElems};
 
   auto dsA = group.createDataset("a");
   REQUIRE(dsA.writeSpan<int32>(dims, nonstd::span<const int32>(sourceA.data(), sourceA.size())).valid());
@@ -116,7 +116,7 @@ TEST_CASE("HDF5 group construction failure preserves native ownership", "[simpln
       std::filesystem::remove(path, error);
     });
     auto resetFault = MakeScopeGuard([]() noexcept { hdf5::ResetGroupConstructionFailureForTesting(); });
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     const hid_t fileId = file.getId();
     const bool existsBefore = operation != 2;
@@ -174,7 +174,7 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
   const std::filesystem::path tmp = std::filesystem::temp_directory_path() / "h5io_helper_locking.h5";
   std::filesystem::remove(tmp);
 
-  auto file = hdf5::FileIO::WriteFile(tmp);
+  auto file = hdf5::H5FileIO::WriteFile(tmp);
   REQUIRE(file.isValid());
   auto group = file.createGroup("g");
   REQUIRE(group.isValid());
@@ -248,7 +248,7 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
 
   SECTION("SetFaplConfigurator")
   {
-    REQUIRE(BlocksOnApiLock([]() { hdf5::FileIO::SetFaplConfigurator({}); }));
+    REQUIRE(BlocksOnApiLock([]() { hdf5::H5FileIO::SetFaplConfigurator({}); }));
   }
 
   SECTION("ProbeHdf5Dataset")
@@ -262,7 +262,7 @@ TEST_CASE("HDF5 standalone helpers self-lock their C API calls", "[simplnx][HDF5
 TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][concurrency]")
 {
   const std::filesystem::path tmp = BuildFixtureFile(std::filesystem::temp_directory_path() / "h5io_chunk_helper_locking.h5", 4);
-  auto file = hdf5::FileIO::ReadFile(tmp);
+  auto file = hdf5::H5FileIO::ReadFile(tmp);
   REQUIRE(file.isValid());
   auto group = file.openGroup("g");
   REQUIRE(group.isValid());
@@ -277,10 +277,10 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
       const hsize_t dims = 4;
       chunkInfo.dataspace_id = hdf5::DataspaceIdHandle{H5Screate_simple(1, &dims, nullptr)};
     }
-    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo)); });
+    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo)); });
     REQUIRE(chunkInfo.dataspace_id.isValid());
     Result<> closeResult;
-    REQUIRE(BlocksOnApiLock([&]() { closeResult = hdf5::DatasetIO::CloseChunkedDataset(chunkInfo); }));
+    REQUIRE(BlocksOnApiLock([&]() { closeResult = hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo); }));
     REQUIRE(closeResult.valid());
     REQUIRE_FALSE(chunkInfo.dataspace_id.isValid());
   }
@@ -289,7 +289,7 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
   {
     auto chunkInfo = dataset.initChunkedDataset<int32>({4}, {4});
     REQUIRE(chunkInfo.valid());
-    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value())); });
+    const auto cleanup = MakeScopeGuard([&]() noexcept { static_cast<void>(hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo.value())); });
     const auto& info = chunkInfo.value();
     REQUIRE(info.dataspace_id.isValid());
 
@@ -299,7 +299,7 @@ TEST_CASE("HDF5 chunk helpers self-lock their C API calls", "[simplnx][HDF5][con
     REQUIRE(BlocksOnApiLock([&]() { readResult = dataset.readChunk<int32>(info, {4}, nonstd::span<int32>(values.data(), values.size()), {4}, offset); }));
     REQUIRE(readResult.valid());
     REQUIRE(values == std::vector<int32>{0, 1, 2, 3});
-    REQUIRE(hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value()).valid());
+    REQUIRE(hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo.value()).valid());
     const hid_t wrapperId = dataset.getId();
     {
       const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
@@ -324,7 +324,7 @@ TEST_CASE("HDF5 numeric attribute writers serialize complete HDF5 lifecycles", "
     paths.push_back(std::filesystem::temp_directory_path() / fmt::format("h5io_attribute_writer_locking_{}.h5", threadIndex));
     std::filesystem::remove(paths.back());
     threads.emplace_back([&, threadIndex]() {
-      auto file = hdf5::FileIO::WriteFile(paths[threadIndex]);
+      auto file = hdf5::H5FileIO::WriteFile(paths[threadIndex]);
       auto group = file.createGroup("g");
       for(int pass = 0; pass < k_Passes; ++pass)
       {
@@ -363,7 +363,7 @@ TEST_CASE("StorageFormatPlan: HDF5 vector attributes convert into the requested 
   std::filesystem::remove(path);
 
   {
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     auto group = file.createGroup("g");
     REQUIRE(group.isValid());
@@ -403,9 +403,9 @@ TEST_CASE("HDF5 IO layer self-locks: concurrent open+query+read does not race", 
     threads.emplace_back([&]() {
       for(int pass = 0; pass < 25; ++pass)
       {
-        // Each iteration constructs a fresh FileIO so the open/close (and destructor
+        // Each iteration constructs a fresh H5FileIO so the open/close (and destructor
         // H5Fclose/H5Gclose/H5Dclose) paths run concurrently across threads.
-        auto file = hdf5::FileIO::ReadFile(tmp);
+        auto file = hdf5::H5FileIO::ReadFile(tmp);
         if(!file.isValid())
         {
           mismatches.fetch_add(1, std::memory_order_relaxed);
@@ -490,7 +490,7 @@ void WithHyperslabTestFile(BodyT&& body)
 
 void CreateHyperslabSentinelFile(const std::filesystem::path& path)
 {
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto outer = file.createGroup("outer");
   REQUIRE(outer.isValid());
@@ -509,7 +509,7 @@ TEST_CASE("HDF5 hyperslab rejects malformed selections", "[simplnx][HDF5][hypers
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
       CreateHyperslabSentinelFile(path);
-      auto file = hdf5::FileIO::AppendFile(path);
+      auto file = hdf5::H5FileIO::AppendFile(path);
       REQUIRE(file.isValid());
       auto outer = file.openGroup("outer");
       REQUIRE(outer.isValid());
@@ -535,7 +535,7 @@ TEMPLATE_TEST_CASE("HDF5 hyperslab typed writes preserve unselected values", "[s
   DYNAMIC_SECTION("input values " << inputCount)
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
-      auto file = hdf5::FileIO::WriteFile(path);
+      auto file = hdf5::H5FileIO::WriteFile(path);
       REQUIRE(file.isValid());
       auto group = file.createGroup("typed");
       REQUIRE(group.isValid());
@@ -626,7 +626,7 @@ TEST_CASE("HDF5 hyperslab rejects malformed selections after rank and size valid
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
       CreateHyperslabSentinelFile(path);
-      auto file = hdf5::FileIO::AppendFile(path);
+      auto file = hdf5::H5FileIO::AppendFile(path);
       REQUIRE(file.isValid());
       auto outer = file.openGroup("outer");
       REQUIRE(outer.isValid());
@@ -650,7 +650,7 @@ TEST_CASE("HDF5 hyperslab reports an empty input and a native write failure", "[
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
       CreateHyperslabSentinelFile(path);
-      auto file = readOnly ? hdf5::FileIO::ReadFile(path) : hdf5::FileIO::AppendFile(path);
+      auto file = readOnly ? hdf5::H5FileIO::ReadFile(path) : hdf5::H5FileIO::AppendFile(path);
       REQUIRE(file.isValid());
       auto outer = file.openGroup("outer");
       REQUIRE(outer.isValid());
@@ -685,7 +685,7 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
     {
       WithHyperslabTestFile([&](const std::filesystem::path& path) {
         CreateHyperslabSentinelFile(path);
-        auto file = readOnly ? hdf5::FileIO::ReadFile(path) : hdf5::FileIO::AppendFile(path);
+        auto file = readOnly ? hdf5::H5FileIO::ReadFile(path) : hdf5::H5FileIO::AppendFile(path);
         REQUIRE(file.isValid());
         auto outer = file.openGroup("outer");
         REQUIRE(outer.isValid());
@@ -702,7 +702,7 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
   SECTION("zero extent permits only an in-bounds empty selection")
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
-      auto file = hdf5::FileIO::WriteFile(path);
+      auto file = hdf5::H5FileIO::WriteFile(path);
       REQUIRE(file.isValid());
       const hid_t fileId = file.getId();
       CreateSpecialHyperslabDataset(fileId, H5S_SIMPLE, {0, 3});
@@ -718,7 +718,7 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
       CreateHyperslabSentinelFile(path);
-      auto file = hdf5::FileIO::AppendFile(path);
+      auto file = hdf5::H5FileIO::AppendFile(path);
       REQUIRE(file.isValid());
       auto outer = file.openGroup("outer");
       REQUIRE(outer.isValid());
@@ -736,7 +736,7 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
   SECTION("scalar hyperslabs fail while full scalar writes remain valid")
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
-      auto file = hdf5::FileIO::WriteFile(path);
+      auto file = hdf5::H5FileIO::WriteFile(path);
       REQUIRE(file.isValid());
       auto dataset = file.createDataset("values");
       const std::array<int32, 1> sentinel{9};
@@ -763,7 +763,7 @@ TEST_CASE("HDF5 hyperslab empty and scalar selection contract", "[simplnx][HDF5]
   SECTION("null dataspaces do not become empty simple selections")
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
-      auto file = hdf5::FileIO::WriteFile(path);
+      auto file = hdf5::H5FileIO::WriteFile(path);
       REQUIRE(file.isValid());
       const hid_t fileId = file.getId();
       CreateSpecialHyperslabDataset(fileId, H5S_NULL, {});
@@ -781,7 +781,7 @@ TEST_CASE("HDF5 hyperslab writes through an unlinked open dataset", "[simplnx][H
 {
   WithHyperslabTestFile([&](const std::filesystem::path& path) {
     CreateHyperslabSentinelFile(path);
-    auto file = hdf5::FileIO::AppendFile(path);
+    auto file = hdf5::H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto outer = file.openGroup("outer");
     REQUIRE(outer.isValid());
@@ -878,7 +878,7 @@ TEST_CASE("HDF5 hyperslab sparse overflow fixture candidates", "[simplnx][HDF5][
   {
     WithHyperslabTestFile([&](const std::filesystem::path& path) {
       {
-        auto file = hdf5::FileIO::WriteFile(path);
+        auto file = hdf5::H5FileIO::WriteFile(path);
         REQUIRE(file.isValid());
         const hid_t fileId = file.getId();
         const std::vector<uint64> byteOverflowDimensions = sizeof(usize) >= 8 ? std::vector<uint64>{2147483648ULL, 2147483648ULL} : std::vector<uint64>{65536, 8192};
@@ -940,7 +940,7 @@ TEST_CASE("Wrapper close takes the HDF5 lock", "[simplnx][HDF5][concurrency]")
     std::error_code error;
     std::filesystem::remove(path, error);
   });
-  auto file = hdf5::FileIO::ReadFile(BuildFixtureFile(path, 1));
+  auto file = hdf5::H5FileIO::ReadFile(BuildFixtureFile(path, 1));
   auto group = file.openGroup("g");
   auto dataset = group.openDataset("a");
   REQUIRE(dataset.getId() > 0);
@@ -963,7 +963,7 @@ TEST_CASE("Attribute operations take the HDF5 lock", "[simplnx][HDF5][concurrenc
     std::error_code error;
     std::filesystem::remove(path, error);
   });
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto group = file.createGroup("group");
   REQUIRE(group.isValid());

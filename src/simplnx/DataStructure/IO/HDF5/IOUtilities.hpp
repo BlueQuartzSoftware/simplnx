@@ -4,7 +4,7 @@
 #include "simplnx/DataStructure/DataObject.hpp"
 #include "simplnx/simplnx_export.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 #include <new>
 #include <stdexcept>
@@ -22,8 +22,8 @@ namespace hdf5
 class DataStructureReader;
 class DataStructureWriter;
 
-class ContainerIO;
-class ObjectIO;
+class H5ContainerIO;
+class H5ObjectIO;
 
 /**
  * @brief Appends each new write diagnostic without copying the accumulated collections.
@@ -134,7 +134,7 @@ inline void AppendWriteResult(Result<>& accumulated, Result<> next)
  * @param importable
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructureWriter, ObjectIO& objectWriter, const DataObject* dataObject, bool importable);
+Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructureWriter, H5ObjectIO& objectWriter, const DataObject* dataObject, bool importable);
 
 /**
  * @brief Attempts to read the DataMap from HDF5.
@@ -146,7 +146,7 @@ Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructure
  * @param useEmptyDataStore = false
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, DataMap& dataMap, const ContainerIO& parentGroup, std::optional<DataObject::IdType> parentId,
+Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, DataMap& dataMap, const H5ContainerIO& parentGroup, std::optional<DataObject::IdType> parentId,
                                     bool useEmptyDataStore = false);
 
 /**
@@ -158,7 +158,7 @@ Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, Da
  * @param useEmptyDataStore = false
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, const ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStore = false);
+Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, const H5ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStore = false);
 
 /**
  * @brief Attempts to write the BaseGroup to HDF5.
@@ -169,7 +169,7 @@ Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, 
  * @param importable = true
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, ContainerIO& groupWriter, const BaseGroup* dataMap, bool importable = true);
+Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, H5ContainerIO& groupWriter, const BaseGroup* dataMap, bool importable = true);
 
 /**
  * @brief Attempts to write the DataMap to HDF5.
@@ -179,6 +179,6 @@ Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter,
  * @param dataMap
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteDataMap(DataStructureWriter& dataStructureWriter, ContainerIO& groupWriter, const DataMap& dataMap);
+Result<> SIMPLNX_EXPORT WriteDataMap(DataStructureWriter& dataStructureWriter, H5ContainerIO& groupWriter, const DataMap& dataMap);
 } // namespace hdf5
 } // namespace nx::core

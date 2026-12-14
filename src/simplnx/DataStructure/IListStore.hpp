@@ -15,7 +15,7 @@ namespace nx::core
 
 namespace hdf5
 {
-class DatasetIO;
+class H5DatasetIO;
 }
 
 /**
@@ -90,13 +90,13 @@ public:
    * @brief Reads list data from an HDF5 dataset.
    * @param datasetReader HDF5 dataset to read.
    */
-  virtual void readHdf5(const hdf5::DatasetIO& datasetReader) = 0;
+  virtual void readHdf5(const hdf5::H5DatasetIO& datasetReader) = 0;
 
   /**
    * @brief Writes list data to an HDF5 dataset.
    * @param datasetReader HDF5 dataset to write.
    */
-  virtual void writeHdf5(hdf5::DatasetIO& datasetReader) = 0;
+  virtual void writeHdf5(hdf5::H5DatasetIO& datasetReader) = 0;
 
 protected:
   /**

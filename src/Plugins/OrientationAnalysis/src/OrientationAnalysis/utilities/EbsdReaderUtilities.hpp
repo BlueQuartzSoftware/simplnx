@@ -7,8 +7,8 @@
 
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Filter/IFilter.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
@@ -689,9 +689,9 @@ Result<> ValidateOemPatternDataset(ReaderType& reader)
   const std::string path = reader.getHDF5Path() + "/EBSD/Data/" + name;
   const auto context = fmt::format("File '{}' scan '{}' dataset '{}'", reader.getFileName(), reader.getHDF5Path(), path);
 
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(reader.getFileName());
-  // DatasetIO opens lazily; a file that did not open gives a dataset that does not exist.
-  const hdf5::DatasetIO dataset = file.isValid() ? hdf5::DatasetIO(file.getId(), path) : hdf5::DatasetIO();
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(reader.getFileName());
+  // H5DatasetIO opens lazily; a file that did not open gives a dataset that does not exist.
+  const hdf5::H5DatasetIO dataset = file.isValid() ? hdf5::H5DatasetIO(file.getId(), path) : hdf5::H5DatasetIO();
   if(!dataset.exists())
   {
     return MakeErrorResult(k_PatternDatasetMissing, fmt::format("{} cannot be opened. Supply pattern data for every selected scan or turn off Import Pattern Data.", context));

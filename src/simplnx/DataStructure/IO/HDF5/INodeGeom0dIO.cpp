@@ -90,7 +90,7 @@ Result<> INodeGeom0dIO::WriteNodeGeom0dData(DataStructureWriter& dataStructureWr
     {
       indices[i] = i;
     }
-    AppendWriteResult(result, datasetWriter.writeSpan(nx::core::hdf5::DatasetIO::DimsType{numVerts, 1}, nonstd::span<const int64>{indices}));
+    AppendWriteResult(result, datasetWriter.writeSpan(nx::core::hdf5::H5DatasetIO::DimsType{numVerts, 1}, nonstd::span<const int64>{indices}));
     if(result.invalid())
     {
       auto errorResult = MakeErrorResult(result.errors()[0].code, fmt::format("Failed to write vertex indices for geometry '{}'", geometry.getName()));

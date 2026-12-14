@@ -29,7 +29,7 @@ namespace nx::core
 
 namespace hdf5
 {
-class DatasetIO;
+class H5DatasetIO;
 }
 
 /**
@@ -1279,14 +1279,14 @@ public:
    * @param dataset HDF5 dataset to read.
    * @return Error from the HDF5 read.
    */
-  virtual Result<> readHdf5(const hdf5::DatasetIO& dataset) = 0;
+  virtual Result<> readHdf5(const hdf5::H5DatasetIO& dataset) = 0;
 
   /**
    * @brief Writes values to an HDF5 dataset.
    * @param dataset HDF5 dataset to write.
    * @return Error from the HDF5 write.
    */
-  virtual Result<> writeHdf5(hdf5::DatasetIO& dataset) const = 0;
+  virtual Result<> writeHdf5(hdf5::H5DatasetIO& dataset) const = 0;
 
   /**
    * @brief Returns the value that initializes elements when the store grows.

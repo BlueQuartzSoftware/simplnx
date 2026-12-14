@@ -6,8 +6,8 @@
 #include "simplnx/Utilities/Parsing/HDF5/DeflateEligibility.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkLoop.hpp"
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
@@ -265,7 +265,7 @@ fs::path TestFilePath(const std::string& name)
  * @param h5Type HDF5 element type.
  * @param bytes Raw element bytes to write.
  *
- * DatasetIO must use its serial fallback for this dataset.
+ * H5DatasetIO must use its serial fallback for this dataset.
  */
 void CreateContiguousDataset(const fs::path& filePath, const std::vector<uint64>& dims, hid_t h5Type, const std::vector<std::byte>& bytes)
 {
@@ -1039,11 +1039,11 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
   }
 }
 
-TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the parallel codec", "[DatasetIO][ParallelChunkCodec]")
+TEST_CASE("H5DatasetIO::readIntoSpan routes compressed chunked reads through the parallel codec", "[H5DatasetIO][ParallelChunkCodec]")
 {
   using namespace nx::core::hdf5;
 
-  SECTION("eligible: DatasetIO write path (compression level > 0) round-trips through the codec branch")
+  SECTION("eligible: H5DatasetIO write path (compression level > 0) round-trips through the codec branch")
   {
     // This dataset exceeds the small-array threshold and uses the compressed chunk path.
     // Its dimensions produce multiple chunks and an edge chunk under the writer policy.
@@ -1056,19 +1056,19 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
       source[i] = static_cast<uint32>(i * 2654435761u + 1013904223u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // Confirm the write produced a real chunked dataset (otherwise the read would not exercise the
     // codec branch at all and this test would prove nothing).
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
@@ -1092,19 +1092,19 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
       source[i] = ((i * 7 + 1) % 3 == 0);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_bool.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_bool.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<bool>(dims, nonstd::span<const bool>(source.get(), numElements));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
 
     auto readBack = std::make_unique<bool[]>(numElements);
@@ -1135,12 +1135,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_edge_uint16.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_edge_uint16.h5");
     CreateChunkedDeflateDataset(filePath, dims, {1}, chunkShape, H5T_NATIVE_UINT16, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
 
     std::vector<uint16> readBack(numElements, 0u);
@@ -1164,12 +1164,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_serial_shuffle.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_serial_shuffle.h5");
     CreateShuffleDeflateDataset(filePath, dims, chunkShape, H5T_NATIVE_UINT16, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // The dataset IS chunked, but the multi-filter pipeline makes the codec ineligible, so the read
     // must take the serial fallback and still be correct.
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
@@ -1194,12 +1194,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_serial_contiguous.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_serial_contiguous.h5");
     CreateContiguousDataset(filePath, dims, H5T_NATIVE_FLOAT, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // No chunk dimensions -> the codec branch is skipped entirely; the serial path must be correct.
     REQUIRE(dataset.getChunkDimensions().empty());
 
@@ -1210,7 +1210,7 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
   }
 }
 
-TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the parallel codec", "[DatasetIO][ParallelChunkCodec]")
+TEST_CASE("H5DatasetIO::writeSpan routes compressed chunked writes through the parallel codec", "[H5DatasetIO][ParallelChunkCodec]")
 {
   using namespace nx::core::hdf5;
 
@@ -1231,19 +1231,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i * 2654435761u + 1013904223u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     // The on-disk chunk shape must match the shared writer policy.
     // This proves that the write used chunked deflate rather than contiguous fallback.
@@ -1273,19 +1273,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_multichunk_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_multichunk_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
     REQUIRE_FALSE(onDiskChunk.empty());
@@ -1322,19 +1322,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<float32>(i) * 0.125f - 7.0f;
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_multicomp_float.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_multicomp_float.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<float32>(dims, nonstd::span<const float32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
     REQUIRE_FALSE(onDiskChunk.empty());
@@ -1365,19 +1365,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = ((i * 7 + 1) % 3 == 0);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_bool.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_bool.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<bool>(dims, nonstd::span<const bool>(source.get(), numElements));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     // bool is stored as H5_BOOL_TYPE on disk; the policy shape uses that element size.
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
@@ -1396,7 +1396,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     REQUIRE(allMatch);
   }
 
-  // DatasetIO writeSpan creates either eligible compressed chunks or contiguous data.
+  // H5DatasetIO writeSpan creates either eligible compressed chunks or contiguous data.
   // The sections below verify the contiguous serial fallback.
   SECTION("ineligible: uncompressed write (level 0 -> contiguous) round-trips via the serial path")
   {
@@ -1409,20 +1409,20 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i * 40503u + 7u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_serial_uncompressed.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_serial_uncompressed.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       // Compression level 0 -> the DCPL falls through to contiguous, so writeSpan takes the
       // serial H5Dwrite backstop (the codec branch is skipped because there are no chunks).
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // No compression requested -> contiguous layout -> no chunk dimensions.
     REQUIRE(dataset.getChunkDimensions().empty());
 
@@ -1445,19 +1445,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<float32>(i) * 0.5f - 2.0f;
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_serial_small.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_serial_small.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<float32>(dims, nonstd::span<const float32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE(dataset.getChunkDimensions().empty());
 
     std::vector<float32> readBack(numElements, 0.0f);
@@ -1467,11 +1467,11 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
   }
 }
 
-// This hidden benchmark compares end-to-end DatasetIO::writeSpan with a serial HDF5 write.
+// This hidden benchmark compares end-to-end H5DatasetIO::writeSpan with a serial HDF5 write.
 // Both paths use the same chunk shape and deflate level.
-// The codec-written file must read back byte-identically through DatasetIO.
+// The codec-written file must read back byte-identically through H5DatasetIO.
 // The leading-dot tag excludes the benchmark from normal CTest runs.
-TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][benchmark]")
+TEST_CASE("H5DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][benchmark]")
 {
   using namespace nx::core::hdf5;
   using ClockType = std::chrono::steady_clock;
@@ -1549,13 +1549,13 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
       serialMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
     }
 
-    // -------- Codec path: DatasetIO::writeSpan at level 5 (production routes through the codec) ----
+    // -------- Codec path: H5DatasetIO::writeSpan at level 5 (production routes through the codec) ----
     const fs::path codecPath = TestFilePath("bench_write_codec.h5");
     double codecMs = 0.0;
     {
-      auto fileWriter = FileIO::WriteFile(codecPath);
+      auto fileWriter = H5FileIO::WriteFile(codecPath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(kDeflateLevel);
 
       const auto t0 = ClockType::now();
@@ -1571,9 +1571,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     // the serial backstop, which would make the A/B compare two serial writes).
     double codecReadMs = 0.0;
     {
-      auto fileReader = FileIO::ReadFile(codecPath);
+      auto fileReader = H5FileIO::ReadFile(codecPath);
       REQUIRE(fileReader.isValid());
-      DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+      H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
       const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
       REQUIRE_FALSE(onDiskChunk.empty());
       REQUIRE(ShapeType(onDiskChunk.begin(), onDiskChunk.end()) == chunkShape);
@@ -1592,9 +1592,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     const fs::path contiguousPath = TestFilePath("bench_write_contiguous.h5");
     double contiguousWriteMs = 0.0;
     {
-      auto fileWriter = FileIO::WriteFile(contiguousPath);
+      auto fileWriter = H5FileIO::WriteFile(contiguousPath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(0);
 
       const auto t0 = ClockType::now();
@@ -1606,9 +1606,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
 
     double contiguousReadMs = 0.0;
     {
-      auto fileReader = FileIO::ReadFile(contiguousPath);
+      auto fileReader = H5FileIO::ReadFile(contiguousPath);
       REQUIRE(fileReader.isValid());
-      DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+      H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
       REQUIRE(dataset.getChunkDimensions().empty());
 
       std::vector<float32> readBack(numElements, 0.0f);
@@ -1813,7 +1813,7 @@ std::vector<MemoryT> H8ReadNative(const fs::path& path, bool oppositeOrder)
 }
 } // namespace
 
-TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO full-span reads convert scalar values", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   using FileTType = TestType;
   using MemoryTType = std::conditional_t<std::is_same_v<FileTType, int32>, float32, int32>;
@@ -1821,7 +1821,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][D
   H8CreateDataset<FileTType>(path, false);
   const auto expected = H8Values<MemoryTType>();
   CHECK((H8ReadNative<MemoryTType, FileTType>(path, false) == expected));
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   REQUIRE(dataset.getChunkDimensions() == std::vector<usize>{3, 2});
@@ -1834,7 +1834,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][D
   CHECK(full == hyperslab);
 }
 
-TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file type", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO full-span writes convert into the existing file type", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   using FileTType = TestType;
   using MemoryTType = std::conditional_t<std::is_same_v<FileTType, int32>, float32, int32>;
@@ -1846,7 +1846,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file
     value += MemoryTType{2};
   }
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     REQUIRE(dataset.getChunkDimensions() == std::vector<usize>{3, 2});
@@ -1855,13 +1855,13 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file
   CHECK((H8ReadNative<MemoryTType, FileTType>(path, false) == values));
 }
 
-TEMPLATE_TEST_CASE("H8 DatasetIO opposite-endian full spans preserve numeric values", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO opposite-endian full spans preserve numeric values", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   const auto path = TestFilePath("H8_opposite_endian.h5");
   H8CreateDataset<TestType>(path, true);
   auto expected = H8Values<TestType>();
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     const hid_t id = dataset.getId();
@@ -1885,7 +1885,7 @@ TEMPLATE_TEST_CASE("H8 exact native codecs preserve raw scalar bytes", "[H8][Par
   H8CreateDataset<TestType>(path, false);
   auto expected = H8Values<TestType>();
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     const hid_t id = dataset.getId();
@@ -1920,7 +1920,7 @@ void H8RequireRejectedRepresentation()
 {
   const auto path = TestFilePath("H8_rejected_representation.h5");
   H8CreateDataset<FileT>(path, false);
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   const hid_t datasetId = dataset.getId();
@@ -1974,7 +1974,7 @@ TEST_CASE("H8 codecs reject inconsistent memory size and invalid memory IDs", "[
   const usize elementSize = GENERATE(usize{1}, usize{2}, usize{8});
   const auto path = TestFilePath("H8_memory_size.h5");
   H8CreateDataset<int32>(path, false);
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   const hid_t datasetId = dataset.getId();

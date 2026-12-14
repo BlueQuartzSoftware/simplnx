@@ -17,8 +17,8 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5OIMReader.h>
@@ -233,7 +233,7 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
 
   // Fit and SEM Signal are optional in an OIM HDF5 file. Create each one only when every selected scan holds it,
   // so that no slice of the array is left without data.
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pSelectedScanNamesValue.input_file_path);
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(pSelectedScanNamesValue.input_file_path);
   if(!file.isValid())
   {
     return MakePreflightErrorResult(k_CannotOpenFileForChannelCheck, fmt::format("Could not open '{}' to check which selected scans hold the '{}' and '{}' datasets.",
@@ -243,7 +243,7 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
   for(const std::string& name : {ebsdlib::Ang::Fit, ebsdlib::Ang::SEMSignal})
   {
     const auto scanCount = static_cast<usize>(
-        std::ranges::count_if(pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
+        std::ranges::count_if(pSelectedScanNamesValue.scan_names, [&file, &name](const std::string& scanName) { return hdf5::H5DatasetIO(file.getId(), scanName + "/EBSD/Data/" + name).exists(); }));
     if(scanCount == pSelectedScanNamesValue.scan_names.size())
     {
       continue;

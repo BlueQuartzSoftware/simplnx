@@ -3,7 +3,7 @@
 #include "DataStructureReader.hpp"
 #include "simplnx/DataStructure/Geometry/HexahedralGeom.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 namespace nx::core::hdf5
 {

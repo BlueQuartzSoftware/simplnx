@@ -9,7 +9,7 @@
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <catch2/catch.hpp>
@@ -30,7 +30,7 @@ std::string MFilePath = unit_test::k_BinaryDir.str() + "/ImportHDF5DatasetTest.h
 //  Uses Raw Pointers to save data to the data file
 
 template <typename T, uint8 Dims = 1>
-void WritePointerArrayDataset(nx::core::hdf5::GroupIO& ptrGroupWriter)
+void WritePointerArrayDataset(nx::core::hdf5::H5GroupIO& ptrGroupWriter)
 {
   std::string dsetName = nx::core::hdf5::support::HdfTypeForPrimitiveAsStr<T>();
   std::vector<usize> dims = {};
@@ -90,7 +90,7 @@ void WriteHdF5File()
     }
   }
 
-  nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(MFilePath);
+  nx::core::hdf5::H5FileIO fileWriter = nx::core::hdf5::H5FileIO::WriteFile(MFilePath);
   REQUIRE(fileWriter.isValid());
 
   // Create the Pointer group
@@ -667,7 +667,7 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
 {
   const fs::path input = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "Hdf5DimensionBoundaries.h5";
   {
-    auto file = hdf5::FileIO::WriteFile(input);
+    auto file = hdf5::H5FileIO::WriteFile(input);
     REQUIRE(file.isValid());
     auto dataset = file.createDataset("Values");
     const std::vector<int32> values = {1, 2, 3, 4, 5, 6};

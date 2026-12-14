@@ -48,7 +48,7 @@ public:
    * a recovery placeholder after preserving its warnings.
    */
   template <typename K>
-  static Result<> ImportDataArray(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& datasetReader, const std::string& dataArrayName, DataObject::IdType importId,
+  static Result<> ImportDataArray(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::string& dataArrayName, DataObject::IdType importId,
                                   const std::optional<DataObject::IdType>& parentId, bool preflight)
   {
     if(preflight)
@@ -104,7 +104,7 @@ public:
    * select the read type.
    */
   template <typename K>
-  static Result<> ImportDataStore(DataObjectType* dataArray, const DataPath& dataPath, const nx::core::hdf5::DatasetIO& datasetReader)
+  static Result<> ImportDataStore(DataObjectType* dataArray, const DataPath& dataPath, const nx::core::hdf5::H5DatasetIO& datasetReader)
   {
     auto storeResult = data_store_io::ReadDataStoreIntoMemory<T>(datasetReader);
     if(storeResult.invalid())

@@ -13,7 +13,7 @@
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 #include <fmt/format.h>
 
@@ -27,7 +27,7 @@ constexpr int32 k_ReadingSpacingErrorCode = -522;
 constexpr int32 k_ReadingOriginErrorCode = -523;
 constexpr StringLiteralType k_ReadingGroupErrorMessage = "Error opening HDF5 group while reading ImageGeom '{}'";
 constexpr StringLiteralType k_ReadingDimensionsErrorMessage = "Error reading HDF5 dimensions attribute for ImageGeom '{}'";
-Result<dream3d::ImageGeometryMetadata> ReadImageGeometryMetadata(const hdf5::GroupIO& group, const ImageGeom& geometry)
+Result<dream3d::ImageGeometryMetadata> ReadImageGeometryMetadata(const hdf5::H5GroupIO& group, const ImageGeom& geometry)
 {
   using MetadataType = dream3d::ImageGeometryMetadata;
   const auto origin = group.readVectorAttribute<float32>(io_constants::k_H5Origin);

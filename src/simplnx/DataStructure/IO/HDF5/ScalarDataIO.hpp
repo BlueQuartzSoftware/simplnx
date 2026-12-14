@@ -59,7 +59,7 @@ public:
   {
     auto datasetWriter = parentGroup.createDataset(scalarData.getName());
 
-    nx::core::hdf5::DatasetIO::DimsType dims = {1};
+    nx::core::hdf5::H5DatasetIO::DimsType dims = {1};
     std::array<T, 1> dataVector = {scalarData.getValue()};
     Result<> h5Result = datasetWriter.writeSpan(dims, nonstd::span<const T>{dataVector});
     if(h5Result.invalid())

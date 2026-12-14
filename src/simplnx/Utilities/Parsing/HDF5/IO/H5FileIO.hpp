@@ -1,8 +1,8 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/ContainerIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5ContainerIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include "simplnx/Common/Result.hpp"
@@ -17,15 +17,15 @@
 namespace nx::core::hdf5
 {
 /**
- * @class FileIO
+ * @class H5FileIO
  * @brief Owns one move-only HDF5 file identifier.
  *
  * Static open methods serialize their HDF5 calls with support::ApiLock().
  * Different wrapper objects can operate on different threads, but concurrent
- * access to the same FileIO object is not supported. HDF5 receives a narrow
+ * access to the same H5FileIO object is not supported. HDF5 receives a narrow
  * native path string.
  */
-class SIMPLNX_EXPORT FileIO : public ContainerIO
+class SIMPLNX_EXPORT H5FileIO : public H5ContainerIO
 {
 public:
   /**
@@ -35,7 +35,7 @@ public:
    *
    * Every attempt increments the process-wide read-open counter.
    */
-  static FileIO ReadFile(const std::filesystem::path& filepath);
+  static H5FileIO ReadFile(const std::filesystem::path& filepath);
 
   /**
    * @brief Replaces an existing path and creates a new HDF5 file.
@@ -44,7 +44,7 @@ public:
    *
    * Filesystem removal occurs before HDF5 creation and is not recoverable through this API.
    */
-  static FileIO WriteFile(const std::filesystem::path& filepath);
+  static H5FileIO WriteFile(const std::filesystem::path& filepath);
 
   /**
    * @brief Opens an existing HDF5 file for read and write.
@@ -52,7 +52,7 @@ public:
    * @param filepath Identifies the HDF5 file.
    * @return Valid wrapper on success, or an invalid wrapper on failure.
    */
-  static FileIO AppendFile(const std::filesystem::path& filepath);
+  static H5FileIO AppendFile(const std::filesystem::path& filepath);
 
   /**
    * @brief Gets ReadFile() attempts since ResetReadOpenCount().
@@ -80,17 +80,17 @@ public:
    */
   static void SetFaplConfigurator(std::function<void(hid_t faplId)> configurator);
 
-  FileIO() = default;
+  H5FileIO() = default;
 
-  FileIO(const FileIO& rhs) = delete;
+  H5FileIO(const H5FileIO& rhs) = delete;
 
   /**
    * @brief Moves file ownership.
    * @param rhs Supplies the file wrapper to move.
    */
-  FileIO(FileIO&& rhs) noexcept = default;
+  H5FileIO(H5FileIO&& rhs) noexcept = default;
 
-  FileIO& operator=(const FileIO& rhs) = delete;
+  H5FileIO& operator=(const H5FileIO& rhs) = delete;
   /**
    * @brief Closes the file this wrapper owns, then takes ownership of the other wrapper's file.
    * The close skips the holder check of close(), and any close error is discarded. Call close() first when the
@@ -99,12 +99,12 @@ public:
    * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
-  FileIO& operator=(FileIO&& rhs) noexcept;
+  H5FileIO& operator=(H5FileIO&& rhs) noexcept;
 
   /**
    * @brief Closes the file without the holder check of close() and discards the result.
    */
-  ~FileIO() noexcept override;
+  ~H5FileIO() noexcept override;
 
   /**
    * @brief Gets the file name.
@@ -158,13 +158,13 @@ protected:
    * @param filepath Stores the source path.
    * @param fileId Supplies the identifier to close during destruction.
    */
-  FileIO(const std::filesystem::path& filepath, hid_t fileId);
+  H5FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
   hid_t open() const override;
-  /** @copydoc ObjectIO::storedId() */
+  /** @copydoc H5ObjectIO::storedId() */
   hid_t storedId() const override;
 
-  /** @copydoc ObjectIO::storeId() */
+  /** @copydoc H5ObjectIO::storeId() */
   void storeId(hid_t id) const override;
 
 private:

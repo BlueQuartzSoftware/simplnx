@@ -23,8 +23,8 @@
 namespace nx::core::hdf5
 {
 class DataStructureWriter;
-class FileIO;
-class ContainerIO;
+class H5FileIO;
+class H5ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -262,7 +262,7 @@ public:
    * eager-loads those remaining placeholders in memory. If invalid configuration
    * provides more than one finalizer, map order selects the first manager.
    */
-  std::optional<Result<>> onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::FileIO& fileReader);
+  std::optional<Result<>> onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::H5FileIO& fileReader);
 
   /**
    * @brief Offers a recovery-write override to registered managers.
@@ -271,7 +271,7 @@ public:
    * @param parentGroup Destination group borrowed for this call.
    * @return First manager result in map order, or std::nullopt for normal serialization.
    */
-  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::ContainerIO& parentGroup);
+  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup);
 
   /**
    * @brief Propagates a working-file base directory to all managers.

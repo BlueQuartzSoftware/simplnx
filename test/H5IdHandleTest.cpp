@@ -10,8 +10,8 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
 #include <catch2/catch.hpp>
@@ -51,15 +51,15 @@ HandleFixtureFile MakeWrapperFixture(const std::string& name)
   return {directory / name};
 }
 
-class FileOwnershipProbe : public hdf5::FileIO
+class FileOwnershipProbe : public hdf5::H5FileIO
 {
 public:
-  explicit FileOwnershipProbe(hdf5::FileIO&& file)
-  : FileIO(std::move(file))
+  explicit FileOwnershipProbe(hdf5::H5FileIO&& file)
+  : H5FileIO(std::move(file))
   {
   }
 
-  using FileIO::isOpen;
+  using H5FileIO::isOpen;
 
   hid_t releaseFileId()
   {
@@ -69,11 +69,11 @@ public:
   }
 };
 
-class DatasetOwnershipProbe : public hdf5::DatasetIO
+class DatasetOwnershipProbe : public hdf5::H5DatasetIO
 {
 public:
-  using DatasetIO::DatasetIO;
-  using DatasetIO::isOpen;
+  using H5DatasetIO::H5DatasetIO;
+  using H5DatasetIO::isOpen;
 };
 
 herr_t CountHdf5Errors(hid_t /*errorStack*/, void* count)
@@ -202,7 +202,7 @@ TEST_CASE("H5IdHandle: every named handle closes its kind of id", "[simplnx][HDF
 TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handler", "[simplnx][HDF5][H5ErrorPrintingGuard]")
 {
   const auto fixture = MakeWrapperFixture("H5ErrorPrintingGuard.h5");
-  const auto file = hdf5::FileIO::WriteFile(fixture.path);
+  const auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
 
   int count = 0;
@@ -216,29 +216,29 @@ TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handl
   REQUIRE(count == 1);
 }
 
-TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][H5DatasetIO]")
 {
   const auto fixture = MakeWrapperFixture("H5MissingDataset.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
 
   int count = 0;
   const auto restoreHandler = InstallCountingHandler(count);
 
-  SECTION("DatasetIO::open probes a missing dataset")
+  SECTION("H5DatasetIO::open probes a missing dataset")
   {
-    const hdf5::DatasetIO dataset(file.getId(), "missing");
+    const hdf5::H5DatasetIO dataset(file.getId(), "missing");
     REQUIRE(dataset.getId() < 0);
     REQUIRE(count == 0);
   }
 
-  SECTION("ContainerIO::getObjectType probes a missing group")
+  SECTION("H5ContainerIO::getObjectType probes a missing group")
   {
     REQUIRE_FALSE(file.openGroup("missingGroup").isValid());
     REQUIRE(count == 0);
   }
 
-  SECTION("ObjectIO::readScalarAttribute probes a missing attribute")
+  SECTION("H5ObjectIO::readScalarAttribute probes a missing attribute")
   {
     const auto group = file.createGroup("existingGroup");
     REQUIRE(group.isValid());
@@ -249,7 +249,7 @@ TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simp
   }
 }
 
-TEST_CASE("ContainerIO: file and group moves preserve marker location and ownership", "[simplnx][HDF5][FileIO][GroupIO]")
+TEST_CASE("H5ContainerIO: file and group moves preserve marker location and ownership", "[simplnx][HDF5][H5FileIO][H5GroupIO]")
 {
   const auto sourceFixture = MakeWrapperFixture("ContainerMoveSource.h5");
   const auto targetFixture = MakeWrapperFixture("ContainerMoveTarget.h5");
@@ -298,8 +298,8 @@ TEST_CASE("ContainerIO: file and group moves preserve marker location and owners
   };
 
   {
-    auto sourceFile = hdf5::FileIO::WriteFile(sourceFixture.path);
-    auto targetFile = hdf5::FileIO::WriteFile(targetFixture.path);
+    auto sourceFile = hdf5::H5FileIO::WriteFile(sourceFixture.path);
+    auto targetFile = hdf5::H5FileIO::WriteFile(targetFixture.path);
     if(group)
     {
       auto source = sourceFile.createGroup("source");
@@ -316,11 +316,11 @@ TEST_CASE("ContainerIO: file and group moves preserve marker location and owners
     SIMPLNX_RESULT_REQUIRE_VALID(targetClosed);
   }
 
-  const auto sourceFile = hdf5::FileIO::ReadFile(sourceFixture.path);
-  const auto targetFile = hdf5::FileIO::ReadFile(targetFixture.path);
+  const auto sourceFile = hdf5::H5FileIO::ReadFile(sourceFixture.path);
+  const auto targetFile = hdf5::H5FileIO::ReadFile(targetFixture.path);
   REQUIRE(sourceFile.isValid());
   REQUIRE(targetFile.isValid());
-  auto checkMarker = [](const hdf5::ContainerIO& source, const hdf5::ContainerIO& target) {
+  auto checkMarker = [](const hdf5::H5ContainerIO& source, const hdf5::H5ContainerIO& target) {
     REQUIRE(source.isValid());
     REQUIRE(target.isValid());
     const auto value = source.readScalarAttribute<int32>("marker");
@@ -340,12 +340,12 @@ TEST_CASE("ContainerIO: file and group moves preserve marker location and owners
   }
 }
 
-TEST_CASE("ContainerIO: navigate from a file or a group", "[simplnx][HDF5][ContainerIO]")
+TEST_CASE("H5ContainerIO: navigate from a file or a group", "[simplnx][HDF5][H5ContainerIO]")
 {
   const auto fixture = MakeWrapperFixture("ContainerNavigation.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   auto parent = file.createGroup("parent");
-  auto navigate = [](hdf5::ContainerIO& container, int32 marker) {
+  auto navigate = [](hdf5::H5ContainerIO& container, int32 marker) {
     const std::vector<int32> expected{marker};
     {
       auto child = container.createGroup("child");
@@ -368,12 +368,12 @@ TEST_CASE("ContainerIO: navigate from a file or a group", "[simplnx][HDF5][Conta
   SIMPLNX_RESULT_REQUIRE_VALID(fileClosed);
 }
 
-TEST_CASE("DatasetIO: a moved-from wrapper does not close the moved id", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("H5DatasetIO: a moved-from wrapper does not close the moved id", "[simplnx][HDF5][H5DatasetIO]")
 {
   const auto fixture = MakeWrapperFixture("DatasetMove.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
-  std::optional<hdf5::DatasetIO> target;
+  std::optional<hdf5::H5DatasetIO> target;
   hid_t datasetId = H5I_INVALID_HID;
   {
     auto source = file.createDataset("data");
@@ -388,10 +388,10 @@ TEST_CASE("DatasetIO: a moved-from wrapper does not close the moved id", "[simpl
   REQUIRE(H5Iis_valid(datasetId) == 0);
 }
 
-TEST_CASE("DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("H5DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][H5DatasetIO]")
 {
   const auto fixture = MakeWrapperFixture("DatasetRelease.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
   hid_t datasetId = H5I_INVALID_HID;
   {
@@ -408,10 +408,10 @@ TEST_CASE("DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][DatasetIO]
   REQUIRE(H5Iis_valid(owner.get()) > 0);
 }
 
-TEST_CASE("FileIO: close reports success and a second close does nothing", "[simplnx][HDF5][FileIO]")
+TEST_CASE("H5FileIO: close reports success and a second close does nothing", "[simplnx][HDF5][H5FileIO]")
 {
   const auto fixture = MakeWrapperFixture("FileClose.h5");
-  FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+  FileOwnershipProbe file(hdf5::H5FileIO::WriteFile(fixture.path));
   REQUIRE(file.isOpen());
   const hid_t fileId = file.getId();
   REQUIRE(file.close().valid());
@@ -421,12 +421,12 @@ TEST_CASE("FileIO: close reports success and a second close does nothing", "[sim
   REQUIRE_FALSE(file.isOpen());
 }
 
-TEST_CASE("FileIO: a subclass can still disown its id with setId(0)", "[simplnx][HDF5][FileIO]")
+TEST_CASE("H5FileIO: a subclass can still disown its id with setId(0)", "[simplnx][HDF5][H5FileIO]")
 {
   const auto fixture = MakeWrapperFixture("FileDisown.h5");
   hid_t fileId = H5I_INVALID_HID;
   {
-    FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+    FileOwnershipProbe file(hdf5::H5FileIO::WriteFile(fixture.path));
     REQUIRE(file.isOpen());
     fileId = file.getId();
     REQUIRE(file.releaseFileId() == fileId);
@@ -440,14 +440,14 @@ TEST_CASE("FileIO: a subclass can still disown its id with setId(0)", "[simplnx]
 TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdHandle]")
 {
   const auto fixture = MakeWrapperFixture("AttributeIdCounts.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
   auto group = file.createGroup("group");
   REQUIRE(group.isValid());
   auto dataset = group.createDataset("dataset");
   REQUIRE(dataset.createEmptyDataset<int32>({2}).valid());
   const hid_t fileId = file.getId();
-  const auto checkAttributes = [fileId](hdf5::ObjectIO& object) {
+  const auto checkAttributes = [fileId](hdf5::H5ObjectIO& object) {
     const std::vector<int32> values{3, 5};
     REQUIRE(object.writeScalarAttribute<int32>("scalar", 7).valid());
     REQUIRE(object.writeVectorAttribute("vector", values).valid());
@@ -465,10 +465,10 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
   checkAttributes(dataset);
 }
 
-TEST_CASE("ObjectIO: attribute writers report a failed create", "[simplnx][HDF5][H5IdHandle]")
+TEST_CASE("H5ObjectIO: attribute writers report a failed create", "[simplnx][HDF5][H5IdHandle]")
 {
   const auto fixture = MakeWrapperFixture("AttributeCreateFailure.h5");
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
   auto group = file.createGroup("group");
   REQUIRE(group.isValid());
@@ -516,28 +516,28 @@ TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHan
   const auto result = dream3d::WriteFile(fixture.path, dataStructure, Pipeline{}, false);
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   REQUIRE(countOpenIds() == before);
-  REQUIRE(hdf5::FileIO::WriteFile(fixture.path).isValid());
+  REQUIRE(hdf5::H5FileIO::WriteFile(fixture.path).isValid());
 }
 
 // Base references support navigation. Only concrete wrappers transfer ownership.
-static_assert(!std::is_move_constructible_v<hdf5::ObjectIO>);
-static_assert(!std::is_move_assignable_v<hdf5::ObjectIO>);
-static_assert(!std::is_move_constructible_v<hdf5::ContainerIO>);
-static_assert(!std::is_move_assignable_v<hdf5::ContainerIO>);
-static_assert(std::is_move_constructible_v<hdf5::FileIO>);
-static_assert(std::is_move_assignable_v<hdf5::FileIO>);
-static_assert(std::is_move_constructible_v<hdf5::GroupIO>);
-static_assert(std::is_move_assignable_v<hdf5::GroupIO>);
-static_assert(std::is_move_constructible_v<hdf5::DatasetIO>);
-static_assert(std::is_move_assignable_v<hdf5::DatasetIO>);
-static_assert(!std::is_convertible_v<hdf5::FileIO*, hdf5::GroupIO*>);
-static_assert(!std::is_constructible_v<hdf5::FileIO, hdf5::GroupIO&&>);
-static_assert(!std::is_assignable_v<hdf5::FileIO&, hdf5::GroupIO&&>);
-static_assert(std::is_convertible_v<hdf5::FileIO&, hdf5::ContainerIO&>);
-static_assert(!std::is_convertible_v<hdf5::GroupIO*, hdf5::FileIO*>);
-static_assert(!std::is_constructible_v<hdf5::GroupIO, hdf5::FileIO&&>);
-static_assert(!std::is_assignable_v<hdf5::GroupIO&, hdf5::FileIO&&>);
-static_assert(std::is_convertible_v<hdf5::GroupIO&, hdf5::ContainerIO&>);
+static_assert(!std::is_move_constructible_v<hdf5::H5ObjectIO>);
+static_assert(!std::is_move_assignable_v<hdf5::H5ObjectIO>);
+static_assert(!std::is_move_constructible_v<hdf5::H5ContainerIO>);
+static_assert(!std::is_move_assignable_v<hdf5::H5ContainerIO>);
+static_assert(std::is_move_constructible_v<hdf5::H5FileIO>);
+static_assert(std::is_move_assignable_v<hdf5::H5FileIO>);
+static_assert(std::is_move_constructible_v<hdf5::H5GroupIO>);
+static_assert(std::is_move_assignable_v<hdf5::H5GroupIO>);
+static_assert(std::is_move_constructible_v<hdf5::H5DatasetIO>);
+static_assert(std::is_move_assignable_v<hdf5::H5DatasetIO>);
+static_assert(!std::is_convertible_v<hdf5::H5FileIO*, hdf5::H5GroupIO*>);
+static_assert(!std::is_constructible_v<hdf5::H5FileIO, hdf5::H5GroupIO&&>);
+static_assert(!std::is_assignable_v<hdf5::H5FileIO&, hdf5::H5GroupIO&&>);
+static_assert(std::is_convertible_v<hdf5::H5FileIO&, hdf5::H5ContainerIO&>);
+static_assert(!std::is_convertible_v<hdf5::H5GroupIO*, hdf5::H5FileIO*>);
+static_assert(!std::is_constructible_v<hdf5::H5GroupIO, hdf5::H5FileIO&&>);
+static_assert(!std::is_assignable_v<hdf5::H5GroupIO&, hdf5::H5FileIO&&>);
+static_assert(std::is_convertible_v<hdf5::H5GroupIO&, hdf5::H5ContainerIO&>);
 
 TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simplnx][HDF5][H5IdHandle]")
 {
@@ -569,10 +569,10 @@ TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simpl
   REQUIRE(H5Iis_valid(fileId) == 0);
 }
 
-TEST_CASE("FileIO: close refuses while an object in the file is open", "[simplnx][HDF5][FileIO]")
+TEST_CASE("H5FileIO: close refuses while an object in the file is open", "[simplnx][HDF5][H5FileIO]")
 {
   const auto fixture = MakeWrapperFixture("FileCloseWithOpenChild.h5");
-  FileOwnershipProbe file(hdf5::FileIO::WriteFile(fixture.path));
+  FileOwnershipProbe file(hdf5::H5FileIO::WriteFile(fixture.path));
   REQUIRE(file.isOpen());
   const hid_t fileId = file.getId();
   auto group = file.createGroup("group");
@@ -605,7 +605,7 @@ DataStructure MakeCloseTestStructure(const std::string& groupName)
 
 /**
  * @brief Runs a writer while every file close fails and requires that the writer reports -20620.
- * @param write The writer to run. Every file it creates or opens through FileIO uses the failing driver.
+ * @param write The writer to run. Every file it creates or opens through H5FileIO uses the failing driver.
  */
 void RequireWriterReportsFailedClose(const std::function<Result<>()>& write)
 {
@@ -624,7 +624,7 @@ void RequireWriterReportsFailedClose(const std::function<Result<>()>& write)
 }
 } // namespace
 
-TEST_CASE("Writers report a failed file close", "[simplnx][HDF5][FileIO]")
+TEST_CASE("Writers report a failed file close", "[simplnx][HDF5][H5FileIO]")
 {
   unit_test::LoadPlugins();
   const DataStructure dataStructure = MakeCloseTestStructure("Values");
@@ -668,13 +668,13 @@ TEST_CASE("Writers report a failed file close", "[simplnx][HDF5][FileIO]")
   }
 }
 
-TEST_CASE("DatasetIO: CloseChunkedDataset reports a failed dataset close", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[simplnx][HDF5][H5DatasetIO]")
 {
   const auto fixture = MakeWrapperFixture("ChunkedCloseFailure.h5");
   const hid_t driverId = unit_test::fail_close_vfd::RegisterFailCloseVfd();
   REQUIRE(driverId >= 0);
   const unit_test::fail_close_vfd::DriverRouteGuard routeGuard(driverId);
-  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
   REQUIRE(file.isValid());
   {
     // A chunked layout keeps written chunks in the HDF5 chunk cache until the dataset closes.
@@ -702,7 +702,7 @@ TEST_CASE("DatasetIO: CloseChunkedDataset reports a failed dataset close", "[sim
   Result<> closeResult;
   {
     const unit_test::fail_close_vfd::FailWriteArmGuard armGuard;
-    closeResult = hdf5::DatasetIO::CloseChunkedDataset(chunkInfo.value());
+    closeResult = hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo.value());
   }
   SIMPLNX_RESULT_REQUIRE_INVALID(closeResult);
   REQUIRE(closeResult.errors().front().code == -20624);

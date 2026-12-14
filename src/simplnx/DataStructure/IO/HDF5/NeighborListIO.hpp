@@ -46,7 +46,8 @@ public:
    * The NumNeighbors companion array maps flat values to ragged tuple vectors.
    * Metadata import returns EmptyListStore until finishImportingData().
    */
-  static std::shared_ptr<StoreType> ReadHdf5Data(const nx::core::hdf5::ContainerIO& parentGroup, const nx::core::hdf5::DatasetIO& dataReader, bool useEmptyDataStore, std::vector<Warning>& warnings)
+  static std::shared_ptr<StoreType> ReadHdf5Data(const nx::core::hdf5::H5ContainerIO& parentGroup, const nx::core::hdf5::H5DatasetIO& dataReader, bool useEmptyDataStore,
+                                                 std::vector<Warning>& warnings)
   {
     try
     {

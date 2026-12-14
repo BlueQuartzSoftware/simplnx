@@ -28,9 +28,9 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 #include "simplnx/Utilities/Parsing/Text/CsvParser.hpp"
 
 #include "simplnx/UnitTest/DataObjectComparison.hpp"
@@ -649,9 +649,9 @@ void CheckNodeGeomData(const DataStructure& dataStructure, const NodeBasedGeomDa
 template <class H5ClassT>
 H5ClassT CreateTempObject()
 {
-  if constexpr(std::is_same_v<H5ClassT, hdf5::FileIO>)
+  if constexpr(std::is_same_v<H5ClassT, hdf5::H5FileIO>)
   {
-    return hdf5::FileIO();
+    return hdf5::H5FileIO();
   }
   else
   {
@@ -758,7 +758,7 @@ TEST_CASE("ImageGeometryIO")
   fs::path filePath = dataDir / "ImageGeometryIO.dream3d";
 
   {
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(filePath);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(fileWriter.isValid());
 
     Result<> writeResult = hdf5::DataStructureWriter::WriteFile(originalDataStructure, fileWriter);
@@ -766,7 +766,7 @@ TEST_CASE("ImageGeometryIO")
   }
 
   {
-    auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+    auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
     auto readResult = hdf5::DataStructureReader::ReadFile(fileReader);
     SIMPLNX_RESULT_REQUIRE_VALID(readResult);
     DataStructure newDataStructure = std::move(readResult.value());
@@ -794,11 +794,11 @@ TEST_CASE("ImageGeometryIO")
 
 // Invalid HDF5 objects must return recoverable attribute errors instead of throwing.
 // This test exercises the empty-name formatting path.
-TEST_CASE("HDF5 ObjectIO: Invalid object reads recover gracefully")
+TEST_CASE("HDF5 H5ObjectIO: Invalid object reads recover gracefully")
 {
   auto app = Application::GetOrCreateInstance();
 
-  nx::core::hdf5::GroupIO invalidGroup;
+  nx::core::hdf5::H5GroupIO invalidGroup;
   REQUIRE_FALSE(invalidGroup.isValid());
 
   // getName() must not throw on an empty/invalid object.
@@ -836,7 +836,7 @@ TEST_CASE("Node Based Geometry IO")
   {
     DataStructure dataStructure = CreateNodeBasedGeometries();
     nodeData = GetNodeGeomData(dataStructure);
-    nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(filePath);
+    nx::core::hdf5::H5FileIO fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(fileWriter.isValid());
 
     auto resultH5 = hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter);
@@ -845,7 +845,7 @@ TEST_CASE("Node Based Geometry IO")
 
   // Read HDF5 file
   {
-    auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+    auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
 
     auto readResult = hdf5::DataStructureReader::ReadFile(fileReader);
@@ -875,7 +875,7 @@ TEST_CASE("NeighborList IO")
   {
     DataStructure dataStructure;
     CreateNeighborList(dataStructure);
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(filePath);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(fileWriter.isValid());
 
     Result<> writeResult = hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter);
@@ -884,7 +884,7 @@ TEST_CASE("NeighborList IO")
 
   // Read HDF5 file
   {
-    auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+    auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
 
     herr_t err = 0;
@@ -917,7 +917,7 @@ TEST_CASE("DataArray<bool> IO")
   {
     DataStructure dataStructure;
     CreateArrayTypes(dataStructure);
-    nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(filePath);
+    nx::core::hdf5::H5FileIO fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(fileWriter.isValid());
 
     Result<> writeResult = hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter);
@@ -926,7 +926,7 @@ TEST_CASE("DataArray<bool> IO")
 
   // Read HDF5 file
   {
-    auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+    auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
 
     auto readResult = hdf5::DataStructureReader::ReadFile(fileReader);
@@ -958,7 +958,7 @@ TEST_CASE("DataArray<bool> IO")
 
   // Read HDF5 file in preflight mode to make sure StringArrays import correctly
   {
-    auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+    auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
 
     auto readResult = hdf5::DataStructureReader::ReadFile(fileReader, true);
@@ -1020,9 +1020,9 @@ TEST_CASE("H5 Utilities")
 
 TEST_CASE("HDF5ImplicitCopyReaderTest")
 {
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::FileIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::GroupIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::DatasetIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5FileIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5GroupIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5DatasetIO>);
   fs::path filePath = GetDataDir() / "HDF5ImplicitCopyReaderTest.dream3d";
   {
     DataStructure dataStructure = GetTestDataStructure();
@@ -1032,51 +1032,51 @@ TEST_CASE("HDF5ImplicitCopyReaderTest")
 
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
-  auto fileReader = hdf5::FileIO::ReadFile(filePath);
-  hdf5::FileIO newFileIO = TestH5ImplicitCopy(std::move(fileReader), "HDF5::FileIO");
+  auto fileReader = hdf5::H5FileIO::ReadFile(filePath);
+  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileReader), "HDF5::H5FileIO");
 
-  hdf5::GroupIO groupReader = newFileIO.openGroup("DataStructure");
-  hdf5::GroupIO newGroupIO = TestH5ImplicitCopy(std::move(groupReader), "HDF5::GroupIO");
+  hdf5::H5GroupIO groupReader = newH5FileIO.openGroup("DataStructure");
+  hdf5::H5GroupIO newH5GroupIO = TestH5ImplicitCopy(std::move(groupReader), "HDF5::H5GroupIO");
 
-  hdf5::GroupIO groupReaderIntermediate = newGroupIO.openGroup("Geometry");
+  hdf5::H5GroupIO groupReaderIntermediate = newH5GroupIO.openGroup("Geometry");
   REQUIRE(groupReaderIntermediate.isValid());
 
-  hdf5::DatasetIO datasetReader = groupReaderIntermediate.openDataset("DataArray");
+  hdf5::H5DatasetIO datasetReader = groupReaderIntermediate.openDataset("DataArray");
   REQUIRE(datasetReader.getId() > 0);
-  TestH5ImplicitCopy(std::move(datasetReader), "HDF5::DatasetIO");
+  TestH5ImplicitCopy(std::move(datasetReader), "HDF5::H5DatasetIO");
 }
 
 TEST_CASE("HDF5ImplicitCopyWriterTest")
 {
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::FileIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::GroupIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::DatasetIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5FileIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5GroupIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5DatasetIO>);
 
   fs::path outputPath = GetDataDir() / "HDF5ImplicitCopyWriterTest.h5";
   fs::remove(outputPath);
 
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
-  hdf5::FileIO newFileIO = TestH5ImplicitCopy(std::move(fileWriter), "HDF5::FileIO");
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
+  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileWriter), "HDF5::H5FileIO");
 
-  hdf5::GroupIO groupWriter = newFileIO.createGroup("foo");
-  TestH5ImplicitCopy(std::move(groupWriter), "HDF5::GroupIO");
+  hdf5::H5GroupIO groupWriter = newH5FileIO.createGroup("foo");
+  TestH5ImplicitCopy(std::move(groupWriter), "HDF5::H5GroupIO");
 
-  hdf5::DatasetIO datasetWriter = newFileIO.createDataset("bar");
+  hdf5::H5DatasetIO datasetWriter = newH5FileIO.createDataset("bar");
   std::array<int32, 5> data = {1, 2, 3, 4, 5};
-  hdf5::DatasetIO::DimsType dims = {data.size()};
+  hdf5::H5DatasetIO::DimsType dims = {data.size()};
   Result<> datasetResult = datasetWriter.writeSpan<int32>(dims, nonstd::span<int32>(data));
   SIMPLNX_RESULT_REQUIRE_VALID(datasetResult);
-  TestH5ImplicitCopy(std::move(datasetWriter), "HDF5::DatasetIO");
+  TestH5ImplicitCopy(std::move(datasetWriter), "HDF5::H5DatasetIO");
 }
 
 TEST_CASE("HDF5ImplicitCopyIOTest")
 {
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::FileIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::GroupIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::DatasetIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::FileIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::GroupIO>);
-  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::DatasetIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5FileIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5GroupIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<hdf5::H5DatasetIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::H5FileIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::H5GroupIO>);
+  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<hdf5::H5DatasetIO>);
 
   fs::path filePath = GetDataDir() / "HDF5ImplicitCopyIOTest.dream3d";
   {
@@ -1088,19 +1088,19 @@ TEST_CASE("HDF5ImplicitCopyIOTest")
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 
-  auto file1 = hdf5::FileIO::ReadFile(filePath);
-  hdf5::FileIO fileIO = std::move(file1);
-  hdf5::FileIO newFileIO = TestH5ImplicitCopy(std::move(fileIO), "HDF5::FileIO");
+  auto file1 = hdf5::H5FileIO::ReadFile(filePath);
+  hdf5::H5FileIO fileIO = std::move(file1);
+  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileIO), "HDF5::H5FileIO");
 
-  hdf5::GroupIO groupIO = newFileIO.openGroup("DataStructure");
-  hdf5::GroupIO newGroupIO = TestH5ImplicitCopy(std::move(groupIO), "HDF5::GroupIO");
+  hdf5::H5GroupIO groupIO = newH5FileIO.openGroup("DataStructure");
+  hdf5::H5GroupIO newH5GroupIO = TestH5ImplicitCopy(std::move(groupIO), "HDF5::H5GroupIO");
 
-  hdf5::GroupIO groupIOIntermediate = newGroupIO.openGroup("Geometry");
+  hdf5::H5GroupIO groupIOIntermediate = newH5GroupIO.openGroup("Geometry");
   REQUIRE(groupIOIntermediate.isValid());
 
-  hdf5::DatasetIO datasetIO = groupIOIntermediate.openDataset("DataArray");
+  hdf5::H5DatasetIO datasetIO = groupIOIntermediate.openDataset("DataArray");
   REQUIRE(datasetIO.getId() > 0);
-  TestH5ImplicitCopy(std::move(datasetIO), "HDF5::DatasetIO");
+  TestH5ImplicitCopy(std::move(datasetIO), "HDF5::H5DatasetIO");
 }
 
 TEST_CASE("DataStructureWriter: WriteOptions round-trip", "[DataStructureWriter][WriteOptions]")
@@ -1176,7 +1176,7 @@ TEST_CASE("DataStructureAppend")
   SIMPLNX_RESULT_REQUIRE_INVALID(appendFailureResult3);
 }
 
-TEST_CASE("DatasetIO: writeSpan uses chunked+deflate when compression level > 0", "[DatasetIO][Compression]")
+TEST_CASE("H5DatasetIO: writeSpan uses chunked+deflate when compression level > 0", "[H5DatasetIO][Compression]")
 {
   const fs::path outPath = fs::path(nx::core::unit_test::k_BinaryTestOutputDir.view()) / "dataset_compression.h5";
   fs::remove(outPath);
@@ -1186,7 +1186,7 @@ TEST_CASE("DatasetIO: writeSpan uses chunked+deflate when compression level > 0"
   std::iota(payload.begin(), payload.end(), 0.0f);
 
   {
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(outPath);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(outPath);
     REQUIRE(fileWriter.isValid());
     auto group = fileWriter.createGroup("g");
     auto dataset = group.createDataset(datasetName);
@@ -1201,7 +1201,7 @@ TEST_CASE("DatasetIO: writeSpan uses chunked+deflate when compression level > 0"
   REQUIRE(info.deflate_level == 5);
 }
 
-TEST_CASE("DatasetIO: writeSpan stays contiguous when compression level is 0", "[DatasetIO][Compression]")
+TEST_CASE("H5DatasetIO: writeSpan stays contiguous when compression level is 0", "[H5DatasetIO][Compression]")
 {
   const fs::path outPath = fs::path(nx::core::unit_test::k_BinaryTestOutputDir.view()) / "dataset_no_compression.h5";
   fs::remove(outPath);
@@ -1209,7 +1209,7 @@ TEST_CASE("DatasetIO: writeSpan stays contiguous when compression level is 0", "
   std::vector<float> payload(1'000'000, 3.14f);
 
   {
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(outPath);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(outPath);
     REQUIRE(fileWriter.isValid());
     auto group = fileWriter.createGroup("g");
     auto dataset = group.createDataset("d");
@@ -1223,7 +1223,7 @@ TEST_CASE("DatasetIO: writeSpan stays contiguous when compression level is 0", "
   REQUIRE(info.has_deflate == false);
 }
 
-TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with compression on", "[DatasetIO][Compression]")
+TEST_CASE("H5DatasetIO: writeSpan bypasses chunking for small arrays even with compression on", "[H5DatasetIO][Compression]")
 {
   const fs::path outPath = fs::path(nx::core::unit_test::k_BinaryTestOutputDir.view()) / "dataset_small_bypass.h5";
   fs::remove(outPath);
@@ -1232,7 +1232,7 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
   std::vector<float> payload(100, 1.0f);
 
   {
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(outPath);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(outPath);
     REQUIRE(fileWriter.isValid());
     auto group = fileWriter.createGroup("g");
     auto dataset = group.createDataset("d");
@@ -1246,11 +1246,11 @@ TEST_CASE("DatasetIO: writeSpan bypasses chunking for small arrays even with com
   REQUIRE(info.has_deflate == false);
 }
 
-TEST_CASE("DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("H5DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][H5DatasetIO]")
 {
   const fs::path path = GetDataDir() / "dataset_write_string.h5";
   DatatypeFixtureFile cleanup{path};
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.createDataset("Pipeline");
   const auto original = dataset.writeString("original");
@@ -1263,11 +1263,11 @@ TEST_CASE("DatasetIO: writeString rejects an existing dataset and preserves its 
   CHECK(file.openDataset("Pipeline").readAsString() == "original");
 }
 
-TEST_CASE("DatasetIO: a failed string vector write preserves the open dataset", "[simplnx][HDF5][DatasetIO]")
+TEST_CASE("H5DatasetIO: a failed string vector write preserves the open dataset", "[simplnx][HDF5][H5DatasetIO]")
 {
   const fs::path path = GetDataDir() / "dataset_write_string_vector.h5";
   DatatypeFixtureFile cleanup{path};
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.createDataset("Labels");
   const std::vector<std::string> labels{"first", "", "third"};
@@ -1284,12 +1284,12 @@ TEST_CASE("DatasetIO: a failed string vector write preserves the open dataset", 
   CHECK(dataset.readAsVectorOfStrings() == labels);
 }
 
-TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simplnx][HDF5][DatasetIO][Lifetime]")
+TEST_CASE("H5DatasetIO: value getters release temporary datatype handles", "[simplnx][HDF5][H5DatasetIO][Lifetime]")
 {
   const fs::path path = GetDataDir() / "dataset_type_getter_lifetime.h5";
   fs::create_directories(path.parent_path());
   DatatypeFixtureFile cleanup{path};
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.createDataset("values");
   const std::vector<int32> values{7, 11, 19, 23};
@@ -1333,7 +1333,7 @@ TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simpl
   }
 }
 
-TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[simplnx][HDF5][DatasetIO][Lifetime]")
+TEST_CASE("H5DatasetIO: move assignment preserves single dataset ownership", "[simplnx][HDF5][H5DatasetIO][Lifetime]")
 {
   const fs::path path = GetDataDir() / "dataset_move_assignment_lifetime.h5";
   fs::create_directories(path.parent_path());
@@ -1344,7 +1344,7 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
   REQUIRE(initialDatasetCount >= 0);
 
   {
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     {
       auto first = file.createDataset("first");
@@ -1377,7 +1377,7 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
     REQUIRE(CountHdf5DatasetIds() == initialDatasetCount);
 
     {
-      hdf5::DatasetIO destination;
+      hdf5::H5DatasetIO destination;
       auto source = file.openDataset("first");
       const hid_t transferredId = source.getId();
       REQUIRE(transferredId > 0);
@@ -1414,8 +1414,8 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
     REQUIRE(CountHdf5DatasetIds() == initialDatasetCount);
 
     {
-      hdf5::DatasetIO destination;
-      hdf5::DatasetIO source;
+      hdf5::H5DatasetIO destination;
+      hdf5::H5DatasetIO source;
 
       destination = std::move(source);
 
@@ -1454,7 +1454,7 @@ TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[sim
   }
 
   REQUIRE(CountHdf5DatasetIds() == initialDatasetCount);
-  auto replacement = hdf5::FileIO::WriteFile(path);
+  auto replacement = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(replacement.isValid());
 }
 
@@ -1618,7 +1618,7 @@ void RequireLiveConnectivity(const DataStructure& dataStructure, const INodeGeom
 
 std::vector<std::string> TopLevelNamesInFile(const fs::path& filePath, DataObject::IdType& nextId)
 {
-  auto file = hdf5::FileIO::ReadFile(filePath);
+  auto file = hdf5::H5FileIO::ReadFile(filePath);
   REQUIRE(file.isValid());
   auto group = file.openGroup(nx::core::constants::k_DataStructureTag);
   REQUIRE(group.isValid());
@@ -1815,7 +1815,7 @@ TEST_CASE("DataStructureWriter: stale connectivity attributes are removed", "[si
   }
 
   {
-    auto file = hdf5::FileIO::WriteFile(filePath);
+    auto file = hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(file.isValid());
     {
       auto dataStructureGroup = file.createGroup(nx::core::constants::k_DataStructureTag);
@@ -1830,7 +1830,7 @@ TEST_CASE("DataStructureWriter: stale connectivity attributes are removed", "[si
   }
 
   {
-    auto file = hdf5::FileIO::ReadFile(filePath);
+    auto file = hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(file.isValid());
     auto geometryGroup = file.openGroup(nx::core::constants::k_DataStructureTag).openGroup(k_ConnectivityTriangleName);
     REQUIRE(geometryGroup.isValid());
@@ -1855,11 +1855,11 @@ TEST_CASE("DataStructureWriter: stale connectivity attributes are removed", "[si
   }
 }
 
-TEST_CASE("GroupIO: removeAttribute reports every HDF5 failure", "[simplnx][HDF5][Connectivity]")
+TEST_CASE("H5GroupIO: removeAttribute reports every HDF5 failure", "[simplnx][HDF5][Connectivity]")
 {
-  const fs::path filePath = GetDataDir() / "GroupIORemoveAttribute.dream3d";
+  const fs::path filePath = GetDataDir() / "H5GroupIORemoveAttribute.dream3d";
   {
-    auto file = hdf5::FileIO::WriteFile(filePath);
+    auto file = hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(file.isValid());
     auto group = file.createGroup("Group");
     const auto removedWrite = group.writeScalarAttribute("Removed", int32{1});
@@ -1874,7 +1874,7 @@ TEST_CASE("GroupIO: removeAttribute reports every HDF5 failure", "[simplnx][HDF5
     CHECK(group.hasAttribute("Kept"));
   }
   {
-    auto file = hdf5::FileIO::ReadFile(filePath);
+    auto file = hdf5::H5FileIO::ReadFile(filePath);
     REQUIRE(file.isValid());
     auto group = file.openGroup("Group");
     REQUIRE(group.isValid());
@@ -1886,7 +1886,7 @@ TEST_CASE("GroupIO: removeAttribute reports every HDF5 failure", "[simplnx][HDF5
     CHECK(group.hasAttribute("Kept"));
   }
   {
-    hdf5::GroupIO invalidGroup;
+    hdf5::H5GroupIO invalidGroup;
     const auto result = invalidGroup.removeAttribute("Kept");
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
     REQUIRE(result.errors().size() == 1);
@@ -1929,7 +1929,7 @@ TEST_CASE("ImageGeomIO rejects stored invalid spacing", "[simplnx][HDF5][ImageGe
     const CreateImageGeometryAction action(DataPath({"Stored Image"}), {2, 3, 1}, {0.0f, 0.0f, 0.0f}, {0.5f, 2.0f, 1.0f}, "Cell Data", IGeometry::LengthUnit::Micrometer);
     const auto createResult = action.apply(dataStructure, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(createResult);
-    auto file = hdf5::FileIO::WriteFile(filePath);
+    auto file = hdf5::H5FileIO::WriteFile(filePath);
     REQUIRE(file.isValid());
     const auto writeResult = hdf5::DataStructureWriter::WriteFile(dataStructure, file);
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
@@ -1972,7 +1972,7 @@ TEST_CASE("RectGridGeomIO rejects invalid external bounds on full and selective 
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
 
     // Modify the stored dataset directly to model an invalid file from an older producer.
-    auto file = hdf5::FileIO::AppendFile(filePath);
+    auto file = hdf5::H5FileIO::AppendFile(filePath);
     auto dataGroup = file.openGroup(nx::core::constants::k_DataStructureTag);
     auto dataset = dataGroup.openDataset(boundsPath.getTargetName());
     REQUIRE(dataset.getId() > 0);
@@ -2036,7 +2036,7 @@ TEST_CASE("StringStore HDF5 finalization rejects mismatched values", "[simplnx][
       fs::remove(path, error);
     }
   } cleanup{filePath};
-  auto file = hdf5::FileIO::WriteFile(filePath);
+  auto file = hdf5::H5FileIO::WriteFile(filePath);
   REQUIRE(file.isValid());
   auto group = file.createGroup("Arrays");
   auto dataset = group.createDataset("Strings");

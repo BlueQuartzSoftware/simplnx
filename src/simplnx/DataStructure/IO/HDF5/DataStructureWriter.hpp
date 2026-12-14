@@ -3,7 +3,7 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <filesystem>
 #include <map>
@@ -19,7 +19,7 @@ namespace hdf5
 {
 class DataIOManager;
 class IDataIO;
-class ObjectIO;
+class H5ObjectIO;
 
 /**
  * @class DataStructureWriter
@@ -42,7 +42,7 @@ class ObjectIO;
 class SIMPLNX_EXPORT DataStructureWriter
 {
   friend class nx::core::DataObject;
-  friend SIMPLNX_EXPORT Result<> WriteObjectAttributes(DataStructureWriter& /*dataStructureWriter*/, ObjectIO& /*objectWriter*/, const DataObject* /*dataObject*/, bool /*importable*/);
+  friend SIMPLNX_EXPORT Result<> WriteObjectAttributes(DataStructureWriter& /*dataStructureWriter*/, H5ObjectIO& /*objectWriter*/, const DataObject* /*dataObject*/, bool /*importable*/);
   friend class hdf5::IDataIO;
 
   using DataMapType = std::map<DataObject::IdType, std::string>;
@@ -96,9 +96,9 @@ public:
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options);
 
-  static Result<> WriteFile(const DataStructure& dataStructure, FileIO& fileWriter);
+  static Result<> WriteFile(const DataStructure& dataStructure, H5FileIO& fileWriter);
 
-  static Result<> WriteFile(const DataStructure& dataStructure, FileIO& fileWriter, const WriteOptions& options);
+  static Result<> WriteFile(const DataStructure& dataStructure, H5FileIO& fileWriter, const WriteOptions& options);
 
   /**
    * @brief Appends one top-level object to an HDF5 file.
@@ -119,7 +119,7 @@ public:
    */
   static Result<> AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
 
-  static Result<> AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath);
+  static Result<> AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath);
 
   /**
    * @brief Appends one top-level object to an open HDF5 file with options.
@@ -137,7 +137,7 @@ public:
    * Appending a top-level cache returns a valid result and leaves the file
    * unchanged. Returns -18803 if a cache cannot be removed from the copy.
    */
-  static Result<> AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
+  static Result<> AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options);
 
   /**
    * @brief Writes an object under an HDF5 group.
@@ -154,9 +154,9 @@ public:
    * disk-backed arrays with placeholder datasets and backing metadata. The
    * normal type factory writes objects that no override handles.
    */
-  Result<> writeDataObject(const DataObject* dataObject, ContainerIO& parentGroup);
+  Result<> writeDataObject(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
-  Result<> writeDataMap(const DataMap& dataMap, ContainerIO& parentGroup);
+  Result<> writeDataMap(const DataMap& dataMap, H5ContainerIO& parentGroup);
 
   /**
    * @brief Writes a data structure below an HDF5 group.
@@ -167,7 +167,7 @@ public:
    * The writer stores the next object identifier and identifies the
    * connectivity caches of dataMap before writing the root map.
    */
-  Result<> writeDataStructure(const DataStructure& dataMap, ContainerIO& parentGroup);
+  Result<> writeDataStructure(const DataStructure& dataMap, H5ContainerIO& parentGroup);
 
   /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.
@@ -188,7 +188,7 @@ protected:
    *
    * NeighborList links also require their NumNeighbors companion link.
    */
-  Result<> writeDataObjectLink(const DataObject* dataObject, ContainerIO& parentGroup);
+  Result<> writeDataObjectLink(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
   bool hasDataBeenWritten(const DataObject* targetObject) const;
 
@@ -209,7 +209,7 @@ protected:
 
   void clearIdMap();
 
-  void addWriter(ObjectIO& objectWriter, DataObject::IdType objectId);
+  void addWriter(H5ObjectIO& objectWriter, DataObject::IdType objectId);
 
 private:
   WriteOptions m_WriteOptions;

@@ -10,7 +10,7 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5DataStore.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include "H5Support/H5Utilities.h"
@@ -55,7 +55,7 @@ constexpr usize k_MaximumTransferValues = 65536;
  * materializing a complete volume dataset.
  */
 template <typename T, typename Callback>
-Result<> ReadDatasetInBatches(const nx::core::hdf5::DatasetIO& datasetReader, const std::string& datasetName, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
+Result<> ReadDatasetInBatches(const nx::core::hdf5::H5DatasetIO& datasetReader, const std::string& datasetName, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
                               usize maximumValues, const Callback& callback, const std::function<Result<>(Result<>)>& transformReadError = {})
 {
   const auto dimensions = datasetReader.getDimensions();
@@ -185,7 +185,7 @@ Result<> ReadDatasetInBatches(const nx::core::hdf5::DatasetIO& datasetReader, co
  * report a percentage would add a second full copy of the volume and remove that codec.
  */
 template <typename T>
-Result<> FillDataArrayAnnounced(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::DatasetIO& datasetReader, const std::atomic_bool& shouldCancel,
+Result<> FillDataArrayAnnounced(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::atomic_bool& shouldCancel,
                                 const IFilter::MessageHandler& messageHandler)
 {
   messageHandler.sendInfoMessage(fmt::format("Importing Dataset {}", dataArrayPath.getTargetName()));
@@ -311,7 +311,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     uint8DataSets.erase(gm_3d_dataset_constants::k_PhaseIdName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_PhaseIdName);
     auto& phaseI32 = m_DataStructure.getDataRefAs<Int32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_PhaseIdName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_PhaseIdName);
     auto conversionResult = ReadDatasetInBatches<uint8>(datasetReader, gm_3d_dataset_constants::k_PhaseIdName, m_ShouldCancel, m_MessageHandler, k_MaximumTransferValues,
                                                         [&phaseI32, &dataArrayPath](nonstd::span<const uint8> source, usize offset) -> Result<> {
                                                           if(offset > phaseI32.getSize() || source.size() > phaseI32.getSize() - offset)
@@ -334,7 +334,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     floatDataSets.erase(gm_3d_dataset_constants::k_RodriguesName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_RodriguesName);
     auto& rodData = m_DataStructure.getDataRefAs<Float32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_RodriguesName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_RodriguesName);
     constexpr usize k_RodriguesSourceBatchValues = (k_MaximumTransferValues / 4) * 3;
     auto conversionResult = ReadDatasetInBatches<float32>(
         datasetReader, gm_3d_dataset_constants::k_RodriguesName, m_ShouldCancel, m_MessageHandler, k_RodriguesSourceBatchValues,
@@ -383,7 +383,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
       floatDataSets.erase(dataSetName);
       DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(dataSetName);
       auto& ipfUint8 = m_DataStructure.getDataRefAs<UInt8ArrayType>(dataArrayPath).getDataStoreRef();
-      nx::core::hdf5::DatasetIO datasetReader(dataGid, dataSetName);
+      nx::core::hdf5::H5DatasetIO datasetReader(dataGid, dataSetName);
       constexpr usize k_IpfSourceBatchValues = (k_MaximumTransferValues / 3) * 3;
       auto conversionResult = ReadDatasetInBatches<float32>(
           datasetReader, dataSetName, m_ShouldCancel, m_MessageHandler, k_IpfSourceBatchValues, [&ipfUint8, &dataArrayPath](nonstd::span<const float32> source, usize offset) -> Result<> {
@@ -413,7 +413,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     floatDataSets.erase(gm_3d_dataset_constants::k_QuaternionName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_QuaternionName);
     auto& quatData = m_DataStructure.getDataRefAs<Float32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_QuaternionName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_QuaternionName);
     auto conversionResult = ReadDatasetInBatches<float32>(datasetReader, gm_3d_dataset_constants::k_QuaternionName, m_ShouldCancel, m_MessageHandler, k_MaximumTransferValues,
                                                           [&quatData, &dataArrayPath](nonstd::span<const float32> source, usize offset) -> Result<> {
                                                             if(source.size() % 4 != 0 || offset > quatData.getSize() || source.size() > quatData.getSize() - offset)
@@ -442,7 +442,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
   {
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(dataSetName);
 
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, dataSetName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, dataSetName);
 
     if(floatDataSets.contains(dataSetName))
     {
@@ -513,7 +513,7 @@ Result<> ReadGrainMapper3D::copyAbsorptionData(GrainMapperReader& /*reader*/, hi
   DataPath dataArrayPath =
       m_InputValues->absorption_image_geometry_path.createChildPath(m_InputValues->absorption_cell_attribute_matrix_name).createChildPath(grain_mapper_3d_utilities::constants::k_DataGroupName);
 
-  nx::core::hdf5::DatasetIO datasetReader(gid, gm_3d_dataset_constants::k_DataGroupName);
+  nx::core::hdf5::H5DatasetIO datasetReader(gid, gm_3d_dataset_constants::k_DataGroupName);
 
   return FillDataArrayAnnounced<uint16>(m_DataStructure, dataArrayPath, datasetReader, m_ShouldCancel, m_MessageHandler);
 }

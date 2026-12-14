@@ -1,4 +1,4 @@
-#include "FileIO.hpp"
+#include "H5FileIO.hpp"
 
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
@@ -69,7 +69,7 @@ std::string DescribeOtherFileHoldersLocked(hid_t fileId)
 } // namespace
 namespace nx::core::hdf5
 {
-FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
+H5FileIO H5FileIO::ReadFile(const std::filesystem::path& filepath)
 {
   SReadOpenCount++;
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
@@ -82,23 +82,23 @@ FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
   return {filepath, fileId};
 }
 
-uint64 FileIO::GetReadOpenCount()
+uint64 H5FileIO::GetReadOpenCount()
 {
   return SReadOpenCount.load();
 }
 
-void FileIO::ResetReadOpenCount()
+void H5FileIO::ResetReadOpenCount()
 {
   SReadOpenCount.store(0);
 }
 
-void FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
+void H5FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
 {
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   SFaplConfigurator = std::move(configurator);
 }
 
-FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
+H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 {
   // Filesystem calls do not use HDF5. Keep them outside the HDF5 critical section.
   if(std::filesystem::exists(filepath))
@@ -126,7 +126,7 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
   return {};
 }
 
-FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
+H5FileIO H5FileIO::AppendFile(const std::filesystem::path& filepath)
 {
   // The constructor does not call HDF5. Lock only the property list and the H5Fopen call.
   hid_t fileId = H5I_INVALID_HID;
@@ -138,29 +138,29 @@ FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
   return {filepath, fileId};
 }
 
-FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)
+H5FileIO::H5FileIO(const std::filesystem::path& filepath, hid_t fileId)
 {
   setFilePath(filepath);
   m_FileId = FileIdHandle{fileId};
 }
 
-FileIO& FileIO::operator=(FileIO&& rhs) noexcept
+H5FileIO& H5FileIO::operator=(H5FileIO&& rhs) noexcept
 {
   if(this != &rhs)
   {
     closeUnchecked();
     m_FileId = std::move(rhs.m_FileId);
-    ContainerIO::operator=(std::move(rhs));
+    H5ContainerIO::operator=(std::move(rhs));
   }
   return *this;
 }
 
-FileIO::~FileIO() noexcept
+H5FileIO::~H5FileIO() noexcept
 {
   closeUnchecked();
 }
 
-void FileIO::closeUnchecked() noexcept
+void H5FileIO::closeUnchecked() noexcept
 {
   // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_FileId.isValid())
@@ -170,7 +170,7 @@ void FileIO::closeUnchecked() noexcept
   }
 }
 
-hid_t FileIO::open() const
+hid_t H5FileIO::open() const
 {
   if(isOpen())
   {
@@ -187,18 +187,18 @@ hid_t FileIO::open() const
   return id;
 }
 
-hid_t FileIO::storedId() const
+hid_t H5FileIO::storedId() const
 {
   return m_FileId.get();
 }
 
-void FileIO::storeId(hid_t id) const
+void H5FileIO::storeId(hid_t id) const
 {
   static_cast<void>(m_FileId.release());
   m_FileId = FileIdHandle{id};
 }
 
-Result<> FileIO::close()
+Result<> H5FileIO::close()
 {
   if(!m_FileId.isValid())
   {
@@ -226,7 +226,7 @@ Result<> FileIO::close()
   return {};
 }
 
-std::string FileIO::getName() const
+std::string H5FileIO::getName() const
 {
   if(!isValid())
   {
@@ -235,12 +235,12 @@ std::string FileIO::getName() const
   return getFilePath().filename().string();
 }
 
-std::string FileIO::getNamePath() const
+std::string H5FileIO::getNamePath() const
 {
   return "";
 }
 
-std::string FileIO::getObjectPath() const
+std::string H5FileIO::getObjectPath() const
 {
   return "";
 }

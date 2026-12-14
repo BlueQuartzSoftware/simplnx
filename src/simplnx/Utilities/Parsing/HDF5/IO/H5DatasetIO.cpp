@@ -1,4 +1,4 @@
-#include "DatasetIO.hpp"
+#include "H5DatasetIO.hpp"
 
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
@@ -7,7 +7,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
 
 #include <fmt/format.h>
@@ -142,32 +142,32 @@ namespace nx::core::hdf5
 {
 constexpr int64 k_DimensionMismatchError = -5138;
 
-DatasetIO::DatasetIO() = default;
+H5DatasetIO::H5DatasetIO() = default;
 
-DatasetIO::DatasetIO(hid_t parentId, const std::string& dataName)
-: ObjectIO(parentId, dataName)
+H5DatasetIO::H5DatasetIO(hid_t parentId, const std::string& dataName)
+: H5ObjectIO(parentId, dataName)
 {
 }
 
-DatasetIO::DatasetIO(DatasetIO&& other) noexcept = default;
+H5DatasetIO::H5DatasetIO(H5DatasetIO&& other) noexcept = default;
 
-DatasetIO::~DatasetIO() noexcept
+H5DatasetIO::~H5DatasetIO() noexcept
 {
-  static_cast<void>(DatasetIO::close());
+  static_cast<void>(H5DatasetIO::close());
 }
 
-hid_t DatasetIO::storedId() const
+hid_t H5DatasetIO::storedId() const
 {
   return m_DatasetId.get();
 }
 
-void DatasetIO::storeId(hid_t id) const
+void H5DatasetIO::storeId(hid_t id) const
 {
   static_cast<void>(m_DatasetId.release());
   m_DatasetId = DatasetIdHandle{id};
 }
 
-Result<> DatasetIO::close()
+Result<> H5DatasetIO::close()
 {
   // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_DatasetId.isValid())
@@ -185,7 +185,7 @@ Result<> DatasetIO::close()
   return {};
 }
 
-hid_t DatasetIO::open() const
+hid_t H5DatasetIO::open() const
 {
   if(isOpen())
   {
@@ -205,7 +205,7 @@ hid_t DatasetIO::open() const
   return id;
 }
 
-hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, IdType propertiesId) const
+hid_t H5DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, IdType propertiesId) const
 {
   if(isOpen())
   {
@@ -226,7 +226,7 @@ hid_t DatasetIO::createOrOpenDatasetLocked(IdType typeId, IdType dataspaceId, Id
   return storedId();
 }
 
-void DatasetIO::setCompressionLevel(int32 level) noexcept
+void H5DatasetIO::setCompressionLevel(int32 level) noexcept
 {
   if(level < 0 || level > 9)
   {
@@ -235,13 +235,13 @@ void DatasetIO::setCompressionLevel(int32 level) noexcept
   m_CompressionLevel = level;
 }
 
-int32 DatasetIO::getCompressionLevel() const noexcept
+int32 H5DatasetIO::getCompressionLevel() const noexcept
 {
   return m_CompressionLevel;
 }
 
 // template <typename T>
-// HighFive::DataSet createOrOpenDataset(DatasetIO& datasetIO, const HighFive::DataSpace& dims, HighFive::DataType& dataType)
+// HighFive::DataSet createOrOpenDataset(H5DatasetIO& datasetIO, const HighFive::DataSpace& dims, HighFive::DataType& dataType)
 //{
 //   std::string name = datasetIO.getNamePath();
 //   std::string datapath = datasetIO.getObjectPath();
@@ -263,7 +263,7 @@ int32 DatasetIO::getCompressionLevel() const noexcept
 // }
 //
 // template <>
-// HighFive::DataSet createOrOpenDataset<bool>(DatasetIO& datasetIO, const HighFive::DataSpace& dims)
+// HighFive::DataSet createOrOpenDataset<bool>(H5DatasetIO& datasetIO, const HighFive::DataSpace& dims)
 //{
 //   std::string name = datasetIO.getNamePath();
 //   std::string datapath = datasetIO.getObjectPath();
@@ -284,27 +284,27 @@ int32 DatasetIO::getCompressionLevel() const noexcept
 //   }
 // }
 
-DatasetIO& DatasetIO::operator=(DatasetIO&& rhs) noexcept
+H5DatasetIO& H5DatasetIO::operator=(H5DatasetIO&& rhs) noexcept
 {
   if(this == &rhs)
   {
     return *this;
   }
 
-  static_cast<void>(DatasetIO::close());
+  static_cast<void>(H5DatasetIO::close());
   m_DatasetId = std::move(rhs.m_DatasetId);
   m_CompressionLevel = rhs.m_CompressionLevel;
-  ObjectIO::operator=(std::move(rhs));
+  H5ObjectIO::operator=(std::move(rhs));
   return *this;
 }
 
-// DataType DatasetIO::getType() const
+// DataType H5DatasetIO::getType() const
 //{
 //   auto dataset = open();
 //   return dataset.getDataType();
 // }
 
-DatatypeIdHandle DatasetIO::getTypeId() const
+DatatypeIdHandle H5DatasetIO::getTypeId() const
 {
   // getId() self-locks (it may lazily open the dataset); resolve it before the leaf-locked
   // bare H5Dget_type.
@@ -313,7 +313,7 @@ DatatypeIdHandle DatasetIO::getTypeId() const
   return DatatypeIdHandle{H5Dget_type(identifier)};
 }
 
-hid_t DatasetIO::getClassType() const
+hid_t H5DatasetIO::getClassType() const
 {
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
   const hid_t identifier = getId();
@@ -326,7 +326,7 @@ hid_t DatasetIO::getClassType() const
   return H5Tget_class(type.get());
 }
 
-size_t DatasetIO::getTypeSize() const
+size_t H5DatasetIO::getTypeSize() const
 {
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
   const hid_t identifier = getId();
@@ -339,7 +339,7 @@ size_t DatasetIO::getTypeSize() const
   return H5Tget_size(type.get());
 }
 
-Result<nx::core::DataType> DatasetIO::getDataType() const
+Result<nx::core::DataType> H5DatasetIO::getDataType() const
 {
   auto datasetId = open();
   if(datasetId < 0)
@@ -401,7 +401,7 @@ Result<nx::core::DataType> DatasetIO::getDataType() const
   return result;
 }
 
-size_t DatasetIO::getNumElements() const
+size_t H5DatasetIO::getNumElements() const
 {
   if(!exists())
   {
@@ -412,14 +412,14 @@ size_t DatasetIO::getNumElements() const
   return numElements;
 }
 
-size_t DatasetIO::getNumChunkElements() const
+size_t H5DatasetIO::getNumChunkElements() const
 {
   std::vector<usize> dims = getChunkDimensions();
   usize numElements = std::accumulate(dims.cbegin(), dims.cend(), static_cast<usize>(1), std::multiplies<>());
   return numElements;
 }
 
-std::string DatasetIO::readAsString() const
+std::string H5DatasetIO::readAsString() const
 {
   auto datasetId = open();
   if(!isValid())
@@ -453,7 +453,7 @@ std::string DatasetIO::readAsString() const
   return stringVec.empty() ? std::string{} : stringVec[0];
 }
 
-std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
+std::vector<std::string> H5DatasetIO::readAsVectorOfStrings() const
 {
   auto datasetId = open();
   if(!isValid())
@@ -519,7 +519,7 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
 }
 
 template <typename T>
-std::shared_ptr<AbstractDataStore<T>> DatasetIO::readAsDataStore() const
+std::shared_ptr<AbstractDataStore<T>> H5DatasetIO::readAsDataStore() const
 {
   auto dataset = open();
   size_t numElements = getNumElements();
@@ -535,7 +535,7 @@ std::shared_ptr<AbstractDataStore<T>> DatasetIO::readAsDataStore() const
 }
 
 template <typename T>
-std::shared_ptr<AbstractDataStore<T>> DatasetIO::readAsDataStore(const ShapeType& tupleShape, const ShapeType& componentShape) const
+std::shared_ptr<AbstractDataStore<T>> H5DatasetIO::readAsDataStore(const ShapeType& tupleShape, const ShapeType& componentShape) const
 {
   auto dataset = open();
   size_t numElements = getNumElements();
@@ -555,7 +555,7 @@ std::shared_ptr<AbstractDataStore<T>> DatasetIO::readAsDataStore(const ShapeType
 }
 
 template <typename T>
-std::vector<T> DatasetIO::readAsVector() const
+std::vector<T> H5DatasetIO::readAsVector() const
 {
   // if(!isValid())
   //{
@@ -585,7 +585,7 @@ std::vector<T> DatasetIO::readAsVector() const
 }
 
 template <class T>
-nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
+nx::core::Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data) const
 {
   const hid_t datasetId = open();
   if(datasetId <= 0)
@@ -623,7 +623,7 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
     std::vector<uint64> tupleShape(usizeDims.begin(), usizeDims.end());
     std::vector<uint64> chunkShape(usizeChunkDims.begin(), usizeChunkDims.end());
 
-    // A GroupIO child can lack m_FilePath. Resolve the physical path from its
+    // A H5GroupIO child can lack m_FilePath. Resolve the physical path from its
     // dataset handle for positional chunk reads. Failure keeps the codec ineligible.
     std::filesystem::path codecFilePath = getFilePath();
     if(codecFilePath.empty())
@@ -688,7 +688,7 @@ nx::core::Result<> DatasetIO::readIntoSpan(nonstd::span<T> data) const
 }
 
 template <>
-nx::core::Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data) const
+nx::core::Result<> H5DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data) const
 {
   if(!isValid())
   {
@@ -703,7 +703,7 @@ nx::core::Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data) const
 }
 
 template <class T>
-Result<> DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std::vector<uint64>>& start, const std::optional<std::vector<uint64>>& count) const
+Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std::vector<uint64>>& start, const std::optional<std::vector<uint64>>& count) const
 {
   if(!isValid())
   {
@@ -833,7 +833,7 @@ Result<> DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std::
 }
 
 template <>
-Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optional<std::vector<uint64>>& start, const std::optional<std::vector<uint64>>& count) const
+Result<> H5DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optional<std::vector<uint64>>& start, const std::optional<std::vector<uint64>>& count) const
 {
   if(!isValid())
   {
@@ -854,7 +854,7 @@ Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optio
 }
 
 // template <>
-// Result<> DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool> data, nonstd::span<const usize> chunkOffset, nonstd::span<const usize> chunkDims) const
+// Result<> H5DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool> data, nonstd::span<const usize> chunkOffset, nonstd::span<const usize> chunkDims) const
 //{
 //   if(!isValid())
 //   {
@@ -870,7 +870,7 @@ Result<> DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::optio
 //   return {};
 // }
 
-std::vector<nx::core::usize> DatasetIO::getChunkDimensions() const
+std::vector<nx::core::usize> H5DatasetIO::getChunkDimensions() const
 {
   // Resolve self-locking accessors before one property-list leaf critical section.
   const hid_t selfId = open();
@@ -889,7 +889,7 @@ std::vector<nx::core::usize> DatasetIO::getChunkDimensions() const
   return result;
 }
 
-std::vector<nx::core::usize> DatasetIO::getDimensions() const
+std::vector<nx::core::usize> H5DatasetIO::getDimensions() const
 {
   // Resolve self-locking accessors before one dataspace leaf critical section.
   const hid_t selfId = getId();
@@ -929,7 +929,7 @@ std::vector<nx::core::usize> DatasetIO::getDimensions() const
 }
 
 template <typename T>
-Result<> DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> values)
+Result<> H5DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> values)
 {
   const auto namePath = getNamePath();
   const auto filePath = getFilePath();
@@ -1007,7 +1007,7 @@ Result<> DatasetIO::writeSpan(const DimsType& dims, nonstd::span<const T> values
 }
 
 template <>
-Result<> DatasetIO::writeSpan<bool>(const DimsType& dims, nonstd::span<const bool> values)
+Result<> H5DatasetIO::writeSpan<bool>(const DimsType& dims, nonstd::span<const bool> values)
 {
   try
   {
@@ -1023,7 +1023,7 @@ Result<> DatasetIO::writeSpan<bool>(const DimsType& dims, nonstd::span<const boo
 }
 
 template <typename T>
-Result<> DatasetIO::createEmptyDataset(const DimsType& dims)
+Result<> H5DatasetIO::createEmptyDataset(const DimsType& dims)
 {
   const auto namePath = getNamePath();
   const auto filePath = getFilePath();
@@ -1057,7 +1057,7 @@ Result<> DatasetIO::createEmptyDataset(const DimsType& dims)
 }
 
 template <typename T>
-Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::vector<uint64>& start, const std::vector<uint64>& count)
+Result<> H5DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::vector<uint64>& start, const std::vector<uint64>& count)
 {
   std::string datasetPath = getNamePath();
   std::string filePathString = getFilePath().string();
@@ -1294,7 +1294,7 @@ Result<> DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std::
 }
 
 template <typename T>
-nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& h5Dims, const DimsType& /*chunkDims*/) const
+nx::core::Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset(const DimsType& h5Dims, const DimsType& /*chunkDims*/) const
 {
   const std::vector<hsize_t> h5DimsVec(h5Dims.begin(), h5Dims.end());
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
@@ -1325,7 +1325,7 @@ nx::core::Result<ChunkedDataInfo> DatasetIO::initChunkedDataset(const DimsType& 
   return {std::move(dataInfo)};
 }
 
-nx::core::Result<> DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)
+nx::core::Result<> H5DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)
 {
   herr_t datasetStatus = 0;
   {
@@ -1343,7 +1343,7 @@ nx::core::Result<> DatasetIO::CloseChunkedDataset(ChunkedDataInfo& datasetInfo)
 }
 
 template <typename T>
-nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<T> values, const DimsType& chunkShape, nonstd::span<const usize> offset) const
+nx::core::Result<> H5DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<T> values, const DimsType& chunkShape, nonstd::span<const usize> offset) const
 {
   if(chunkShape.size() != dims.size())
   {
@@ -1416,7 +1416,7 @@ nx::core::Result<> DatasetIO::readChunk(const ChunkedDataInfo& chunkInfo, const 
 }
 
 template <>
-Result<> DatasetIO::readChunk<bool>(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<bool> values, const DimsType& chunkShape, nonstd::span<const usize> offset) const
+Result<> H5DatasetIO::readChunk<bool>(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<bool> values, const DimsType& chunkShape, nonstd::span<const usize> offset) const
 {
   std::vector<H5_BOOL_TYPE> h5ValuesVec(values.begin(), values.end());
   nonstd::span<H5_BOOL_TYPE> h5Values(h5ValuesVec.data(), h5ValuesVec.size());
@@ -1431,8 +1431,8 @@ Result<> DatasetIO::readChunk<bool>(const ChunkedDataInfo& chunkInfo, const Dims
 }
 
 template <typename T>
-Result<> DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const T> values, const DimsType& chunkShape, const DimsType& trueChunkDims,
-                               nonstd::span<const usize> offset)
+Result<> H5DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const T> values, const DimsType& chunkShape, const DimsType& trueChunkDims,
+                                 nonstd::span<const usize> offset)
 {
   if(chunkShape.size() != dims.size())
   {
@@ -1504,8 +1504,8 @@ Result<> DatasetIO::writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType&
 }
 
 template <>
-nx::core::Result<> DatasetIO::writeChunk<bool>(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const bool> values, const DimsType& chunkShape, const DimsType& trueChunkDims,
-                                               nonstd::span<const usize> offset)
+nx::core::Result<> H5DatasetIO::writeChunk<bool>(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const bool> values, const DimsType& chunkShape, const DimsType& trueChunkDims,
+                                                 nonstd::span<const usize> offset)
 {
   std::vector<H5_BOOL_TYPE> h5ValuesVec(values.begin(), values.end());
   nonstd::span<const H5_BOOL_TYPE> h5Values(h5ValuesVec.data(), h5ValuesVec.size());
@@ -1513,7 +1513,7 @@ nx::core::Result<> DatasetIO::writeChunk<bool>(const ChunkedDataInfo& chunkInfo,
   return writeChunk(chunkInfo, dims, h5Values, chunkShape, trueChunkDims, offset);
 }
 
-nx::core::Result<> DatasetIO::writeString(const std::string& text)
+nx::core::Result<> H5DatasetIO::writeString(const std::string& text)
 {
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
@@ -1552,7 +1552,7 @@ nx::core::Result<> DatasetIO::writeString(const std::string& text)
   return {};
 }
 
-nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string>& text)
+nx::core::Result<> H5DatasetIO::writeVectorOfStrings(const std::vector<std::string>& text)
 {
   const hid_t parentId = getParentId();
   const std::string namePath = getNamePath();
@@ -1602,12 +1602,12 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
   return {};
 }
 
-bool DatasetIO::exists() const
+bool H5DatasetIO::exists() const
 {
   return getId() > 0;
 }
 
-std::string DatasetIO::getFilterName() const
+std::string H5DatasetIO::getFilterName() const
 {
   // Resolve getId() before one leaf lock around property-list inspection and cleanup.
   const hid_t selfId = getId();
@@ -1641,163 +1641,163 @@ std::string DatasetIO::getFilterName() const
 }
 
 // declare readAsVector
-template SIMPLNX_EXPORT std::vector<int8_t> DatasetIO::readAsVector<int8_t>() const;
-template SIMPLNX_EXPORT std::vector<int16_t> DatasetIO::readAsVector<int16_t>() const;
-template SIMPLNX_EXPORT std::vector<int32_t> DatasetIO::readAsVector<int32_t>() const;
-template SIMPLNX_EXPORT std::vector<int64_t> DatasetIO::readAsVector<int64_t>() const;
-template SIMPLNX_EXPORT std::vector<uint8_t> DatasetIO::readAsVector<uint8_t>() const;
-template SIMPLNX_EXPORT std::vector<uint16_t> DatasetIO::readAsVector<uint16_t>() const;
-template SIMPLNX_EXPORT std::vector<uint32_t> DatasetIO::readAsVector<uint32_t>() const;
-template SIMPLNX_EXPORT std::vector<uint64_t> DatasetIO::readAsVector<uint64_t>() const;
+template SIMPLNX_EXPORT std::vector<int8_t> H5DatasetIO::readAsVector<int8_t>() const;
+template SIMPLNX_EXPORT std::vector<int16_t> H5DatasetIO::readAsVector<int16_t>() const;
+template SIMPLNX_EXPORT std::vector<int32_t> H5DatasetIO::readAsVector<int32_t>() const;
+template SIMPLNX_EXPORT std::vector<int64_t> H5DatasetIO::readAsVector<int64_t>() const;
+template SIMPLNX_EXPORT std::vector<uint8_t> H5DatasetIO::readAsVector<uint8_t>() const;
+template SIMPLNX_EXPORT std::vector<uint16_t> H5DatasetIO::readAsVector<uint16_t>() const;
+template SIMPLNX_EXPORT std::vector<uint32_t> H5DatasetIO::readAsVector<uint32_t>() const;
+template SIMPLNX_EXPORT std::vector<uint64_t> H5DatasetIO::readAsVector<uint64_t>() const;
 #ifdef __APPLE__
-template SIMPLNX_EXPORT std::vector<size_t> DatasetIO::readAsVector<size_t>() const;
+template SIMPLNX_EXPORT std::vector<size_t> H5DatasetIO::readAsVector<size_t>() const;
 #endif
-template SIMPLNX_EXPORT std::vector<float> DatasetIO::readAsVector<float>() const;
-template SIMPLNX_EXPORT std::vector<double> DatasetIO::readAsVector<double>() const;
+template SIMPLNX_EXPORT std::vector<float> H5DatasetIO::readAsVector<float>() const;
+template SIMPLNX_EXPORT std::vector<double> H5DatasetIO::readAsVector<double>() const;
 #ifdef _WIN32
-template SIMPLNX_EXPORT std::vector<bool> DatasetIO::readAsVector<bool>() const;
+template SIMPLNX_EXPORT std::vector<bool> H5DatasetIO::readAsVector<bool>() const;
 #endif
 
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int8_t>> DatasetIO::readAsDataStore<int8_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int16_t>> DatasetIO::readAsDataStore<int16_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int32_t>> DatasetIO::readAsDataStore<int32_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int64_t>> DatasetIO::readAsDataStore<int64_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> DatasetIO::readAsDataStore<uint8_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> DatasetIO::readAsDataStore<uint16_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> DatasetIO::readAsDataStore<uint32_t>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> DatasetIO::readAsDataStore<uint64_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int8_t>> H5DatasetIO::readAsDataStore<int8_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int16_t>> H5DatasetIO::readAsDataStore<int16_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int32_t>> H5DatasetIO::readAsDataStore<int32_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int64_t>> H5DatasetIO::readAsDataStore<int64_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO::readAsDataStore<uint8_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>() const;
 #ifdef __APPLE__
-// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> DatasetIO::readAsDataStore<size_t>() const;
+// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>() const;
 #endif
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> DatasetIO::readAsDataStore<bool>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> DatasetIO::readAsDataStore<float>() const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> DatasetIO::readAsDataStore<double>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>() const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>() const;
 
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int8_t>> DatasetIO::readAsDataStore<int8_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int16_t>> DatasetIO::readAsDataStore<int16_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int32_t>> DatasetIO::readAsDataStore<int32_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int64_t>> DatasetIO::readAsDataStore<int64_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> DatasetIO::readAsDataStore<uint8_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> DatasetIO::readAsDataStore<uint16_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> DatasetIO::readAsDataStore<uint32_t>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> DatasetIO::readAsDataStore<uint64_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int8_t>> H5DatasetIO::readAsDataStore<int8_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int16_t>> H5DatasetIO::readAsDataStore<int16_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int32_t>> H5DatasetIO::readAsDataStore<int32_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<int64_t>> H5DatasetIO::readAsDataStore<int64_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO::readAsDataStore<uint8_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>(const ShapeType&, const ShapeType&) const;
 #ifdef __APPLE__
-// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> DatasetIO::readAsDataStore<size_t>(const ShapeType&, const ShapeType&) const;
+// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>(const ShapeType&, const ShapeType&) const;
 #endif
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> DatasetIO::readAsDataStore<bool>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> DatasetIO::readAsDataStore<float>(const ShapeType&, const ShapeType&) const;
-template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> DatasetIO::readAsDataStore<double>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>(const ShapeType&, const ShapeType&) const;
+template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>(const ShapeType&, const ShapeType&) const;
 
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int8_t>(nonstd::span<int8_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int16_t>(nonstd::span<int16_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int32_t>(nonstd::span<int32_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int64_t>(nonstd::span<int64_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint8_t>(nonstd::span<uint8_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint16_t>(nonstd::span<uint16_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint32_t>(nonstd::span<uint32_t>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint64_t>(nonstd::span<uint64_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int8_t>(nonstd::span<int8_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int16_t>(nonstd::span<int16_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int32_t>(nonstd::span<int32_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int64_t>(nonstd::span<int64_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint8_t>(nonstd::span<uint8_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint16_t>(nonstd::span<uint16_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint32_t>(nonstd::span<uint32_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint64_t>(nonstd::span<uint64_t>) const;
 #ifdef __APPLE__
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<size_t>(nonstd::span<size_t>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<size_t>(nonstd::span<size_t>) const;
 #endif
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<float>(nonstd::span<float>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<double>(nonstd::span<double>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<float>(nonstd::span<float>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<double>(nonstd::span<double>) const;
 
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int8_t>(nonstd::span<int8_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int16_t>(nonstd::span<int16_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int32_t>(nonstd::span<int32_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<int64_t>(nonstd::span<int64_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint8_t>(nonstd::span<uint8_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint16_t>(nonstd::span<uint16_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint32_t>(nonstd::span<uint32_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<uint64_t>(nonstd::span<uint64_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int8_t>(nonstd::span<int8_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int16_t>(nonstd::span<int16_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int32_t>(nonstd::span<int32_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<int64_t>(nonstd::span<int64_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint8_t>(nonstd::span<uint8_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint16_t>(nonstd::span<uint16_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint32_t>(nonstd::span<uint32_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<uint64_t>(nonstd::span<uint64_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
 #ifdef __APPLE__
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<size_t>(nonstd::span<size_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<size_t>(nonstd::span<size_t>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
 #endif
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<float>(nonstd::span<float>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readIntoSpan<double>(nonstd::span<double>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<float>(nonstd::span<float>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readIntoSpan<double>(nonstd::span<double>, const std::optional<std::vector<uint64>>&, const std::optional<std::vector<uint64>>&) const;
 
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int8_t>(const DimsType&, nonstd::span<const int8_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int16_t>(const DimsType&, nonstd::span<const int16_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int32_t>(const DimsType&, nonstd::span<const int32_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<int64_t>(const DimsType&, nonstd::span<const int64_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<uint8_t>(const DimsType&, nonstd::span<const uint8_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<uint16_t>(const DimsType&, nonstd::span<const uint16_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<uint32_t>(const DimsType&, nonstd::span<const uint32_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<uint64_t>(const DimsType&, nonstd::span<const uint64_t>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<float>(const DimsType&, nonstd::span<const float>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<double>(const DimsType&, nonstd::span<const double>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<int8_t>(const DimsType&, nonstd::span<const int8_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<int16_t>(const DimsType&, nonstd::span<const int16_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<int32_t>(const DimsType&, nonstd::span<const int32_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<int64_t>(const DimsType&, nonstd::span<const int64_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<uint8_t>(const DimsType&, nonstd::span<const uint8_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<uint16_t>(const DimsType&, nonstd::span<const uint16_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<uint32_t>(const DimsType&, nonstd::span<const uint32_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<uint64_t>(const DimsType&, nonstd::span<const uint64_t>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<float>(const DimsType&, nonstd::span<const float>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<double>(const DimsType&, nonstd::span<const double>);
 #ifdef _WIN32
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpan<bool>(const DimsType&, nonstd::span<const bool>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpan<bool>(const DimsType&, nonstd::span<const bool>);
 #endif
 
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<int8_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<int16_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<int32_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<int64_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<uint8_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<uint16_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<uint32_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<uint64_t>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<float>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<double>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<bool>(const DimsType&, const DimsType&) const;
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<char>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<int8_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<int16_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<int32_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<int64_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<uint8_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<uint16_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<uint32_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<uint64_t>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<float>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<double>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<bool>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<char>(const DimsType&, const DimsType&) const;
 #ifdef _WIN32
-template SIMPLNX_EXPORT Result<ChunkedDataInfo> DatasetIO::initChunkedDataset<bool>(const DimsType&, const DimsType&) const;
+template SIMPLNX_EXPORT Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset<bool>(const DimsType&, const DimsType&) const;
 #endif
 
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<int8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int8_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<int16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int16_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<int32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int32_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<int64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int64_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<uint8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint8_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<uint16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint16_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<uint32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint32_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<uint64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint64_t>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<float>(const ChunkedDataInfo&, const DimsType&, nonstd::span<float>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<double>(const ChunkedDataInfo&, const DimsType&, nonstd::span<double>, const DimsType&, nonstd::span<const usize>) const;
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<char>(const ChunkedDataInfo&, const DimsType&, nonstd::span<char>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<int8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int8_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<int16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int16_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<int32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int32_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<int64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<int64_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<uint8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint8_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<uint16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint16_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<uint32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint32_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<uint64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<uint64_t>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<float>(const ChunkedDataInfo&, const DimsType&, nonstd::span<float>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<double>(const ChunkedDataInfo&, const DimsType&, nonstd::span<double>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<char>(const ChunkedDataInfo&, const DimsType&, nonstd::span<char>, const DimsType&, nonstd::span<const usize>) const;
 #ifdef _WIN32
-template SIMPLNX_EXPORT Result<> DatasetIO::readChunk<bool>(const ChunkedDataInfo&, const DimsType&, nonstd::span<bool>, const DimsType&, nonstd::span<const usize>) const;
+template SIMPLNX_EXPORT Result<> H5DatasetIO::readChunk<bool>(const ChunkedDataInfo&, const DimsType&, nonstd::span<bool>, const DimsType&, nonstd::span<const usize>) const;
 #endif
 
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<int8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int8_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<int16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int16_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<int32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int32_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<int64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int64_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<uint8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint8_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<uint16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint16_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<uint32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint32_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<uint64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint64_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<float>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const float>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<double>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const double>, const DimsType&, const DimsType&, nonstd::span<const usize>);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<char>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const char>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<int8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int8_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<int16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int16_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<int32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int32_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<int64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const int64_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<uint8_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint8_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<uint16_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint16_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<uint32_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint32_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<uint64_t>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const uint64_t>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<float>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const float>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<double>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const double>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<char>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const char>, const DimsType&, const DimsType&, nonstd::span<const usize>);
 #ifdef _WIN32
-template SIMPLNX_EXPORT Result<> DatasetIO::writeChunk<bool>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const bool>, const DimsType&, const DimsType&, nonstd::span<const usize>);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeChunk<bool>(const ChunkedDataInfo&, const DimsType&, nonstd::span<const bool>, const DimsType&, const DimsType&, nonstd::span<const usize>);
 #endif
 
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<int8>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<int16>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<int32>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<int64>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<uint8>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<uint16>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<uint32>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<uint64>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<float32>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<float64>(const DimsType&);
-template SIMPLNX_EXPORT Result<> DatasetIO::createEmptyDataset<bool>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<int8>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<int16>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<int32>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<int64>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<uint8>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<uint16>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<uint32>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<uint64>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<float32>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<float64>(const DimsType&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::createEmptyDataset<bool>(const DimsType&);
 
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<int8>(nonstd::span<const int8>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<int16>(nonstd::span<const int16>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<int32>(nonstd::span<const int32>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<int64>(nonstd::span<const int64>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<uint8>(nonstd::span<const uint8>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<uint16>(nonstd::span<const uint16>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<uint32>(nonstd::span<const uint32>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<uint64>(nonstd::span<const uint64>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<float32>(nonstd::span<const float32>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<float64>(nonstd::span<const float64>, const std::vector<uint64>&, const std::vector<uint64>&);
-template SIMPLNX_EXPORT Result<> DatasetIO::writeSpanHyperslab<bool>(nonstd::span<const bool>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<int8>(nonstd::span<const int8>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<int16>(nonstd::span<const int16>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<int32>(nonstd::span<const int32>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<int64>(nonstd::span<const int64>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<uint8>(nonstd::span<const uint8>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<uint16>(nonstd::span<const uint16>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<uint32>(nonstd::span<const uint32>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<uint64>(nonstd::span<const uint64>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<float32>(nonstd::span<const float32>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<float64>(nonstd::span<const float64>, const std::vector<uint64>&, const std::vector<uint64>&);
+template SIMPLNX_EXPORT Result<> H5DatasetIO::writeSpanHyperslab<bool>(nonstd::span<const bool>, const std::vector<uint64>&, const std::vector<uint64>&);
 
 } // namespace nx::core::hdf5

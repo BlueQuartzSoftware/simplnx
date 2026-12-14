@@ -23,8 +23,8 @@
 namespace nx::core::hdf5
 {
 class DataStructureWriter;
-class FileIO;
-class ContainerIO;
+class H5FileIO;
+class H5ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -219,7 +219,7 @@ public:
    * sweep eagerly loads those remaining placeholders in memory. The manager must
    * not retain fileReader after this call.
    */
-  virtual Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, [[maybe_unused]] const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::FileIO& fileReader)
+  virtual Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, [[maybe_unused]] const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::H5FileIO& fileReader)
   {
     return {};
   }
@@ -231,7 +231,7 @@ public:
    * @param parentGroup Destination group borrowed for this call.
    * @return Write result when handled, or std::nullopt to use normal serialization.
    */
-  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::ContainerIO& parentGroup)
+  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::H5ContainerIO& parentGroup)
   {
     return std::nullopt;
   }

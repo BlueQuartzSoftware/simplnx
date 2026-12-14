@@ -293,12 +293,12 @@ public:
     return m_Store.memoryUsage();
   }
 
-  Result<> readHdf5(const hdf5::DatasetIO& dataset) override
+  Result<> readHdf5(const hdf5::H5DatasetIO& dataset) override
   {
     return m_Store.readHdf5(dataset);
   }
 
-  Result<> writeHdf5(hdf5::DatasetIO& dataset) const override
+  Result<> writeHdf5(hdf5::H5DatasetIO& dataset) const override
   {
     return m_Store.writeHdf5(dataset);
   }

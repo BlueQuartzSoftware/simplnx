@@ -1,7 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/ContainerIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5ContainerIO.hpp"
 
 #include <H5Gpublic.h>
 #include <H5Ppublic.h>
@@ -26,15 +26,15 @@ SIMPLNX_EXPORT void ResetGroupConstructionFailureForTesting() noexcept;
 #endif
 
 /**
- * @class GroupIO
+ * @class H5GroupIO
  * @brief Owns or lazily opens one move-only HDF5 group identifier.
  *
  * Methods serialize HDF5 calls with the process-wide support::ApiLock(). The
  * lock is non-recursive, so methods resolve operations that can acquire the
  * lock before they enter a leaf HDF5 critical section. Concurrent access to
- * the same GroupIO object is not supported.
+ * the same H5GroupIO object is not supported.
  */
-class SIMPLNX_EXPORT GroupIO : public ContainerIO
+class SIMPLNX_EXPORT H5GroupIO : public H5ContainerIO
 {
 public:
   /**
@@ -43,19 +43,19 @@ public:
    * @param objectPath Identifies the group in the file.
    * @return Owning group wrapper, or null when the group cannot be opened.
    */
-  static std::shared_ptr<GroupIO> Open(const std::filesystem::path& filepath, const std::string& objectPath);
+  static std::shared_ptr<H5GroupIO> Open(const std::filesystem::path& filepath, const std::string& objectPath);
 
   /**
-   * @brief Constructs an invalid GroupIO.
+   * @brief Constructs an invalid H5GroupIO.
    */
-  GroupIO();
+  H5GroupIO();
 
-  GroupIO(const GroupIO& other) = delete;
+  H5GroupIO(const H5GroupIO& other) = delete;
   /** @brief Transfers the group metadata and identifier, leaving the source without ownership. */
   /** @brief Transfers the parent, path and group identifier. The source no longer owns the identifier. */
-  GroupIO(GroupIO&& other) noexcept = default;
+  H5GroupIO(H5GroupIO&& other) noexcept = default;
 
-  GroupIO& operator=(const GroupIO& other) = delete;
+  H5GroupIO& operator=(const H5GroupIO& other) = delete;
   /**
    * @brief Closes the group this wrapper owns, then takes ownership of the other wrapper's group.
    * Any close error is discarded. Call close() first when the result matters.
@@ -63,12 +63,12 @@ public:
    * @param other The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
-  GroupIO& operator=(GroupIO&& other) noexcept;
+  H5GroupIO& operator=(H5GroupIO&& other) noexcept;
 
   /**
    * @brief Releases the wrapped HDF5 group.
    */
-  ~GroupIO() noexcept override;
+  ~H5GroupIO() noexcept override;
 
   /**
    * @brief Closes the group and reports whether HDF5 closed it.
@@ -84,7 +84,7 @@ protected:
    * @param groupName Stores the child name relative to the parent.
    * @param groupId Supplies the identifier to close, or H5I_INVALID_HID to prepare an unopened wrapper.
    */
-  GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId);
+  H5GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId);
 
   /**
    * @brief Opens this group when it is not open.
@@ -92,14 +92,14 @@ protected:
    */
   hid_t open() const override;
 
-  /** @copydoc ObjectIO::storedId() */
+  /** @copydoc H5ObjectIO::storedId() */
   hid_t storedId() const override;
 
-  /** @copydoc ObjectIO::storeId() */
+  /** @copydoc H5ObjectIO::storeId() */
   void storeId(hid_t id) const override;
 
 private:
-  friend class ContainerIO;
+  friend class H5ContainerIO;
 
   mutable GroupIdHandle m_GroupId;
 };

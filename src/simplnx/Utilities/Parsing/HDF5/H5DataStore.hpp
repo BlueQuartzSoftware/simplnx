@@ -22,11 +22,11 @@ namespace nx::core::hdf5::support
  * @pre dataArray uses DataStore<T>. start and count are both present or both absent.
  * @pre A selected region contains the destination value count.
  *
- * DatasetIO owns HDF5 API synchronization. This function performs one read and
+ * H5DatasetIO owns HDF5 API synchronization. This function performs one read and
  * does not provide cancellation.
  */
 template <typename T>
-Result<> FillDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, const nx::core::hdf5::DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
+Result<> FillDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
                        const std::optional<std::vector<hsize_t>>& count = std::nullopt)
 {
   try
@@ -80,10 +80,10 @@ Result<> FillDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, c
  * that target by batching along an inner dimension.
  *
  * Cancellation returns a valid result and preserves completed destination ranges.
- * DatasetIO serializes its HDF5 calls. Destination writes are sequential.
+ * H5DatasetIO serializes its HDF5 calls. Destination writes are sequential.
  */
 template <typename T>
-Result<> FillOocDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, const nx::core::hdf5::DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
+Result<> FillOocDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
                           const std::optional<std::vector<hsize_t>>& count = std::nullopt, const std::atomic_bool* shouldCancel = nullptr)
 {
   auto& absDataStore = dataArray.getDataStoreRef();
@@ -248,7 +248,7 @@ Result<> FillOocDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath
  * direct DataStore path, which requires DataStore<T> and ignores shouldCancel.
  */
 template <typename T>
-Result<> FillDataArray(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
+Result<> FillDataArray(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::optional<std::vector<hsize_t>>& start = std::nullopt,
                        const std::optional<std::vector<hsize_t>>& count = std::nullopt, const std::atomic_bool* shouldCancel = nullptr)
 {
   auto& dataArray = dataStructure.getDataRefAs<DataArray<T>>(dataArrayPath);

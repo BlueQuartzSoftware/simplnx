@@ -4,7 +4,7 @@
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 
 #include "simplnx/DataStructure/AbstractListStore.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 
 #include <fmt/format.h>
 #include <fmt/ranges.h>
@@ -339,20 +339,20 @@ public:
 
   /**
    * @brief Throws an error because ListStore cannot read from HDF5.
-   * @param datasetReader The HDF5 DatasetIO (unused)
+   * @param datasetReader The HDF5 H5DatasetIO (unused)
    * @throw std::runtime_error Always throws because HDF5 read is not implemented
    */
-  void readHdf5(const hdf5::DatasetIO& /*datasetReader*/) override
+  void readHdf5(const hdf5::H5DatasetIO& /*datasetReader*/) override
   {
     throw std::runtime_error("ListStore cannot read from HDF5");
   }
 
   /**
    * @brief Throws an error because ListStore cannot write to HDF5.
-   * @param datasetReader The HDF5 DatasetIO (unused)
+   * @param datasetReader The HDF5 H5DatasetIO (unused)
    * @throw std::runtime_error Always throws because HDF5 write is not implemented
    */
-  void writeHdf5(hdf5::DatasetIO& /*datasetReader*/) override
+  void writeHdf5(hdf5::H5DatasetIO& /*datasetReader*/) override
   {
     throw std::runtime_error("ListStore cannot write to HDF5");
   }

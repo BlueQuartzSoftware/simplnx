@@ -16,7 +16,7 @@ class IDataStoreFormatResolver;
 
 namespace hdf5
 {
-class FileIO;
+class H5FileIO;
 }
 
 namespace dream3d
@@ -33,7 +33,7 @@ namespace dream3d::detail
  * @param metadata Records deferred image values and the source paths of relocated statistics arrays.
  * @return Metadata and original disk-import diagnostics.
  */
-SIMPLNX_EXPORT Result<DataStructure> ImportMetadata(const hdf5::FileIO& fileReader, std::shared_ptr<const IDataStoreFormatResolver> resolver, NeutralMetadataHandout& metadata);
+SIMPLNX_EXPORT Result<DataStructure> ImportMetadata(const hdf5::H5FileIO& fileReader, std::shared_ptr<const IDataStoreFormatResolver> resolver, NeutralMetadataHandout& metadata);
 
 /**
  * @brief Materializes exact imported leaf paths from one open DREAM3D file.
@@ -42,6 +42,6 @@ SIMPLNX_EXPORT Result<DataStructure> ImportMetadata(const hdf5::FileIO& fileRead
  * @param importedLeafPaths Identifies only the imported leaves from this file.
  * @return Finalizer and eager-load warnings or the first contextual error.
  */
-SIMPLNX_EXPORT Result<> MaterializeImportedPaths(DataStructure& preparedStructure, const hdf5::FileIO& fileReader, const std::vector<DataPath>& importedLeafPaths);
+SIMPLNX_EXPORT Result<> MaterializeImportedPaths(DataStructure& preparedStructure, const hdf5::H5FileIO& fileReader, const std::vector<DataPath>& importedLeafPaths);
 } // namespace dream3d::detail
 } // namespace nx::core

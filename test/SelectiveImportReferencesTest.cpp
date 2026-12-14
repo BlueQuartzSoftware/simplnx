@@ -24,7 +24,7 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 #include <H5Dpublic.h>
 #include <H5Ppublic.h>
@@ -1009,7 +1009,7 @@ void RequireAliasParents(const DataObject& object, std::vector<DataObject::IdTyp
  * @param expected Supplies the literal value oracle.
  */
 template <usize Count>
-void RequireAliasFileValues(const hdf5::FileIO& file, const DataPath& path, const std::array<int32, Count>& expected)
+void RequireAliasFileValues(const hdf5::H5FileIO& file, const DataPath& path, const std::array<int32, Count>& expected)
 {
   const auto fileId = file.getId();
   const std::lock_guard lock(hdf5::support::ApiLock());
@@ -1125,7 +1125,7 @@ TEST_CASE("C8 distinct paths to a shared array retain independent destination co
   RequireAliasParents(*sharedPtr, {firstPtr->getId(), secondPtr->getId()});
   const ImportReferenceFile file(source, "SharedArrayAliases");
   {
-    const auto reader = hdf5::FileIO::ReadFile(file.path);
+    const auto reader = hdf5::H5FileIO::ReadFile(file.path);
     REQUIRE(reader.isValid());
     RequireAliasFileValues(reader, firstArrayPath, k_AliasValues);
     RequireAliasFileValues(reader, secondArrayPath, k_AliasValues);
@@ -1248,7 +1248,7 @@ TEST_CASE("C8 shared group paths retain independent destination groups and child
   RequireAliasParents(*childPtr, {sharedGroupPtr->getId()});
   const ImportReferenceFile file(source, "SharedGroupAliases");
   {
-    const auto reader = hdf5::FileIO::ReadFile(file.path);
+    const auto reader = hdf5::H5FileIO::ReadFile(file.path);
     REQUIRE(reader.isValid());
     RequireAliasFileValues(reader, firstChildPath, k_AliasValues);
     RequireAliasFileValues(reader, secondChildPath, k_AliasValues);
@@ -1364,7 +1364,7 @@ const std::vector<DataPath> k_AliasControlSelection{DataPath({"First"}), DataPat
 
 void RequireAliasControlFile(const ImportReferenceFile& file)
 {
-  const auto reader = hdf5::FileIO::ReadFile(file.path);
+  const auto reader = hdf5::H5FileIO::ReadFile(file.path);
   REQUIRE(reader.isValid());
   RequireAliasFileValues(reader, DataPath({"First", "Shared"}), k_AliasValues);
   RequireAliasFileValues(reader, DataPath({"Second", "Shared"}), k_AliasValues);

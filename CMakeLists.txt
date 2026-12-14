@@ -698,11 +698,11 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/DeflateEligibility.hpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp
 
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/DatasetIO.hpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/FileIO.hpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/ContainerIO.hpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/GroupIO.hpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/ObjectIO.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5FileIO.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5ContainerIO.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5ObjectIO.hpp
 
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/Text/CsvParser.hpp
 )
@@ -926,11 +926,11 @@ set(SIMPLNX_SRCS
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/ParallelChunkCodec.cpp
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/BoundedChunkRead.cpp
 
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/DatasetIO.cpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/FileIO.cpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/ContainerIO.cpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/GroupIO.cpp
-  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/ObjectIO.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5DatasetIO.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5FileIO.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5ContainerIO.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5GroupIO.cpp
+  ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/HDF5/IO/H5ObjectIO.cpp
 
   ${SIMPLNX_SOURCE_DIR}/Utilities/Parsing/Text/CsvParser.cpp
 

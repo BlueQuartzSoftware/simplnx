@@ -7,7 +7,7 @@
 
 #include "simplnx/Common/Bit.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 
 #include <algorithm>
 #include <fmt/core.h>
@@ -1086,7 +1086,7 @@ public:
    * @param dataset HDF5 dataset to read.
    * @return Error from the HDF5 read.
    */
-  Result<> readHdf5(const hdf5::DatasetIO& dataset) override
+  Result<> readHdf5(const hdf5::H5DatasetIO& dataset) override
   {
     return dataset.readIntoSpan(createSpan());
   }
@@ -1096,9 +1096,9 @@ public:
    * @param dataset HDF5 dataset to write.
    * @return Error from the HDF5 write.
    */
-  Result<> writeHdf5(hdf5::DatasetIO& dataset) const override
+  Result<> writeHdf5(hdf5::H5DatasetIO& dataset) const override
   {
-    hdf5::DatasetIO::DimsType dims(m_TupleShape.begin(), m_TupleShape.end());
+    hdf5::H5DatasetIO::DimsType dims(m_TupleShape.begin(), m_TupleShape.end());
     dims.insert(dims.end(), m_ComponentShape.begin(), m_ComponentShape.end());
     nonstd::span<const T> span = createSpan();
     return dataset.writeSpan(dims, span);

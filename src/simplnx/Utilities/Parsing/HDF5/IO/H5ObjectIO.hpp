@@ -29,8 +29,8 @@
  */
 namespace nx::core::hdf5
 {
-class FileIO;
-class GroupIO;
+class H5FileIO;
+class H5GroupIO;
 
 /**
  * @namespace support
@@ -48,13 +48,13 @@ SIMPLNX_EXPORT std::mutex& ApiLock();
 } // namespace support
 
 /**
- * @class ObjectIO
+ * @class H5ObjectIO
  * @brief Base wrapper for one HDF5 file, group, or dataset object.
  *
  * Public HDF5 operations use support::ApiLock(). A public wrapper method must
  * not run while the caller holds that nonrecursive lock.
  */
-class SIMPLNX_EXPORT ObjectIO
+class SIMPLNX_EXPORT H5ObjectIO
 {
 public:
   /**
@@ -76,17 +76,17 @@ public:
   using DimsType = std::vector<usize>;
 
   /**
-   * @brief Constructs an invalid ObjectIO.
+   * @brief Constructs an invalid H5ObjectIO.
    */
-  ObjectIO();
+  H5ObjectIO();
 
-  ObjectIO(const ObjectIO& other) = delete;
-  ObjectIO& operator=(const ObjectIO& other) = delete;
+  H5ObjectIO(const H5ObjectIO& other) = delete;
+  H5ObjectIO& operator=(const H5ObjectIO& other) = delete;
 
   /**
-   * @brief Destroys the wrapper. ObjectIO owns no HDF5 id. Each derived wrapper closes its own id.
+   * @brief Destroys the wrapper. H5ObjectIO owns no HDF5 id. Each derived wrapper closes its own id.
    */
-  virtual ~ObjectIO() noexcept;
+  virtual ~H5ObjectIO() noexcept;
 
   /**
    * @brief Tests whether this wrapper has a valid target.
@@ -366,16 +366,16 @@ public:
   std::filesystem::path getFilePath() const;
 
   /**
-   * @brief Returns the parent FileIO.
+   * @brief Returns the parent H5FileIO.
    * @return Parent pointer, or null when this object is a file.
    */
-  virtual FileIO* parentFile() const;
+  virtual H5FileIO* parentFile() const;
 
   /**
-   * @brief Returns a pointer to the parent GroupIO. Returns null if there is no known parent.
-   * @return GroupIO*
+   * @brief Returns a pointer to the parent H5GroupIO. Returns null if there is no known parent.
+   * @return H5GroupIO*
    */
-  // GroupIO* parentGroup() const;
+  // H5GroupIO* parentGroup() const;
 
   /**
    * @brief Returns or opens the HDF5 object ID.
@@ -406,20 +406,20 @@ protected:
   /**
    * @brief Moves the file path, object name and parent id. Each derived wrapper moves its own id handle.
    *
-   * Protected so that a wrapper cannot be moved through an ObjectIO reference: that would move the metadata
+   * Protected so that a wrapper cannot be moved through an H5ObjectIO reference: that would move the metadata
    * without the id, and the destination would then name one object and write to another.
    * @param other The wrapper to move from.
    */
-  ObjectIO(ObjectIO&& other) noexcept;
+  H5ObjectIO(H5ObjectIO&& other) noexcept;
 
   /**
    * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
    *
-   * Protected for the same reason as the move constructor. Move a FileIO, GroupIO or DatasetIO as its own type.
+   * Protected for the same reason as the move constructor. Move a H5FileIO, H5GroupIO or H5DatasetIO as its own type.
    * @param other The wrapper to move from.
    * @return This wrapper.
    */
-  ObjectIO& operator=(ObjectIO&& other) noexcept;
+  H5ObjectIO& operator=(H5ObjectIO&& other) noexcept;
 
   /**
    * @brief Deletes the named attribute if the object has one.
@@ -500,13 +500,13 @@ protected:
    * @param filepath Specifies the HDF5 file.
    * @param objectPath Specifies the object path.
    */
-  ObjectIO(std::filesystem::path filepath, std::string objectPath);
+  H5ObjectIO(std::filesystem::path filepath, std::string objectPath);
   /**
    * @brief Creates a wrapper from a parent ID and child name.
    * @param parentId Specifies the parent HDF5 object.
    * @param objectName Specifies the child object name.
    */
-  ObjectIO(hid_t parentId, std::string objectName);
+  H5ObjectIO(hid_t parentId, std::string objectName);
 
   /**
    * @brief Sets the target HDF5 file path.

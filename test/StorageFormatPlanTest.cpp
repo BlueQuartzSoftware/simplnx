@@ -28,7 +28,7 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 #include <algorithm>
 #include <iterator>
@@ -155,7 +155,7 @@ struct ScopedTempFile
 
 void CreateLargeMetadataFile(const fs::path& filePath)
 {
-  hdf5::FileIO fileWriter = hdf5::FileIO::WriteFile(filePath);
+  hdf5::H5FileIO fileWriter = hdf5::H5FileIO::WriteFile(filePath);
   REQUIRE(fileWriter.isValid());
   auto fileWriterFileVersionWriteResult = fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(fileWriterFileVersionWriteResult);
@@ -562,7 +562,7 @@ Int32ArrayType* CreateImportPolicyArray(DataStructure& dataStructure, const Data
  * @param expected Supplies literal values independent of import output.
  */
 template <usize Count>
-void CheckImportPolicyFileArray(const hdf5::FileIO& fileReader, const DataPath& path, const std::array<int32, Count>& expected)
+void CheckImportPolicyFileArray(const hdf5::H5FileIO& fileReader, const DataPath& path, const std::array<int32, Count>& expected)
 {
   const auto fileId = fileReader.getId();
   const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
@@ -593,7 +593,7 @@ void WriteImportPolicyFile(const fs::path& path)
   const auto writeResult = dream3d::WriteFile(path, source);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   {
-    const auto fileReader = hdf5::FileIO::ReadFile(path);
+    const auto fileReader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(fileReader.isValid());
     CheckImportPolicyFileArray(fileReader, k_ImportPolicyFirst, k_ImportPolicyFirstValues);
     CheckImportPolicyFileArray(fileReader, k_ImportPolicySecond, k_ImportPolicySecondValues);
@@ -1317,7 +1317,7 @@ public:
    * @param reader Supplies the closed-and-reopened source fixture.
    * @return Completed-read warning or the deliberate second-leaf or duplicate-call error.
    */
-  Result<> onImportFinalize(DataStructure& structure, const std::vector<DataPath>& paths, const hdf5::FileIO& reader) override
+  Result<> onImportFinalize(DataStructure& structure, const std::vector<DataPath>& paths, const hdf5::H5FileIO& reader) override
   {
     ++calls;
     if(calls != 1)
@@ -1423,7 +1423,7 @@ void WriteC8FinalizerFile(const fs::path& path)
   auto write = dream3d::WriteFile(path, source);
   SIMPLNX_RESULT_REQUIRE_VALID(write);
   {
-    const auto reader = hdf5::FileIO::ReadFile(path);
+    const auto reader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(reader.isValid());
     CheckImportPolicyFileArray(reader, k_ImportPolicyFirst, k_ImportPolicyFirstValues);
     CheckImportPolicyFileArray(reader, k_ImportPolicySecond, k_ImportPolicySecondValues);
@@ -1440,7 +1440,7 @@ void WriteC8FinalizerFile(const fs::path& path)
 void WriteC8LegacyPlanWarningFile(const fs::path& path)
 {
   {
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     REQUIRE(file.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str()).valid());
     auto containers = file.createGroup("DataContainers");
@@ -1461,7 +1461,7 @@ void WriteC8LegacyPlanWarningFile(const fs::path& path)
     REQUIRE(unsupported.writeStringAttribute(constants::k_ObjectTypeTag, "UnsupportedLegacyObject").valid());
   }
   {
-    const auto reader = hdf5::FileIO::ReadFile(path);
+    const auto reader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(reader.isValid());
     const auto fileId = reader.getId();
     const std::lock_guard lock(hdf5::support::ApiLock());
@@ -1571,7 +1571,7 @@ TEST_CASE("C8 single active finalizer observes complete plans and exact leaves o
   CHECK(stringsPtr->values() == std::vector<std::string>{"first", "last"});
   CHECK(destination.getAllDataPaths().size() == 6);
   const auto idsBeforeDuplicate = destination.getAllDataObjectIds();
-  const auto reader = hdf5::FileIO::ReadFile(context.file.path);
+  const auto reader = hdf5::H5FileIO::ReadFile(context.file.path);
   auto duplicate = manager->onImportFinalize(destination, manager->expected_leaves, reader);
   REQUIRE(duplicate.invalid());
   REQUIRE(duplicate.errors().size() == 1);

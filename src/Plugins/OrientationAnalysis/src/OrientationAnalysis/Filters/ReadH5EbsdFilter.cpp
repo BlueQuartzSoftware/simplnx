@@ -15,8 +15,8 @@
 #include "simplnx/Filter/Actions/UpdateImageGeomAction.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <EbsdLib/IO/HKL/CtfFields.h>
 #include <EbsdLib/IO/HKL/H5CtfVolumeReader.h>
@@ -248,7 +248,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   // Check which selected slices hold each selected array. An optional array that no selected slice holds is not
   // created. An array that only some of the selected slices hold is an error, because the other slices would be left
   // without data. The datasets that Euler Angles and Phases are read from are required in every selected slice.
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
   if(!file.isValid())
   {
     return MakePreflightErrorResult(k_CannotOpenFileForArrayCheck, fmt::format("Could not open '{}' to check which selected slices hold the selected arrays.", pReadH5EbsdFilterValue.input_file_path));
@@ -262,7 +262,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     for(usize offset = 0; offset < imageGeomDims[2]; ++offset)
     {
       const int64 slice = static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + static_cast<int64>(offset);
-      if(!hdf5::DatasetIO(file.getId(), fmt::format("{}/{}/{}", slice, ebsdlib::H5Ebsd::Data.view(), datasetName)).exists())
+      if(!hdf5::H5DatasetIO(file.getId(), fmt::format("{}/{}/{}", slice, ebsdlib::H5Ebsd::Data.view(), datasetName)).exists())
       {
         if(missingCount == 0)
         {

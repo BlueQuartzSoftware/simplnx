@@ -1,7 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <hdf5.h>
 
@@ -17,7 +17,7 @@
  * @brief Test-only HDF5 virtual file driver whose close or write callback reports a failure while armed.
  *
  * Writers must report a file whose final close failed (for example, a last flush that hits a full disk). Real disks cannot be made to
- * fail on demand, so tests install this driver through hdf5::FileIO::SetFaplConfigurator(). It reads and writes through stdio like the
+ * fail on demand, so tests install this driver through hdf5::H5FileIO::SetFaplConfigurator(). It reads and writes through stdio like the
  * default driver. While the close failure is armed, its close callback still releases the file but returns a failure and counts it.
  * While the write failure is armed, its write callback writes nothing and returns a failure.
  *
@@ -222,18 +222,18 @@ inline int32_t WriteFailureCount()
 
 /**
  * @class DriverRouteGuard
- * @brief Routes every file that FileIO creates or opens through the driver for the guard's lifetime, without arming a failure.
+ * @brief Routes every file that H5FileIO creates or opens through the driver for the guard's lifetime, without arming a failure.
  */
 class DriverRouteGuard
 {
 public:
   /**
-   * @brief Installs the driver through FileIO::SetFaplConfigurator().
+   * @brief Installs the driver through H5FileIO::SetFaplConfigurator().
    * @param driverId Identifier from RegisterFailCloseVfd(); the caller checks that it is valid.
    */
   explicit DriverRouteGuard(hid_t driverId)
   {
-    hdf5::FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
+    hdf5::H5FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
   }
 
   /**
@@ -241,7 +241,7 @@ public:
    */
   ~DriverRouteGuard() noexcept
   {
-    hdf5::FileIO::SetFaplConfigurator({});
+    hdf5::H5FileIO::SetFaplConfigurator({});
   }
 
   DriverRouteGuard(const DriverRouteGuard&) = delete;
@@ -282,7 +282,7 @@ public:
 
 /**
  * @class FailCloseArmGuard
- * @brief Routes every file that FileIO creates or opens through the driver and arms its close failure for the guard's lifetime.
+ * @brief Routes every file that H5FileIO creates or opens through the driver and arms its close failure for the guard's lifetime.
  *
  * Construct it only around the call under test: files opened while it lives use the driver, and every driver close fails until it is
  * destroyed. The destructor disarms the driver and removes the configurator, even when the call under test throws.
@@ -291,12 +291,12 @@ class FailCloseArmGuard
 {
 public:
   /**
-   * @brief Installs the driver through FileIO::SetFaplConfigurator() and arms the close failure.
+   * @brief Installs the driver through H5FileIO::SetFaplConfigurator() and arms the close failure.
    * @param driverId Identifier from RegisterFailCloseVfd(); the caller checks that it is valid.
    */
   explicit FailCloseArmGuard(hid_t driverId)
   {
-    hdf5::FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
+    hdf5::H5FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
     SCloseArmed.store(true);
   }
 
@@ -306,7 +306,7 @@ public:
   ~FailCloseArmGuard() noexcept
   {
     SCloseArmed.store(false);
-    hdf5::FileIO::SetFaplConfigurator({});
+    hdf5::H5FileIO::SetFaplConfigurator({});
   }
 
   FailCloseArmGuard(const FailCloseArmGuard&) = delete;
