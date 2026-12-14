@@ -120,13 +120,16 @@ when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another clo
 
 - Hold `support::ApiLock()` whenever a handle closes an id. Declare handles after the lock guard when possible
   so they close under the HDF5 lock on return or exception. If a handle must stay open across a call that takes the
-  HDF5 lock, close it in a scope guard that takes the HDF5 lock on every return path.
+  HDF5 lock, use a scope guard that takes the lock and calls `closeAndRelease()` on every return path.
 - The HDF5 lock is not recursive. Wrapper methods such as `getId()` and most free functions that access HDF5 ids in
   `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
   `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
   lock, call it outside the block or use its `...Locked` variant where one exists.
-- A handle whose close fails keeps the id when HDF5 keeps it open, so a later `close()` or the destructor can still
-  release it. Move file, group and dataset wrappers as their own types. Both `H5ObjectIO` and `H5ContainerIO` protect
+- Explicit `close()` retains an id HDF5 leaves valid so the caller can retry. On destruction or move replacement,
+  file, group and dataset wrappers and `ChunkedDataInfo` skip locking when empty. Otherwise they take the lock
+  and call `closeAndRelease()` once per owned id. HDF5 can leave a refused id open. The member is empty before
+  unlocking, so its destructor or assignment cannot retry outside the lock.
+- Move file, group and dataset wrappers as their own types. Both `H5ObjectIO` and `H5ContainerIO` protect
   their moves because the base classes transfer metadata without the identifier.
 - For writes, see
   [Check the file close and the stream state before you report a successful write](#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write).
@@ -158,7 +161,7 @@ path silences HDF5 errors for the whole application.
   `H5IdHandle.hpp`, including raw closes in scope guards. The `#if 0` blocks in `H5DatasetIO.cpp` and `H5DatasetIO.hpp`
   still contain raw closes, but those blocks are not compiled.
 - `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`, except in tests that install a counting error handler to check
-  that HDF5 error output stays silent.
+  that HDF5 error output stays silent or that a failed close holds the HDF5 lock.
 - A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a
   handle or wrapper at once.
 - A handle that can close an id outside the HDF5 lock, or a call inside the locked block to a function that takes the HDF5 lock.

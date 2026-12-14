@@ -10,7 +10,7 @@ namespace nx::core::hdf5
  * @brief Owns one HDF5 id and closes it with CloserT when the handle goes out of scope.
  *
  * The handle never takes support::ApiLock(). Hold the HDF5 lock whenever the handle closes its id in close(),
- * in move assignment or when the handle is destroyed.
+ * in closeAndRelease(), in move assignment or when the handle is destroyed.
  * @tparam CloserT Function object that closes the id and returns the HDF5 status.
  */
 template <class CloserT>
@@ -30,12 +30,12 @@ public:
   }
 
   /**
-   * @brief Closes the owned id, if any, and discards the result. Call close() first when the result matters, for example after a write.
+   * @brief Attempts one close of the owned id, if any, and discards the result. Call close() first when the result matters, for example after a write.
    * If this close fails and HDF5 keeps the id open, the id is given up without being closed.
    */
   ~H5IdHandle() noexcept
   {
-    close();
+    closeAndRelease();
   }
 
   /** @brief Copy construction is disabled because only one handle can own the id. */
@@ -54,7 +54,7 @@ public:
   }
 
   /**
-   * @brief Closes the current id, then takes ownership of the other handle's id.
+   * @brief Attempts one close of the current id, then takes ownership of the other handle's id.
    *
    * Move assignment cannot report a failed close. If HDF5 keeps the current id open after a failed close, that id
    * is given up without being closed. Call close() first and check its status when the result matters.
@@ -65,7 +65,7 @@ public:
   {
     if(this != &other)
     {
-      static_cast<void>(close());
+      closeAndRelease();
       m_Id = other.release();
     }
     return *this;
@@ -119,6 +119,18 @@ public:
     }
     m_Id = H5I_INVALID_HID;
     return status;
+  }
+
+  /**
+   * @brief Attempts one close and gives up ownership even if HDF5 leaves the id open.
+   * @pre The caller holds support::ApiLock() when the handle owns an id.
+   */
+  void closeAndRelease() noexcept
+  {
+    if(isValid())
+    {
+      static_cast<void>(CloserT{}(release()));
+    }
   }
 
 private:

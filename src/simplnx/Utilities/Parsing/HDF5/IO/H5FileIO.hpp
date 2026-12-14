@@ -93,8 +93,7 @@ public:
   H5FileIO& operator=(const H5FileIO& rhs) = delete;
   /**
    * @brief Closes the file this wrapper owns, then takes ownership of the other wrapper's file.
-   * The close skips the holder check of close(), and any close error is discarded. Call close() first when the
-   * result matters.
+   * The terminal close skips the holder check and gives up an id HDF5 refuses to close. Call close() first when the result matters.
    * Takes support::ApiLock() when a file is open, so do not call it while holding the HDF5 lock.
    * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
@@ -102,7 +101,7 @@ public:
   H5FileIO& operator=(H5FileIO&& rhs) noexcept;
 
   /**
-   * @brief Closes the file without the holder check of close() and discards the result.
+   * @brief Attempts one locked file close without the holder check and gives up any id HDF5 leaves open.
    */
   ~H5FileIO() noexcept override;
 
@@ -169,7 +168,7 @@ protected:
 
 private:
   /**
-   * @brief Closes the file without the holder check of close() and discards the result.
+   * @brief Attempts one locked file close without the holder check and gives up any id HDF5 leaves open.
    * Takes support::ApiLock() when the file is open.
    */
   void closeUnchecked() noexcept;

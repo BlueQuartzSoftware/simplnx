@@ -33,15 +33,32 @@ class H5ContainerIO;
  * @struct ChunkedDataInfo
  * @brief Holds the handles that incremental chunk reads and writes use.
  *
- * The handles close when the struct is destroyed, so destroy it while holding support::ApiLock(),
- * or call H5DatasetIO::CloseChunkedDataset(), which takes the HDF5 lock, closes them and reports a failed dataset close.
+ * Destruction and move replacement take support::ApiLock() if any handle is owned. The caller must leave the lock free in that case.
  * Call CloseChunkedDataset() after writing chunks: destroying the struct discards the close result.
  */
 struct SIMPLNX_EXPORT ChunkedDataInfo
 {
+  /** @brief Creates an empty set of chunk handles. */
+  ChunkedDataInfo() noexcept = default;
+  /** @brief Transfers all handles and leaves the source empty. */
+  ChunkedDataInfo(ChunkedDataInfo&&) noexcept = default;
+  /** @brief Attempts one locked close per owned id before taking the source handles. Self-assignment keeps the handles. */
+  ChunkedDataInfo& operator=(ChunkedDataInfo&& other) noexcept;
+  /** @brief Attempts one locked close per owned id, giving up any id HDF5 leaves open. */
+  ~ChunkedDataInfo() noexcept;
+
+  /** @brief Chunk handles have a single owner. */
+  ChunkedDataInfo(const ChunkedDataInfo&) = delete;
+  /** @brief Chunk handles have a single owner. */
+  ChunkedDataInfo& operator=(const ChunkedDataInfo&) = delete;
+
   DatatypeIdHandle data_type;     ///< Copy of the native element type.
   DatasetIdHandle dataset_id;     ///< Second reference to the wrapper's dataset.
   DataspaceIdHandle dataspace_id; ///< Dataspace of the full dataset.
+
+private:
+  /** @brief Takes support::ApiLock() only when needed and empties all handles after one attempt each. */
+  void closeUnchecked() noexcept;
 };
 
 /**
@@ -79,7 +96,7 @@ public:
   H5DatasetIO& operator=(const H5DatasetIO& rhs) = delete;
   /**
    * @brief Closes the dataset this wrapper owns, then takes ownership of the other wrapper's dataset.
-   * Any close error is discarded. Call close() first when the result matters.
+   * The terminal close gives up an id HDF5 refuses to close. Call close() first when the result matters.
    * Takes support::ApiLock() when a dataset is open, so do not call it while holding the HDF5 lock.
    * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
@@ -87,7 +104,7 @@ public:
   H5DatasetIO& operator=(H5DatasetIO&& rhs) noexcept;
 
   /**
-   * @brief Releases the HDF5 dataset.
+   * @brief Attempts one locked dataset close and gives up any id HDF5 leaves open.
    */
   ~H5DatasetIO() noexcept override;
 
@@ -283,12 +300,12 @@ public:
   template <typename T>
   Result<ChunkedDataInfo> initChunkedDataset(const DimsType& dims, const DimsType& chunkDims) const;
   /**
-   * @brief Closes the handles from initChunkedDataset() and leaves datasetInfo empty.
+   * @brief Closes the handles from initChunkedDataset() and reports a failed dataset close.
    *
    * When datasetInfo holds the last reference to the dataset (the wrapper was closed first), HDF5 writes the cached
    * chunks during this close, so a failed dataset close is reported. Close failures of the dataspace and the
    * datatype are not reported. If HDF5 keeps an id open after a failed close, datasetInfo keeps that handle, and
-   * destroying it (under the HDF5 lock) tries the close again.
+   * its destructor takes the HDF5 lock for a final close attempt.
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    * @param datasetInfo The handles to close.
    * @return Success, or -20624 if the dataset close fails.
@@ -362,6 +379,9 @@ private:
    * @pre The caller holds support::ApiLock().
    */
   hid_t createOrOpenDatasetLocked(hid_t typeId, hid_t dataspaceId, hid_t propertiesId) const;
+
+  /** @brief Takes support::ApiLock() only for an owned dataset and gives up the id after one close attempt. */
+  void closeUnchecked() noexcept;
 
   mutable DatasetIdHandle m_DatasetId;
   int32 m_CompressionLevel = 0;

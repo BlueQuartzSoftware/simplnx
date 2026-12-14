@@ -99,7 +99,7 @@ H5GroupIO& H5GroupIO::operator=(H5GroupIO&& other) noexcept
 {
   if(this != &other)
   {
-    static_cast<void>(H5GroupIO::close());
+    closeUnchecked();
     m_GroupId = std::move(other.m_GroupId);
     H5ContainerIO::operator=(std::move(other));
   }
@@ -108,7 +108,7 @@ H5GroupIO& H5GroupIO::operator=(H5GroupIO&& other) noexcept
 
 H5GroupIO::~H5GroupIO() noexcept
 {
-  static_cast<void>(H5GroupIO::close());
+  closeUnchecked();
 }
 
 hid_t H5GroupIO::open() const
@@ -140,9 +140,17 @@ void H5GroupIO::storeId(hid_t id) const
   m_GroupId = GroupIdHandle{id};
 }
 
+void H5GroupIO::closeUnchecked() noexcept
+{
+  if(m_GroupId.isValid())
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    m_GroupId.closeAndRelease();
+  }
+}
+
 Result<> H5GroupIO::close()
 {
-  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_GroupId.isValid())
   {
     herr_t status = 0;

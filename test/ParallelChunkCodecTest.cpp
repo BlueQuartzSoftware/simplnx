@@ -71,9 +71,16 @@ struct CodecDataset
     file.close();
   }
 
-  ~CodecDataset()
+  /** @brief Attempts one locked close per owned id and gives up any id HDF5 leaves open. */
+  ~CodecDataset() noexcept
   {
-    close();
+    if(!dataset.isValid() && !file.isValid())
+    {
+      return;
+    }
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    dataset.closeAndRelease();
+    file.closeAndRelease();
   }
 };
 
@@ -2431,7 +2438,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   DatatypeIdHandle copiedType;
   const auto closeType = MakeScopeGuard([&copiedType]() noexcept {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    copiedType.close();
+    copiedType.closeAndRelease();
   });
   {
     std::lock_guard lock(support::ApiLock());

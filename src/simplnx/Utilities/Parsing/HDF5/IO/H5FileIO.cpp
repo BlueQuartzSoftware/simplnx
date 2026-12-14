@@ -166,7 +166,7 @@ void H5FileIO::closeUnchecked() noexcept
   if(m_FileId.isValid())
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    static_cast<void>(m_FileId.close());
+    m_FileId.closeAndRelease();
   }
 }
 

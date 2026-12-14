@@ -142,6 +142,34 @@ namespace nx::core::hdf5
 {
 constexpr int64 k_DimensionMismatchError = -5138;
 
+ChunkedDataInfo::~ChunkedDataInfo() noexcept
+{
+  closeUnchecked();
+}
+
+ChunkedDataInfo& ChunkedDataInfo::operator=(ChunkedDataInfo&& other) noexcept
+{
+  if(this != &other)
+  {
+    closeUnchecked();
+    dataset_id = std::move(other.dataset_id);
+    dataspace_id = std::move(other.dataspace_id);
+    data_type = std::move(other.data_type);
+  }
+  return *this;
+}
+
+void ChunkedDataInfo::closeUnchecked() noexcept
+{
+  if(dataset_id.isValid() || dataspace_id.isValid() || data_type.isValid())
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    dataset_id.closeAndRelease();
+    dataspace_id.closeAndRelease();
+    data_type.closeAndRelease();
+  }
+}
+
 H5DatasetIO::H5DatasetIO() = default;
 
 H5DatasetIO::H5DatasetIO(hid_t parentId, const std::string& dataName)
@@ -153,7 +181,7 @@ H5DatasetIO::H5DatasetIO(H5DatasetIO&& other) noexcept = default;
 
 H5DatasetIO::~H5DatasetIO() noexcept
 {
-  static_cast<void>(H5DatasetIO::close());
+  closeUnchecked();
 }
 
 hid_t H5DatasetIO::storedId() const
@@ -167,9 +195,17 @@ void H5DatasetIO::storeId(hid_t id) const
   m_DatasetId = DatasetIdHandle{id};
 }
 
+void H5DatasetIO::closeUnchecked() noexcept
+{
+  if(m_DatasetId.isValid())
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    m_DatasetId.closeAndRelease();
+  }
+}
+
 Result<> H5DatasetIO::close()
 {
-  // An empty wrapper returns without locking, so it can be destroyed inside a block that already holds support::ApiLock().
   if(m_DatasetId.isValid())
   {
     herr_t status = 0;
@@ -291,7 +327,7 @@ H5DatasetIO& H5DatasetIO::operator=(H5DatasetIO&& rhs) noexcept
     return *this;
   }
 
-  static_cast<void>(H5DatasetIO::close());
+  closeUnchecked();
   m_DatasetId = std::move(rhs.m_DatasetId);
   m_CompressionLevel = rhs.m_CompressionLevel;
   H5ObjectIO::operator=(std::move(rhs));
@@ -1297,8 +1333,9 @@ template <typename T>
 nx::core::Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset(const DimsType& h5Dims, const DimsType& /*chunkDims*/) const
 {
   const std::vector<hsize_t> h5DimsVec(h5Dims.begin(), h5Dims.end());
-  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  // Partial initialization can leave owned handles. Release the lock before their destructor takes it.
   ChunkedDataInfo dataInfo;
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   dataInfo.dataspace_id = DataspaceIdHandle{H5Screate_simple(h5Dims.size(), h5DimsVec.data(), nullptr)};
   if(!dataInfo.dataspace_id.isValid())
   {

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -59,6 +60,13 @@ public:
   {
   }
 
+  /** @brief Adopts the native test file after its path has been stored successfully. */
+  FileOwnershipProbe(const fs::path& path, hdf5::FileIdHandle& file)
+  : H5FileIO(path, file.get())
+  {
+    file.release();
+  }
+
   using H5FileIO::isOpen;
 
   hid_t releaseFileId()
@@ -82,13 +90,47 @@ herr_t CountHdf5Errors(hid_t /*errorStack*/, void* count)
   return 0;
 }
 
-auto InstallCountingHandler(int& count)
+struct CloseObservations
 {
+  usize attempts = 0;
+  usize locked = 0;
+};
+
+/** @brief Records lock ownership on the HDF5 calling thread using a mutex probe from a different thread. */
+herr_t ObserveCloseError(hid_t /*errorStack*/, void* data) noexcept
+{
+  auto& counts = *static_cast<CloseObservations*>(data);
+  ++counts.attempts;
+  try
+  {
+    const bool locked = std::async(std::launch::async, [] {
+                          const std::unique_lock probe(hdf5::support::ApiLock(), std::try_to_lock);
+                          return !probe.owns_lock();
+                        }).get();
+    if(locked)
+    {
+      ++counts.locked;
+    }
+  } catch(...)
+  {
+    // Leave the attempt uncounted as locked if the observer could not run.
+    return -1;
+  }
+  return 0;
+}
+
+/** @brief Installs a test error handler and restores the previous handler and its data on scope exit. */
+auto InstallErrorHandler(H5E_auto2_t handler, void* data)
+{
+  const std::lock_guard lock(hdf5::support::ApiLock());
   H5E_auto2_t previousHandlerPtr = nullptr;
   void* previousDataPtr = nullptr;
   REQUIRE(H5Eget_auto2(H5E_DEFAULT, &previousHandlerPtr, &previousDataPtr) >= 0);
-  REQUIRE(H5Eset_auto2(H5E_DEFAULT, CountHdf5Errors, &count) >= 0);
-  return MakeScopeGuard([previousHandlerPtr, previousDataPtr]() noexcept { H5Eset_auto2(H5E_DEFAULT, previousHandlerPtr, previousDataPtr); });
+  REQUIRE(H5Eset_auto2(H5E_DEFAULT, handler, data) >= 0);
+  return MakeScopeGuard([previousHandlerPtr, previousDataPtr]() noexcept {
+    const std::lock_guard restoreLock(hdf5::support::ApiLock());
+    H5Eset_auto2(H5E_DEFAULT, previousHandlerPtr, previousDataPtr);
+  });
 }
 
 void CheckClosed(auto& handle)
@@ -206,7 +248,7 @@ TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handl
   REQUIRE(file.isValid());
 
   int count = 0;
-  const auto restoreHandler = InstallCountingHandler(count);
+  const auto restoreHandler = InstallErrorHandler(CountHdf5Errors, &count);
   {
     const hdf5::H5ErrorPrintingGuard printingGuard;
     REQUIRE(H5Dopen(file.getId(), "missing", H5P_DEFAULT) < 0);
@@ -223,7 +265,7 @@ TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simp
   REQUIRE(file.isValid());
 
   int count = 0;
-  const auto restoreHandler = InstallCountingHandler(count);
+  const auto restoreHandler = InstallErrorHandler(CountHdf5Errors, &count);
 
   SECTION("H5DatasetIO::open probes a missing dataset")
   {
@@ -569,6 +611,57 @@ TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simpl
   REQUIRE(H5Iis_valid(fileId) == 0);
 }
 
+TEST_CASE("H5FileIO: terminal cleanup holds ApiLock on every failed close", "[simplnx][HDF5][H5FileIO]")
+{
+  const bool replace = GENERATE(false, true);
+  CAPTURE(replace);
+  const auto fixture = MakeWrapperFixture("FileTerminalClose.h5");
+  std::optional<hdf5::H5FileIO> owner;
+  {
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    // A lock attempt in either empty move replacement or empty destruction would deadlock here.
+    auto checkEmptyCleanup = []<class WrapperT>(WrapperT destination) {
+      destination = WrapperT{};
+      REQUIRE_FALSE(destination.isValid());
+    };
+    checkEmptyCleanup(hdf5::H5FileIO{});
+    checkEmptyCleanup(hdf5::H5GroupIO{});
+    checkEmptyCleanup(hdf5::H5DatasetIO{});
+
+    const hdf5::PropertyListIdHandle fapl{H5Pcreate(H5P_FILE_ACCESS)};
+    REQUIRE(fapl.isValid());
+    REQUIRE(H5Pset_fclose_degree(fapl.get(), H5F_CLOSE_SEMI) >= 0);
+    hdf5::FileIdHandle file{H5Fcreate(fixture.path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, fapl.get())};
+    REQUIRE(file.isValid());
+    owner.emplace(FileOwnershipProbe(fixture.path, file));
+  }
+  const hid_t fileId = owner->getId();
+  auto group = owner->createGroup("group");
+  REQUIRE(group.isValid());
+  CloseObservations observations;
+  {
+    const auto restoreHandler = InstallErrorHandler(ObserveCloseError, &observations);
+    if(replace)
+    {
+      *owner = hdf5::H5FileIO{};
+    }
+    else
+    {
+      owner.reset();
+    }
+  }
+  const auto groupClose = group.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(groupClose);
+  const std::lock_guard lock(hdf5::support::ApiLock());
+  // H5F_CLOSE_SEMI left the file open. Reclaim it before checking the observations.
+  REQUIRE(H5Iis_valid(fileId) > 0);
+  hdf5::FileIdHandle file{fileId};
+  REQUIRE(file.close() >= 0);
+  REQUIRE(H5Iis_valid(fileId) == 0);
+  REQUIRE(observations.attempts > 0);
+  REQUIRE(observations.locked == observations.attempts);
+}
+
 TEST_CASE("H5FileIO: close refuses while an object in the file is open", "[simplnx][HDF5][H5FileIO]")
 {
   const auto fixture = MakeWrapperFixture("FileCloseWithOpenChild.h5");
@@ -699,12 +792,36 @@ TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[s
   SIMPLNX_RESULT_REQUIRE_VALID(wrapperCloseResult);
 
   const int32 failuresBefore = unit_test::fail_close_vfd::WriteFailureCount();
-  Result<> closeResult;
+  SECTION("Explicit close reports the failed write")
   {
-    const unit_test::fail_close_vfd::FailWriteArmGuard armGuard;
-    closeResult = hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo.value());
+    Result<> closeResult;
+    {
+      const unit_test::fail_close_vfd::FailWriteArmGuard armGuard;
+      closeResult = hdf5::H5DatasetIO::CloseChunkedDataset(chunkInfo.value());
+    }
+    SIMPLNX_RESULT_REQUIRE_INVALID(closeResult);
+    REQUIRE(closeResult.errors().front().code == -20624);
   }
-  SIMPLNX_RESULT_REQUIRE_INVALID(closeResult);
-  REQUIRE(closeResult.errors().front().code == -20624);
+  SECTION("Terminal close holds the lock when flushing the last dataset reference")
+  {
+    const bool replace = GENERATE(false, true);
+    CAPTURE(replace);
+    std::optional<hdf5::ChunkedDataInfo> owner{std::move(chunkInfo.value())};
+    CloseObservations observations;
+    {
+      const auto restoreHandler = InstallErrorHandler(ObserveCloseError, &observations);
+      const unit_test::fail_close_vfd::FailWriteArmGuard armGuard;
+      if(replace)
+      {
+        *owner = hdf5::ChunkedDataInfo{};
+      }
+      else
+      {
+        owner.reset();
+      }
+    }
+    REQUIRE(observations.attempts > 0);
+    REQUIRE(observations.locked == observations.attempts);
+  }
   REQUIRE(unit_test::fail_close_vfd::WriteFailureCount() > failuresBefore);
 }

@@ -58,7 +58,7 @@ public:
   H5GroupIO& operator=(const H5GroupIO& other) = delete;
   /**
    * @brief Closes the group this wrapper owns, then takes ownership of the other wrapper's group.
-   * Any close error is discarded. Call close() first when the result matters.
+   * The terminal close gives up an id HDF5 refuses to close. Call close() first when the result matters.
    * Takes support::ApiLock() when a group is open, so do not call it while holding the HDF5 lock.
    * @param other The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
@@ -66,7 +66,7 @@ public:
   H5GroupIO& operator=(H5GroupIO&& other) noexcept;
 
   /**
-   * @brief Releases the wrapped HDF5 group.
+   * @brief Attempts one locked group close and gives up any id HDF5 leaves open.
    */
   ~H5GroupIO() noexcept override;
 
@@ -100,6 +100,9 @@ protected:
 
 private:
   friend class H5ContainerIO;
+
+  /** @brief Takes support::ApiLock() only for an owned group and gives up the id after one close attempt. */
+  void closeUnchecked() noexcept;
 
   mutable GroupIdHandle m_GroupId;
 };
