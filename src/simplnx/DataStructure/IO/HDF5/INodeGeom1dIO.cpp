@@ -11,16 +11,16 @@ namespace nx::core::hdf5
 INodeGeom1dIO::INodeGeom1dIO() = default;
 INodeGeom1dIO::~INodeGeom1dIO() noexcept = default;
 
-Result<> INodeGeom1dIO::ReadNodeGeom1dData(DataStructureReader& dataStructureReader, INodeGeometry1D& geometry, const GroupReaderType& parentGroup, const std::string& objectName,
+Result<> INodeGeom1dIO::ReadNodeGeom1dData(DataStructureReader& dataStructureReader, INodeGeometry1D& geometry, const GroupReaderType& parentGroup, const std::string& geometryName,
                                            DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  Result<> result = INodeGeom0dIO::ReadNodeGeom0dData(dataStructureReader, geometry, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = INodeGeom0dIO::ReadNodeGeom0dData(dataStructureReader, geometry, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;
   }
 
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
   geometry.setEdgeListId(ReadDataId(groupReader, io_constants::k_EdgeListTag));
   geometry.setEdgeDataId(ReadDataId(groupReader, io_constants::k_EdgeDataTag));
   geometry.setElementContainingVertId(ReadDataId(groupReader, io_constants::k_ElementContainingVertTag));

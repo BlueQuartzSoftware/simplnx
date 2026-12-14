@@ -110,26 +110,26 @@ usize INodeGeometry3D::getNumberOfPolyhedra() const
   return polyhedraPtr == nullptr ? 0 : polyhedraPtr->getNumberOfTuples();
 }
 
-void INodeGeometry3D::setCellPointIds(usize polyhedraId, nonstd::span<usize> vertexIds)
+void INodeGeometry3D::setCellPointIds(usize cellId, nonstd::span<usize> vertexIds)
 {
   auto& polyhedra = getPolyhedraRef();
   usize numVerts = getNumberOfVerticesPerCell();
-  const usize offset = polyhedraId * numVerts;
+  const usize offset = cellId * numVerts;
   if(offset + numVerts > polyhedra.getSize())
   {
     return;
   }
   for(usize i = 0; i < numVerts; i++)
   {
-    polyhedra[polyhedraId * numVerts + i] = vertexIds[i];
+    polyhedra[cellId * numVerts + i] = vertexIds[i];
   }
 }
 
-void INodeGeometry3D::getCellPointIds(usize polyhedraId, nonstd::span<usize> vertexIds) const
+void INodeGeometry3D::getCellPointIds(usize cellId, nonstd::span<usize> vertexIds) const
 {
   const auto& polyhedra = getPolyhedraRef();
   usize numVerts = getNumberOfVerticesPerCell();
-  const usize offset = polyhedraId * numVerts;
+  const usize offset = cellId * numVerts;
   if(offset + numVerts > polyhedra.getSize())
   {
     return;
@@ -140,11 +140,11 @@ void INodeGeometry3D::getCellPointIds(usize polyhedraId, nonstd::span<usize> ver
   }
 }
 
-void INodeGeometry3D::getCellCoordinates(usize hexId, nonstd::span<FloatVec3Type> coords) const
+void INodeGeometry3D::getCellCoordinates(usize cellId, nonstd::span<FloatVec3Type> coords) const
 {
   usize numVerts = getNumberOfVerticesPerCell();
   std::vector<usize> vertIds(numVerts, 0);
-  getCellPointIds(hexId, vertIds);
+  getCellPointIds(cellId, vertIds);
   for(usize index = 0; index < numVerts; index++)
   {
     coords[index] = getVertexCoordinate(vertIds[index]);

@@ -32,25 +32,25 @@ public:
    * Returns a Result<> with any errors or warnings encountered during the import process.
    * @param dataStructureReader
    * @param parentGroup
-   * @param attributeMatrixName
+   * @param objectName
    * @param importId
    * @param parentId
    * @param useEmptyDataStore
    * @return Result<>
    */
-  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& attributeMatrixName, DataObject::IdType importId,
+  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false) const override;
 
   /**
    * @brief Attempts to write the AttributeMatrix to HDF5.
    * Returns a Result<> with any errors or warnings encountered during the export process.
    * @param dataStructureWriter
-   * @param dataGroup
+   * @param attributeMatrix
    * @param parentGroup
    * @param importable
    * @return Result<>
    */
-  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& dataGroup, GroupWriterType& parentGroup, bool importable);
+  static Result<> WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& attributeMatrix, GroupWriterType& parentGroup, bool importable);
 
   /**
    * @param Attempts to write the AttributeMatrix to HDF5.

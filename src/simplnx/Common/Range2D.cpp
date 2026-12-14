@@ -16,8 +16,8 @@ Range2D::Range2D(size_t colStart, size_t colEnd, size_t rowStart, size_t rowEnd)
 
 #ifdef SIMPLNX_ENABLE_MULTICORE
 // -----------------------------------------------------------------------------
-Range2D::Range2D(const tbb::blocked_range2d<size_t, size_t>& r)
-: m_Range({{r.cols().begin(), r.cols().end(), r.rows().begin(), r.rows().end()}})
+Range2D::Range2D(const tbb::blocked_range2d<size_t, size_t>& tbbRange)
+: m_Range({{tbbRange.cols().begin(), tbbRange.cols().end(), tbbRange.rows().begin(), tbbRange.rows().end()}})
 {
 }
 #endif

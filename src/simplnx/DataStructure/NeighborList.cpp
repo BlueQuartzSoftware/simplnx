@@ -28,9 +28,9 @@ NeighborList<T>::NeighborList(DataStructure& dataStructure, const std::string& n
 }
 
 template <typename T>
-NeighborList<T>::NeighborList(DataStructure& dataStructure, const std::string& name, const std::shared_ptr<StoreType>& dataStore, IdType importId)
+NeighborList<T>::NeighborList(DataStructure& dataStructure, const std::string& name, const std::shared_ptr<StoreType>& listStore, IdType importId)
 : INeighborList(dataStructure, name, importId)
-, m_Store(dataStore)
+, m_Store(listStore)
 , m_IsAllocated(true)
 , m_InitValue(static_cast<T>(0.0))
 {

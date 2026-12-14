@@ -381,12 +381,12 @@ Result<> CombineGeometryElements(DataStructure& dataStructure, NodeGeomType* out
 } // namespace
 
 // -----------------------------------------------------------------------------
-CombineNodeBasedGeometries::CombineNodeBasedGeometries(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel,
+CombineNodeBasedGeometries::CombineNodeBasedGeometries(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                        CombineNodeBasedGeometriesInputValues* inputValues)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
 , m_ShouldCancel(shouldCancel)
-, m_MessageHandler(msgHandler)
+, m_MessageHandler(messageHandler)
 {
 }
 

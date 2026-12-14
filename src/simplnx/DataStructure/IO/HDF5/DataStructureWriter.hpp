@@ -145,14 +145,14 @@ public:
 
   /**
    * @brief Writes a data structure below an HDF5 group.
-   * @param dataMap Source data structure.
+   * @param dataStructure Source data structure.
    * @param parentGroup Destination HDF5 group.
    * @return Group validation or write errors.
    *
    * The writer stores the next object identifier and identifies the
-   * connectivity caches of dataMap before writing the root map.
+   * connectivity caches of dataStructure before writing the root map.
    */
-  Result<> writeDataStructure(const DataStructure& dataMap, GroupIO& parentGroup);
+  Result<> writeDataStructure(const DataStructure& dataStructure, GroupIO& parentGroup);
 
   /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.

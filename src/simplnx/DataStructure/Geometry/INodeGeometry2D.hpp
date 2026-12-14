@@ -95,10 +95,10 @@ public:
 
   /**
    * @brief Sets the vertex IDs making up the specified face.
-   * @param triId The index of the face to modify
+   * @param faceId The index of the face to modify
    * @param vertexIds The index into the shared vertex list of each vertex
    */
-  void setFacePointIds(usize triId, nonstd::span<usize> vertexIds);
+  void setFacePointIds(usize faceId, nonstd::span<usize> vertexIds);
 
   /**
    * @brief Returns the vertices that make up the specified face.

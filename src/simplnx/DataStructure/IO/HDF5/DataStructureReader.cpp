@@ -17,8 +17,8 @@
 
 namespace nx::core::hdf5
 {
-DataStructureReader::DataStructureReader(DataIOManager* factoryManager, dream3d::DeferredImageMetadataType* deferredImageMetadata)
-: m_IOManager(factoryManager)
+DataStructureReader::DataStructureReader(DataIOManager* ioManager, dream3d::DeferredImageMetadataType* deferredImageMetadata)
+: m_IOManager(ioManager)
 , m_DeferredImageMetadata(deferredImageMetadata)
 {
 }

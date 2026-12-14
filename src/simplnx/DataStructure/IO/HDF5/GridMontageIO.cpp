@@ -20,11 +20,11 @@ std::string GridMontageIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> GridMontageIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> GridMontageIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                                  const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* montagePtr = GridMontage::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  return BaseGroupIO::ReadBaseGroupData(structureReader, *montagePtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* montagePtr = GridMontage::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  return BaseGroupIO::ReadBaseGroupData(dataStructureReader, *montagePtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 Result<> GridMontageIO::WriteData(DataStructureWriter& dataStructureWriter, const GridMontage& montage, GroupWriterType& parentGroup, bool importable)
 {

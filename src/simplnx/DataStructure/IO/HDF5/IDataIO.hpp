@@ -76,12 +76,12 @@ protected:
 
   /**
    * @brief Writes a DataObject ID to an HDF5 group attribute.
-   * @param groupWriter The HDF5 group writer to write to
+   * @param objectWriter The HDF5 group writer to write to
    * @param objectId The ID to write
    * @param tag The attribute tag name to write
    * @return Result<> Result with any errors or warnings
    */
-  static Result<> WriteDataId(ObjectWriterType& groupWriter, const std::optional<DataObject::IdType>& objectId, const std::string& tag);
+  static Result<> WriteDataId(ObjectWriterType& objectWriter, const std::optional<DataObject::IdType>& objectId, const std::string& tag);
 
   /**
    * @brief Writes common DataObject attributes (name, ID, etc.) to HDF5.

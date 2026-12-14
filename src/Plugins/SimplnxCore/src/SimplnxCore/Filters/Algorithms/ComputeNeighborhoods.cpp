@@ -207,11 +207,11 @@ void ComputeNeighborhoods::sendThreadSafeProgressMessage(usize counter)
 }
 
 // -----------------------------------------------------------------------------
-void ComputeNeighborhoods::updateNeighborHood(usize sourceIndex, usize destIndex)
+void ComputeNeighborhoods::updateNeighborHood(usize sourceIndex, usize targetIndex)
 {
   const std::scoped_lock lock(m_Mutex);
   (*m_Neighborhoods)[sourceIndex].inc();
-  m_LocalNeighborhoodList[sourceIndex].push_back(static_cast<int32_t>(destIndex));
+  m_LocalNeighborhoodList[sourceIndex].push_back(static_cast<int32_t>(targetIndex));
 }
 
 // -----------------------------------------------------------------------------

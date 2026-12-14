@@ -285,7 +285,7 @@ IFilter::PreflightResult IFilter::preflight(const DataStructure& data, const Arg
   return implResult;
 }
 
-IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineFilter, const MessageHandler& messageHandler,
+IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler,
                                         const std::atomic_bool& shouldCancel, const ExecutionContext& executionContext) const
 {
   PreflightResult preflightResult = preflight(dataStructure, filterArgs, messageHandler, shouldCancel, executionContext);
@@ -314,7 +314,7 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
   Result<> executeImplResult;
   try
   {
-    executeImplResult = executeImpl(dataStructure, resolvedArgs, pipelineFilter, messageHandler, shouldCancel, executionContext);
+    executeImplResult = executeImpl(dataStructure, resolvedArgs, pipelineNode, messageHandler, shouldCancel, executionContext);
   } catch(const std::bad_alloc&)
   {
     // Convert catchable allocation failures to a pipeline error. Formatting the

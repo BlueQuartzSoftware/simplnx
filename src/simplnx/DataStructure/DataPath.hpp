@@ -23,11 +23,11 @@ class SIMPLNX_EXPORT DataPath
 public:
   /**
    * @brief Attempts to create a DataPath from the given string by splitting it using the given delimiter.
-   * @param string The string to parse into a DataPath
+   * @param inputPath The string to parse into a DataPath
    * @param delimiter The character used to separate path components (default is '/')
    * @return Optional DataPath if parsing succeeds, std::nullopt otherwise
    */
-  static std::optional<DataPath> FromString(std::string_view string, char delimiter = '/');
+  static std::optional<DataPath> FromString(std::string_view inputPath, char delimiter = '/');
 
   /**
    * @brief Default constructor.

@@ -162,7 +162,7 @@ public:
   /**
    * @brief Creates a numeric store for a requested format.
    * @param type Requested format identifier.
-   * @param numericType Numeric value type.
+   * @param dataType Numeric value type.
    * @param tupleShape Tuple dimensions.
    * @param componentShape Component dimensions.
    * @param chunkShapeHint Optional tuple-space chunk dimensions for the selected factory.
@@ -170,7 +170,7 @@ public:
    * @return Owned store from the first manager that handles `type`.
    * @note The built-in in-memory manager supplies a fallback when no manager handles `type`.
    */
-  std::unique_ptr<IDataStore> createDataStore(const std::string& type, DataType numericType, const ShapeType& tupleShape, const ShapeType& componentShape,
+  std::unique_ptr<IDataStore> createDataStore(const std::string& type, DataType dataType, const ShapeType& tupleShape, const ShapeType& componentShape,
                                               const std::optional<ShapeType>& chunkShapeHint = {}, DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default);
 
   /**
@@ -196,14 +196,14 @@ public:
   /**
    * @brief Creates a NeighborList store for a requested format.
    * @param type Requested format identifier.
-   * @param numericType Numeric value type.
+   * @param dataType Numeric value type.
    * @param tupleShape Tuple dimensions.
    * @return Owned list store from the first manager that handles type.
    *
    * If no manager handles type, the built-in in-memory manager provides the
    * fallback store.
    */
-  std::unique_ptr<IListStore> createListStore(const std::string& type, DataType numericType, const ShapeType& tupleShape) const;
+  std::unique_ptr<IListStore> createListStore(const std::string& type, DataType dataType, const ShapeType& tupleShape) const;
 
   /**
    * @brief Creates a typed NeighborList store for a requested format.

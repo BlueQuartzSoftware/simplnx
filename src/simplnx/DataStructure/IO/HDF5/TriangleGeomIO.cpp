@@ -21,11 +21,11 @@ std::string TriangleGeomIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> TriangleGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> TriangleGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                                   const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* geometryPtr = TriangleGeom::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  return INodeGeom2dIO::ReadNodeGeom2dData(structureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* geometryPtr = TriangleGeom::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  return INodeGeom2dIO::ReadNodeGeom2dData(dataStructureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
 Result<> TriangleGeomIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& dataStructureGroup) const

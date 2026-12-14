@@ -30,14 +30,14 @@ protected:
    * @param dataStructureReader
    * @param geometry
    * @param parentGroup
-   * @param geomName
+   * @param geometryName
    * @param importId
    * @param parentId
    * @param useEmptyDataStore = false
    * @return Result<>
    */
-  static Result<> ReadNodeGeom2dData(DataStructureReader& dataStructureReader, INodeGeometry2D& geometry, const GroupReaderType& parentGroup, const std::string& geomName, DataObject::IdType importId,
-                                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false);
+  static Result<> ReadNodeGeom2dData(DataStructureReader& dataStructureReader, INodeGeometry2D& geometry, const GroupReaderType& parentGroup, const std::string& geometryName,
+                                     DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false);
 
   /**
    * @brief Attempts to write the INodeGeometry2D data to HDF5.

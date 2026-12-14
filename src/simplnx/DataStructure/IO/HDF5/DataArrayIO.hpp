@@ -203,16 +203,16 @@ public:
    * @brief Imports a DataArray from its HDF5 dataset.
    * @param dataStructureReader Destination reader context.
    * @param parentGroup HDF5 group that owns the dataset.
-   * @param dataArrayName Dataset and array name.
+   * @param objectName Dataset and array name.
    * @param importId Imported object identifier.
    * @param parentId Optional parent object identifier.
    * @param useEmptyDataStore True for metadata-only import.
    * @return Import warnings or errors.
    */
-  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& dataArrayName, DataObject::IdType importId,
+  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false) const override
   {
-    auto datasetReader = parentGroup.openDataset(dataArrayName);
+    auto datasetReader = parentGroup.openDataset(objectName);
 
     auto typeResult = datasetReader.getDataType();
     if(typeResult.invalid())
@@ -249,40 +249,40 @@ public:
     switch(type)
     {
     case DataType::float32:
-      result = ImportDataArray<float32>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<float32>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::float64:
-      result = ImportDataArray<float64>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<float64>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::int8:
-      result = ImportDataArray<int8>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<int8>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::int16:
-      result = ImportDataArray<int16>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<int16>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::int32:
-      result = ImportDataArray<int32>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<int32>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::int64:
-      result = ImportDataArray<int64>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<int64>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::uint8: {
       if(isBoolArray)
       {
-        result = ImportDataArray<bool>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+        result = ImportDataArray<bool>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
         break;
       }
-      result = ImportDataArray<uint8>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<uint8>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     }
     case DataType::uint16:
-      result = ImportDataArray<uint16>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<uint16>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::uint32:
-      result = ImportDataArray<uint32>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<uint32>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     case DataType::uint64:
-      result = ImportDataArray<uint64>(dataStructureReader.getDataStructure(), datasetReader, dataArrayName, importId, parentId, useEmptyDataStore);
+      result = ImportDataArray<uint64>(dataStructureReader.getDataStructure(), datasetReader, objectName, importId, parentId, useEmptyDataStore);
       break;
     default:
       result = MakeErrorResult(-777, fmt::format("Cannot import numeric dataset '{}' because its type is unsupported.", datasetReader.getObjectPath()));

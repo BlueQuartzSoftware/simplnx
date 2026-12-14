@@ -47,12 +47,12 @@ public:
 
   /**
    * @brief Requires stores to be in memory for parallel work.
-   * @param arrays Stores that must be in memory.
+   * @param stores Stores that must be in memory.
    *
    * Each call preserves a disabled state. Call
    * setParallelizationEnabled(true) to reset the state in a multicore build.
    */
-  void requireStoresInMemory(const AlgorithmStoresType& arrays);
+  void requireStoresInMemory(const AlgorithmStoresType& stores);
 
 protected:
   IParallelAlgorithm();

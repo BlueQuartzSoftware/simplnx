@@ -454,10 +454,10 @@ Result<> GrainMapperReader::readHeaderOnly()
   return {};
 }
 
-herr_t GrainMapperReader::findAvailableDctDatasets(hid_t labDctGid)
+herr_t GrainMapperReader::findAvailableDctDatasets(hid_t parentId)
 {
   // Now check that each of the known data sets exist
-  hid_t dataGid = H5Gopen(labDctGid, constants::k_DataGroupName.c_str(), H5P_DEFAULT);
+  hid_t dataGid = H5Gopen(parentId, constants::k_DataGroupName.c_str(), H5P_DEFAULT);
   if(dataGid < 0)
   {
     return dataGid;

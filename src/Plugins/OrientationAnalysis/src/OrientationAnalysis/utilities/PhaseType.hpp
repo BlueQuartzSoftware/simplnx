@@ -49,10 +49,10 @@ public:
   /**
    * @brief Converts <b>From</b> a std::vector<EnumType> to std::vector<Type>. Useful for
    * writing to/from HDF5 or other streams that do not understand Type
-   * @param types
+   * @param phaseTypeValues
    * @return
    */
-  static TypesType FromVector(std::vector<EnumType>& types);
+  static TypesType FromVector(std::vector<EnumType>& phaseTypeValues);
 
   /**
    * @brief PrimaryStr

@@ -92,16 +92,16 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, cons
   return WriteFile(dataStructure, fileWriter, options);
 }
 
-Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& FileIO)
+Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& fileWriter)
 {
-  return WriteFile(dataStructure, FileIO, WriteOptions{});
+  return WriteFile(dataStructure, fileWriter, WriteOptions{});
 }
 
-Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& FileIO, const WriteOptions& options)
+Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& fileWriter, const WriteOptions& options)
 {
   hdf5::DataStructureWriter dataStructureWriter;
   dataStructureWriter.setWriteOptions(options);
-  auto groupIO = FileIO.createGroup(constants::k_DataStructureTag);
+  auto groupIO = fileWriter.createGroup(constants::k_DataStructureTag);
   return dataStructureWriter.writeDataStructure(dataStructure, groupIO);
 }
 
@@ -270,16 +270,16 @@ Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf
   return result;
 }
 
-Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::GroupIO& groupIO)
+Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::GroupIO& parentGroup)
 {
-  if(!groupIO.isValid())
+  if(!parentGroup.isValid())
   {
     std::string ss = "Failed to write DataStructure to HDF5 group";
     return MakeErrorResult(-700, ss);
   }
-  groupIO.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
+  parentGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
   m_OmittedConnectivityIds = FindConnectivityCaches(dataStructure);
-  return writeDataMap(dataStructure.getDataMap(), groupIO);
+  return writeDataMap(dataStructure.getDataMap(), parentGroup);
 }
 
 bool DataStructureWriter::isOmittedConnectivity(DataObject::IdType objectId) const

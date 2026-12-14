@@ -204,12 +204,12 @@ private:
 
 } // namespace
 
-ComputeKernelAvgMisorientationsDirect::ComputeKernelAvgMisorientationsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
+ComputeKernelAvgMisorientationsDirect::ComputeKernelAvgMisorientationsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                                              const ComputeKernelAvgMisorientationsInputValues* inputValues)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
 , m_ShouldCancel(shouldCancel)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 {
 }
 

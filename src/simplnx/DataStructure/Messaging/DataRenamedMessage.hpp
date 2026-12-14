@@ -23,10 +23,10 @@ public:
    * renamed, its old name, and new name.
    * @param dataStructure
    * @param dataId
-   * @param prevName
+   * @param oldName
    * @param newName
    */
-  DataRenamedMessage(const DataStructure* dataStructure, DataObject::IdType dataId, std::string prevName, std::string newName);
+  DataRenamedMessage(const DataStructure* dataStructure, DataObject::IdType dataId, std::string oldName, std::string newName);
 
   /**
    * @brief Creates a copy of the target DataRenamedMessage.

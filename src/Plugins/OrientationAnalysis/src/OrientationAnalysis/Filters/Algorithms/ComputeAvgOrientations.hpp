@@ -65,13 +65,13 @@ public:
   /**
    * @brief Initializes average-orientation computation.
    * @param dataStructure Provides selected arrays.
-   * @param msgHandler Supplies progress messages.
+   * @param messageHandler Supplies progress messages.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies selected arrays and averaging methods.
    * @pre dataStructure, msgHandler, shouldCancel, and inputValues outlive this
    *      executor.
    */
-  ComputeAvgOrientations(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel, ComputeAvgOrientationsInputValues* inputValues);
+  ComputeAvgOrientations(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, ComputeAvgOrientationsInputValues* inputValues);
   /**
    * @brief Destroys the average-orientation executor.
    */

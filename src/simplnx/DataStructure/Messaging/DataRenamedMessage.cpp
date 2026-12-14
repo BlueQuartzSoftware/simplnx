@@ -6,9 +6,9 @@
 
 using namespace nx::core;
 
-DataRenamedMessage::DataRenamedMessage(const DataStructure* dataStructure, DataObject::IdType identifier, std::string oldName, std::string newName)
+DataRenamedMessage::DataRenamedMessage(const DataStructure* dataStructure, DataObject::IdType dataId, std::string oldName, std::string newName)
 : AbstractDataStructureMessage(dataStructure)
-, m_Id(identifier)
+, m_Id(dataId)
 , m_OldName(std::move(oldName))
 , m_NewName(std::move(newName))
 {

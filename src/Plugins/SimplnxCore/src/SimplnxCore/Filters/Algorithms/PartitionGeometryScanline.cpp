@@ -49,12 +49,12 @@ Result<> WritePartitionGridFeatureIds(Int32AbstractDataStoreType& featureIdsStor
 }
 } // namespace
 
-PartitionGeometryScanline::PartitionGeometryScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
+PartitionGeometryScanline::PartitionGeometryScanline(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                      PartitionGeometryInputValues* inputValues)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
 , m_ShouldCancel(shouldCancel)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 {
 }
 

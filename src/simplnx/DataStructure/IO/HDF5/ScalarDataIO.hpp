@@ -19,29 +19,29 @@ public:
    * Returns a Result<> with any errors or warnings encountered during the process.
    * @param dataStructureReader
    * @param parentGroup
-   * @param scalarName
+   * @param objectName
    * @param importId
    * @param parentId
    * @param useEmptyDataStore = false
    * @return Result<>
    */
-  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& scalarName, DataObject::IdType importId,
+  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                     const std::optional<DataObject::IdType>& parentId, bool /*useEmptyDataStore*/ = false) const override
   {
-    auto datasetReader = parentGroup.openDataset(scalarName);
+    auto datasetReader = parentGroup.openDataset(objectName);
 
     std::array<T, 1> buffer{};
     auto bufferSpan = nonstd::span<T>{buffer};
     Result<> result = datasetReader.readIntoSpan<T>(bufferSpan);
     if(result.invalid())
     {
-      return MakeErrorResult(-458, fmt::format("Failed to read ScalarData: {}", scalarName));
+      return MakeErrorResult(-458, fmt::format("Failed to read ScalarData: {}", objectName));
     }
 
-    ScalarData<T>* scalarPtr = ScalarData<T>::Import(dataStructureReader.getDataStructure(), scalarName, importId, buffer[0], parentId);
+    ScalarData<T>* scalarPtr = ScalarData<T>::Import(dataStructureReader.getDataStructure(), objectName, importId, buffer[0], parentId);
     if(scalarPtr == nullptr)
     {
-      return MakeErrorResult(-459, fmt::format("Failed to read ScalarData '{}'. No data imported", scalarName));
+      return MakeErrorResult(-459, fmt::format("Failed to read ScalarData '{}'. No data imported", objectName));
     }
 
     return {};

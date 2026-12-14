@@ -506,10 +506,10 @@ private:
   ComputeAvgOrientations& m_Algorithm;
 };
 
-ComputeAvgOrientations::ComputeAvgOrientations(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
+ComputeAvgOrientations::ComputeAvgOrientations(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                ComputeAvgOrientationsInputValues* inputValues)
 : m_DataStructure(dataStructure)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 , m_ShouldCancel(shouldCancel)
 , m_InputValues(inputValues)
 , m_Throttle(m_MessageHandler)

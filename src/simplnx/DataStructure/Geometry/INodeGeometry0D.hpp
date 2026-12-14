@@ -125,9 +125,9 @@ public:
   /**
    * @brief Sets the coordinates for the specified vertex ID.
    * @param vertId
-   * @param coords
+   * @param coordinate
    */
-  void setVertexCoordinate(usize vertId, const Vec3<float32>& coords);
+  void setVertexCoordinate(usize vertId, const Vec3<float32>& coordinate);
 
   /**
    * @brief Returns the DataStructure unique ID of the vertex coordinate array

@@ -48,7 +48,7 @@ public:
   bool getEdgeQuad(size_t vertexIndex, MMCellFlag::Edge edge, size_t quadVtxIndices[4], int32_t quadLabels[2], size_t quadNxArrayIndices[2]) const;
   void getVertexPosition(size_t vertexIndex, float position[3]) const;
 
-  MMCellFlag::VertexType cellVertexType(size_t cellArrayIndex) const;
+  MMCellFlag::VertexType cellVertexType(size_t cellMapIndex) const;
 
   // Node type in the shared simplnx NodeType convention: min(distinct corner labels, 4),
   // plus 10 when any corner is exterior padding. This is the same quantity QuickSurfaceMesh
@@ -70,7 +70,7 @@ public:
 
   Cell* getCell(int cellIndex[3]) const;
   Cell* getCell(int i, int j, int k) const;
-  Cell* getCell(size_t cellArrayIndex) const;
+  Cell* getCell(size_t cellMapIndex) const;
 
   void getVertexCellIndex(size_t vertexIndex, int cellIndex[3]) const;
   size_t cellArrayIndex(const int cellIndex[3]) const;
@@ -97,7 +97,7 @@ private:
   // Access cell map
   size_t cellArrayIndex(int i, int j, int k) const;
   void getCornerLabels(const int cellIndex[3], int32_t labels[8]) const;
-  bool isEdgeCrossing(size_t cellArrayIndex, MMCellFlag::Edge edge) const;
+  bool isEdgeCrossing(size_t cellMapIndex, MMCellFlag::Edge edge) const;
   void getEdgeLabels(int cellIndex[3], MMCellFlag::Edge edge, int32_t quadLabels[2], size_t quadNxArrayIndices[2]) const;
   void getEdgeQuadPositions(int cellIndex[3], MMCellFlag::Edge edge, float quadCorners[12]) const;
   void getEdgeQuadVtxIndices(int cellIndex[3], MMCellFlag::Edge edge, size_t quadVtxIndices[4]) const;

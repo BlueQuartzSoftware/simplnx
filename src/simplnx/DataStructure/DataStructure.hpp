@@ -54,11 +54,11 @@ class SIMPLNX_EXPORT DataStructure
 protected:
   /**
    * @brief Registers a factory object and places it under an optional parent.
-   * @param obj Object to register.
+   * @param dataObject Object to register.
    * @param parent Parent identifier, when the object is not a root object.
    * @return True when placement and registration succeed.
    */
-  bool finishAddingObject(const std::shared_ptr<DataObject>& obj, const std::optional<DataObject::IdType>& parent = {});
+  bool finishAddingObject(const std::shared_ptr<DataObject>& dataObject, const std::optional<DataObject::IdType>& parent = {});
 
 public:
   using SignalType = nod::signal<void(DataStructure*, const std::shared_ptr<AbstractDataStructureMessage>&)>;

@@ -74,10 +74,10 @@ Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx:
   return ReadDataMap(dataStructureReader, baseGroup->getDataMap(), groupReader, baseGroup->getId(), useEmptyDataStores);
 }
 
-Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::GroupIO& groupReader, std::optional<DataObject::IdType> parentId,
+Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::GroupIO& parentGroup, std::optional<DataObject::IdType> parentId,
                            bool useEmptyDataStore)
 {
-  auto childrenNames = groupReader.getChildNames();
+  auto childrenNames = parentGroup.getChildNames();
   Result<> result;
   if(childrenNames.empty())
   {
@@ -86,7 +86,7 @@ Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*
 
   for(const auto& childName : childrenNames)
   {
-    auto childResult = dataStructureReader.readObjectFromGroup(groupReader, childName, parentId, useEmptyDataStore);
+    auto childResult = dataStructureReader.readObjectFromGroup(parentGroup, childName, parentId, useEmptyDataStore);
     result = MergeResults(std::move(result), std::move(childResult));
     if(result.invalid())
     {
@@ -109,11 +109,11 @@ Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core
   return WriteDataMap(dataStructureWriter, groupWriter, baseGroup->getDataMap());
 }
 
-Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& h5Group, const DataMap& dataMap)
+Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& groupWriter, const DataMap& dataMap)
 {
   for(const auto& [id, dataObject] : dataMap)
   {
-    Result<> error = dataStructureWriter.writeDataObject(dataObject.get(), h5Group);
+    Result<> error = dataStructureWriter.writeDataObject(dataObject.get(), groupWriter);
     if(error.invalid())
     {
       return error;

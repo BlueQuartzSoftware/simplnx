@@ -21,11 +21,11 @@ std::string TetrahedralGeomIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> TetrahedralGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> TetrahedralGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                                      const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* geometryPtr = TetrahedralGeom::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  return INodeGeom3dIO::ReadNodeGeom3dData(structureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* geometryPtr = TetrahedralGeom::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  return INodeGeom3dIO::ReadNodeGeom3dData(dataStructureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
 Result<> TetrahedralGeomIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& dataStructureGroup) const
