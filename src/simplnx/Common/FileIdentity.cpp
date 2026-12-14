@@ -1,6 +1,7 @@
 #include "FileIdentity.hpp"
 
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <fmt/std.h>
@@ -38,17 +39,23 @@ constexpr int32 k_SizeFailed = -93807;
 constexpr int32 k_IdFailed = -93808;
 constexpr int32 k_DescriptorFailed = -93809;
 
-int64 UnixNanoseconds(LARGE_INTEGER time)
+FileIdentity::Timestamp FileTime(LARGE_INTEGER time)
 {
-  constexpr int64 k_EpochOffset = 116444736000000000LL;
-  return (time.QuadPart - k_EpochOffset) * 100;
+  constexpr int64 k_EpochOffsetSeconds = 11644473600LL;
+  constexpr int64 k_TicksPerSecond = 10000000;
+  return {.seconds = time.QuadPart / k_TicksPerSecond - k_EpochOffsetSeconds, .nanoseconds = static_cast<uint32>(time.QuadPart % k_TicksPerSecond) * 100};
 }
 #else
-int64 UnixNanoseconds(const timespec& time)
+FileIdentity::Timestamp FileTime(const timespec& time)
 {
-  return static_cast<int64>(time.tv_sec) * 1000000000 + time.tv_nsec;
+  return {.seconds = time.tv_sec, .nanoseconds = static_cast<uint32>(time.tv_nsec)};
 }
 #endif
+
+bool SameSizeAndTimes(const FileIdentity& first, const FileIdentity& second) noexcept
+{
+  return first.size == second.size && first.modified == second.modified && first.birth == second.birth;
+}
 } // namespace
 
 Result<FileIdentity> FileIdentity::FromHandle(NativeHandle handle)
@@ -66,10 +73,10 @@ Result<FileIdentity> FileIdentity::FromHandle(NativeHandle handle)
     return MakeErrorResult<FileIdentity>(k_SizeFailed, fmt::format("Could not read the file size. Windows error {}.", GetLastError()));
   }
   identity.size = static_cast<uint64>(size.QuadPart);
-  identity.modified_ns = UnixNanoseconds(basic.LastWriteTime);
+  identity.modified = FileTime(basic.LastWriteTime);
   if(basic.CreationTime.QuadPart != 0)
   {
-    identity.birth_ns = UnixNanoseconds(basic.CreationTime);
+    identity.birth = FileTime(basic.CreationTime);
   }
 
   // A remote server can report NTFS even when its IDs change on reconnect.
@@ -98,20 +105,20 @@ Result<FileIdentity> FileIdentity::FromHandle(NativeHandle handle)
   identity.size = static_cast<uint64>(info.st_size);
   struct statfs volumeInfo{};
 #ifdef __APPLE__
-  identity.modified_ns = UnixNanoseconds(info.st_mtimespec);
-  identity.birth_ns = UnixNanoseconds(info.st_birthtimespec);
+  identity.modified = FileTime(info.st_mtimespec);
+  identity.birth = FileTime(info.st_birthtimespec);
   if(fstatfs(handle, &volumeInfo) == 0 && (volumeInfo.f_flags & MNT_LOCAL) != 0)
   {
     const std::string_view type(volumeInfo.f_fstypename);
     identity.stable_ids = type == "apfs" || type == "hfs" || type == "zfs";
   }
 #else
-  identity.modified_ns = UnixNanoseconds(info.st_mtim);
+  identity.modified = FileTime(info.st_mtim);
 #if defined(STATX_BTIME) && defined(AT_EMPTY_PATH)
   struct statx extended{};
   if(statx(handle, "", AT_EMPTY_PATH, STATX_BTIME, &extended) == 0 && (extended.stx_mask & STATX_BTIME) != 0)
   {
-    identity.birth_ns = extended.stx_btime.tv_sec * 1000000000 + extended.stx_btime.tv_nsec;
+    identity.birth = Timestamp{.seconds = extended.stx_btime.tv_sec, .nanoseconds = extended.stx_btime.tv_nsec};
   }
 #endif
   if(fstatfs(handle, &volumeInfo) == 0)
@@ -166,7 +173,12 @@ Result<FileIdentity> FileIdentity::FromPath(const fs::path& path)
   }
   const auto close = MakeScopeGuard([handle]() noexcept { CloseHandle(handle); });
 #else
-  const int handle = open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+  // A directory can permit replacement of a file whose contents are not readable.
+#ifdef __APPLE__
+  const int handle = open(path.c_str(), O_EVTONLY | O_CLOEXEC);
+#else
+  const int handle = open(path.c_str(), O_PATH | O_CLOEXEC);
+#endif
   if(handle == -1)
   {
     return MakeErrorResult<FileIdentity>(k_OpenFailed, fmt::format("Could not inspect file '{}'. {}", path, std::error_code(errno, std::generic_category()).message()));
@@ -182,12 +194,12 @@ bool FileIdentity::samePhysicalFile(const FileIdentity& other) const noexcept
   {
     return volume == other.volume && file_id == other.file_id;
   }
-  return size == other.size && modified_ns == other.modified_ns && birth_ns == other.birth_ns;
+  return SameSizeAndTimes(*this, other);
 }
 
 bool FileIdentity::sameFileAndContents(const FileIdentity& other) const noexcept
 {
-  return samePhysicalFile(other) && size == other.size && modified_ns == other.modified_ns && birth_ns == other.birth_ns;
+  return SameSizeAndTimes(*this, other) && (!stable_ids || !other.stable_ids || samePhysicalFile(other));
 }
 
 StaleFileError::StaleFileError(const fs::path& file, std::string_view array, bool stableIds)

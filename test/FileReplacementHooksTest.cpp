@@ -184,12 +184,19 @@ TEST_CASE("AtomicFile: Concurrent commits observe the preceding installation", "
     competing.count_down();
     other = second.value().commit();
   });
+  bool callbackRan = false;
   const auto result = first.value().commit([&](const auto&, const auto*, const auto&) {
+    callbackRan = true;
     manager->recordCallback();
     entered.count_down();
     competing.wait();
     return Result<>{};
   });
+  if(!callbackRan)
+  {
+    // Let the worker finish even if commit failed before the callback.
+    entered.count_down();
+  }
   worker.join();
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   SIMPLNX_RESULT_REQUIRE_VALID(other);

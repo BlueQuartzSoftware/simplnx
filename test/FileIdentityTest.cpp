@@ -27,6 +27,18 @@ TEST_CASE("FileIdentity: Handles, links and metadata changes identify the same f
   const auto original = FileIdentity::FromPath(path);
   SIMPLNX_RESULT_REQUIRE_VALID(original);
   CHECK(original.value().size == 3);
+  auto stable = original.value();
+  stable.stable_ids = true;
+  auto different = stable;
+  different.file_id[0] ^= 1;
+  CHECK_FALSE(stable.samePhysicalFile(different));
+  different = stable;
+  ++different.volume;
+  CHECK_FALSE(stable.samePhysicalFile(different));
+  different = stable;
+  ++different.modified.seconds;
+  CHECK(stable.samePhysicalFile(different));
+  CHECK_FALSE(stable.sameFileAndContents(different));
   {
     const auto first = detail::OpenFileForRead(path.string());
     const auto second = detail::OpenFileForRead(path.string());
@@ -74,15 +86,15 @@ TEST_CASE("FileIdentity: Handles, links and metadata changes identify the same f
 
 TEST_CASE("FileIdentity: Unstable volumes compare size and times", "[simplnx][FileIdentity]")
 {
-  const FileIdentity first{.volume = 1, .size = 10, .modified_ns = 3, .birth_ns = 2};
+  const FileIdentity first{.volume = 1, .size = 10, .modified = {.seconds = 3}, .birth = FileIdentity::Timestamp{.seconds = 2}};
   auto other = first;
   other.volume = 2;
   other.file_id[0] = 9;
   CHECK(first.sameFileAndContents(other));
-  other.birth_ns = 1;
+  other.birth->seconds = 1;
   CHECK_FALSE(first.samePhysicalFile(other));
-  other.birth_ns = 2;
-  other.modified_ns = 4;
+  other.birth->seconds = 2;
+  other.modified.nanoseconds = 4;
   CHECK_FALSE(first.samePhysicalFile(other));
 }
 

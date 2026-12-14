@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/Extent.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
@@ -1273,7 +1274,7 @@ public:
 
   /**
    * @brief Flushes storage through the legacy operation and reports failures.
-   * @return Success, error -272 for allocation failure, or -6070 for another exception.
+   * @return Success, the original stale file code, -272 for allocation failure, or -6070 for another exception.
    *
    * @note Diagnostic allocation can still throw std::bad_alloc.
    */
@@ -1283,6 +1284,9 @@ public:
     {
       flush();
       return {};
+    } catch(const StaleFileError& error)
+    {
+      return MakeErrorResult(error.code(), error.what());
     } catch(const std::bad_alloc& error)
     {
       return MakeErrorResult(-272, fmt::format("Cannot flush numeric storage: memory allocation failed: {}", error.what()));

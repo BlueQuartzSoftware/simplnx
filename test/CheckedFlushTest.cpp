@@ -1,4 +1,5 @@
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/AbstractListStore.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -34,6 +35,7 @@ enum class FlushFailure
 {
   None,      ///< Completes the operation.
   Standard,  ///< Throws a storage error with backing context.
+  Stale,     ///< Throws a stale file error.
   Unknown,   ///< Throws a nonstandard exception.
   Allocation ///< Throws a simulated allocation failure.
 };
@@ -50,6 +52,8 @@ void ThrowFlushFailure(FlushFailure failure)
     return;
   case FlushFailure::Standard:
     throw std::runtime_error("backing.h5:/values: injected flush failure");
+  case FlushFailure::Stale:
+    throw StaleFileError("source.h5", "LegacyObject", true);
   case FlushFailure::Unknown:
     throw 42;
   case FlushFailure::Allocation:
@@ -284,8 +288,11 @@ TEST_CASE("CheckedFlush resident defaults succeed", "[simplnx][CheckedFlush]")
 
 TEST_CASE("CheckedFlush adapts legacy numeric exceptions", "[simplnx][CheckedFlush]")
 {
-  const auto [failure, expectedCode, detail] = GENERATE(Catch::Generators::table<FlushFailure, int32, const char*>(
-      {{FlushFailure::None, 0, ""}, {FlushFailure::Standard, -6070, "backing.h5:/values"}, {FlushFailure::Unknown, -6070, "unknown"}, {FlushFailure::Allocation, -272, "alloc"}}));
+  const auto [failure, expectedCode, detail] = GENERATE(Catch::Generators::table<FlushFailure, int32, const char*>({{FlushFailure::None, 0, ""},
+                                                                                                                    {FlushFailure::Stale, -93800, "source.h5"},
+                                                                                                                    {FlushFailure::Standard, -6070, "backing.h5:/values"},
+                                                                                                                    {FlushFailure::Unknown, -6070, "unknown"},
+                                                                                                                    {FlushFailure::Allocation, -272, "alloc"}}));
   DYNAMIC_SECTION("Exception category " << static_cast<int>(failure))
   {
     LegacyFlushStore store;
@@ -311,8 +318,11 @@ TEST_CASE("CheckedFlush adapts legacy numeric exceptions", "[simplnx][CheckedFlu
 
 TEST_CASE("CheckedFlush adapts legacy object exceptions", "[simplnx][CheckedFlush]")
 {
-  const auto [failure, expectedCode, detail] = GENERATE(Catch::Generators::table<FlushFailure, int32, const char*>(
-      {{FlushFailure::None, 0, ""}, {FlushFailure::Standard, -6070, "backing.h5:/values"}, {FlushFailure::Unknown, -6070, "unknown"}, {FlushFailure::Allocation, -272, "alloc"}}));
+  const auto [failure, expectedCode, detail] = GENERATE(Catch::Generators::table<FlushFailure, int32, const char*>({{FlushFailure::None, 0, ""},
+                                                                                                                    {FlushFailure::Stale, -93800, "source.h5"},
+                                                                                                                    {FlushFailure::Standard, -6070, "backing.h5:/values"},
+                                                                                                                    {FlushFailure::Unknown, -6070, "unknown"},
+                                                                                                                    {FlushFailure::Allocation, -272, "alloc"}}));
   DYNAMIC_SECTION("Exception category " << static_cast<int>(failure))
   {
     DataStructure dataStructure;
@@ -538,7 +548,7 @@ TEST_CASE("CheckedFlush calls a shared store once for each distinct object", "[s
 TEST_CASE("CheckedFlush stops at the first failed object before custom checked exceptions", "[simplnx][CheckedFlush]")
 {
   const auto [failure, expectedCode, detail] = GENERATE(Catch::Generators::table<FlushFailure, int32, const char*>(
-      {{FlushFailure::Standard, -6070, "backing.h5:/values"}, {FlushFailure::Unknown, -6070, "unknown"}, {FlushFailure::Allocation, -272, "alloc"}}));
+      {{FlushFailure::Stale, -93800, "source.h5"}, {FlushFailure::Standard, -6070, "backing.h5:/values"}, {FlushFailure::Unknown, -6070, "unknown"}, {FlushFailure::Allocation, -272, "alloc"}}));
   DYNAMIC_SECTION("Exception category " << static_cast<int>(failure))
   {
     DataStructure dataStructure;
@@ -666,6 +676,7 @@ TEST_CASE("CheckedFlush preserves legacy void failure behavior", "[simplnx][Chec
     case FlushFailure::Allocation:
       REQUIRE_THROWS_AS(constStructure.flush(), std::bad_alloc);
       break;
+    case FlushFailure::Stale:
     case FlushFailure::None:
       FAIL("The legacy failure test requires an exception.");
     }

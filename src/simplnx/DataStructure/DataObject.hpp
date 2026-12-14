@@ -284,7 +284,7 @@ public:
 
   /**
    * @brief Flushes the object through its legacy operation and reports failures.
-   * @return Success, error -272 for allocation failure, or -6070 for another exception.
+   * @return Success, the original stale file code, -272 for allocation failure, or -6070 for another exception.
    *
    * @note Diagnostic allocation can still throw std::bad_alloc.
    */

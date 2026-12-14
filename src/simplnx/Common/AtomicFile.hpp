@@ -84,6 +84,9 @@ public:
    * On Windows, this operation retries transient flush and rename errors and requests write-through.
    * @return Success or a filesystem error. The temporary file may be missing (-15781)
    * or inaccessible (-15785). Error -15782 reports a failed replacement.
+   * A flush or identity error can stop the save before the rename. If a manager
+   * cannot release the destination, the save fails with -93811. A successful
+   * rename with an unverifiable destination returns a warning.
    * @post Failures before a rename and definite refusals leave the destination unchanged. A rename error on a network
    * filesystem may leave the final state uncertain. The diagnostic states preservation only when known.
    * Check the destination before retrying an uncertain failure. Any remaining temporary
