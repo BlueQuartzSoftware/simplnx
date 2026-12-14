@@ -2,6 +2,8 @@
 
 #include "SimplnxCore/SimplnxCore_export.hpp"
 
+#include "simplnx/Common/Types.hpp"
+
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -159,4 +161,27 @@ SIMPLNXCORE_EXPORT stl_constants::StlFileCheck SanityCheckFile(const fs::path& p
 SIMPLNXCORE_EXPORT void ConvertAsciiToBinaryStl(const std::filesystem::path& inputPath, const std::filesystem::path& outputPath);
 
 } // namespace stl_utilities
+
+namespace read_stl_file_detail
+{
+/**
+ * @brief First face slot and coordinate slot for a triangle.
+ * @pre The triangle index is within the supported STL triangle count.
+ */
+struct TriangleOffsets
+{
+  /**
+   * @brief Calculates the first face and coordinate slots for a triangle.
+   * @param triangleIndex Zero-based triangle index.
+   */
+  constexpr explicit TriangleOffsets(usize triangleIndex)
+  : face(triangleIndex * 3)
+  , coordinate(triangleIndex * 9)
+  {
+  }
+
+  usize face;
+  usize coordinate;
+};
+} // namespace read_stl_file_detail
 } // namespace nx::core

@@ -33,6 +33,8 @@ struct StlTriangleSpec
   uint16_t attribute_byte_count = 0;
   /** @brief How many real payload bytes to write after that field. Often 0 in the wild. */
   uint16_t payload_bytes = 0;
+  /** @brief Normal components to store in this triangle record. */
+  std::array<float32, 3> normal = {0.0F, 0.0F, 1.0F};
 };
 
 /**
@@ -58,11 +60,12 @@ void WriteBinaryStlFile(const fs::path& path, const std::string& headerText, int
   for(size_t t = 0; t < triangleSpecs.size(); t++)
   {
     const float base = static_cast<float>(t) * 10.0F;
+    const auto& normal = triangleSpecs[t].normal;
     const std::array<float, stl_constants::k_StlElementCount> values = {
-        0.0F,        0.0F, 1.0F, // facet normal
-        base,        0.0F, 0.0F, // vertex 0
-        base + 1.0F, 0.0F, 0.0F, // vertex 1
-        base,        1.0F, 0.0F  // vertex 2
+        normal[0],   normal[1], normal[2], // facet normal
+        base,        0.0F,      0.0F,      // vertex 0
+        base + 1.0F, 0.0F,      0.0F,      // vertex 1
+        base,        1.0F,      0.0F       // vertex 2
     };
     outputFile.write(reinterpret_cast<const char*>(values.data()), static_cast<std::streamsize>(values.size() * sizeof(float)));
     outputFile.write(reinterpret_cast<const char*>(&triangleSpecs[t].attribute_byte_count), sizeof(uint16_t));
@@ -353,6 +356,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
     spec.payload_bytes = kPayloadBytes;
   }
 
+  triangleSpecs[1].normal = {0.0F, 0.0F, -1.0F};
   const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "conforming_attribute_payload.stl";
   WriteBinaryStlFile(inputFile, "A well behaved binary STL writer", static_cast<int32_t>(kTriangleCount), triangleSpecs);
   REQUIRE(fs::file_size(inputFile) == stl_constants::k_StlFixedHeaderBytes + (kTriangleCount * (stl_constants::k_StlTriangleBytes + kPayloadBytes)));
@@ -369,6 +373,16 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath));
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath);
   CheckSyntheticTriangleGeometry(triangleGeom, kTriangleCount);
+
+  const auto& normals = unit_test::GetRequiredData<Float64ArrayType>(dataStructure, triangleGeomDataPath.createChildPath("Face Data").createChildPath("Face Normals"));
+  REQUIRE(normals.getNumberOfTuples() == kTriangleCount);
+  REQUIRE(normals.getNumberOfComponents() == 3);
+  for(usize triangle = 0; triangle < kTriangleCount; ++triangle)
+  {
+    CHECK(normals[3 * triangle] == 0.0);
+    CHECK(normals[3 * triangle + 1] == 0.0);
+    CHECK(normals[3 * triangle + 2] == (triangle == 1 ? -1.0 : 1.0));
+  }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
