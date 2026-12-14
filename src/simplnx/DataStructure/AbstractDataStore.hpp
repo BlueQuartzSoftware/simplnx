@@ -5,6 +5,8 @@
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
+#include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
+#include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ChunkAlignedTransfer.hpp"
 
 #include <fmt/format.h>
@@ -1085,23 +1087,18 @@ public:
   /**
    * @brief Copies complete tuples from another data store.
    *
-   * The stores must have the same component count. Bounded bulk pages preserve
-   * resolver-selected destination backends. They avoid full source
-   * materialization and per-value virtual or cache access.
-   *
-   * A copy of at most 1 MiB uses pages of at most 1 MiB. The same pages apply if
-   * the destination is not out of core or has no chunk shape. They also apply if
-   * the copy is smaller than one nominal aligned unit of the destination chunk grid.
-   *
-   * Other copies use pieces of whole tuples that follow the destination chunk grid,
-   * to reduce partial chunk writes. A piece holds at most k_AlignedCopyTargetBytes (32 MiB),
-   * or one tuple if a tuple is larger. The grid is queried again before each piece,
-   * because a write can change the grid.
+   * The stores must have the same component count. A copy larger than 1 MiB into a chunked
+   * out-of-core destination can transfer whole tuples in pieces aligned to the current chunk grid.
+   * The scratch buffer fits the working-memory grant and the 32 MiB target. If the transfer or
+   * grant cannot hold one aligned unit, or a tuple exceeds the target, the copy uses the same
+   * fixed 1 MiB element loop as other transfers. Completed writes remain on failure.
+   * Overlapping ranges of one store are not supported: each piece is read and then written, so a
+   * destination range that starts inside the source range would read tuples the copy already replaced.
    * @param destTupleOffset First destination tuple to replace.
    * @param source Source store; it may use a different backing implementation.
    * @param srcTupleOffset First source tuple to read.
    * @param totalSrcTuples Number of complete tuples to transfer.
-   * @return First bounds, component-count, source-read, or destination-write error.
+   * @return Warnings from completed steps and the first range, component, preparation, read or write error.
    */
   Result<> copyFrom(usize destTupleOffset, const AbstractDataStore& source, usize srcTupleOffset, usize totalSrcTuples)
   {
@@ -1138,43 +1135,66 @@ public:
       return {};
     }
 
-    constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
+    constexpr usize k_PageElements = 1024 * 1024 / sizeof(T);
     const usize totalElements = totalSrcTuples * numComponents;
-    // The size test comes first, so small copies such as per-tuple or per-row calls never query the store.
-    if(totalElements > k_TargetBufferBytes / sizeof(T) && getStoreType() == IDataStore::StoreType::OutOfCore)
+    usize bufferElements = std::min(totalElements, k_PageElements);
+    usize alignedCapacity = 0;
+    Result<> result;
+    CacheMemoryBudgetManager::WorkingMemoryReservation reservation;
+    if(totalElements > k_PageElements && getStoreType() == IDataStore::StoreType::OutOfCore)
     {
-      if(const std::optional<ShapeType> chunkShape = getChunkShape(); chunkShape.has_value())
+      result = PrepareStoreForWrite(*this);
+      if(result.invalid())
       {
-        const usize unitTuples = ComputeNominalChunkAlignedUnitTuples(getTupleShape(), *chunkShape);
-        if(unitTuples != 0 && totalSrcTuples >= unitTuples)
+        return result;
+      }
+      if(const auto grid = getChunkShape(); grid.has_value())
+      {
+        const usize unitTuples = ComputeNominalChunkAlignedUnitTuples(getTupleShape(), *grid);
+#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+        const usize target = GetAlignedCopyTargetBytesForTesting();
+#else
+        constexpr usize target = k_AlignedCopyTargetBytes;
+#endif
+        const usize requestedTuples = std::min(totalSrcTuples, target / sizeof(T) / numComponents);
+        if(unitTuples != 0 && requestedTuples >= unitTuples)
         {
-          return copyFromChunkAligned(destTupleOffset, source, srcTupleOffset, totalSrcTuples);
+          reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(requestedTuples * numComponents * sizeof(T));
+          const usize grantedTuples = reservation.sizeBytes() / sizeof(T) / numComponents;
+          if(grantedTuples >= unitTuples)
+          {
+            alignedCapacity = grantedTuples;
+            bufferElements = alignedCapacity * numComponents;
+          }
+          reservation.shrinkTo(alignedCapacity * numComponents * sizeof(T));
         }
       }
     }
 
-    const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(T)));
-    auto buffer = std::make_unique<T[]>(bufferElements);
-
-    const usize sourceStart = srcTupleOffset * sourceNumComponents;
-    const usize destinationStart = destTupleOffset * numComponents;
-    for(usize copiedElements = 0; copiedElements < totalElements; copiedElements += bufferElements)
+    // Each successful read overwrites the entire range passed to the subsequent write.
+    auto buffer = std::make_unique_for_overwrite<T[]>(bufferElements);
+    for(usize copied = 0; copied < totalElements;)
     {
-      const usize count = std::min(bufferElements, totalElements - copiedElements);
-      nonstd::span<T> readBuffer(buffer.get(), count);
-      Result<> readResult = source.copyIntoBuffer(sourceStart + copiedElements, readBuffer);
-      if(readResult.invalid())
+      usize count = std::min(bufferElements, totalElements - copied);
+      if(alignedCapacity != 0)
       {
-        return readResult;
+        // A previous write can change the destination grid.
+        const usize tuples = copied / numComponents;
+        count = ComputeNextChunkAlignedPiece(getTupleShape(), getChunkShape().value_or(ShapeType{}), destTupleOffset + tuples, totalSrcTuples - tuples, alignedCapacity) * numComponents;
       }
-
-      Result<> writeResult = copyFromBuffer(destinationStart + copiedElements, nonstd::span<const T>(buffer.get(), count));
-      if(writeResult.invalid())
+      result = MergeResults(std::move(result), source.copyIntoBuffer(srcTupleOffset * numComponents + copied, nonstd::span<T>(buffer.get(), count)));
+      if(result.invalid())
       {
-        return writeResult;
+        return result;
       }
+      result = MergeResults(std::move(result), copyFromBuffer(destTupleOffset * numComponents + copied, nonstd::span<const T>(buffer.get(), count)));
+      if(result.invalid())
+      {
+        return result;
+      }
+      copied += count;
     }
-    return {};
+    return result;
   }
 
   /**
@@ -1414,52 +1434,6 @@ protected:
 
 private:
   std::optional<T> m_InitValue;
-
-  /**
-   * @brief Copies complete tuples in pieces that follow the destination chunk grid.
-   * @param destTupleOffset First destination tuple to replace.
-   * @param source Source store with the same component count.
-   * @param srcTupleOffset First source tuple to read.
-   * @param totalSrcTuples Number of complete tuples to transfer.
-   * @return First source-read or destination-write error.
-   * @pre copyFrom() validated the component counts and both tuple ranges.
-   *
-   * Pieces are planned against destination tuple positions, because the destination grid decides which writes
-   * cover whole chunks. Query the current grid before each piece because a write can change it.
-   */
-  Result<> copyFromChunkAligned(usize destTupleOffset, const AbstractDataStore& source, usize srcTupleOffset, usize totalSrcTuples)
-  {
-#if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
-    const usize targetPieceBytes = GetAlignedCopyTargetBytesForTesting();
-#else
-    constexpr usize targetPieceBytes = k_AlignedCopyTargetBytes;
-#endif
-    const usize numComponents = getNumberOfComponents();
-    const usize maxPieceTuples = std::max<usize>(1, targetPieceBytes / (numComponents * sizeof(T)));
-    const usize bufferTuples = std::min(totalSrcTuples, maxPieceTuples);
-    // copyIntoBuffer() overwrites each element of a piece before copyFromBuffer() reads it, so the buffer is not value-initialized.
-    auto buffer = std::make_unique_for_overwrite<T[]>(bufferTuples * numComponents);
-
-    for(usize copiedTuples = 0; copiedTuples < totalSrcTuples;)
-    {
-      const ShapeType chunkShape = getChunkShape().value_or(ShapeType{});
-      const usize pieceTuples = ComputeNextChunkAlignedPiece(getTupleShape(), chunkShape, destTupleOffset + copiedTuples, totalSrcTuples - copiedTuples, bufferTuples);
-      const usize pieceElements = pieceTuples * numComponents;
-      Result<> readResult = source.copyIntoBuffer((srcTupleOffset + copiedTuples) * numComponents, nonstd::span<T>(buffer.get(), pieceElements));
-      if(readResult.invalid())
-      {
-        return readResult;
-      }
-
-      Result<> writeResult = copyFromBuffer((destTupleOffset + copiedTuples) * numComponents, nonstd::span<const T>(buffer.get(), pieceElements));
-      if(writeResult.invalid())
-      {
-        return writeResult;
-      }
-      copiedTuples += pieceTuples;
-    }
-    return {};
-  }
 };
 
 using UInt8AbstractDataStoreType = AbstractDataStore<uint8>;

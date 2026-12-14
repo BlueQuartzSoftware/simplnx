@@ -299,8 +299,9 @@ public:
    * @throws std::bad_alloc If allocation fails.
    *
    * Unknown formats use memory in-core and fail in OOC builds. Empty stores remain metadata placeholders.
-   * The numeric transfer buffer uses at most 1 MiB, or at most 32 MiB for a chunk-aligned copy into an out-of-core store (see AbstractDataStore::copyFrom). Backend adapters can also allocate one
-   * complete tuple.
+   * Aligned copies into out-of-core stores use a granted buffer of up to 32 MiB.
+   * Other copies and copies that cannot fit one aligned unit use a fixed buffer of at most 1 MiB.
+   * A backend can buffer a complete tuple. See AbstractDataStore::copyFrom.
    * @warning A full copy of a populated array into memory requires space for all its values.
    */
   std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override

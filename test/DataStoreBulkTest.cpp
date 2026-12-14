@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/IDataStoreWritePreparation.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/ChunkAlignedTransfer.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
 
@@ -19,6 +20,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -766,15 +768,15 @@ TEST_CASE("Resident bounded reads retain bool and missing-buffer behavior at zer
 namespace
 {
 /**
- * @struct RecordedWrite
- * @brief Records the flat element range of one bulk write.
+ * @struct RecordedTransfer
+ * @brief Records the flat element range of one bulk read or write.
  */
-struct RecordedWrite
+struct RecordedTransfer
 {
   usize start_index = 0;
   usize value_count = 0;
 
-  bool operator==(const RecordedWrite&) const = default;
+  bool operator==(const RecordedTransfer&) const = default;
 };
 
 /**
@@ -783,7 +785,7 @@ struct RecordedWrite
  *
  * The grid can change after the first write.
  */
-class ChunkReportingDataStore final : public DataStore<int32>
+class ChunkReportingDataStore final : public DataStore<int32>, public IDataStoreWritePreparation
 {
 public:
   ChunkReportingDataStore(const ShapeType& tupleShape, IDataStore::StoreType storeType, std::optional<ShapeType> chunkShape)
@@ -797,7 +799,7 @@ public:
    * @brief Returns the bulk writes in the order they arrived.
    * @return Recorded writes.
    */
-  const std::vector<RecordedWrite>& writes() const
+  const std::vector<RecordedTransfer>& writes() const
   {
     return m_Writes;
   }
@@ -831,9 +833,37 @@ public:
     return m_ChunkShape;
   }
 
+  std::optional<usize> fail_read;
+  std::optional<usize> fail_write;
+  mutable std::vector<RecordedTransfer> reads;
+  std::vector<uint64> reserved;
+  std::optional<uint64> before_prepare;
+  Result<> preparation;
+
+  Result<> prepareForWrite() override
+  {
+    before_prepare = CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes();
+    return preparation;
+  }
+
+  Result<> copyIntoBuffer(usize startIndex, nonstd::span<int32> buffer) const override
+  {
+    reads.push_back({startIndex, buffer.size()});
+    if(fail_read == reads.size())
+    {
+      return MakeErrorResult(k_SourceReadFailure, "Injected aligned read failure.");
+    }
+    return DataStore<int32>::copyIntoBuffer(startIndex, buffer);
+  }
+
   [[nodiscard]] Result<> copyFromBuffer(usize startIndex, nonstd::span<const int32> buffer) override
   {
     m_Writes.push_back({startIndex, buffer.size()});
+    reserved.push_back(CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes());
+    if(fail_write == m_Writes.size())
+    {
+      return MakeErrorResult(k_DestinationWriteFailure, "Injected aligned write failure.");
+    }
     if(m_ChunkShapeAfterFirstWrite.has_value())
     {
       m_ChunkShape = m_ChunkShapeAfterFirstWrite;
@@ -845,7 +875,7 @@ public:
 private:
   IDataStore::StoreType m_StoreType;
   std::optional<ShapeType> m_ChunkShape;
-  std::vector<RecordedWrite> m_Writes;
+  std::vector<RecordedTransfer> m_Writes;
   mutable usize m_ChunkShapeQueries = 0;
   std::optional<ShapeType> m_ChunkShapeAfterFirstWrite;
 };
@@ -857,9 +887,9 @@ namespace Catch
  * @brief Prints a recorded write in assertion messages.
  */
 template <>
-struct StringMaker<RecordedWrite>
+struct StringMaker<RecordedTransfer>
 {
-  static std::string convert(const RecordedWrite& write)
+  static std::string convert(const RecordedTransfer& write)
   {
     return "{" + std::to_string(write.start_index) + ", " + std::to_string(write.value_count) + "}";
   }
@@ -885,8 +915,9 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
   SECTION("An in-memory destination with a chunk grid keeps 1 MiB pages and does not query the grid")
   {
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::InMemory, ShapeType{4, 64, 256});
-    REQUIRE(destination.copyFrom(0, source, 0, k_Tuples).valid());
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
+    auto result = destination.copyFrom(0, source, 0, k_Tuples);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
     CHECK(destination.chunkShapeQueries() == 0);
     requireCopied(destination, 0, k_Tuples);
   }
@@ -894,16 +925,18 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
   SECTION("An out-of-core destination without a chunk grid keeps 1 MiB pages")
   {
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, std::nullopt);
-    REQUIRE(destination.copyFrom(0, source, 0, k_Tuples).valid());
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
+    auto result = destination.copyFrom(0, source, 0, k_Tuples);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{0, k_PageValues}, {k_PageValues, k_PageValues / 2}});
     requireCopied(destination, 0, k_Tuples);
   }
 
   SECTION("A copy of at most 1 MiB does not query the grid")
   {
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
-    REQUIRE(destination.copyFrom(0, source, 0, 8 * k_SliceTuples).valid());
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}});
+    auto result = destination.copyFrom(0, source, 0, 8 * k_SliceTuples);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{0, k_PageValues}});
     CHECK(destination.chunkShapeQueries() == 0);
     requireCopied(destination, 0, 8 * k_SliceTuples);
   }
@@ -911,8 +944,9 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
   SECTION("A copy smaller than one aligned unit keeps 1 MiB pages")
   {
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{12, 64, 256});
-    REQUIRE(destination.copyFrom(0, source, 0, 10 * k_SliceTuples).valid());
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PageValues}, {k_PageValues, k_PageValues / 4}});
+    auto result = destination.copyFrom(0, source, 0, 10 * k_SliceTuples);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{0, k_PageValues}, {k_PageValues, k_PageValues / 4}});
     CHECK(destination.chunkShapeQueries() == 1);
     requireCopied(destination, 0, 10 * k_SliceTuples);
   }
@@ -921,8 +955,9 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
   {
     constexpr usize k_Offset = 100;
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
-    REQUIRE(destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset).valid());
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)}, {usize{2} * 4 * k_SliceTuples, usize{2} * 8 * k_SliceTuples}});
+    auto result = destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)}, {usize{2} * 4 * k_SliceTuples, usize{2} * 8 * k_SliceTuples}});
     // One query selects the path, then one query plans each piece.
     CHECK(destination.chunkShapeQueries() == 3);
     requireCopied(destination, k_Offset, k_Tuples - k_Offset);
@@ -933,11 +968,12 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
     constexpr usize k_Offset = 100;
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{4, 64, 256});
     destination.setChunkShapeAfterFirstWrite(ShapeType{3, 64, 256});
-    REQUIRE(destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset).valid());
+    auto result = destination.copyFrom(k_Offset, source, 0, k_Tuples - k_Offset);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
     // Slice 4 is not on the three-slice grid, so an unaligned piece runs to slice 6 before the aligned tail.
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)},
-                                                             {usize{2} * 4 * k_SliceTuples, usize{2} * 2 * k_SliceTuples},
-                                                             {usize{2} * 6 * k_SliceTuples, usize{2} * 6 * k_SliceTuples}});
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{2 * k_Offset, 2 * (4 * k_SliceTuples - k_Offset)},
+                                                                {usize{2} * 4 * k_SliceTuples, usize{2} * 2 * k_SliceTuples},
+                                                                {usize{2} * 6 * k_SliceTuples, usize{2} * 6 * k_SliceTuples}});
     requireCopied(destination, k_Offset, k_Tuples - k_Offset);
   }
 
@@ -950,9 +986,10 @@ TEST_CASE("DataStore copyFrom follows the destination chunk grid only for out-of
     const auto restoreTarget = MakeScopeGuard([]() noexcept { SetAlignedCopyTargetBytesForTesting(0); });
     REQUIRE(GetAlignedCopyTargetBytesForTesting() == k_PieceBytes);
     ChunkReportingDataStore destination(tupleShape, IDataStore::StoreType::OutOfCore, ShapeType{1, 64, 256});
-    REQUIRE(destination.copyFrom(0, source, 0, k_Tuples).valid());
+    auto result = destination.copyFrom(0, source, 0, k_Tuples);
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
     constexpr usize k_PieceValues = usize{2} * 3 * k_SliceTuples;
-    CHECK(destination.writes() == std::vector<RecordedWrite>{{0, k_PieceValues}, {k_PieceValues, k_PieceValues}, {2 * k_PieceValues, k_PieceValues}, {3 * k_PieceValues, k_PieceValues}});
+    CHECK(destination.writes() == std::vector<RecordedTransfer>{{0, k_PieceValues}, {k_PieceValues, k_PieceValues}, {2 * k_PieceValues, k_PieceValues}, {3 * k_PieceValues, k_PieceValues}});
     requireCopied(destination, 0, k_Tuples);
   }
 #endif
@@ -987,8 +1024,128 @@ TEST_CASE("DataStoreBulk copyFrom rejects wrapped tuple ranges before transfer",
   CHECK(source.m_bulk_read_calls == 0);
   CHECK(destination.writes().empty());
   CHECK(destination.chunkShapeQueries() == 0);
+  CHECK_FALSE(destination.before_prepare.has_value());
   RequireAllValues(destination.data(), destination.getSize(), 0);
   auto exactEnd = destination.copyFrom(6, source, 6, 2);
   SIMPLNX_RESULT_REQUIRE_VALID(exactEnd);
   RequireAllValues(destination.data() + 12, 4, 3);
+}
+
+TEST_CASE("DataStoreBulk aligned copy preserves offsets and the first transfer error", "[simplnx][DataStoreBulk][ChunkAlignedTransfer]")
+{
+  constexpr usize k_Unit = 65536;
+  constexpr usize k_Values = k_Unit * 2;
+  constexpr usize k_Bytes = k_Values * sizeof(int32);
+  constexpr usize k_Source = 7;
+  constexpr usize k_Dest = k_Unit;
+  const ShapeType shape{4 * k_Unit + 1};
+  ChunkReportingDataStore source(shape, IDataStore::StoreType::InMemory, std::nullopt);
+  ChunkReportingDataStore destination(shape, IDataStore::StoreType::OutOfCore, ShapeType{k_Unit});
+  std::iota(source.data(), source.data() + source.getSize(), 1);
+  destination.preparation = MakeWarningVoidResult(k_PreparationProbeWarning, "Prepared destination.");
+  auto& manager = CacheMemoryBudgetManager::Instance();
+  const auto previous = manager.budgetBytes();
+  const auto restore = MakeScopeGuard([&]() noexcept {
+    manager.setBudgetBytes(previous);
+    SetAlignedCopyTargetBytesForTesting(0);
+  });
+  manager.setBudgetBytes(16 * 1024 * 1024);
+  SetAlignedCopyTargetBytesForTesting(3 * k_Bytes);
+  const auto pressure = manager.reserveWorkingMemory(manager.maximumWorkingMemoryBytes() - k_Bytes - 3);
+  const auto initial = manager.reservedWorkingMemoryBytes();
+
+  const auto failure = GENERATE(0, k_SourceReadFailure, k_DestinationWriteFailure, k_PreparationProbeError);
+  CAPTURE(failure);
+  if(failure == k_SourceReadFailure)
+  {
+    source.fail_read = 2;
+  }
+  else if(failure == k_DestinationWriteFailure)
+  {
+    destination.fail_write = 2;
+  }
+  else if(failure == k_PreparationProbeError)
+  {
+    destination.preparation = MakeErrorResult(k_PreparationProbeError, "Cannot prepare destination.");
+  }
+  const auto result = destination.copyFrom(k_Dest, source, k_Source, 3 * k_Unit);
+  CHECK(manager.reservedWorkingMemoryBytes() == initial);
+  CHECK(destination.before_prepare == initial);
+  if(destination.preparation.invalid())
+  {
+    RequireErrorCode(result, k_PreparationProbeError);
+    CHECK(source.reads.empty());
+    CHECK(destination.writes().empty());
+    return;
+  }
+  const bool failed = source.fail_read || destination.fail_write;
+  std::vector<RecordedTransfer> reads{{2 * k_Source, k_Values}, {2 * k_Source + k_Values, k_Values}, {2 * k_Source + 2 * k_Values, k_Values}};
+  std::vector<RecordedTransfer> writes{{k_Values, k_Values}, {2 * k_Values, k_Values}, {3 * k_Values, k_Values}};
+  reads.resize(failed ? 2 : 3);
+  writes.resize(source.fail_read ? 1 : reads.size());
+  CHECK(source.reads == reads);
+  CHECK(destination.writes() == writes);
+  CHECK(destination.reserved == std::vector<uint64>(writes.size(), initial + k_Bytes));
+  if(failed)
+  {
+    RequireErrorCode(result, source.fail_read ? k_SourceReadFailure : k_DestinationWriteFailure);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  REQUIRE(result.warnings().size() == 1);
+  CHECK(result.warnings().front().code == k_PreparationProbeWarning);
+  const usize copied = failed ? k_Values : 3 * k_Values;
+  RequireAllValues(destination.data(), k_Values, 0);
+  CHECK(std::equal(source.data() + 2 * k_Source, source.data() + 2 * k_Source + copied, destination.data() + k_Values));
+  RequireAllValues(destination.data() + k_Values + copied, destination.getSize() - k_Values - copied, 0);
+}
+
+TEST_CASE("DataStoreBulk aligned copy routing boundaries", "[simplnx][DataStoreBulk][ChunkAlignedTransfer]")
+{
+  constexpr usize k_Page = 131072;
+  constexpr usize k_Count = k_Page + 1;
+  DataStore<int32> source({k_Count}, {2}, 7);
+  auto& manager = CacheMemoryBudgetManager::Instance();
+  const auto previous = manager.budgetBytes();
+  const auto restore = MakeScopeGuard([&]() noexcept {
+    manager.setBudgetBytes(previous);
+    SetAlignedCopyTargetBytesForTesting(0);
+  });
+  manager.setBudgetBytes(16 * 1024 * 1024);
+  SetAlignedCopyTargetBytesForTesting(2 * 1024 * 1024);
+  usize unit = 98304;
+  uint64 grant = 2 * 1024 * 1024;
+  std::vector<RecordedTransfer> expected;
+  SECTION("One complete tuple above 1 MiB")
+  {
+    expected = {{0, 2 * unit}, {2 * unit, 2 * (k_Count - unit)}};
+  }
+  SECTION("Exactly one aligned unit larger than 1 MiB")
+  {
+    unit = k_Count;
+    expected = {{0, 2 * k_Count}};
+  }
+  SECTION("One tuple exceeds the target")
+  {
+    SetAlignedCopyTargetBytesForTesting(1);
+    expected = {{0, 2 * k_Page}, {2 * k_Page, 2}};
+  }
+  SECTION("Less than one unit available")
+  {
+    grant = unit * 2 * sizeof(int32) - 1;
+    expected = {{0, 2 * k_Page}, {2 * k_Page, 2}};
+  }
+  const auto pressure = manager.reserveWorkingMemory(manager.maximumWorkingMemoryBytes() - grant);
+  const uint64 initial = manager.reservedWorkingMemoryBytes();
+  ChunkReportingDataStore destination({k_Count + 1}, IDataStore::StoreType::OutOfCore, ShapeType{unit});
+  const auto result = destination.copyFrom(0, source, 0, k_Count);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  CHECK(destination.writes() == expected);
+  CHECK(manager.reservedWorkingMemoryBytes() == initial);
+  const uint64 scratch = expected.front().value_count == 2 * k_Page ? 0 : k_Count * 2 * sizeof(int32);
+  CHECK(destination.reserved == std::vector<uint64>(expected.size(), initial + scratch));
+  RequireAllValues(destination.data(), k_Count * 2, 7);
+  RequireAllValues(destination.data() + k_Count * 2, 2, 0);
 }
