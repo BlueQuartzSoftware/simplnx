@@ -71,13 +71,12 @@ DataStructure CreateInvalidTestData()
   dims[0] = 2;
   AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, dims, imageGeomPtr->getId());
 
-#if 0
-      0, 0, 0, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 0, 0, 0;
-#endif
+  // Feature IDs in the z = 0 slice.
+  // 0 0 0 0 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 0 0 0 0
   const std::vector<size_t> compDims(1, 6);
   UInt32ArrayType* rectPtr = UInt32ArrayType::CreateWithStore<DataStore<uint32>>(dataStructure, k_RectCoords, dims, compDims, featureAmPtr->getId());
   rectPtr->fill(0);
@@ -122,13 +121,12 @@ DataStructure CreateTestData()
   dims[0] = 2;
   AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureData, dims, imageGeomPtr->getId());
 
-#if 0
-      0, 0, 0, 0, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 1, 1, 1, 0,
-      0, 0, 0, 0, 0;
-#endif
+  // Feature IDs in the z = 0 slice.
+  // 0 0 0 0 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 1 1 1 0
+  // 0 0 0 0 0
   const std::vector<size_t> compDims(1, 6);
   UInt32ArrayType* rectPtr = UInt32ArrayType::CreateWithStore<DataStore<uint32>>(dataStructure, k_RectCoords, dims, compDims, featureAmPtr->getId());
   rectPtr->fill(0);
