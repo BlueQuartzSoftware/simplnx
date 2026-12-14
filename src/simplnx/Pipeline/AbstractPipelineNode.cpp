@@ -1,4 +1,5 @@
 #include "AbstractPipelineNode.hpp"
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/Result.hpp"
 #include <nonstd/expected.hpp>
 #include <utility>
@@ -143,6 +144,9 @@ Result<> AbstractPipelineNode::endExecutionChecked(DataStructure& dataStructure)
   try
   {
     setDataStructure(dataStructure);
+  } catch(const StaleFileError& error)
+  {
+    snapshotErrors.push_back({.code = error.code(), .message = error.what()});
   } catch(const std::bad_alloc&)
   {
     snapshotErrors.push_back({.code = -272, .message = fmt::format("Node '{}' completion snapshot failed because memory allocation failed.", getName())});

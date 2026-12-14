@@ -63,6 +63,7 @@ set(SIMPLNX_TEST_SRCS
   ImageTransferResultTest.cpp
   MorphologicalReconstructionTest.cpp
   FilePathGeneratorTest.cpp
+  FileIdentityTest.cpp
   FileReplacementTest.cpp
   FileUtilitiesTest.cpp
   FilterTest.cpp

@@ -386,6 +386,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Common/Any.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Array.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/AtomicFile.hpp
+  ${SIMPLNX_SOURCE_DIR}/Common/FileIdentity.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileReplacement.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileReplacementDetails.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Bit.hpp
@@ -715,6 +716,7 @@ set(SIMPLNX_GENERATED_HEADERS
 
 set(SIMPLNX_SRCS
   ${SIMPLNX_SOURCE_DIR}/Common/AtomicFile.cpp
+  ${SIMPLNX_SOURCE_DIR}/Common/FileIdentity.cpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileReplacement.cpp
   ${SIMPLNX_SOURCE_DIR}/Common/RgbColor.cpp
   ${SIMPLNX_SOURCE_DIR}/Common/Range.cpp

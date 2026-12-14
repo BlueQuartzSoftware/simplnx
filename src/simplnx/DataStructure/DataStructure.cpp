@@ -1,5 +1,6 @@
 #include "DataStructure.hpp"
 
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
@@ -1473,6 +1474,9 @@ Result<> DataStructure::flushChecked() const
     try
     {
       objectResult = object->flushChecked();
+    } catch(const StaleFileError& error)
+    {
+      objectResult = MakeErrorResult(error.code(), error.what());
     } catch(const std::bad_alloc& error)
     {
       objectResult = MakeErrorResult(-272, fmt::format("Memory allocation failed during checked flush: {}", error.what()));
