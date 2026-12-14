@@ -298,6 +298,7 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin spacing limits", "[Orient
   REQUIRE(result.output_actions.errors().front().code == expectedCode);
 }
 
+// Regression for issue #1874. At 2 degrees, the phase 2 offset exceeds the signed 32-bit limit.
 TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase offsets at fine and coarse spacing", "[OrientationAnalysis][ComputeGBCDFilter]")
 {
   const float32 spacing = GENERATE(2.0F, 180.0F);
