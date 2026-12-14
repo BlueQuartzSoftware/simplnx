@@ -38,35 +38,26 @@ class SIMPLNX_EXPORT H5GroupIO : public H5ContainerIO
 {
 public:
   /**
-   * @brief Opens a group from an HDF5 file.
-   * @param filepath Identifies the HDF5 file.
-   * @param objectPath Identifies the group in the file.
-   * @return Owning group wrapper, or null when the group cannot be opened.
-   */
-  static std::shared_ptr<H5GroupIO> Open(const std::filesystem::path& filepath, const std::string& objectPath);
-
-  /**
    * @brief Constructs an invalid H5GroupIO.
    */
   H5GroupIO();
 
   H5GroupIO(const H5GroupIO& other) = delete;
-  /** @brief Transfers the group metadata and identifier, leaving the source without ownership. */
-  /** @brief Transfers the parent, path and group identifier. The source no longer owns the identifier. */
+  /** @brief Transfers the parent, path and group id. The source no longer owns the id. */
   H5GroupIO(H5GroupIO&& other) noexcept = default;
 
   H5GroupIO& operator=(const H5GroupIO& other) = delete;
   /**
-   * @brief Closes the group this wrapper owns, then takes ownership of the other wrapper's group.
-   * The terminal close gives up an id HDF5 refuses to close. Call close() first when the result matters.
-   * Takes support::ApiLock() when a group is open, so do not call it while holding the HDF5 lock.
+   * @brief Closes the current id without reporting the result, then takes the other wrapper's id.
+   * Call close() first when the result matters.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
    * @param other The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   H5GroupIO& operator=(H5GroupIO&& other) noexcept;
 
   /**
-   * @brief Attempts one locked group close and gives up any id HDF5 leaves open.
+   * @brief Closes the owned id and discards the result. If HDF5 refuses to close it, the id is given up.
    */
   ~H5GroupIO() noexcept override;
 
@@ -101,7 +92,9 @@ protected:
 private:
   friend class H5ContainerIO;
 
-  /** @brief Takes support::ApiLock() only for an owned group and gives up the id after one close attempt. */
+  /**
+   * @brief Closes the owned id under support::ApiLock() without reporting the result, and gives the id up even if HDF5 refuses.
+   */
   void closeUnchecked() noexcept;
 
   mutable GroupIdHandle m_GroupId;

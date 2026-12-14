@@ -8,7 +8,7 @@ namespace nx::core::hdf5
  * @brief Stops HDF5 from printing errors until the guard goes out of scope, then restores the previous error handler.
  *
  * Use it around a call that is allowed to fail, such as a check for an object that may not exist.
- * The whole process shares one error handler in this build. When you hold support::ApiLock(),
+ * HDF5 here is built without thread safety, so the whole process shares one error handler. When you hold support::ApiLock(),
  * declare the guard after the lock guard so the handler is restored before the HDF5 lock is released.
  */
 class H5ErrorPrintingGuard

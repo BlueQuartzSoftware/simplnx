@@ -53,10 +53,10 @@ public:
    * @brief Attempts to write a DataObject to HDF5.
    * @param dataStructureWriter
    * @param dataObject
-   * @param parentH5GroupIO
+   * @param parentContainer The file or group to write the object into.
    * @return Result<>
    */
-  virtual Result<> writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentH5GroupIO) const = 0;
+  virtual Result<> writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentContainer) const = 0;
 
   virtual std::string getTypeName() const = 0;
 

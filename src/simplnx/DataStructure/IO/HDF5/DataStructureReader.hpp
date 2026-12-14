@@ -15,6 +15,7 @@ class DataIOManager;
 
 /**
  * @brief The DataStructureReader class exists to read DataStructures from an HDF5 file or group.
+ * The reader belongs to one read operation, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT DataStructureReader
 {
@@ -27,16 +28,9 @@ public:
    * bounds and install validated image metadata before publishing imported geometries.
    */
   DataStructureReader(DataIOManager* ioManager = nullptr, dream3d::DeferredImageMetadataType* deferredImageMetadata = nullptr);
-  /** @brief Copying is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
   DataStructureReader(const DataStructureReader&) = delete;
-
-  /** @brief Copy assignment is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
   DataStructureReader& operator=(const DataStructureReader&) = delete;
-
-  /** @brief Moving is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
   DataStructureReader(DataStructureReader&&) = delete;
-
-  /** @brief Move assignment is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
   DataStructureReader& operator=(DataStructureReader&&) = delete;
 
   ~DataStructureReader() noexcept;

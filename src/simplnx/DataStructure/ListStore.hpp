@@ -74,12 +74,8 @@ public:
   {
   }
 
-  /** @brief Copy assignment of stores is disabled. */
   ListStore& operator=(const ListStore&) = delete;
-
-  /** @brief Move assignment of stores is disabled. */
   ListStore& operator=(ListStore&&) = delete;
-
   ~ListStore() noexcept override = default;
 
   /**
@@ -345,7 +341,7 @@ public:
 
   /**
    * @brief Throws an error because ListStore cannot read from HDF5.
-   * @param datasetReader The HDF5 H5DatasetIO (unused)
+   * @param datasetReader The HDF5 dataset (unused)
    * @throw std::runtime_error Always throws because HDF5 read is not implemented
    */
   void readHdf5(const hdf5::H5DatasetIO& /*datasetReader*/) override
@@ -355,7 +351,7 @@ public:
 
   /**
    * @brief Throws an error because ListStore cannot write to HDF5.
-   * @param datasetReader The HDF5 H5DatasetIO (unused)
+   * @param datasetReader The HDF5 dataset (unused)
    * @throw std::runtime_error Always throws because HDF5 write is not implemented
    */
   void writeHdf5(hdf5::H5DatasetIO& /*datasetReader*/) override

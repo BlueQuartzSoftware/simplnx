@@ -205,22 +205,6 @@ inline hid_t RegisterFailCloseVfd()
 }
 
 /**
- * @brief Returns how many close callbacks have reported a failure in this process.
- */
-inline int32_t CloseFailureCount()
-{
-  return SCloseFailureCount.load();
-}
-
-/**
- * @brief Returns how many write callbacks have reported a failure in this process.
- */
-inline int32_t WriteFailureCount()
-{
-  return SWriteFailureCount.load();
-}
-
-/**
  * @class DriverRouteGuard
  * @brief Routes every file that H5FileIO creates or opens through the driver for the guard's lifetime, without arming a failure.
  */
@@ -295,8 +279,8 @@ public:
    * @param driverId Identifier from RegisterFailCloseVfd(); the caller checks that it is valid.
    */
   explicit FailCloseArmGuard(hid_t driverId)
+  : m_DriverRoute(driverId)
   {
-    hdf5::H5FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
     SCloseArmed.store(true);
   }
 
@@ -306,12 +290,14 @@ public:
   ~FailCloseArmGuard() noexcept
   {
     SCloseArmed.store(false);
-    hdf5::H5FileIO::SetFaplConfigurator({});
   }
 
   FailCloseArmGuard(const FailCloseArmGuard&) = delete;
   FailCloseArmGuard(FailCloseArmGuard&&) = delete;
   FailCloseArmGuard& operator=(const FailCloseArmGuard&) = delete;
   FailCloseArmGuard& operator=(FailCloseArmGuard&&) = delete;
+
+private:
+  DriverRouteGuard m_DriverRoute;
 };
 } // namespace nx::core::unit_test::fail_close_vfd

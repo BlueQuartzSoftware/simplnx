@@ -82,16 +82,9 @@ struct DatatypeFixtureFile
   {
   }
 
-  /** @brief Prevents two objects from owning the same cleanup. */
   DatatypeFixtureFile(const DatatypeFixtureFile&) = delete;
-
-  /** @brief Prevents replacing the cleanup owned by this object. */
   DatatypeFixtureFile& operator=(const DatatypeFixtureFile&) = delete;
-
-  /** @brief Keeps cleanup in the scope that acquired it. */
   DatatypeFixtureFile(DatatypeFixtureFile&&) = delete;
-
-  /** @brief Prevents transferring cleanup between scopes. */
   DatatypeFixtureFile& operator=(DatatypeFixtureFile&&) = delete;
 
   ~DatatypeFixtureFile() noexcept
@@ -812,7 +805,7 @@ TEST_CASE("ImageGeometryIO")
 
 // Invalid HDF5 objects must return recoverable attribute errors instead of throwing.
 // This test exercises the empty-name formatting path.
-TEST_CASE("HDF5 H5ObjectIO: Invalid object reads recover gracefully")
+TEST_CASE("H5ObjectIO: invalid object reads recover gracefully", "[simplnx][HDF5][H5ObjectIO]")
 {
   auto app = Application::GetOrCreateInstance();
 
@@ -1051,12 +1044,12 @@ TEST_CASE("HDF5ImplicitCopyReaderTest")
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
   auto fileReader = hdf5::H5FileIO::ReadFile(filePath);
-  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileReader), "HDF5::H5FileIO");
+  hdf5::H5FileIO movedFile = TestH5ImplicitCopy(std::move(fileReader), "HDF5::H5FileIO");
 
-  hdf5::H5GroupIO groupReader = newH5FileIO.openGroup("DataStructure");
-  hdf5::H5GroupIO newH5GroupIO = TestH5ImplicitCopy(std::move(groupReader), "HDF5::H5GroupIO");
+  hdf5::H5GroupIO groupReader = movedFile.openGroup("DataStructure");
+  hdf5::H5GroupIO movedGroup = TestH5ImplicitCopy(std::move(groupReader), "HDF5::H5GroupIO");
 
-  hdf5::H5GroupIO groupReaderIntermediate = newH5GroupIO.openGroup("Geometry");
+  hdf5::H5GroupIO groupReaderIntermediate = movedGroup.openGroup("Geometry");
   REQUIRE(groupReaderIntermediate.isValid());
 
   hdf5::H5DatasetIO datasetReader = groupReaderIntermediate.openDataset("DataArray");
@@ -1074,12 +1067,12 @@ TEST_CASE("HDF5ImplicitCopyWriterTest")
   fs::remove(outputPath);
 
   auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
-  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileWriter), "HDF5::H5FileIO");
+  hdf5::H5FileIO movedFile = TestH5ImplicitCopy(std::move(fileWriter), "HDF5::H5FileIO");
 
-  hdf5::H5GroupIO groupWriter = newH5FileIO.createGroup("foo");
+  hdf5::H5GroupIO groupWriter = movedFile.createGroup("foo");
   TestH5ImplicitCopy(std::move(groupWriter), "HDF5::H5GroupIO");
 
-  hdf5::H5DatasetIO datasetWriter = newH5FileIO.createDataset("bar");
+  hdf5::H5DatasetIO datasetWriter = movedFile.createDataset("bar");
   std::array<int32, 5> data = {1, 2, 3, 4, 5};
   hdf5::H5DatasetIO::DimsType dims = {data.size()};
   Result<> datasetResult = datasetWriter.writeSpan<int32>(dims, nonstd::span<int32>(data));
@@ -1108,12 +1101,12 @@ TEST_CASE("HDF5ImplicitCopyIOTest")
 
   auto file1 = hdf5::H5FileIO::ReadFile(filePath);
   hdf5::H5FileIO fileIO = std::move(file1);
-  hdf5::H5FileIO newH5FileIO = TestH5ImplicitCopy(std::move(fileIO), "HDF5::H5FileIO");
+  hdf5::H5FileIO movedFile = TestH5ImplicitCopy(std::move(fileIO), "HDF5::H5FileIO");
 
-  hdf5::H5GroupIO groupIO = newH5FileIO.openGroup("DataStructure");
-  hdf5::H5GroupIO newH5GroupIO = TestH5ImplicitCopy(std::move(groupIO), "HDF5::H5GroupIO");
+  hdf5::H5GroupIO groupIO = movedFile.openGroup("DataStructure");
+  hdf5::H5GroupIO movedGroup = TestH5ImplicitCopy(std::move(groupIO), "HDF5::H5GroupIO");
 
-  hdf5::H5GroupIO groupIOIntermediate = newH5GroupIO.openGroup("Geometry");
+  hdf5::H5GroupIO groupIOIntermediate = movedGroup.openGroup("Geometry");
   REQUIRE(groupIOIntermediate.isValid());
 
   hdf5::H5DatasetIO datasetIO = groupIOIntermediate.openDataset("DataArray");
@@ -1610,7 +1603,6 @@ struct LiveConnectivity
   {
   }
   ~LiveConnectivity() noexcept = default;
-
   LiveConnectivity(const LiveConnectivity&) = default;
   LiveConnectivity(LiveConnectivity&&) noexcept = default;
   LiveConnectivity& operator=(const LiveConnectivity&) = default;
@@ -2045,33 +2037,7 @@ TEST_CASE("StringStore HDF5 finalization rejects mismatched values", "[simplnx][
 {
   unit_test::LoadPlugins();
   const auto filePath = GetDataDir() / "StringStoreMismatch.h5";
-  struct Cleanup
-  {
-    fs::path path;
-    /** @brief Owns cleanup of the fixture path. */
-    explicit Cleanup(const fs::path& filePath)
-    : path(filePath)
-    {
-    }
-
-    /** @brief Prevents two objects from owning the same cleanup. */
-    Cleanup(const Cleanup&) = delete;
-
-    /** @brief Prevents replacing the cleanup owned by this object. */
-    Cleanup& operator=(const Cleanup&) = delete;
-
-    /** @brief Keeps cleanup in the scope that acquired it. */
-    Cleanup(Cleanup&&) = delete;
-
-    /** @brief Prevents transferring cleanup between scopes. */
-    Cleanup& operator=(Cleanup&&) = delete;
-
-    ~Cleanup() noexcept
-    {
-      std::error_code error;
-      fs::remove(path, error);
-    }
-  } cleanup{filePath};
+  const DatatypeFixtureFile cleanup{filePath};
   auto file = hdf5::H5FileIO::WriteFile(filePath);
   REQUIRE(file.isValid());
   auto group = file.createGroup("Arrays");
@@ -2093,33 +2059,7 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
 {
   unit_test::LoadPlugins();
   const auto filePath = GetDataDir() / "StringArrayMissingTupleDimensions.dream3d";
-  struct Cleanup
-  {
-    fs::path path;
-    /** @brief Owns cleanup of the fixture path. */
-    explicit Cleanup(const fs::path& filePath)
-    : path(filePath)
-    {
-    }
-
-    /** @brief Prevents two objects from owning the same cleanup. */
-    Cleanup(const Cleanup&) = delete;
-
-    /** @brief Prevents replacing the cleanup owned by this object. */
-    Cleanup& operator=(const Cleanup&) = delete;
-
-    /** @brief Keeps cleanup in the scope that acquired it. */
-    Cleanup(Cleanup&&) = delete;
-
-    /** @brief Prevents transferring cleanup between scopes. */
-    Cleanup& operator=(Cleanup&&) = delete;
-
-    ~Cleanup() noexcept
-    {
-      std::error_code error;
-      fs::remove(path, error);
-    }
-  } cleanup{filePath};
+  const DatatypeFixtureFile cleanup{filePath};
   DataStructure source;
   REQUIRE(StringArray::CreateWithValues(source, "Strings", ShapeType{3}, {"a", "b", "c"}) != nullptr);
   auto writeResult = dream3d::WriteFile(filePath, source);
@@ -2153,33 +2093,7 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
 {
   unit_test::LoadPlugins();
   const auto filePath = GetDataDir() / "StringArrayBadTupleDimensions.dream3d";
-  struct Cleanup
-  {
-    fs::path path;
-    /** @brief Owns cleanup of the fixture path. */
-    explicit Cleanup(const fs::path& filePath)
-    : path(filePath)
-    {
-    }
-
-    /** @brief Prevents two objects from owning the same cleanup. */
-    Cleanup(const Cleanup&) = delete;
-
-    /** @brief Prevents replacing the cleanup owned by this object. */
-    Cleanup& operator=(const Cleanup&) = delete;
-
-    /** @brief Keeps cleanup in the scope that acquired it. */
-    Cleanup(Cleanup&&) = delete;
-
-    /** @brief Prevents transferring cleanup between scopes. */
-    Cleanup& operator=(Cleanup&&) = delete;
-
-    ~Cleanup() noexcept
-    {
-      std::error_code error;
-      fs::remove(path, error);
-    }
-  } cleanup{filePath};
+  const DatatypeFixtureFile cleanup{filePath};
   DataStructure source;
   REQUIRE(StringArray::CreateWithValues(source, "Strings", ShapeType{2, 1}, {"a", "b"}) != nullptr);
   auto writeResult = dream3d::WriteFile(filePath, source);

@@ -125,12 +125,11 @@ when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another clo
   `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
   `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
   lock, call it outside the block or use its `...Locked` variant where one exists.
-- Explicit `close()` retains an id HDF5 leaves valid so the caller can retry. On destruction or move replacement,
-  file, group and dataset wrappers and `ChunkedDataInfo` skip locking when empty. Otherwise they take the lock
-  and call `closeAndRelease()` once per owned id. HDF5 can leave a refused id open. The member is empty before
-  unlocking, so its destructor or assignment cannot retry outside the lock.
+- `close()` keeps an id that HDF5 refuses to close, so the caller can try again. The destructors and move assignments
+  of the wrappers and of `ChunkedDataInfo` lock only when they own an id, and call `closeAndRelease()` once per id,
+  so no close runs outside the lock.
 - Move file, group and dataset wrappers as their own types. Both `H5ObjectIO` and `H5ContainerIO` protect
-  their moves because the base classes transfer metadata without the identifier.
+  their moves because the base classes transfer metadata without the id.
 - For writes, see
   [Check the file close and the stream state before you report a successful write](#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write).
 - Turn off HDF5 error printing only with `H5ErrorPrintingGuard`. Keep it around the call that is allowed to fail,
@@ -141,7 +140,8 @@ when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another clo
   the HDF5 lock around closes in new code. OrientationAnalysis readers keep a function-wide `H5ErrorPrintingGuard` where
   `H5ScopedSentinel` used to silence errors.
 
-This rule covers simplnx, SimplnxOoc and DREAM3D-NX.
+New and changed code in simplnx, SimplnxOoc and DREAM3D-NX follows this rule. Older SimplnxOoc code still closes some
+ids directly.
 
 **Example of the broken rule:** `H5DatasetIO::writeString()` returned success when `H5Dcreate()` failed, and then called
 `H5Dclose()` on the invalid id (issue #2060, PR #2074). The move assignment of `H5ObjectIO` overwrote its id without

@@ -53,6 +53,7 @@ enum class DataStoreInitializationMode : uint8
  * Derived managers register factories during application setup.
  *
  * Registration and lifecycle changes are not synchronized with factory lookup. Complete manager configuration before concurrent store creation or import.
+ * The collection shares this manager by pointer, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT IDataIOManager
 {
@@ -109,16 +110,9 @@ public:
    */
   using StringStoreCreationMapType = std::map<std::string, StringStoreCreateFncType>;
 
-  /** @brief Copying is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
   IDataIOManager(const IDataIOManager&) = delete;
-
-  /** @brief Copy assignment is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
   IDataIOManager& operator=(const IDataIOManager&) = delete;
-
-  /** @brief Moving is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
   IDataIOManager(IDataIOManager&&) = delete;
-
-  /** @brief Move assignment is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
   IDataIOManager& operator=(IDataIOManager&&) = delete;
 
   /**
@@ -240,7 +234,7 @@ public:
    * @brief Optionally writes a recovery representation for one DataObject.
    * @param writer Active DREAM3D writer borrowed for this call.
    * @param dataObject DataObject to write.
-   * @param parentGroup Destination group borrowed for this call.
+   * @param parentGroup Destination file or group, borrowed for this call.
    * @return Write result when handled, or std::nullopt to use normal serialization.
    */
   virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::H5ContainerIO& parentGroup)

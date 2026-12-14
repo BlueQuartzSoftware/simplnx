@@ -204,29 +204,31 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pi
 SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
 /**
- * @brief Writes a DataStructure and optional Pipeline to a DREAM3D path.
+ * @brief Writes a DataStructure and optional Pipeline to a DREAM3D path and closes the file.
  * @param path Specifies the destination file.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides optional pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * No XDMF file is written after an error.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline = {}, bool writeXdmf = false);
 
 /**
- * @brief Writes a DataStructure and Pipeline with explicit options.
+ * @brief Writes a DataStructure and Pipeline with explicit options and closes the file.
  * @param path Specifies the destination file.
  * @param dataStructure Provides hierarchy and arrays.
  * @param pipeline Provides pipeline metadata.
  * @param writeXdmf Writes a sibling XDMF file when true.
  * @param options Specifies write-time compression and related policies.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * No XDMF file is written after an error.
  */
 SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
                                   const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
 /**
- * @brief Writes a full recovery snapshot or a redirect file.
+ * @brief Writes a full recovery snapshot or a redirect file and closes it.
  *
  * Without userDataFilePath, in-core arrays write payloads. OOC arrays write
  * placeholders and recovery metadata for backing-store reconstruction.
@@ -238,7 +240,8 @@ SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataS
  * @param dataStructure Provides final pipeline data for a full snapshot.
  * @param pipeline Provides embedded pipeline metadata for a full snapshot.
  * @param userDataFilePath Selects redirect mode and its authoritative file.
- * @return File or HDF5 write error, or success.
+ * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
+ * If writing the redirect file version fails, only that write error is reported.
  */
 SIMPLNX_EXPORT Result<> WriteRecoveryFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline = {},
                                           std::optional<std::filesystem::path> userDataFilePath = std::nullopt);
@@ -254,11 +257,12 @@ SIMPLNX_EXPORT Result<> WriteRecoveryFile(const std::filesystem::path& path, con
 SIMPLNX_EXPORT Result<std::optional<std::filesystem::path>> ReadUserDataFilePathAttribute(const std::filesystem::path& recoveryFilePath);
 
 /**
- * @brief Appends one DataObject to an existing DREAM3D file.
+ * @brief Appends one DataObject to an existing DREAM3D file and closes it.
  * @param path Identifies the destination file.
  * @param dataStructure Provides the object and its dependencies.
  * @param dataPath Identifies the object to append.
- * @return File, lookup, or HDF5 write error, or success.
+ * @return Success, or errors from opening, validating, writing or closing the file. A close error is -20620 or -20623.
+ * An incompatible file version returns its validation error before the checked close.
  */
 SIMPLNX_EXPORT Result<> AppendFile(const std::filesystem::path& path, const DataStructure& dataStructure, const DataPath& dataPath);
 

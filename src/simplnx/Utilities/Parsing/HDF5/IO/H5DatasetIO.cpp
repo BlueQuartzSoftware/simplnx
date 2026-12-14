@@ -659,8 +659,8 @@ nx::core::Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data) const
     std::vector<uint64> tupleShape(usizeDims.begin(), usizeDims.end());
     std::vector<uint64> chunkShape(usizeChunkDims.begin(), usizeChunkDims.end());
 
-    // A H5GroupIO child can lack m_FilePath. Resolve the physical path from its
-    // dataset handle for positional chunk reads. Failure keeps the codec ineligible.
+    // A dataset wrapper made by H5ContainerIO can lack a file path.
+    // Resolve the path from the dataset id for positional chunk reads. Failure keeps the codec ineligible.
     std::filesystem::path codecFilePath = getFilePath();
     if(codecFilePath.empty())
     {
@@ -1123,7 +1123,7 @@ Result<> H5DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std
   {
     datasetPath = "<unavailable>";
   }
-  // Group-created wrappers can lack a stored file path.
+  // A dataset wrapper made by H5ContainerIO can lack a file path.
   if(filePathString.empty())
   {
     const ssize_t nameLength = H5Fget_name(datasetId, nullptr, 0);
@@ -1333,7 +1333,7 @@ template <typename T>
 nx::core::Result<ChunkedDataInfo> H5DatasetIO::initChunkedDataset(const DimsType& h5Dims, const DimsType& /*chunkDims*/) const
 {
   const std::vector<hsize_t> h5DimsVec(h5Dims.begin(), h5Dims.end());
-  // Partial initialization can leave owned handles. Release the lock before their destructor takes it.
+  // dataInfo is declared before the lock, so the lock is released before its destructor takes it.
   ChunkedDataInfo dataInfo;
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   dataInfo.dataspace_id = DataspaceIdHandle{H5Screate_simple(h5Dims.size(), h5DimsVec.data(), nullptr)};

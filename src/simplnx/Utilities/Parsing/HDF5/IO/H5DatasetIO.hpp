@@ -38,26 +38,29 @@ class H5ContainerIO;
  */
 struct SIMPLNX_EXPORT ChunkedDataInfo
 {
-  /** @brief Creates an empty set of chunk handles. */
   ChunkedDataInfo() noexcept = default;
-  /** @brief Transfers all handles and leaves the source empty. */
   ChunkedDataInfo(ChunkedDataInfo&&) noexcept = default;
-  /** @brief Attempts one locked close per owned id before taking the source handles. Self-assignment keeps the handles. */
-  ChunkedDataInfo& operator=(ChunkedDataInfo&& other) noexcept;
-  /** @brief Attempts one locked close per owned id, giving up any id HDF5 leaves open. */
-  ~ChunkedDataInfo() noexcept;
-
-  /** @brief Chunk handles have a single owner. */
   ChunkedDataInfo(const ChunkedDataInfo&) = delete;
-  /** @brief Chunk handles have a single owner. */
   ChunkedDataInfo& operator=(const ChunkedDataInfo&) = delete;
+
+  /**
+   * @brief Closes the current ids without reporting the result, then takes the other object's ids.
+   * Call H5DatasetIO::CloseChunkedDataset() first when the result matters.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
+   * @param other The object to move from. It is left empty unless assigned to itself.
+   * @return This object.
+   */
+  ChunkedDataInfo& operator=(ChunkedDataInfo&& other) noexcept;
+
+  /** @brief Closes the owned ids under support::ApiLock() and discards the result. If HDF5 refuses to close an id, it is given up. */
+  ~ChunkedDataInfo() noexcept;
 
   DatatypeIdHandle data_type;     ///< Copy of the native element type.
   DatasetIdHandle dataset_id;     ///< Second reference to the wrapper's dataset.
   DataspaceIdHandle dataspace_id; ///< Dataspace of the full dataset.
 
 private:
-  /** @brief Takes support::ApiLock() only when needed and empties all handles after one attempt each. */
+  /** @brief Closes the owned ids under support::ApiLock() without reporting the result, and gives each id up even if HDF5 refuses. */
   void closeUnchecked() noexcept;
 };
 
@@ -95,16 +98,16 @@ public:
 
   H5DatasetIO& operator=(const H5DatasetIO& rhs) = delete;
   /**
-   * @brief Closes the dataset this wrapper owns, then takes ownership of the other wrapper's dataset.
-   * The terminal close gives up an id HDF5 refuses to close. Call close() first when the result matters.
-   * Takes support::ApiLock() when a dataset is open, so do not call it while holding the HDF5 lock.
+   * @brief Closes the current id without reporting the result, then takes the other wrapper's id.
+   * Call close() first when the result matters.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
    * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   H5DatasetIO& operator=(H5DatasetIO&& rhs) noexcept;
 
   /**
-   * @brief Attempts one locked dataset close and gives up any id HDF5 leaves open.
+   * @brief Closes the owned id and discards the result. If HDF5 refuses to close it, the id is given up.
    */
   ~H5DatasetIO() noexcept override;
 
@@ -380,7 +383,9 @@ private:
    */
   hid_t createOrOpenDatasetLocked(hid_t typeId, hid_t dataspaceId, hid_t propertiesId) const;
 
-  /** @brief Takes support::ApiLock() only for an owned dataset and gives up the id after one close attempt. */
+  /**
+   * @brief Closes the owned id under support::ApiLock() without reporting the result, and gives the id up even if HDF5 refuses.
+   */
   void closeUnchecked() noexcept;
 
   mutable DatasetIdHandle m_DatasetId;

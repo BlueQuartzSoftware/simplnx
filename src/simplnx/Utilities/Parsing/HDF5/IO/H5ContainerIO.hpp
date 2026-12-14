@@ -7,15 +7,16 @@ namespace nx::core::hdf5
 class H5DatasetIO;
 class H5GroupIO;
 
-/** @brief Navigates the children of an HDF5 file or group using the identifier owned by the derived wrapper. */
+/**
+ * @brief Navigates the children of an HDF5 file or group using the id owned by the derived wrapper.
+ * Do not use one wrapper from two threads at once.
+ */
 class SIMPLNX_EXPORT H5ContainerIO : public H5ObjectIO
 {
 public:
-  /** @brief Container wrappers have a single owner. */
   H5ContainerIO(const H5ContainerIO&) = delete;
-  /** @brief Container ownership cannot be copied. */
   H5ContainerIO& operator=(const H5ContainerIO&) = delete;
-  /** @brief Destroys the metadata after the derived wrapper releases its identifier. */
+  /** @brief Runs after the derived wrapper has closed its id. H5ContainerIO owns no id. */
   ~H5ContainerIO() noexcept override = default;
 
   /**
@@ -87,7 +88,7 @@ public:
   std::shared_ptr<H5DatasetIO> createDatasetPtr(const std::string& childName);
 
   /**
-   * @brief Creates a hard link in this container to an object under the parent identifier.
+   * @brief Creates a hard link in this container to an object under the parent id.
    * @param objectPath Identifies the source object. Its final path component becomes the link name.
    * @return Valid result on success. Returns an error for an empty path or an HDF5 failure.
    */
@@ -158,7 +159,11 @@ public:
 protected:
   /** @brief Creates empty metadata for an unopened container. */
   H5ContainerIO() = default;
-  /** @brief Records a borrowed parent identifier and the child's relative name. */
+  /**
+   * @brief Records the parent and child name.
+   * @param parentId The borrowed id of the parent file or group.
+   * @param name The child's name relative to its parent.
+   */
   H5ContainerIO(hid_t parentId, std::string name);
   /** @brief Transfers metadata as part of a derived wrapper's move construction. */
   H5ContainerIO(H5ContainerIO&&) noexcept = default;

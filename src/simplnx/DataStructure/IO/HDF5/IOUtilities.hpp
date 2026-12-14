@@ -164,12 +164,12 @@ Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, 
  * @brief Attempts to write the BaseGroup to HDF5.
  * Returns a Result<> with any errors or warnings encountered during the process.
  * @param dataStructureWriter
- * @param groupWriter
+ * @param parentContainer The file or group to write the object into.
  * @param dataMap
  * @param importable = true
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, H5ContainerIO& groupWriter, const BaseGroup* dataMap, bool importable = true);
+Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, H5ContainerIO& parentContainer, const BaseGroup* dataMap, bool importable = true);
 
 /**
  * @brief Attempts to write the DataMap to HDF5.

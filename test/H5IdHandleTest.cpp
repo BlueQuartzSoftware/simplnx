@@ -44,16 +44,9 @@ struct HandleFixtureFile
   {
   }
 
-  /** @brief Prevents two objects from owning the same cleanup. */
   HandleFixtureFile(const HandleFixtureFile&) = delete;
-
-  /** @brief Prevents replacing the cleanup owned by this object. */
   HandleFixtureFile& operator=(const HandleFixtureFile&) = delete;
-
-  /** @brief Keeps cleanup in the scope that acquired it. */
   HandleFixtureFile(HandleFixtureFile&&) = delete;
-
-  /** @brief Prevents transferring cleanup between scopes. */
   HandleFixtureFile& operator=(HandleFixtureFile&&) = delete;
 
   ~HandleFixtureFile() noexcept
@@ -86,13 +79,6 @@ public:
   }
 
   using H5FileIO::isOpen;
-
-  hid_t releaseFileId()
-  {
-    const hid_t fileId = getId();
-    setId(0);
-    return fileId;
-  }
 };
 
 class DatasetOwnershipProbe : public hdf5::H5DatasetIO
@@ -276,7 +262,7 @@ TEST_CASE("H5ErrorPrintingGuard: silences errors and restores the previous handl
   REQUIRE(count == 1);
 }
 
-TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][H5DatasetIO]")
+TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simplnx][HDF5][H5DatasetIO][H5ContainerIO]")
 {
   const auto fixture = MakeWrapperFixture("H5MissingDataset.h5");
   auto file = hdf5::H5FileIO::WriteFile(fixture.path);
@@ -468,35 +454,6 @@ TEST_CASE("H5DatasetIO: releaseId gives up ownership", "[simplnx][HDF5][H5Datase
   REQUIRE(H5Iis_valid(owner.get()) > 0);
 }
 
-TEST_CASE("H5FileIO: close reports success and a second close does nothing", "[simplnx][HDF5][H5FileIO]")
-{
-  const auto fixture = MakeWrapperFixture("FileClose.h5");
-  FileOwnershipProbe file(hdf5::H5FileIO::WriteFile(fixture.path));
-  REQUIRE(file.isOpen());
-  const hid_t fileId = file.getId();
-  REQUIRE(file.close().valid());
-  REQUIRE_FALSE(file.isOpen());
-  REQUIRE(H5Iis_valid(fileId) == 0);
-  REQUIRE(file.close().valid());
-  REQUIRE_FALSE(file.isOpen());
-}
-
-TEST_CASE("H5FileIO: a subclass can still disown its id with setId(0)", "[simplnx][HDF5][H5FileIO]")
-{
-  const auto fixture = MakeWrapperFixture("FileDisown.h5");
-  hid_t fileId = H5I_INVALID_HID;
-  {
-    FileOwnershipProbe file(hdf5::H5FileIO::WriteFile(fixture.path));
-    REQUIRE(file.isOpen());
-    fileId = file.getId();
-    REQUIRE(file.releaseFileId() == fileId);
-    REQUIRE_FALSE(file.isOpen());
-  }
-  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
-  hdf5::FileIdHandle owner{fileId};
-  REQUIRE(H5Iis_valid(owner.get()) > 0);
-}
-
 TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdHandle]")
 {
   const auto fixture = MakeWrapperFixture("AttributeIdCounts.h5");
@@ -525,7 +482,7 @@ TEST_CASE("Attribute writes and reads leave no open ids", "[simplnx][HDF5][H5IdH
   checkAttributes(dataset);
 }
 
-TEST_CASE("H5ObjectIO: attribute writers report a failed create", "[simplnx][HDF5][H5IdHandle]")
+TEST_CASE("H5ObjectIO: attribute writers report a failed create", "[simplnx][HDF5][H5ObjectIO]")
 {
   const auto fixture = MakeWrapperFixture("AttributeCreateFailure.h5");
   auto file = hdf5::H5FileIO::WriteFile(fixture.path);
@@ -629,7 +586,7 @@ TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simpl
   REQUIRE(H5Iis_valid(fileId) == 0);
 }
 
-TEST_CASE("H5FileIO: terminal cleanup holds ApiLock on every failed close", "[simplnx][HDF5][H5FileIO]")
+TEST_CASE("H5FileIO: destructor and move assignment hold the HDF5 lock when a close fails", "[simplnx][HDF5][H5FileIO]")
 {
   const bool replace = GENERATE(false, true);
   CAPTURE(replace);
@@ -701,6 +658,9 @@ TEST_CASE("H5FileIO: close refuses while an object in the file is open", "[simpl
   SIMPLNX_RESULT_REQUIRE_VALID(fileCloseResult);
   REQUIRE_FALSE(file.isOpen());
   REQUIRE(H5Iis_valid(fileId) == 0);
+  const auto secondClose = file.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(secondClose);
+  REQUIRE_FALSE(file.isOpen());
 }
 
 namespace
@@ -722,14 +682,14 @@ void RequireWriterReportsFailedClose(const std::function<Result<>()>& write)
 {
   const hid_t driverId = unit_test::fail_close_vfd::RegisterFailCloseVfd();
   REQUIRE(driverId >= 0);
-  const int32 failuresBefore = unit_test::fail_close_vfd::CloseFailureCount();
+  const int32 failuresBefore = unit_test::fail_close_vfd::SCloseFailureCount.load();
   Result<> result;
   {
     const unit_test::fail_close_vfd::FailCloseArmGuard armGuard(driverId);
     result = write();
   }
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  REQUIRE(unit_test::fail_close_vfd::CloseFailureCount() > failuresBefore);
+  REQUIRE(unit_test::fail_close_vfd::SCloseFailureCount.load() > failuresBefore);
   const auto& errors = result.errors();
   REQUIRE(std::ranges::any_of(errors, [](const Error& error) { return error.code == -20620; }));
 }
@@ -809,7 +769,7 @@ TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[s
   const auto wrapperCloseResult = dataset.close();
   SIMPLNX_RESULT_REQUIRE_VALID(wrapperCloseResult);
 
-  const int32 failuresBefore = unit_test::fail_close_vfd::WriteFailureCount();
+  const int32 failuresBefore = unit_test::fail_close_vfd::SWriteFailureCount.load();
   SECTION("Explicit close reports the failed write")
   {
     Result<> closeResult;
@@ -820,7 +780,7 @@ TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[s
     SIMPLNX_RESULT_REQUIRE_INVALID(closeResult);
     REQUIRE(closeResult.errors().front().code == -20624);
   }
-  SECTION("Terminal close holds the lock when flushing the last dataset reference")
+  SECTION("Destructor holds the lock when it closes the last dataset reference")
   {
     const bool replace = GENERATE(false, true);
     CAPTURE(replace);
@@ -841,5 +801,5 @@ TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[s
     REQUIRE(observations.attempts > 0);
     REQUIRE(observations.locked == observations.attempts);
   }
-  REQUIRE(unit_test::fail_close_vfd::WriteFailureCount() > failuresBefore);
+  REQUIRE(unit_test::fail_close_vfd::SWriteFailureCount.load() > failuresBefore);
 }

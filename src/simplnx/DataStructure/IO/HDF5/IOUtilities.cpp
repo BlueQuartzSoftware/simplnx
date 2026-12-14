@@ -96,9 +96,9 @@ Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*
   return result;
 }
 
-Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& parentH5GroupIO, const BaseGroup* baseGroup, bool importable)
+Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& parentContainer, const BaseGroup* baseGroup, bool importable)
 {
-  auto groupWriter = parentH5GroupIO.createGroup(baseGroup->getName());
+  auto groupWriter = parentContainer.createGroup(baseGroup->getName());
 
   Result<> error = WriteObjectAttributes(dataStructureWriter, groupWriter, baseGroup, importable);
   if(error.invalid())

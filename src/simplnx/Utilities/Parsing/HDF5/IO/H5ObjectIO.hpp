@@ -202,8 +202,8 @@ public:
    * @brief Reads one vector attribute.
    * @tparam T Specifies the scalar type.
    * @param attributeName Specifies the attribute.
-   * @return Values, -102 if the attribute is not numeric, -20636 if its number of values cannot be read, or the HDF5
-   * open or read error.
+   * @return The values, -1 if the object is invalid or the attribute cannot be opened, -102 if the attribute is not numeric,
+   * -20636 if its number of values cannot be read, or the HDF5 status if the read fails.
    */
   template <typename T>
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
@@ -396,7 +396,7 @@ public:
    *
    * Call it after writing user data. The destructor also closes the id, but it discards the result.
    * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
-   * @return Success, also when no id is open, or the derived wrapper's close error.
+   * @return Success, also when no id is open. Otherwise -20623 or -20620 for a file, -20621 for a group, or -20622 for a dataset.
    */
   virtual Result<> close() = 0;
 
@@ -415,7 +415,7 @@ protected:
   /**
    * @brief Replaces the file path, object name and parent id. Each derived wrapper moves its own id handle.
    *
-   * Protected for the same reason as the move constructor. Move a H5FileIO, H5GroupIO or H5DatasetIO as its own type.
+   * Protected for the same reason as the move constructor. Move an H5FileIO, H5GroupIO or H5DatasetIO as its own type.
    * @param other The wrapper to move from.
    * @return This wrapper.
    */
@@ -531,13 +531,6 @@ protected:
    * @param id The id to store. A value of zero or less leaves the wrapper empty.
    */
   virtual void storeId(hid_t id) const = 0;
-
-  /**
-   * @brief Stores an id without closing the previous one. Same as storeId().
-   * @param id The id to store.
-   * @deprecated Use releaseId() to give up ownership of the stored id.
-   */
-  void setId(hid_t id) const;
 
   /**
    * @brief Sets the parent HDF5 object ID.

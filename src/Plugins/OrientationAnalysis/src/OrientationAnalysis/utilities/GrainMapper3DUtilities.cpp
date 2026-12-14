@@ -557,7 +557,6 @@ herr_t GrainMapperReader::readPhaseInfo(hid_t parentId)
 
     hid_t phaseGid = H5Gopen(phaseInfoGid, phaseName.c_str(), H5P_DEFAULT);
     const hdf5::GroupIdHandle phaseGidHandle{phaseGid};
-    const hdf5::H5ErrorPrintingGuard phasePrintingGuard;
 
     GrainMapperPhaseType phase;
     phase.phase_index = i;

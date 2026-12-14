@@ -37,18 +37,10 @@ public:
   {
   }
 
-  /** @brief Copies the mock store for deepCopy(). */
   MockOocDataStore(const MockOocDataStore&) = default;
-
-  /** @brief Copy assignment of mock stores is disabled. */
   MockOocDataStore& operator=(const MockOocDataStore&) = delete;
-
-  /** @brief Move construction of mock stores is disabled. */
   MockOocDataStore(MockOocDataStore&&) = delete;
-
-  /** @brief Move assignment of mock stores is disabled. */
   MockOocDataStore& operator=(MockOocDataStore&&) = delete;
-
   ~MockOocDataStore() noexcept override = default;
 
   IDataStore::StoreType getStoreType() const override

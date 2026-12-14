@@ -37,7 +37,7 @@ namespace nx::core::dream3d
 namespace
 {
 // Match ReadDREAM3DFilter so cached and uncached open failures have one contract.
-constexpr int32 k_FailedOpenH5FileIOError = -25;
+constexpr int32 k_FailedOpenFileError = -25;
 constexpr int32 k_CacheStoreCopyError = -6210;
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
@@ -106,7 +106,7 @@ Result<NeutralMetadataHandout> ReadFromDisk(const fs::path& filePath, bool neutr
   auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
-    return MakeErrorResult<NeutralMetadataHandout>(k_FailedOpenH5FileIOError, fmt::format("Failed to open the HDF5 file at the specified path: '{}'", filePath.string()));
+    return MakeErrorResult<NeutralMetadataHandout>(k_FailedOpenFileError, fmt::format("Failed to open the HDF5 file at the specified path: '{}'", filePath.string()));
   }
   NeutralMetadataHandout handout;
   handout.file_version = GetFileVersion(fileReader);

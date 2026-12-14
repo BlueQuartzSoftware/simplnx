@@ -18,7 +18,7 @@ namespace nx::core::hdf5
 {
 /**
  * @class H5FileIO
- * @brief Owns one move-only HDF5 file identifier.
+ * @brief Owns one move-only HDF5 file id.
  *
  * Static open methods serialize their HDF5 calls with support::ApiLock().
  * Different wrapper objects can operate on different threads, but concurrent
@@ -69,7 +69,7 @@ public:
 
   /**
    * @brief Sets the optional file-access property-list configurator.
-   * @param configurator Receives a temporary HDF5 property-list ID. An empty callback clears the hook.
+   * @param configurator Receives a temporary HDF5 property-list id. An empty callback clears the hook.
    *
    * Benchmarks use this test hook to install a latency-simulating HDF5 virtual
    * file driver. Production leaves it empty and uses H5P_DEFAULT.
@@ -92,16 +92,17 @@ public:
 
   H5FileIO& operator=(const H5FileIO& rhs) = delete;
   /**
-   * @brief Closes the file this wrapper owns, then takes ownership of the other wrapper's file.
-   * The terminal close skips the holder check and gives up an id HDF5 refuses to close. Call close() first when the result matters.
-   * Takes support::ApiLock() when a file is open, so do not call it while holding the HDF5 lock.
+   * @brief Closes the current id without reporting the result, then takes the other wrapper's id.
+   * Call close() first when the result matters.
+   * Takes support::ApiLock() when an id is open, so do not call it while holding the HDF5 lock.
+   * Unlike close(), it does not check for objects still open in the file.
    * @param rhs The wrapper to move from. It is left empty unless assigned to itself.
    * @return This wrapper.
    */
   H5FileIO& operator=(H5FileIO&& rhs) noexcept;
 
   /**
-   * @brief Attempts one locked file close without the holder check and gives up any id HDF5 leaves open.
+   * @brief Closes the owned id and discards the result. If HDF5 refuses to close it, the id is given up.
    */
   ~H5FileIO() noexcept override;
 
@@ -135,30 +136,29 @@ public:
   // hid_t createOrOpenH5Dataset(const std::string& name, const DimsType& dims, DataType dataType) override;
 
   /**
-   * @brief Closes the file id this wrapper owns and reports whether HDF5 accepted the close.
+   * @brief Closes the file id this wrapper owns. An empty wrapper returns success.
    *
-   * An empty wrapper returns success. Otherwise close() first checks that no other id of the same file and no open
-   * group, dataset, named datatype or attribute in it is still held. If one is, close() leaves the file open and
-   * returns -20623. Close every child wrapper and handle first, then call close() again. If none is, close() calls
-   * H5Fclose() and returns -20620 if it fails. If HDF5 keeps the id after a failed close, the wrapper still owns it.
+   * The file id must have one reference. Every other file id and every group, dataset, named datatype and attribute
+   * in the file must be closed. If these conditions are unmet or HDF5 cannot verify them, close() leaves the file
+   * open and returns -20623. Release any remaining ids or references and try again. If H5Fclose() fails, close()
+   * returns -20620 and keeps the id if HDF5 left it open.
    *
-   * Success means that H5Fclose() succeeded for this id. HDF5 writes and releases the file itself only when its
-   * last holder goes away, and some holders are not visible to this check. For example, a file mounted into another
-   * file stays open until it is unmounted. A caller that must know the file is complete before it publishes or
-   * commits it first releases every other HDF5 holder of the file that it controls, then checks this result.
+   * For an open id, success means H5Fclose() succeeded for this id. HDF5 finishes writing the file only when
+   * nothing else holds it open. close() cannot detect every use. For example, a file mounted into another
+   * file stays open until it is unmounted. Before publishing or committing a file that must be complete, release
+   * every other HDF5 holder of the file that you control, then check this result.
    *
-   * The destructor and move assignment close the file without the holder check and discard the result.
+   * The destructor and move assignment skip the check for open objects and discard the close result.
    * Takes support::ApiLock() when the file is open, so do not call it while holding the HDF5 lock.
-   * @return Success, also when the file is already closed, -20623 if another holder keeps the file open, or -20620
-   * if HDF5 cannot close the file.
+   * @return Success, -20623 if the file cannot be confirmed ready to close, or -20620 if H5Fclose() fails.
    */
   Result<> close() override;
 
 protected:
   /**
-   * @brief Takes ownership of one HDF5 file identifier.
+   * @brief Takes ownership of one HDF5 file id.
    * @param filepath Stores the source path.
-   * @param fileId Supplies the identifier to close during destruction.
+   * @param fileId Supplies the id to close during destruction.
    */
   H5FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
@@ -171,8 +171,8 @@ protected:
 
 private:
   /**
-   * @brief Attempts one locked file close without the holder check and gives up any id HDF5 leaves open.
-   * Takes support::ApiLock() when the file is open.
+   * @brief Closes the owned id under support::ApiLock() without reporting the result, and gives the id up even if HDF5 refuses.
+   * Unlike close(), it does not check for objects still open in the file.
    */
   void closeUnchecked() noexcept;
 

@@ -98,11 +98,6 @@ hid_t H5ObjectIO::releaseId()
   return id;
 }
 
-void H5ObjectIO::setId(hid_t id) const
-{
-  storeId(id);
-}
-
 void H5ObjectIO::setParentId(hid_t parentId)
 {
   m_ParentId = parentId;

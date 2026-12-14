@@ -1,7 +1,6 @@
 #include "H5GroupIO.hpp"
 #include "H5ObjectIO.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 
@@ -56,32 +55,6 @@ void ResetGroupConstructionFailureForTesting() noexcept
   SGroupConstructionFailureName.reset();
 }
 #endif
-
-/**
- * @brief Opens an existing group or creates a missing group.
- * @param parentId Identifies the parent object. It must remain valid.
- * @param groupName Identifies the child group.
- * @return Open group identifier, or a negative HDF5 identifier on failure.
- * @pre The caller does not hold support::ApiLock().
- */
-static IdType GetGroupId(IdType parentId, const std::string& groupName)
-{
-  // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
-  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-
-  herr_t status = -1;
-  {
-    const H5ErrorPrintingGuard printingGuard;
-    status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
-  }
-
-  if(status == 0)
-  {
-    return H5Gopen(parentId, groupName.c_str(), H5P_DEFAULT);
-  }
-
-  return H5Gcreate(parentId, groupName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-}
 
 H5GroupIO::H5GroupIO() = default;
 

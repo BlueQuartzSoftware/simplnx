@@ -57,6 +57,7 @@ class DataStructure;
  *
  * Registration and lifecycle changes are not synchronized with lookups. Finish
  * registration before concurrent creation, import, or manager iteration.
+ * Callers share this collection, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT DataIOCollection
 {
@@ -99,16 +100,9 @@ public:
    */
   DataIOCollection();
 
-  /** @brief Copying is disabled. A DataIOCollection is shared, not copied or moved. */
   DataIOCollection(const DataIOCollection&) = delete;
-
-  /** @brief Copy assignment is disabled. A DataIOCollection is shared, not copied or moved. */
   DataIOCollection& operator=(const DataIOCollection&) = delete;
-
-  /** @brief Moving is disabled. A DataIOCollection is shared, not copied or moved. */
   DataIOCollection(DataIOCollection&&) = delete;
-
-  /** @brief Move assignment is disabled. A DataIOCollection is shared, not copied or moved. */
   DataIOCollection& operator=(DataIOCollection&&) = delete;
 
   /**
@@ -280,7 +274,7 @@ public:
    * @brief Offers a recovery-write override to registered managers.
    * @param writer Active DREAM3D writer borrowed for this call.
    * @param dataObject DataObject to write.
-   * @param parentGroup Destination group borrowed for this call.
+   * @param parentGroup Destination file or group, borrowed for this call.
    * @return First manager result in map order, or std::nullopt for normal serialization.
    */
   std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup);

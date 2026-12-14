@@ -45,13 +45,8 @@ public:
    * @param rhs The EmptyListStore to move from
    */
   EmptyListStore(EmptyListStore&& rhs) = default;
-
-  /** @brief Copy assignment of stores is disabled. */
   EmptyListStore& operator=(const EmptyListStore&) = delete;
-
-  /** @brief Move assignment of stores is disabled. */
   EmptyListStore& operator=(EmptyListStore&&) = delete;
-
   ~EmptyListStore() noexcept override = default;
 
   /**
@@ -292,7 +287,7 @@ public:
 
   /**
    * @brief Reads tuple dimensions from an HDF5 dataset and resizes the list store accordingly.
-   * @param datasetReader The HDF5 H5DatasetIO to read from
+   * @param datasetReader The HDF5 dataset to read from
    */
   void readHdf5(const hdf5::H5DatasetIO& datasetReader) override
   {
@@ -310,7 +305,7 @@ public:
 
   /**
    * @brief Throws an error because EmptyListStore cannot write data to HDF5.
-   * @param datasetReader The HDF5 H5DatasetIO (unused)
+   * @param datasetReader The HDF5 dataset (unused)
    * @throw std::runtime_error Always throws because EmptyListStore has no data to write
    */
   void writeHdf5(hdf5::H5DatasetIO& /*datasetReader*/) override
