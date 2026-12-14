@@ -12,7 +12,7 @@ This filter computes the **absolute difference** between corresponding component
 >
 > Both inputs can fit their data type while their absolute difference exceeds its maximum. The filter can then produce incorrect values without reporting an error. For example, Int8 can store both `100` and `-100`, but their difference is `200`. The largest Int8 value is `127`.
 >
-> If a difference could exceed the maximum, use [Convert AttributeArray DataType](ConvertDataFilter.md) on **both inputs before computing the difference**. For the Int8 example, convert both arrays to Int16. Converting the result afterward cannot recover a lost value.
+> If a wider type can represent both inputs and their difference, convert **both inputs to that type before computing the difference**. For the Int8 example, use [Convert AttributeArray DataType](ConvertDataFilter.md) to convert both arrays to Int16. Converting the result afterward cannot recover a lost value.
 
 For signed integers, Int16 covers the full range of Int8 differences, Int32 covers Int16 differences, and Int64 covers Int32 differences. For Int64 inputs, check that each difference fits in Int64. Float64 can lose precision for large integers.
 
