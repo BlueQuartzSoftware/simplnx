@@ -34,10 +34,12 @@ using namespace compute_triangle_geom_sizes_filter_test;
 
 TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve feature data", "[SimplnxCore][ComputeTriangleGeomVolumes]")
 {
-  const bool exteriorOnly = GENERATE(true, false);
-  CAPTURE(exteriorOnly);
+  // Cover an empty face list, an exterior-only tetrahedron, and a tetrahedron enclosing feature 3.
+  const auto [faceCount, firstLabel] = GENERATE(table<usize, int32>({{0, -1}, {4, -2}, {4, 3}}));
+  CAPTURE(faceCount, firstLabel);
+  const bool exteriorOnly = firstLabel < 0;
   DataStructure data;
-  const CreateTriangleGeometryActionType mesh(k_GeometryPath, 4, 4, "VertexData", k_FaceAttributeMatrixName, "Vertices", "Faces");
+  const CreateTriangleGeometryActionType mesh(k_GeometryPath, faceCount, 4, "VertexData", k_FaceAttributeMatrixName, "Vertices", "Faces");
   const auto meshResult = mesh.apply(data, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(meshResult);
   auto& geom = data.getDataRefAs<TriangleGeom>(k_GeometryPath);
@@ -46,12 +48,12 @@ TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve
   geom.setVertexCoordinate(2, {0, 2, 0});
   geom.setVertexCoordinate(3, {0, 0, 3});
   std::array<std::array<usize, 3>, 4> faces = {{{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
-  auto* labelsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, k_FaceLabelsName, {4}, {2}, geom.getFaceAttributeMatrixRef().getId());
+  auto* labelsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, k_FaceLabelsName, {faceCount}, {2}, geom.getFaceAttributeMatrixRef().getId());
   REQUIRE(labelsPtr != nullptr);
-  for(usize i = 0; i < faces.size(); ++i)
+  for(usize i = 0; i < faceCount; ++i)
   {
     geom.setFacePointIds(i, nonstd::span<usize>(faces[i].data(), 3));
-    (*labelsPtr)[2 * i] = exteriorOnly ? -2 : 3;
+    (*labelsPtr)[2 * i] = firstLabel;
     (*labelsPtr)[2 * i + 1] = -1;
   }
 
