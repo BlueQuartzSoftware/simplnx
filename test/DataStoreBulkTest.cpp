@@ -970,3 +970,25 @@ TEST_CASE("The chunk-aligned copy piece target is 32 MiB unless a test overrides
   CHECK(GetAlignedCopyTargetBytesForTesting() == k_AlignedCopyTargetBytes);
 }
 #endif
+
+TEST_CASE("DataStoreBulk copyFrom rejects wrapped tuple ranges before transfer", "[simplnx][DataStoreBulk][ChunkAlignedTransfer]")
+{
+  constexpr usize k_Max = std::numeric_limits<usize>::max();
+  const auto storage = GENERATE(IDataStore::StoreType::InMemory, IDataStore::StoreType::OutOfCore);
+  TrackingDataStore source({8}, {2}, 3);
+  ChunkReportingDataStore destination({8}, storage, ShapeType{2});
+  RequireErrorCode(destination.copyFrom(1, source, 0, k_Max), -14602);
+  RequireErrorCode(destination.copyFrom(0, source, 0, k_Max / 2 + 1), -14602);
+  RequireErrorCode(destination.copyFrom(0, source, k_Max, 1), -14603);
+  RequireErrorCode(destination.copyFrom(0, source, 9, 0), -14603);
+  RequireErrorCode(destination.copyFrom(8, source, 0, 0), -14600);
+  auto empty = destination.copyFrom(7, source, 8, 0);
+  SIMPLNX_RESULT_REQUIRE_VALID(empty);
+  CHECK(source.m_bulk_read_calls == 0);
+  CHECK(destination.writes().empty());
+  CHECK(destination.chunkShapeQueries() == 0);
+  RequireAllValues(destination.data(), destination.getSize(), 0);
+  auto exactEnd = destination.copyFrom(6, source, 6, 2);
+  SIMPLNX_RESULT_REQUIRE_VALID(exactEnd);
+  RequireAllValues(destination.data() + 12, 4, 3);
+}

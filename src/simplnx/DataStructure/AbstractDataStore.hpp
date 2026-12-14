@@ -1112,8 +1112,8 @@ public:
                                                  destTupleOffset, getNumberOfTuples()));
     }
 
-    usize sourceNumComponents = source.getNumberOfComponents();
-    usize numComponents = getNumberOfComponents();
+    const usize sourceNumComponents = source.getNumberOfComponents();
+    const usize numComponents = getNumberOfComponents();
 
     if(sourceNumComponents != numComponents)
     {
@@ -1122,23 +1122,26 @@ public:
                                                  sourceNumComponents, numComponents));
     }
 
-    if((totalSrcTuples * sourceNumComponents + destTupleOffset * numComponents) > getSize())
+    if(totalSrcTuples > getNumberOfTuples() - destTupleOffset)
     {
-      return MakeErrorResult(-14602,
-                             fmt::format("The total size of tuples to be copied ({}) plus the offset in the destination data store ({}) exceeds the available size of the destination data store ({}).",
-                                         totalSrcTuples * sourceNumComponents, destTupleOffset * numComponents, getSize()));
+      return MakeErrorResult(-14602, fmt::format("Cannot copy {} tuples at destination offset {} into a store with {} tuples. Reduce the count or the destination offset.", totalSrcTuples,
+                                                 destTupleOffset, getNumberOfTuples()));
     }
 
-    if((totalSrcTuples * sourceNumComponents + srcTupleOffset * sourceNumComponents) > source.getSize())
+    if(srcTupleOffset > source.getNumberOfTuples() || totalSrcTuples > source.getNumberOfTuples() - srcTupleOffset)
     {
-      return MakeErrorResult(-14603, fmt::format("The total size of tuples to be copied ({}) plus the offset in the source data store ({}) exceeds the available size of the source data store ({}).",
-                                                 totalSrcTuples * sourceNumComponents, srcTupleOffset * sourceNumComponents, source.getSize()));
+      return MakeErrorResult(-14603, fmt::format("Cannot read {} tuples at source offset {} from a store with {} tuples. Reduce the count or the source offset.", totalSrcTuples, srcTupleOffset,
+                                                 source.getNumberOfTuples()));
+    }
+    if(totalSrcTuples == 0 || numComponents == 0)
+    {
+      return {};
     }
 
     constexpr usize k_TargetBufferBytes = 1024ULL * 1024;
     const usize totalElements = totalSrcTuples * numComponents;
     // The size test comes first, so small copies such as per-tuple or per-row calls never query the store.
-    if(totalElements * sizeof(T) > k_TargetBufferBytes && getStoreType() == IDataStore::StoreType::OutOfCore)
+    if(totalElements > k_TargetBufferBytes / sizeof(T) && getStoreType() == IDataStore::StoreType::OutOfCore)
     {
       if(const std::optional<ShapeType> chunkShape = getChunkShape(); chunkShape.has_value())
       {
