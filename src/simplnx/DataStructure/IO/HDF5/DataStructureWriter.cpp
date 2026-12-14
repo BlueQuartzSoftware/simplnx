@@ -227,7 +227,7 @@ Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, 
   return result;
 }
 
-Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::ContainerIO& parentGroup)
 {
   // Connectivity caches are rebuilt from the geometry on demand and have no file representation.
   if(isOmittedConnectivity(dataObject->getId()))
@@ -259,7 +259,7 @@ Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::
   return factory->writeDataObject(*this, dataObject, parentGroup);
 }
 
-Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf5::ContainerIO& parentGroup)
 {
   Result<> result;
   for(const auto& [key, object] : dataMap)
@@ -274,7 +274,7 @@ Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf
   return result;
 }
 
-Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::GroupIO& groupIO)
+Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::ContainerIO& groupIO)
 {
   if(!groupIO.isValid())
   {
@@ -291,7 +291,7 @@ bool DataStructureWriter::isOmittedConnectivity(DataObject::IdType objectId) con
   return m_OmittedConnectivityIds.contains(objectId);
 }
 
-Result<> DataStructureWriter::writeDataObjectLink(const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataObjectLink(const DataObject* dataObject, nx::core::hdf5::ContainerIO& parentGroup)
 {
   auto objectPath = getPathForObjectId(dataObject->getId());
   auto result = parentGroup.createLink(objectPath);

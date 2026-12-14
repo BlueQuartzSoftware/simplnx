@@ -204,7 +204,7 @@ std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataSt
   return std::nullopt;
 }
 
-std::optional<Result<>> DataIOCollection::onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+std::optional<Result<>> DataIOCollection::onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::ContainerIO& parentGroup)
 {
   for(const auto& [ioType, ioManager] : m_ManagerMap)
   {

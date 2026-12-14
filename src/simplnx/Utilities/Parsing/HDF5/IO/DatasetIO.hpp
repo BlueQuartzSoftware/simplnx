@@ -28,7 +28,7 @@
  */
 namespace nx::core::hdf5
 {
-class GroupIO;
+class ContainerIO;
 /**
  * @struct ChunkedDataInfo
  * @brief Holds the handles that incremental chunk reads and writes use.
@@ -54,7 +54,7 @@ struct SIMPLNX_EXPORT ChunkedDataInfo
 class SIMPLNX_EXPORT DatasetIO : public ObjectIO
 {
 public:
-  friend class GroupIO;
+  friend class ContainerIO;
 
   /**
    * @brief Constructs an invalid DatasetIO.

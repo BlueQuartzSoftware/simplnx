@@ -232,7 +232,7 @@ TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simp
     REQUIRE(count == 0);
   }
 
-  SECTION("GroupIO::getObjectType probes a missing group")
+  SECTION("ContainerIO::getObjectType probes a missing group")
   {
     REQUIRE_FALSE(file.openGroup("missingGroup").isValid());
     REQUIRE(count == 0);
@@ -249,20 +249,123 @@ TEST_CASE("HDF5 wrappers: probing missing objects reports no HDF5 error", "[simp
   }
 }
 
-TEST_CASE("FileIO: move assignment closes the replaced file", "[simplnx][HDF5][FileIO]")
+TEST_CASE("ContainerIO: file and group moves preserve marker location and ownership", "[simplnx][HDF5][FileIO][GroupIO]")
 {
-  const auto sourceFixture = MakeWrapperFixture("FileMoveSource.h5");
-  const auto targetFixture = MakeWrapperFixture("FileMoveTarget.h5");
-  auto source = hdf5::FileIO::WriteFile(sourceFixture.path);
-  auto target = hdf5::FileIO::WriteFile(targetFixture.path);
-  const hid_t sourceId = source.getId();
-  const hid_t replacedId = target.getId();
-  REQUIRE(H5Iis_valid(sourceId) > 0);
-  REQUIRE(H5Iis_valid(replacedId) > 0);
-  target = std::move(source);
-  REQUIRE(H5Iis_valid(replacedId) == 0);
-  REQUIRE(target.getId() == sourceId);
-  REQUIRE(H5Iis_valid(sourceId) > 0);
+  const auto sourceFixture = MakeWrapperFixture("ContainerMoveSource.h5");
+  const auto targetFixture = MakeWrapperFixture("ContainerMoveTarget.h5");
+  const bool assign = GENERATE(false, true);
+  const bool group = GENERATE(false, true);
+  CAPTURE(assign, group);
+
+  auto exerciseMove = [&]<class WrapperT>(WrapperT& source, WrapperT& previous) {
+    REQUIRE(source.isValid());
+    REQUIRE(previous.isValid());
+    const hid_t sourceId = source.getId();
+    const hid_t previousId = previous.getId();
+    {
+      const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+      REQUIRE(H5Iis_valid(sourceId) > 0);
+      REQUIRE(H5Iis_valid(previousId) > 0);
+    }
+    const auto name = source.getNamePath();
+    const auto parentId = source.getParentId();
+    std::optional<WrapperT> destination;
+    if(assign)
+    {
+      destination.emplace(std::move(previous));
+      *destination = std::move(source);
+      const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+      REQUIRE(H5Iis_valid(previousId) == 0);
+    }
+    else
+    {
+      destination.emplace(std::move(source));
+      REQUIRE(previous.getId() == previousId);
+    }
+    REQUIRE_FALSE(source.isValid()); // NOLINT(bugprone-use-after-move,clang-analyzer-cplusplus.Move): the source no longer owns the id.
+    WrapperT& self = *destination;
+    *destination = std::move(self);
+    REQUIRE(destination->getId() == sourceId);
+    REQUIRE(destination->getFilePath() == sourceFixture.path);
+    REQUIRE(destination->getNamePath() == name);
+    REQUIRE(destination->getParentId() == parentId);
+    const auto written = destination->writeScalarAttribute("marker", int32{73});
+    SIMPLNX_RESULT_REQUIRE_VALID(written);
+    const auto closed = destination->close();
+    SIMPLNX_RESULT_REQUIRE_VALID(closed);
+    const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
+    REQUIRE(H5Iis_valid(sourceId) == 0);
+  };
+
+  {
+    auto sourceFile = hdf5::FileIO::WriteFile(sourceFixture.path);
+    auto targetFile = hdf5::FileIO::WriteFile(targetFixture.path);
+    if(group)
+    {
+      auto source = sourceFile.createGroup("source");
+      auto target = targetFile.createGroup("target");
+      exerciseMove(source, target);
+    }
+    else
+    {
+      exerciseMove(sourceFile, targetFile);
+    }
+    const auto sourceClosed = sourceFile.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(sourceClosed);
+    const auto targetClosed = targetFile.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(targetClosed);
+  }
+
+  const auto sourceFile = hdf5::FileIO::ReadFile(sourceFixture.path);
+  const auto targetFile = hdf5::FileIO::ReadFile(targetFixture.path);
+  REQUIRE(sourceFile.isValid());
+  REQUIRE(targetFile.isValid());
+  auto checkMarker = [](const hdf5::ContainerIO& source, const hdf5::ContainerIO& target) {
+    REQUIRE(source.isValid());
+    REQUIRE(target.isValid());
+    const auto value = source.readScalarAttribute<int32>("marker");
+    SIMPLNX_RESULT_REQUIRE_VALID(value);
+    REQUIRE(value.value() == 73);
+    REQUIRE_FALSE(target.hasAttribute("marker"));
+  };
+  if(group)
+  {
+    checkMarker(sourceFile.openGroup("source"), targetFile.openGroup("target"));
+    REQUIRE_FALSE(sourceFile.hasAttribute("marker"));
+    REQUIRE_FALSE(targetFile.hasAttribute("marker"));
+  }
+  else
+  {
+    checkMarker(sourceFile, targetFile);
+  }
+}
+
+TEST_CASE("ContainerIO: navigate from a file or a group", "[simplnx][HDF5][ContainerIO]")
+{
+  const auto fixture = MakeWrapperFixture("ContainerNavigation.h5");
+  auto file = hdf5::FileIO::WriteFile(fixture.path);
+  auto parent = file.createGroup("parent");
+  auto navigate = [](hdf5::ContainerIO& container, int32 marker) {
+    const std::vector<int32> expected{marker};
+    {
+      auto child = container.createGroup("child");
+      REQUIRE(child.isValid());
+      auto dataset = container.createDataset("values");
+      const auto written = dataset.writeSpan<int32>({1}, expected);
+      SIMPLNX_RESULT_REQUIRE_VALID(written);
+    }
+    const auto& reader = std::as_const(container);
+    REQUIRE(reader.openGroup("child").isValid());
+    REQUIRE(reader.openDataset("values").readAsVector<int32>() == expected);
+  };
+  navigate(file, 13);
+  navigate(parent, 29);
+  REQUIRE(file.openDataset("values").readAsVector<int32>() == std::vector<int32>{13});
+  REQUIRE(file.openGroup("parent").openDataset("values").readAsVector<int32>() == std::vector<int32>{29});
+  const auto parentClosed = parent.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(parentClosed);
+  const auto fileClosed = file.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(fileClosed);
 }
 
 TEST_CASE("DatasetIO: a moved-from wrapper does not close the moved id", "[simplnx][HDF5][DatasetIO]")
@@ -416,11 +519,25 @@ TEST_CASE("dream3d::WriteFile leaves no open HDF5 ids", "[simplnx][HDF5][H5IdHan
   REQUIRE(hdf5::FileIO::WriteFile(fixture.path).isValid());
 }
 
-// A move through an ObjectIO reference would move the metadata without the id, so it must not compile.
-static_assert(!std::is_move_assignable_v<hdf5::ObjectIO>, "ObjectIO move assignment must not be public");
-static_assert(std::is_move_assignable_v<hdf5::FileIO>, "FileIO must stay move assignable");
-static_assert(std::is_move_assignable_v<hdf5::GroupIO>, "GroupIO must stay move assignable");
-static_assert(std::is_move_assignable_v<hdf5::DatasetIO>, "DatasetIO must stay move assignable");
+// Base references support navigation. Only concrete wrappers transfer ownership.
+static_assert(!std::is_move_constructible_v<hdf5::ObjectIO>);
+static_assert(!std::is_move_assignable_v<hdf5::ObjectIO>);
+static_assert(!std::is_move_constructible_v<hdf5::ContainerIO>);
+static_assert(!std::is_move_assignable_v<hdf5::ContainerIO>);
+static_assert(std::is_move_constructible_v<hdf5::FileIO>);
+static_assert(std::is_move_assignable_v<hdf5::FileIO>);
+static_assert(std::is_move_constructible_v<hdf5::GroupIO>);
+static_assert(std::is_move_assignable_v<hdf5::GroupIO>);
+static_assert(std::is_move_constructible_v<hdf5::DatasetIO>);
+static_assert(std::is_move_assignable_v<hdf5::DatasetIO>);
+static_assert(!std::is_convertible_v<hdf5::FileIO*, hdf5::GroupIO*>);
+static_assert(!std::is_constructible_v<hdf5::FileIO, hdf5::GroupIO&&>);
+static_assert(!std::is_assignable_v<hdf5::FileIO&, hdf5::GroupIO&&>);
+static_assert(std::is_convertible_v<hdf5::FileIO&, hdf5::ContainerIO&>);
+static_assert(!std::is_convertible_v<hdf5::GroupIO*, hdf5::FileIO*>);
+static_assert(!std::is_constructible_v<hdf5::GroupIO, hdf5::FileIO&&>);
+static_assert(!std::is_assignable_v<hdf5::GroupIO&, hdf5::FileIO&&>);
+static_assert(std::is_convertible_v<hdf5::GroupIO&, hdf5::ContainerIO&>);
 
 TEST_CASE("H5IdHandle: a failed close keeps an id that HDF5 keeps open", "[simplnx][HDF5][H5IdHandle]")
 {

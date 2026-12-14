@@ -69,12 +69,12 @@ Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, n
   return {};
 }
 
-Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx::core::hdf5::GroupIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStores)
+Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx::core::hdf5::ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStores)
 {
   return ReadDataMap(dataStructureReader, baseGroup->getDataMap(), groupReader, baseGroup->getId(), useEmptyDataStores);
 }
 
-Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::GroupIO& groupReader, std::optional<DataObject::IdType> parentId,
+Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::ContainerIO& groupReader, std::optional<DataObject::IdType> parentId,
                            bool useEmptyDataStore)
 {
   auto childrenNames = groupReader.getChildNames();
@@ -96,7 +96,7 @@ Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*
   return result;
 }
 
-Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& parentGroupIO, const BaseGroup* baseGroup, bool importable)
+Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::ContainerIO& parentGroupIO, const BaseGroup* baseGroup, bool importable)
 {
   auto groupWriter = parentGroupIO.createGroup(baseGroup->getName());
 
@@ -109,7 +109,7 @@ Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core
   return WriteDataMap(dataStructureWriter, groupWriter, baseGroup->getDataMap());
 }
 
-Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& h5Group, const DataMap& dataMap)
+Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::ContainerIO& h5Group, const DataMap& dataMap)
 {
   for(const auto& [id, dataObject] : dataMap)
   {

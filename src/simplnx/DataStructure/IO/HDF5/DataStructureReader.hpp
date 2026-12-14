@@ -82,14 +82,14 @@ public:
   static Result<> FinishImportingObject(DataStructure& dataStructure, const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath);
 
   /**
-   * @brief Imports and returns a DataStructure from a target nx::core::HDF5::GroupIO.
+   * @brief Imports and returns a DataStructure from a target nx::core::hdf5::ContainerIO.
    * Returns any HDF5 error code that occur by reference. Otherwise, this value
    * is set to 0.
    * @param groupReader Target HDF5 group reader
    * @param useEmptyDataStores = false
    * @return Result<DataStructure>
    */
-  Result<DataStructure> readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores = false);
+  Result<DataStructure> readGroup(const nx::core::hdf5::ContainerIO& groupReader, bool useEmptyDataStores = false);
 
   /**
    * @brief Reads a group with an explicit local storage policy.
@@ -98,7 +98,7 @@ public:
    * @param resolver Supplies policy after reset and before object creation.
    * @return Imported structure and read diagnostics.
    */
-  Result<DataStructure> readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver);
+  Result<DataStructure> readGroup(const nx::core::hdf5::ContainerIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver);
 
   /**
    * @brief Imports a DataObject with the specified name from the target
@@ -109,7 +109,7 @@ public:
    * @param useEmptyDataStores = false
    * @return Result<>
    */
-  Result<> readObjectFromGroup(const nx::core::hdf5::GroupIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId = {}, bool useEmptyDataStores = false);
+  Result<> readObjectFromGroup(const nx::core::hdf5::ContainerIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId = {}, bool useEmptyDataStores = false);
 
   /**
    * @brief Returns a reference to the current DataStructure. Returns an empty

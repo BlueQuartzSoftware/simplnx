@@ -19,8 +19,8 @@ using ErrorType = int32;
 class SIMPLNX_EXPORT IDataIO : public nx::core::IDataFactory
 {
 public:
-  using GroupReaderType = nx::core::hdf5::GroupIO;
-  using GroupWriterType = nx::core::hdf5::GroupIO;
+  using GroupReaderType = nx::core::hdf5::ContainerIO;
+  using GroupWriterType = nx::core::hdf5::ContainerIO;
   using ObjectWriterType = nx::core::hdf5::ObjectIO;
   using ObjectReaderType = nx::core::hdf5::ObjectIO;
 

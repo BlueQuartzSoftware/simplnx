@@ -1399,7 +1399,7 @@ static Result<> ReadLegacyArray(DataStructure& dataStructure, const nx::core::hd
   return ConvertResult<>(std::move(ReadLegacyDataArray(dataStructure, dataArraySet, 0, preflight)));
 }
 
-static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::ContainerIO& parentReader, const DataPath& dataPath)
 {
   auto dcGroup = parentReader.openGroup(dataPath[0]);
   auto amGroup = dcGroup.openGroup(dataPath[1]);
@@ -2383,7 +2383,7 @@ static Result<> FinishImportingLegacyVertexGeom(DataStructure& /*dataStructure*/
   return {};
 }
 
-static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure, const hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure, const hdf5::ContainerIO& parentReader, const DataPath& dataPath)
 {
   const std::string& dcName = dataPath[0];
   auto dcGroup = parentReader.openGroup(dcName);
@@ -2489,7 +2489,7 @@ static Result<std::vector<std::shared_ptr<DataObject>>> ImportLegacyDataObjectFr
   return {std::vector<std::shared_ptr<DataObject>>{(*item).second}};
 }
 
-static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, const nx::core::hdf5::ContainerIO& parentReader, const DataPath& dataPath)
 {
   // Statistics is a DataContainer child and is already materialized during metadata import.
   if(dataPath.getLength() >= 2 && dataPath[1] == "Statistics")

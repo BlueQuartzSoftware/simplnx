@@ -24,7 +24,7 @@ namespace nx::core::hdf5
 {
 class DataStructureWriter;
 class FileIO;
-class GroupIO;
+class ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -271,7 +271,7 @@ public:
    * @param parentGroup Destination group borrowed for this call.
    * @return First manager result in map order, or std::nullopt for normal serialization.
    */
-  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup);
+  std::optional<Result<>> onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::ContainerIO& parentGroup);
 
   /**
    * @brief Propagates a working-file base directory to all managers.

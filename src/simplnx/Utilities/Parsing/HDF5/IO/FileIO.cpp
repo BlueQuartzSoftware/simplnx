@@ -150,7 +150,7 @@ FileIO& FileIO::operator=(FileIO&& rhs) noexcept
   {
     closeUnchecked();
     m_FileId = std::move(rhs.m_FileId);
-    GroupIO::operator=(std::move(rhs));
+    ContainerIO::operator=(std::move(rhs));
   }
   return *this;
 }

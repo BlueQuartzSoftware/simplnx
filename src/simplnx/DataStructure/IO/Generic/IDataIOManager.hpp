@@ -24,7 +24,7 @@ namespace nx::core::hdf5
 {
 class DataStructureWriter;
 class FileIO;
-class GroupIO;
+class ContainerIO;
 } // namespace nx::core::hdf5
 
 namespace nx::core
@@ -231,7 +231,7 @@ public:
    * @param parentGroup Destination group borrowed for this call.
    * @return Write result when handled, or std::nullopt to use normal serialization.
    */
-  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::GroupIO& parentGroup)
+  virtual std::optional<Result<>> onRecoveryWrite([[maybe_unused]] hdf5::DataStructureWriter& writer, [[maybe_unused]] const DataObject* dataObject, [[maybe_unused]] hdf5::ContainerIO& parentGroup)
   {
     return std::nullopt;
   }

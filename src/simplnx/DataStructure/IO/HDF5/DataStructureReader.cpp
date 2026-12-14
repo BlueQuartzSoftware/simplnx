@@ -116,12 +116,12 @@ Result<> DataStructureReader::FinishImportingObject(DataStructure& dataStructure
   return factory->finishImportingData(dataStructure, dataPath, parentGroupReader);
 }
 
-Result<DataStructure> DataStructureReader::readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores)
+Result<DataStructure> DataStructureReader::readGroup(const nx::core::hdf5::ContainerIO& groupReader, bool useEmptyDataStores)
 {
   return readGroup(groupReader, useEmptyDataStores, {});
 }
 
-Result<DataStructure> DataStructureReader::readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver)
+Result<DataStructure> DataStructureReader::readGroup(const nx::core::hdf5::ContainerIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver)
 {
   clearDataStructure();
 
@@ -157,7 +157,8 @@ Result<DataStructure> DataStructureReader::readGroup(const nx::core::hdf5::Group
   return ConvertResultTo<DataStructure>(std::move(result), DataStructure(m_CurrentStructure));
 }
 
-Result<> DataStructureReader::readObjectFromGroup(const nx::core::hdf5::GroupIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStores)
+Result<> DataStructureReader::readObjectFromGroup(const nx::core::hdf5::ContainerIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId,
+                                                  bool useEmptyDataStores)
 {
   std::shared_ptr<IDataIO> factory = nullptr;
   DataObject::IdType objectId = 0;

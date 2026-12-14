@@ -22,7 +22,7 @@ namespace hdf5
 class DataStructureReader;
 class DataStructureWriter;
 
-class GroupIO;
+class ContainerIO;
 class ObjectIO;
 
 /**
@@ -146,7 +146,8 @@ Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructure
  * @param useEmptyDataStore = false
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, DataMap& dataMap, const GroupIO& parentGroup, std::optional<DataObject::IdType> parentId, bool useEmptyDataStore = false);
+Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, DataMap& dataMap, const ContainerIO& parentGroup, std::optional<DataObject::IdType> parentId,
+                                    bool useEmptyDataStore = false);
 
 /**
  * @brief Attempts to read the BaseGroup from HDF5.
@@ -157,7 +158,7 @@ Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, Da
  * @param useEmptyDataStore = false
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, const GroupIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStore = false);
+Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, const ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStore = false);
 
 /**
  * @brief Attempts to write the BaseGroup to HDF5.
@@ -168,7 +169,7 @@ Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, 
  * @param importable = true
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, GroupIO& groupWriter, const BaseGroup* dataMap, bool importable = true);
+Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, ContainerIO& groupWriter, const BaseGroup* dataMap, bool importable = true);
 
 /**
  * @brief Attempts to write the DataMap to HDF5.
@@ -178,6 +179,6 @@ Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter,
  * @param dataMap
  * @return Result<>
  */
-Result<> SIMPLNX_EXPORT WriteDataMap(DataStructureWriter& dataStructureWriter, GroupIO& groupWriter, const DataMap& dataMap);
+Result<> SIMPLNX_EXPORT WriteDataMap(DataStructureWriter& dataStructureWriter, ContainerIO& groupWriter, const DataMap& dataMap);
 } // namespace hdf5
 } // namespace nx::core

@@ -154,9 +154,9 @@ public:
    * disk-backed arrays with placeholder datasets and backing metadata. The
    * normal type factory writes objects that no override handles.
    */
-  Result<> writeDataObject(const DataObject* dataObject, GroupIO& parentGroup);
+  Result<> writeDataObject(const DataObject* dataObject, ContainerIO& parentGroup);
 
-  Result<> writeDataMap(const DataMap& dataMap, GroupIO& parentGroup);
+  Result<> writeDataMap(const DataMap& dataMap, ContainerIO& parentGroup);
 
   /**
    * @brief Writes a data structure below an HDF5 group.
@@ -167,7 +167,7 @@ public:
    * The writer stores the next object identifier and identifies the
    * connectivity caches of dataMap before writing the root map.
    */
-  Result<> writeDataStructure(const DataStructure& dataMap, GroupIO& parentGroup);
+  Result<> writeDataStructure(const DataStructure& dataMap, ContainerIO& parentGroup);
 
   /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.
@@ -188,7 +188,7 @@ protected:
    *
    * NeighborList links also require their NumNeighbors companion link.
    */
-  Result<> writeDataObjectLink(const DataObject* dataObject, GroupIO& parentGroup);
+  Result<> writeDataObjectLink(const DataObject* dataObject, ContainerIO& parentGroup);
 
   bool hasDataBeenWritten(const DataObject* targetObject) const;
 

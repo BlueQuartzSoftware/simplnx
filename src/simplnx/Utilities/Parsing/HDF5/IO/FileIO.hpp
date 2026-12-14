@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/ContainerIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 #include "simplnx/simplnx_export.hpp"
 
@@ -24,7 +25,7 @@ namespace nx::core::hdf5
  * access to the same FileIO object is not supported. HDF5 receives a narrow
  * native path string.
  */
-class SIMPLNX_EXPORT FileIO : public GroupIO
+class SIMPLNX_EXPORT FileIO : public ContainerIO
 {
 public:
   /**
@@ -173,7 +174,6 @@ private:
    */
   void closeUnchecked() noexcept;
 
-  // FileIO keeps its file id here. The inherited GroupIO handle stays empty.
   mutable FileIdHandle m_FileId;
 };
 } // namespace nx::core::hdf5
