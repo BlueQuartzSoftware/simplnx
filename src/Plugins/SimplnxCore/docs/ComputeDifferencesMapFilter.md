@@ -6,23 +6,23 @@ Statistics (Misc)
 
 ## Description
 
-This **Filter** calculates the difference between two **Attribute Arrays**. The arrays must have the same *primitive type* (e.g., float), *component dimensions* and *number of tuples*. The **Filter** uses the following pseudocode to calculate the difference map:
+This filter computes the **absolute difference** between corresponding components of two **Attribute Arrays**. The **Difference Map** uses the same primitive type as the inputs. It has the tuple and component shapes of the first input.
 
-    for i to all tuples in the arrays
-        for j to number of components of the arrays
-            differenceMap[number of components * i + j] = firstSelectedArray[number of components * i + j] - secondSelectedArray[number of components * i + j]
-        end loop over number of components
-    end loop over all tuples
+> **WARNING — Check the numeric range before running this filter.**
+>
+> Both inputs can fit their data type while their absolute difference exceeds its maximum. The filter can then produce incorrect values without reporting an error. For example, Int8 can store both `100` and `-100`, but their difference is `200`. The largest Int8 value is `127`.
+>
+> If a difference could exceed the maximum, use [Convert AttributeArray DataType](ConvertDataFilter.md) on **both inputs before computing the difference**. For the Int8 example, convert both arrays to Int16. Converting the result afterward cannot recover a lost value.
 
-Note that in the above algorithm, the difference is taken as the *first selected* **Attribute Array** minus the *second selected* **Attribute Array**. The differences are also taken *component by component*. Therefore, two selected scalar arrays will result in a scalar difference map, whereas two selected 3 component vector arrays would result in a 3 component vector difference map, where component values are the scalar differences between the components of the input arrays.
-
-**WARNING: The resulting difference values *may be negative* if the values of the first array are smaller than those in the second array. Therefore, if the two arrays are *unsigned integers*, it may be possible to underflow the resulting difference map values if the first array is sufficiently smaller than the second array. "Underflow" means that what should be a negative value will end up being a potentially very large value!**
-
-The output Difference Map is created at the user-specified path and inherits the primitive type, component shape, and number of tuples of the two input arrays.
+For signed integers, Int16 covers the full range of Int8 differences, Int32 covers Int16 differences, and Int64 covers Int32 differences. For Int64 inputs, check that each difference fits in Int64. Float64 can lose precision for large integers.
 
 ### Required Input Sources
 
-None -- this filter operates on any two generic **Attribute Arrays** that share the same primitive type, component dimensions, and number of tuples, regardless of how they were produced.
+Select **First Input Array** and **Second Input Array** with the same primitive type, tuple count and number of components. The arrays can come from any source. Use the same units for both inputs. The result has those units.
+
+## Algorithm
+
+For each component, the filter subtracts the smaller value from the larger value. For example, the tuples `(3, 8, 2)` and `(5, 1, 2)` give `(2, 7, 0)` in either order. The filter reads and writes batches of complete tuples for both in-memory and out-of-core arrays. The working buffers scale with the batch size.
 
 % Auto generated parameter table will be inserted here
 
