@@ -68,7 +68,7 @@ struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsInputValues
  * Whole-array reductions use the same arithmetic for all stores. Resident values are read in place.
  * Disk-backed inputs use pages sized from a working-memory grant. Workers count small integer and
  * Boolean values in histograms or compute partial moments that merge in fixed block order.
- * Wide values use a separate exact sort for median, mode or unique count. Mixed and disk-backed
+ * Wide values use a separate pass for median, mode or unique count. Mixed and disk-backed
  * runs use an external sort when available and bounded repeated scans otherwise.
  * Grouped requests keep separate resident and bounded implementations.
  */
@@ -149,7 +149,8 @@ private:
  * @brief Counts the parallel page dispatches of the whole-array bounded statistics engines.
  *
  * Each count increments once for each page that the calling thread gives to the parallel block loop.
- * A test uses the counts to prove which engine ran and that its parallel path ran.
+ * A test uses the counts to tell which engine ran. They count dispatches, not threads, so they do not show that
+ * blocks ran concurrently.
  */
 struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness
 {
