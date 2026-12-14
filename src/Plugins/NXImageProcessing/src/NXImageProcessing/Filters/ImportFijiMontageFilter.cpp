@@ -374,12 +374,14 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
   const std::vector<fiji::FijiTile> tiles = std::move(tilesResult.value());
 
   Result<> result;
+  usize clippedCount = 0;
+  auto finish = [&](Result<> outcome, bool partial) { return ReportGrayScaleClipping(MergeResults(std::move(result), std::move(outcome)), clippedCount, partial); };
   usize successfulTileCount = 0;
   for(const auto& tile : tiles)
   {
     if(shouldCancel)
     {
-      return {};
+      return finish({}, true);
     }
     messageHandler.sendInfoMessage(fmt::format("Importing {}", tile.file_path.filename().string()));
 
@@ -412,14 +414,14 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
         auto deleteResult = deleteAction.apply(dataStructure, IDataAction::Mode::Execute);
         if(deleteResult.invalid())
         {
-          return MergeResults(std::move(result), std::move(deleteResult));
+          return finish(std::move(deleteResult), true);
         }
         result = MergeResults(std::move(result), std::move(deleteResult));
         const CreateArrayAction scalarAction(DataType::uint8, tupleShape, {1}, paths.array_path, "", "", {}, DataStoreInitializationMode::DeferredZeroFill);
         auto createResult = scalarAction.apply(dataStructure, IDataAction::Mode::Execute);
         if(createResult.invalid())
         {
-          return MergeResults(std::move(result), std::move(createResult));
+          return finish(std::move(createResult), true);
         }
         result = MergeResults(std::move(result), std::move(createResult));
       }
@@ -450,18 +452,18 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
       auto grayscalePreflight = PreflightColorToGrayScale(dataStructure, grayscaleInputValues);
       if(grayscalePreflight.output_actions.invalid())
       {
-        return ConvertResult(std::move(grayscalePreflight.output_actions));
+        return finish(ConvertResult(std::move(grayscalePreflight.output_actions)), true);
       }
       Result<> actionResult = grayscalePreflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Execute);
       if(actionResult.invalid())
       {
-        return actionResult;
+        return finish(std::move(actionResult), true);
       }
 
-      Result<> grayResult = ConvertColorToGrayScaleArrays(dataStructure, grayscaleInputValues, messageHandler, shouldCancel);
+      Result<> grayResult = ConvertColorToGrayScaleArraysWithCount(dataStructure, grayscaleInputValues, messageHandler, shouldCancel, clippedCount);
       if(grayResult.invalid())
       {
-        return grayResult;
+        return finish(std::move(grayResult), true);
       }
 
       // Delete the color array, then rename gray<name> -> <name> so the tile keeps its declared array name.
@@ -470,7 +472,7 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
       auto& gray = dataStructure.getDataRefAs<IDataArray>(paths.array_path.replaceName("gray" + imageArrayName));
       if(!gray.canRename(imageArrayName))
       {
-        return MakeErrorResult(-35933, fmt::format("Unable to rename the grayscale array back to '{}'.", imageArrayName));
+        return finish(MakeErrorResult(-35933, fmt::format("Unable to rename the grayscale array back to '{}'.", imageArrayName)), true);
       }
       gray.rename(imageArrayName);
     }
@@ -481,11 +483,12 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
   // per-tile -35940 warnings, to match the legacy filter's best-effort behavior.
   if(!tiles.empty() && successfulTileCount == 0)
   {
-    return MakeErrorResult(-35941,
-                           fmt::format("None of the {} montage tile(s) referenced by '{}' could be read; no image data was imported. See the per-tile warnings for the underlying reader errors.",
-                                       tiles.size(), inputFile.string()));
+    return finish(
+        MakeErrorResult(-35941, fmt::format("None of the {} montage tile(s) referenced by '{}' could be read; no image data was imported. See the per-tile warnings for the underlying reader errors.",
+                                            tiles.size(), inputFile.string())),
+        true);
   }
 
-  return result;
+  return finish({}, false);
 }
 } // namespace nx::core

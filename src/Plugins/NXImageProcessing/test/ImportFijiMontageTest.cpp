@@ -429,6 +429,41 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: grayscale conversion", "[
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: reports clipped grayscale values", "[NXImageProcessing][ImportFijiMontageFilter]")
+{
+  unit_test::LoadPlugins();
+  const fs::path dir = FijiOutputDir();
+  WriteRgbTile(dir / "clip_a.png", 3, 2, 255, 255, 255);
+  WriteRgbTile(dir / "clip_b.png", 3, 2, 255, 255, 255);
+  const fs::path cfg = dir / "TileConfiguration_clip.txt";
+  WriteConfig(cfg, {"dim = 2", "# Define the image coordinates", "clip_a.png; ; (0.0, 0.0)", "clip_b.png; ; (3.0, 0.0)"});
+
+  ImportFijiMontageFilter filter;
+  DataStructure dataStructure;
+  Arguments args = MakeFijiArgs(cfg, true, false, {0.0F, 0.0F, 0.0F});
+  args.insertOrAssign(ImportFijiMontageFilter::k_ConvertToGrayScale_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{0.4F, 0.4F, 0.21F}));
+
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+  REQUIRE(execution.result.warnings().size() == 1);
+  CHECK(execution.result.warnings()[0].message.find("clipped 12 value") != std::string::npos);
+
+  for(const auto& tile : {"Mosaic-clip_a", "Mosaic-clip_b"})
+  {
+    const DataPath path({"Zen DataGroup", tile, "Tile Data", "Image"});
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
+    const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(path);
+    REQUIRE(gray.getNumberOfTuples() == 6);
+    for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+    {
+      CHECK(gray[index] == 255);
+    }
+  }
+}
+
 TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: set image data type (uint8 -> uint16)", "[NXImageProcessing][ImportFijiMontageFilter]")
 {
   unit_test::LoadPlugins();

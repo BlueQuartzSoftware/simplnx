@@ -76,7 +76,7 @@ public:
 
   /**
    * @brief Converts selected RGB arrays to grayscale arrays.
-   * @return Error for unequal input/output path counts or from the selected conversion, or success after cancellation.
+   * @return Error for invalid options, unequal path counts, or a conversion failure. Reports clipped values in a warning.
    *
    * The Direct path does not test cancellation within an array. The Scanline path checks before each chunk.
    */
@@ -106,9 +106,30 @@ SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScale(const DataStru
  * @param inputValues Contains conversion settings and array paths.
  * @param messageHandler Receives algorithm messages.
  * @param shouldCancel Stops conversion when the value is true.
- * @return An error if explicit input/output path counts differ or a bulk datastore operation fails.
+ * @return An error for invalid options, unequal path counts, or a data-store failure. Reports clipped values in a warning.
  */
 SIMPLNX_EXPORT Result<> ConvertColorToGrayScaleArrays(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
                                                       const std::atomic_bool& shouldCancel);
+
+/**
+ * @brief Converts arrays and adds the number of clipped values to a caller-owned count.
+ * @param dataStructure Contains the input and output arrays.
+ * @param inputValues Contains validated conversion settings and array paths.
+ * @param messageHandler Receives algorithm messages.
+ * @param shouldCancel Stops conversion when true.
+ * @param clippedCount Receives the count from completed output, added to its existing value.
+ * @return A conversion or data-store error.
+ */
+SIMPLNX_EXPORT Result<> ConvertColorToGrayScaleArraysWithCount(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
+                                                               const std::atomic_bool& shouldCancel, usize& clippedCount);
+
+/**
+ * @brief Adds one clipping warning to a conversion result when needed.
+ * @param result Receives the warning.
+ * @param clippedCount Number of completed output values clipped to UInt8.
+ * @param partial True when processing stopped before completion.
+ * @return The supplied result and any clipping warning.
+ */
+SIMPLNX_EXPORT Result<> ReportGrayScaleClipping(Result<> result, usize clippedCount, bool partial);
 
 } // namespace nx::core

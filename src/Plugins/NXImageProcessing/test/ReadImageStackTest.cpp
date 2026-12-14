@@ -28,6 +28,8 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOEnums.hpp"
+#include "simplnx/Utilities/ImageIO/ImageIOFactory.hpp"
+#include "simplnx/Utilities/ImageIO/ImageMetadata.hpp"
 
 #include <tiffio.h>
 
@@ -917,6 +919,62 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Grayscale_Conversion", "[NXI
   const auto& generatedArray = dataStructure.getDataRefAs<UInt8ArrayType>(generatedDataPath);
   const auto& exemplarArray = exemplarDS.getDataRefAs<UInt8ArrayType>(exemplarDataPath);
   unit_test::CompareDataArrays<uint8_t>(exemplarArray, generatedArray);
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: reports clipped grayscale values", "[NXImageProcessing][ReadImageStackFilter][Grayscale]")
+{
+  unit_test::LoadPlugins();
+  const fs::path dir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "GrayClippingStack";
+  fs::create_directories(dir);
+  for(usize index = 0; index < 2; index++)
+  {
+    const fs::path path = dir / fmt::format("slice{}.png", index);
+    auto io = CreateImageIO(path);
+    SIMPLNX_RESULT_REQUIRE_VALID(io);
+    ImageMetadata metadata;
+    metadata.width = 3;
+    metadata.height = 2;
+    metadata.num_components = 3;
+    metadata.data_type = DataType::uint8;
+    const std::vector<uint8_t> pixels(18, 255);
+    auto writeResult = io.value()->writePixelData(path, pixels, metadata);
+    SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  }
+
+  GeneratedFileListParameter::ValueType files;
+  files.input_path = dir.string();
+  files.file_prefix = "slice";
+  files.file_extension = ".png";
+  files.start_index = 0;
+  files.end_index = 1;
+  files.increment_index = 1;
+  files.padding_digits = 1;
+  files.ordering = GeneratedFileListParameter::OrderingType::LowToHigh;
+
+  ReadImageStackFilter filter;
+  DataStructure dataStructure;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ReadImageStackFilter::k_InputFileListInfo_Key, files);
+  args.insertOrAssign(ReadImageStackFilter::k_ImageGeometryPath_Key, DataPath({"Stack"}));
+  args.insertOrAssign(ReadImageStackFilter::k_CellDataName_Key, std::string("Cells"));
+  args.insertOrAssign(ReadImageStackFilter::k_ImageDataArrayPath_Key, std::string("Image"));
+  args.insertOrAssign(ReadImageStackFilter::k_ConvertToGrayScale_Key, true);
+  args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{0.4F, 0.4F, 0.21F});
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+  REQUIRE(execution.result.warnings().size() == 1);
+  CHECK(execution.result.warnings()[0].message.find("clipped 12 value") != std::string::npos);
+
+  const DataPath outputPath({"Stack", "Cells", "Image"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
+  const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
+  REQUIRE(gray.getNumberOfTuples() == 12);
+  for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+  {
+    CHECK(gray[index] == 255);
+  }
 }
 
 // =============================================================================

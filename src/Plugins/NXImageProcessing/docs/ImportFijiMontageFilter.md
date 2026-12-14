@@ -52,6 +52,8 @@ independent geometries positioned at their montage coordinates.
   Single-component tiles skip grayscale conversion.
   RGB and RGBA tiles with other data types are imported without grayscale
   conversion, and the filter reports a warning.
+  If a rounded grayscale value exceeds 255, the filter clips it to 255 and
+  reports the number of clipped values in a warning.
 - **Set Image Data Type**: casts every imported tile array to `uint8`,
   `uint16`, or `uint32`.
 
