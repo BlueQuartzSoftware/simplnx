@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <type_traits>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -641,4 +642,32 @@ TEST_CASE("SimplnxCore::WriteStlFileFilter: SIMPL Backwards Compatibility", "[Si
   CHECK(args.value<std::string>(WriteStlFileFilter::k_OutputStlPrefix_Key) == "TestName");
   CHECK(args.value<DataPath>(WriteStlFileFilter::k_TriangleGeomPath_Key) == DataPath({"DataContainer"}));
   CHECK(args.value<DataPath>(WriteStlFileFilter::k_FeatureIdsPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
+}
+
+TEST_CASE("SimplnxCore::WriteStlFile: worker results retain the first error and ordered warnings", "[SimplnxCore][WriteStlFile]")
+{
+  STATIC_REQUIRE(std::is_same_v<decltype(&WriteStlFile::sendThreadSafeProgressMessage), void (WriteStlFile::*)(Result<>&&)>);
+
+  DataStructure dataStructure;
+  const IFilter::MessageHandler messageHandler{};
+  const std::atomic_bool shouldCancel{false};
+  WriteStlFileInputValues inputValues{};
+  WriteStlFile writer(dataStructure, messageHandler, shouldCancel, &inputValues);
+
+  writer.sendThreadSafeProgressMessage(MakeWarningVoidResult(1, "Warning before errors"));
+  auto first = MakeErrorResult(-1, "First error");
+  first.warnings().push_back({2, "First worker warning"});
+  writer.sendThreadSafeProgressMessage(std::move(first));
+  auto second = MakeErrorResult(-2, "Second error");
+  second.warnings().push_back({3, "Second worker warning"});
+  writer.sendThreadSafeProgressMessage(std::move(second));
+
+  const auto result = writer.getWorkerResult();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors()[0].code == -1);
+  REQUIRE(result.warnings().size() == 3);
+  CHECK(result.warnings()[0].code == 1);
+  CHECK(result.warnings()[1].code == 2);
+  CHECK(result.warnings()[2].code == 3);
 }

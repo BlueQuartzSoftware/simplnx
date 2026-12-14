@@ -248,7 +248,7 @@ struct GenerateHistogramFunctor
   }
 
   template <typename Type, class... ArgsT>
-  Result<> operator()(const IDataArray* inputArray, IDataArray* binRangesArray, const std::pair<float64, float64>& rangeMinMax, ArgsT&&... args) const
+  Result<> operator()(const IDataArray* inputArray, IDataArray* binRangesArray, std::pair<float64, float64>&& rangeMinMax, ArgsT&&... args) const
   {
     const auto& inputStore = inputArray->template getIDataStoreRefAs<AbstractDataStore<Type>>();
 
@@ -258,8 +258,7 @@ struct GenerateHistogramFunctor
       return MakeErrorResult(-23760, fmt::format("GenerateHistogramFunctor: The range min value is larger than the max value. Min value: {} | Max Value: {}", rangeMinMax.first, rangeMinMax.second));
     }
 
-    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(),
-                             std::make_pair(static_cast<Type>(rangeMinMax.first), static_cast<Type>(rangeMinMax.second)), std::forward<ArgsT>(args)...);
+    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(), std::pair<Type, Type>{std::move(rangeMinMax)}, std::forward<ArgsT>(args)...);
   }
 };
 } // namespace serial
