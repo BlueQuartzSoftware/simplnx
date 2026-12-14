@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
 #include "simplnx/simplnx_export.hpp"
 
+#include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
@@ -59,7 +60,7 @@ class DataStructure;
  * registration before concurrent creation, import, or manager iteration.
  * Callers share this collection, so it is neither copied nor moved.
  */
-class SIMPLNX_EXPORT DataIOCollection
+class SIMPLNX_EXPORT DataIOCollection : public IFileReplacementObserver
 {
 public:
   /**
@@ -128,7 +129,7 @@ public:
   /**
    * @brief Destroys the collection and its shared managers.
    */
-  ~DataIOCollection() noexcept;
+  ~DataIOCollection() noexcept override;
 
   /**
    * @brief Registers or replaces a non-core I/O manager.
@@ -271,6 +272,15 @@ public:
    */
   [[nodiscard]] Result<> finalizeStores(DataStructure& dataStructure);
 
+  /** @brief Calls managers in format order until one refuses the replacement. Called only by AtomicFile. */
+  Result<> beginReplacement(const std::filesystem::path& path, const FileIdentity& target) override;
+
+  /** @brief Releases each manager that entered beginReplacement(), in reverse order. */
+  void endReplacement(bool renamed) noexcept override;
+
+  /** @brief Asks managers to update readers while the replacement holds are still active. */
+  WarningCollectionType reattach(const DataStructure& data, const WrittenObjectPaths& paths, const std::filesystem::path& file, const FileIdentity& target, const FileIdentity& finalIdentity);
+
   /**
    * @brief Reports whether deferred DREAM3D import finalization is available.
    * @return True when a manager reports finalizesImport().
@@ -351,6 +361,7 @@ public:
 
 private:
   MapType m_ManagerMap;
+  std::vector<std::shared_ptr<IDataIOManager>> m_HeldManagers;
   std::map<std::string, std::string> m_FormatDisplayNames;
 };
 } // namespace nx::core

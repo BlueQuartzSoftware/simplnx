@@ -5,10 +5,26 @@
 #include "simplnx/Common/Result.hpp"
 
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <string>
 
 namespace nx::core
 {
+struct FileIdentity;
+
+/** @brief Coordinates access to an existing destination during an atomic rename. */
+struct SIMPLNX_EXPORT IFileReplacementObserver
+{
+  virtual ~IFileReplacementObserver() noexcept = default;
+
+  /** @brief Holds readers of the destination until endReplacement(). An error stops the rename. */
+  virtual Result<> beginReplacement(const std::filesystem::path& path, const FileIdentity& target) = 0;
+
+  /** @brief Releases all holds. The flag describes the rename, even if a later callback failed. */
+  virtual void endReplacement(bool renamed) noexcept = 0;
+};
+
 /**
  * @class AtomicFile
  * @brief Provides transactional replacement of one output file.
@@ -56,6 +72,12 @@ public:
    */
   [[nodiscard]] std::filesystem::path tempFilePath() const;
 
+  /** @brief Installs the application's observer without extending its lifetime between commits. */
+  static void SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer);
+
+  /** @brief Receives the destination, its previous identity (null for a new file) and the verified final identity. */
+  using CommitCallback = std::function<Result<>(const std::filesystem::path&, const FileIdentity*, const FileIdentity&)>;
+
   /**
    * @brief Atomically replaces the destination with the temporary file.
    *
@@ -65,9 +87,18 @@ public:
    * @post Failures before a rename and definite refusals leave the destination unchanged. A rename error on a network
    * filesystem may leave the final state uncertain. The diagnostic states preservation only when known.
    * Check the destination before retrying an uncertain failure. Any remaining temporary
-   * file is available until removal or destruction.
+   * file is available until removal or destruction, except that a refused hold discards the temporary output.
+   * Only replacements of existing files notify the observer.
    */
   [[nodiscard]] Result<> commit();
+
+  /**
+   * @brief Runs the callback after a verified rename and before releasing readers.
+   * @pre The callback and observer must not commit another file.
+   * @return A verification failure skips the callback and adds a warning. A callback error is
+   * returned to the caller. Neither outcome rolls back a successful rename.
+   */
+  [[nodiscard]] Result<> commit(const CommitCallback& callback);
 
   /**
    * @brief Makes a best-effort purge of the temporary file without throwing.
