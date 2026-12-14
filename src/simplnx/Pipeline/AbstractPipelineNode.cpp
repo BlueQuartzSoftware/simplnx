@@ -1,6 +1,6 @@
 #include "AbstractPipelineNode.hpp"
-#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 #include <nonstd/expected.hpp>
 #include <utility>
 

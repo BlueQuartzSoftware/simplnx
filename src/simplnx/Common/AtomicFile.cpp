@@ -267,15 +267,16 @@ Result<> AtomicFile::commit(const CommitCallback& callback)
     return MakeErrorResult(k_FlushFailed, DescribeFileReplacementFailure(flush, m_FilePath));
   }
   auto staged = FileIdentity::FromPath(m_TempFilePath);
-  if(staged.invalid())
+
+  const std::lock_guard lock(ReplacementMutex);
+  const auto observer = ReplacementObserver.lock();
+  const bool verify = observer || callback;
+  if(verify && staged.invalid())
   {
     return ConvertResult(std::move(staged));
   }
-
-  const std::lock_guard lock(ReplacementMutex);
-  auto observer = ReplacementObserver.lock();
   std::optional<FileIdentity> target;
-  const bool exists = fs::exists(m_FilePath, existsError);
+  const bool exists = verify && fs::exists(m_FilePath, existsError);
   if(existsError)
   {
     return MakeErrorResult(k_TargetInspectionFailed, fmt::format("Could not inspect output file '{}'. {}", m_FilePath, existsError.message()));
@@ -314,8 +315,15 @@ Result<> AtomicFile::commit(const CommitCallback& callback)
     return MergeResults(std::move(result), MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath)));
   }
   renamed = true;
+  if(!verify)
+  {
+    return result;
+  }
+
   const auto installed = FileIdentity::FromPath(m_FilePath);
-  if(installed.invalid() || !staged.value().sameFileAndContents(installed.value()))
+  // A rename can change the creation time on a stable volume. On other volumes
+  // samePhysicalFile also checks birth time because the file ID can change.
+  if(installed.invalid() || !staged.value().samePhysicalFile(installed.value()) || staged.value().size != installed.value().size || staged.value().modified != installed.value().modified)
   {
     const int32 code = installed.invalid() ? k_FinalOpenFailed : k_FinalMismatch;
     return MergeResults(std::move(result), MakeWarningVoidResult(code, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));

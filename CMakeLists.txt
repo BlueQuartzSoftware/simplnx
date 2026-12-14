@@ -387,6 +387,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/Common/Array.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/AtomicFile.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileIdentity.hpp
+  ${SIMPLNX_SOURCE_DIR}/Common/StaleFileError.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileReplacement.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/FileReplacementDetails.hpp
   ${SIMPLNX_SOURCE_DIR}/Common/Bit.hpp

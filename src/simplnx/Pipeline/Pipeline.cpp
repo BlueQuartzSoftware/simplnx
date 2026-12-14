@@ -1,6 +1,6 @@
 #include "Pipeline.hpp"
-#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/StaleFileError.hpp"
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Filter/FilterHandle.hpp"
