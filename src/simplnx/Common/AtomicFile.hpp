@@ -45,7 +45,8 @@ public:
   /**
    * @brief Creates an atomic-file transaction for a destination path.
    * @param filename Final output path.
-   * @return Atomic file transaction or a filesystem validation error.
+   * @return A transaction with the native file name, or a filesystem error.
+   * Paths in error messages use UTF-8.
    */
   [[nodiscard]] static Result<AtomicFile> Create(std::filesystem::path filename); // NOLINT(readability-identifier-naming) Established public API.
 
@@ -59,7 +60,8 @@ public:
    * @brief Atomically replaces the destination with the temporary file.
    *
    * On Windows, this operation retries transient flush and rename errors and requests write-through.
-   * @return Valid result on success or a detailed filesystem error. Error -15782 reports a failed replacement.
+   * @return Success or a filesystem error. The temporary file may be missing (-15781)
+   * or inaccessible (-15785). Error -15782 reports a failed replacement.
    * @post Failures before a rename and definite refusals leave the destination unchanged. A rename error on a network
    * filesystem may leave the final state uncertain. The diagnostic states preservation only when known.
    * Check the destination before retrying an uncertain failure. Any remaining temporary

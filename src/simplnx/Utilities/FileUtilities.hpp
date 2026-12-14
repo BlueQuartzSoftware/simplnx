@@ -79,10 +79,12 @@ SIMPLNX_EXPORT Result<> ValidateCSVFile(const std::string& filePath);
 
 /**
  * @brief Tests operating-system write access for an existing path.
+ *
+ * On Windows the check uses the path's wide name, so a name outside the active code page is checked as written.
  * @param path Identifies the path to test.
  * @return True when the platform access check reports write permission.
  */
-SIMPLNX_EXPORT bool HasWriteAccess(const std::string& path);
+SIMPLNX_EXPORT bool HasWriteAccess(const std::filesystem::path& path);
 
 /**
  * @brief Checks write permission on the nearest existing directory ancestor.
