@@ -135,7 +135,7 @@ IFilter::PreflightResult ComputeGBCDFilter::preflightImpl(const DataStructure& d
   // Guard the largest ratio before dividing. A very small spacing can round the step to zero.
   if(angleStep < constants::k_2PiF / static_cast<float32>(k_MaxBinsPerPhase))
   {
-    return MakePreflightErrorResult(k_AzimuthBinCountOverflow, fmt::format("GBCD Spacing of {} degrees requires too many azimuth bins. Increase the spacing.", pGBCDResValue));
+    return MakePreflightErrorResult(k_AzimuthBinCountOverflow, fmt::format("GBCD Spacing of {} degrees exceeds the limit of {} azimuth bins. Increase the spacing.", pGBCDResValue, k_MaxBinsPerPhase));
   }
   const float64 angleBins = std::round(constants::k_PiOver2F / angleStep);
   const float64 cosineBins = std::round(1.0F / cosineStep);
