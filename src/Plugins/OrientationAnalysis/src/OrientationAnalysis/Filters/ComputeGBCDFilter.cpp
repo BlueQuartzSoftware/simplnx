@@ -1,6 +1,8 @@
 #include "ComputeGBCDFilter.hpp"
+
 #include "OrientationAnalysis/Filters/Algorithms/ComputeGBCD.hpp"
 
+#include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateAttributeMatrixAction.hpp"
@@ -8,12 +10,19 @@
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
-
+#include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
-#include "simplnx/Parameters/NumberParameter.hpp"
+#include <cmath>
+#include <limits>
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_TooManyBinsPerPhase = -75002;
+constexpr int32 k_AzimuthBinCountOverflow = -75003;
+} // namespace
 
 namespace nx::core
 {
@@ -53,7 +62,8 @@ Parameters ComputeGBCDFilter::parameters() const
   Parameters params;
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float32ParameterType>(k_GBCDRes_Key, "GBCD Spacing (Degrees)", "The resolution in degrees for the GBCD calculation", 9.0f));
+  params.insert(std::make_unique<Float32ParameterType>(k_GBCDRes_Key, "GBCD Spacing (Degrees)", "Angular spacing in degrees. Smaller values increase the number of bins and memory use.", 9.0F,
+                                                       Float32ParameterType::BoundsType::Positive().andAtMost(180.0F)));
 
   params.insertSeparator(Parameters::Separator{"Input Triangle Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedTriangleGeometryPath_Key, "Triangle Geometry", "Path to the triangle geometry for which to calculate the GBCD", DataPath{},
@@ -117,7 +127,28 @@ IFilter::PreflightResult ComputeGBCDFilter::preflightImpl(const DataStructure& d
 
   DataPath faceEnsembleAttributeMatrixPath = pTriangleGeometryPathValue.createChildPath(pFaceEnsembleAttributeMatrixNameValue);
 
-  PreflightResult preflightResult;
+  // Preserve the original Float32 rounding of the angular and cosine intervals.
+  // At 180 degrees the 90-degree interval rounds to one bin.
+  const float32 angleStep = static_cast<float32>(pGBCDResValue * constants::k_PiOver180D);
+  const float32 cosineStep = static_cast<float32>(angleStep * (2.0 / constants::k_PiD));
+  constexpr auto k_MaxBinsPerPhase = std::numeric_limits<int32>::max();
+  // Guard the largest ratio before dividing. A very small spacing can round the step to zero.
+  if(angleStep < constants::k_2PiF / static_cast<float32>(k_MaxBinsPerPhase))
+  {
+    return MakePreflightErrorResult(k_AzimuthBinCountOverflow, fmt::format("GBCD Spacing of {} degrees requires too many azimuth bins. Increase the spacing.", pGBCDResValue));
+  }
+  const float64 angleBins = std::round(constants::k_PiOver2F / angleStep);
+  const float64 cosineBins = std::round(1.0F / cosineStep);
+  const float64 azimuthBins = std::round(constants::k_2PiF / angleStep);
+  const float64 normalBins = std::round(std::sqrt(cosineBins * azimuthBins));
+  // The square projection has two equal sides. Include both hemispheres before narrowing any count.
+  const float64 binsPerPhase = angleBins * cosineBins * angleBins * normalBins * normalBins * 2;
+  if(binsPerPhase > k_MaxBinsPerPhase)
+  {
+    return MakePreflightErrorResult(k_TooManyBinsPerPhase, fmt::format("GBCD Spacing of {} degrees exceeds the limit of {} bins per phase. Increase the spacing.", pGBCDResValue, k_MaxBinsPerPhase));
+  }
+  const ShapeType componentShape = {static_cast<usize>(angleBins), static_cast<usize>(cosineBins), static_cast<usize>(angleBins), static_cast<usize>(normalBins), static_cast<usize>(normalBins), 2};
+
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
@@ -127,16 +158,6 @@ IFilter::PreflightResult ComputeGBCDFilter::preflightImpl(const DataStructure& d
   ShapeType tupleShape(1, crystalStructures.getNumberOfTuples());
   auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(faceEnsembleAttributeMatrixPath, tupleShape);
   resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));
-
-  // call the sizeGBCD function to get the GBCD ranges, dimensions, etc.  Note that the input parameters do not affect the size and can be dummy values here;
-  SizeGBCD sizeGbcd(0, 0, pGBCDResValue);
-  ShapeType componentShape(6);
-  componentShape[0] = sizeGbcd.m_gbcd_sizes[0];
-  componentShape[1] = sizeGbcd.m_gbcd_sizes[1];
-  componentShape[2] = sizeGbcd.m_gbcd_sizes[2];
-  componentShape[3] = sizeGbcd.m_gbcd_sizes[3];
-  componentShape[4] = sizeGbcd.m_gbcd_sizes[4];
-  componentShape[5] = 2;
 
   auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float64, tupleShape, componentShape, faceEnsembleAttributeMatrixPath.createChildPath(pGBCDArrayNameValue));
   resultOutputActions.value().appendAction(std::move(createArrayAction));

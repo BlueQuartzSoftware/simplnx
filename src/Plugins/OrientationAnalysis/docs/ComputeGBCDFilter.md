@@ -25,11 +25,17 @@ The GBCD is a histogram over this 5-dimensional space. It records how much grain
 4. The boundary is placed into the appropriate bin of the 5D histogram, weighted by its area.
 5. The result is normalized by the total boundary area.
 
-The **GBCD Resolution** parameter controls the bin size of the histogram. Smaller values give finer resolution but require more boundary data for statistical reliability.
+### Choosing the spacing
+
+**GBCD Spacing (Degrees)** sets the angular resolution. The default is 9°. Smaller values give finer resolution but require more boundary data for reliable statistics. Use a finite value greater than 0° and at most 180°. Larger values leave at least one dimension without a bin.
+
+Each phase can have up to 2,147,483,647 bins across both hemispheres. Preflight rejects a spacing that exceeds this limit. Increase the spacing to reduce the bin count.
+
+Memory use grows quickly as spacing decreases. At 9°, each phase needs about 6.1 MiB for 800,000 bins. At 2°, each phase needs about 11 GiB for 1,476,225,000 bins. Count every entry in **Crystal Structures**, including the background. The filter also needs a temporary buffer in memory as large as the entire output, even when the output is stored on disk.
 
 ### Note
 
-Only boundaries between grains of the same phase are included in the calculation. The GBCD can be visualized by using the [Write GBCD Pole Figure (GMT)](WriteGBCDGMTFileFilter.md) or [Compute GBCD Pole Figure](ComputeGBCDPoleFigureFilter.md) filters.
+Only boundaries between grains of the same phase are included in the calculation. The GBCD can be visualized by using the [Write GBCD Pole Figure (GMT 5)](WriteGBCDGMTFileFilter.md) or [Compute GBCD Pole Figure](ComputeGBCDPoleFigureFilter.md) filters.
 
 For an alternative approach to computing the GBCD using continuous metrics instead of binning, see the [Compute GBCD (Metric-Based Approach)](ComputeGBCDMetricBasedFilter.md) filter.
 
@@ -37,11 +43,11 @@ For an alternative approach to computing the GBCD using continuous metrics inste
 
 This filter operates on a grain-boundary surface mesh and requires the following upstream steps:
 
-- **Triangle Geometry** -- produced by a surface meshing filter such as [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md), optionally followed by [Laplacian Smoothing](../SimplnxCore/LaplacianSmoothingFilter.md).
-- **Face Labels** -- produced alongside the mesh by [Quick Surface Mesh](../SimplnxCore/QuickSurfaceMeshFilter.md).
+- **Triangle Geometry** -- produced by a surface meshing filter such as [Create Surface Mesh (QuickMesh)](../SimplnxCore/QuickSurfaceMeshFilter.md), optionally followed by [Laplacian Smoothing](../SimplnxCore/LaplacianSmoothingFilter.md).
+- **Face Labels** -- produced alongside the mesh by [Create Surface Mesh (QuickMesh)](../SimplnxCore/QuickSurfaceMeshFilter.md).
 - **Face Normals** -- produced by [Compute Triangle Normals](../SimplnxCore/TriangleNormalFilter.md).
 - **Face Areas** -- produced by [Compute Triangle Areas](../SimplnxCore/ComputeTriangleAreasFilter.md).
-- **Feature Euler Angles / Feature Phases** -- the feature-level average Euler angles and phases. Averages are produced by [Compute Average Orientations](ComputeAvgOrientationsFilter.md); phases by [Compute Feature Phases](../SimplnxCore/ComputeFeaturePhasesFilter.md).
+- **Feature Euler Angles / Feature Phases** -- the feature-level average Euler angles and phases. Get the orientations from [Compute Feature Average Orientations](ComputeAvgOrientationsFilter.md) and the phases from [Compute Feature Phases](../SimplnxCore/ComputeFeaturePhasesFilter.md).
 - **Crystal Structures** -- ensemble-level array read from EBSD data or created by [Create Ensemble Info](CreateEnsembleInfoFilter.md).
 
 ## References
@@ -54,19 +60,7 @@ This filter operates on a grain-boundary surface mesh and requires the following
 
 The filter computes the 5D grain boundary character distribution by iterating over all triangle faces in chunks. For each triangle, the Euler angles of the two adjacent features are used with all pairs of crystal symmetry operators to compute the symmetric misorientation and the crystal normal direction. These are mapped to a 5D GBCD bin index. The triangle's area is accumulated into the corresponding bin. After all triangles are processed, the histogram is normalized by total face area per phase to produce a distribution in multiples of the random distribution (MRD).
 
-### In-Core Path
-
-Feature-level arrays (Euler angles, phases) and face-level arrays (labels, normals, areas) are accessed through the AbstractDataStore API. Triangle processing is parallelized using `ParallelDataAlgorithm` within each chunk.
-
-### Out-of-Core Path
-
-Feature-level Euler angles, phases, and ensemble-level crystal structures are bulk-read into local caches at startup via `copyIntoBuffer`. Triangle-level arrays (face labels, normals, areas) are read in chunks of 50,000 triangles via `copyIntoBuffer`. The parallel GBCD bin computation for each chunk operates on raw pointer offsets into these local buffers, with zero OOC virtual dispatch.
-
-The full GBCD output array is accumulated in a local `std::vector<float64>` buffer (sized by bin resolution, not cell count) and bulk-written to the DataStore via `copyFromBuffer` after normalization.
-
-### Performance
-
-The dominant cost is the O(triangles * symmetry_ops^2) bin computation. By caching feature data locally and chunk-reading triangle data, the algorithm avoids OOC overhead in the triple-nested symmetry loop. The GBCD output buffer size depends on the bin resolution parameter, not the number of cells, so it remains manageable in memory.
+For both in-memory and out-of-core data, the filter reads the feature orientations, phases and crystal structures once. It processes up to 50,000 triangles at a time and computes their bin indices in parallel. It writes the full histogram after normalization.
 
 % Auto generated parameter table will be inserted here
 

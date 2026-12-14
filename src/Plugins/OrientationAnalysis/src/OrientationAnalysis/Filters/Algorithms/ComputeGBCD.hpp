@@ -2,6 +2,7 @@
 
 #include "OrientationAnalysis/OrientationAnalysis_export.hpp"
 
+#include "simplnx/Common/Aliases.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/Filter/IFilter.hpp"
@@ -18,7 +19,14 @@ namespace nx::core
  */
 struct SizeGBCD
 {
-  SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes);
+  /// Uses the five bin dimensions and hemisphere count validated in preflight.
+  SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes, const ShapeType& componentShape);
+
+  /// Returns the first bin of a phase in the full histogram, which can exceed the 32-bit per-phase limit.
+  static constexpr usize PhaseOffset(usize phase, usize binsPerPhase)
+  {
+    return phase * binsPerPhase;
+  }
 
   void initializeBinsWithValue(int32 value);
 
