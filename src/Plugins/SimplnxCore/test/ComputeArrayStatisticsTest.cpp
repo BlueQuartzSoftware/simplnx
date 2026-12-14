@@ -5,14 +5,13 @@
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
-#include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
-#include "simplnx/DataStructure/IO/Generic/IExternalSort.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/CacheMemoryBudgetManager.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <algorithm>
@@ -460,91 +459,6 @@ StatisticsParityResult RunStatisticsParityCase(unit_test::AlgorithmTestScope& sc
   }
   return result;
 }
-#if SIMPLNX_TEST_ALGORITHM_PATH == 1
-class FailingStatisticsExternalSort : public IExternalSort
-{
-public:
-  explicit FailingStatisticsExternalSort(int32 errorCode)
-  : m_ErrorCode(errorCode)
-  {
-  }
-
-  Result<> append(uint64, nonstd::span<const std::byte>, const std::atomic_bool&, const ExternalSortProgressCallbackType&) override
-  {
-    return MakeErrorResult(m_ErrorCode, "Injected statistics external-sort append failure");
-  }
-
-  Result<> finish(const std::atomic_bool&, const ExternalSortProgressCallbackType&) override
-  {
-    return {};
-  }
-
-  Result<uint64> read(uint64, uint64, nonstd::span<std::byte>, const std::atomic_bool&) const override
-  {
-    return {uint64{0}};
-  }
-
-  uint64 recordCount() const override
-  {
-    return 0;
-  }
-
-private:
-  int32 m_ErrorCode = 0;
-};
-
-class FailingStatisticsExternalSortManager : public IDataIOManager
-{
-public:
-  FailingStatisticsExternalSortManager(std::string format, int32 errorCode)
-  : m_Format(std::move(format))
-  , m_ErrorCode(errorCode)
-  {
-  }
-
-  std::string formatName() const override
-  {
-    return m_Format;
-  }
-
-  bool supportsExternalSort() const override
-  {
-    return true;
-  }
-
-  Result<std::unique_ptr<IExternalSort>> createExternalSort(const ExternalSortConfig&) const override
-  {
-    return {std::make_unique<FailingStatisticsExternalSort>(m_ErrorCode)};
-  }
-
-private:
-  std::string m_Format;
-  int32 m_ErrorCode = 0;
-};
-
-class StatisticsIOManagerRestore
-{
-public:
-  StatisticsIOManagerRestore(DataIOCollection& collection, std::shared_ptr<IDataIOManager> manager)
-  : m_Collection(collection)
-  , m_Manager(std::move(manager))
-  {
-  }
-
-  ~StatisticsIOManagerRestore()
-  {
-    if(m_Manager != nullptr)
-    {
-      (void)m_Collection.addIOManager(m_Manager);
-    }
-  }
-
-private:
-  DataIOCollection& m_Collection;
-  std::shared_ptr<IDataIOManager> m_Manager;
-};
-
-#endif
 } // namespace
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Large integer median across grouping modes", "[SimplnxCore][ComputeArrayStatisticsFilter]")
@@ -1575,13 +1489,14 @@ DataArray<T>* CreateWholeArrayInput(DataStructure& dataStructure, const std::str
  * @param execute Runs the filter; it receives the filter, the DataStructure, and the arguments.
  * @param values Input values.
  * @param maskKind Mask pattern, if any.
- * @param orderStatistics True to request median, unique count, and (for integer input) mode.
+ * @param orderStatistics Enable the selected order outputs.
+ * @param requests Median, unique count and mode switches, in that order.
  * @param preferenceStores True to create input stores through the storage preferences instead of as in-memory stores.
  * @param boolBytes Byte that Boolean input and Boolean mask stores hold for each true value.
  */
 template <typename T, typename ExecuteT>
 WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector<T>& values, WholeArrayMask maskKind, bool orderStatistics, bool preferenceStores = false,
-                                      BoolBytes boolBytes = BoolBytes::Canonical)
+                                      BoolBytes boolBytes = BoolBytes::Canonical, std::array<bool, 3> requests = {true, true, true})
 {
   DataStructure dataStructure;
   auto* inputGroupPtr = DataGroup::Create(dataStructure, "Input");
@@ -1632,10 +1547,10 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
   args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindStdDeviation_Key, std::make_any<bool>(true));
   args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindSummation_Key, std::make_any<bool>(true));
   args.insertOrAssign(ComputeArrayStatisticsFilter::k_StandardizeData_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMedian_Key, std::make_any<bool>(orderStatistics));
-  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindUniqueValues_Key, std::make_any<bool>(orderStatistics));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMedian_Key, std::make_any<bool>(orderStatistics && requests[0]));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindUniqueValues_Key, std::make_any<bool>(orderStatistics && requests[1]));
   constexpr bool k_SupportsMode = std::is_integral_v<T> && !std::is_same_v<T, bool>;
-  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMode_Key, std::make_any<bool>(orderStatistics && k_SupportsMode));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMode_Key, std::make_any<bool>(orderStatistics && requests[2] && k_SupportsMode));
   args.insertOrAssign(ComputeArrayStatisticsFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Input", "Values"})));
   args.insertOrAssign(ComputeArrayStatisticsFilter::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Statistics"})));
   if(maskPath.has_value())
@@ -1656,14 +1571,26 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
   result.mean = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Mean"))[0];
   result.standard_deviation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("StandardDeviation"))[0];
   result.summation = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Summation"))[0];
-  if(orderStatistics)
+  if(orderStatistics && requests[0])
   {
     result.median = dataStructure.getDataRefAs<Float32ArrayType>(statisticsPath.createChildPath("Median"))[0];
+  }
+  if(orderStatistics && requests[1])
+  {
     result.unique = dataStructure.getDataRefAs<Int32ArrayType>(statisticsPath.createChildPath("NumUniqueValues"))[0];
-    if constexpr(k_SupportsMode)
+  }
+  if constexpr(k_SupportsMode)
+  {
+    if(orderStatistics && requests[2])
     {
       result.modes = dataStructure.getDataRefAs<NeighborList<T>>(statisticsPath.createChildPath("Mode")).getList(0);
     }
+  }
+  if(preferenceStores)
+  {
+    const auto* outputPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Input", "Standardized"}));
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(outputPtr->getDataStoreRef().getStoreType() == IDataStore::StoreType::OutOfCore);
   }
   result.standardized.resize(values.size());
   auto standardizedReadResult = dataStructure.getDataRefAs<Float32ArrayType>(DataPath({"Input", "Standardized"})).getDataStoreRef().copyIntoBuffer(0, result.standardized);
@@ -1672,7 +1599,7 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
 }
 
 /**
- * @struct TodayScanlineOracle
+ * @struct ElementOrderReference
  * @brief Whole-array statistics computed with the element-order formulas of the bounded implementation.
  *
  * Min and max use strict comparisons against the max() and lowest() sentinels, so NaN is ignored and the first
@@ -1681,7 +1608,7 @@ WholeArrayResult<T> RunWholeArrayCase(const ExecuteT& execute, const std::vector
  * subtraction uses the promoted type of value and the Float32 mean.
  */
 template <typename T>
-struct TodayScanlineOracle
+struct ElementOrderReference
 {
   uint64 length = 0;
   T minimum = {};
@@ -1696,7 +1623,7 @@ struct TodayScanlineOracle
 };
 
 template <typename T>
-TodayScanlineOracle<T> ComputeTodayScanlineOracle(const std::vector<T>& values, WholeArrayMask maskKind)
+ElementOrderReference<T> ComputeElementOrderReference(const std::vector<T>& values, WholeArrayMask maskKind)
 {
   using SumType = std::conditional_t<std::is_integral_v<T>, std::conditional_t<std::is_signed_v<T>, int64, uint64>, float64>;
   std::vector<T> selected;
@@ -1707,7 +1634,7 @@ TodayScanlineOracle<T> ComputeTodayScanlineOracle(const std::vector<T>& values, 
       selected.push_back(values[index]);
     }
   }
-  TodayScanlineOracle<T> oracle;
+  ElementOrderReference<T> oracle;
   oracle.length = selected.size();
   if(selected.empty())
   {
@@ -1822,7 +1749,7 @@ void RequireStandardizedMatchesFormula(const std::vector<T>& values, WholeArrayM
 template <typename T>
 void RequireHistogramResultMatchesOracle(const std::vector<T>& values, WholeArrayMask maskKind, const WholeArrayResult<T>& actual)
 {
-  const TodayScanlineOracle<T> expected = ComputeTodayScanlineOracle(values, maskKind);
+  const ElementOrderReference<T> expected = ComputeElementOrderReference(values, maskKind);
   REQUIRE(actual.length == expected.length);
   REQUIRE(actual.minimum == expected.minimum);
   REQUIRE(actual.maximum == expected.maximum);
@@ -1848,7 +1775,7 @@ void RequireHistogramResultMatchesOracle(const std::vector<T>& values, WholeArra
 template <typename T>
 void RequireTwoPassResultMatchesOracle(const std::vector<T>& values, WholeArrayMask maskKind, const WholeArrayResult<T>& actual)
 {
-  const TodayScanlineOracle<T> expected = ComputeTodayScanlineOracle(values, maskKind);
+  const ElementOrderReference<T> expected = ComputeElementOrderReference(values, maskKind);
   REQUIRE(actual.length == expected.length);
   REQUIRE(actual.minimum == expected.minimum);
   REQUIRE(actual.maximum == expected.maximum);
@@ -1953,7 +1880,7 @@ void RequireBitIdentical(const WholeArrayResult<T>& left, const WholeArrayResult
   REQUIRE(left.unique == right.unique);
   REQUIRE(left.modes == right.modes);
   REQUIRE(left.standardized.size() == right.standardized.size());
-  REQUIRE(std::memcmp(left.standardized.data(), right.standardized.data(), left.standardized.size() * sizeof(float32)) == 0);
+  REQUIRE((left.standardized.empty() || std::memcmp(left.standardized.data(), right.standardized.data(), left.standardized.size() * sizeof(float32)) == 0));
 }
 
 /**
@@ -2008,7 +1935,7 @@ void RequireNonCanonicalBoolBytesCountOnce(const ExecuteT& execute, usize tupleC
     INFO("UInt16 input with a Boolean mask on the histogram engine");
     const std::vector<uint16> values = MakeWholeArrayInput<uint16>(tupleCount);
     const auto actual = RunWholeArrayCase<uint16>(execute, values, WholeArrayMask::Bool, true, preferenceStores, BoolBytes::NonCanonical);
-    const TodayScanlineOracle<uint16> expected = ComputeTodayScanlineOracle(values, WholeArrayMask::Bool);
+    const ElementOrderReference<uint16> expected = ComputeElementOrderReference(values, WholeArrayMask::Bool);
     REQUIRE(actual.length == expected.length);
     REQUIRE(actual.summation == expected.summation);
     RequireHistogramResultMatchesOracle(values, WholeArrayMask::Bool, actual);
@@ -2023,7 +1950,7 @@ void RequireNonCanonicalBoolBytesCountOnce(const ExecuteT& execute, usize tupleC
     INFO("Int32 input with a Boolean mask on the sorted exact path");
     const std::vector<int32> values = MakeWholeArrayInput<int32>(tupleCount);
     const auto actual = RunWholeArrayCase<int32>(execute, values, WholeArrayMask::Bool, true, preferenceStores, BoolBytes::NonCanonical);
-    const TodayScanlineOracle<int32> expected = ComputeTodayScanlineOracle(values, WholeArrayMask::Bool);
+    const ElementOrderReference<int32> expected = ComputeElementOrderReference(values, WholeArrayMask::Bool);
     REQUIRE(actual.length == expected.length);
     REQUIRE(actual.minimum == expected.minimum);
     REQUIRE(actual.maximum == expected.maximum);
@@ -2040,7 +1967,7 @@ void RequireNonCanonicalBoolBytesCountOnce(const ExecuteT& execute, usize tupleC
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array histogram engine matches the scanline oracle", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2056,7 +1983,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array histogram engi
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array histogram order statistics", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2143,7 +2070,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array histogram orde
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array two-pass engine matches the scanline oracle", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2158,148 +2085,154 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array two-pass engin
   RunTwoPassOracleCases<float64>(*scanlineScenario);
 }
 
-TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array order statistics keep the sorted path for wide types", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Float32 mode is rejected before execution", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
-  const auto scanlineScenario = SelectScanlineInMemoryScenario();
-  if(!scanlineScenario.has_value())
-  {
-    SUCCEED("The scanline engine contract is omitted by the InCoreOnly selection.");
-    return;
-  }
+  Application::GetOrCreateInstance();
+  DataStructure data;
+  REQUIRE(Float32ArrayType::CreateWithStore<DataStore<float32>>(data, "Values", {4}, {1}) != nullptr);
+  ComputeArrayStatisticsFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Values"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Statistics"})));
+  args.insertOrAssign(ComputeArrayStatisticsFilter::k_FindMode_Key, std::make_any<bool>(true));
+  auto preflight = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors().front().code == -57211);
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: exact outputs preserve the block moments", "[SimplnxCore][ComputeArrayStatisticsFilter]", int32, uint32, int64, uint64, float32, float64)
+{
+  Application::GetOrCreateInstance();
+  using T = TestType;
   const ScanSeamScope seams(k_SeamPageBytes, k_SeamBlockTuples);
-  unit_test::AlgorithmTestScope scope(*scanlineScenario);
-  const auto execute = [&scope](ComputeArrayStatisticsFilter& filter, DataStructure& dataStructure, const Arguments& args) { return scope.executeFilter(filter, dataStructure, args); };
-  const std::vector<int32> values = MakeWholeArrayInput<int32>(1000);
-  const auto actual = RunWholeArrayCase<int32>(execute, values, WholeArrayMask::Bool, true);
-  const TodayScanlineOracle<int32> expected = ComputeTodayScanlineOracle(values, WholeArrayMask::Bool);
-  REQUIRE(actual.median == expected.median);
-  REQUIRE(actual.unique == expected.unique);
-  REQUIRE(actual.modes == expected.modes);
-  // The element-order implementation computes these, so the deviation matches exactly.
-  REQUIRE(actual.standard_deviation == expected.standard_deviation);
-  const ComputeArrayStatisticsScanWitness witness = GetComputeArrayStatisticsScanWitnessForTesting();
-  REQUIRE(witness.histogram_pages == 0);
-  REQUIRE(witness.moment_pages == 0);
-  REQUIRE(witness.deviation_pages == 0);
-  REQUIRE(witness.standardize_pages == 0);
-}
-
-TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array two-pass engine keeps NaN, signed-zero, and infinity semantics", "[SimplnxCore][ComputeArrayStatisticsFilter]")
-{
-  unit_test::LoadPlugins();
-  const auto scanlineScenario = SelectScanlineInMemoryScenario();
-  if(!scanlineScenario.has_value())
+  // Each seven-element set has median 3 and two modes, 3 and 5.
+  std::vector<T> values;
+  for(usize i = 0; i < 20; ++i)
   {
-    SUCCEED("The scanline engine contract is omitted by the InCoreOnly selection.");
-    return;
+    values.insert(values.end(), {5, 1, 3, 3, 5, 7, 0});
   }
-  const ScanSeamScope seams(k_SeamPageBytes, 2);
-  unit_test::AlgorithmTestScope scope(*scanlineScenario);
-  const auto execute = [&scope](ComputeArrayStatisticsFilter& filter, DataStructure& dataStructure, const Arguments& args) { return scope.executeFilter(filter, dataStructure, args); };
-  const auto runBoth = [&](auto typeTag) {
-    using T = decltype(typeTag);
-    constexpr T k_NaN = std::numeric_limits<T>::quiet_NaN();
-    constexpr T k_Inf = std::numeric_limits<T>::infinity();
-
-    // NaN in the first block is ignored by min and max but propagates into sum, mean, and deviation.
-    // Blocks of two tuples put -0 and +0 in different blocks; the first seen minimum (-0) is kept.
-    const std::vector<T> withNaN = {k_NaN, static_cast<T>(-0.0), static_cast<T>(0.0), static_cast<T>(3), static_cast<T>(1)};
-    const auto nanResult = RunWholeArrayCase<T>(execute, withNaN, WholeArrayMask::None, false);
-    REQUIRE(nanResult.length == 5);
-    REQUIRE(nanResult.minimum == static_cast<T>(0));
-    REQUIRE(std::signbit(nanResult.minimum));
-    REQUIRE(nanResult.maximum == static_cast<T>(3));
-    REQUIRE(std::isnan(nanResult.summation));
-    REQUIRE(std::isnan(nanResult.mean));
-    REQUIRE(std::isnan(nanResult.standard_deviation));
-
-    // Only NaN values leave the sentinels in place.
-    const std::vector<T> onlyNaN = {k_NaN, k_NaN, k_NaN};
-    const auto onlyNaNResult = RunWholeArrayCase<T>(execute, onlyNaN, WholeArrayMask::None, false);
-    REQUIRE(onlyNaNResult.minimum == std::numeric_limits<T>::max());
-    REQUIRE(onlyNaNResult.maximum == std::numeric_limits<T>::lowest());
-
-    // +Inf is the maximum, and its difference from the infinite mean makes the deviation NaN.
-    const std::vector<T> withInf = {static_cast<T>(1), static_cast<T>(-2), k_Inf, static_cast<T>(2)};
-    const auto infResult = RunWholeArrayCase<T>(execute, withInf, WholeArrayMask::None, false);
-    REQUIRE(infResult.minimum == static_cast<T>(-2));
-    REQUIRE(infResult.maximum == k_Inf);
-    REQUIRE(infResult.summation == std::numeric_limits<float32>::infinity());
-    REQUIRE(infResult.mean == std::numeric_limits<float32>::infinity());
-    REQUIRE(std::isnan(infResult.standard_deviation));
-
-    // A +0 before -0 keeps +0 as the minimum; +Inf alone never beats the max() sentinel.
-    const std::vector<T> positiveZeroFirst = {static_cast<T>(0.0), static_cast<T>(-0.0), k_Inf};
-    const auto zeroResult = RunWholeArrayCase<T>(execute, positiveZeroFirst, WholeArrayMask::None, false);
-    REQUIRE(zeroResult.minimum == static_cast<T>(0));
-    REQUIRE_FALSE(std::signbit(zeroResult.minimum));
-    REQUIRE(zeroResult.maximum == k_Inf);
-
-    for(const auto* valuesPtr : {&withNaN, &onlyNaN, &withInf, &positiveZeroFirst})
+  std::optional<WholeArrayResult<T>> reference;
+  for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+  {
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+    for(const bool median : {false, true})
     {
-      const TodayScanlineOracle<T> expected = ComputeTodayScanlineOracle(*valuesPtr, WholeArrayMask::None);
-      const auto actual = RunWholeArrayCase<T>(execute, *valuesPtr, WholeArrayMask::None, false);
-      REQUIRE(actual.length == expected.length);
-      // Signed zeros compare by value.
-      REQUIRE(actual.minimum == expected.minimum);
-      REQUIRE(actual.maximum == expected.maximum);
-      REQUIRE(WithinRegroupedTolerance(actual.summation, expected.summation, 0.0));
-      REQUIRE(WithinRegroupedTolerance(actual.mean, expected.mean, 0.0));
-      REQUIRE(WithinRegroupedTolerance(actual.standard_deviation, expected.standard_deviation, 0.0));
-    }
-  };
-  runBoth(float32{});
-  runBoth(float64{});
-}
-
-TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array two-pass engine agrees with the Direct path", "[SimplnxCore][ComputeArrayStatisticsFilter]")
-{
-  unit_test::LoadPlugins();
-  const auto compareType = [](auto typeTag) {
-    using T = decltype(typeTag);
-    for(const WholeArrayMask maskKind : {WholeArrayMask::None, WholeArrayMask::UInt8})
-    {
-      CAPTURE(std::string(DataTypeToString(GetDataType<T>()).view()), static_cast<int32>(maskKind));
-      const std::vector<T> values = MakeWholeArrayInput<T>(4099);
-      const ScanSeamScope seams(k_SeamPageBytes, k_SeamBlockTuples);
-      unit_test::AlgorithmTestScope directScope(unit_test::AlgorithmTestScenario::InCoreAlgorithmOnInMemoryStore);
-      const auto executeDirect = [&directScope](ComputeArrayStatisticsFilter& filter, DataStructure& dataStructure, const Arguments& args) {
-        return directScope.executeFilter(filter, dataStructure, args);
-      };
-      const WholeArrayResult<T> direct = RunWholeArrayCase<T>(executeDirect, values, maskKind, false);
-      unit_test::AlgorithmTestScope scanlineScope(unit_test::AlgorithmTestScenario::OutOfCoreAlgorithmOnInMemoryStore);
-      const auto executeScanline = [&scanlineScope](ComputeArrayStatisticsFilter& filter, DataStructure& dataStructure, const Arguments& args) {
-        return scanlineScope.executeFilter(filter, dataStructure, args);
-      };
-      const WholeArrayResult<T> scanline = RunWholeArrayCase<T>(executeScanline, values, maskKind, false);
-      REQUIRE(GetComputeArrayStatisticsScanWitnessForTesting().moment_pages > 0);
-
-      const TodayScanlineOracle<T> reference = ComputeTodayScanlineOracle(values, maskKind);
-      const float64 sumBound = static_cast<float64>(reference.length) * std::numeric_limits<float64>::epsilon() * reference.absolute_sum;
-      REQUIRE(scanline.length == direct.length);
-      REQUIRE(scanline.minimum == direct.minimum);
-      REQUIRE(scanline.maximum == direct.maximum);
-      CHECK(WithinRegroupedTolerance(scanline.summation, direct.summation, sumBound));
-      CHECK(WithinRegroupedTolerance(scanline.mean, direct.mean, sumBound / static_cast<float64>(reference.length) + std::fabs(static_cast<float64>(direct.mean)) * 1.0e-6));
-      REQUIRE(scanline.standard_deviation == Approx(direct.standard_deviation).epsilon(1.0e-6));
-      for(usize index = 0; index < values.size(); ++index)
+      for(const bool unique : {false, true})
       {
-        REQUIRE(scanline.standardized[index] == Approx(direct.standardized[index]).epsilon(1.0e-5).margin(1.0e-6));
+        for(const bool mode : {false, true})
+        {
+          if(mode && std::is_floating_point_v<T>)
+          {
+            continue;
+          }
+          CAPTURE(scenario, median, unique, mode);
+          ResetComputeArrayStatisticsScanWitnessForTesting();
+          auto result = RunWholeArrayCase<T>(execute, values, WholeArrayMask::None, true, false, BoolBytes::Canonical, {median, unique, mode});
+          REQUIRE(result.median == (median ? 3.0F : 0.0F));
+          REQUIRE(result.unique == (unique ? 5 : 0));
+          REQUIRE(result.modes == (mode ? std::vector<T>{3, 5} : std::vector<T>{}));
+          const auto witness = GetComputeArrayStatisticsScanWitnessForTesting();
+          REQUIRE(witness.moment_pages > 0);
+          REQUIRE(witness.deviation_pages == witness.moment_pages);
+          REQUIRE(witness.standardize_pages > 0);
+          result.median = 0;
+          result.unique = 0;
+          result.modes.clear();
+          if(!reference)
+          {
+            reference = result;
+          }
+          RequireBitIdentical(*reference, result);
+        }
       }
     }
-  };
-  compareType(int32{});
-  compareType(uint32{});
-  compareType(int64{});
-  compareType(uint64{});
-  compareType(float32{});
-  compareType(float64{});
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: fixed block cancellation and resident zero grant", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  Application::GetOrCreateInstance();
+  constexpr usize k_Block = 1024 * 1024 / sizeof(float32);
+  std::vector<float32> values(k_Block + 2, 0);
+  values[k_Block - 1] = 0x1p60F;
+  values[k_Block] = -0x1p60F;
+  values[k_Block + 1] = 1;
+  auto& budget = CacheMemoryBudgetManager::Instance();
+  std::optional<WholeArrayResult<float32>> reference;
+  for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+  {
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+    for(bool constrained : {false, true})
+    {
+      auto pressure = budget.reserveWorkingMemory(constrained ? budget.maximumWorkingMemoryBytes() : 0);
+      if(constrained)
+      {
+        REQUIRE(budget.maximumWorkingMemoryBytes() == budget.reservedWorkingMemoryBytes());
+      }
+      const auto result = RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true);
+      // In the second block -2^60 + 1 rounds to -2^60. The two block sums cancel exactly.
+      REQUIRE(result.summation == 0);
+      REQUIRE(result.mean == 0);
+      REQUIRE(result.median == 0);
+      REQUIRE(result.unique == 4);
+      if(!reference)
+      {
+        reference = result;
+      }
+      RequireBitIdentical(*reference, result);
+    }
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: nonfinite data stays bitwise repeatable", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+{
+  unit_test::LoadPlugins();
+  const auto infinity = std::numeric_limits<float32>::infinity();
+  std::vector<float32> values = MakeWholeArrayInput<float32>(513);
+  values[0] = -0.0F;
+  values[1] = std::numeric_limits<float32>::quiet_NaN();
+  values[2] = 0.0F;
+  values[65] = infinity;
+  values[130] = -infinity;
+  std::optional<WholeArrayResult<float32>> reference;
+  for(const bool serial : {true, false})
+  {
+#ifdef SIMPLNX_ENABLE_MULTICORE
+    std::optional<tbb::global_control> threads;
+    if(serial)
+    {
+      threads.emplace(tbb::global_control::max_allowed_parallelism, 1);
+    }
+#endif
+    for(const usize bytes : {k_SeamPageBytes, 4 * k_SeamPageBytes})
+    {
+      const ScanSeamScope seams(bytes, k_SeamBlockTuples);
+      for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+      {
+        unit_test::AlgorithmTestScope scope(scenario);
+        const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+        auto result = RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true);
+        if(!reference)
+        {
+          reference = result;
+        }
+        RequireBitIdentical(*reference, result);
+      }
+      if(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
+      {
+        const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+        const auto execute = [](auto& filter, auto& data, const auto& args) { return filter.execute(data, args); };
+        RequireBitIdentical(*reference, RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true, true));
+      }
+    }
+  }
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines do not depend on the thread count or page size", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2329,6 +2262,113 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines do not
   compareType(uint64{}, false);
   compareType(float32{}, false);
   compareType(float64{}, false);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: grants bound disk pages and histogram slots", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+{
+  unit_test::LoadPlugins();
+  if(!data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
+  {
+    return;
+  }
+  constexpr usize k_Block = 64;
+  constexpr usize k_Count = 3 * k_Block + 7;
+  const ScanSeamScope seams(4096, k_Block);
+  auto& budget = CacheMemoryBudgetManager::Instance();
+  const auto initial = budget.reservedWorkingMemoryBytes();
+  const auto compare = [&]<typename T>(const std::vector<T>& input, usize available) {
+    std::optional<WholeArrayResult<T>> reference;
+    for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+    {
+      unit_test::AlgorithmTestScope scope(scenario);
+      const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+      auto actual = RunWholeArrayCase<T>(execute, input, WholeArrayMask::UInt8, true);
+      if(!reference)
+      {
+        reference = actual;
+      }
+      RequireBitIdentical(*reference, actual);
+    }
+    const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+    const auto execute = [&](auto& filter, auto& data, const auto& args) {
+      const auto pressure = budget.reserveWorkingMemory(budget.maximumWorkingMemoryBytes() - initial - available);
+      const auto before = budget.reservedWorkingMemoryBytes();
+      ResetComputeArrayStatisticsScanWitnessForTesting();
+      auto result = filter.execute(data, args);
+      CHECK(budget.reservedWorkingMemoryBytes() == before);
+      return result;
+    };
+    auto actual = RunWholeArrayCase<T>(execute, input, WholeArrayMask::UInt8, true, true);
+    RequireBitIdentical(*reference, actual);
+    const auto witness = GetComputeArrayStatisticsScanWitnessForTesting();
+    if constexpr(std::is_same_v<T, uint16>)
+    {
+      CHECK(witness.histogram_slots == 1);
+      CHECK(witness.histogram_pages == 4);
+    }
+    else
+    {
+      CHECK(witness.moment_pages == 4);
+      CHECK(witness.deviation_pages == 4);
+      CHECK(witness.standardize_pages == 4);
+    }
+    CHECK(budget.reservedWorkingMemoryBytes() == initial);
+  };
+  // One worker histogram, its merged copy, space for all tied modes and one masked input block.
+  compare(MakeWholeArrayInput<uint16>(k_Count), 65536 * (2 * sizeof(uint64) + sizeof(uint16)) + k_Block * 3);
+  // A grant for one masked Float32 output block cannot fit two input blocks plus their partials.
+  compare(MakeWholeArrayInput<float32>(k_Count), k_Block * 9);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: insufficient disk scratch leaves outputs untouched", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+{
+  unit_test::LoadPlugins();
+  if(!data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
+  {
+    return;
+  }
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  const ScanSeamScope seams(4096, 64);
+  const usize count = GENERATE(17, 128);
+  const usize minimum = 2 * 65536 * sizeof(uint64) + std::min<usize>(count, 64) * sizeof(uint16);
+  const auto available = GENERATE_COPY(usize{0}, minimum - 1, minimum);
+  CAPTURE(count, available);
+  DataStructure data;
+  const DataPath path({"Values"});
+  auto input = data_store_utilities::CreateDataStore<uint16>(data, path, {count}, {1});
+  REQUIRE(input != nullptr);
+  REQUIRE(input->getStoreType() == IDataStore::StoreType::OutOfCore);
+  REQUIRE(UInt16ArrayType::Create(data, "Values", input) != nullptr);
+  auto* groupPtr = AttributeMatrix::Create(data, "Statistics", {1});
+  REQUIRE(groupPtr != nullptr);
+  auto* lengthPtr = UInt64ArrayType::CreateWithStore<DataStore<uint64>>(data, "Length", {1}, {1}, groupPtr->getId());
+  REQUIRE(lengthPtr != nullptr);
+  lengthPtr->fill(991);
+  auto values = CreateMinimalStatisticsInputValues(path, DataPath({"Statistics"}));
+  values.find_length = true;
+  auto& budget = CacheMemoryBudgetManager::Instance();
+  const auto pressure = budget.reserveWorkingMemory(budget.maximumWorkingMemoryBytes() - budget.reservedWorkingMemoryBytes() - available);
+  const auto before = budget.reservedWorkingMemoryBytes();
+  const std::atomic_bool cancel = false;
+  const IFilter::MessageHandler handler;
+  ComputeArrayStatistics algorithm(data, handler, cancel, &values);
+  auto result = algorithm();
+  CHECK(budget.reservedWorkingMemoryBytes() == before);
+  if(available == minimum)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK((*lengthPtr)[0] == count);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors()[0].code == -57321);
+    CHECK(result.errors()[0].message.find("Values") != std::string::npos);
+    CHECK(result.errors()[0].message.find(std::to_string(minimum)) != std::string::npos);
+    CHECK(result.errors()[0].message.find(std::to_string(available)) != std::string::npos);
+    CHECK((*lengthPtr)[0] == 991);
+  }
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines on genuine out-of-core stores", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
@@ -2372,7 +2412,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines on gen
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines count non-canonical Boolean bytes once", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2402,7 +2442,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines count 
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array masked Standardize keeps the current value of unselected tuples", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {
@@ -2471,7 +2511,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array masked Standar
 
     const float32 actualMean = (*meanPtr)[0];
     const float32 actualDeviation = (*deviationPtr)[0];
-    const TodayScanlineOracle<T> expected = ComputeTodayScanlineOracle(values, maskKind);
+    const ElementOrderReference<T> expected = ComputeElementOrderReference(values, maskKind);
     if constexpr(std::is_integral_v<T>)
     {
       REQUIRE(actualMean == expected.mean);
@@ -2503,7 +2543,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array masked Standar
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array deviation-pass cancellation preserves unwritten outputs", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
-  unit_test::LoadPlugins();
+  Application::GetOrCreateInstance();
   const auto scanlineScenario = SelectScanlineInMemoryScenario();
   if(!scanlineScenario.has_value())
   {

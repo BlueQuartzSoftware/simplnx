@@ -65,18 +65,12 @@ struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsInputValues
  * deviation, summation, and unique count. Feature or ensemble IDs can group the
  * calculation.
  *
- * In-memory inputs use the original direct implementation. If any enabled
- * input or output is out-of-core, the algorithm uses bounded bulk reads and
- * writes. Exact median, mode, and unique-value calculations use the registered
- * external-sort capability, with an exact bounded multi-pass fallback when no
- * provider is available.
- *
- * Bounded whole-array statistics read large pages serially and reduce each page
- * on all cores. Boolean and 8/16-bit input uses one pass into a value histogram,
- * which also gives exact median, mode, and unique counts. Other input types
- * without a median, mode, or unique-count request use two passes. Each pass
- * computes fixed-block partials that merge in block order, so the result does
- * not depend on the thread count.
+ * Whole-array reductions use the same arithmetic for all stores. Resident values are read in place.
+ * Disk-backed inputs use pages sized from a working-memory grant. Workers count small integer and
+ * Boolean values in histograms or compute partial moments that merge in fixed block order.
+ * Wide values use a separate exact sort for median, mode or unique count. Mixed and disk-backed
+ * runs use an external sort when available and bounded repeated scans otherwise.
+ * Grouped requests keep separate resident and bounded implementations.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayStatistics
 {
@@ -159,6 +153,7 @@ private:
  */
 struct SIMPLNXCORE_EXPORT ComputeArrayStatisticsScanWitness
 {
+  usize histogram_slots = 0;   ///< Independent value histograms used by the last histogram scan.
   usize histogram_pages = 0;   ///< Pages reduced into value histograms (bool and 8/16-bit input).
   usize moment_pages = 0;      ///< Pages reduced into count, extrema, and sum partials.
   usize deviation_pages = 0;   ///< Pages reduced into squared-difference partials.
