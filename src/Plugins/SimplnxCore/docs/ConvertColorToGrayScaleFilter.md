@@ -17,6 +17,8 @@ The *Conversion Algorithm* parameter selects how the three (or four) color chann
 - **Lightness [2]**: average of the maximum and minimum channel values: (max(R, G, B) + min(R, G, B)) / 2.
 - **SingleChannel [3]**: the user picks one channel (R, G, or B) and that channel's value is used directly.
 
+For *Luminosity*, weights must be finite and nonnegative, and their sum must be between 0.98 and 1.02. The filter rounds the weighted result to the nearest integer. If the rounded result is greater than 255, the output is clipped to 255. The filter reports the number of clipped values in a warning.
+
 ### Additional Standard Weights
 
 Other widely-used weighting schemes (not built-in, but easy to supply as custom Luminosity weights):

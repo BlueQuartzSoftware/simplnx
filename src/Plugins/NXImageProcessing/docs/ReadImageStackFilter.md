@@ -86,6 +86,8 @@ Images copied earlier can remain in the output.
 
 When *Convert To GrayScale* is enabled, RGB image data is converted to a scalar grayscale array using the luminosity algorithm. The luminosity algorithm computes each gray value as a weighted sum of the red, green, and blue channels (gray = wR·R + wG·G + wB·B), where the weights come from the supplied *Color Weighting* values (dimensionless). This produces a perceptually weighted brightness rather than a simple channel average. Only uint8 input DataArrays with at least 3 components are supported for grayscale conversion. Scalar input is rejected during preflight.
 
+If a rounded grayscale value exceeds 255, the filter clips it to 255 and reports the number of clipped values in a warning.
+
 ### Output Data Type
 
 The *Output Data Type* parameter provides the following choices:

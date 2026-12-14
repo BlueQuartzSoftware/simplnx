@@ -23,6 +23,7 @@
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 using namespace nx::core;
 using namespace nx::core::types;
@@ -452,6 +453,76 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Multiple input arrays", "[Simpl
     }
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Clips luminosity values", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const bool clip = GENERATE(false, true);
+  DataStructure dataStructure;
+  const std::array<uint8, 12> colors = {255, 255, 255, 255, 255, 250, 250, 250, 250, 0, 0, 0};
+  auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB", {4}, {3});
+  REQUIRE(inputPtr != nullptr);
+  const auto writeResult = inputPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint8>(colors.data(), colors.size()));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  auto* secondInputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB2", {4}, {3});
+  REQUIRE(secondInputPtr != nullptr);
+  const auto secondWrite = secondInputPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint8>(colors.data(), colors.size()));
+  SIMPLNX_RESULT_REQUIRE_VALID(secondWrite);
+
+  ConvertColorToGrayScaleFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_ConversionAlgorithm_Key, std::make_any<ChoicesParameter::ValueType>(0));
+  const std::vector<float32> weights = clip ? std::vector<float32>{0.4F, 0.4F, 0.21F} : std::vector<float32>{0.25F, 0.5F, 0.25F};
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(weights));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_InputDataArrayPath_Key,
+                      std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{DataPath({"RGB"}), DataPath({"RGB2"})}));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_OutputArrayPrefix_Key, std::make_any<std::string>("Gray_"));
+  auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  REQUIRE(result.result.warnings().size() == (clip ? 1 : 0));
+  if(clip)
+  {
+    CHECK(result.result.warnings()[0].message.find("clipped 4 value") != std::string::npos);
+  }
+
+  const std::array<uint8, 4> expected = clip ? std::array<uint8, 4>{255, 255, 253, 0} : std::array<uint8, 4>{255, 254, 250, 0};
+  for(const auto& name : {"Gray_RGB", "Gray_RGB2"})
+  {
+    const DataPath outputPath({name});
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
+    const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
+    REQUIRE(output.getNumberOfTuples() == 4);
+    REQUIRE(output.getNumberOfComponents() == 1);
+    for(usize i = 0; i < expected.size(); i++)
+    {
+      CHECK(output[i] == expected[i]);
+    }
+  }
+}
+
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Rejects nonfinite luminosity weights", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const float32 nonfinite = GENERATE(std::numeric_limits<float32>::quiet_NaN(), std::numeric_limits<float32>::infinity(), -std::numeric_limits<float32>::infinity());
+  const usize weightIndex = GENERATE(as<usize>{}, 0, 1, 2);
+  ConvertColorToGrayScaleInputValues values{};
+  values.conversion_algorithm = 0;
+  values.color_weights = {0.25F, 0.5F, 0.25F};
+  values.color_weights[weightIndex] = nonfinite;
+  values.input_data_array_paths = {DataPath({"RGB"})};
+  values.output_data_array_paths = {DataPath({"Gray_RGB"})};
+  DataStructure dataStructure;
+  auto preflight = PreflightColorToGrayScale(dataStructure, values);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  CHECK(preflight.output_actions.errors()[0].code == -10712);
+
+  usize clipped = 0;
+  auto execution = ConvertColorToGrayScaleArraysWithCount(dataStructure, values, {}, std::atomic_bool{false}, clipped);
+  SIMPLNX_RESULT_REQUIRE_INVALID(execution);
+  CHECK(execution.errors()[0].code == -10712);
+  CHECK(clipped == 0);
 }
 
 TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Mismatched output path count", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
