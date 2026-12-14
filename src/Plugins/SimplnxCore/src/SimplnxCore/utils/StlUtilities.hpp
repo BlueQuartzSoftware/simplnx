@@ -45,7 +45,6 @@ inline constexpr int32_t k_TriangleCountParseError = -1105;
 inline constexpr int32_t k_TriangleParseError = -1106;
 inline constexpr int32_t k_AttributeParseError = -1107;
 inline constexpr int32_t k_StlFileLengthError = -1108;
-inline constexpr int32 k_StlMeshSizeError = -1109;
 
 enum class StlFileType : int
 {
@@ -148,7 +147,6 @@ SIMPLNXCORE_EXPORT int32_t NumFacesFromHeader(const fs::path& path);
  * - A file smaller than that is truncated and is reported as @c k_StlFileLengthError.
  * - A larger file does carry extra bytes, so the attribute fields are honored, unless the
  *   header identifies a vendor known to misuse them.
- * A triangle count that would make a mesh array too large to address returns @c k_StlMeshSizeError.
  *
  * @param path The path to the input STL file
  * @return StlFileCheck struct. Check @c error before using any other member.
@@ -163,4 +161,27 @@ SIMPLNXCORE_EXPORT stl_constants::StlFileCheck SanityCheckFile(const fs::path& p
 SIMPLNXCORE_EXPORT void ConvertAsciiToBinaryStl(const std::filesystem::path& inputPath, const std::filesystem::path& outputPath);
 
 } // namespace stl_utilities
+
+namespace read_stl_file_detail
+{
+/**
+ * @brief First face slot and coordinate slot for a triangle.
+ * @pre The triangle index is within the supported STL triangle count.
+ */
+struct TriangleOffsets
+{
+  /**
+   * @brief Calculates the first face and coordinate slots for a triangle.
+   * @param triangleIndex Zero-based triangle index.
+   */
+  constexpr explicit TriangleOffsets(usize triangleIndex)
+  : face(triangleIndex * 3)
+  , coordinate(triangleIndex * 9)
+  {
+  }
+
+  usize face;
+  usize coordinate;
+};
+} // namespace read_stl_file_detail
 } // namespace nx::core

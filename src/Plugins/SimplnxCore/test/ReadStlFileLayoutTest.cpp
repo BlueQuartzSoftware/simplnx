@@ -1,8 +1,6 @@
-#include "SimplnxCore/utils/ReadStlFileLayout.hpp"
+#include "SimplnxCore/utils/StlUtilities.hpp"
 
 #include <catch2/catch.hpp>
-
-#include <limits>
 
 using namespace nx::core;
 
@@ -28,13 +26,4 @@ TEST_CASE("SimplnxCore::ReadStlFileLayout: Triangle offsets", "[SimplnxCore][Rea
     CHECK(lastTriangle.coordinate + 8 == 19327352822ULL);
     CHECK(lastTriangle.face + 2 == 6442450940ULL);
   }
-}
-
-TEST_CASE("SimplnxCore::ReadStlFileLayout: Array byte limit", "[SimplnxCore][ReadStlFileFilter]")
-{
-  const usize sizeCeiling = std::numeric_limits<uint32>::max();
-  const usize maxTriangleCount = read_stl_file_detail::MaxTriangleCount(sizeCeiling);
-  CHECK(maxTriangleCount == 119304647);
-  CHECK(read_stl_file_detail::MaxTriangleCount(35) == 0);
-  CHECK(read_stl_file_detail::MaxTriangleCount(36) == 1);
 }

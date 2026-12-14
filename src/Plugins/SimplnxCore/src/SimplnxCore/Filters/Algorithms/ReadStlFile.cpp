@@ -1,6 +1,5 @@
 #include "ReadStlFile.hpp"
 
-#include "SimplnxCore/utils/ReadStlFileLayout.hpp"
 #include "SimplnxCore/utils/StlUtilities.hpp"
 
 #include "simplnx/Common/Range.hpp"
@@ -38,7 +37,7 @@ Result<> ReadStlFile::operator()()
   {
     return MakeErrorResult(stlFileCheck.error, stlFileCheck.error_message);
   }
-  // SanityCheckFile verifies that the triangle count and its mesh arrays fit.
+  // SanityCheckFile rejects negative triangle counts.
   const auto triCount = static_cast<usize>(stlFileCheck.num_triangles);
   const uintmax_t stlFileSize = stlFileCheck.file_size;
 
