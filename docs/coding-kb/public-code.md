@@ -20,9 +20,9 @@ connects to simplnx is not.
 **Example of the broken rule:** the two NXImageProcessing benchmark programs (`benchmark/main.cpp` and
 `benchmark/WriteImageBenchmark.cpp`) included private out-of-core headers and called private functions behind macros
 that only the private build defined, and comments in `benchmark/CMakeLists.txt` explained how the private build
-connects to simplnx. The code now uses `DataIOCollection::shutdownManagers()` and `IDataStore::getChunkShape()`, and
-the private repository adds the store registration to both targets. This is a standing policy rule: a single violation
-publishes code that cannot be withdrawn.
+connects to simplnx. An out-of-core run now needs only a registered storage backend, and the benchmarks reach it
+through public simplnx interfaces. This is a standing policy rule: a single violation publishes code that cannot be
+withdrawn.
 
 **Why:** everything in this repository, including its history, comments and pull-request descriptions, is public.
 Code that only a private build compiles also never runs in simplnx CI, and a change in the private repository breaks
