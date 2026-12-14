@@ -8,6 +8,7 @@
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
@@ -17,6 +18,7 @@
 
 #include <nonstd/span.hpp>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -276,4 +278,43 @@ TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: Rejects Boolean scalar a
   const auto& error = result.output_actions.errors().front();
   CHECK(error.code == filter_parameter::constants::k_ValidateAllowedTypeError);
   CHECK(error.message.find(arrayPath.toString()) != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::WriteVtkStructuredPointsFilter: binary read error keeps its cause and names the array and file", "[SimplnxCore][WriteVtkStructuredPointsFilter]")
+{
+  // A metadata-only store has no values, so every bulk read fails.
+  auto storeResult = EmptyDataStore<uint16>::Create(ShapeType{1, 1, 2}, ShapeType{1}, "");
+  SIMPLNX_RESULT_REQUIRE_VALID(storeResult);
+  std::shared_ptr<EmptyDataStore<uint16>> store(std::move(storeResult.value()));
+  std::array<uint16, 2> values = {};
+  const Result<> expectedError = store->copyIntoBuffer(0, nonstd::span<uint16>(values.data(), values.size()));
+  SIMPLNX_RESULT_REQUIRE_INVALID(expectedError);
+
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({2, 1, 1});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", ShapeType{1, 1, 2}, imagePtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  imagePtr->setCellData(*cellsPtr);
+  const DataPath arrayPath({"Image", "Cells", "Values"});
+  REQUIRE(UInt16ArrayType::Create(dataStructure, "Values", std::move(store), cellsPtr->getId()) != nullptr);
+
+  const std::string outputName = "read_error_StructuredPoints.vtk";
+  WriteVtkStructuredPointsFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(WriteVtkStructuredPointsFilter::k_OutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(fs::path(unit_test::k_BinaryTestOutputDir.view()) / outputName));
+  args.insertOrAssign(WriteVtkStructuredPointsFilter::k_WriteBinaryFile_Key, std::make_any<bool>(true));
+  args.insertOrAssign(WriteVtkStructuredPointsFilter::k_ImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(WriteVtkStructuredPointsFilter::k_SelectedDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{arrayPath}));
+
+  const auto executeResult = filter.execute(dataStructure, args);
+
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  const auto& errors = executeResult.result.errors();
+  const Error& cause = expectedError.errors()[0];
+  REQUIRE(std::ranges::any_of(errors, [&cause](const Error& error) { return error.code == cause.code && error.message == cause.message; }));
+  REQUIRE(std::ranges::any_of(errors, [&arrayPath, &outputName](const Error& error) {
+    return error.code == -2091 && error.message.find(arrayPath.toString()) != std::string::npos && error.message.find(outputName) != std::string::npos;
+  }));
 }

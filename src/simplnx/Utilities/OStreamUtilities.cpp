@@ -275,9 +275,17 @@ struct PrintBinaryDataArray
         std::transform(buffer.get(), buffer.get() + count, buffer.get(), [](ScalarType value) { return nx::core::Byteswap(value); });
       }
 
-      outputStrm.write(reinterpret_cast<const char*>(buffer.get()), static_cast<std::streamsize>(sizeof(ScalarType) * count));
+      bool threw = false;
+      try
+      {
+        outputStrm.write(reinterpret_cast<const char*>(buffer.get()), static_cast<std::streamsize>(sizeof(ScalarType) * count));
+      } catch(const std::ios_base::failure&)
+      {
+        // The caller's stream throws on failure. Report it like a stream that does not throw.
+        threw = true;
+      }
       // A stream that was not good before the write skips it without setting badbit, so check the whole state.
-      if(!outputStrm.good())
+      if(threw || !outputStrm.good())
       {
         return MakeErrorResult(k_BinaryWriteError,
                                fmt::format("Failed to write the values of data array '{}'. Check that the destination has sufficient free space and is writable.", inputDataArray.getName()));

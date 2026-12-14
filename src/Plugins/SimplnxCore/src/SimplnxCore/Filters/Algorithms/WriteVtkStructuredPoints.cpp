@@ -82,7 +82,8 @@ Result<> WriteBinaryValues(std::ofstream& outputStream, const IDataArray& dataAr
   auto writeResult = o_stream_utilities::WriteBinaryArray(outputStream, dataArray, shouldCancel, endian::native == endian::little);
   if(writeResult.invalid())
   {
-    return writeResult;
+    // Keep the read or write error and say which array and file it concerns.
+    return MergeResults(std::move(writeResult), MakeErrorResult(k_WriteError, fmt::format("Failed to write data array '{}' to VTK file '{}'.", arrayPath.toString(), outputPath.string())));
   }
   if(shouldCancel)
   {

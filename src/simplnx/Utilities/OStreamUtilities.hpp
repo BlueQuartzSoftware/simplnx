@@ -71,7 +71,8 @@ SIMPLNX_EXPORT Result<> PrintDataSetsToMultipleFiles(const std::vector<DataPath>
  * @param dataArray Supplies the values, which are written in storage order.
  * @param shouldCancel Supplies the cancellation flag. It is checked before each page.
  * @param swapEndian True to write each value in the byte order opposite to the native one.
- * @return The first store-read error, or an error when the stream does not accept a page.
+ * @return The first store-read error, or an error when the stream does not accept a page. A stream that reports
+ * the failure by throwing std::ios_base::failure gets the same error.
  *
  * The values are read in pages of bounded size, so the function works for in-core
  * and out-of-core arrays. Byte swapping happens in the page buffer and never changes

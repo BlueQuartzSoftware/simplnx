@@ -202,17 +202,22 @@ TEST_CASE("WriteBinaryArray reports a stream that is not good before the write",
 
 TEST_CASE("WriteBinaryArray reports a stream that stops accepting bytes", "[simplnx][OStreamUtilities][WriteBinaryArray]")
 {
+  // A stream that throws on badbit reports the failure through the result, like a stream that does not throw.
+  const std::ios_base::iostate exceptionMask = GENERATE(as<std::ios_base::iostate>{}, std::ios_base::goodbit, std::ios_base::badbit);
+  CAPTURE(exceptionMask);
   DataStructure dataStructure;
   const DataArray<int32>& array = CreateArray(dataStructure, MakeValues<int32>(8), 1);
   const std::atomic_bool shouldCancel = false;
   LimitedStreamBuffer buffer(10);
   std::ostream output(&buffer);
+  output.exceptions(exceptionMask);
 
   auto result = o_stream_utilities::WriteBinaryArray(output, array, shouldCancel, false);
 
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 1);
   REQUIRE(result.errors()[0].code == k_BinaryWriteError);
+  REQUIRE(output.exceptions() == exceptionMask);
 }
 
 TEST_CASE("WriteBinaryArray returns the read error of the store", "[simplnx][OStreamUtilities][WriteBinaryArray]")
