@@ -348,8 +348,7 @@ public:
             {
               x2 = m_Spacing[0] * static_cast<float64>(nearestNeighbor % xpoints);
               y2 = m_Spacing[1] * static_cast<float64>((nearestNeighbor / xpoints) % ypoints);
-              const int64 seedSlice = nearestNeighbor / zBlock;
-              z2 = m_Spacing[2] * static_cast<float64>(seedSlice);
+              z2 = m_Spacing[2] * static_cast<float64>(nearestNeighbor / zBlock);
               dist = ((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)) + ((z1 - z2) * (z1 - z2));
               dist = sqrt(dist);
               voxelDistance[zStride + yStride + p] = dist;
