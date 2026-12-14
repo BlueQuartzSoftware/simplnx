@@ -9,7 +9,9 @@ namespace nx::core
 {
 /**
  * @class ComputeGBCDFilter
- * @brief This filter will ....
+ * @brief Computes a grain boundary character distribution for each phase.
+ * Preflight checks that the spacing produces positive dimensions and that
+ * the bin count across both hemispheres fits in a signed 32-bit integer per phase.
  */
 class ORIENTATIONANALYSIS_EXPORT ComputeGBCDFilter : public IFilter
 {
