@@ -1,3 +1,4 @@
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
@@ -169,6 +170,15 @@ protected:
                        const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
   {
     throw std::runtime_error(k_ThrowMessage.str());
+  }
+};
+
+class StaleSourceFilter : public ThrowingFilter
+{
+protected:
+  Result<> executeImpl(DataStructure&, const Arguments&, const PipelineFilter*, const MessageHandler&, const std::atomic_bool&, const ExecutionContext&) const override
+  {
+    throw StaleFileError("input.h5", "Grains", true);
   }
 };
 
@@ -684,4 +694,18 @@ TEST_CASE("IFilter: Empty execution failure stops deferred actions and preserves
   CHECK(result.result.warnings()[1].code == 11);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   CHECK(result.result.errors().empty());
+}
+
+TEST_CASE("IFilter: Preserve the identity error of a stale array", "[simplnx][IFilter][FileIdentity]")
+{
+  DataStructure data;
+  const auto result = StaleSourceFilter{}.execute(data, {}).result;
+  REQUIRE(result.invalid());
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == -93800);
+  CHECK(result.errors().front().message == "The file 'input.h5' that array 'Grains' reads was replaced after it was loaded. Run the pipeline again.");
+
+  const StaleFileError uncertain("input.h5", "Grains", false);
+  CHECK(uncertain.code() == -93801);
+  CHECK(std::string_view(uncertain.what()).find("cannot tell") != std::string_view::npos);
 }

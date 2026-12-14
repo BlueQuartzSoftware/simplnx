@@ -1,5 +1,6 @@
 #include "IFilter.hpp"
 
+#include "simplnx/Common/FileIdentity.hpp"
 #include "simplnx/Filter/DataParameter.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -315,6 +316,9 @@ IFilter::ExecuteResult IFilter::execute(DataStructure& dataStructure, const Argu
   try
   {
     executeImplResult = executeImpl(dataStructure, resolvedArgs, pipelineNode, messageHandler, shouldCancel, executionContext);
+  } catch(const StaleFileError& error)
+  {
+    executeImplResult = MakeErrorResult(error.code(), error.what());
   } catch(const std::bad_alloc&)
   {
     // Convert catchable allocation failures to a pipeline error. Formatting the
