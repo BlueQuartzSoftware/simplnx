@@ -26,6 +26,7 @@ set(${PLUGIN_NAME}UnitTest_SRCS
   ComputeArrayHistogramByFeatureTest.cpp
   ComputeArrayHistogramTest.cpp
   ComputeArrayStatisticsTest.cpp
+  StatisticsResidentBenchmark.cpp
   ComputeBiasedFeaturesTest.cpp
   ComputeBoundaryCellsTest.cpp
   ComputeBoundaryElementFractionsTest.cpp
