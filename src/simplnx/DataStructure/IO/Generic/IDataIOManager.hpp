@@ -109,6 +109,18 @@ public:
    */
   using StringStoreCreationMapType = std::map<std::string, StringStoreCreateFncType>;
 
+  /** @brief Copying is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
+  IDataIOManager(const IDataIOManager&) = delete;
+
+  /** @brief Copy assignment is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
+  IDataIOManager& operator=(const IDataIOManager&) = delete;
+
+  /** @brief Moving is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
+  IDataIOManager(IDataIOManager&&) = delete;
+
+  /** @brief Move assignment is disabled. An IDataIOManager is shared through a pointer, not copied or moved. */
+  IDataIOManager& operator=(IDataIOManager&&) = delete;
+
   /**
    * @brief Destroys the I/O manager.
    */

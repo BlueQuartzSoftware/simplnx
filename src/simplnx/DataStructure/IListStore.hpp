@@ -25,10 +25,16 @@ class H5DatasetIO;
 class IListStore
 {
 public:
+  /** @brief Copy assignment of stores is disabled. */
+  IListStore& operator=(const IListStore&) = delete;
+
+  /** @brief Move assignment of stores is disabled. */
+  IListStore& operator=(IListStore&&) = delete;
+
   /**
    * @brief Destroys the list store.
    */
-  virtual ~IListStore() = default;
+  virtual ~IListStore() noexcept = default;
 
   /**
    * @brief Reports whether list data is out-of-core.

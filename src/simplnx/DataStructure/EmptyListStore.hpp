@@ -46,7 +46,13 @@ public:
    */
   EmptyListStore(EmptyListStore&& rhs) = default;
 
-  ~EmptyListStore() override = default;
+  /** @brief Copy assignment of stores is disabled. */
+  EmptyListStore& operator=(const EmptyListStore&) = delete;
+
+  /** @brief Move assignment of stores is disabled. */
+  EmptyListStore& operator=(EmptyListStore&&) = delete;
+
+  ~EmptyListStore() noexcept override = default;
 
   /**
    * @brief Returns the number of tuples in the EmptyListStore.

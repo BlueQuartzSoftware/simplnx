@@ -125,10 +125,16 @@ public:
   }
   // NOLINTEND(bugprone-use-after-move)
 
+  /** @brief Copy assignment of stores is disabled. */
+  EmptyDataStore& operator=(const EmptyDataStore&) = delete;
+
+  /** @brief Move assignment of stores is disabled. */
+  EmptyDataStore& operator=(EmptyDataStore&&) = delete;
+
   /**
    * @brief Destroys the metadata store.
    */
-  ~EmptyDataStore() override = default;
+  ~EmptyDataStore() noexcept override = default;
 
   usize getNumberOfTuples() const override
   {

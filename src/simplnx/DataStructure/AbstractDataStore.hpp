@@ -77,6 +77,21 @@ public:
     {
     }
 
+    /** @brief Releases the proxy. */
+    ~ValueProxy() noexcept = default;
+
+    /** @brief Refers to the same store element as the source proxy. */
+    ValueProxy(const ValueProxy&) = default;
+
+    /** @brief Keeps both proxies bound to the same element. */
+    ValueProxy(ValueProxy&&) noexcept = default;
+
+    /** @brief Writes the source value through the destination proxy. */
+    ValueProxy& operator=(ValueProxy&& value)
+    {
+      return operator=(static_cast<const ValueProxy&>(value));
+    }
+
     /**
      * @brief Stores a value through the proxy.
      * @param value Value to store.
@@ -687,10 +702,16 @@ public:
   // End std::iterator support //
   ///////////////////////////////
 
+  /** @brief Copy assignment of stores is disabled. */
+  AbstractDataStore& operator=(const AbstractDataStore&) = delete;
+
+  /** @brief Move assignment of stores is disabled. */
+  AbstractDataStore& operator=(AbstractDataStore&&) = delete;
+
   /**
    * @brief Destroys the data store.
    */
-  ~AbstractDataStore() override = default;
+  ~AbstractDataStore() noexcept override = default;
 
   virtual value_type getValue(usize index) const = 0;
 

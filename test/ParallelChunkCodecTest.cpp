@@ -71,6 +71,21 @@ struct CodecDataset
     file.close();
   }
 
+  /** @brief Starts with closed file and dataset handles. */
+  CodecDataset() = default;
+
+  /** @brief Prevents two objects from owning the same cleanup. */
+  CodecDataset(const CodecDataset&) = delete;
+
+  /** @brief Prevents replacing the cleanup owned by this object. */
+  CodecDataset& operator=(const CodecDataset&) = delete;
+
+  /** @brief Keeps cleanup in the scope that acquired it. */
+  CodecDataset(CodecDataset&&) = delete;
+
+  /** @brief Prevents transferring cleanup between scopes. */
+  CodecDataset& operator=(CodecDataset&&) = delete;
+
   /** @brief Attempts one locked close per owned id and gives up any id HDF5 leaves open. */
   ~CodecDataset() noexcept
   {

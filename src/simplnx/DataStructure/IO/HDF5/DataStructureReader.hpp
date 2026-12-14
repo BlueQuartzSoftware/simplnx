@@ -27,6 +27,18 @@ public:
    * bounds and install validated image metadata before publishing imported geometries.
    */
   DataStructureReader(DataIOManager* ioManager = nullptr, dream3d::DeferredImageMetadataType* deferredImageMetadata = nullptr);
+  /** @brief Copying is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
+  DataStructureReader(const DataStructureReader&) = delete;
+
+  /** @brief Copy assignment is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
+  DataStructureReader& operator=(const DataStructureReader&) = delete;
+
+  /** @brief Moving is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
+  DataStructureReader(DataStructureReader&&) = delete;
+
+  /** @brief Move assignment is disabled. A DataStructureReader belongs to one read, so it is not copied or moved. */
+  DataStructureReader& operator=(DataStructureReader&&) = delete;
+
   ~DataStructureReader() noexcept;
 
   /**

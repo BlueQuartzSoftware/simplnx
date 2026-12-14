@@ -99,6 +99,18 @@ public:
    */
   DataIOCollection();
 
+  /** @brief Copying is disabled. A DataIOCollection is shared, not copied or moved. */
+  DataIOCollection(const DataIOCollection&) = delete;
+
+  /** @brief Copy assignment is disabled. A DataIOCollection is shared, not copied or moved. */
+  DataIOCollection& operator=(const DataIOCollection&) = delete;
+
+  /** @brief Moving is disabled. A DataIOCollection is shared, not copied or moved. */
+  DataIOCollection(DataIOCollection&&) = delete;
+
+  /** @brief Move assignment is disabled. A DataIOCollection is shared, not copied or moved. */
+  DataIOCollection& operator=(DataIOCollection&&) = delete;
+
   /**
    * @brief Destroys the collection and its shared managers.
    */

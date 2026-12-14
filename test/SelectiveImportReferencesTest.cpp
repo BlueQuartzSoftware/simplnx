@@ -70,6 +70,18 @@ struct ImportReferenceFile
     fs::last_write_time(path, fs::file_time_type::clock::now() - std::chrono::seconds(10));
   }
 
+  /** @brief Prevents two objects from owning the same cleanup. */
+  ImportReferenceFile(const ImportReferenceFile&) = delete;
+
+  /** @brief Prevents replacing the cleanup owned by this object. */
+  ImportReferenceFile& operator=(const ImportReferenceFile&) = delete;
+
+  /** @brief Keeps cleanup in the scope that acquired it. */
+  ImportReferenceFile(ImportReferenceFile&&) = delete;
+
+  /** @brief Prevents transferring cleanup between scopes. */
+  ImportReferenceFile& operator=(ImportReferenceFile&&) = delete;
+
   ~ImportReferenceFile()
   {
     dream3d::Dream3dPreflightCache::Instance().invalidate(path);

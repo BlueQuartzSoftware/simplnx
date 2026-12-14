@@ -76,7 +76,25 @@ struct DatatypeFixtureFile
 {
   fs::path path;
 
-  ~DatatypeFixtureFile()
+  /** @brief Owns cleanup of the fixture path. */
+  explicit DatatypeFixtureFile(const fs::path& filePath)
+  : path(filePath)
+  {
+  }
+
+  /** @brief Prevents two objects from owning the same cleanup. */
+  DatatypeFixtureFile(const DatatypeFixtureFile&) = delete;
+
+  /** @brief Prevents replacing the cleanup owned by this object. */
+  DatatypeFixtureFile& operator=(const DatatypeFixtureFile&) = delete;
+
+  /** @brief Keeps cleanup in the scope that acquired it. */
+  DatatypeFixtureFile(DatatypeFixtureFile&&) = delete;
+
+  /** @brief Prevents transferring cleanup between scopes. */
+  DatatypeFixtureFile& operator=(DatatypeFixtureFile&&) = delete;
+
+  ~DatatypeFixtureFile() noexcept
   {
     std::error_code error;
     fs::remove(path, error);
@@ -2030,7 +2048,25 @@ TEST_CASE("StringStore HDF5 finalization rejects mismatched values", "[simplnx][
   struct Cleanup
   {
     fs::path path;
-    ~Cleanup()
+    /** @brief Owns cleanup of the fixture path. */
+    explicit Cleanup(const fs::path& filePath)
+    : path(filePath)
+    {
+    }
+
+    /** @brief Prevents two objects from owning the same cleanup. */
+    Cleanup(const Cleanup&) = delete;
+
+    /** @brief Prevents replacing the cleanup owned by this object. */
+    Cleanup& operator=(const Cleanup&) = delete;
+
+    /** @brief Keeps cleanup in the scope that acquired it. */
+    Cleanup(Cleanup&&) = delete;
+
+    /** @brief Prevents transferring cleanup between scopes. */
+    Cleanup& operator=(Cleanup&&) = delete;
+
+    ~Cleanup() noexcept
     {
       std::error_code error;
       fs::remove(path, error);
@@ -2060,7 +2096,25 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   struct Cleanup
   {
     fs::path path;
-    ~Cleanup()
+    /** @brief Owns cleanup of the fixture path. */
+    explicit Cleanup(const fs::path& filePath)
+    : path(filePath)
+    {
+    }
+
+    /** @brief Prevents two objects from owning the same cleanup. */
+    Cleanup(const Cleanup&) = delete;
+
+    /** @brief Prevents replacing the cleanup owned by this object. */
+    Cleanup& operator=(const Cleanup&) = delete;
+
+    /** @brief Keeps cleanup in the scope that acquired it. */
+    Cleanup(Cleanup&&) = delete;
+
+    /** @brief Prevents transferring cleanup between scopes. */
+    Cleanup& operator=(Cleanup&&) = delete;
+
+    ~Cleanup() noexcept
     {
       std::error_code error;
       fs::remove(path, error);
@@ -2102,7 +2156,25 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
   struct Cleanup
   {
     fs::path path;
-    ~Cleanup()
+    /** @brief Owns cleanup of the fixture path. */
+    explicit Cleanup(const fs::path& filePath)
+    : path(filePath)
+    {
+    }
+
+    /** @brief Prevents two objects from owning the same cleanup. */
+    Cleanup(const Cleanup&) = delete;
+
+    /** @brief Prevents replacing the cleanup owned by this object. */
+    Cleanup& operator=(const Cleanup&) = delete;
+
+    /** @brief Keeps cleanup in the scope that acquired it. */
+    Cleanup(Cleanup&&) = delete;
+
+    /** @brief Prevents transferring cleanup between scopes. */
+    Cleanup& operator=(Cleanup&&) = delete;
+
+    ~Cleanup() noexcept
     {
       std::error_code error;
       fs::remove(path, error);

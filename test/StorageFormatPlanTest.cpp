@@ -144,7 +144,19 @@ struct ScopedTempFile
   {
   }
 
-  ~ScopedTempFile()
+  /** @brief Prevents two objects from owning the same cleanup. */
+  ScopedTempFile(const ScopedTempFile&) = delete;
+
+  /** @brief Prevents replacing the cleanup owned by this object. */
+  ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+
+  /** @brief Keeps cleanup in the scope that acquired it. */
+  ScopedTempFile(ScopedTempFile&&) = delete;
+
+  /** @brief Prevents transferring cleanup between scopes. */
+  ScopedTempFile& operator=(ScopedTempFile&&) = delete;
+
+  ~ScopedTempFile() noexcept
   {
     std::error_code errorCode;
     fs::remove(path, errorCode);

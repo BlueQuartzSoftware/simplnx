@@ -74,7 +74,13 @@ public:
   {
   }
 
-  ~ListStore() override = default;
+  /** @brief Copy assignment of stores is disabled. */
+  ListStore& operator=(const ListStore&) = delete;
+
+  /** @brief Move assignment of stores is disabled. */
+  ListStore& operator=(ListStore&&) = delete;
+
+  ~ListStore() noexcept override = default;
 
   /**
    * @brief Copies list storage into the required destination format.

@@ -38,7 +38,25 @@ struct HandleFixtureFile
 {
   fs::path path;
 
-  ~HandleFixtureFile()
+  /** @brief Owns cleanup of the fixture path. */
+  explicit HandleFixtureFile(fs::path filePath)
+  : path(std::move(filePath))
+  {
+  }
+
+  /** @brief Prevents two objects from owning the same cleanup. */
+  HandleFixtureFile(const HandleFixtureFile&) = delete;
+
+  /** @brief Prevents replacing the cleanup owned by this object. */
+  HandleFixtureFile& operator=(const HandleFixtureFile&) = delete;
+
+  /** @brief Keeps cleanup in the scope that acquired it. */
+  HandleFixtureFile(HandleFixtureFile&&) = delete;
+
+  /** @brief Prevents transferring cleanup between scopes. */
+  HandleFixtureFile& operator=(HandleFixtureFile&&) = delete;
+
+  ~HandleFixtureFile() noexcept
   {
     std::error_code error;
     fs::remove(path, error);
@@ -49,7 +67,7 @@ HandleFixtureFile MakeWrapperFixture(const std::string& name)
 {
   const fs::path directory{unit_test::k_BinaryTestOutputDir.view()};
   fs::create_directories(directory);
-  return {directory / name};
+  return HandleFixtureFile{directory / name};
 }
 
 class FileOwnershipProbe : public hdf5::H5FileIO

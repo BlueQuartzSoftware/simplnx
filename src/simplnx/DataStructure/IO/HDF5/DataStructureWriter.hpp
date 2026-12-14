@@ -50,6 +50,18 @@ class SIMPLNX_EXPORT DataStructureWriter
 public:
   DataStructureWriter();
 
+  /** @brief Copying is disabled. A DataStructureWriter belongs to one write, so it is not copied or moved. */
+  DataStructureWriter(const DataStructureWriter&) = delete;
+
+  /** @brief Copy assignment is disabled. A DataStructureWriter belongs to one write, so it is not copied or moved. */
+  DataStructureWriter& operator=(const DataStructureWriter&) = delete;
+
+  /** @brief Moving is disabled. A DataStructureWriter belongs to one write, so it is not copied or moved. */
+  DataStructureWriter(DataStructureWriter&&) = delete;
+
+  /** @brief Move assignment is disabled. A DataStructureWriter belongs to one write, so it is not copied or moved. */
+  DataStructureWriter& operator=(DataStructureWriter&&) = delete;
+
   ~DataStructureWriter() noexcept;
 
   /**
