@@ -135,14 +135,17 @@ public:
   // hid_t createOrOpenH5Dataset(const std::string& name, const DimsType& dims, DataType dataType) override;
 
   /**
-   * @brief Closes the file and reports whether HDF5 wrote and closed it.
+   * @brief Closes the file id this wrapper owns and reports whether HDF5 accepted the close.
    *
-   * HDF5 writes the last metadata of a file only when its last holder closes. So close() first checks that this
-   * wrapper's id is the only holder of the file: no other id of the same file and no open group, dataset, named
-   * datatype or attribute in it. If there is another holder, close() does not close the file and returns -20623.
-   * Close every child wrapper and handle first, then call close() again. Otherwise it closes the file and returns
-   * -20620 if HDF5 reports a failure. Success therefore means that HDF5 has written and released the file, so a
-   * writer can commit or publish it. If HDF5 keeps the id after a failed close, the wrapper still owns it.
+   * An empty wrapper returns success. Otherwise close() first checks that no other id of the same file and no open
+   * group, dataset, named datatype or attribute in it is still held. If one is, close() leaves the file open and
+   * returns -20623. Close every child wrapper and handle first, then call close() again. If none is, close() calls
+   * H5Fclose() and returns -20620 if it fails. If HDF5 keeps the id after a failed close, the wrapper still owns it.
+   *
+   * Success means that H5Fclose() succeeded for this id. HDF5 writes and releases the file itself only when its
+   * last holder goes away, and some holders are not visible to this check. For example, a file mounted into another
+   * file stays open until it is unmounted. A caller that must know the file is complete before it publishes or
+   * commits it first releases every other HDF5 holder of the file that it controls, then checks this result.
    *
    * The destructor and move assignment close the file without the holder check and discard the result.
    * Takes support::ApiLock() when the file is open, so do not call it while holding the HDF5 lock.

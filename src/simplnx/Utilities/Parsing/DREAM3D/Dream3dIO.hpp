@@ -175,6 +175,7 @@ SIMPLNX_EXPORT Result<DataStructure> LoadDataStructureArraysMetadata(const std::
 
 /**
  * @brief Writes Pipeline and DataStructure data to an open DREAM3D file.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param fileData Provides Pipeline and DataStructure data.
  * @return First HDF5 write error, or success.
@@ -183,6 +184,7 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Fi
 
 /**
  * @brief Writes a Pipeline and DataStructure to an open DREAM3D file.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.
@@ -192,6 +194,7 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pi
 
 /**
  * @brief Writes a Pipeline and DataStructure with explicit options.
+ * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.

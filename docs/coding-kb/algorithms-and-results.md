@@ -130,9 +130,12 @@ written and closed without a state check; an atomic-file commit that follows eit
 `H5DatasetIO::close()` return a `Result<>`, so the writer merges the close result before it returns or commits, as
 `dream3d::WriteFile()` does with `result = MergeResults(std::move(result), fileWriter.close());`. HDF5 writes a file
 only when its last holder closes, so close every group, dataset and attribute wrapper before the file:
-`H5FileIO::close()` refuses with -20623 while one is open. A test of the close injects the failure with the driver in
-`simplnx/UnitTest/FailCloseVfd.hpp`, as the "Writers report a failed file close" test does; a test that only
-counts open ids after a successful write passes even when the writer discards the close result.
+`H5FileIO::close()` refuses with -20623 while one is open. A successful `close()` means that `H5Fclose()` succeeded
+for that id. It cannot see every holder (a file mounted into another file stays open until it is unmounted), so a
+writer that publishes the file first releases every other holder it controls. A test of the close injects the
+failure with the driver in `simplnx/UnitTest/FailCloseVfd.hpp`, as the "Writers report a failed file close" test
+does; a test that only counts open ids after a successful write passes even when the writer discards the close
+result.
 
 ## Replace files through InstallReplacementFile
 
