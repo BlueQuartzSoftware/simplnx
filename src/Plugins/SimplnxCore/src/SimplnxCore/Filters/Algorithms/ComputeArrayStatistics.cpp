@@ -306,7 +306,7 @@ constexpr usize k_ChunkTuples = 65536; // Bounds each cell-level bulk-I/O page.
 
 /**
  * @class StatisticsByFeatureRangeImpl
- * @brief Computes bounded statistics for a contiguous feature range.
+ * @brief Computes statistics for a contiguous feature range.
  * @tparam T Input and extrema value type.
  *
  * One page scan routes each tuple to a feature accumulator. Standard deviation
@@ -1508,11 +1508,13 @@ bool EquivalentStatisticsValues(const T& left, const T& right)
  * @param groupCount Number of compact output groups.
  * @param shouldCancel Cancellation flag.
  * @param batchTuples Maximum records in a read buffer.
+ * @param progressPtr Optional caller-thread progress for a whole-array sort.
  * @param runFunction Receives each equal-value run.
  * @return Sort I/O, callback, or cancellation result.
  */
 template <typename T, typename RunFunction>
-Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize groupCount, const std::atomic_bool& shouldCancel, const RunFunction& runFunction, usize batchTuples = k_ChunkTuples)
+Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize groupCount, const std::atomic_bool& shouldCancel, const RunFunction& runFunction, usize batchTuples = k_ChunkTuples,
+                                  ThrottledMessageHandler* progressPtr = nullptr)
 {
   std::vector<std::byte> bytes(batchTuples * static_cast<usize>(k_StatisticsRecordSize<T>));
   std::optional<int32> currentGroup;
@@ -1540,6 +1542,10 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
   };
 
   const uint64 totalRecords = externalSort.recordCount();
+  if(progressPtr != nullptr && totalRecords != 0)
+  {
+    progressPtr->reset(totalRecords, "Reading sorted values");
+  }
   for(uint64 offset = 0; offset < totalRecords; offset += batchTuples)
   {
     if(shouldCancel)
@@ -1585,6 +1591,18 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
       currentValue = value;
       currentCount = 1;
     }
+    if(progressPtr != nullptr)
+    {
+      progressPtr->incrementPercent(count);
+    }
+  }
+  if(progressPtr != nullptr)
+  {
+    progressPtr->flush();
+  }
+  if(shouldCancel)
+  {
+    return {};
   }
   return flushRun();
 }
@@ -2206,11 +2224,10 @@ void CountBlockValues(const T* values, const MaskT* mask, usize count, uint64* h
  * @param histogram Count of each value.
  * @param findStdDeviation True when the deviation is requested.
  * @param findMode Retain the values tied for the largest count.
- * @return Statistics that equal the element-order bounded formulas.
+ * @return Statistics derived in ascending value order.
  *
- * Length, extrema, sum, mean, median, modes, and unique count are exact. The deviation uses the element-order
- * expression Float64(value - mean) for each value and weights its square by the count. Thus only the order of the
- * Float64 summation differs, and the result equals the element-order result within summation rounding.
+ * Counts are exact. Summation and mean are stored as Float32. Each squared deviation is weighted
+ * by its count, which can round differently from adding one term per tuple.
  */
 template <typename T>
 WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram, bool findStdDeviation, bool findMode)
@@ -2311,11 +2328,12 @@ WholeArrayStatistics<T> SummarizeHistogram(const std::vector<uint64>& histogram,
  * @param inputValues Selected statistics and array paths.
  * @param shouldCancel Checked between pages and before each block.
  * @param reservation Covers the counters, input buffers and any mode ties until publication.
+ * @param throttle Reports completed pages on the calling thread.
  * @return Statistics or a memory or transfer error. A cancelled scan has no usable result.
  */
 template <typename T, typename MaskT>
 Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
-                                                           const std::atomic_bool& shouldCancel, ReservationType& reservation)
+                                                           const std::atomic_bool& shouldCancel, ReservationType& reservation, ThrottledMessageHandler& throttle)
 {
   const usize tupleCount = inputStore.getNumberOfTuples();
   if(tupleCount == 0 || shouldCancel)
@@ -2334,6 +2352,7 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
   GHistogramSlots.store(plan.histogram_slots, std::memory_order_relaxed);
 #endif
   StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, plan.page_tuples);
+  throttle.reset(tupleCount, "Counting histogram values");
   std::vector<uint64> histograms(plan.histogram_slots * k_Bins, 0);
   Result<> diagnostics;
   for(usize offset = 0; offset < tupleCount; offset += plan.page_tuples)
@@ -2363,7 +2382,12 @@ Result<WholeArrayStatistics<T>> ComputeHistogramStatistics(const AbstractDataSto
         CountBlockValues(reader.values() + first, maskPtr == nullptr ? nullptr : maskPtr + first, std::min(plan.block_tuples, count - first), histograms.data() + slot * k_Bins);
       }
     });
+    if(!shouldCancel)
+    {
+      throttle.incrementPercent(count);
+    }
   }
+  throttle.flush();
   if(shouldCancel)
   {
     return ConvertResultTo(std::move(diagnostics), WholeArrayStatistics<T>{});
@@ -2508,24 +2532,22 @@ BlockDeviation ReduceBlockDeviation(const T* values, const MaskT* mask, usize co
 }
 
 /**
- * @brief Computes whole-array count, extrema, sum, mean, and optional deviation of any numeric input in two passes.
+ * @brief Reduces count, extrema and sum, then makes a second pass if deviation is requested.
  * @tparam T Input value type.
  * @tparam MaskT Mask value type.
  * @param inputStore Input values.
  * @param maskStore Optional mask.
  * @param inputValues Selected statistics and array paths.
  * @param shouldCancel Checked between pages and before each block.
- * @return Bulk-read error, or statistics without median, modes, and unique count; after cancellation the statistics
- * are incomplete.
+ * @param throttle Reports completed pages on the calling thread.
+ * @return Moments or a memory or transfer error. Discard the result on cancellation.
  *
- * Each pass reduces fixed blocks into per-block slots on all cores, then merges the slots in block order on the
- * calling thread. The merge order depends only on the global block grid, so the result is the same for every
- * thread count and page size. Integer sums are exact. The mean and the per-element deviation expression are the
- * element-order formulas; only Float64 sums regroup by block.
+ * Workers reduce fixed blocks. The caller merges them in block order, independent of page size
+ * and thread count. Integer sums use unsigned arithmetic. Floating-point sums use Float64.
  */
 template <typename T, typename MaskT>
 Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, const ComputeArrayStatisticsInputValues& inputValues,
-                                                        const std::atomic_bool& shouldCancel)
+                                                        const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
 {
   using GlobalSumType = std::conditional_t<std::is_integral_v<T>, std::conditional_t<std::is_signed_v<T>, int64, uint64>, float64>;
   const usize tupleCount = inputStore.getNumberOfTuples();
@@ -2547,6 +2569,7 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
   Result<> diagnostics;
   // Reads every page, reduces its blocks into slots in parallel, then merges the slots in block order.
   const auto scanPages = [&](ScanPageKind kind, auto& slots, const auto& reduceBlock, const auto& mergeSlot) -> Result<> {
+    throttle.reset(tupleCount, kind == ScanPageKind::Moment ? "Computing moments" : "Computing deviation");
     for(usize offset = 0; offset < tupleCount; offset += plan.page_tuples)
     {
       if(shouldCancel)
@@ -2577,7 +2600,9 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
       {
         mergeSlot(slots[blockIndex]);
       }
+      throttle.incrementPercent(count);
     }
+    throttle.flush();
     return {};
   };
 
@@ -2644,6 +2669,7 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
  * @param standardDeviation Whole-array deviation.
  * @param inputValues Supplies array paths for diagnostics.
  * @param shouldCancel Checked between pieces and before each block.
+ * @param throttle Reports completed pages on the calling thread.
  * @return First bulk-read or bulk-write error.
  *
  * Pieces follow the output chunk grid when available.
@@ -2651,7 +2677,7 @@ Result<WholeArrayStatistics<T>> ComputeMomentStatistics(const AbstractDataStore<
  */
 template <typename T, typename MaskT>
 Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, AbstractDataStore<float32>& standardizedStore, float32 mean,
-                               float32 standardDeviation, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel)
+                               float32 standardDeviation, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, ThrottledMessageHandler& throttle)
 {
   const usize tupleCount = inputStore.getNumberOfTuples();
   if(tupleCount == 0 || shouldCancel)
@@ -2674,6 +2700,7 @@ Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const Abs
   const usize blockTuples = plan.block_tuples;
   StatisticsPageReader<T, MaskT> reader(inputStore, maskStore, inputValues, pieceCapacity);
   auto standardizedBuffer = std::make_unique_for_overwrite<float32[]>(pieceCapacity);
+  throttle.reset(tupleCount, "Standardizing values");
   const ShapeType tupleShape = standardizedStore.getTupleShape();
   for(usize offset = 0; offset < tupleCount;)
   {
@@ -2721,8 +2748,10 @@ Result<> StandardizeWholeArray(const AbstractDataStore<T>& inputStore, const Abs
     {
       return diagnostics;
     }
+    throttle.incrementPercent(count);
     offset += count;
   }
+  throttle.flush();
   return diagnostics;
 }
 
@@ -2871,7 +2900,7 @@ Result<> ResolveOrderStatistics(DataStructure& dataStructure, const ComputeArray
 // Wide values need a separate ordered traversal. Only this phase owns the sort buffers.
 template <typename T, typename MaskT>
 Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractDataStore<T>& input, const AbstractDataStore<MaskT>* mask, const ComputeArrayStatisticsInputValues& inputValues,
-                                const std::atomic_bool& shouldCancel, WholeArrayStatistics<T>& statistics, bool bounded)
+                                const std::atomic_bool& shouldCancel, WholeArrayStatistics<T>& statistics, bool bounded, ThrottledMessageHandler& throttle)
 {
   const usize tuples = input.getNumberOfTuples();
   if(statistics.length == 0)
@@ -2922,6 +2951,10 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
 
   // Use the same mask and element order as the moments pass.
   const auto scan = [&](const auto& consumePage) -> Result<> {
+    if(sorter || !bounded)
+    {
+      throttle.reset(tuples, "Scanning order statistics");
+    }
     Result<> result;
     for(usize offset = 0; offset < tuples && !shouldCancel; offset += capacity)
     {
@@ -2936,6 +2969,14 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
       {
         return result;
       }
+      if(sorter || !bounded)
+      {
+        throttle.incrementPercent(count);
+      }
+    }
+    if(sorter || !bounded)
+    {
+      throttle.flush();
     }
     return result;
   };
@@ -2988,7 +3029,7 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
   const auto visitRuns = [&](const auto& consume) -> Result<> {
     if(sorter)
     {
-      return ScanSortedStatisticsRuns<T>(*sorter, 1, shouldCancel, consume, capacity);
+      return ScanSortedStatisticsRuns<T>(*sorter, 1, shouldCancel, consume, capacity, &throttle);
     }
     if(bounded)
     {
@@ -3004,7 +3045,18 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
           return {};
         });
       };
-      return ScanDistinctValues<T>(1, shouldCancel, scanGroup, consume);
+      // Each provider-free scan completes one distinct run of the selected population.
+      throttle.reset(statistics.length, "Scanning order statistics");
+      auto scanned = ScanDistinctValues<T>(1, shouldCancel, scanGroup, [&](usize group, T value, uint64 frequency, uint64 position) {
+        auto consumed = consume(group, value, frequency, position);
+        if(consumed.valid() && !shouldCancel)
+        {
+          throttle.incrementPercent(frequency);
+        }
+        return consumed;
+      });
+      throttle.flush();
+      return scanned;
     }
     for(usize first = 0; first < selected.size() && !shouldCancel;)
     {
@@ -3035,22 +3087,23 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
  * @param standardizedArray Standardized output, or nullptr when standardization is not requested.
  * @param inputValues Selected statistics and output paths.
  * @param shouldCancel Cancellation flag.
- * @return First bulk-I/O or output error; cancellation returns a valid result and leaves later outputs unwritten.
  * @param bounded Use bounded order statistics for the scanline path.
+ * @param throttle Reports completed pages on the calling thread.
+ * @return First bulk-I/O or output error; cancellation returns a valid result and leaves later outputs unwritten.
  */
 template <typename T, typename MaskT>
 Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const AbstractDataStore<T>& inputStore, const AbstractDataStore<MaskT>* maskStore, Float32ArrayType* standardizedArray,
-                                      const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, bool bounded)
+                                      const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, bool bounded, ThrottledMessageHandler& throttle)
 {
   ReservationType histogramReservation;
   Result<WholeArrayStatistics<T>> statisticsResult = [&]() {
     if constexpr(k_UsesHistogramEngine<T>)
     {
-      return ComputeHistogramStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel, histogramReservation);
+      return ComputeHistogramStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel, histogramReservation, throttle);
     }
     else
     {
-      return ComputeMomentStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel);
+      return ComputeMomentStatistics<T, MaskT>(inputStore, maskStore, inputValues, shouldCancel, throttle);
     }
   }();
   if(statisticsResult.invalid() || shouldCancel)
@@ -3064,7 +3117,7 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
   {
     if(inputValues.find_median || inputValues.find_mode || inputValues.find_num_unique_values)
     {
-      auto order = ComputeWholeArrayOrder(dataStructure, inputStore, maskStore, inputValues, shouldCancel, statistics, bounded);
+      auto order = ComputeWholeArrayOrder(dataStructure, inputStore, maskStore, inputValues, shouldCancel, statistics, bounded, throttle);
       diagnostics = MergeResults(std::move(diagnostics), std::move(order));
       if(diagnostics.invalid() || shouldCancel)
       {
@@ -3123,8 +3176,8 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
   {
     return writeResult;
   }
-  return MergeResults(std::move(writeResult),
-                      StandardizeWholeArray<T, MaskT>(inputStore, maskStore, standardizedArray->getDataStoreRef(), statistics.mean, statistics.standard_deviation, inputValues, shouldCancel));
+  return MergeResults(std::move(writeResult), StandardizeWholeArray<T, MaskT>(inputStore, maskStore, standardizedArray->getDataStoreRef(), statistics.mean, statistics.standard_deviation, inputValues,
+                                                                              shouldCancel, throttle));
 }
 
 /**
@@ -3139,6 +3192,7 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
  * @param inputValues Selected statistics and output paths.
  * @param shouldCancel Cancellation flag.
  * @param bounded Selects the bounded order-statistics implementation.
+ * @param throttle Reports completed pages on the calling thread.
  * @return Validation, bulk-I/O, sort, reduction, or cancellation result.
  *
  * Feature-scale accumulators remain resident while large cell data uses fixed pages.
@@ -3147,7 +3201,8 @@ Result<> GenerateWholeArrayStatistics(DataStructure& dataStructure, const Abstra
  */
 template <typename T, typename MaskT>
 Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArray& inputDataArray, const IDataArray* featureIdsDataArray, const IDataArray* maskDataArray,
-                                    const StatisticsGroupLayout& layout, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, bool bounded)
+                                    const StatisticsGroupLayout& layout, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel, bool bounded,
+                                    ThrottledMessageHandler& throttle)
 {
   const auto& inputStore = inputDataArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   const auto* featureIdsStorePtr = featureIdsDataArray == nullptr ? nullptr : &featureIdsDataArray->template getIDataStoreRefAs<AbstractDataStore<int32>>();
@@ -3191,7 +3246,7 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   }
   if(!layout.compute_by_index && groupCount == 1)
   {
-    return GenerateWholeArrayStatistics<T, MaskT>(dataStructure, inputStore, maskStorePtr, standardizedArrayPtr, inputValues, shouldCancel, bounded);
+    return GenerateWholeArrayStatistics<T, MaskT>(dataStructure, inputStore, maskStorePtr, standardizedArrayPtr, inputValues, shouldCancel, bounded, throttle);
   }
 
   std::vector<uint64> lengths(groupCount, 0);
@@ -3551,6 +3606,7 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
  */
 struct StatisticsScanlineFunctor
 {
+  ThrottledMessageHandler& throttle;
   bool bounded = true; ///< Use the bounded sort for disk, mixed stores and forced scanline tests.
 
   /**
@@ -3571,15 +3627,15 @@ struct StatisticsScanlineFunctor
   {
     if(maskArray == nullptr)
     {
-      return GenerateScanlineStatistics<T, uint8>(dataStructure, inputArray, featureIdsArray, nullptr, layout, inputValues, shouldCancel, bounded);
+      return GenerateScanlineStatistics<T, uint8>(dataStructure, inputArray, featureIdsArray, nullptr, layout, inputValues, shouldCancel, bounded, throttle);
     }
     if(maskArray->getDataType() == DataType::boolean)
     {
-      return GenerateScanlineStatistics<T, bool>(dataStructure, inputArray, featureIdsArray, maskArray, layout, inputValues, shouldCancel, bounded);
+      return GenerateScanlineStatistics<T, bool>(dataStructure, inputArray, featureIdsArray, maskArray, layout, inputValues, shouldCancel, bounded, throttle);
     }
     if(maskArray->getDataType() == DataType::uint8)
     {
-      return GenerateScanlineStatistics<T, uint8>(dataStructure, inputArray, featureIdsArray, maskArray, layout, inputValues, shouldCancel, bounded);
+      return GenerateScanlineStatistics<T, uint8>(dataStructure, inputArray, featureIdsArray, maskArray, layout, inputValues, shouldCancel, bounded, throttle);
     }
     return MakeErrorResult(k_InvalidMask, fmt::format("ComputeArrayStatistics: mask '{}' must have Boolean or UInt8 values.", maskArray->getName()));
   }
@@ -3587,7 +3643,7 @@ struct StatisticsScanlineFunctor
 
 /**
  * @class ComputeArrayStatisticsDirect
- * @brief Invokes the existing resident statistics implementation.
+ * @brief Invokes the resident statistics callback.
  */
 class ComputeArrayStatisticsDirect
 {
@@ -3637,10 +3693,12 @@ public:
    * @param layout Resolved compact output layout.
    * @param inputValues Selected statistics and output paths.
    * @param shouldCancel Cancellation flag.
-   * @pre Referenced arrays, layout, inputValues, and shouldCancel outlive this wrapper.
+   * @param throttle Caller-thread progress for whole-array scans.
+   * @pre All referenced arguments outlive this wrapper.
    */
   ComputeArrayStatisticsScanline(const std::function<Result<>()>& /*executeDirect*/, DataStructure& dataStructure, const IDataArray& inputArray, const IDataArray* featureIdsArray,
-                                 const IDataArray* maskArray, const StatisticsGroupLayout& layout, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel)
+                                 const IDataArray* maskArray, const StatisticsGroupLayout& layout, const ComputeArrayStatisticsInputValues& inputValues, const std::atomic_bool& shouldCancel,
+                                 ThrottledMessageHandler& throttle)
   : m_DataStructure(dataStructure)
   , m_InputArray(inputArray)
   , m_FeatureIdsArray(featureIdsArray)
@@ -3648,6 +3706,7 @@ public:
   , m_Layout(layout)
   , m_InputValues(inputValues)
   , m_ShouldCancel(shouldCancel)
+  , m_Throttle(throttle)
   {
   }
 
@@ -3657,7 +3716,8 @@ public:
    */
   Result<> operator()() const
   {
-    return ExecuteDataFunction(StatisticsScanlineFunctor{}, m_InputArray.getDataType(), m_DataStructure, m_InputArray, m_FeatureIdsArray, m_MaskArray, m_Layout, m_InputValues, m_ShouldCancel);
+    return ExecuteDataFunction(StatisticsScanlineFunctor{m_Throttle}, m_InputArray.getDataType(), m_DataStructure, m_InputArray, m_FeatureIdsArray, m_MaskArray, m_Layout, m_InputValues,
+                               m_ShouldCancel);
   }
 
 private:
@@ -3668,6 +3728,7 @@ private:
   const StatisticsGroupLayout& m_Layout;
   const ComputeArrayStatisticsInputValues& m_InputValues;
   const std::atomic_bool& m_ShouldCancel;
+  ThrottledMessageHandler& m_Throttle;
 };
 } // namespace
 
@@ -3808,7 +3869,7 @@ Result<> ComputeArrayStatistics::operator()()
   const std::function<Result<>()> executeDirect = [&]() -> Result<> {
     if(!layout.compute_by_index || inputArrayPtr->getDataType() == DataType::boolean || layout.group_count == 0)
     {
-      return ExecuteDataFunction(StatisticsScanlineFunctor{false}, inputArrayPtr->getDataType(), m_DataStructure, *inputArrayPtr, featureIdsArrayPtr, maskArrayPtr, layout, *m_InputValues,
+      return ExecuteDataFunction(StatisticsScanlineFunctor{m_Throttle, false}, inputArrayPtr->getDataType(), m_DataStructure, *inputArrayPtr, featureIdsArrayPtr, maskArrayPtr, layout, *m_InputValues,
                                  m_ShouldCancel);
     }
     if(m_InputValues->range_type == to_underlying(FeatureIdRangeControls::None))
@@ -3859,7 +3920,7 @@ Result<> ComputeArrayStatistics::operator()()
   }
 
   return DispatchAlgorithm<ComputeArrayStatisticsDirect, ComputeArrayStatisticsScanline>(AlgorithmArrayTargets(std::move(targets)), executeDirect, m_DataStructure, *inputArrayPtr, featureIdsArrayPtr,
-                                                                                         maskArrayPtr, layout, *m_InputValues, m_ShouldCancel);
+                                                                                         maskArrayPtr, layout, *m_InputValues, m_ShouldCancel, m_Throttle);
 }
 
 void ComputeArrayStatistics::sendThreadSafeInfoMessage(const std::string& message)

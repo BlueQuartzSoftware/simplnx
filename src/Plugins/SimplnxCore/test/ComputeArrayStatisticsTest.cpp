@@ -29,6 +29,7 @@
 #include <nonstd/span.hpp>
 #include <optional>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 #ifdef SIMPLNX_ENABLE_MULTICORE
@@ -2294,7 +2295,15 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: grants bound disk pages an
       const auto pressure = budget.reserveWorkingMemory(budget.maximumWorkingMemoryBytes() - initial - available);
       const auto before = budget.reservedWorkingMemoryBytes();
       ResetComputeArrayStatisticsScanWitnessForTesting();
-      auto result = filter.execute(data, args);
+      uint64 highest = 0;
+      const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+        if(message.progress >= 0)
+        {
+          highest = std::max(highest, budget.reservedWorkingMemoryBytes() - before);
+        }
+      }};
+      auto result = filter.execute(data, args, nullptr, handler);
+      CHECK(highest == available);
       CHECK(budget.reservedWorkingMemoryBytes() == before);
       return result;
     };
@@ -2369,6 +2378,152 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: insufficient disk scratch 
     CHECK(result.errors()[0].message.find(std::to_string(available)) != std::string::npos);
     CHECK((*lengthPtr)[0] == 991);
   }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: progress follows completed pages on the caller", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  Application::GetOrCreateInstance();
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const usize count = GENERATE(31, 513);
+  CAPTURE(scenario, count);
+  const ScanSeamScope seams(k_SeamPageBytes, k_SeamBlockTuples);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const auto caller = std::this_thread::get_id();
+  bool callerOnly = true;
+  std::vector<IFilter::Message> messages;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.progress >= 0)
+    {
+      callerOnly &= std::this_thread::get_id() == caller;
+      messages.push_back(message);
+    }
+  }};
+  const auto execute = [&](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args, nullptr, handler); };
+  const auto requirePhase = [&](const std::string& phase) {
+    int32 last = -1;
+    for(const auto& message : messages)
+    {
+      if(message.message.starts_with(phase))
+      {
+        CHECK(message.progress > last);
+        last = message.progress;
+      }
+    }
+    CHECK(last == 100);
+  };
+  SECTION("Histogram")
+  {
+    RunWholeArrayCase<uint16>(execute, MakeWholeArrayInput<uint16>(count), WholeArrayMask::UInt8, true);
+    requirePhase("Counting histogram values");
+  }
+  SECTION("Moments and order statistics")
+  {
+    RunWholeArrayCase<float32>(execute, MakeWholeArrayInput<float32>(count), WholeArrayMask::None, true);
+    requirePhase("Computing moments");
+    requirePhase("Computing deviation");
+    requirePhase("Scanning order statistics");
+  }
+  requirePhase("Standardizing values");
+  CHECK(callerOnly);
+}
+
+namespace
+{
+// Without a resident dispatch scope the probe reports disk backing so each read can inspect the grant.
+void CheckInterruptedScan(bool fail, unit_test::AlgorithmTestScope* scopePtr)
+{
+  const ScanSeamScope seams(256, 64);
+  struct ReadProbe : DataStore<float32>
+  {
+    using DataStore<float32>::DataStore;
+    IDataStore::StoreType storage = IDataStore::StoreType::InMemory;
+    mutable usize reads = 0;
+    mutable uint64 reserved = 0;
+    IDataStore::StoreType getStoreType() const override
+    {
+      return storage;
+    }
+
+    Result<> copyIntoBuffer(usize offset, nonstd::span<float32> buffer) const override
+    {
+      reserved = CacheMemoryBudgetManager::Instance().reservedWorkingMemoryBytes();
+      if(++reads == 2)
+      {
+        return MakeErrorResult(-923970, "Injected second statistics page failure");
+      }
+      return DataStore<float32>::copyIntoBuffer(offset, buffer);
+    }
+  };
+  DataStructure data;
+  auto store = std::make_shared<ReadProbe>(256, 3.0F);
+  if(scopePtr == nullptr)
+  {
+    store->storage = IDataStore::StoreType::OutOfCore;
+  }
+  REQUIRE(Float32ArrayType::Create(data, "Values", store) != nullptr);
+  auto* groupPtr = AttributeMatrix::Create(data, "Statistics", {1});
+  REQUIRE(groupPtr != nullptr);
+  auto* lengthPtr = UInt64ArrayType::CreateWithStore<DataStore<uint64>>(data, "Length", {1}, {1}, groupPtr->getId());
+  REQUIRE(lengthPtr != nullptr);
+  lengthPtr->fill(99);
+  auto input = CreateMinimalStatisticsInputValues(DataPath({"Values"}), DataPath({"Statistics"}));
+  input.find_length = true;
+  std::atomic_bool cancel = false;
+  std::vector<int32> completed;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.progress >= 0)
+    {
+      completed.push_back(message.progress);
+      cancel = !fail;
+    }
+  }};
+  auto& budget = CacheMemoryBudgetManager::Instance();
+  const auto before = budget.reservedWorkingMemoryBytes();
+  const auto run = [&] { return ComputeArrayStatistics(data, handler, cancel, &input)(); };
+  Result<> result;
+  if(scopePtr)
+  {
+    result = scopePtr->execute(run);
+    CHECK(store->reserved == before);
+  }
+  else
+  {
+    ResetAlgorithmPathExecutionCounts();
+    result = run();
+    CHECK(GetAlgorithmPathExecutionCounts().out_of_core_on_out_of_core_store == 1);
+    CHECK(store->reserved > before);
+  }
+  CHECK(budget.reservedWorkingMemoryBytes() == before);
+  if(fail)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -923970);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(cancel.load());
+  }
+  CHECK(store->reads == (fail ? 2 : 1));
+  CHECK(completed == std::vector<int32>{25});
+  CHECK((*lengthPtr)[0] == 99);
+}
+
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: progress cancellation and failed pages stop work", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  Application::GetOrCreateInstance();
+  const bool fail = GENERATE(false, true);
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  CheckInterruptedScan(fail, &scope);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: disk scratch is released on read failure or cancellation", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
+{
+  Application::GetOrCreateInstance();
+  CheckInterruptedScan(GENERATE(false, true), nullptr);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines on genuine out-of-core stores", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
