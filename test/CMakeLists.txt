@@ -65,6 +65,7 @@ set(SIMPLNX_TEST_SRCS
   FilePathGeneratorTest.cpp
   FileIdentityTest.cpp
   FileReplacementTest.cpp
+  FileReplacementHooksTest.cpp
   FileUtilitiesTest.cpp
   FilterTest.cpp
   FloatArrayComparisonTest.cpp

@@ -1,7 +1,9 @@
 #include "AtomicFile.hpp"
 
-#include "simplnx/Common/FileReplacement.hpp"
+#include "simplnx/Common/FileIdentity.hpp"
+#include "simplnx/Common/FileReplacementDetails.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Utilities/FileUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
@@ -12,6 +14,8 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
+#include <optional>
 #include <random>
 #include <string>
 #include <system_error>
@@ -31,6 +35,13 @@ namespace fs = std::filesystem;
 
 namespace
 {
+std::mutex ReplacementMutex;
+std::weak_ptr<IFileReplacementObserver> ReplacementObserver;
+constexpr int32 k_TargetInspectionFailed = -93810;
+constexpr int32 k_InUse = -93811;
+constexpr int32 k_FinalOpenFailed = -93812;
+constexpr int32 k_FinalMismatch = -93813;
+constexpr int32 k_FlushFailed = -93814;
 constexpr int32 k_AbsolutePathError = -15780;
 constexpr int32 k_MissingTemporaryFile = -15781;
 constexpr int32 k_ReplacementError = -15782;
@@ -225,7 +236,18 @@ fs::path AtomicFile::tempFilePath() const
   return m_TempFilePath;
 }
 
+void AtomicFile::SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer)
+{
+  const std::lock_guard lock(ReplacementMutex);
+  ReplacementObserver = std::move(observer);
+}
+
 Result<> AtomicFile::commit()
+{
+  return commit({});
+}
+
+Result<> AtomicFile::commit(const CommitCallback& callback)
 {
   std::error_code existsError;
   const bool tempFileExists = fs::exists(m_TempFilePath, existsError);
@@ -238,13 +260,71 @@ Result<> AtomicFile::commit()
     return MakeErrorResult(k_MissingTemporaryFile, fmt::format("Temporary output file '{}' does not exist. Write the output before calling commit().", m_TempFilePath));
   }
 
-  const auto outcome = InstallReplacementFile(m_TempFilePath, m_FilePath, FileReplacementDurability::WriteThrough);
-  if(outcome.error)
+  auto steps = detail::PlatformFileReplacementSteps(FileReplacementDurability::WriteThrough);
+  const auto flush = detail::FlushReplacementFile(m_TempFilePath, m_FilePath, steps);
+  if(flush.error)
   {
-    return MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath));
+    return MakeErrorResult(k_FlushFailed, DescribeFileReplacementFailure(flush, m_FilePath));
+  }
+  auto staged = FileIdentity::FromPath(m_TempFilePath);
+  if(staged.invalid())
+  {
+    return ConvertResult(std::move(staged));
   }
 
-  return {};
+  const std::lock_guard lock(ReplacementMutex);
+  auto observer = ReplacementObserver.lock();
+  std::optional<FileIdentity> target;
+  const bool exists = fs::exists(m_FilePath, existsError);
+  if(existsError)
+  {
+    return MakeErrorResult(k_TargetInspectionFailed, fmt::format("Could not inspect output file '{}'. {}", m_FilePath, existsError.message()));
+  }
+  if(exists)
+  {
+    auto previous = FileIdentity::FromPath(m_FilePath);
+    if(previous.invalid())
+    {
+      return ConvertResult(std::move(previous));
+    }
+    target = previous.value();
+  }
+
+  bool renamed = false;
+  const auto release = MakeScopeGuard([&]() noexcept {
+    if(observer && target)
+    {
+      observer->endReplacement(renamed);
+    }
+  });
+  Result<> result;
+  if(observer && target)
+  {
+    result = observer->beginReplacement(m_FilePath, *target);
+    if(result.invalid())
+    {
+      removeTempFile();
+      return MergeResults(MakeErrorResult(k_InUse, fmt::format("This program is using file '{}'. The file has not changed. Try saving again.", m_FilePath)), std::move(result));
+    }
+  }
+
+  const auto outcome = detail::InstallReplacementFile(m_TempFilePath, m_FilePath, steps);
+  if(outcome.error)
+  {
+    return MergeResults(std::move(result), MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath)));
+  }
+  renamed = true;
+  const auto installed = FileIdentity::FromPath(m_FilePath);
+  if(installed.invalid() || !staged.value().sameFileAndContents(installed.value()))
+  {
+    const int32 code = installed.invalid() ? k_FinalOpenFailed : k_FinalMismatch;
+    return MergeResults(std::move(result), MakeWarningVoidResult(code, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
+  }
+  if(callback)
+  {
+    result = MergeResults(std::move(result), callback(m_FilePath, target ? &*target : nullptr, installed.value()));
+  }
+  return result;
 }
 
 void AtomicFile::removeTempFile() const noexcept

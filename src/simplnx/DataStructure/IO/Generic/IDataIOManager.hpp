@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/IO/Generic/IDataFactory.hpp"
 #include "simplnx/DataStructure/IO/Generic/IExternalSort.hpp"
 #include "simplnx/DataStructure/IO/Generic/ITemporaryRecordStore.hpp"
+#include "simplnx/DataStructure/IO/Generic/WrittenObjectPaths.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include "simplnx/Common/Types.hpp"
@@ -32,6 +33,7 @@ namespace nx::core
 class AbstractStringStore;
 class DataStructure;
 class IDataFactory;
+struct FileIdentity;
 
 /**
  * @brief Selects the initial physical-storage policy for a new DataStore.
@@ -201,6 +203,33 @@ public:
    * @return Registered callback, or an empty callback when type is not registered.
    */
   StringStoreCreateFncType stringStoreCreationFnc(const std::string& type) const;
+
+  /**
+   * @brief Prepare readers of the identified file for replacement. An error stops the save.
+   * Keep any locks until onReplacementEnd(), which also runs if this method fails.
+   * The path is absolute. On volumes without stable IDs, match readers by canonical path.
+   * @pre No replacement hook may start another atomic commit.
+   */
+  virtual Result<> onReplacementBegin(const std::filesystem::path& /*path*/, const FileIdentity& /*target*/)
+  {
+    return {};
+  }
+
+  /** @brief Release readers after a replacement attempt. The flag reports whether the rename succeeded. */
+  virtual void onReplacementEnd(bool /*renamed*/) noexcept
+  {
+  }
+
+  /**
+   * @brief Update readers of the previous file to use the written objects in the verified file.
+   * Only update held readers whose recorded identity and contents match the target.
+   * All arguments are borrowed until return. Report each object that could not be updated as a warning.
+   */
+  virtual WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPaths& /*paths*/, const std::filesystem::path& /*file*/, const FileIdentity& /*target*/,
+                                           const FileIdentity& /*finalIdentity*/)
+  {
+    return {};
+  }
 
   /**
    * @brief Reports whether this manager finalizes deferred DREAM3D imports.

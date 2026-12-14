@@ -52,6 +52,12 @@ struct FileReplacementSteps
 [[nodiscard]] SIMPLNX_EXPORT FileReplacementSteps PlatformFileReplacementSteps(FileReplacementDurability durability = FileReplacementDurability::Default);
 
 /**
+ * @brief Runs the prerequisite flush with retries and clears it on success.
+ * The caller can then hold readers for the rename alone. No rename occurs here.
+ */
+[[nodiscard]] FileReplacementOutcome FlushReplacementFile(const std::filesystem::path& replacement, const std::filesystem::path& destination, FileReplacementSteps& steps);
+
+/**
  * @brief Installs a complete file at the destination with a bounded retry loop.
  * @param replacement Path to the complete replacement file.
  * @param destination Path that receives the replacement file. The destination can be absent.

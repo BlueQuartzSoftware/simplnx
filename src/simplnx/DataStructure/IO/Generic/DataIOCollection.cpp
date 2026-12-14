@@ -46,6 +46,42 @@ DataIOCollection::DataIOCollection()
 }
 DataIOCollection::~DataIOCollection() noexcept = default;
 
+Result<> DataIOCollection::beginReplacement(const std::filesystem::path& path, const FileIdentity& target)
+{
+  Result<> result;
+  for(const auto& [name, manager] : m_ManagerMap)
+  {
+    m_HeldManagers.push_back(manager);
+    result = MergeResults(std::move(result), manager->onReplacementBegin(path, target));
+    if(result.invalid())
+    {
+      break;
+    }
+  }
+  return result;
+}
+
+void DataIOCollection::endReplacement(bool renamed) noexcept
+{
+  while(!m_HeldManagers.empty())
+  {
+    m_HeldManagers.back()->onReplacementEnd(renamed);
+    m_HeldManagers.pop_back();
+  }
+}
+
+WarningCollectionType DataIOCollection::reattach(const DataStructure& data, const WrittenObjectPaths& paths, const std::filesystem::path& file, const FileIdentity& target,
+                                                 const FileIdentity& finalIdentity)
+{
+  WarningCollectionType warnings;
+  for(const auto& manager : m_HeldManagers)
+  {
+    auto issues = manager->onReattach(data, paths, file, target, finalIdentity);
+    warnings.insert(warnings.end(), std::make_move_iterator(issues.begin()), std::make_move_iterator(issues.end()));
+  }
+  return warnings;
+}
+
 Result<> DataIOCollection::addIOManager(const std::shared_ptr<IDataIOManager>& manager)
 {
   if(manager == nullptr)
