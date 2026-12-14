@@ -1443,8 +1443,8 @@ private:
     for(usize copiedTuples = 0; copiedTuples < totalSrcTuples;)
     {
       const ShapeType chunkShape = getChunkShape().value_or(ShapeType{});
-      const ChunkAlignedPiece piece = ComputeNextChunkAlignedPiece(getTupleShape(), chunkShape, destTupleOffset + copiedTuples, totalSrcTuples - copiedTuples, bufferTuples);
-      const usize pieceElements = piece.tuple_count * numComponents;
+      const usize pieceTuples = ComputeNextChunkAlignedPiece(getTupleShape(), chunkShape, destTupleOffset + copiedTuples, totalSrcTuples - copiedTuples, bufferTuples);
+      const usize pieceElements = pieceTuples * numComponents;
       Result<> readResult = source.copyIntoBuffer((srcTupleOffset + copiedTuples) * numComponents, nonstd::span<T>(buffer.get(), pieceElements));
       if(readResult.invalid())
       {
@@ -1456,7 +1456,7 @@ private:
       {
         return writeResult;
       }
-      copiedTuples += piece.tuple_count;
+      copiedTuples += pieceTuples;
     }
     return {};
   }

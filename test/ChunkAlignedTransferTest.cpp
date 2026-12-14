@@ -9,6 +9,18 @@
 
 using namespace nx::core;
 
+namespace
+{
+struct ChunkAlignedPiece
+{
+  usize start_tuple;
+  usize tuple_count;
+  bool is_chunk_aligned;
+
+  bool operator==(const ChunkAlignedPiece&) const = default;
+};
+} // namespace
+
 namespace Catch
 {
 /**
@@ -29,29 +41,6 @@ namespace
 using PiecesType = std::vector<ChunkAlignedPiece>;
 
 /**
- * @brief Checks the structural contract of a plan: ordered, gap-free, capped, and flagged by the alignment rule.
- * @param tupleShape Row-major tuple shape.
- * @param chunkShape Chunk extent for each tuple dimension.
- * @param startTuple First flat tuple of the planned range.
- * @param tupleCount Number of tuples in the planned range.
- * @param maxTuples Cap that the plan used.
- * @param pieces Plan to check.
- */
-void RequireWellFormedPlan(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuples, const PiecesType& pieces)
-{
-  usize next = startTuple;
-  for(const ChunkAlignedPiece& piece : pieces)
-  {
-    REQUIRE(piece.start_tuple == next);
-    REQUIRE(piece.tuple_count > 0);
-    REQUIRE(piece.tuple_count <= std::max<usize>(1, maxTuples));
-    REQUIRE(piece.is_chunk_aligned == IsChunkAlignedTupleRange(tupleShape, chunkShape, piece.start_tuple, piece.tuple_count));
-    next += piece.tuple_count;
-  }
-  REQUIRE(next == startTuple + tupleCount);
-}
-
-/**
  * @brief Plans a range and checks the structural contract before returning the plan.
  * @param tupleShape Row-major tuple shape.
  * @param chunkShape Chunk extent for each tuple dimension.
@@ -62,14 +51,51 @@ void RequireWellFormedPlan(const ShapeType& tupleShape, const ShapeType& chunkSh
  */
 PiecesType Plan(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuples)
 {
-  PiecesType pieces = PlanChunkAlignedPieces(tupleShape, chunkShape, startTuple, tupleCount, maxTuples);
-  RequireWellFormedPlan(tupleShape, chunkShape, startTuple, tupleCount, maxTuples, pieces);
+  PiecesType pieces;
+  while(tupleCount > 0)
+  {
+    const usize count = ComputeNextChunkAlignedPiece(tupleShape, chunkShape, startTuple, tupleCount, maxTuples);
+    REQUIRE(count > 0);
+    REQUIRE(count <= std::min(tupleCount, std::max<usize>(1, maxTuples)));
+    pieces.push_back({startTuple, count, IsChunkAlignedTupleRange(tupleShape, chunkShape, startTuple, count)});
+    startTuple += count;
+    tupleCount -= count;
+  }
   return pieces;
 }
 } // namespace
 
 TEST_CASE("ChunkAlignedTransfer classifies row-major tuple ranges", "[simplnx][ChunkAlignedTransfer]")
 {
+  SECTION("Every touched chunk lies entirely inside an accepted range")
+  {
+    // Enumerate every cell in each chunk without using the planner's row boundary tests.
+    CHECK_FALSE(IsChunkAlignedTupleRange({4, 4}, {1, 2}, 2, 4));
+    for(usize height = 1; height <= 5; ++height)
+    {
+      for(usize width = 1; width <= 6; ++width)
+      {
+        for(usize first = 0; first < 20; ++first)
+        {
+          for(usize end = first + 1; end <= 20; ++end)
+          {
+            if(!IsChunkAlignedTupleRange({4, 5}, {height, width}, first, end - first))
+            {
+              continue;
+            }
+            for(usize cell = first; cell < end; ++cell)
+            {
+              const usize row = cell / 5 / height * height;
+              const usize column = cell % 5 / width * width;
+              const usize last = (std::min<usize>(4, row + height) - 1) * 5 + std::min<usize>(5, column + width) - 1;
+              REQUIRE(row * 5 + column >= first);
+              REQUIRE(last < end);
+            }
+          }
+        }
+      }
+    }
+  }
   const ShapeType rowBand{3, 10, 8};
   const ShapeType rowBandChunk{1, 4, 8};
 
@@ -124,7 +150,7 @@ TEST_CASE("ChunkAlignedTransfer classifies row-major tuple ranges", "[simplnx][C
   SECTION("A range past the last tuple throws")
   {
     CHECK_THROWS_AS(IsChunkAlignedTupleRange(rowBand, rowBandChunk, 200, 41), std::out_of_range);
-    CHECK_THROWS_AS(PlanChunkAlignedPieces(rowBand, rowBandChunk, 241, 0, 10), std::out_of_range);
+    CHECK_THROWS_AS(ComputeNextChunkAlignedPiece(rowBand, rowBandChunk, 241, 0, 10), std::out_of_range);
   }
 }
 
@@ -229,6 +255,6 @@ TEST_CASE("ChunkAlignedTransfer splits ranges into chunk-aligned pieces", "[simp
   SECTION("An empty range gives no pieces")
   {
     CHECK(Plan({100}, {10}, 100, 0, 30).empty());
-    CHECK(ComputeNextChunkAlignedPiece({100}, {10}, 40, 0, 30) == ChunkAlignedPiece{40, 0, false});
+    CHECK(ComputeNextChunkAlignedPiece({100}, {10}, 40, 0, 30) == 0);
   }
 }

@@ -197,42 +197,27 @@ bool IsChunkAlignedTupleRange(const ShapeType& tupleShape, const ShapeType& chun
     return false;
   }
 
-  const usize tupleDims = tupleShape.size();
-  const ShapeType startNd = FlatToPosition(startTuple, tupleShape);
-  const ShapeType endNd = FlatToPosition(startTuple + tupleCount - 1, tupleShape);
-  usize changingDimension = tupleDims;
-  for(usize dimension = 0; dimension < tupleDims; ++dimension)
+  // Peel off complete rows until both endpoints lie in the same row.
+  // At that level the range must cover complete chunks. Each remaining
+  // outer coordinate must occupy a one-index chunk, including at the edge.
+  usize first = startTuple;
+  usize last = startTuple + tupleCount - 1;
+  for(usize axis = tupleShape.size(); axis-- > 0;)
   {
-    if(startNd[dimension] != endNd[dimension])
+    const usize extent = tupleShape[axis];
+    const usize chunk = chunkShape[axis];
+    const usize begin = first % extent;
+    const usize end = last % extent + 1;
+    first /= extent;
+    last /= extent;
+    if(first != last)
     {
-      changingDimension = dimension;
-      break;
+      if(begin != 0 || end != extent)
+      {
+        return false;
+      }
     }
-  }
-
-  // Every dimension that does not change must hold a one-index clamped chunk. For a single tuple that is all of them.
-  for(usize dimension = 0; dimension < changingDimension; ++dimension)
-  {
-    if(ClampedChunkExtent(startNd[dimension], chunkShape[dimension], tupleShape[dimension]) != 1)
-    {
-      return false;
-    }
-  }
-  if(changingDimension == tupleDims)
-  {
-    return true;
-  }
-
-  const usize changingChunk = chunkShape[changingDimension];
-  const bool startsOnBoundary = startNd[changingDimension] % changingChunk == 0;
-  const bool endsOnBoundary = (endNd[changingDimension] + 1) % changingChunk == 0 || endNd[changingDimension] == tupleShape[changingDimension] - 1;
-  if(!startsOnBoundary || !endsOnBoundary)
-  {
-    return false;
-  }
-  for(usize dimension = changingDimension + 1; dimension < tupleDims; ++dimension)
-  {
-    if(startNd[dimension] != 0 || endNd[dimension] != tupleShape[dimension] - 1)
+    else if(begin % chunk != 0 || (end != extent && end % chunk != 0))
     {
       return false;
     }
@@ -255,17 +240,17 @@ usize ComputeNominalChunkAlignedUnitTuples(const ShapeType& tupleShape, const Sh
   return geometry.chunk_extents[changingDimension] * geometry.strides[changingDimension];
 }
 
-ChunkAlignedPiece ComputeNextChunkAlignedPiece(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuplesPerPiece)
+usize ComputeNextChunkAlignedPiece(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuplesPerPiece)
 {
   ValidateTupleRange(tupleShape, startTuple, tupleCount);
   const usize capTuples = std::min(tupleCount, std::max<usize>(1, maxTuplesPerPiece));
   if(tupleCount == 0)
   {
-    return {.start_tuple = startTuple, .tuple_count = 0, .is_chunk_aligned = false};
+    return 0;
   }
   if(!IsValidGrid(tupleShape, chunkShape))
   {
-    return {.start_tuple = startTuple, .tuple_count = capTuples, .is_chunk_aligned = false};
+    return capTuples;
   }
 
   const GridGeometry geometry = MakeGridGeometry(tupleShape, chunkShape);
@@ -286,8 +271,7 @@ ChunkAlignedPiece ComputeNextChunkAlignedPiece(const ShapeType& tupleShape, cons
     const usize indices = indicesInCap >= indicesToEnd ? indicesToEnd : (indicesInCap / chunkExtent) * chunkExtent;
     if(indices != 0)
     {
-      const usize pieceTuples = indices * stride;
-      return {.start_tuple = startTuple, .tuple_count = pieceTuples, .is_chunk_aligned = IsChunkAlignedTupleRange(tupleShape, chunkShape, startTuple, pieceTuples)};
+      return indices * stride;
     }
   }
 
@@ -301,21 +285,7 @@ ChunkAlignedPiece ComputeNextChunkAlignedPiece(const ShapeType& tupleShape, cons
       endTuple = candidate;
     }
   }
-  const usize pieceTuples = endTuple - startTuple;
-  return {.start_tuple = startTuple, .tuple_count = pieceTuples, .is_chunk_aligned = IsChunkAlignedTupleRange(tupleShape, chunkShape, startTuple, pieceTuples)};
-}
-
-std::vector<ChunkAlignedPiece> PlanChunkAlignedPieces(const ShapeType& tupleShape, const ShapeType& chunkShape, usize startTuple, usize tupleCount, usize maxTuplesPerPiece)
-{
-  ValidateTupleRange(tupleShape, startTuple, tupleCount);
-  std::vector<ChunkAlignedPiece> pieces;
-  for(usize planned = 0; planned < tupleCount;)
-  {
-    const ChunkAlignedPiece piece = ComputeNextChunkAlignedPiece(tupleShape, chunkShape, startTuple + planned, tupleCount - planned, maxTuplesPerPiece);
-    pieces.push_back(piece);
-    planned += piece.tuple_count;
-  }
-  return pieces;
+  return endTuple - startTuple;
 }
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
