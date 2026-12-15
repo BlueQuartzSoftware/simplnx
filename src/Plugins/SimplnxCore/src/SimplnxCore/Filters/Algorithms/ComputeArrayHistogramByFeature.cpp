@@ -588,7 +588,7 @@ bool IsInHistogramRange(const T& value, const T& minimum, const T& maximum)
  * exact modal grouping from requiring the full input in RAM.
  */
 template <typename T, typename GroupFunction>
-Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::atomic_bool& shouldCancel, GroupFunction&& groupFunction)
+Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::atomic_bool& shouldCancel, const GroupFunction& groupFunction)
 {
   constexpr uint64 k_RecordsPerRead = k_HistogramChunkTuples;
   std::vector<std::byte> bytes(static_cast<usize>(k_RecordsPerRead * k_ModalRecordSize<T>));
@@ -668,7 +668,7 @@ Result<> ScanSortedModalRecords(const IExternalSort& externalSort, const std::at
  */
 template <typename T, typename MaskT, typename GroupFunction>
 Result<> ScanFallbackModalGroups(const AbstractDataStore<T>& inputStore, const AbstractDataStore<int32>& featureIdsStore, const AbstractDataStore<MaskT>* maskStore, usize tupleCount, int32 featureId,
-                                 const std::atomic_bool& shouldCancel, GroupFunction&& groupFunction)
+                                 const std::atomic_bool& shouldCancel, const GroupFunction& groupFunction)
 {
   auto values = std::make_unique<T[]>(k_HistogramChunkTuples);
   std::vector<int32> features(k_HistogramChunkTuples);

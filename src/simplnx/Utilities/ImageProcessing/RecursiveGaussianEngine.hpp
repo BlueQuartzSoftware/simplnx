@@ -1121,7 +1121,7 @@ void FilterFourRecursiveGaussianXRows(nonstd::span<const SrcT> source, nonstd::s
  */
 template <class SrcT, class SrcStoreT, class CheckpointStoreT, class SinkT>
 Result<> RecursiveGaussian2DYAxisToSink(const SrcStoreT& sourceStore, const SizeVec3Type& dims, const RecursiveGaussianPlaneAxis& pass, const detail::RecursiveGaussian2DBufferPlan& plan,
-                                        CheckpointStoreT& checkpointStore, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, SinkT&& sink,
+                                        CheckpointStoreT& checkpointStore, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, const SinkT& sink,
                                         std::string_view sourceName = "source")
 {
   Result<> accumulated;
@@ -1336,7 +1336,7 @@ Result<> WriteRecursiveGaussian2DBlock(StoreT& store, usize dimX, usize yBegin, 
 
 template <class SrcT, class SrcStoreT, class CheckpointStoreT, class SinkT>
 Result<> RecursiveGaussian2DTiledXAxisToSink(const SrcStoreT& sourceStore, CheckpointStoreT& checkpointStore, const SizeVec3Type& dims, const RecursiveGaussianPlaneAxis& pass,
-                                             const detail::RecursiveGaussian2DBufferPlan& plan, const std::atomic_bool& shouldCancel, SinkT&& sink, std::string_view sourceName = "source")
+                                             const detail::RecursiveGaussian2DBufferPlan& plan, const std::atomic_bool& shouldCancel, const SinkT& sink, std::string_view sourceName = "source")
 {
   Result<> accumulated;
   const usize blockValues = detail::RecursiveGaussian2DXBlockValues(dims[0], plan.core_cols);
@@ -1525,7 +1525,7 @@ Result<> RecursiveGaussian2DXYCascadeToSink(const SrcStoreT& sourceStore, WorkSt
 template <class SrcT, class SrcStoreT, class WorkStoreT, class CheckpointStoreT, class SinkT>
 Result<> RecursiveGaussian2DYXCascadeToSink(const SrcStoreT& sourceStore, WorkStoreT& workStore, CheckpointStoreT& checkpointStore, const SizeVec3Type& dims,
                                             const RecursiveGaussianPlaneAxis& firstPass, const RecursiveGaussianPlaneAxis& secondPass, const detail::RecursiveGaussian2DBufferPlan& plan,
-                                            const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, SinkT&& sink, std::string_view sourceName = "source")
+                                            const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, const SinkT& sink, std::string_view sourceName = "source")
 {
   Result<> accumulated;
   if(firstPass.axis != 1 || secondPass.axis != 0)
@@ -1593,7 +1593,7 @@ Result<> RecursiveGaussian2DYXCascadeToSink(const SrcStoreT& sourceStore, WorkSt
  */
 template <class SrcT, class SrcStoreT, class SinkT>
 Result<> RecursiveGaussianXYPlaneCascadeToSink(const SrcStoreT& src, const SizeVec3Type& dims, const RecursiveGaussianPlaneAxis& firstPass, const RecursiveGaussianPlaneAxis& secondPass,
-                                               const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, SinkT&& sink, std::string_view sourceName = "source")
+                                               const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler, const SinkT& sink, std::string_view sourceName = "source")
 {
   Result<> accumulated;
   if(firstPass.axis > 1 || secondPass.axis > 1 || firstPass.axis == secondPass.axis)
@@ -2081,7 +2081,7 @@ inline Result<PointwiseBatchPlan> MakeRecursiveGaussianPostprocessingPlan(usize 
 }
 
 template <class TransformT>
-bool TransformRecursiveGaussianBatch(usize count, const std::atomic_bool& shouldCancel, TransformT&& transform)
+bool TransformRecursiveGaussianBatch(usize count, const std::atomic_bool& shouldCancel, const TransformT& transform)
 {
   constexpr usize k_CancelCheckValues = 65536;
   usize blockStart = 0;
@@ -2105,7 +2105,8 @@ bool TransformRecursiveGaussianBatch(usize count, const std::atomic_bool& should
 // both a real output store and a raw GaussianTemporaryStore<float32> accumulator -- either endpoint exposes the same
 // getSize()/copyIntoBuffer()/copyFromBuffer() bulk-I/O surface.
 template <class DstStoreT, class TransformT>
-Result<> TransformTemporaryGaussianIntoStore(DstStoreT& destination, const GaussianTemporaryStore<float32>& source, bool readDestination, const std::atomic_bool& shouldCancel, TransformT&& transform)
+Result<> TransformTemporaryGaussianIntoStore(DstStoreT& destination, const GaussianTemporaryStore<float32>& source, bool readDestination, const std::atomic_bool& shouldCancel,
+                                             const TransformT& transform)
 {
   const usize total = destination.getSize();
   if(source.getSize() != total)

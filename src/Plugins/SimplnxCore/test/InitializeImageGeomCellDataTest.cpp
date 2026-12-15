@@ -177,7 +177,7 @@ InitializationOutputs ExecuteInitialization(unit_test::AlgorithmTestScenario sce
 }
 
 template <class T, class PredicateT>
-bool DoesRangeSatisfyCondition(const IDataStore& dataStore, uint64 xMin, uint64 yMin, uint64 zMin, uint64 xMax, uint64 yMax, uint64 zMax, PredicateT&& predicate)
+bool DoesRangeSatisfyCondition(const IDataStore& dataStore, uint64 xMin, uint64 yMin, uint64 zMin, uint64 xMax, uint64 yMax, uint64 zMax, const PredicateT& predicate)
 {
   auto& dataStoreTyped = dynamic_cast<const AbstractDataStore<T>&>(dataStore);
   // Tuple dimensions use {Z, Y, X} order.

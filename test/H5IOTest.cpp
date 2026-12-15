@@ -32,6 +32,7 @@
 #include <system_error>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -78,7 +79,7 @@ bool BlocksOnApiLock(OperationT&& operation)
     startedPromise.set_value();
     try
     {
-      operation();
+      std::forward<OperationT>(operation)();
     } catch(...)
     {
       workerException = std::current_exception();
@@ -490,7 +491,7 @@ void WithHyperslabTestFile(BodyT&& body)
     std::filesystem::remove(path, error);
     std::filesystem::remove(directory, error);
   });
-  body(path);
+  std::forward<BodyT>(body)(path);
   CHECK(std::filesystem::remove(path));
   CHECK(std::filesystem::remove(directory));
 }

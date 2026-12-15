@@ -344,7 +344,7 @@ namespace
  * without an external data file.
  */
 template <typename LabelFuncT>
-void RunM3COnToy(usize xDim, usize yDim, usize zDim, LabelFuncT&& labeler, [[maybe_unused]] const std::string& outputName)
+void RunM3COnToy(usize xDim, usize yDim, usize zDim, const LabelFuncT& labeler, [[maybe_unused]] const std::string& outputName)
 {
   unit_test::LoadPlugins();
 
@@ -1102,7 +1102,7 @@ const DataPath k_SharpEdgesNodeTypesPath = k_SharpEdgesTriGeomPath.createChildPa
 // an arbitrary spacing and origin, so that a half-cell snap along one axis cannot be confused with one along
 // another, and so that the float arithmetic is exercised away from round numbers.
 template <typename LabelFuncT>
-DataStructure BuildToyVolume(const SizeVec3Type& dims, const FloatVec3Type& spacing, const FloatVec3Type& origin, LabelFuncT&& labeler)
+DataStructure BuildToyVolume(const SizeVec3Type& dims, const FloatVec3Type& spacing, const FloatVec3Type& origin, const LabelFuncT& labeler)
 {
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_SharpEdgesImageGeomPath.getTargetName());

@@ -576,7 +576,7 @@ inline bool CanUseFixedMorphologyInput2D(usize dimX, usize totalValues, usize in
 
 template <class T, class BodyFactory>
 Result<> ExecuteBoundedMorphology2D(const AbstractDataStore<T>& inputStore, AbstractDataStore<T>& outputStore, const SizeVec3Type& dims, const StructuringElement& se,
-                                    const std::atomic_bool& shouldCancel, usize requestedTargetBytes, BodyFactory&& bodyFactory)
+                                    const std::atomic_bool& shouldCancel, usize requestedTargetBytes, const BodyFactory& bodyFactory)
 {
   const usize dimX = dims[0];
   const usize dimY = dims[1];

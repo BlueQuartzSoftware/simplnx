@@ -366,7 +366,7 @@ Result<> RunMaurerIoCallSafely(Callable&& callable, std::string_view context)
 {
   try
   {
-    return callable();
+    return std::forward<Callable>(callable)();
   } catch(const std::exception& exception)
   {
     return MakeErrorResult(-8370, fmt::format("Signed Maurer store call failed during {}: {}", context, exception.what()));
@@ -728,7 +728,7 @@ inline float32 MaurerSignedValue(float32 magnitude, bool inside, bool insideIsPo
  */
 template <class OutputSink>
 Result<> ExternalVoronoi1DToSink(const AbstractDataStore<float32>& source, const AbstractDataStore<uint8>& inside, usize offset, usize nd, bool insideIsPositive, bool useSpacing, float32 spacingD,
-                                 usize lineBlockValues, AbstractDataStore<float32>& gStore, AbstractDataStore<float32>& hStore, OutputSink&& outputSink, const std::atomic_bool& shouldCancel)
+                                 usize lineBlockValues, AbstractDataStore<float32>& gStore, AbstractDataStore<float32>& hStore, const OutputSink& outputSink, const std::atomic_bool& shouldCancel)
 {
   if(nd == 0)
   {

@@ -179,7 +179,7 @@ Result<> WriteOutputFile(std::ofstream& out, const Int32AbstractDataStoreType& p
 
 template <typename WritePhaseFunction>
 Result<> WritePhaseFiles(const std::map<int32, int32>& phaseLineCounts, const WriteStatsGenOdfAngleFileInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
-                         const std::atomic_bool& shouldCancel, WritePhaseFunction&& writePhase)
+                         const std::atomic_bool& shouldCancel, const WritePhaseFunction& writePhase)
 {
   Result<> results;
   const std::string absPath = std::filesystem::absolute(inputValues.output_file).parent_path().string();
