@@ -12,6 +12,11 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_WriteOrCloseFailed = -12077;
+}
+
 WriteVtkRectilinearGrid::WriteVtkRectilinearGrid(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
                                                  WriteVtkRectilinearGridInputValues* inputValues)
 : m_DataStructure(dataStructure)
@@ -75,7 +80,8 @@ Result<> WriteVtkRectilinearGrid::operator()()
   const int closeStatus = fclose(outputFile.release());
   if(writeStatus != 0 || closeStatus != 0)
   {
-    return MakeErrorResult(-12077, fmt::format("Could not finish writing VTK file '{}'. Check that the destination has enough free disk space and is writable.", m_InputValues->output_file.string()));
+    return MakeErrorResult(k_WriteOrCloseFailed,
+                           fmt::format("Could not finish writing VTK file '{}'. Check that the destination has enough free disk space and is writable.", m_InputValues->output_file.string()));
   }
   return {};
 }

@@ -723,16 +723,20 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy scalar component l
 TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy header dimension limits", "[SimplnxCore][WriteVtkRectilinearGridFilter]")
 {
   constexpr usize k_MaxPointDimension = std::numeric_limits<int32>::max();
-  const auto dims = GENERATE_COPY(SizeVec3Type(1300, 1300, 1300), SizeVec3Type(k_MaxPointDimension, 1, 1), SizeVec3Type(3000000, 3000000, 3000000), SizeVec3Type(1500000, 1500000, 1500000));
-  const bool valid = dims[0] == 1300;
+  const auto [dims, tuples, expectedError] = GENERATE_COPY(table<SizeVec3Type, usize, int32>({
+      {SizeVec3Type(1300, 1300, 1300), 2197000000ULL, 0},
+      {SizeVec3Type(k_MaxPointDimension, 1, 1), 1, -12075},
+      {SizeVec3Type(1, k_MaxPointDimension, 1), 1, -12075},
+      {SizeVec3Type(1, 1, k_MaxPointDimension), 1, -12075},
+      {SizeVec3Type(3000000, 3000000, 3000000), 1, -12076},
+  }));
   DataStructure dataStructure;
   auto* imagePtr = ImageGeom::Create(dataStructure, k_BulkImagePath.getTargetName());
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions(dims);
 
   // Use metadata only. For the rejected cases no matching value buffer is needed.
-  const usize tuples = valid ? 2197000000ULL : 1;
-  auto storeResult = EmptyDataStore<bool>::Create({tuples}, {dims[0] == 1500000 ? 4U : 1U}, "");
+  auto storeResult = EmptyDataStore<bool>::Create({tuples}, {1}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(storeResult);
   auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_BulkCellDataPath.getTargetName(), {tuples}, imagePtr->getId());
   REQUIRE(cellAmPtr != nullptr);
@@ -744,14 +748,14 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Legacy header dimension l
   const auto outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "vtk_layout_limit.vtk";
   const WriteVtkRectilinearGridFilter filter;
   const auto result = filter.preflight(dataStructure, CreateWriterArguments(outputPath, true));
-  if(valid)
+  if(expectedError == 0)
   {
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   }
   else
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors()[0].code == (dims[0] == k_MaxPointDimension ? -12075 : (dims[0] == 1500000 ? -12078 : -12076)));
+    REQUIRE(result.output_actions.errors()[0].code == expectedError);
   }
 }
 
@@ -779,6 +783,8 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Header describes large re
   std::ifstream stream(path, std::ios::binary);
   REQUIRE(stream.is_open());
   const std::string header{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+  stream.close();
+  CHECK(fs::remove(path));
   CHECK(header.find("\n" + shapeRecord + "\n") != std::string::npos);
   CHECK(header.ends_with("\n" + cellRecord + "\n"));
 }

@@ -3,7 +3,6 @@
 #include "SimplnxCore/Filters/Algorithms/WriteVtkRectilinearGrid.hpp"
 
 #include "simplnx/Common/AtomicFile.hpp"
-#include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
@@ -12,6 +11,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -19,6 +19,12 @@
 namespace fs = std::filesystem;
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_AxisDimensionTooLarge = -12075;
+constexpr int32 k_PointCountTooLarge = -12076;
+} // namespace
 
 namespace nx::core
 {
@@ -103,15 +109,16 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
     const usize cells = dims[axis];
     if(cells >= k_MaxAxisPoints)
     {
-      return MakePreflightErrorResult(-12075,
-                                      fmt::format("Image Geometry '{}' has {} cells along {}. Its point dimension or coordinate array is too large for legacy VTK export. Crop or split the geometry.",
-                                                  pImageGeometryPathValue.toString(), cells, "XYZ"[axis]));
+      return MakePreflightErrorResult(k_AxisDimensionTooLarge,
+                                      fmt::format("Image Geometry '{}' dimensions ({}) have {} cells along {}. The maximum is {} cells per axis for legacy VTK export. Crop or split the geometry.",
+                                                  pImageGeometryPathValue.toString(), string_utilities::FormatDimensions3D(dims), cells, "XYZ"[axis], k_MaxAxisPoints - 1));
     }
     const usize points = cells + 1;
+    // VTK counts points with vtkIdType; the writer also needs the product to fit in usize.
     if(pointCount > k_MaxTotalPoints / points)
     {
-      return MakePreflightErrorResult(
-          -12076, fmt::format("Image Geometry '{}' exceeds the legacy VTK point count limit of {}. Crop or split the geometry.", pImageGeometryPathValue.toString(), k_MaxTotalPoints));
+      return MakePreflightErrorResult(k_PointCountTooLarge, fmt::format("Image Geometry '{}' dimensions ({}) exceed the legacy VTK point count limit of {}. Crop or split the geometry.",
+                                                                        pImageGeometryPathValue.toString(), string_utilities::FormatDimensions3D(dims), k_MaxTotalPoints));
     }
     pointCount *= points;
   }
@@ -125,10 +132,6 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
     {
       return MakePreflightErrorResult(
           -12073, fmt::format("Array '{}' has {} components. Legacy VTK SCALARS requires 1 to 4 components. Select an array with 1 to 4 components.", arrayPath.toString(), components));
-    }
-    if(numCells > k_MaxTotalPoints / components / GetDataTypeSize(array.getDataType()))
-    {
-      return MakePreflightErrorResult(-12078, fmt::format("Cell data array '{}' is too large for legacy VTK export. Crop or split the geometry.", arrayPath.toString()));
     }
   }
 
