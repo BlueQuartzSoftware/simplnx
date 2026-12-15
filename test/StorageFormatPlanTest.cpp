@@ -1287,10 +1287,10 @@ class C8SingleImportFinalizer : public IDataIOManager
 public:
   C8SingleImportFinalizer() = default;
   ~C8SingleImportFinalizer() override = default;
-  C8SingleImportFinalizer(const C8SingleImportFinalizer&) = default;
-  C8SingleImportFinalizer(C8SingleImportFinalizer&&) = default;
-  C8SingleImportFinalizer& operator=(const C8SingleImportFinalizer&) = default;
-  C8SingleImportFinalizer& operator=(C8SingleImportFinalizer&&) = default;
+  C8SingleImportFinalizer(const C8SingleImportFinalizer&) = delete;
+  C8SingleImportFinalizer(C8SingleImportFinalizer&&) = delete;
+  C8SingleImportFinalizer& operator=(const C8SingleImportFinalizer&) = delete;
+  C8SingleImportFinalizer& operator=(C8SingleImportFinalizer&&) = delete;
 
   bool active = false;
   bool fail_on_second_leaf = false;

@@ -90,9 +90,11 @@ public:
      * @param other The proxy to read from.
      * @return This proxy.
      */
+    // NOLINTNEXTLINE(cppcoreguidelines-noexcept-move-operations,performance-noexcept-move-constructor) Writing to a data store can throw.
     ValueProxy& operator=(ValueProxy&& other)
     {
-      return operator=(static_cast<const ValueProxy&>(other));
+      *this = static_cast<const ValueProxy&>(other);
+      return *this;
     }
 
     /**

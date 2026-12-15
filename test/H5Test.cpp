@@ -54,6 +54,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 // This file is generated into the binary directory
 
@@ -77,8 +78,8 @@ struct DatatypeFixtureFile
   fs::path path;
 
   /** @brief Owns cleanup of the fixture path. */
-  explicit DatatypeFixtureFile(const fs::path& filePath)
-  : path(filePath)
+  explicit DatatypeFixtureFile(fs::path filePath)
+  : path(std::move(filePath))
   {
   }
 

@@ -89,10 +89,10 @@ private:
     }
 
     ~MetadataOnlyManager() override = default;
-    MetadataOnlyManager(const MetadataOnlyManager&) = default;
-    MetadataOnlyManager(MetadataOnlyManager&&) = default;
-    MetadataOnlyManager& operator=(const MetadataOnlyManager&) = default;
-    MetadataOnlyManager& operator=(MetadataOnlyManager&&) = default;
+    MetadataOnlyManager(const MetadataOnlyManager&) = delete;
+    MetadataOnlyManager(MetadataOnlyManager&&) = delete;
+    MetadataOnlyManager& operator=(const MetadataOnlyManager&) = delete;
+    MetadataOnlyManager& operator=(MetadataOnlyManager&&) = delete;
 
     std::string formatName() const override
     {

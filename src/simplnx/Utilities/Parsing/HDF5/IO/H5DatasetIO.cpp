@@ -774,7 +774,7 @@ Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std
 #if defined(__APPLE__)
         std::vector<unsigned long long> startData(start->begin(), start->end());
         std::vector<unsigned long long> countVec(count->begin(), count->end());
-        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startData.data(), NULL, countVec.data(), NULL) < 0)
+        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startData.data(), nullptr, countVec.data(), nullptr) < 0)
 #else
         if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, start->data(), nullptr, count->data(), nullptr) < 0)
 #endif
@@ -793,7 +793,7 @@ Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std
         }
 #if defined(__APPLE__)
         std::vector<unsigned long long> startData(start->begin(), start->end());
-        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startData.data(), NULL, countRemaining.data(), NULL) < 0)
+        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startData.data(), nullptr, countRemaining.data(), nullptr) < 0)
 #else
         if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, start->data(), nullptr, countRemaining.data(), nullptr) < 0)
 #endif
@@ -808,7 +808,7 @@ Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data, const std::optional<std
         std::vector<hsize_t> startZeros(rank, 0);
 #if defined(__APPLE__)
         std::vector<unsigned long long> countVec(count->begin(), count->end());
-        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startZeros.data(), NULL, countVec.data(), NULL) < 0)
+        if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startZeros.data(), nullptr, countVec.data(), nullptr) < 0)
 #else
         if(H5Sselect_hyperslab(fileSpaceId, H5S_SELECT_SET, startZeros.data(), nullptr, count->data(), nullptr) < 0)
 #endif

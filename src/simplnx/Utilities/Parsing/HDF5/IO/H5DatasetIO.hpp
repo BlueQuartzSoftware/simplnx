@@ -359,7 +359,6 @@ public:
   Result<> close() override;
 
 protected:
-
   /**
    * @brief Opens the target HDF5 dataset.
    * @return Dataset ID, or a negative HDF5 error value.
