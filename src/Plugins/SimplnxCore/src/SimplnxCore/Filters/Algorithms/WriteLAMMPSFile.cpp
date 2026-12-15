@@ -6,14 +6,20 @@
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <fstream>
+#include <limits>
+#include <string_view>
 
 using namespace nx::core;
 
 namespace
 {
-using UllType = unsigned long long int;
-}
+constexpr int32 k_EmptyVertexGeometry = -77461;
+constexpr int32 k_InvalidBoxExtent = -77462;
+constexpr int32 k_InvalidAtomType = -77463;
+} // namespace
 
 // -----------------------------------------------------------------------------
 WriteLAMMPSFile::WriteLAMMPSFile(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, WriteLAMMPSFileInputValues* inputValues)
@@ -35,6 +41,17 @@ const std::atomic_bool& WriteLAMMPSFile::getCancel()
 // -----------------------------------------------------------------------------
 Result<> WriteLAMMPSFile::operator()()
 {
+  const auto& vertexGeom = m_DataStructure.getDataAs<VertexGeom>(m_InputValues->vertex_geom_path);
+  const AbstractDataStore<VertexGeom::SharedVertexListType::value_type>& verts = vertexGeom->getVertices()->getDataStoreRef();
+
+  const usize numVerts = verts.getNumberOfTuples();
+  // An upstream filter can report zero vertices in preflight and populate them during execution.
+  if(numVerts == 0)
+  {
+    return MakeErrorResult(k_EmptyVertexGeometry,
+                           fmt::format("Vertex Geometry '{}' has no atoms to define a simulation box. Select a geometry with at least one vertex.", m_InputValues->vertex_geom_path.toString()));
+  }
+
   // Make sure any directory path is also available as the user may have just typed
   // in a path without actually creating the full path
   Result<> createDirectoriesResult = nx::core::CreateOutputDirectories(m_InputValues->output_file.parent_path());
@@ -49,9 +66,6 @@ Result<> WriteLAMMPSFile::operator()()
     return MakeErrorResult(-77450, fmt::format("Error creating and opening output file at path: {}", m_InputValues->output_file.string()));
   }
 
-  const auto& vertexGeom = m_DataStructure.getDataAs<VertexGeom>(m_InputValues->vertex_geom_path);
-  const AbstractDataStore<VertexGeom::SharedVertexListType::value_type>& verts = vertexGeom->getVertices()->getDataStoreRef();
-
   const Int32AbstractDataStoreType& atomLabels = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->atom_labels_path)->getDataStoreRef();
 
   m_MessageHandler.sendInfoMessage("Finding Max Atom Label...");
@@ -62,32 +76,39 @@ Result<> WriteLAMMPSFile::operator()()
     {
       return {};
     }
-    int32 atomLabel = atomLabels.getValue(i);
+    const int32 atomLabel = atomLabels.getValue(i);
+    if(atomLabel < 1)
+    {
+      return MakeErrorResult(k_InvalidAtomType, fmt::format("Atom {} has type {} in '{}'. Assign a positive atom type to each vertex.", i + 1, atomLabel, m_InputValues->atom_labels_path.toString()));
+    }
     atomTypes = std::max(atomLabel, atomTypes);
   }
 
-  float xMin = 1000000000.0;
-  float xMax = 0.0;
-  float yMin = 1000000000.0;
-  float yMax = 0.0;
-  float zMin = 1000000000.0;
-  float zMax = 0.0;
-  int dummy = 0;
-
   m_MessageHandler.sendInfoMessage("Finding Min/Max Vertices...");
-  for(usize i = 0; i < verts.getNumberOfTuples(); i++)
+  std::array<float32, 3> minima = {verts.getValue(0), verts.getValue(1), verts.getValue(2)};
+  auto maxima = minima;
+  for(usize i = 1; i < numVerts; i++)
   {
     if(m_ShouldCancel)
     {
       return {};
     }
-    std::array<float32, 3> pos = {verts.getValue((i * 3) + 0), verts.getValue((i * 3) + 1), verts.getValue((i * 3) + 2)};
-    xMin = std::min(pos[0], xMin);
-    xMax = std::max(pos[0], xMax);
-    yMin = std::min(pos[1], yMin);
-    yMax = std::max(pos[1], yMax);
-    zMin = std::min(pos[2], zMin);
-    zMax = std::max(pos[2], zMax);
+    for(usize axis = 0; axis < minima.size(); axis++)
+    {
+      const float32 coordinate = verts.getValue((i * 3) + axis);
+      minima[axis] = std::min(coordinate, minima[axis]);
+      maxima[axis] = std::max(coordinate, maxima[axis]);
+    }
+  }
+
+  constexpr std::array<char, 3> k_AxisNames = {'X', 'Y', 'Z'};
+  for(usize axis = 0; axis < minima.size(); axis++)
+  {
+    if(!(minima[axis] < maxima[axis]))
+    {
+      return MakeErrorResult(k_InvalidBoxExtent, fmt::format("Vertex Geometry '{}' has no positive box width on the {} axis. Select a geometry whose atoms span a positive distance on every axis.",
+                                                             m_InputValues->vertex_geom_path.toString(), k_AxisNames[axis]));
+    }
   }
 
   m_MessageHandler.sendInfoMessage("Writing File Metadata...");
@@ -97,9 +118,13 @@ Result<> WriteLAMMPSFile::operator()()
   file << "\n";
   file << fmt::format("{} atom types\n", static_cast<long long int>(atomTypes));
   file << "\n";
-  file << fmt::format("{:f} {:f} xlo xhi\n", xMin, xMax);
-  file << fmt::format("{:f} {:f} ylo yhi\n", yMin, yMax);
-  file << fmt::format("{:f} {:f} zlo zhi\n", zMin, zMax);
+  // Fixed upper faces are exclusive in LAMMPS, which reads coordinates as doubles.
+  constexpr std::array<std::string_view, 3> k_BoundNames = {"xlo xhi", "ylo yhi", "zlo zhi"};
+  for(usize axis = 0; axis < minima.size(); axis++)
+  {
+    const float64 upper = std::nextafter(static_cast<float64>(maxima[axis]), std::numeric_limits<float64>::infinity());
+    file << fmt::format("{} {} {}\n", static_cast<float64>(minima[axis]), upper, k_BoundNames[axis]);
+  }
   file << "\n";
   file << "Atoms\n";
   file << "\n";
@@ -107,7 +132,7 @@ Result<> WriteLAMMPSFile::operator()()
   m_MessageHandler.sendInfoMessage("Exporting Data...");
   ThrottledMessageHandler progressThrottle(m_MessageHandler);
   // Write the Atom positions (Vertices)
-  usize numVerts = verts.getNumberOfTuples();
+  const int dummy = 0;
   usize increment = std::max<usize>(numVerts / 1000, 1);
   for(usize i = 0; i < numVerts; i++)
   {
@@ -120,8 +145,8 @@ Result<> WriteLAMMPSFile::operator()()
       progressThrottle.updatePercent("Exporting Data", i, numVerts);
     }
     // Write the positions to the output file
-    file << fmt::format("{} {:d} {:f} {:f} {:f} {:d} {:d} {:d}\n", i + 1LL, atomLabels.getValue(i), verts.getValue((i * 3) + 0), verts.getValue((i * 3) + 1), verts.getValue((i * 3) + 2), dummy, dummy,
-                        dummy);
+    file << fmt::format("{} {:d} {} {} {} {:d} {:d} {:d}\n", i + 1LL, atomLabels.getValue(i), static_cast<float64>(verts.getValue((i * 3) + 0)), static_cast<float64>(verts.getValue((i * 3) + 1)),
+                        static_cast<float64>(verts.getValue((i * 3) + 2)), dummy, dummy, dummy);
   }
 
   // newline at end of file
