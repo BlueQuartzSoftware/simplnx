@@ -30,10 +30,10 @@ void MeasureResidentStatistics(std::string_view request)
   Application::GetOrCreateInstance();
   const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 1);
   constexpr usize k_Count = 64000000;
-  const bool order = request == "Order";
+  const bool order = request == "Order" || request == "MedianUnique";
   const bool median = order || request == "Median";
   const bool unique = order || request == "Unique";
-  const bool mode = (order && std::is_integral_v<T>) || request == "Mode";
+  const bool mode = (request == "Order" && std::is_integral_v<T>) || request == "Mode";
   const bool masked = request == "Masked";
   const bool standardize = masked || request == "Standardize";
 
@@ -206,6 +206,13 @@ TEMPLATE_TEST_CASE("SimplnxCore::StatisticsResidentBenchmark", "[.benchmark][Sim
     SECTION("Mode")
     {
       MeasureResidentStatistics<TestType>("Mode");
+    }
+  }
+  if constexpr(std::is_same_v<TestType, uint16>)
+  {
+    SECTION("MedianUnique")
+    {
+      MeasureResidentStatistics<TestType>("MedianUnique");
     }
   }
   if constexpr(!std::is_same_v<TestType, int32>)
