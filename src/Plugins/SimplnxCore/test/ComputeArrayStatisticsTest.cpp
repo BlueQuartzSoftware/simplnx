@@ -2187,16 +2187,35 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: fixed block cancellation a
   }
 }
 
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: median ranks distinguish signed zeros but unique count does not", "[SimplnxCore][ComputeArrayStatisticsFilter]", float32, float64)
+{
+  Application::GetOrCreateInstance();
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
+  for(const bool positiveMajority : {false, true})
+  {
+    const TestType majority = positiveMajority ? 0.0F : -0.0F;
+    const std::vector<TestType> values = {1, -majority, -1, majority, majority};
+    const auto combined = RunWholeArrayCase<TestType>(execute, values, WholeArrayMask::None, true);
+    const auto medianOnly = RunWholeArrayCase<TestType>(execute, values, WholeArrayMask::None, true, false, BoolBytes::Canonical, {true, false, false});
+    CHECK(combined.unique == 3);
+    CHECK(SameBits(combined.median, static_cast<float32>(majority)));
+    CHECK(SameBits(medianOnly.median, combined.median));
+  }
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: nonfinite data stays bitwise repeatable", "[SimplnxCore][ComputeArrayStatisticsFilter][.OocStoreContract]")
 {
   unit_test::LoadPlugins();
   const auto infinity = std::numeric_limits<float32>::infinity();
-  std::vector<float32> values = MakeWholeArrayInput<float32>(513);
+  // Place distinct NaN representations across the middle ranks without prescribing a result.
+  std::vector<float32> values(513, std::bit_cast<float32>(uint32{0xffc00001}));
+  std::fill_n(values.begin(), 254, std::bit_cast<float32>(uint32{0x7fc00002}));
   values[0] = -0.0F;
-  values[1] = std::numeric_limits<float32>::quiet_NaN();
-  values[2] = 0.0F;
-  values[65] = infinity;
-  values[130] = -infinity;
+  values[1] = infinity;
+  values[257] = 0.0F;
+  values[258] = -infinity;
   std::optional<WholeArrayResult<float32>> reference;
   for(const bool serial : {true, false})
   {
@@ -2210,22 +2229,24 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: nonfinite data stays bitwi
     for(const usize bytes : {k_SeamPageBytes, 4 * k_SeamPageBytes})
     {
       const ScanSeamScope seams(bytes, k_SeamBlockTuples);
-      for(const auto scenario : unit_test::SelectAlgorithmTestScenariosForInMemoryStores())
+      for(bool disk : {false, true})
       {
-        unit_test::AlgorithmTestScope scope(scenario);
-        const auto execute = [&scope](auto& filter, auto& data, const auto& args) { return scope.executeFilter(filter, data, args); };
-        auto result = RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true);
+        const unit_test::PreferencesSentinel preferences(disk ? DataStorageMode::ForceOutOfCore : DataStorageMode::ForceInCore, 1);
+        const auto execute = [disk](auto& filter, auto& data, const auto& args) {
+          ResetAlgorithmPathExecutionCounts();
+          auto result = filter.execute(data, args);
+          const auto counts = GetAlgorithmPathExecutionCounts();
+          REQUIRE((disk ? counts.out_of_core_on_out_of_core_store : counts.in_core_on_in_memory_store) == 1);
+          return result;
+        };
+        auto result = RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true, disk);
+        const auto medianOnly = RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true, disk, BoolBytes::Canonical, {true, false, false});
+        REQUIRE(SameBits(medianOnly.median, result.median));
         if(!reference)
         {
           reference = result;
         }
         RequireBitIdentical(*reference, result);
-      }
-      if(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"))
-      {
-        const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
-        const auto execute = [](auto& filter, auto& data, const auto& args) { return filter.execute(data, args); };
-        RequireBitIdentical(*reference, RunWholeArrayCase<float32>(execute, values, WholeArrayMask::None, true, true));
       }
     }
   }
@@ -2550,6 +2571,15 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: whole-array engines on gen
     const ComputeArrayStatisticsScanWitness witness = GetComputeArrayStatisticsScanWitnessForTesting();
     REQUIRE(witness.histogram_pages > 1);
     REQUIRE(witness.standardize_pages > 1);
+  }
+
+  SECTION("Wide integer mode ties agree with resident ordering")
+  {
+    const std::vector<int32> values{3, -4, 3, 0, -4};
+    const auto disk = RunWholeArrayCase<int32>(execute, values, WholeArrayMask::None, true, true);
+    REQUIRE(disk.modes == std::vector<int32>{-4, 3});
+    const unit_test::PreferencesSentinel resident(DataStorageMode::ForceInCore, 1);
+    RequireBitIdentical(disk, RunWholeArrayCase<int32>(execute, values, WholeArrayMask::None, true));
   }
 
   SECTION("int32 two-pass engine")

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -1449,6 +1450,30 @@ void DecodeStatisticsRecord(nonstd::span<const std::byte> bytes, int32& groupId,
 }
 
 /**
+ * @brief Refines the numeric order so each floating-point representation has a distinct key.
+ * @details Reverse the negative encodings and flip the sign bit of nonnegative ones. Subtracting
+ * the key of negative infinity in unsigned arithmetic moves negative NaNs after the positive NaNs.
+ * This keeps each equivalence class of StatisticsLess contiguous, including the two signed zeros.
+ */
+template <typename T>
+auto OrderKey(T value)
+{
+  if constexpr(std::is_floating_point_v<T>)
+  {
+    static_assert(std::numeric_limits<T>::is_iec559);
+    using BitsType = std::conditional_t<sizeof(T) == sizeof(uint32), uint32, uint64>;
+    constexpr BitsType k_Sign = BitsType{1} << (std::numeric_limits<BitsType>::digits - 1);
+    constexpr BitsType k_FirstNumber = ~std::bit_cast<BitsType>(-std::numeric_limits<T>::infinity());
+    const auto bits = std::bit_cast<BitsType>(value);
+    return (bits ^ ((bits & k_Sign) != 0 ? ~BitsType{0} : k_Sign)) - k_FirstNumber;
+  }
+  else
+  {
+    return value;
+  }
+}
+
+/**
  * @brief Orders scratch records by compact group, value, then input position.
  * @tparam T Input value type.
  * @param left First serialized statistics record.
@@ -1472,11 +1497,11 @@ int32 CompareStatisticsRecords(nonstd::span<const std::byte> left, nonstd::span<
   {
     return leftGroup < rightGroup ? -1 : 1;
   }
-  if(StatisticsLess{}(leftValue, rightValue))
+  if(OrderKey(leftValue) < OrderKey(rightValue))
   {
     return -1;
   }
-  if(StatisticsLess{}(rightValue, leftValue))
+  if(OrderKey(rightValue) < OrderKey(leftValue))
   {
     return 1;
   }
@@ -1488,7 +1513,7 @@ int32 CompareStatisticsRecords(nonstd::span<const std::byte> left, nonstd::span<
 }
 
 /**
- * @brief Tests equivalence under the statistics sort order.
+ * @brief Tests numeric equivalence for counting, independent of the bit order used for median ranks.
  * @tparam T Input value type.
  * @param left First value.
  * @param right Second value.
@@ -1569,7 +1594,7 @@ Result<> ScanSortedStatisticsRuns(const IExternalSort& externalSort, usize group
       uint64 originalIndex = 0;
       const usize byteOffset = static_cast<usize>(index * k_StatisticsRecordSize<T>);
       DecodeStatisticsRecord(nonstd::span<const std::byte>(bytes.data() + byteOffset, static_cast<usize>(k_StatisticsRecordSize<T>)), group, value, originalIndex);
-      if(currentGroup.has_value() && *currentGroup == group && EquivalentStatisticsValues(currentValue, value))
+      if(currentGroup.has_value() && *currentGroup == group && OrderKey(currentValue) == OrderKey(value))
       {
         if(currentCount == std::numeric_limits<uint64>::max())
         {
@@ -2768,16 +2793,16 @@ Result<> ScanDistinctValues(usize groups, const std::atomic_bool& shouldCancel, 
       std::optional<T> next;
       uint64 frequency = 0;
       auto scan = scanGroup(group, [&](T value) {
-        if(previous && !StatisticsLess{}(*previous, value))
+        if(previous && OrderKey(*previous) >= OrderKey(value))
         {
           return;
         }
-        if(!next || StatisticsLess{}(value, *next))
+        if(!next || OrderKey(value) < OrderKey(*next))
         {
           next = value;
           frequency = 1;
         }
-        else if(EquivalentStatisticsValues(value, *next))
+        else if(OrderKey(value) == OrderKey(*next))
         {
           ++frequency;
         }
@@ -2812,13 +2837,15 @@ Result<> ResolveOrderStatistics(DataStructure& dataStructure, const ComputeArray
   auto medianUpper = std::make_unique<T[]>(inputValues.find_median ? groupCount : 0);
   std::vector<uint8> hasMedianLower(inputValues.find_median ? groupCount : 0, 0);
   std::vector<uint8> hasMedianUpper(inputValues.find_median ? groupCount : 0, 0);
+  // Median ranks use bitwise runs. Adjacent runs of numerically equivalent values count only once.
+  T previousValue{};
   const auto consumeSortedRun = [&](usize group, const T& value, uint64 runCount, uint64 runPosition) -> Result<> {
     if(runCount > std::numeric_limits<uint64>::max() - runPosition)
     {
       return MakeErrorResult(-57311, fmt::format("ComputeArrayStatistics: sorted position overflow for output group {}.", group));
     }
     const uint64 runEnd = runPosition + runCount;
-    if(inputValues.find_num_unique_values)
+    if(inputValues.find_num_unique_values && (runPosition == 0 || !EquivalentStatisticsValues(previousValue, value)))
     {
       if(uniqueCounts[group] == std::numeric_limits<int32>::max())
       {
@@ -2826,6 +2853,7 @@ Result<> ResolveOrderStatistics(DataStructure& dataStructure, const ComputeArray
                                                    std::numeric_limits<int32>::max()));
       }
       ++uniqueCounts[group];
+      previousValue = value;
     }
     if(inputValues.find_mode)
     {
@@ -2912,11 +2940,12 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
     return {};
   }
   constexpr usize k_RecordBytes = k_StatisticsRecordSize<T>;
-  bounded = bounded || input.getStoreType() == IDataStore::StoreType::OutOfCore || (mask != nullptr && mask->getStoreType() == IDataStore::StoreType::OutOfCore);
+  const bool paged = input.getStoreType() == IDataStore::StoreType::OutOfCore || (mask != nullptr && mask->getStoreType() == IDataStore::StoreType::OutOfCore);
+  bounded = bounded || paged;
   const bool external = bounded && data_store_utilities::GetIOCollection().hasExternalSortCapability();
   usize capacity = std::min(tuples, k_ChunkTuples);
   ReservationType reservation;
-  if(input.getStoreType() == IDataStore::StoreType::OutOfCore || (mask != nullptr && mask->getStoreType() == IDataStore::StoreType::OutOfCore))
+  if(paged)
   {
     const usize cost = (ResidentValues(input) == nullptr ? sizeof(T) : 0) + (mask != nullptr && ResidentValues(*mask) == nullptr ? sizeof(MaskT) : 0) + (external ? k_RecordBytes : 0);
     reservation = CacheMemoryBudgetManager::Instance().reserveWorkingMemory(capacity * cost);
@@ -2944,7 +2973,7 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
     }
     sorter = std::move(created.value());
   }
-  else if(!bounded)
+  else if(!bounded && mask != nullptr)
   {
     selected.reserve(statistics.length);
   }
@@ -2982,7 +3011,24 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
   };
 
   Result<> result;
-  if(sorter || !bounded)
+  if(!bounded && mask == nullptr)
+  {
+    throttle.reset(tuples, "Scanning order statistics");
+    if(const T* valuesPtr = ResidentValues(input))
+    {
+      selected.assign(valuesPtr, valuesPtr + tuples);
+    }
+    else
+    {
+      selected.resize(tuples);
+      result = ReadStatisticsTuples(input, 0, nonstd::span<T>(selected), inputValues.selected_array_path);
+    }
+    if(result.valid() && !shouldCancel)
+    {
+      throttle.incrementPercent(tuples);
+    }
+  }
+  else if(sorter || !bounded)
   {
     std::vector<std::byte> records(sorter ? capacity * k_RecordBytes : 0);
     result = scan([&](usize offset, usize count) -> Result<> {
@@ -3008,23 +3054,43 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
       }
       return {};
     });
-    if(result.invalid() || shouldCancel)
+  }
+  if(result.invalid() || shouldCancel)
+  {
+    return result;
+  }
+  if(sorter)
+  {
+    result = MergeResults(std::move(result), sorter->finish(shouldCancel, {}));
+  }
+  else if(!bounded)
+  {
+    const auto less = [](T left, T right) { return OrderKey(left) < OrderKey(right); };
+    if(inputValues.find_median && !inputValues.find_mode && !inputValues.find_num_unique_values)
     {
+      auto middle = selected.begin() + selected.size() / 2;
+      std::nth_element(selected.begin(), middle, selected.end(), less);
+      if(shouldCancel)
+      {
+        return result;
+      }
+      if(selected.size() % 2 == 0)
+      {
+        // The lower partition is unsorted. Its largest value is the other middle element.
+        const T lower = *std::max_element(selected.begin(), middle, less);
+        statistics.median = static_cast<float32>((static_cast<float64>(lower) + static_cast<float64>(*middle)) * 0.5);
+      }
+      else
+      {
+        statistics.median = static_cast<float32>(*middle);
+      }
       return result;
     }
-    if(sorter)
-    {
-      result = MergeResults(std::move(result), sorter->finish(shouldCancel, {}));
-    }
-    else
-    {
-      // Preserve the input order of equivalent values, as the external record index does.
-      std::stable_sort(selected.begin(), selected.end(), StatisticsLess{});
-    }
-    if(result.invalid() || shouldCancel)
-    {
-      return result;
-    }
+    std::sort(selected.begin(), selected.end(), less);
+  }
+  if(result.invalid() || shouldCancel)
+  {
+    return result;
   }
   const auto visitRuns = [&](const auto& consume) -> Result<> {
     if(sorter)
@@ -3061,7 +3127,7 @@ Result<> ComputeWholeArrayOrder(DataStructure& dataStructure, const AbstractData
     for(usize first = 0; first < selected.size() && !shouldCancel;)
     {
       usize end = first + 1;
-      while(end < selected.size() && EquivalentStatisticsValues(selected[first], selected[end]))
+      while(end < selected.size() && OrderKey(selected[first]) == OrderKey(selected[end]))
       {
         ++end;
       }

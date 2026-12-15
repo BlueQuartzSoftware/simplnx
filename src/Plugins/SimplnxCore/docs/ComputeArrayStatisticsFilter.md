@@ -69,7 +69,7 @@ For a whole array, the filter reads resident values in place and reads disk-back
 
 - For Boolean and 8-bit or 16-bit integer values, the filter counts each possible value. It combines the counts and computes statistics in value order.
 - For wider integers and floating-point values, it computes partial sums and extrema in fixed blocks of 1 MiB of input values. It combines the partial results in input order. A second pass computes the squared differences from the mean when standard deviation is requested.
-- For wider types, median, mode and unique count require additional work. A resident sort uses a copy of the selected values. Disk-backed or mixed inputs use an external sort when available. Otherwise the filter can read the data repeatedly to find successive distinct values.
+- For wider types, median, mode and unique count require additional work. For resident input, the filter copies the selected values. When median is the only order statistic, it selects the middle value or values directly. For mode or unique count, it sorts the copy once. Disk-backed or mixed inputs use an external sort when available. Otherwise the filter can read the data repeatedly to find successive distinct values.
 - Standardization uses a separate pass after the reduction buffers are released.
 
 The block boundaries and the order of addition stay the same when storage, page size, thread count or requested order statistics change. Floating-point addition rounds intermediate results. Adding block sums can therefore give a different result from adding values one at a time, especially when positive and negative values nearly cancel.
