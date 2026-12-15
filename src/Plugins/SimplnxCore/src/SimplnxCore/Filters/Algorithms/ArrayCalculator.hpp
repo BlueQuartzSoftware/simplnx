@@ -62,7 +62,8 @@ enum class CalculatorErrorCode : int
   InvalidOutputArrayType = -4037,        ///< Output element type is unsupported.
   AttributeMatrixInsertionError = -4038, ///< Output group cannot accept the calculated array.
   AmbiguousArrayName = -4039,            ///< Unquoted name resolves to multiple arrays.
-  TupleOutOfRange = -4040                ///< Selected tuple is outside its operand.
+  TupleOutOfRange = -4040,               ///< Selected tuple is outside its operand.
+  NonFiniteIntegerResult = -74041        ///< An integer output cannot represent NaN or infinity.
 };
 
 /**
@@ -73,9 +74,10 @@ enum class CalculatorErrorCode : int
  */
 enum class CalculatorWarningCode : int
 {
-  None = 0,                    ///< No warning condition.
-  NumericValueWarning = -5010, ///< Numeric input has an ambiguous interpretation.
-  AmbiguousNameWarning = -5011 ///< Name conflicts with a built-in item.
+  None = 0,                     ///< No warning condition.
+  NumericValueWarning = -5010,  ///< Numeric input has an ambiguous interpretation.
+  AmbiguousNameWarning = -5011, ///< Name conflicts with a built-in item.
+  IntegerOutputClipped = -74042 ///< At least one truncated value was outside the output range.
 };
 
 /**
@@ -262,7 +264,7 @@ public:
    * @param scalarType Selects the output element type.
    * @param units Selects trigonometric angle units.
    * @param messageHandler Receives progress after completed output chunks.
-   * @return Success, or a parsing or evaluation error.
+   * @return Success with a warning if values were clipped, or an error if parsing, evaluation or a bulk transfer fails.
    *
    * Literal tuple and component extraction uses expression-sized state. Array-valued expressions use
    * reusable bounded chunks and bulk transfers.
@@ -270,8 +272,8 @@ public:
    * Cancellation is checked before each array-valued chunk. When a checkpoint observes the signal,
    * the method returns success. Earlier output chunks remain. Later chunks are not written.
    *
-   * The current type-dispatched bulk-I/O calls do not inspect Result values. A storage failure can
-   * leave partial output without an error result.
+   * Integer output truncates toward zero before clipping. A nonfinite result stops evaluation before
+   * the scalar fill or the affected chunk is written. Previously written chunks remain in the array.
    */
   Result<> evaluateInto(DataStructure& dataStructure, const DataPath& outputPath, NumericType scalarType, CalculatorParameter::AngleUnits units, const IFilter::MessageHandler& messageHandler = {});
 

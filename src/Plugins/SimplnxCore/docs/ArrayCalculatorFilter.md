@@ -6,17 +6,32 @@ Core (Generation)
 
 ## Description
 
-This **Filter** performs calculations on **Attribute Arrays** using the mathematical expression entered by the user, referred to as the *infix expression*. Calculations follow standard mathematical order of operations rules. Parentheses may be used to influence priority. The output of the entered equation is stored as a new **Attribute Array** of a user-selected numeric type (default: double) in an **Attribute Matrix** chosen by the user.
+**Attribute Array Calculator** evaluates a mathematical expression and stores the result in a new **Attribute Array**. Use parentheses to change the order of operations.
 
 ## Usage & Syntax
 
-The user may enter any valid mathematical expression that uses numbers, operators and/or available **Attribute Arrays**.  This expression may be typed into the **Filter** or entered using the available calculator interface. The **Filter** automatically determines how many tuples and component dimensions the output array requires.  Should the entered expression use arrays, computations performed by the **Filter** are performed per tuple, i.e. each tuple has the same expression performed. Therefore, any **Attribute Arrays** used in the entered expression must have the same number of tuples. To help prevent most cases of tuple incompatibilities, the user must select an **Attribute Matrix** to serve as the source for arrays to be used in the expression. Additionally, the output array will have the same number of tuples as the arrays used in the infix expression, and must be placed in an **Attribute Matrix** that has the same number of tuples as the source **Attribute Matrix**.
+Enter numbers, operators and array names in **Infix Expression**. Select the **Attribute Matrix** that contains the input arrays. For an expression such as `A + B`, the calculator combines corresponding values in each tuple. The arrays must have matching tuple counts and component shapes.
 
-All items in the entered infix expression, including values within arrays, will be cast to doubles for computation. The resulting output will be stored using the numeric type selected by the user (default: double).
+### Choosing the output type
+
+The calculator uses Float64 for all calculations. **Output Numeric Type** controls how it stores the final result. The default is Float64. Integers with a magnitude above 2⁵³ can lose precision during calculation, even if you select Int64 or UInt64 for the output.
+
+For integer output, the calculator removes the fractional part toward zero. If the resulting integer is outside the selected range, the calculator **clips** it to the nearest limit. One warning reports the number of clipped output values across all tuples and components.
+
+| Calculated value | UInt8 output | Counts as clipped |
+| --- | --- | --- |
+| −3.5 | 0 | Yes |
+| −0.5 | 0 | No |
+| 255.9 | 255 | No |
+| 300 | 255 | Yes |
+
+Choose a type with a wider range to avoid clipping. Choose a floating-point type to retain fractions.
+
+An expression such as `sqrt(-1)` can produce NaN, and `1 / 0` can produce infinity. Floating-point output preserves these results. For integer output, the filter stops with an error that identifies the output array, type and first invalid value by its zero-based index. The index counts individual components across tuples. For example, index 5 in a three-component array means tuple 1, component 2. Correct the expression or select a floating-point type and run the filter again. Do not use partial output from a failed calculation.
 
 ### Expressions Without Arrays
 
-It is possible to enter an infix expression that does not contain any **Attribute Array**, similar to a standard calculator. In this case, the output array is simply a single numeric value that is stored in a single component, one tuple array. Because the output array will only have one tuple, it must be placed in an **Attribute Matrix** that has exactly one tuple.  If such an **Attribute Matrix** is not available in the data structure, it can be created using the Create Attribute Matrix **Filter**.
+The calculator evaluates a scalar expression such as `6 / 3` once. If the output is in an **Attribute Matrix**, each tuple receives the same value. A clipped scalar repeated across ten tuples counts as ten clipped values. Outside an Attribute Matrix, a scalar result has one tuple and one component.
 
 ### Operators
 
@@ -55,10 +70,6 @@ There are several mathematical operators available for usage in an infix express
 #### Trigonometric Operators and Degrees/Radians
 
 The direct trigonometric operators (**sin**, **cos** and **tan**) can operate on either radians or degrees, which can be selected by the user from the **Filter** interface.  Similarly, the inverse trigonometric operators (**asin**, **acos** and **atan**) will return either radians or degrees depending on the selection in the **Filter** interface. Note that by default, DREAM3D-NX **Filters** generally assume angle values are in radians. The Convert Angles to Degrees or Radians can be used to convert arrays from radians to degrees and vice versa.
-
-#### Undefined Operations and Operators Out-Of-Range
-
-This **Filter** allows for undefined operations to occur. The return values for these operations will be the same return value obtained from the utilized C/C++ function. For example, the divide by zero operation in C/C++ is undefined behavior, so the result is not guaranteed (however, most platforms will follow the IEEE floating point standard and a value of +infinity will be returned). Similarly, a domain error may occur if an operator function is used with arguments out of range. For example, entering `arcsin(-2)`, `ln(-7.34)` or `sqrt(-14.89)` results in a domain error. The return value here is again not guaranteed, but would most likely be NaN.
 
 ### Using Arrays in Expressions
 
@@ -125,11 +136,11 @@ This equation adds every element in *Array2* with every element in *Array1*.  Th
 
     6 / 3
 
-This equation divides *6* by *3* and stores the result in an array with exactly one component and one tuple.
+This equation returns the scalar value *2*.
 
     root(8, 3)
 
-This equation takes the cube root of *8* and stores the result in an array with exactly one component and one tuple.
+This equation returns the cube root of *8*, which is *2*.
 
     3 ^ Array1
 
@@ -137,12 +148,17 @@ This equation raises *3* to the power of the value stored in every component of 
 
 ### Required Input Sources
 
-- **Source Attribute Matrix** -- the Attribute Matrix that contains the input arrays referenced in the *Infix Expression*.
-- **Output Attribute Matrix** -- an existing Attribute Matrix with the matching tuple count (or with exactly one tuple, when the expression contains no arrays).
+Select existing arrays from the source Attribute Matrix. If you store an array result in another Attribute Matrix, its tuple count must match the result.
+
+## Algorithm
+
+For both in-memory and disk-backed arrays, the calculator reads and evaluates groups of tuples and writes each group together. This limits temporary storage to the values needed for the current group and expression. If an integer conversion fails, the filter skips the write for that group. Earlier groups can remain in the output.
 
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
+
++ `ArrayCalculatorExample.d3dpipeline`
 
 ## License & Copyright
 
