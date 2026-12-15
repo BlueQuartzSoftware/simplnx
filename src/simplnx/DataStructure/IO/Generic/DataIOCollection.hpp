@@ -44,8 +44,8 @@ class DataStructure;
  * @class DataIOCollection
  * @brief Owns registered storage-format managers for one Application.
  *
- * The collection always owns the built-in in-memory and HDF5 managers. Plugins
- * add optional managers during application setup. Map iteration defines the
+ * The collection always owns the built-in in-memory and HDF5 managers. Setup
+ * functions and plugins add optional managers. Map iteration defines the
  * fallback order for capabilities and recovery overrides.
  *
  * ArrayCreationUtilities resolves storage policy before factory creation. The
@@ -85,6 +85,11 @@ public:
   using EagerLoadFncType = std::function<Result<>(DataStructure& dataStructure, const DataPath& path)>;
 
   /**
+   * @brief Names a function that registers managers or format labels on a new collection.
+   */
+  using SetupFunctionType = std::function<void(DataIOCollection& collection)>;
+
+  /**
    * @brief Labels automatic format resolution.
    */
   static constexpr const char* k_AutomaticDisplayName = "Automatic";
@@ -95,7 +100,22 @@ public:
   static constexpr const char* k_InMemoryDisplayName = "In Memory";
 
   /**
-   * @brief Creates the built-in in-memory and HDF5 managers.
+   * @brief Adds a function that each collection created afterward runs in its constructor.
+   * @param setupFunction Function that registers managers or format labels on the new collection.
+   *
+   * A program uses this to add a storage format without creating the Application first, for example from a
+   * file-scope initializer. The Application then gets the format when it creates its collection. Collections that
+   * already exist do not run the function. Adding a function is not synchronized with collection creation, so add
+   * every function before any thread creates a collection.
+   *
+   * The Application runs the functions while it constructs itself, before it loads preferences, so a setup function
+   * must not use the Application.
+   */
+  static void AddSetupFunction(SetupFunctionType setupFunction);
+
+  /**
+   * @brief Creates the built-in in-memory and HDF5 managers, then runs the added setup functions in the order they
+   * were added.
    */
   DataIOCollection();
 

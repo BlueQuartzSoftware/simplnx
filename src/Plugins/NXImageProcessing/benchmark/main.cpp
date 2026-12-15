@@ -266,8 +266,8 @@ int main(int argc, char** argv)
     fmt::print("WARNING: one or more plugins failed to load from '{}': {}\n", std::string(SIMPLNX_BUILD_DIR), FirstErrorMessage(loadResult.errors()));
   }
 
-  // An out-of-core build registers its disk-backed store before main() runs. Without one, `--mode ooc` skips the
-  // out-of-core timings.
+  // An out-of-core build registers its disk-backed store when the Application creates its storage collection. Without
+  // one, `--mode ooc` skips the out-of-core timings.
   fmt::print("Out-of-core store registered: {}\n", app->getIOCollection().anyManagerFinalizesImport() ? "yes" : "no");
 
   // --- Select filters. ---
