@@ -15,8 +15,9 @@
 #include "simplnx/Filter/Actions/UpdateImageGeomAction.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <EbsdLib/IO/HKL/CtfFields.h>
 #include <EbsdLib/IO/HKL/H5CtfVolumeReader.h>
@@ -26,6 +27,8 @@
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <EbsdLib/IO/TSL/H5AngVolumeReader.h>
+
+#include <mutex>
 
 using namespace nx::core;
 
@@ -121,17 +124,36 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   ebsdlib::H5EbsdVolumeReader::Pointer reader = ebsdlib::H5EbsdVolumeReader::New();
   reader->setFileName(pReadH5EbsdFilterValue.input_file_path);
-  int32_t err = reader->readVolumeInfo();
-  if(err < 0)
+  std::array<int64, 3> dims{};
+  CreateImageGeometryAction::SpacingType spacing = {1.0F, 1.0F, 1.0F};
+  int32 zStart = 0;
+  int32 zEnd = 0;
+  int32 numPhases = 0;
+  std::string manufacturer;
+  float32 sampleTransAngle = 0;
+  std::array<float32, 3> sampleTransAxis{};
   {
-    // This really should have been hit during the parameter validation... but just in case.
-    preflightUpdatedValues.push_back({"ERROR:", fmt::format("Could not read input file {}", pReadH5EbsdFilterValue.input_file_path)});
-    return {.output_actions = MakeErrorResult<OutputActions>(-67500, fmt::format("Could not read input file '{}'", pReadH5EbsdFilterValue.input_file_path)),
-            .output_values = std::move(preflightUpdatedValues)};
+    // Volume getters can read the file if the EbsdLib cache is empty.
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    if(reader->readVolumeInfo() < 0)
+    {
+      // This really should have been hit during the parameter validation... but just in case.
+      preflightUpdatedValues.push_back({"ERROR:", fmt::format("Could not read input file {}", pReadH5EbsdFilterValue.input_file_path)});
+      return {.output_actions = MakeErrorResult<OutputActions>(-67500, fmt::format("Could not read input file '{}'", pReadH5EbsdFilterValue.input_file_path)),
+              .output_values = std::move(preflightUpdatedValues)};
+    }
+    reader->getDims(dims[0], dims[1], dims[2]);
+    reader->getSpacing(spacing.at(0), spacing.at(1), spacing.at(2));
+    zStart = reader->getZStart();
+    zEnd = reader->getZEnd();
+    numPhases = reader->getNumPhases();
+    manufacturer = reader->getManufacturer();
+    if(pReadH5EbsdFilterValue.use_recommended_transform)
+    {
+      sampleTransAngle = reader->getSampleTransformationAngle();
+      sampleTransAxis = reader->getSampleTransformationAxis();
+    }
   }
-
-  std::vector<int64_t> dims = {0, 0, 0};
-  reader->getDims(dims.at(0), dims.at(1), dims.at(2));
 
   for(usize axis = 0; axis < 2; ++axis)
   {
@@ -141,23 +163,21 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     }
   }
 
-  if(pReadH5EbsdFilterValue.start_slice < reader->getZStart() || pReadH5EbsdFilterValue.end_slice > reader->getZEnd())
+  if(pReadH5EbsdFilterValue.start_slice < zStart || pReadH5EbsdFilterValue.end_slice > zEnd)
   {
     return MakePreflightErrorResult(ebsd_reader_utilities::k_SliceRangeOutsideFile,
                                     fmt::format("File '{}' has slice range [{}, {}], but selected slices are [{}, {}]. Select slices within the file range.", pReadH5EbsdFilterValue.input_file_path,
-                                                reader->getZStart(), reader->getZEnd(), pReadH5EbsdFilterValue.start_slice, pReadH5EbsdFilterValue.end_slice));
+                                                zStart, zEnd, pReadH5EbsdFilterValue.start_slice, pReadH5EbsdFilterValue.end_slice));
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(dims[0]), static_cast<size_t>(dims[1]),
                                                             static_cast<size_t>(static_cast<int64>(pReadH5EbsdFilterValue.end_slice) - static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + 1)};
   std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
 
-  CreateImageGeometryAction::SpacingType spacing = {1.0F, 1.0F, 1.0F};
-  reader->getSpacing(spacing.at(0), spacing.at(1), spacing.at(2));
   // Validate the active transform before calculating bounds or creating origin actions.
-  if(pReadH5EbsdFilterValue.use_recommended_transform && reader->getSampleTransformationAngle() > 0)
+  if(sampleTransAngle > 0)
   {
-    const auto axis = reader->getSampleTransformationAxis();
+    const auto& axis = sampleTransAxis;
     const auto normalizedAxis = FloatVec3Type(axis[0], axis[1], axis[2]).normalize();
     const float32 norm = normalizedAxis.magnitude();
     if(!std::isfinite(norm) || norm == 0)
@@ -178,7 +198,6 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
       std::make_unique<CreateImageGeometryAction>(imageGeomPath, imageGeomDims, origin, spacing, pCellAttributeMatrixNameValue, IGeometry::LengthUnit::Micrometer));
 
   ebsdlib::OEM mManufacturer = {ebsdlib::OEM::Unknown};
-  std::string manufacturer = reader->getManufacturer();
   if(manufacturer == ebsdlib::Ang::Manufacturer)
   {
     mManufacturer = ebsdlib::OEM::EDAX;
@@ -201,6 +220,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     eulerSourceNames = {ebsdlib::Ang::Phi1, ebsdlib::Ang::Phi, ebsdlib::Ang::Phi2};
     phaseSourceName = ebsdlib::Ang::PhaseData;
 
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
     if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5AngVolumeReader>(dynamic_cast<ebsdlib::H5AngVolumeReader&>(*reader.get()), preflightUpdatedValues);
        phaseResult.invalid())
@@ -222,6 +242,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     // The Oxford Euler correction reads the phase of each cell, so Euler Angles also needs the phase dataset.
     eulerSourceNames = {ebsdlib::Ctf::Euler1, ebsdlib::Ctf::Euler2, ebsdlib::Ctf::Euler3, ebsdlib::Ctf::Phase};
     phaseSourceName = ebsdlib::Ctf::Phase;
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     ebsd_reader_utilities::GeneratePreflightScanInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues, FloatVec3Type(spacing));
     if(auto phaseResult = ebsd_reader_utilities::GeneratePreflightPhaseInformation<ebsdlib::H5CtfVolumeReader>(dynamic_cast<ebsdlib::H5CtfVolumeReader&>(*reader.get()), preflightUpdatedValues);
        phaseResult.invalid())
@@ -248,7 +269,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   // Check which selected slices hold each selected array. An optional array that no selected slice holds is not
   // created. An array that only some of the selected slices hold is an error, because the other slices would be left
   // without data. The datasets that Euler Angles and Phases are read from are required in every selected slice.
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(pReadH5EbsdFilterValue.input_file_path);
   if(!file.isValid())
   {
     return MakePreflightErrorResult(k_CannotOpenFileForArrayCheck, fmt::format("Could not open '{}' to check which selected slices hold the selected arrays.", pReadH5EbsdFilterValue.input_file_path));
@@ -262,7 +283,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     for(usize offset = 0; offset < imageGeomDims[2]; ++offset)
     {
       const int64 slice = static_cast<int64>(pReadH5EbsdFilterValue.start_slice) + static_cast<int64>(offset);
-      if(!hdf5::DatasetIO(file.getId(), fmt::format("{}/{}/{}", slice, ebsdlib::H5Ebsd::Data.view(), datasetName)).exists())
+      if(!hdf5::H5DatasetIO(file.getId(), fmt::format("{}/{}/{}", slice, ebsdlib::H5Ebsd::Data.view(), datasetName)).exists())
       {
         if(missingCount == 0)
         {
@@ -364,7 +385,7 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   // Now create the Ensemble arrays for the XTal Structures, Material Names and LatticeConstants
   cDims[0] = 1;
-  tupleDims = {static_cast<size_t>(reader->getNumPhases() + 1)};
+  tupleDims = {static_cast<usize>(numPhases + 1)};
   if(tupleDims[0] == 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
@@ -397,21 +418,15 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
     resultOutputActions.value().appendAction(std::move(action));
   }
 
-  if(pReadH5EbsdFilterValue.use_recommended_transform)
+  if(sampleTransAngle > 0)
   {
-    auto sampleTransAngle = reader->getSampleTransformationAngle();
-    if(sampleTransAngle > 0)
-    {
-      auto sampleTransAxis = reader->getSampleTransformationAxis();
-      const std::vector<float32> rotAxisAngle = {sampleTransAxis[0], sampleTransAxis[1], sampleTransAxis[2], sampleTransAngle};
-      image_rotation_utilities::Matrix4fRType rotationMatrix = image_rotation_utilities::GenerateRotationTransformationMatrix(rotAxisAngle);
-      std::array<float32, 6> arr{
-          origin[0], origin[1], origin[2], origin[0] + (imageGeomDims[0] * spacing[0]), origin[1] + (imageGeomDims[1] * spacing[1]), origin[2] + (imageGeomDims[2] * spacing[2])};
-      BoundingBox3DfType boundingBox = BoundingBox3DfType(arr);
-      auto minMaxCoords = image_rotation_utilities::DetermineMinMaxCoords(boundingBox, rotationMatrix);
-      FloatVec3Type transformedOrigin = {minMaxCoords[0], minMaxCoords[2], minMaxCoords[4]};
-      resultOutputActions.value().appendAction(std::make_unique<UpdateImageGeomAction>(transformedOrigin, spacing, imageGeomPath));
-    }
+    const std::vector<float32> rotAxisAngle = {sampleTransAxis[0], sampleTransAxis[1], sampleTransAxis[2], sampleTransAngle};
+    image_rotation_utilities::Matrix4fRType rotationMatrix = image_rotation_utilities::GenerateRotationTransformationMatrix(rotAxisAngle);
+    std::array<float32, 6> arr{origin[0], origin[1], origin[2], origin[0] + (imageGeomDims[0] * spacing[0]), origin[1] + (imageGeomDims[1] * spacing[1]), origin[2] + (imageGeomDims[2] * spacing[2])};
+    BoundingBox3DfType boundingBox = BoundingBox3DfType(arr);
+    auto minMaxCoords = image_rotation_utilities::DetermineMinMaxCoords(boundingBox, rotationMatrix);
+    FloatVec3Type transformedOrigin = {minMaxCoords[0], minMaxCoords[2], minMaxCoords[4]};
+    resultOutputActions.value().appendAction(std::make_unique<UpdateImageGeomAction>(transformedOrigin, spacing, imageGeomPath));
   }
 
   // Return both the resultOutputActions and the preflightUpdatedValues via std::move()

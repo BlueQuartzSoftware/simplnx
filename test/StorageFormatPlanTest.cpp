@@ -27,7 +27,8 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 #include <algorithm>
 #include <iterator>
@@ -143,7 +144,12 @@ struct ScopedTempFile
   {
   }
 
-  ~ScopedTempFile()
+  ScopedTempFile(const ScopedTempFile&) = delete;
+  ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+  ScopedTempFile(ScopedTempFile&&) = delete;
+  ScopedTempFile& operator=(ScopedTempFile&&) = delete;
+
+  ~ScopedTempFile() noexcept
   {
     std::error_code errorCode;
     fs::remove(path, errorCode);
@@ -154,7 +160,7 @@ struct ScopedTempFile
 
 void CreateLargeMetadataFile(const fs::path& filePath)
 {
-  hdf5::FileIO fileWriter = hdf5::FileIO::WriteFile(filePath);
+  hdf5::H5FileIO fileWriter = hdf5::H5FileIO::WriteFile(filePath);
   REQUIRE(fileWriter.isValid());
   auto fileWriterFileVersionWriteResult = fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(fileWriterFileVersionWriteResult);
@@ -163,23 +169,21 @@ void CreateLargeMetadataFile(const fs::path& filePath)
   auto dataStructureGroupNextIdWriteResult = dataStructureGroup.writeScalarAttribute(constants::k_NextIdTag, DataObject::IdType{2});
   SIMPLNX_RESULT_REQUIRE_VALID(dataStructureGroupNextIdWriteResult);
 
+  const auto groupId = dataStructureGroup.getId();
   {
     std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     const std::array<hsize_t, 1> dimensions{static_cast<hsize_t>(k_LogicalBytes)};
     const std::array<hsize_t, 1> chunkDimensions{1024ULL * 1024};
-    const hid_t dataspaceId = H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr);
-    REQUIRE(dataspaceId >= 0);
-    auto dataspaceGuard = MakeScopeGuard([dataspaceId]() noexcept { H5Sclose(dataspaceId); });
-    const hid_t propertyListId = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(propertyListId >= 0);
-    auto propertyListGuard = MakeScopeGuard([propertyListId]() noexcept { H5Pclose(propertyListId); });
-    REQUIRE(H5Pset_chunk(propertyListId, static_cast<int>(chunkDimensions.size()), chunkDimensions.data()) >= 0);
-    REQUIRE(H5Pset_alloc_time(propertyListId, H5D_ALLOC_TIME_LATE) >= 0);
-    REQUIRE(H5Pset_fill_time(propertyListId, H5D_FILL_TIME_NEVER) >= 0);
-    const hid_t datasetId = H5Dcreate2(dataStructureGroup.getId(), k_LargeArrayName.c_str(), H5T_NATIVE_UINT8, dataspaceId, H5P_DEFAULT, propertyListId, H5P_DEFAULT);
-    REQUIRE(datasetId >= 0);
-    auto datasetGuard = MakeScopeGuard([datasetId]() noexcept { H5Dclose(datasetId); });
-    REQUIRE(H5Dget_storage_size(datasetId) == 0);
+    hdf5::DataspaceIdHandle dataspaceId{H5Screate_simple(static_cast<int>(dimensions.size()), dimensions.data(), nullptr)};
+    REQUIRE(dataspaceId.get() >= 0);
+    hdf5::PropertyListIdHandle propertyListId{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(propertyListId.get() >= 0);
+    REQUIRE(H5Pset_chunk(propertyListId.get(), static_cast<int>(chunkDimensions.size()), chunkDimensions.data()) >= 0);
+    REQUIRE(H5Pset_alloc_time(propertyListId.get(), H5D_ALLOC_TIME_LATE) >= 0);
+    REQUIRE(H5Pset_fill_time(propertyListId.get(), H5D_FILL_TIME_NEVER) >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dcreate2(groupId, k_LargeArrayName.c_str(), H5T_NATIVE_UINT8, dataspaceId.get(), H5P_DEFAULT, propertyListId.get(), H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    REQUIRE(H5Dget_storage_size(datasetId.get()) == 0);
   }
 
   auto datasetWriter = dataStructureGroup.openDataset(k_LargeArrayName.str());
@@ -563,24 +567,22 @@ Int32ArrayType* CreateImportPolicyArray(DataStructure& dataStructure, const Data
  * @param expected Supplies literal values independent of import output.
  */
 template <usize Count>
-void CheckImportPolicyFileArray(const hdf5::FileIO& fileReader, const DataPath& path, const std::array<int32, Count>& expected)
+void CheckImportPolicyFileArray(const hdf5::H5FileIO& fileReader, const DataPath& path, const std::array<int32, Count>& expected)
 {
   const auto fileId = fileReader.getId();
   const std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
   const std::string datasetPath = "/DataStructure/" + path.toString();
-  const hid_t datasetId = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
-  REQUIRE(datasetId >= 0);
-  const auto datasetGuard = MakeScopeGuard([datasetId]() noexcept { H5Dclose(datasetId); });
-  const hid_t spaceId = H5Dget_space(datasetId);
-  REQUIRE(spaceId >= 0);
-  const auto spaceGuard = MakeScopeGuard([spaceId]() noexcept { H5Sclose(spaceId); });
-  REQUIRE(H5Sget_simple_extent_ndims(spaceId) == 2);
-  REQUIRE(H5Sget_simple_extent_npoints(spaceId) == static_cast<hssize_t>(Count));
+  hdf5::DatasetIdHandle datasetId{H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT)};
+  REQUIRE(datasetId.get() >= 0);
+  hdf5::DataspaceIdHandle spaceId{H5Dget_space(datasetId.get())};
+  REQUIRE(spaceId.get() >= 0);
+  REQUIRE(H5Sget_simple_extent_ndims(spaceId.get()) == 2);
+  REQUIRE(H5Sget_simple_extent_npoints(spaceId.get()) == static_cast<hssize_t>(Count));
   std::array<hsize_t, 2> dimensions{};
-  REQUIRE(H5Sget_simple_extent_dims(spaceId, dimensions.data(), nullptr) == 2);
+  REQUIRE(H5Sget_simple_extent_dims(spaceId.get(), dimensions.data(), nullptr) == 2);
   REQUIRE(dimensions == std::array<hsize_t, 2>{Count, 1});
   std::array<int32, Count> actual{};
-  REQUIRE(H5Dread(datasetId, H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, actual.data()) >= 0);
+  REQUIRE(H5Dread(datasetId.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, actual.data()) >= 0);
   REQUIRE(actual == expected);
 }
 
@@ -596,7 +598,7 @@ void WriteImportPolicyFile(const fs::path& path)
   const auto writeResult = dream3d::WriteFile(path, source);
   SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   {
-    const auto fileReader = hdf5::FileIO::ReadFile(path);
+    const auto fileReader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(fileReader.isValid());
     CheckImportPolicyFileArray(fileReader, k_ImportPolicyFirst, k_ImportPolicyFirstValues);
     CheckImportPolicyFileArray(fileReader, k_ImportPolicySecond, k_ImportPolicySecondValues);
@@ -1285,10 +1287,10 @@ class C8SingleImportFinalizer : public IDataIOManager
 public:
   C8SingleImportFinalizer() = default;
   ~C8SingleImportFinalizer() override = default;
-  C8SingleImportFinalizer(const C8SingleImportFinalizer&) = default;
-  C8SingleImportFinalizer(C8SingleImportFinalizer&&) = default;
-  C8SingleImportFinalizer& operator=(const C8SingleImportFinalizer&) = default;
-  C8SingleImportFinalizer& operator=(C8SingleImportFinalizer&&) = default;
+  C8SingleImportFinalizer(const C8SingleImportFinalizer&) = delete;
+  C8SingleImportFinalizer(C8SingleImportFinalizer&&) = delete;
+  C8SingleImportFinalizer& operator=(const C8SingleImportFinalizer&) = delete;
+  C8SingleImportFinalizer& operator=(C8SingleImportFinalizer&&) = delete;
 
   bool active = false;
   bool fail_on_second_leaf = false;
@@ -1320,7 +1322,7 @@ public:
    * @param reader Supplies the closed-and-reopened source fixture.
    * @return Completed-read warning or the deliberate second-leaf or duplicate-call error.
    */
-  Result<> onImportFinalize(DataStructure& structure, const std::vector<DataPath>& paths, const hdf5::FileIO& reader) override
+  Result<> onImportFinalize(DataStructure& structure, const std::vector<DataPath>& paths, const hdf5::H5FileIO& reader) override
   {
     ++calls;
     if(calls != 1)
@@ -1426,7 +1428,7 @@ void WriteC8FinalizerFile(const fs::path& path)
   auto write = dream3d::WriteFile(path, source);
   SIMPLNX_RESULT_REQUIRE_VALID(write);
   {
-    const auto reader = hdf5::FileIO::ReadFile(path);
+    const auto reader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(reader.isValid());
     CheckImportPolicyFileArray(reader, k_ImportPolicyFirst, k_ImportPolicyFirstValues);
     CheckImportPolicyFileArray(reader, k_ImportPolicySecond, k_ImportPolicySecondValues);
@@ -1443,7 +1445,7 @@ void WriteC8FinalizerFile(const fs::path& path)
 void WriteC8LegacyPlanWarningFile(const fs::path& path)
 {
   {
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     REQUIRE(file.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str()).valid());
     auto containers = file.createGroup("DataContainers");
@@ -1464,26 +1466,24 @@ void WriteC8LegacyPlanWarningFile(const fs::path& path)
     REQUIRE(unsupported.writeStringAttribute(constants::k_ObjectTypeTag, "UnsupportedLegacyObject").valid());
   }
   {
-    const auto reader = hdf5::FileIO::ReadFile(path);
+    const auto reader = hdf5::H5FileIO::ReadFile(path);
     REQUIRE(reader.isValid());
     const auto fileId = reader.getId();
     const std::lock_guard lock(hdf5::support::ApiLock());
     for(const std::string name : {"First", "Second"})
     {
       const std::string datasetPath = "/DataContainers/PlanContainer/CellData/" + name;
-      const hid_t dataset = H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT);
-      REQUIRE(dataset >= 0);
-      const auto datasetGuard = MakeScopeGuard([dataset]() noexcept { H5Dclose(dataset); });
-      const hid_t space = H5Dget_space(dataset);
-      REQUIRE(space >= 0);
-      const auto spaceGuard = MakeScopeGuard([space]() noexcept { H5Sclose(space); });
-      REQUIRE(H5Sget_simple_extent_ndims(space) == 2);
-      REQUIRE(H5Sget_simple_extent_npoints(space) == 3);
+      hdf5::DatasetIdHandle dataset{H5Dopen2(fileId, datasetPath.c_str(), H5P_DEFAULT)};
+      REQUIRE(dataset.get() >= 0);
+      hdf5::DataspaceIdHandle space{H5Dget_space(dataset.get())};
+      REQUIRE(space.get() >= 0);
+      REQUIRE(H5Sget_simple_extent_ndims(space.get()) == 2);
+      REQUIRE(H5Sget_simple_extent_npoints(space.get()) == 3);
       std::array<hsize_t, 2> shape{};
-      REQUIRE(H5Sget_simple_extent_dims(space, shape.data(), nullptr) == 2);
+      REQUIRE(H5Sget_simple_extent_dims(space.get(), shape.data(), nullptr) == 2);
       REQUIRE(shape == std::array<hsize_t, 2>{3, 1});
       std::array<int32, 3> values{};
-      REQUIRE(H5Dread(dataset, H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+      REQUIRE(H5Dread(dataset.get(), H5T_NATIVE_INT32, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
       const std::array<int32, 3> expected = name == "First" ? std::array<int32, 3>{11, -4, 6} : std::array<int32, 3>{27, 0, -19};
       REQUIRE(values == expected);
     }
@@ -1576,7 +1576,7 @@ TEST_CASE("C8 single active finalizer observes complete plans and exact leaves o
   CHECK(stringsPtr->values() == std::vector<std::string>{"first", "last"});
   CHECK(destination.getAllDataPaths().size() == 6);
   const auto idsBeforeDuplicate = destination.getAllDataObjectIds();
-  const auto reader = hdf5::FileIO::ReadFile(context.file.path);
+  const auto reader = hdf5::H5FileIO::ReadFile(context.file.path);
   auto duplicate = manager->onImportFinalize(destination, manager->expected_leaves, reader);
   REQUIRE(duplicate.invalid());
   REQUIRE(duplicate.errors().size() == 1);

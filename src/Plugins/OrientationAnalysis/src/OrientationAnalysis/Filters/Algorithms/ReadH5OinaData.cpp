@@ -4,16 +4,18 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/ProgressEstimator.hpp"
 
 #include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <array>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -48,13 +50,14 @@ const std::vector<std::pair<std::string, usize>> k_RequiredDataSets = {
  */
 Result<> ValidateDataSetExtents(const std::filesystem::path& filePath, const std::string& scanName, usize totalPoints)
 {
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   hid_t fileId = H5Support::H5Utilities::openFile(filePath.string(), true);
   if(fileId < 0)
   {
     return MakeErrorResult(
         -34971, fmt::format("The file '{}' could not be reopened to verify the extents of scan '{}'. The file may have been moved or changed since preflight.", filePath.string(), scanName));
   }
-  H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
 
   const std::string dataGroupPath = fmt::format("/{}/{}/{}", scanName, ebsdlib::H5OINA::EBSD, ebsdlib::H5OINA::Data);
   for(const auto& [dataSetName, componentCount] : k_RequiredDataSets)

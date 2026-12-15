@@ -1,10 +1,12 @@
 #pragma once
 
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Utilities/MemoryUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <H5Ipublic.h>
@@ -32,24 +34,6 @@
 // #define H5_USE_110_API
 
 /**
- * @def HDF_ERROR_HANDLER_OFF
- * @brief Saves and disables the HDF5 error callback in the current scope.
- *
- * HDF_ERROR_HANDLER_ON must run in the same scope to restore the saved callback.
- */
-#define HDF_ERROR_HANDLER_OFF                                                                                                                                                                          \
-  herr_t (*_oldHDF_error_func)(hid_t, void*);                                                                                                                                                          \
-  void* _oldHDF_error_client_data;                                                                                                                                                                     \
-  H5Eget_auto(H5E_DEFAULT, &_oldHDF_error_func, &_oldHDF_error_client_data);                                                                                                                           \
-  H5Eset_auto(H5E_DEFAULT, nullptr, nullptr);
-
-/**
- * @def HDF_ERROR_HANDLER_ON
- * @brief Restores the HDF5 error callback saved by HDF_ERROR_HANDLER_OFF.
- */
-#define HDF_ERROR_HANDLER_ON H5Eset_auto(H5E_DEFAULT, _oldHDF_error_func, _oldHDF_error_client_data);
-
-/**
  * @namespace nx::core::HDF5
  * @brief Contains HDF5 parsing and I/O utilities.
  */
@@ -60,6 +44,14 @@
  */
 namespace nx::core::hdf5::support
 {
+/**
+ * @brief Maps an HDF5 datatype to its simplnx type.
+ * @param typeId The HDF5 datatype id.
+ * @return The matching type, or Type::unknown for an invalid id or a type other than a supported native integer, float or double.
+ * @pre The caller holds support::ApiLock(). hdf5::GetTypeFromId() takes the HDF5 lock itself.
+ */
+Type SIMPLNX_EXPORT GetTypeFromIdLocked(hid_t typeId);
+
 /**
  * @brief Tests whether a named child is an HDF5 group.
  * @param nodeId HDF5 location that contains objectName.
@@ -239,9 +231,9 @@ std::string SIMPLNX_EXPORT GetObjectPath(hid_t locationId);
  *
  * @param locationId Valid HDF5 file or group identifier.
  * @param datasetName Dataset path.
- * @return Owned data-type identifier, or a negative HDF5 error.
+ * @return Owned data-type identifier, or a negative error if opening, querying or closing the dataset failed.
  *
- * The caller must close a nonnegative result with H5Tclose().
+ * Takes support::ApiLock(). Hold a positive result in a DatatypeIdHandle, and close or destroy the handle while holding the HDF5 lock.
  */
 hid_t SIMPLNX_EXPORT GetDatasetType(hid_t locationId, const std::string& datasetName);
 
@@ -252,6 +244,9 @@ hid_t SIMPLNX_EXPORT GetDatasetType(hid_t locationId, const std::string& dataset
  */
 std::string SIMPLNX_EXPORT StringForHDFType(hid_t dataTypeIdentifier);
 
+/** @brief Returns the native type name. The caller holds ApiLock(). */
+std::string StringForHDFTypeLocked(hid_t dataTypeIdentifier);
+
 /**
  * @brief Returns the symbolic name for an HDF5 filter.
  * @param id HDF5 filter identifier.
@@ -260,3 +255,23 @@ std::string SIMPLNX_EXPORT StringForHDFType(hid_t dataTypeIdentifier);
 std::string SIMPLNX_EXPORT GetNameFromFilterType(H5Z_filter_t id);
 
 } // namespace nx::core::hdf5::support
+
+namespace nx::core::hdf5
+{
+/**
+ * @brief Closes a handle under ApiLock() when it spans separately locked operations.
+ * @pre Declare the guard after the handle, outside any HDF5 critical section.
+ * @note Check close() explicitly under the lock when success depends on it. The guard retries a retained id.
+ */
+template <typename HandleT>
+[[nodiscard]] auto MakeH5CloseGuard(HandleT& handle)
+{
+  return MakeScopeGuard([&handle]() noexcept {
+    if(handle.isValid())
+    {
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      handle.closeAndRelease();
+    }
+  });
+}
+} // namespace nx::core::hdf5

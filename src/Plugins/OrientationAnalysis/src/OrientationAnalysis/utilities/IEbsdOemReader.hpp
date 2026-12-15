@@ -176,7 +176,7 @@ public:
         return MakeErrorResult(ebsd_reader_utilities::k_OemDestinationMismatch, fmt::format("File '{}' has 0 selected scans. Select at least one scan and run preflight.", m_Reader->getFileName()));
       }
       // EbsdLib can reorder pattern buffers during readFile, so check metadata first.
-      if(const int32 err = m_Reader->readHeaderOnly(); err < 0)
+      if(const int32 err = ebsd_reader_utilities::ReadOemHeader(*m_Reader); err < 0)
       {
         return MakeErrorResult(k_ScanHeaderReadError, fmt::format("Could not read the header of scan '{}' in file '{}': {}", scanName, m_Reader->getFileName(), m_Reader->getErrorMessage()));
       }
@@ -226,7 +226,7 @@ public:
       }
     }
 
-    if(const int32 err = m_Reader->readFile(); err < 0)
+    if(const int32 err = ebsd_reader_utilities::ReadOemFile(*m_Reader); err < 0)
     {
       return MakeErrorResult(k_ScanReadError, fmt::format("Attempting to read scan '{}' from file '{}' produced an error from the '{}' class.\n  Error Code: {}\n  Message: {}", scanName,
                                                           m_Reader->getFileName(), m_Reader->getNameOfClass(), m_Reader->getErrorCode(), m_Reader->getErrorMessage()));
@@ -359,7 +359,7 @@ private:
     first->setFileName(m_Reader->getFileName());
     first->setHDF5Path(m_InputValues->selected_scan_names.scan_names.front());
     first->setReadPatternData(m_InputValues->read_pattern_data);
-    if(const int32 err = first->readHeaderOnly(); err < 0)
+    if(const int32 err = ebsd_reader_utilities::ReadOemHeader(*first); err < 0)
     {
       return MakeErrorResult(k_FirstScanHeaderReadError,
                              fmt::format("Could not read the header of the first selected scan '{}' in file '{}': {}", first->getHDF5Path(), first->getFileName(), first->getErrorMessage()));

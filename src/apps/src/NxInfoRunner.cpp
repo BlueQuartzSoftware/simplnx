@@ -9,9 +9,9 @@
 #include "simplnx/Parameters/Dream3dImportParameter.hpp"
 #include "simplnx/SIMPLNXVersion.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
-#include <H5Epublic.h>
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
 
@@ -73,47 +73,6 @@ struct CliOptions
   std::optional<std::string> dump_flag;
   std::optional<std::string> output_flag;
   std::optional<std::string> format_flag;
-};
-
-/**
- * @class ScopedHdf5ErrorHandler
- * @brief Suppresses native HDF5 diagnostics and restores the prior handler.
- */
-class ScopedHdf5ErrorHandler
-{
-public:
-  /**
-   * @brief Saves and disables the current thread's HDF5 error handler.
-   */
-  ScopedHdf5ErrorHandler()
-  : m_IsActive(H5Eget_auto2(H5E_DEFAULT, &m_ErrorFunction, &m_ClientDataPtr) >= 0)
-  {
-    if(m_IsActive && H5Eset_auto2(H5E_DEFAULT, nullptr, nullptr) < 0)
-    {
-      m_IsActive = false;
-    }
-  }
-
-  /**
-   * @brief Restores the saved HDF5 error handler.
-   */
-  ~ScopedHdf5ErrorHandler() noexcept
-  {
-    if(m_IsActive)
-    {
-      H5Eset_auto2(H5E_DEFAULT, m_ErrorFunction, m_ClientDataPtr);
-    }
-  }
-
-  ScopedHdf5ErrorHandler(const ScopedHdf5ErrorHandler&) = delete;
-  ScopedHdf5ErrorHandler(ScopedHdf5ErrorHandler&&) = delete;
-  ScopedHdf5ErrorHandler& operator=(const ScopedHdf5ErrorHandler&) = delete;
-  ScopedHdf5ErrorHandler& operator=(ScopedHdf5ErrorHandler&&) = delete;
-
-private:
-  H5E_auto2_t m_ErrorFunction = nullptr;
-  void* m_ClientDataPtr = nullptr;
-  bool m_IsActive = false;
 };
 
 /**
@@ -463,7 +422,9 @@ int RunDumpDataStructure(const CliOptions& options, OutputStreams streams, const
   loadPluginsFunction(streams.error.get());
 
   const Result<DataStructure> readResult = [&options] {
-    const ScopedHdf5ErrorHandler scopedHdf5ErrorHandler;
+    // The import calls functions that take support::ApiLock(), so run it outside the HDF5 lock.
+    // It silences HDF5 errors for the whole import. nxinfo runs no other HDF5 work at this point.
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     auto result = dream3d::ImportDataStructureFromFile(options.input_file, /*preflight=*/true);
     if(result.invalid())
     {

@@ -39,7 +39,9 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <fmt/format.h>
 #include <nlohmann/json.hpp>
@@ -788,11 +790,11 @@ void dream3d::WriteXdmf(const fs::path& filePath, const DataStructure& dataStruc
 
 dream3d::FileVersionType dream3d::GetFileVersion(const fs::path& path)
 {
-  auto fileReader = hdf5::FileIO::ReadFile(path);
+  auto fileReader = hdf5::H5FileIO::ReadFile(path);
   return GetFileVersion(fileReader);
 }
 
-dream3d::FileVersionType dream3d::GetFileVersion(const nx::core::hdf5::FileIO& fileReader)
+dream3d::FileVersionType dream3d::GetFileVersion(const nx::core::hdf5::H5FileIO& fileReader)
 {
   auto versionResult = fileReader.readStringAttribute(k_FileVersionTag.str());
   if(versionResult.invalid())
@@ -802,7 +804,7 @@ dream3d::FileVersionType dream3d::GetFileVersion(const nx::core::hdf5::FileIO& f
   return std::move(versionResult.value());
 }
 
-dream3d::PipelineVersionType dream3d::GetPipelineVersion(const nx::core::hdf5::FileIO& fileReader)
+dream3d::PipelineVersionType dream3d::GetPipelineVersion(const nx::core::hdf5::H5FileIO& fileReader)
 {
   auto pipelineGroup = fileReader.openGroup(k_PipelineJsonTag);
   auto valueResult = pipelineGroup.readScalarAttribute<int32>(k_PipelineVersionTag);
@@ -813,7 +815,7 @@ dream3d::PipelineVersionType dream3d::GetPipelineVersion(const nx::core::hdf5::F
   return valueResult.value();
 }
 
-static Result<DataStructure> ImportDataStructureV8(const nx::core::hdf5::FileIO& fileReader, bool preflight)
+static Result<DataStructure> ImportDataStructureV8(const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   return hdf5::DataStructureReader::ReadFile(fileReader, preflight);
 }
@@ -830,7 +832,7 @@ static Result<DataStructure> ImportDataStructureV8(const nx::core::hdf5::FileIO&
  * @return Created array pointer or read/creation error.
  */
 template <typename T>
-static Result<IDataArray*> CreateLegacyDataArray(DataStructure& dataStructure, DataObject::IdType parentId, const hdf5::DatasetIO& dataArrayReader, const std::vector<usize>& tDims,
+static Result<IDataArray*> CreateLegacyDataArray(DataStructure& dataStructure, DataObject::IdType parentId, const hdf5::H5DatasetIO& dataArrayReader, const std::vector<usize>& tDims,
                                                  const std::vector<usize>& cDims, bool preflight = false)
 {
   using DataArrayType = DataArray<T>;
@@ -875,7 +877,7 @@ static Result<IDataArray*> CreateLegacyDataArray(DataStructure& dataStructure, D
  * @param cDims Receives component dimensions.
  * @return Attribute read error or success.
  */
-static Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::DatasetIO& dataArrayReader, std::vector<usize>& tDims, std::vector<usize>& cDims)
+static Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::H5DatasetIO& dataArrayReader, std::vector<usize>& tDims, std::vector<usize>& cDims)
 {
   Result<std::vector<usize>> cDimsResult = dataArrayReader.readVectorAttribute<usize>(legacy::k_CompDims);
   if(cDimsResult.invalid())
@@ -918,7 +920,7 @@ Result<> ValidateLegacyStringCount(const AttributeMatrix* attributeMatrix, const
 }
 } // namespace
 
-static Result<> ReadLegacyStringArray(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& dataArrayReader, DataObject::IdType parentId, bool preflight = false)
+static Result<> ReadLegacyStringArray(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& dataArrayReader, DataObject::IdType parentId, bool preflight = false)
 {
   const std::string daName = dataArrayReader.getName();
 
@@ -955,7 +957,7 @@ static Result<> ReadLegacyStringArray(DataStructure& dataStructure, const nx::co
   return {};
 }
 
-static Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& dataArrayReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& dataArrayReader, const DataPath& dataPath)
 {
   auto* existingArrayPtr = dataStructure.getDataAs<StringArray>(dataPath);
   if(existingArrayPtr == nullptr)
@@ -982,7 +984,7 @@ static Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, c
   return {};
 }
 
-static Result<IDataArray*> ReadLegacyDataArray(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& dataArrayReader, DataObject::IdType parentId, bool preflight = false)
+static Result<IDataArray*> ReadLegacyDataArray(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& dataArrayReader, DataObject::IdType parentId, bool preflight = false)
 {
   auto dataTypeResult = dataArrayReader.getDataType();
   if(dataTypeResult.invalid())
@@ -1055,7 +1057,7 @@ static Result<IDataArray*> ReadLegacyDataArray(DataStructure& dataStructure, con
 }
 
 template <typename T>
-static Result<> FinishImportingLegacyDataArrayImpl(DataStructure& dataStructure, const hdf5::DatasetIO& dataSetIO, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataArrayImpl(DataStructure& dataStructure, const hdf5::H5DatasetIO& dataSetIO, const DataPath& dataPath)
 {
   auto* existingArrayPtr = dataStructure.getDataAs<DataArray<T>>(dataPath);
   if(existingArrayPtr == nullptr)
@@ -1104,7 +1106,7 @@ static Result<> FinishImportingLegacyDataArrayImpl(DataStructure& dataStructure,
   return replaceResult;
 }
 
-static Result<> FinishImportingLegacyDataArray(DataStructure& dataStructure, const hdf5::DatasetIO& dataSetIO, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataArray(DataStructure& dataStructure, const hdf5::H5DatasetIO& dataSetIO, const DataPath& dataPath)
 {
   auto dataTypeResult = dataSetIO.getDataType();
   if(dataTypeResult.invalid())
@@ -1165,9 +1167,10 @@ static Result<> FinishImportingLegacyDataArray(DataStructure& dataStructure, con
   return {};
 }
 
-static Result<UInt64ArrayType*> ReadLegacyNodeConnectivityList(DataStructure& dataStructure, IGeometry* geometry, const hdf5::GroupIO& geomGroup, const std::string& arrayName, bool preflight = false)
+static Result<UInt64ArrayType*> ReadLegacyNodeConnectivityList(DataStructure& dataStructure, IGeometry* geometry, const hdf5::H5GroupIO& geomGroup, const std::string& arrayName,
+                                                               bool preflight = false)
 {
-  hdf5::DatasetIO dataArrayReader = geomGroup.openDataset(arrayName);
+  hdf5::H5DatasetIO dataArrayReader = geomGroup.openDataset(arrayName);
   DataObject::IdType parentId = geometry->getId();
 
   ShapeType tDims;
@@ -1207,7 +1210,7 @@ static Result<UInt64ArrayType*> ReadLegacyNodeConnectivityList(DataStructure& da
  * @return Creation/read error, propagated warnings, or success.
  */
 template <typename T>
-static Result<> CreateLegacyNeighborList(DataStructure& dataStructure, DataObject ::IdType parentId, const nx::core::hdf5::GroupIO& parentReader, const nx::core::hdf5::DatasetIO& datasetReader,
+static Result<> CreateLegacyNeighborList(DataStructure& dataStructure, DataObject ::IdType parentId, const nx::core::hdf5::H5GroupIO& parentReader, const nx::core::hdf5::H5DatasetIO& datasetReader,
                                          const ShapeType& /*tupleDims*/, bool preflight = false)
 {
   // Preflight reads shape metadata but no list values.
@@ -1232,7 +1235,7 @@ static Result<> CreateLegacyNeighborList(DataStructure& dataStructure, DataObjec
   return result;
 }
 
-static Result<> ReadLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const nx::core::hdf5::DatasetIO& datasetReader, DataObject::IdType parentId,
+static Result<> ReadLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const nx::core::hdf5::H5DatasetIO& datasetReader, DataObject::IdType parentId,
                                        bool preflight = false)
 {
   auto dataTypeResult = datasetReader.getDataType();
@@ -1288,7 +1291,7 @@ static Result<> ReadLegacyNeighborList(DataStructure& dataStructure, const nx::c
 }
 
 template <typename T>
-static Result<> FinishImportingLegacyNeighborListImpl(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const hdf5::DatasetIO& datasetReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyNeighborListImpl(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const hdf5::H5DatasetIO& datasetReader, const DataPath& dataPath)
 {
   auto* existingListPtr = dataStructure.getDataAs<NeighborList<T>>(dataPath);
   if(existingListPtr == nullptr)
@@ -1315,7 +1318,7 @@ static Result<> FinishImportingLegacyNeighborListImpl(DataStructure& dataStructu
   return result;
 }
 
-static Result<> FinishImportingLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const hdf5::DatasetIO& datasetReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyNeighborList(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const hdf5::H5DatasetIO& datasetReader, const DataPath& dataPath)
 {
   auto dataTypeResult = datasetReader.getDataType();
   if(dataTypeResult.invalid())
@@ -1362,7 +1365,7 @@ static Result<> FinishImportingLegacyNeighborList(DataStructure& dataStructure, 
   return MakeErrorResult(-4210429, fmt::format("Failed to finish importing legacy NeighborList at path '{}'. Type could not be determined", dataPath.toString()));
 }
 
-static bool IsLegacyNeighborList(const nx::core::hdf5::DatasetIO& arrayReader)
+static bool IsLegacyNeighborList(const nx::core::hdf5::H5DatasetIO& arrayReader)
 {
   auto objectTypeResult = arrayReader.readStringAttribute("ObjectType");
   if(objectTypeResult.invalid())
@@ -1372,7 +1375,7 @@ static bool IsLegacyNeighborList(const nx::core::hdf5::DatasetIO& arrayReader)
   return objectTypeResult.value() == "NeighborList<T>";
 }
 
-static bool IsLegacyStringArray(const nx::core::hdf5::DatasetIO& arrayReader)
+static bool IsLegacyStringArray(const nx::core::hdf5::H5DatasetIO& arrayReader)
 {
   auto objectTypeResult = arrayReader.readStringAttribute("ObjectType");
   if(objectTypeResult.invalid())
@@ -1382,7 +1385,7 @@ static bool IsLegacyStringArray(const nx::core::hdf5::DatasetIO& arrayReader)
   return objectTypeResult.value() == "StringDataArray";
 }
 
-static Result<> ReadLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& amGroupReader, const std::string& arrayName, bool preflight)
+static Result<> ReadLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& amGroupReader, const std::string& arrayName, bool preflight)
 {
   auto dataArraySet = amGroupReader.openDataset(arrayName);
   if(IsLegacyNeighborList(dataArraySet))
@@ -1397,7 +1400,7 @@ static Result<> ReadLegacyArray(DataStructure& dataStructure, const nx::core::hd
   return ConvertResult<>(std::move(ReadLegacyDataArray(dataStructure, dataArraySet, 0, preflight)));
 }
 
-static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const nx::core::hdf5::H5ContainerIO& parentReader, const DataPath& dataPath)
 {
   auto dcGroup = parentReader.openGroup(dataPath[0]);
   auto amGroup = dcGroup.openGroup(dataPath[1]);
@@ -1414,7 +1417,7 @@ static Result<> FinishImportingLegacyArray(DataStructure& dataStructure, const n
   return FinishImportingLegacyDataArray(dataStructure, dataArraySet, dataPath);
 }
 
-static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5::DatasetIO& datasetIO, DataObject::IdType parentId, bool preflight)
+static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5::H5DatasetIO& datasetIO, DataObject::IdType parentId, bool preflight)
 {
   ShapeType tDims = datasetIO.getDimensions();
   if(tDims.empty())
@@ -1430,10 +1433,9 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
     const hid_t datasetId = datasetIO.getId();
     H5T_class_t classType = H5T_NO_CLASS;
     {
-      std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-      const hid_t typeId = H5Dget_type(datasetId);
-      classType = H5Tget_class(typeId);
-      H5Tclose(typeId);
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      const hdf5::DatatypeIdHandle datatype{H5Dget_type(datasetId)};
+      classType = H5Tget_class(datatype.get());
     }
     if(classType == H5T_STRING)
     {
@@ -1483,7 +1485,7 @@ static Result<> ReadDatasetAsDataArray(DataStructure& dataStructure, const hdf5:
   return MakeErrorResult(-456345, fmt::format("StatsReader: Unsupported array type: {}", to_underlying(dataType)));
 }
 
-static Result<> ReadLegacyStatsDataArrayDatasetChild(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& datasetIO, DataObject::IdType parentId, bool preflight)
+static Result<> ReadLegacyStatsDataArrayDatasetChild(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& datasetIO, DataObject::IdType parentId, bool preflight)
 {
   Result<std::string> objectTypeResult = datasetIO.readStringAttribute(constants::k_ObjectTypeTag);
   if(objectTypeResult.invalid())
@@ -1507,7 +1509,7 @@ static Result<> ReadLegacyStatsDataArrayDatasetChild(DataStructure& dataStructur
 }
 
 template <typename T>
-static Result<IDataArray*> CreateDataArrayFromAttribute(DataStructure& dataStructure, DataObject::IdType parentId, const hdf5::ObjectIO& objectIO, const std::string& attributeName,
+static Result<IDataArray*> CreateDataArrayFromAttribute(DataStructure& dataStructure, DataObject::IdType parentId, const hdf5::H5ObjectIO& objectIO, const std::string& attributeName,
                                                         const std::string& dataArrayName)
 {
   Result<std::vector<T>> result = objectIO.readVectorAttribute<T>(attributeName);
@@ -1542,32 +1544,25 @@ static Result<IDataArray*> CreateDataArrayFromAttribute(DataStructure& dataStruc
   return dataArrayResult;
 }
 
-static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::string& attributeName, DataStructure& dataStructure, DataObject::IdType parentId, std::string_view prefix)
+static Result<> ReadAttributeAsDataArray(hdf5::H5ObjectIO& objectIO, const std::string& attributeName, DataStructure& dataStructure, DataObject::IdType parentId, std::string_view prefix)
 {
-  // objectIO.getId() and getTypeFromId() self-lock, so neither may run while the
-  // non-recursive leaf lock is held. Retain the local type handle across that
-  // lock boundary, then close it under a new leaf lock.
   const hid_t objectId = objectIO.getId();
-
   bool isStringAttribute = false;
-  hid_t typeId = -1;
+  hdf5::Type type = hdf5::Type::unknown;
   {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
-    const hid_t attribId = H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
-    if(attribId < 0)
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    hdf5::AttributeIdHandle attribute;
+    {
+      const hdf5::H5ErrorPrintingGuard printingGuard;
+      attribute = hdf5::AttributeIdHandle{H5Aopen(objectId, attributeName.c_str(), H5P_DEFAULT)};
+    }
+    if(!attribute.isValid())
     {
       return MakeErrorResult(-16565, fmt::format("Unable to open attribute '{}'", attributeName));
     }
-    typeId = H5Aget_type(attribId);
-    isStringAttribute = (H5Tget_class(typeId) == H5T_STRING);
-    H5Aclose(attribId);
-  }
-  const hdf5::Type type = hdf5::GetTypeFromId(typeId);
-  {
-    std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-    H5Tclose(typeId);
+    const hdf5::DatatypeIdHandle datatype{H5Aget_type(attribute.get())};
+    isStringAttribute = H5Tget_class(datatype.get()) == H5T_STRING;
+    type = hdf5::support::GetTypeFromIdLocked(datatype.get());
   }
 
   const std::string daName = fmt::format("{}{}", prefix, attributeName);
@@ -1647,7 +1642,7 @@ static Result<> ReadAttributeAsDataArray(hdf5::ObjectIO& objectIO, const std::st
   return ConvertResult(std::move(result));
 }
 
-static Result<> ReadAllAttributesAsDataArrays(DataStructure& dataStructure, nx::core::hdf5::ObjectIO& objectIO, DataObject::IdType parentId, std::string_view prefix,
+static Result<> ReadAllAttributesAsDataArrays(DataStructure& dataStructure, nx::core::hdf5::H5ObjectIO& objectIO, DataObject::IdType parentId, std::string_view prefix,
                                               const std::set<std::string>& exclusions)
 {
   Result<> combinedResult;
@@ -1669,11 +1664,11 @@ static Result<> ReadAllAttributesAsDataArrays(DataStructure& dataStructure, nx::
   return combinedResult;
 }
 
-static Result<> ReadLegacyStatsDataArrayChild(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const std::string& name, DataObject::IdType parentId, bool preflight)
+static Result<> ReadLegacyStatsDataArrayChild(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& parentReader, const std::string& name, DataObject::IdType parentId, bool preflight)
 {
   if(parentReader.isDataset(name))
   {
-    hdf5::DatasetIO datasetIO = parentReader.openDataset(name);
+    hdf5::H5DatasetIO datasetIO = parentReader.openDataset(name);
     std::string prefix = fmt::format("{}_", datasetIO.getName());
     static const std::set<std::string> exclusions = {legacy::k_CompDims, legacy::k_TupleDims, "ObjectType", "Tuple Axis Dimensions", "DataArrayVersion"};
     Result<> attributeResult = ReadAllAttributesAsDataArrays(dataStructure, datasetIO, parentId, prefix, exclusions);
@@ -1687,7 +1682,7 @@ static Result<> ReadLegacyStatsDataArrayChild(DataStructure& dataStructure, cons
   }
   if(parentReader.isGroup(name))
   {
-    hdf5::GroupIO groupIO = parentReader.openGroup(name);
+    hdf5::H5GroupIO groupIO = parentReader.openGroup(name);
     DataGroup* dataGroupPtr = DataGroup::Create(dataStructure, name, parentId);
     if(dataGroupPtr == nullptr)
     {
@@ -1717,7 +1712,7 @@ static Result<> ReadLegacyStatsDataArrayChild(DataStructure& dataStructure, cons
   return MakeErrorResult(-769634, fmt::format("StatsReader: Unsupported object type for \"{}\"", name));
 }
 
-static Result<DataObject::IdType> ReadLegacyStatsDataArray(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& statsReader, DataObject::IdType parentId)
+static Result<DataObject::IdType> ReadLegacyStatsDataArray(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& statsReader, DataObject::IdType parentId)
 {
   // Legacy statistics paths can reach depth six, beyond the deferred legacy
   // materializer. Import this relatively small hierarchy during the metadata pass.
@@ -1742,7 +1737,7 @@ static Result<DataObject::IdType> ReadLegacyStatsDataArray(DataStructure& dataSt
   return ConvertResultTo<DataObject::IdType>(std::move(combinedResult), dataGroupPtr->getId());
 }
 
-static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& amGroupReader, DataObject& parent, bool preflight = false, bool importChildren = true,
+static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& amGroupReader, DataObject& parent, bool preflight = false, bool importChildren = true,
                                           dream3d::NeutralMetadataHandout* metadata = nullptr)
 {
   DataObject::IdType parentId = parent.getId();
@@ -1862,7 +1857,7 @@ static Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx
 }
 
 // Begin legacy geometry import methods
-static void ReadGenericGeomDims(IGeometry* geom, const nx::core::hdf5::GroupIO& geomGroup)
+static void ReadGenericGeomDims(IGeometry* geom, const nx::core::hdf5::H5GroupIO& geomGroup)
 {
   int32 sDims = 0;
   if(auto sDimsResult = geomGroup.readScalarAttribute<int32>("SpatialDimensionality"); sDimsResult.valid())
@@ -1880,14 +1875,14 @@ static void ReadGenericGeomDims(IGeometry* geom, const nx::core::hdf5::GroupIO& 
   geom->setUnitDimensionality(uDims);
 }
 
-static Result<IDataArray*> ReadLegacyGeomArray(DataStructure& dataStructure, IGeometry* geometry, const nx::core::hdf5::GroupIO& geomGroup, const std::string& arrayName, bool preflight)
+static Result<IDataArray*> ReadLegacyGeomArray(DataStructure& dataStructure, IGeometry* geometry, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& arrayName, bool preflight)
 {
   auto dataArraySet = geomGroup.openDataset(arrayName);
   return ReadLegacyDataArray(dataStructure, dataArraySet, geometry->getId(), preflight);
 }
 
 template <typename T>
-static Result<T*> ReadLegacyGeomArrayAs(DataStructure& dataStructure, IGeometry* geometry, const nx::core::hdf5::GroupIO& geomGroup, const std::string& arrayName, bool preflight)
+static Result<T*> ReadLegacyGeomArrayAs(DataStructure& dataStructure, IGeometry* geometry, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& arrayName, bool preflight)
 {
   Result<IDataArray*> result = ReadLegacyGeomArray(dataStructure, geometry, geomGroup, arrayName, preflight);
   if(result.invalid())
@@ -1901,7 +1896,7 @@ static Result<T*> ReadLegacyGeomArrayAs(DataStructure& dataStructure, IGeometry*
   return ConvertResultTo<T*>(std::move(voidResult), std::move(dataArrayPtr));
 }
 
-static Result<DataObject*> ReadLegacyVertexGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyVertexGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = VertexGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -1922,7 +1917,7 @@ static Result<DataObject*> ReadLegacyVertexGeom(DataStructure& dataStructure, co
   return result;
 }
 
-static Result<DataObject*> ReadLegacyTriangleGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyTriangleGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = TriangleGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -1953,7 +1948,7 @@ static Result<DataObject*> ReadLegacyTriangleGeom(DataStructure& dataStructure, 
   return result;
 }
 
-static Result<DataObject*> ReadLegacyTetrahedralGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyTetrahedralGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = TetrahedralGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -1984,7 +1979,7 @@ static Result<DataObject*> ReadLegacyTetrahedralGeom(DataStructure& dataStructur
   return result;
 }
 
-static Result<DataObject*> ReadLegacyRectGridGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight, bool deferBoundsValidation)
+static Result<DataObject*> ReadLegacyRectGridGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight, bool deferBoundsValidation)
 {
   auto* geomPtr = RectGridGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -2047,7 +2042,7 @@ static Result<DataObject*> ReadLegacyRectGridGeom(DataStructure& dataStructure, 
   return result;
 }
 
-static Result<DataObject*> ReadLegacyQuadGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyQuadGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = QuadGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -2078,7 +2073,7 @@ static Result<DataObject*> ReadLegacyQuadGeom(DataStructure& dataStructure, cons
   return result;
 }
 
-static Result<DataObject*> ReadLegacyHexGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyHexGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = HexahedralGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -2109,7 +2104,7 @@ static Result<DataObject*> ReadLegacyHexGeom(DataStructure& dataStructure, const
   return result;
 }
 
-static Result<DataObject*> ReadLegacyEdgeGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name, bool preflight)
+static Result<DataObject*> ReadLegacyEdgeGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name, bool preflight)
 {
   auto* geomPtr = EdgeGeom::Create(dataStructure, name);
   if(geomPtr == nullptr)
@@ -2140,7 +2135,7 @@ static Result<DataObject*> ReadLegacyEdgeGeom(DataStructure& dataStructure, cons
   return result;
 }
 
-static Result<DataObject*> ReadLegacyImageGeom(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& geomGroup, const std::string& name,
+static Result<DataObject*> ReadLegacyImageGeom(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& name,
                                                dream3d::DeferredImageMetadataType* deferredImageMetadata)
 {
   auto* geomPtr = ImageGeom::Create(dataStructure, name);
@@ -2188,7 +2183,7 @@ static Result<DataObject*> ReadLegacyImageGeom(DataStructure& dataStructure, con
 }
 // End legacy Geometry importing
 
-static Result<> ReadLegacyDataContainer(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& dcGroup, bool preflight = false, bool importChildren = true,
+static Result<> ReadLegacyDataContainer(DataStructure& dataStructure, const nx::core::hdf5::H5GroupIO& dcGroup, bool preflight = false, bool importChildren = true,
                                         dream3d::NeutralMetadataHandout* metadata = nullptr)
 {
   DataObject* containerPtr = nullptr;
@@ -2286,7 +2281,7 @@ static Result<> ReadLegacyDataContainer(DataStructure& dataStructure, const nx::
   return result;
 }
 
-static Result<> FinishImportingLegacyImageGeom(DataStructure& /*dataStructure*/, IGeometry* geometry, const hdf5::GroupIO& /*geometryReader*/)
+static Result<> FinishImportingLegacyImageGeom(DataStructure& /*dataStructure*/, IGeometry* geometry, const hdf5::H5GroupIO& /*geometryReader*/)
 {
   auto* imageGeomPtr = dynamic_cast<ImageGeom*>(geometry);
   if(imageGeomPtr == nullptr)
@@ -2297,7 +2292,7 @@ static Result<> FinishImportingLegacyImageGeom(DataStructure& /*dataStructure*/,
   return {};
 }
 
-static Result<> FinishImportingLegacyEdgeGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyEdgeGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* edgeGeomPtr = dynamic_cast<EdgeGeom*>(geometryPtr);
   if(edgeGeomPtr == nullptr)
@@ -2309,7 +2304,7 @@ static Result<> FinishImportingLegacyEdgeGeom(DataStructure& /*dataStructure*/, 
   return {};
 }
 
-static Result<> FinishImportingLegacyHexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyHexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* hexGeomPtr = dynamic_cast<HexahedralGeom*>(geometryPtr);
   if(hexGeomPtr == nullptr)
@@ -2321,7 +2316,7 @@ static Result<> FinishImportingLegacyHexGeom(DataStructure& /*dataStructure*/, I
   return {};
 }
 
-static Result<> FinishImportingLegacyQuadGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyQuadGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* quadGeomPtr = dynamic_cast<QuadGeom*>(geometryPtr);
   if(quadGeomPtr == nullptr)
@@ -2333,7 +2328,7 @@ static Result<> FinishImportingLegacyQuadGeom(DataStructure& /*dataStructure*/, 
   return {};
 }
 
-static Result<> FinishImportingLegacyRectGridGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyRectGridGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* rectGridGeomPtr = dynamic_cast<RectGridGeom*>(geometryPtr);
   if(rectGridGeomPtr == nullptr)
@@ -2353,7 +2348,7 @@ static Result<> FinishImportingLegacyRectGridGeom(DataStructure& /*dataStructure
   return {};
 }
 
-static Result<> FinishImportingLegacyTetrahedralGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyTetrahedralGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* tetrahedralGeomPtr = dynamic_cast<TetrahedralGeom*>(geometryPtr);
   if(tetrahedralGeomPtr == nullptr)
@@ -2365,7 +2360,7 @@ static Result<> FinishImportingLegacyTetrahedralGeom(DataStructure& /*dataStruct
   return {};
 }
 
-static Result<> FinishImportingLegacyTriangleGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyTriangleGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* triangleGeomPtr = dynamic_cast<TriangleGeom*>(geometryPtr);
   if(triangleGeomPtr == nullptr)
@@ -2377,7 +2372,7 @@ static Result<> FinishImportingLegacyTriangleGeom(DataStructure& /*dataStructure
   return {};
 }
 
-static Result<> FinishImportingLegacyVertexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::GroupIO& geomGroup)
+static Result<> FinishImportingLegacyVertexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
 {
   auto* vertexGeomPtr = dynamic_cast<VertexGeom*>(geometryPtr);
   if(vertexGeomPtr == nullptr)
@@ -2389,7 +2384,7 @@ static Result<> FinishImportingLegacyVertexGeom(DataStructure& /*dataStructure*/
   return {};
 }
 
-static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure, const hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure, const hdf5::H5ContainerIO& parentReader, const DataPath& dataPath)
 {
   const std::string& dcName = dataPath[0];
   auto dcGroup = parentReader.openGroup(dcName);
@@ -2448,7 +2443,7 @@ static Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure,
   return {};
 }
 
-static Result<std::vector<std::shared_ptr<DataObject>>> ImportLegacyDataObjectFromFile(const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath)
+static Result<std::vector<std::shared_ptr<DataObject>>> ImportLegacyDataObjectFromFile(const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath)
 {
   DataStructure dataStructure;
   auto dcaGroup = fileReader.openGroup(k_LegacyDataStructureGroupTag);
@@ -2495,7 +2490,7 @@ static Result<std::vector<std::shared_ptr<DataObject>>> ImportLegacyDataObjectFr
   return {std::vector<std::shared_ptr<DataObject>>{(*item).second}};
 }
 
-static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, const nx::core::hdf5::GroupIO& parentReader, const DataPath& dataPath)
+static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, const nx::core::hdf5::H5ContainerIO& parentReader, const DataPath& dataPath)
 {
   // Statistics is a DataContainer child and is already materialized during metadata import.
   if(dataPath.getLength() >= 2 && dataPath[1] == "Statistics")
@@ -2537,7 +2532,7 @@ static Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, co
   }
 }
 
-static Result<DataStructure> ImportLegacyDataStructure(const nx::core::hdf5::FileIO& fileReader, bool preflight, std::shared_ptr<const IDataStoreFormatResolver> resolver,
+static Result<DataStructure> ImportLegacyDataStructure(const nx::core::hdf5::H5FileIO& fileReader, bool preflight, std::shared_ptr<const IDataStoreFormatResolver> resolver,
                                                        dream3d::NeutralMetadataHandout* metadata = nullptr)
 {
   DataStructure dataStructure;
@@ -2558,12 +2553,12 @@ static Result<DataStructure> ImportLegacyDataStructure(const nx::core::hdf5::Fil
   return nx::core::ConvertResultTo<DataStructure>(std::move(result), std::move(dataStructure));
 }
 
-static Result<DataStructure> ImportLegacyDataStructure(const nx::core::hdf5::FileIO& fileReader, bool preflight)
+static Result<DataStructure> ImportLegacyDataStructure(const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   return ImportLegacyDataStructure(fileReader, preflight, {});
 }
 
-Result<DataStructure> dream3d::detail::ImportMetadata(const nx::core::hdf5::FileIO& fileReader, std::shared_ptr<const IDataStoreFormatResolver> resolver, NeutralMetadataHandout& metadata)
+Result<DataStructure> dream3d::detail::ImportMetadata(const nx::core::hdf5::H5FileIO& fileReader, std::shared_ptr<const IDataStoreFormatResolver> resolver, NeutralMetadataHandout& metadata)
 {
   const auto version = GetFileVersion(fileReader);
   if(version == k_CurrentFileVersion)
@@ -2578,7 +2573,7 @@ Result<DataStructure> dream3d::detail::ImportMetadata(const nx::core::hdf5::File
                                                                                    fileReader.getFilePath().string(), version, k_CurrentFileVersion, k_LegacyFileVersion));
 }
 
-Result<DataStructure> dream3d::ImportDataStructureFromFile(const nx::core::hdf5::FileIO& fileReader, bool preflight)
+Result<DataStructure> dream3d::ImportDataStructureFromFile(const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   const auto fileVersion = GetFileVersion(fileReader);
   if(fileVersion == k_CurrentFileVersion)
@@ -2595,7 +2590,7 @@ Result<DataStructure> dream3d::ImportDataStructureFromFile(const nx::core::hdf5:
 
 Result<DataStructure> dream3d::ImportDataStructureFromFile(const std::filesystem::path& filePath, bool preflight)
 {
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<DataStructure>(-1, fmt::format("DREAM3D::ImportDataStructureFromFile: Unable to open '{}' for reading", filePath.string()));
@@ -2604,7 +2599,7 @@ Result<DataStructure> dream3d::ImportDataStructureFromFile(const std::filesystem
   return ImportDataStructureFromFile(fileReader, preflight);
 }
 
-Result<Pipeline> dream3d::ImportPipelineFromFile(const nx::core::hdf5::FileIO& fileReader)
+Result<Pipeline> dream3d::ImportPipelineFromFile(const nx::core::hdf5::H5FileIO& fileReader)
 {
   Result<nlohmann::json> pipelineJson = ImportPipelineJsonFromFile(fileReader);
   if(pipelineJson.invalid())
@@ -2627,7 +2622,7 @@ Result<Pipeline> dream3d::ImportPipelineFromFile(const nx::core::hdf5::FileIO& f
   return MakeErrorResult<Pipeline>(k_InvalidPipelineVersion, fmt::format("Could not parse file version '{}'", k_CurrentFileVersion));
 }
 
-Result<nlohmann::json> dream3d::ImportPipelineJsonFromFile(const nx::core::hdf5::FileIO& fileReader)
+Result<nlohmann::json> dream3d::ImportPipelineJsonFromFile(const nx::core::hdf5::H5FileIO& fileReader)
 {
   auto pipelineGroupReader = fileReader.openGroup(k_PipelineJsonTag);
 
@@ -2646,7 +2641,7 @@ Result<Pipeline> dream3d::ImportPipelineFromFile(const fs::path& filePath)
   {
     return MakeErrorResult<Pipeline>(-1, fmt::format("DREAM3D::ImportPipelineFromFile: File does not exist. '{}'", filePath.string()));
   }
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<Pipeline>(-1, fmt::format("DREAM3D::ImportPipelineFromFile: Unable to open '{}' for reading", filePath.string()));
@@ -2661,7 +2656,7 @@ Result<nlohmann::json> dream3d::ImportPipelineJsonFromFile(const fs::path& fileP
   {
     return MakeErrorResult<nlohmann::json>(-1, fmt::format("DREAM3D::ImportPipelineFromFile: File does not exist. '{}'", filePath.string()));
   }
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<nlohmann::json>(-1, fmt::format("DREAM3D::ImportPipelineFromFile: Unable to open '{}' for reading", filePath.string()));
@@ -2670,7 +2665,7 @@ Result<nlohmann::json> dream3d::ImportPipelineJsonFromFile(const fs::path& fileP
   return ImportPipelineJsonFromFile(fileReader);
 }
 
-Result<std::shared_ptr<DataObject>> dream3d::ImportDataObjectFromFile(const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath)
+Result<std::shared_ptr<DataObject>> dream3d::ImportDataObjectFromFile(const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath)
 {
   const auto fileVersion = GetFileVersion(fileReader);
   if(fileVersion == k_CurrentFileVersion)
@@ -2694,7 +2689,7 @@ Result<std::shared_ptr<DataObject>> dream3d::ImportDataObjectFromFile(const nx::
   return MakeErrorResult<std::shared_ptr<DataObject>>(-523242, fmt::format("Error extracting a single DataObject from legacy DREAM3D file at path '{}'", dataPath.toString()));
 }
 
-Result<std::vector<std::shared_ptr<DataObject>>> dream3d::ImportSelectDataObjectsFromFile(const nx::core::hdf5::FileIO& fileReader, const std::vector<DataPath>& dataPaths)
+Result<std::vector<std::shared_ptr<DataObject>>> dream3d::ImportSelectDataObjectsFromFile(const nx::core::hdf5::H5FileIO& fileReader, const std::vector<DataPath>& dataPaths)
 {
   std::vector<std::shared_ptr<DataObject>> dataObjects;
   for(const DataPath& dataPath : dataPaths)
@@ -2827,7 +2822,7 @@ Result<> dream3d::FinishImportingObjectPreflight(DataStructure& importStructure,
   return preparationResult;
 }
 
-Result<> dream3d::FinishImportingObject(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::FileIO& fileReader, bool preflight)
+Result<> dream3d::FinishImportingObject(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   // Insert the (metadata-only) object first; in preflight mode this is all the
   // work there is. The bulk-array read below is skipped for preflight because
@@ -2850,7 +2845,7 @@ Result<> dream3d::FinishImportingObject(DataStructure& importStructure, DataStru
   return materializeResult;
 }
 
-Result<dream3d::FileDataType> dream3d::ReadFile(const nx::core::hdf5::FileIO& fileReader, bool preflight)
+Result<dream3d::FileDataType> dream3d::ReadFile(const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   // Pipeline pipeline;
   auto pipeline = ImportPipelineFromFile(fileReader);
@@ -2870,7 +2865,7 @@ Result<dream3d::FileDataType> dream3d::ReadFile(const nx::core::hdf5::FileIO& fi
 
 Result<dream3d::FileDataType> dream3d::ReadFile(const std::filesystem::path& path)
 {
-  auto reader = nx::core::hdf5::FileIO::ReadFile(path);
+  auto reader = nx::core::hdf5::H5FileIO::ReadFile(path);
   nx::core::hdf5::ErrorType error = 0;
 
   Result<FileDataType> fileData = ReadFile(reader, error != 0);
@@ -2881,7 +2876,7 @@ Result<dream3d::FileDataType> dream3d::ReadFile(const std::filesystem::path& pat
   return fileData;
 }
 
-static Result<> WritePipeline(nx::core::hdf5::FileIO& fileWriter, const Pipeline& pipeline)
+static Result<> WritePipeline(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline)
 {
   if(!fileWriter.isValid())
   {
@@ -2900,30 +2895,31 @@ static Result<> WritePipeline(nx::core::hdf5::FileIO& fileWriter, const Pipeline
 
   auto pipelineDatasetWriter = pipelineGroupWriter.createDataset(k_PipelineJsonTag);
   std::string pipelineString = pipeline.toJson().dump();
+  // writeString() closes the dataset it creates and reports a failed close (-20606).
   return pipelineDatasetWriter.writeString(pipelineString);
 }
 
-static Result<> WriteDataStructure(nx::core::hdf5::FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+static Result<> WriteDataStructure(nx::core::hdf5::H5FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
 {
   return hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter, options);
 }
 
-static Result<> WriteFileVersion(nx::core::hdf5::FileIO& fileWriter)
+static Result<> WriteFileVersion(nx::core::hdf5::H5FileIO& fileWriter)
 {
   return fileWriter.writeStringAttribute(k_FileVersionTag, dream3d::k_CurrentFileVersion.str());
 }
 
-Result<> dream3d::WriteFile(nx::core::hdf5::FileIO& fileWriter, const FileDataType& fileData)
+Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const FileDataType& fileData)
 {
   return WriteFile(fileWriter, fileData.first, fileData.second);
 }
 
-Result<> dream3d::WriteFile(nx::core::hdf5::FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure)
+Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure)
 {
   return WriteFile(fileWriter, pipeline, dataStructure, nx::core::hdf5::DataStructureWriter::WriteOptions{});
 }
 
-Result<> dream3d::WriteFile(nx::core::hdf5::FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
 {
   auto result = WriteFileVersion(fileWriter);
   if(result.invalid())
@@ -2947,13 +2943,14 @@ Result<> dream3d::WriteFile(const fs::path& path, const DataStructure& dataStruc
 Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
                             const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
 {
-  auto fileWriter = nx::core::hdf5::FileIO::WriteFile(path);
+  auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(path);
   if(!fileWriter.isValid())
   {
     return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path {}", path.string()));
   }
 
   auto result = WriteFile(fileWriter, pipeline, dataStructure, options);
+  result = MergeResults(std::move(result), fileWriter.close());
   if(result.invalid())
   {
     return result;
@@ -2974,7 +2971,7 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
   // The user file or its paired pipeline already owns all serialized content.
   if(userDataFilePath.has_value())
   {
-    auto fileWriter = nx::core::hdf5::FileIO::WriteFile(path);
+    auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(path);
     if(!fileWriter.isValid())
     {
       return MakeErrorResult(-9046, fmt::format("Failed to create recovery file at path {}", path.string()));
@@ -2986,7 +2983,8 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
     }
     // An absolute path keeps the redirect valid after a working-directory change.
     const fs::path absUserPath = fs::absolute(*userDataFilePath);
-    return fileWriter.writeStringAttribute(k_UserDataFilePathTag.str(), absUserPath.string());
+    auto result = fileWriter.writeStringAttribute(k_UserDataFilePathTag.str(), absUserPath.string());
+    return MergeResults(std::move(result), fileWriter.close());
   }
 
   // Full recovery delegates OOC placeholder metadata to registered recovery writers.
@@ -2996,7 +2994,7 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
 
 Result<std::optional<fs::path>> dream3d::ReadUserDataFilePathAttribute(const fs::path& recoveryFilePath)
 {
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(recoveryFilePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(recoveryFilePath);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<std::optional<fs::path>>(-9047, fmt::format("Failed to open recovery file at path {}", recoveryFilePath.string()));
@@ -3019,7 +3017,7 @@ Result<std::optional<fs::path>> dream3d::ReadUserDataFilePathAttribute(const fs:
 
 Result<> dream3d::AppendFile(const fs::path& path, const DataStructure& dataStructure, const DataPath& dataPath)
 {
-  auto file = nx::core::hdf5::FileIO::AppendFile(path);
+  auto file = nx::core::hdf5::H5FileIO::AppendFile(path);
   if(!file.isValid())
   {
     return MakeErrorResult(-1, fmt::format("DREAM3D::AppendFile: Unable to open '{}' for appending", path.string()));
@@ -3030,7 +3028,8 @@ Result<> dream3d::AppendFile(const fs::path& path, const DataStructure& dataStru
   {
     return MakeErrorResult(-2, fmt::format("DREAM3D::AppendFile: Incompatible file version '{}'. Expected '{}'", fileVersion, k_CurrentFileVersion));
   }
-  return hdf5::DataStructureWriter::AppendFile(file, dataStructure, dataPath);
+  auto result = hdf5::DataStructureWriter::AppendFile(file, dataStructure, dataPath);
+  return MergeResults(std::move(result), file.close());
 }
 
 std::vector<nx::core::DataPath> dream3d::ExpandSelectedPathsToAncestors(const std::vector<nx::core::DataPath>& selectedPaths)
@@ -3089,7 +3088,7 @@ namespace
  * @param fileReader Provides a current or legacy DREAM3D file.
  * @return Metadata structure or unsupported-version/import error.
  */
-Result<DataStructure> LoadDataStructureMetadataInternal(const nx::core::hdf5::FileIO& fileReader)
+Result<DataStructure> LoadDataStructureMetadataInternal(const nx::core::hdf5::H5FileIO& fileReader)
 {
   const auto fileVersion = dream3d::GetFileVersion(fileReader);
   if(fileVersion == dream3d::k_CurrentFileVersion)
@@ -3113,7 +3112,7 @@ Result<DataStructure> LoadDataStructureMetadataInternal(const nx::core::hdf5::Fi
  * @param preflight Inserts only metadata when true.
  * @return Lookup, insertion, version, or HDF5 read error, or success.
  */
-Result<> LoadDataObjectFromHDF5(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::FileIO& fileReader, bool preflight)
+Result<> LoadDataObjectFromHDF5(DataStructure& importStructure, DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::H5FileIO& fileReader, bool preflight)
 {
   return dream3d::FinishImportingObject(importStructure, dataStructure, dataPath, fileReader, preflight);
 }
@@ -3127,7 +3126,7 @@ Result<> LoadDataObjectFromHDF5(DataStructure& importStructure, DataStructure& d
  *
  * Empty-placeholder cleanup and import finalizers share this eager-load path.
  */
-Result<> EagerLoadDataFromHDF5(DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::FileIO& fileReader)
+Result<> EagerLoadDataFromHDF5(DataStructure& dataStructure, const DataPath& dataPath, const nx::core::hdf5::H5FileIO& fileReader)
 {
   const auto dataPtr = dataStructure.getSharedData(dataPath);
   if(dataPtr == nullptr)
@@ -3223,7 +3222,7 @@ struct IsEmptyListStoreFunctor
   }
 };
 
-Result<> MaterializeImportedPathsImpl(DataStructure& dataStructure, const nx::core::hdf5::FileIO& dataFileReader, const std::vector<DataPath>& importedLeafPaths)
+Result<> MaterializeImportedPathsImpl(DataStructure& dataStructure, const nx::core::hdf5::H5FileIO& dataFileReader, const std::vector<DataPath>& importedLeafPaths)
 {
   Result<> result;
   auto handlerResult = Application::GetOrCreateInstance()->getIOCollection().onImportFinalize(dataStructure, importedLeafPaths, dataFileReader);
@@ -3317,7 +3316,7 @@ Result<> MaterializeImportedPathsImpl(DataStructure& dataStructure, const nx::co
  * The method builds metadata, inserts ancestors before children, and stamps the
  * resolver before finalization. Core then materializes placeholders that remain.
  */
-Result<> EagerLoadEmptyPlaceholders(DataStructure& dataStructure, const nx::core::hdf5::FileIO& dataFileReader)
+Result<> EagerLoadEmptyPlaceholders(DataStructure& dataStructure, const nx::core::hdf5::H5FileIO& dataFileReader)
 {
   Result<> result;
   for(const auto& dataPath : dataStructure.getAllDataPaths())
@@ -3385,7 +3384,7 @@ Result<> EagerLoadEmptyPlaceholders(DataStructure& dataStructure, const nx::core
 
 Result<DataStructure> LoadDataStructureWithHandler(const fs::path& filePath, const std::vector<DataPath>& paths, std::shared_ptr<const IDataStoreFormatResolver> resolver = nullptr)
 {
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<DataStructure>(-1, fmt::format("Failed to open .dream3d file '{}'. Check that the file exists and is a valid HDF5 file.", filePath.string()));
@@ -3402,7 +3401,7 @@ Result<DataStructure> LoadDataStructureWithHandler(const fs::path& filePath, con
   result.warnings() = std::move(metadataResult.warnings());
 
   // Use a separate handle for the materialization phase.
-  auto dataFileReader = nx::core::hdf5::FileIO::ReadFile(filePath);
+  auto dataFileReader = nx::core::hdf5::H5FileIO::ReadFile(filePath);
 
   // Always defer. Every imported numeric array must have its storage plan resolved through the
   // format resolver, which only happens on the placeholder path, so that path runs even when no
@@ -3457,14 +3456,14 @@ Result<DataStructure> LoadDataStructureWithHandler(const fs::path& filePath, con
 }
 } // namespace
 
-Result<> dream3d::detail::MaterializeImportedPaths(DataStructure& preparedStructure, const hdf5::FileIO& fileReader, const std::vector<DataPath>& importedLeafPaths)
+Result<> dream3d::detail::MaterializeImportedPaths(DataStructure& preparedStructure, const hdf5::H5FileIO& fileReader, const std::vector<DataPath>& importedLeafPaths)
 {
   return MaterializeImportedPathsImpl(preparedStructure, fileReader, importedLeafPaths);
 }
 
 Result<DataStructure> dream3d::LoadDataStructureMetadata(const fs::path& path)
 {
-  auto fileReader = nx::core::hdf5::FileIO::ReadFile(path);
+  auto fileReader = nx::core::hdf5::H5FileIO::ReadFile(path);
   if(!fileReader.isValid())
   {
     return MakeErrorResult<DataStructure>(-1, fmt::format("Failed to open .dream3d file '{}'. Check that the file exists and is a valid HDF5 file.", path.string()));

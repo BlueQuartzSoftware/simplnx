@@ -857,37 +857,27 @@ void ParallelChunkCodec::inflateChunksIntoSpan(nonstd::span<std::byte> out, nons
       const MetadataIdentityForTesting metadataIdentity(m_FilePath, m_DatasetPath);
 #endif
       const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      const hid_t fileSpace = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
-      const hid_t memSpace = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr));
-      const hid_t dtype = SIMPLNX_OBSERVE_METADATA_CALL(MetadataTypeCall, H5Dget_type(m_DatasetId));
-      const herr_t selStatus = (fileSpace < 0) ? static_cast<herr_t>(-1) :
-                                                 SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, fileStart.data(), nullptr, count.data(), nullptr));
-      const herr_t readStatus = (fileSpace < 0 || memSpace < 0 || dtype < 0 || selStatus < 0) ?
-                                    static_cast<herr_t>(-1) :
-                                    SIMPLNX_OBSERVE_TYPED_READ(m_FilePath, m_DatasetPath, clamped.size(), H5Dread(m_DatasetId, dtype, memSpace, fileSpace, H5P_DEFAULT, clamped.data()));
-      if(dtype >= 0)
-      {
-        H5Tclose(dtype);
-      }
-      if(memSpace >= 0)
-      {
-        H5Sclose(memSpace);
-      }
-      if(fileSpace >= 0)
-      {
-        H5Sclose(fileSpace);
-      }
+      const DataspaceIdHandle fileSpace{SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId))};
+      const DataspaceIdHandle memSpace{SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr))};
+      const DatatypeIdHandle dtype{SIMPLNX_OBSERVE_METADATA_CALL(MetadataTypeCall, H5Dget_type(m_DatasetId))};
+      const herr_t selStatus = (!fileSpace.isValid()) ?
+                                   static_cast<herr_t>(-1) :
+                                   SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, fileStart.data(), nullptr, count.data(), nullptr));
+      const herr_t readStatus =
+          (!fileSpace.isValid() || !memSpace.isValid() || !dtype.isValid() || selStatus < 0) ?
+              static_cast<herr_t>(-1) :
+              SIMPLNX_OBSERVE_TYPED_READ(m_FilePath, m_DatasetPath, clamped.size(), H5Dread(m_DatasetId, dtype.get(), memSpace.get(), fileSpace.get(), H5P_DEFAULT, clamped.data()));
       // Report the first failed HDF5 call for a useful fallback-read diagnostic.
       const char* failedCallPtr = nullptr;
-      if(fileSpace < 0)
+      if(!fileSpace.isValid())
       {
         failedCallPtr = "H5Dget_space";
       }
-      else if(memSpace < 0)
+      else if(!memSpace.isValid())
       {
         failedCallPtr = "H5Screate_simple";
       }
-      else if(dtype < 0)
+      else if(!dtype.isValid())
       {
         failedCallPtr = "H5Dget_type";
       }

@@ -7,8 +7,8 @@
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5ObjectIO.hpp"
 
 #include <fmt/format.h>
 
@@ -44,7 +44,7 @@ void hdf5::FailWriteDiagnosticAllocation()
   }
 }
 #endif
-Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, nx::core::hdf5::ObjectIO& objectWriter, const DataObject* dataObject, bool importable)
+Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ObjectIO& objectWriter, const DataObject* dataObject, bool importable)
 {
   // Add to DataStructureWriter for use in linking
   dataStructureWriter.addWriter(objectWriter, dataObject->getId());
@@ -69,12 +69,12 @@ Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, n
   return {};
 }
 
-Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx::core::hdf5::GroupIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStores)
+Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx::core::hdf5::H5ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStores)
 {
   return ReadDataMap(dataStructureReader, baseGroup->getDataMap(), groupReader, baseGroup->getId(), useEmptyDataStores);
 }
 
-Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::GroupIO& parentGroup, std::optional<DataObject::IdType> parentId,
+Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*dataMap*/, const nx::core::hdf5::H5ContainerIO& parentGroup, std::optional<DataObject::IdType> parentId,
                            bool useEmptyDataStore)
 {
   auto childrenNames = parentGroup.getChildNames();
@@ -96,9 +96,9 @@ Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*
   return result;
 }
 
-Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& parentGroupIO, const BaseGroup* baseGroup, bool importable)
+Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& parentContainer, const BaseGroup* baseGroup, bool importable)
 {
-  auto groupWriter = parentGroupIO.createGroup(baseGroup->getName());
+  auto groupWriter = parentContainer.createGroup(baseGroup->getName());
 
   Result<> error = WriteObjectAttributes(dataStructureWriter, groupWriter, baseGroup, importable);
   if(error.invalid())
@@ -109,7 +109,7 @@ Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core
   return WriteDataMap(dataStructureWriter, groupWriter, baseGroup->getDataMap());
 }
 
-Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::GroupIO& groupWriter, const DataMap& dataMap)
+Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& groupWriter, const DataMap& dataMap)
 {
   for(const auto& [id, dataObject] : dataMap)
   {

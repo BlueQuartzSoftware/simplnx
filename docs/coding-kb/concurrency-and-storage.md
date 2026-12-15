@@ -1,7 +1,7 @@
 # Concurrency and storage
 
-Part of the [coding knowledge base](README.md). Read when the code uses threads or mutexes, writes a data store, or
-allocates from a shape.
+Part of the [coding knowledge base](README.md). Read when the code uses threads or mutexes, writes a data store,
+allocates from a shape, or opens an HDF5 id.
 
 ## Lock one mutex around a filter's static header cache
 
@@ -110,3 +110,81 @@ accept an overflowing tuple shape (issue #1883), and two other stores erase thei
 before an allocation or a member change.
 
 **Pattern to use:** `EmptyDataStore::CheckedPlaceholderProduct()`; the checked `DataStore::resizeTuples()`.
+
+## Own every HDF5 id with an H5IdHandle
+
+**Rule:** hold every HDF5 id that you open, create or copy in a handle from
+`simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp` (`FileIdHandle`, `GroupIdHandle`, `DatasetIdHandle`,
+`DataspaceIdHandle`, `DatatypeIdHandle`, `AttributeIdHandle`, `PropertyListIdHandle`). The handle closes the id
+when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another close function yourself.
+
+- Hold `support::ApiLock()` whenever a handle closes an id. Declare handles after the lock guard when possible
+  so they close under the HDF5 lock on return or exception. If a handle must stay open across a call that takes the
+  HDF5 lock, declare a guard with `hdf5::MakeH5CloseGuard(handle)` after the handle and outside the locked sections.
+  It reacquires the lock on every exit path if the handle still owns an id.
+- The HDF5 lock is not recursive. Wrapper methods such as `getId()` and most free functions that access HDF5 ids in
+  `hdf5::` and `hdf5::support::` take the lock themselves. Examples include `hdf5::GetTypeFromId()` and
+  `hdf5::support::StringForHDFType()`. Check each function before calling it inside a locked block. If it takes the
+  lock, call it outside the block or use its `...Locked` variant where one exists.
+- `close()` keeps an id that HDF5 refuses to close, so the caller can try again. The destructors and move assignments
+  of the wrappers and of `ChunkedDataInfo` lock only when they own an id, and call `closeAndRelease()` once per id,
+  so no close runs outside the lock.
+- Move file, group and dataset wrappers as their own types. Both `H5ObjectIO` and `H5ContainerIO` protect
+  their moves because the base classes transfer metadata without the id.
+- For writes, see
+  [Check the file close and the stream state before you report a successful write](algorithms-and-results.md#check-the-file-close-and-the-stream-state-before-you-report-a-successful-write).
+- Turn off HDF5 error printing only with `H5ErrorPrintingGuard`. Keep it around the call that is allowed to fail,
+  and declare it after the HDF5 lock guard when you hold the HDF5 lock.
+- In OrientationAnalysis, a file opened through EbsdLib's `H5Utilities::openFile()` or `createFile()` is held in an
+  `EbsdLibFileIdHandle`, which closes it through `H5Utilities::closeFile()`. Hold `support::ApiLock()` around
+  EbsdLib calls that access HDF5, including getters that can read on cache misses. Release the lock before
+  invoking callbacks, updating widgets or accessing a store that can call HDF5.
+- After `H5FileIO::close()` succeeds or `releaseId()` transfers ownership, use a factory to open a file again.
+  File wrappers never reopen a stored path implicitly. Dataset and group wrappers support lazy opens.
+- Query metadata with `getClassType()`, `getTypeDescription()` and `getAttributeClass()` when the caller only needs
+  the class or a display name. These queries keep temporary ids inside the locked section.
+- Check the close status before publishing a bounded read or handing out ownership from a checked operation.
+  The destructor can retry a retained id but cannot report the failure to the caller.
+
+**Example of the broken rule:** `H5DatasetIO::writeString()` returned success when `H5Dcreate()` failed, and then called
+`H5Dclose()` on the invalid id (issue #2060, PR #2074). The move assignment of `H5ObjectIO` overwrote its id without
+closing it. Before the handles, `develop` had 244 direct close calls in `src` and `test` and eight places that switched
+the HDF5 error handler off and on. Many functions kept an id open across a call that took the lock and closed it in a
+second locked block, so an early return or an exception leaked the id or closed it without the lock.
+
+**Why:** an id that stays open keeps its file open. On Windows the file stays locked, so it cannot be replaced or
+written again. The HDF5 library in the vcpkg build is not thread-safe, so a close outside the lock can corrupt the
+library state while another thread uses it. A close that fails after a write can lose data, and an unchecked close
+reports success anyway. The error handler is global to the process, so a switch that misses its restore on one return
+path silences HDF5 errors for the whole application.
+
+**What to look for:**
+
+- `H5Dclose(`, `H5Sclose(`, `H5Tclose(`, `H5Gclose(`, `H5Aclose(`, `H5Fclose(`, `H5Pclose(` outside
+  `H5IdHandle.hpp`, including raw closes in scope guards. The `#if 0` blocks in `H5DatasetIO.cpp` and `H5DatasetIO.hpp`
+  still contain raw closes, but those blocks are not compiled.
+- `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`, except in tests that install a counting error handler to check
+  that HDF5 error output stays silent or that a failed close holds the HDF5 lock.
+- A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a
+  handle or wrapper at once.
+- A handle that can close an id outside the HDF5 lock, or a call inside the locked block to a function that takes the HDF5 lock.
+
+**Pattern to use:** `H5DatasetIO::writeString()`:
+
+```cpp
+const hid_t parentId = getParentId();
+const std::string namePath = getNamePath();
+const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+const DatatypeIdHandle datatype{H5Tcopy(H5T_C_S1)};
+// ... set the size and padding, create the dataspace ...
+DatasetIdHandle dataset{H5Dcreate(parentId, namePath.c_str(), datatype.get(), space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+if(!dataset.isValid())
+{
+  return MakeErrorResult(-20604, fmt::format("Cannot create HDF5 dataset '{}'.", namePath));
+}
+// ... write ...
+if(dataset.close() < 0)
+{
+  return MakeErrorResult(-20606, fmt::format("Cannot close HDF5 dataset '{}'.", namePath));
+}
+```

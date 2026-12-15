@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <fmt/format.h>
 
@@ -19,13 +20,15 @@
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include <H5Support/H5Lite.h>
-#include <H5Support/H5ScopedSentinel.h>
 #include <H5Support/H5Utilities.h>
 
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -46,16 +49,18 @@ const std::string k_ScanName437 = "Section_437";
 void WriteEspritScans(const fs::path& path, int32 columns, int32 rows)
 {
   using namespace ebsdlib::H5Esprit;
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   const hid_t fileId = H5Support::H5Utilities::createFile(path.string());
   REQUIRE(fileId >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(fileId, false);
+  const hdf5::EbsdLibFileIdHandle fileIdHandle{fileId};
+  std::vector<hdf5::GroupIdHandle> groups;
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, Manufacturer, BrukerNano) >= 0);
   REQUIRE(H5Support::H5Lite::writeStringDataset(fileId, Version, "Esprit 2.X") >= 0);
   const auto group = [&](hid_t parent, const std::string& name) {
-    const hid_t id = H5Support::H5Utilities::createGroup(parent, name);
-    REQUIRE(id >= 0);
-    sentinel.addGroupId(id);
-    return id;
+    hdf5::GroupIdHandle child{H5Support::H5Utilities::createGroup(parent, name)};
+    REQUIRE(child.isValid());
+    groups.push_back(std::move(child));
+    return groups.back().get();
   };
   const auto scan = [&](const std::string& name, int32 x, int32 y) {
     const hid_t ebsd = group(group(fileId, name), EBSD);
@@ -339,9 +344,11 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: HeaderValidation", "[Orientati
   });
   {
     namespace H5Lite = H5Support::H5Lite;
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
     const hid_t id = H5Support::H5Utilities::createFile(path.string());
     REQUIRE(id >= 0);
-    H5Support::H5ScopedFileSentinel sentinel(id, true);
+    const hdf5::EbsdLibFileIdHandle idHandle{id};
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     for(const std::string scanName : {"Scan", "Scan2"})
     {
       const bool invalidHeader = scanName == (laterScan ? "Scan2" : "Scan");
@@ -443,9 +450,11 @@ namespace
 void WriteStructuralEspritFixture(const fs::path& path, const std::string& field)
 {
   namespace H5Lite = H5Support::H5Lite;
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   const hid_t id = H5Support::H5Utilities::createFile(path.string());
   REQUIRE(id >= 0);
-  H5Support::H5ScopedFileSentinel sentinel(id, true);
+  const hdf5::EbsdLibFileIdHandle idHandle{id};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   for(const std::string scanName : {"Scan", "Scan2"})
   {
     const std::string header = scanName + "/EBSD/Header/";
@@ -536,7 +545,16 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[Orien
     std::error_code ec;
     fs::remove(path, ec);
   });
+  // Missing RawPatterns can make EbsdLib return before restoring its error handler.
+  const auto currentErrorHandler = [] {
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    H5E_auto2_t handlerPtr = nullptr;
+    void* dataPtr = nullptr;
+    REQUIRE(H5Eget_auto2(H5E_DEFAULT, &handlerPtr, &dataPtr) >= 0);
+    return std::make_pair(handlerPtr, dataPtr);
+  };
   WriteStructuralEspritFixture(path, field);
+  const auto previousHandler = currentErrorHandler();
   DataStructure ds;
   ReadH5EspritDataFilter filter;
   Arguments args;
@@ -546,6 +564,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[Orien
                       std::make_any<bool>(field == "width" || field == "height" || field == "short" || field == "type" || field == "rank" || field == "components" || field == "missing"));
   auto result = filter.preflight(ds, args).output_actions;
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  const auto afterPreflight = currentErrorHandler();
+  REQUIRE((afterPreflight == previousHandler));
   int32 expected = -67612;
   if(field == "columns" || field == "rows")
   {
@@ -600,6 +620,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation", "[Orien
   ReadH5EspritData algorithm(ds, messageHandler, cancel, &values, &esprit);
   auto direct = algorithm.readData(field == "short" || field == "type" || field == "rank" || field == "components" ? "Scan" : "Scan2");
   SIMPLNX_RESULT_REQUIRE_INVALID(direct);
+  const auto afterRead = currentErrorHandler();
+  REQUIRE((afterRead == previousHandler));
   // H5EspritReader reads the pattern dimensions from RawPatterns, so its header read fails before the shared
   // pattern-dataset check (-67609, tested through OIM) runs: -9682 in preflight, k_ScanHeaderReadError in readData().
   REQUIRE(direct.errors().front().code == (field == "missing" ? ReadH5EspritData::k_ScanHeaderReadError : expected));
@@ -648,9 +670,11 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritData: StructuralValidation valid pat
     }
     if(stale == 3)
     {
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
       const hid_t id = H5Support::H5Utilities::openFile(path.string(), false);
       REQUIRE(id >= 0);
-      H5Support::H5ScopedFileSentinel sentinel(id, true);
+      const hdf5::EbsdLibFileIdHandle idHandle{id};
+      const hdf5::H5ErrorPrintingGuard printingGuard;
       for(const std::string scan : {"Scan", "Scan2"})
       {
         REQUIRE(H5Lmove(id, (scan + "/EBSD/Header/Phases/1").c_str(), id, (scan + "/EBSD/Header/Phases/2").c_str(), H5P_DEFAULT, H5P_DEFAULT) >= 0);
@@ -701,6 +725,8 @@ TEST_CASE("OrientationAnalysis::ReadH5EspritDataFilter: Scans With Different Dim
     auto reader = ebsdlib::H5EspritReader::New();
     reader->setFileName(h5TestFile.string());
     reader->setHDF5Path(scan);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::H5ErrorPrintingGuard printingGuard;
     const auto readResult = reader->readHeaderOnly();
     INFO(reader->getErrorMessage());
     REQUIRE(readResult >= 0);

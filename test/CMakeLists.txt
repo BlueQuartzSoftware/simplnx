@@ -71,6 +71,7 @@ set(SIMPLNX_TEST_SRCS
   PreflightUtilitiesTest.cpp
   GeometryBulkContractsTest.cpp
   GeometryTestUtilities.hpp
+  H5IdHandleTest.cpp
   H5Test.cpp
   H5IOTest.cpp
   HistogramUtilitiesTest.cpp

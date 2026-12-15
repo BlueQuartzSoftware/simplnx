@@ -34,7 +34,7 @@
 #include "simplnx/Utilities/ImageProcessing/FiniteDifferenceEngine.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/WorkingMemory.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
@@ -263,11 +263,11 @@ public:
   {
     m_Store.swap(left, right);
   }
-  Result<> readHdf5(const hdf5::DatasetIO& dataset) override
+  Result<> readHdf5(const hdf5::H5DatasetIO& dataset) override
   {
     return m_Store.readHdf5(dataset);
   }
-  Result<> writeHdf5(hdf5::DatasetIO& dataset) const override
+  Result<> writeHdf5(hdf5::H5DatasetIO& dataset) const override
   {
     return m_Store.writeHdf5(dataset);
   }
