@@ -5,7 +5,7 @@
 
 #include "AbstractListStore.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 
 namespace nx::core
 {
@@ -45,8 +45,9 @@ public:
    * @param rhs The EmptyListStore to move from
    */
   EmptyListStore(EmptyListStore&& rhs) = default;
-
-  ~EmptyListStore() override = default;
+  EmptyListStore& operator=(const EmptyListStore&) = delete;
+  EmptyListStore& operator=(EmptyListStore&&) = delete;
+  ~EmptyListStore() noexcept override = default;
 
   /**
    * @brief Returns the number of tuples in the EmptyListStore.
@@ -286,9 +287,9 @@ public:
 
   /**
    * @brief Reads tuple dimensions from an HDF5 dataset and resizes the list store accordingly.
-   * @param datasetReader The HDF5 DatasetIO to read from
+   * @param datasetReader The HDF5 dataset to read from
    */
-  void readHdf5(const hdf5::DatasetIO& datasetReader) override
+  void readHdf5(const hdf5::H5DatasetIO& datasetReader) override
   {
     auto tupleDimsResult = datasetReader.readVectorAttribute<usize>("TupleDimensions");
     if(tupleDimsResult.invalid())
@@ -304,10 +305,10 @@ public:
 
   /**
    * @brief Throws an error because EmptyListStore cannot write data to HDF5.
-   * @param datasetReader The HDF5 DatasetIO (unused)
+   * @param datasetReader The HDF5 dataset (unused)
    * @throw std::runtime_error Always throws because EmptyListStore has no data to write
    */
-  void writeHdf5(hdf5::DatasetIO& /*datasetReader*/) override
+  void writeHdf5(hdf5::H5DatasetIO& /*datasetReader*/) override
   {
     throw std::runtime_error("EmptyListStore cannot write to HDF5");
   }

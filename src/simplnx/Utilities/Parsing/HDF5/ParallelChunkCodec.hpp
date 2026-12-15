@@ -89,7 +89,7 @@ enum class BoundedFaultPointForTesting
   DecoderQuotaAfterPayload,
   SelectedAllocation,
   DecoderCleanup,
-  MetadataCleanup,
+  MetadataCleanup, ///< Fail the codec's creation property list close after the last chunk, before publication.
   NativeGuardCleanup,
   CandidateCleanup,
   SuccessResultConstruction,
@@ -581,7 +581,7 @@ public:
   /**
    * @brief Reads checked metadata for one full-rank physical chunk origin.
    * @param fullRankChunkOffset Supplies tuple and component coordinates.
-   * @return A sparse/allocated record, or an invalid query/validation result.
+   * @return A sparse or allocated record, or an invalid result if validation, the query or metadata cleanup fails.
    */
   Result<ChunkInfo> getChunkInfoChecked(nonstd::span<const uint64> fullRankChunkOffset) const;
 
@@ -591,7 +591,8 @@ public:
    * @param destination Receives the exact selected scalar byte count.
    * @param scratchBudgetBytes Limits simultaneous input, decoded, selected-output, and decoder workspace bytes.
    * @return True when complete; false before payload transfer; invalid on a real failure.
-   * @note Every non-success return leaves the entire destination unchanged. Control objects and diagnostic text are outside the grant.
+   * @note A failed metadata close reports bounded_read::MetadataFailure. Every non-success return leaves the entire destination unchanged.
+   * Control objects and diagnostic text are outside the grant.
    */
   Result<bool> readExtentIntoBufferBounded(const Extent& fullValueExtent, nonstd::span<std::byte> destination, uint64 scratchBudgetBytes) const;
 
@@ -863,7 +864,7 @@ private:
   std::vector<uint64> m_ChunkShape;     // Tuple-space chunk dimensions.
   std::vector<uint64> m_ComponentShape; // Unsplittable trailing component dimensions.
   usize m_ElementSize = 1;
-  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed HDF5 identifier; caller owns its lifetime.
+  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed dataset id. The caller keeps the dataset open while the codec uses it.
 
   usize m_NumComponents = 1;        // Product of component dimensions.
   usize m_NominalChunkElements = 1; // Full padded tuple and component count.

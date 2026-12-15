@@ -1,67 +1,23 @@
 #pragma once
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/ObjectIO.hpp"
-
-#include <H5Gpublic.h>
-#include <H5Ppublic.h>
-
-#include <fmt/format.h>
-
-#include <string>
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5ObjectIO.hpp"
 
 namespace nx::core::hdf5
 {
-class FileIO;
-class DatasetIO;
-
-#if SIMPLNX_BUILD_TESTS
-/**
- * @brief Fails the next matching group construction on the calling thread before identifier adoption.
- * @param groupName Selects the exact child name whose construction throws std::bad_alloc.
- */
-SIMPLNX_EXPORT void FailNextGroupConstructionForTesting(const std::string& groupName);
+class H5DatasetIO;
+class H5GroupIO;
 
 /**
- * @brief Clears the calling thread's pending group-construction failure.
+ * @brief Navigates the children of an HDF5 file or group using the id owned by the derived wrapper.
+ * Do not use one wrapper from two threads at once.
  */
-SIMPLNX_EXPORT void ResetGroupConstructionFailureForTesting() noexcept;
-#endif
-
-/**
- * @class GroupIO
- * @brief Owns or lazily opens one move-only HDF5 group identifier.
- *
- * Methods serialize HDF5 calls with the process-wide support::ApiLock(). The
- * lock is non-recursive, so methods resolve operations that can acquire the
- * lock before they enter a leaf HDF5 critical section. Concurrent access to
- * the same GroupIO object is not supported.
- */
-class SIMPLNX_EXPORT GroupIO : public ObjectIO
+class SIMPLNX_EXPORT H5ContainerIO : public H5ObjectIO
 {
 public:
-  /**
-   * @brief Opens a group from an HDF5 file.
-   * @param filepath Identifies the HDF5 file.
-   * @param objectPath Identifies the group in the file.
-   * @return Owning group wrapper, or null when the group cannot be opened.
-   */
-  static std::shared_ptr<GroupIO> Open(const std::filesystem::path& filepath, const std::string& objectPath);
-
-  /**
-   * @brief Constructs an invalid GroupIO.
-   */
-  GroupIO();
-
-  GroupIO(const GroupIO& other) = delete;
-  GroupIO(GroupIO&& other) noexcept = default;
-
-  GroupIO& operator=(const GroupIO& other) = delete;
-  GroupIO& operator=(GroupIO&& other) noexcept = default;
-
-  /**
-   * @brief Releases the wrapped HDF5 group.
-   */
-  ~GroupIO() noexcept override;
+  H5ContainerIO(const H5ContainerIO&) = delete;
+  H5ContainerIO& operator=(const H5ContainerIO&) = delete;
+  /** @brief Runs after the derived wrapper has closed its id. H5ContainerIO owns no id. */
+  ~H5ContainerIO() noexcept override = default;
 
   /**
    * @brief Opens an existing child group.
@@ -70,14 +26,14 @@ public:
    *
    * The method prepares wrapper metadata before opening the child group.
    */
-  GroupIO openGroup(const std::string& name) const;
+  H5GroupIO openGroup(const std::string& name) const;
 
   /**
    * @brief Gets a lazy wrapper for an existing child dataset.
    * @param name Identifies the child dataset.
    * @return Dataset wrapper, or an invalid wrapper when the child is not a dataset.
    */
-  DatasetIO openDataset(const std::string& name) const;
+  H5DatasetIO openDataset(const std::string& name) const;
 
   /**
    * @brief Opens an existing child group or creates a missing child group.
@@ -87,7 +43,7 @@ public:
    * An existing child of another HDF5 object type causes failure.
    * The method prepares wrapper metadata before opening or creating the child group.
    */
-  GroupIO createGroup(const std::string& childName);
+  H5GroupIO createGroup(const std::string& childName);
 
   /**
    * @brief Gets a lazy writer for an existing or missing child dataset.
@@ -97,55 +53,55 @@ public:
    * This method does not create the physical dataset. A later dataset write
    * opens an existing dataset or creates a missing dataset with its type and shape.
    */
-  DatasetIO openDataset(const std::string& childName);
+  H5DatasetIO openDataset(const std::string& childName);
 
   /**
    * @brief Gets a lazy wrapper for an existing child dataset.
    * @param childName Identifies the child dataset.
    * @return Dataset wrapper, or null when the child is not a dataset.
    */
-  std::shared_ptr<DatasetIO> openDatasetPtr(const std::string& childName) const;
+  std::shared_ptr<H5DatasetIO> openDatasetPtr(const std::string& childName) const;
 
   /**
    * @brief Opens an existing child group.
    * @param childName Identifies the child group.
    * @return Owning child wrapper, or null on failure.
    */
-  std::shared_ptr<GroupIO> openGroupPtr(const std::string& childName) const;
+  std::shared_ptr<H5GroupIO> openGroupPtr(const std::string& childName) const;
 
   /**
    * @brief Gets a lazy writer for a child dataset.
    * @param childName Identifies the child dataset.
-   * @return Dataset wrapper, or an invalid wrapper when this group is invalid.
+   * @return Dataset wrapper, or an invalid wrapper when this container is invalid.
    *
    * The physical dataset is created by a later write operation.
    */
-  DatasetIO createDataset(const std::string& childName);
+  H5DatasetIO createDataset(const std::string& childName);
 
   /**
    * @brief Gets a shared lazy writer for a child dataset.
    * @param childName Identifies the child dataset.
-   * @return Dataset wrapper, or null when this group is invalid.
+   * @return Dataset wrapper, or null when this container is invalid.
    *
    * The physical dataset is created by a later write operation.
    */
-  std::shared_ptr<DatasetIO> createDatasetPtr(const std::string& childName);
+  std::shared_ptr<H5DatasetIO> createDatasetPtr(const std::string& childName);
 
   /**
-   * @brief Creates a hard link in this group to an object under the parent identifier.
+   * @brief Creates a hard link in this container to an object under the parent id.
    * @param objectPath Identifies the source object. Its final path component becomes the link name.
    * @return Valid result on success. Returns an error for an empty path or an HDF5 failure.
    */
   Result<> createLink(const std::string& objectPath);
 
   /**
-   * @brief Removes one attribute from this group when it exists.
+   * @brief Removes one attribute from this container when it exists.
    * @param name Identifies the attribute.
    * @return Valid when the attribute was absent or was removed. Returns -18801 when HDF5 cannot report whether the
    * attribute exists, for example on an invalid wrapper. Returns -18802 when HDF5 cannot remove it, for example in a
-   * file opened read-only. Both messages name the attribute and this group's HDF5 path.
+   * file opened read-only. Both messages name the attribute and this container's HDF5 path.
    *
-   * Unlike ObjectIO::deleteAttribute(), this method reports every HDF5 failure. After a valid result, the attribute
+   * Unlike H5ObjectIO::deleteAttribute(), this method reports every HDF5 failure. After a valid result, the attribute
    * is absent.
    */
   Result<> removeAttribute(const std::string& name);
@@ -201,25 +157,17 @@ public:
   ObjectType getObjectType(const std::string& childName) const;
 
 protected:
+  /** @brief Creates empty metadata for an unopened container. */
+  H5ContainerIO() = default;
   /**
-   * @brief Prepares wrapper metadata and adopts the supplied group identifier.
-   * @param parentId Identifies the parent object. It must outlive this wrapper.
-   * @param groupName Stores the child name relative to the parent.
-   * @param groupId Supplies the identifier to close, or H5I_INVALID_HID to prepare an unopened wrapper.
+   * @brief Records the parent and child name.
+   * @param parentId The borrowed id of the parent file or group.
+   * @param name The child's name relative to its parent.
    */
-  GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId);
-
-  /**
-   * @brief Opens this group when it is not open.
-   * @return Open group identifier, or a negative HDF5 identifier on failure.
-   */
-  hid_t open() const override;
-
-  /**
-   * @brief Closes the owned group identifier when it is open.
-   */
-  void close() override;
-
-private:
+  H5ContainerIO(hid_t parentId, std::string name);
+  /** @brief Transfers metadata as part of a derived wrapper's move construction. */
+  H5ContainerIO(H5ContainerIO&&) noexcept = default;
+  /** @brief Transfers metadata as part of a derived wrapper's move assignment. */
+  H5ContainerIO& operator=(H5ContainerIO&&) noexcept = default;
 };
 } // namespace nx::core::hdf5

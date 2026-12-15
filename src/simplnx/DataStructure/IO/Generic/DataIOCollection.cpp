@@ -192,7 +192,7 @@ bool DataIOCollection::anyManagerFinalizesImport() const
   return std::ranges::any_of(m_ManagerMap, [](const auto& entry) { return entry.second->finalizesImport(); });
 }
 
-std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::FileIO& fileReader)
+std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataStructure, const std::vector<DataPath>& paths, const nx::core::hdf5::H5FileIO& fileReader)
 {
   for(const auto& [ioType, ioManager] : m_ManagerMap)
   {
@@ -204,7 +204,7 @@ std::optional<Result<>> DataIOCollection::onImportFinalize(DataStructure& dataSt
   return std::nullopt;
 }
 
-std::optional<Result<>> DataIOCollection::onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+std::optional<Result<>> DataIOCollection::onRecoveryWrite(nx::core::hdf5::DataStructureWriter& writer, const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
   for(const auto& [ioType, ioManager] : m_ManagerMap)
   {

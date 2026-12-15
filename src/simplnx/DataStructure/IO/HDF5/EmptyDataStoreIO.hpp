@@ -12,7 +12,7 @@ namespace nx::core::hdf5::empty_data_store_io
  * @param datasetReader Source HDF5 dataset.
  * @return Exact stored shapes or the first attribute-read error.
  */
-inline Result<std::pair<ShapeType, ShapeType>> ReadShapes(const nx::core::hdf5::DatasetIO& datasetReader)
+inline Result<std::pair<ShapeType, ShapeType>> ReadShapes(const nx::core::hdf5::H5DatasetIO& datasetReader)
 {
   auto tupleShapeResult = i_data_store_io::ReadTupleShape(datasetReader);
   if(tupleShapeResult.invalid())

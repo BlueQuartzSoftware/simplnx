@@ -5,6 +5,7 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/PositionalFileIO.hpp"
 #include <H5Ipublic.h>
@@ -487,26 +488,16 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
   else
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    hid_t space = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
-    hid_t properties = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId));
-    auto closeMetadata = MakeScopeGuard([&space, &properties]() noexcept {
-      if(space >= 0)
-      {
-        H5Sclose(space);
-      }
-      if(properties >= 0)
-      {
-        H5Pclose(properties);
-      }
-    });
-    if(space < 0 || properties < 0)
+    DataspaceIdHandle space{SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId))};
+    PropertyListIdHandle properties{SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId))};
+    if(!space.isValid() || !properties.isValid())
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Checked chunk query cannot obtain dataset metadata."));
       status = Status::Failed;
     }
     else
     {
-      const int rank = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sget_simple_extent_ndims(space));
+      const int rank = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sget_simple_extent_ndims(space.get()));
       if(rank < 0)
       {
         diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Checked chunk query cannot obtain the dataset rank."));
@@ -517,8 +508,8 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
         diagnostic = MakeErrorResult<>(bounded_read::InvalidExtent, fmt::format("Checked chunk origin does not match the dataset rank."));
         status = Status::Failed;
       }
-      else if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sget_simple_extent_dims(space, dimensions.data(), nullptr)) != rank ||
-              SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Pget_chunk(properties, rank, chunks.data())) != rank)
+      else if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Sget_simple_extent_dims(space.get(), dimensions.data(), nullptr)) != rank ||
+              SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Pget_chunk(properties.get(), rank, chunks.data())) != rank)
       {
         diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Checked chunk query cannot obtain dimension and chunk sizes."));
         status = Status::Failed;
@@ -544,13 +535,11 @@ Result<ParallelChunkCodec::ChunkInfo> ParallelChunkCodec::getChunkInfoChecked(no
         }
       }
     }
-    const herr_t spaceClose = space >= 0 ? H5Sclose(space) : 0;
-    space = H5I_INVALID_HID;
-    const herr_t propertiesClose = properties >= 0 ? H5Pclose(properties) : 0;
-    properties = H5I_INVALID_HID;
+    const herr_t spaceClose = space.close();
+    const herr_t propertiesClose = properties.close();
     if(status == Status::Complete && (spaceClose < 0 || propertiesClose < 0))
     {
-      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Checked chunk metadata cleanup failed."));
+      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, "Checked chunk metadata cleanup failed.");
       status = Status::Failed;
     }
   }
@@ -638,16 +627,11 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
 #endif
   BoundedChunkReadMetadata metadata(identity);
   metadata.quota.identity = &identity;
-  hid_t properties = H5I_INVALID_HID;
-  auto closeProperties = MakeScopeGuard([&properties]() noexcept {
-    if(properties >= 0)
-    {
-      const std::lock_guard<std::mutex> lock(support::ApiLock());
-      H5Pclose(properties);
-    }
-  });
+  // Keep the creation properties for sparse fills and check their close before publishing the read.
+  PropertyListIdHandle properties;
+  const auto closeProperties = MakeH5CloseGuard(properties);
   {
-    const std::lock_guard<std::mutex> lock(support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(m_BoundedTypeQueryFailed)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded native type capture failed."));
@@ -675,17 +659,16 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       diagnostic = MakeErrorResult<>(bounded_read::InvalidExtent, fmt::format("Bounded native type size does not match scalar bytes.; required={}, available={}", nativeSize, m_ElementSize));
       return Status::Failed;
     }
-    const hid_t fileType = SIMPLNX_OBSERVE_METADATA_CALL(MetadataTypeCall, H5Dget_type(m_DatasetId));
-    if(fileType < 0)
+    DatatypeIdHandle fileType{SIMPLNX_OBSERVE_METADATA_CALL(MetadataTypeCall, H5Dget_type(m_DatasetId))};
+    if(!fileType.isValid())
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk type query failed."));
       return Status::Failed;
     }
-    const htri_t exact = H5Tequal(fileType, m_BoundedNativeType);
-    const herr_t typeClose = H5Tclose(fileType);
-    if(typeClose < 0)
+    const htri_t exact = H5Tequal(fileType.get(), m_BoundedNativeType);
+    if(fileType.close() < 0)
     {
-      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk datatype cleanup failed."));
+      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, "Bounded chunk datatype cleanup failed.");
       return Status::Failed;
     }
     if(exact < 0)
@@ -698,14 +681,14 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       diagnostic = MakeWarningVoidResult(bounded_read::Unsupported, fmt::format("Bounded chunk read requires datatype conversion."));
       return Status::Unavailable;
     }
-    properties = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId));
-    if(properties < 0)
+    properties = PropertyListIdHandle{SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Dget_create_plist(m_DatasetId))};
+    if(!properties.isValid())
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk layout query failed."));
       return Status::Failed;
     }
-    const H5D_layout_t layout = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Pget_layout(properties));
-    const int external = H5Pget_external_count(properties);
+    const H5D_layout_t layout = SIMPLNX_OBSERVE_METADATA_CALL(MetadataLayoutCall, H5Pget_layout(properties.get()));
+    const int external = H5Pget_external_count(properties.get());
     if(layout == H5D_LAYOUT_ERROR || external < 0)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk layout or external-storage query failed."));
@@ -716,7 +699,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       diagnostic = MakeWarningVoidResult(bounded_read::Unsupported, fmt::format("Bounded codec requires internal chunked storage."));
       return Status::Unavailable;
     }
-    const int filters = SIMPLNX_OBSERVE_METADATA_CALL(MetadataFilterCall, H5Pget_nfilters(properties));
+    const int filters = SIMPLNX_OBSERVE_METADATA_CALL(MetadataFilterCall, H5Pget_nfilters(properties.get()));
     if(filters < 0)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk filter count query failed."));
@@ -734,7 +717,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       unsigned configuration = 0;
       std::array<unsigned, 4> values{};
       size_t count = values.size();
-      const H5Z_filter_t filter = SIMPLNX_OBSERVE_METADATA_CALL(MetadataFilterCall, H5Pget_filter2(properties, 0, &flags, &count, values.data(), 0, nullptr, &configuration));
+      const H5Z_filter_t filter = SIMPLNX_OBSERVE_METADATA_CALL(MetadataFilterCall, H5Pget_filter2(properties.get(), 0, &flags, &count, values.data(), 0, nullptr, &configuration));
       if(filter == H5Z_FILTER_ERROR)
       {
         diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk filter query failed."));
@@ -749,18 +732,17 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       }
       metadata.has_deflate = true;
     }
-    const hid_t space = SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId));
-    if(space < 0)
+    DataspaceIdHandle space{SIMPLNX_OBSERVE_METADATA_CALL(MetadataSpaceCall, H5Dget_space(m_DatasetId))};
+    if(!space.isValid())
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk dataspace query failed."));
       return Status::Failed;
     }
-    const int rank = H5Sget_simple_extent_ndims(space);
-    const int dimensions = rank > 0 && rank <= H5S_MAX_RANK ? H5Sget_simple_extent_dims(space, metadata.shape.data(), nullptr) : -1;
-    const herr_t spaceClose = H5Sclose(space);
-    if(spaceClose < 0)
+    const int rank = H5Sget_simple_extent_ndims(space.get());
+    const int dimensions = rank > 0 && rank <= H5S_MAX_RANK ? H5Sget_simple_extent_dims(space.get(), metadata.shape.data(), nullptr) : -1;
+    if(space.close() < 0)
     {
-      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk dataspace cleanup failed."));
+      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, "Bounded chunk dataspace cleanup failed.");
       return Status::Failed;
     }
     if(rank < 0 || (rank > 0 && rank <= H5S_MAX_RANK && dimensions < 0))
@@ -774,7 +756,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       return Status::Unavailable;
     }
     metadata.rank = static_cast<usize>(rank);
-    if(H5Pget_chunk(properties, rank, metadata.chunks.data()) != rank)
+    if(H5Pget_chunk(properties.get(), rank, metadata.chunks.data()) != rank)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded physical chunk shape query failed."));
       return Status::Failed;
@@ -827,7 +809,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -861,9 +843,9 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
   } while(NextChunk(metadata, extent));
   if(metadata.has_sparse)
   {
-    const std::lock_guard<std::mutex> lock(support::ApiLock());
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     H5D_fill_value_t fillStatus = H5D_FILL_VALUE_ERROR;
-    if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pfill_value_defined(properties, &fillStatus)) < 0 || fillStatus == H5D_FILL_VALUE_ERROR)
+    if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pfill_value_defined(properties.get(), &fillStatus)) < 0 || fillStatus == H5D_FILL_VALUE_ERROR)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded fill-value status query failed."));
       return Status::Failed;
@@ -873,7 +855,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       diagnostic = MakeWarningVoidResult(bounded_read::UndefinedFill, fmt::format("Bounded sparse chunk has an undefined fill value."));
       return Status::Unavailable;
     }
-    if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pget_fill_value(properties, m_BoundedNativeType, metadata.fill.data())) < 0)
+    if(SIMPLNX_OBSERVE_METADATA_CALL(MetadataFillCall, H5Pget_fill_value(properties.get(), m_BoundedNativeType, metadata.fill.data())) < 0)
     {
       diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded fill-value conversion failed."));
       return Status::Failed;
@@ -949,7 +931,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       continue;
     }
     {
-      const std::lock_guard<std::mutex> lock(support::ApiLock());
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
       ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, CodecIoEventForTesting::ChunkRecordQuery, 1, 0);
 #endif
@@ -1045,7 +1027,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
       if(got != static_cast<std::ptrdiff_t>(metadata.record.stored_size))
       {
         {
-          const std::lock_guard<std::mutex> lock(support::ApiLock());
+          const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
           if(H5Fflush(m_DatasetId, H5F_SCOPE_LOCAL) < 0)
           {
             diagnostic = MakeErrorResult<>(bounded_read::ReadFailure, fmt::format("Bounded short-read recovery flush failed."));
@@ -1139,18 +1121,16 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     }
   }
   {
-    const std::lock_guard<std::mutex> lock(support::ApiLock());
-    int status = H5Pclose(properties);
-    properties = H5I_INVALID_HID;
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
 #if SIMPLNX_BUILD_TESTS
     if(InjectCodecFaultForTesting(m_FilePath, m_DatasetPath, BoundedFaultPointForTesting::MetadataCleanup))
     {
-      status = -1;
+      FailNextIdCloseForTesting(H5I_GENPROP_LST);
     }
 #endif
-    if(status < 0)
+    if(properties.close() < 0)
     {
-      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, fmt::format("Bounded chunk metadata cleanup failed."));
+      diagnostic = MakeErrorResult<>(bounded_read::MetadataFailure, "Bounded chunk metadata cleanup failed.");
       return Status::Failed;
     }
   }

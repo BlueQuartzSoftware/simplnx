@@ -47,7 +47,7 @@ public:
    * @param stringArray
    * @param parentGroup
    * @param importable
-   * @return Result<>
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& stringArray, GroupWriterType& parentGroup, bool importable);
 

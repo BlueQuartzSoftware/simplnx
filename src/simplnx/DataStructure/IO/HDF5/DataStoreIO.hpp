@@ -3,7 +3,7 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IDataStoreIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
 
 #include <fmt/format.h>
@@ -24,11 +24,11 @@ namespace nx::core::hdf5::data_store_io
  * @return Store or shape-attribute write errors.
  */
 template <typename T>
-inline Result<> WriteDataStore(nx::core::hdf5::DatasetIO& datasetWriter, const AbstractDataStore<T>& dataStore)
+inline Result<> WriteDataStore(nx::core::hdf5::H5DatasetIO& datasetWriter, const AbstractDataStore<T>& dataStore)
 {
   // if(!datasetWriter.isValid())
   //{
-  //   std::string ss = "Failed to write DataArray. DatasetIO not valid";
+  //   std::string ss = "Failed to write DataArray. H5DatasetIO not valid";
   //   return MakeErrorResult(-1, ss);
   // }
 
@@ -81,7 +81,7 @@ inline Result<> WriteDataStore(nx::core::hdf5::DatasetIO& datasetWriter, const A
  * usize.
  */
 template <typename T>
-inline Result<std::shared_ptr<AbstractDataStore<T>>> ReadDataStoreIntoMemory(const nx::core::hdf5::DatasetIO& datasetReader)
+inline Result<std::shared_ptr<AbstractDataStore<T>>> ReadDataStoreIntoMemory(const nx::core::hdf5::H5DatasetIO& datasetReader)
 {
   auto tupleShapeResult = i_data_store_io::ReadTupleShape(datasetReader);
   if(tupleShapeResult.invalid())

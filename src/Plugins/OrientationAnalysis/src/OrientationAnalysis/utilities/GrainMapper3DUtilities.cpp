@@ -4,19 +4,21 @@
 
 #include "GrainMapper3DUtilities.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 #include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 
-#include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
-#include "H5Support/H5Utilities.h"
-
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <EbsdLib/LaueOps/LaueOps.h>
+#include <H5Support/H5Lite.h>
+#include <H5Support/H5Utilities.h>
 
 #include <fmt/format.h>
 
 #include <cmath>
+#include <mutex>
 #include <utility>
 
 using namespace nx::core;
@@ -180,13 +182,15 @@ nx::core::Result<> GrainMapperReader::readLabDCTHeader(hid_t fileId)
   {
     return {};
   }
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   // Get the LabDCT Image Geometry Dimensions
   hid_t labDctGid = H5Gopen(fileId, constants::k_LabDCTGroupName.c_str(), H5P_DEFAULT);
   if(labDctGid < 0)
   {
     return MakeErrorResult(-38602, "GrainMapperReader: Error opening group /LabDCT");
   }
-  H5ScopedGroupSentinel sentinel(labDctGid, true);
+  const hdf5::GroupIdHandle labDctGidHandle{labDctGid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   std::vector<double> extents;
   herr_t error = H5Lite::readVectorDataset(labDctGid, constants::k_ExtentName, extents);
@@ -295,12 +299,12 @@ nx::core::Result<> GrainMapperReader::readLabDCTHeader(hid_t fileId)
     return result;
   }
 
-  error = findAvailableDctDatasets(labDctGid);
+  error = findAvailableDctDatasetsLocked(labDctGid);
   if(error < 0)
   {
     return MakeErrorResult(-38606, "GrainMapperReader: Error parsing available data sets");
   }
-  error = readPhaseInfo(fileId);
+  error = readPhaseInfoLocked(fileId);
   if(error == k_InvalidUnitCellError)
   {
     return MakeErrorResult(k_InvalidUnitCellError, m_ErrorMessage);
@@ -319,12 +323,14 @@ nx::core::Result<> GrainMapperReader::readAbsorptionHeader(hid_t fileId)
     return {};
   }
 
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
   hid_t gid = H5Gopen(fileId, constants::k_AbsorptionCTName.c_str(), H5P_DEFAULT);
   if(gid < 0)
   {
     return MakeErrorResult(-38602, "GrainMapperReader: Error opening group /AbsorptionCT");
   }
-  H5ScopedGroupSentinel sentinel(gid, true);
+  const hdf5::GroupIdHandle gidHandle{gid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   std::vector<double> extents;
   herr_t error = H5Lite::readVectorDataset(gid, constants::k_ExtentName, extents);
@@ -432,20 +438,20 @@ Result<> GrainMapperReader::readHeaderOnly()
 {
   Result<> result;
 
-  hid_t fileId = H5Support::H5Utilities::openFile(m_FileName, true);
-  if(fileId < 0)
+  auto file = ebsd_reader_utilities::ReadWithH5Lock([&] { return hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::openFile(m_FileName, true)}; });
+  const auto closeFile = hdf5::MakeH5CloseGuard(file);
+  if(!file.isValid())
   {
     return MakeErrorResult(-39600, fmt::format("Grain Mapper 3D File '{}' could not be opened.", m_FileName));
   }
-  auto sentinel = H5Support::H5ScopedFileSentinel(fileId, false);
 
-  result = readLabDCTHeader(fileId);
+  result = readLabDCTHeader(file.get());
   if(result.invalid())
   {
     return result;
   }
 
-  result = readAbsorptionHeader(fileId);
+  result = readAbsorptionHeader(file.get());
   if(result.invalid())
   {
     return result;
@@ -456,20 +462,28 @@ Result<> GrainMapperReader::readHeaderOnly()
 
 herr_t GrainMapperReader::findAvailableDctDatasets(hid_t parentId)
 {
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  return findAvailableDctDatasetsLocked(parentId);
+}
+
+herr_t GrainMapperReader::findAvailableDctDatasetsLocked(hid_t labDctGid)
+{
   // Now check that each of the known data sets exist
-  hid_t dataGid = H5Gopen(parentId, constants::k_DataGroupName.c_str(), H5P_DEFAULT);
+  hid_t dataGid = H5Gopen(labDctGid, constants::k_DataGroupName.c_str(), H5P_DEFAULT);
   if(dataGid < 0)
   {
     return dataGid;
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(dataGid, true);
+  const hdf5::GroupIdHandle dataGidHandle{dataGid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   for(auto& entry : m_NameToDataTypeMap)
   {
     if(H5Lite::datasetExists(dataGid, entry.first))
     {
       m_AvailableDCTDatasets.push_back(entry.first);
-      hid_t dataTypeIdentifier = H5Lite::getDatasetType(dataGid, entry.first);
+      const hdf5::DatatypeIdHandle dataType{H5Lite::getDatasetType(dataGid, entry.first)};
+      const hid_t dataTypeIdentifier = dataType.get();
 
       // These are slightly out of the normal order for optimization reasons. We know
       // as of this implementation that the more prevalent data types in the GrainMapper
@@ -526,6 +540,12 @@ const std::string& GrainMapperReader::getErrorMessage() const
 
 herr_t GrainMapperReader::readPhaseInfo(hid_t parentId)
 {
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  return readPhaseInfoLocked(parentId);
+}
+
+herr_t GrainMapperReader::readPhaseInfoLocked(hid_t parentId)
+{
   m_ErrorMessage.clear();
   // Get the Phase Information
   hid_t phaseInfoGid = H5Gopen(parentId, constants::k_PhaseInfoName.c_str(), H5P_DEFAULT);
@@ -533,7 +553,8 @@ herr_t GrainMapperReader::readPhaseInfo(hid_t parentId)
   {
     return phaseInfoGid;
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(phaseInfoGid, true);
+  const hdf5::GroupIdHandle phaseInfoGidHandle{phaseInfoGid};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
   std::list<std::string> phaseNames;
   herr_t error = H5Utilities::getGroupObjects(phaseInfoGid, H5Utilities::CustomHDFDataTypes::Group, phaseNames);
   if(error < 0)
@@ -551,7 +572,7 @@ herr_t GrainMapperReader::readPhaseInfo(hid_t parentId)
     std::string phaseName = fmt::format("Phase{:02}", i + 1);
 
     hid_t phaseGid = H5Gopen(phaseInfoGid, phaseName.c_str(), H5P_DEFAULT);
-    auto phaseDGidSentinel = H5Support::H5ScopedGroupSentinel(phaseGid, true);
+    const hdf5::GroupIdHandle phaseGidHandle{phaseGid};
 
     GrainMapperPhaseType phase;
     phase.phase_index = i;

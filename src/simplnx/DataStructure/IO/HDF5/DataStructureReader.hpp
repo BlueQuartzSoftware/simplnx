@@ -4,7 +4,7 @@
 #include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
 
 #include "simplnx/Utilities/Parsing/DREAM3D/ImageMetadataImport.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include "simplnx/simplnx_export.hpp"
 
@@ -15,6 +15,7 @@ class DataIOManager;
 
 /**
  * @brief The DataStructureReader class exists to read DataStructures from an HDF5 file or group.
+ * The reader belongs to one read operation, so it is neither copied nor moved.
  */
 class SIMPLNX_EXPORT DataStructureReader
 {
@@ -27,6 +28,11 @@ public:
    * bounds and install validated image metadata before publishing imported geometries.
    */
   DataStructureReader(DataIOManager* ioManager = nullptr, dream3d::DeferredImageMetadataType* deferredImageMetadata = nullptr);
+  DataStructureReader(const DataStructureReader&) = delete;
+  DataStructureReader& operator=(const DataStructureReader&) = delete;
+  DataStructureReader(DataStructureReader&&) = delete;
+  DataStructureReader& operator=(DataStructureReader&&) = delete;
+
   ~DataStructureReader() noexcept;
 
   /**
@@ -43,7 +49,7 @@ public:
    * @param useEmptyDataStores = false
    * @return Result<DataStructure>
    */
-  static Result<DataStructure> ReadFile(const nx::core::hdf5::FileIO& fileReader, bool useEmptyDataStores = false);
+  static Result<DataStructure> ReadFile(const nx::core::hdf5::H5FileIO& fileReader, bool useEmptyDataStores = false);
 
   /**
    * @brief Reads a structure with an explicit local storage policy.
@@ -55,7 +61,7 @@ public:
    * validates selected rectilinear bounds and installs validated image metadata before publishing imported geometries.
    * @return Imported structure and read diagnostics.
    */
-  static Result<DataStructure> ReadFile(const nx::core::hdf5::FileIO& fileReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver,
+  static Result<DataStructure> ReadFile(const nx::core::hdf5::H5FileIO& fileReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver,
                                         dream3d::DeferredImageMetadataType* deferredImageMetadata = nullptr);
 
   /**
@@ -70,7 +76,7 @@ public:
    * @param dataPath The path to the DataObject to read
    * @return Result<std::shared_ptr<DataObject>> The read DataObject or an error
    */
-  static Result<std::shared_ptr<DataObject>> ReadObject(const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath);
+  static Result<std::shared_ptr<DataObject>> ReadObject(const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath);
 
   /**
    * @brief Finishes importing a DataObject after it has been read and added to the DataStructure.
@@ -79,17 +85,17 @@ public:
    * @param dataPath The path to the imported DataObject
    * @return Result<> Result with any errors or warnings
    */
-  static Result<> FinishImportingObject(DataStructure& dataStructure, const nx::core::hdf5::FileIO& fileReader, const DataPath& dataPath);
+  static Result<> FinishImportingObject(DataStructure& dataStructure, const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath);
 
   /**
-   * @brief Imports and returns a DataStructure from a target nx::core::HDF5::GroupIO.
+   * @brief Imports and returns a DataStructure from a target nx::core::hdf5::H5ContainerIO.
    * Returns any HDF5 error code that occur by reference. Otherwise, this value
    * is set to 0.
    * @param groupReader Target HDF5 group reader
    * @param useEmptyDataStores = false
    * @return Result<DataStructure>
    */
-  Result<DataStructure> readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores = false);
+  Result<DataStructure> readGroup(const nx::core::hdf5::H5ContainerIO& groupReader, bool useEmptyDataStores = false);
 
   /**
    * @brief Reads a group with an explicit local storage policy.
@@ -98,7 +104,7 @@ public:
    * @param resolver Supplies policy after reset and before object creation.
    * @return Imported structure and read diagnostics.
    */
-  Result<DataStructure> readGroup(const nx::core::hdf5::GroupIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver);
+  Result<DataStructure> readGroup(const nx::core::hdf5::H5ContainerIO& groupReader, bool useEmptyDataStores, std::shared_ptr<const IDataStoreFormatResolver> resolver);
 
   /**
    * @brief Imports a DataObject with the specified name from the target
@@ -109,7 +115,8 @@ public:
    * @param useEmptyDataStores = false
    * @return Result<>
    */
-  Result<> readObjectFromGroup(const nx::core::hdf5::GroupIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId = {}, bool useEmptyDataStores = false);
+  Result<> readObjectFromGroup(const nx::core::hdf5::H5ContainerIO& parentGroup, const std::string& objectName, const std::optional<DataObject::IdType>& parentId = {},
+                               bool useEmptyDataStores = false);
 
   /**
    * @brief Returns a reference to the current DataStructure. Returns an empty

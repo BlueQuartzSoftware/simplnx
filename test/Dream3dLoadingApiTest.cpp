@@ -26,8 +26,10 @@
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
 
@@ -234,7 +236,7 @@ public:
     return true;
   }
 
-  Result<> onImportFinalize(DataStructure& /*dataStructure*/, const std::vector<DataPath>& /*paths*/, const hdf5::FileIO& /*fileReader*/) override
+  Result<> onImportFinalize(DataStructure& /*dataStructure*/, const std::vector<DataPath>& /*paths*/, const hdf5::H5FileIO& /*fileReader*/) override
   {
     return MakeWarningVoidResult(-89201, "Synthetic import-finalizer warning");
   }
@@ -332,7 +334,7 @@ public:
     return m_Finalizes;
   }
 
-  Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::FileIO& fileReader) override
+  Result<> onImportFinalize([[maybe_unused]] DataStructure& dataStructure, const std::vector<DataPath>& paths, [[maybe_unused]] const hdf5::H5FileIO& fileReader) override
   {
     m_Counters.calls.push_back(paths);
     return {};
@@ -425,7 +427,12 @@ struct ScopedTempFile
   : path(std::move(p))
   {
   }
-  ~ScopedTempFile()
+  ScopedTempFile(const ScopedTempFile&) = delete;
+  ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+  ScopedTempFile(ScopedTempFile&&) = delete;
+  ScopedTempFile& operator=(ScopedTempFile&&) = delete;
+
+  ~ScopedTempFile() noexcept
   {
     std::error_code ec;
     fs::remove(path, ec);
@@ -501,7 +508,7 @@ fs::path WriteTestFile(const DataStructure& dataStructure, const std::string& fi
 fs::path CreateMalformedCurrentArrayFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult = fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult);
@@ -528,7 +535,7 @@ fs::path CreateMalformedCurrentArrayFile(const std::string& fileName)
 fs::path CreateCorruptCurrentArrayFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult3 = fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult3);
@@ -557,7 +564,7 @@ fs::path CreateCorruptCurrentArrayFile(const std::string& fileName)
 fs::path CreateMissingImportableCurrentArrayFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   REQUIRE(fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str()).valid());
   auto dataStructureGroup = fileWriter.createGroup(constants::k_DataStructureTag);
@@ -577,7 +584,7 @@ fs::path CreateMissingImportableCurrentArrayFile(const std::string& fileName)
 fs::path CreateOverflowCurrentArrayFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult6 = fileWriter.writeStringAttribute("FileVersion", dream3d::k_CurrentFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult6);
@@ -590,12 +597,12 @@ fs::path CreateOverflowCurrentArrayFile(const std::string& fileName)
   {
     std::lock_guard<std::mutex> lock(hdf5::support::ApiLock());
     const hsize_t zero = 0;
-    const hid_t dataspaceId = H5Screate_simple(1, &zero, nullptr);
-    REQUIRE(dataspaceId >= 0);
-    const hid_t datasetId = H5Dcreate2(groupId, "OverflowArray", H5T_NATIVE_INT32, dataspaceId, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(datasetId >= 0);
-    REQUIRE(H5Dclose(datasetId) >= 0);
-    REQUIRE(H5Sclose(dataspaceId) >= 0);
+    hdf5::DataspaceIdHandle dataspaceId{H5Screate_simple(1, &zero, nullptr)};
+    REQUIRE(dataspaceId.get() >= 0);
+    hdf5::DatasetIdHandle datasetId{H5Dcreate2(groupId, "OverflowArray", H5T_NATIVE_INT32, dataspaceId.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(datasetId.get() >= 0);
+    REQUIRE(datasetId.close() >= 0);
+    REQUIRE(dataspaceId.close() >= 0);
   }
 
   auto dataset = dataStructureGroup.openDataset("OverflowArray");
@@ -613,7 +620,7 @@ fs::path CreateOverflowCurrentArrayFile(const std::string& fileName)
 }
 
 template <typename T>
-void WriteLegacyArray(hdf5::GroupIO& group, const std::string& name, const ShapeType& tupleShape, const ShapeType& componentShape, const std::vector<T>& values)
+void WriteLegacyArray(hdf5::H5GroupIO& group, const std::string& name, const ShapeType& tupleShape, const ShapeType& componentShape, const std::vector<T>& values)
 {
   auto dataset = group.createDataset(name);
   ShapeType physicalShape = tupleShape;
@@ -628,7 +635,7 @@ void WriteLegacyArray(hdf5::GroupIO& group, const std::string& name, const Shape
   SIMPLNX_RESULT_REQUIRE_VALID(writeVectorAttributeResult6);
 }
 
-hdf5::GroupIO CreateLegacyGeometryGroup(hdf5::GroupIO& containers, const std::string& containerName, const std::string& geometryType)
+hdf5::H5GroupIO CreateLegacyGeometryGroup(hdf5::H5GroupIO& containers, const std::string& containerName, const std::string& geometryType)
 {
   auto container = containers.createGroup(containerName);
   auto geometry = container.createGroup("_SIMPL_GEOMETRY");
@@ -645,7 +652,7 @@ hdf5::GroupIO CreateLegacyGeometryGroup(hdf5::GroupIO& containers, const std::st
 fs::path CreateLegacyGeometryFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult10 = fileWriter.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult10);
@@ -697,7 +704,7 @@ fs::path CreateLegacyGeometryFile(const std::string& fileName)
 fs::path CreateMalformedLegacyArrayFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult11 = fileWriter.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult11);
@@ -722,7 +729,7 @@ fs::path CreateMalformedLegacyArrayFile(const std::string& fileName)
 fs::path CreateLegacyStringCountFile(const std::string& fileName, const std::vector<std::string>& values)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto result = fileWriter.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(result);
@@ -748,7 +755,7 @@ fs::path CreateLegacyStringCountFile(const std::string& fileName, const std::vec
 fs::path CreateLegacyStatisticsFile(const std::string& fileName)
 {
   const fs::path outputPath = GetTestOutputDir() / fileName;
-  auto fileWriter = hdf5::FileIO::WriteFile(outputPath);
+  auto fileWriter = hdf5::H5FileIO::WriteFile(outputPath);
   REQUIRE(fileWriter.isValid());
   auto writeStringAttributeResult13 = fileWriter.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(writeStringAttributeResult13);
@@ -876,7 +883,7 @@ DataStructure CreateNonnumericSelectionTestDataStructure()
  */
 void SetRecoveryPlaceholderComponentShape(const fs::path& filePath)
 {
-  auto fileWriter = hdf5::FileIO::AppendFile(filePath);
+  auto fileWriter = hdf5::H5FileIO::AppendFile(filePath);
   REQUIRE(fileWriter.isValid());
   auto dataStructureGroup = fileWriter.openGroup("DataStructure");
   REQUIRE(dataStructureGroup.isValid());
@@ -1096,7 +1103,7 @@ TEST_CASE("StorageFormatPlan: current metadata rejects a nonnumeric component-sh
 TEST_CASE("StorageFormatPlan: current metadata propagates a missing importable attribute", "[StorageFormatPlan][T29]")
 {
   ScopedTempFile fileGuard{CreateMissingImportableCurrentArrayFile("Dream3dLoadingApiTest_MissingImportable.dream3d")};
-  auto fileReader = hdf5::FileIO::ReadFile(fileGuard.path);
+  auto fileReader = hdf5::H5FileIO::ReadFile(fileGuard.path);
   REQUIRE(fileReader.isValid());
   auto dataStructureGroup = fileReader.openGroup(constants::k_DataStructureTag);
   hdf5::DataStructureReader structureReader;
@@ -1134,7 +1141,7 @@ TEST_CASE("StorageFormatPlan: memory materialization consumes the recorded plan"
   SIMPLNX_RESULT_REQUIRE_VALID(plannedResult);
   auto resolver = std::make_shared<ThrowingCountingResolver>();
   prepared.setFormatResolver(resolver);
-  auto fileReader = hdf5::FileIO::ReadFile(fileGuard.path);
+  auto fileReader = hdf5::H5FileIO::ReadFile(fileGuard.path);
   REQUIRE(fileReader.isValid());
 
   auto materializeResult = dream3d::detail::MaterializeImportedPaths(prepared, fileReader, {DataPath({"Values"})});
@@ -1235,7 +1242,7 @@ TEST_CASE("StorageFormatPlan: incremental import finalizes exact leaves only", "
   ScopedTempFile fileGuard{WriteTestFile(source, "Dream3dLoadingApiTest_ExactIncrementalLeaves.dream3d")};
   auto metadataResult = dream3d::LoadDataStructureMetadata(fileGuard.path);
   SIMPLNX_RESULT_REQUIRE_VALID(metadataResult);
-  auto fileReader = hdf5::FileIO::ReadFile(fileGuard.path);
+  auto fileReader = hdf5::H5FileIO::ReadFile(fileGuard.path);
   REQUIRE(fileReader.isValid());
 
   auto& collection = Application::GetOrCreateInstance()->getIOCollection();
@@ -1297,10 +1304,10 @@ TEST_CASE("Dream3dLoadingApi: LoadDataStructure with invalid path returns error"
 {
   const fs::path bogusPath("/tmp/nonexistent_dream3d_file_12345.dream3d");
 
-  // Suppress HDF5 error output temporarily
-  HDF_ERROR_HANDLER_OFF
-  Result<DataStructure> result = dream3d::LoadDataStructure(bogusPath);
-  HDF_ERROR_HANDLER_ON
+  const auto result = [&bogusPath] {
+    const hdf5::H5ErrorPrintingGuard printingGuard;
+    return dream3d::LoadDataStructure(bogusPath);
+  }();
 
   REQUIRE(result.invalid());
   REQUIRE(!result.errors().empty());
@@ -1598,7 +1605,7 @@ TEST_CASE("Dream3dLoadingApi: in-memory recovery placeholder warning skips only 
   ScopedTempFile fileGuard(filePath);
   SetRecoveryPlaceholderComponentShape(filePath);
 
-  auto fileReader = hdf5::FileIO::ReadFile(filePath);
+  auto fileReader = hdf5::H5FileIO::ReadFile(filePath);
   REQUIRE(fileReader.isValid());
   auto dataStructureGroup = fileReader.openGroup("DataStructure");
   REQUIRE(dataStructureGroup.isValid());
@@ -2060,7 +2067,7 @@ TEST_CASE("Dream3dLoadingApi: legacy StringArray under a DataGroup retains strin
   auto* groupPtr = DataGroup::Create(dataStructure, "StringAM", containerPtr->getId());
   REQUIRE(groupPtr != nullptr);
   REQUIRE(StringArray::CreateWithStore(dataStructure, "Strings", std::make_shared<EmptyStringStore>(ShapeType{2}), std::nullopt, groupPtr->getId()) != nullptr);
-  auto reader = hdf5::FileIO::ReadFile(fileGuard.path);
+  auto reader = hdf5::H5FileIO::ReadFile(fileGuard.path);
   REQUIRE(reader.isValid());
   const DataPath path({"StringContainer", "StringAM", "Strings"});
   auto result = dream3d::detail::MaterializeImportedPaths(dataStructure, reader, {path});

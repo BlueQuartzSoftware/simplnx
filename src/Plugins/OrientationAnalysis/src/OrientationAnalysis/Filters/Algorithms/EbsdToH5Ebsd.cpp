@@ -1,11 +1,14 @@
 #include "EbsdToH5Ebsd.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
 #include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/IO/HKL/CtfFields.h>
@@ -13,12 +16,12 @@
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5AngImporter.h>
 
+#include <H5Support/H5Lite.h>
+#include <H5Support/H5Utilities.h>
+
 #include <algorithm>
 #include <array>
-
-#include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
-#include "H5Support/H5Utilities.h"
+#include <mutex>
 
 using namespace nx::core;
 
@@ -62,15 +65,17 @@ Result<> EbsdToH5Ebsd::operator()()
   }
   AtomicFile atomicFile = std::move(atomicFileResult.value());
 
-  // Scope file writer in code block to get around file lock on Windows (enforce destructor order)
+  hdf5::EbsdLibFileIdHandle file;
+  const auto closeFile = hdf5::MakeH5CloseGuard(file);
   {
-    hid_t fileId = H5Support::H5Utilities::createFile(atomicFile.tempFilePath().string());
-    if(fileId < 0)
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    file = hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::createFile(atomicFile.tempFilePath().string())};
+    if(!file.isValid())
     {
       return MakeErrorResult(-99501, fmt::format("The output HDF5 file could not be created. Check permissions or if the file is in use by another program"));
     }
-
-    H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const hid_t fileId = file.get();
+    const hdf5::H5ErrorPrintingGuard printingGuard;
 
     herr_t err = H5Support::H5Lite::writeScalarDataset(fileId, ebsdlib::H5Ebsd::ZResolution, m_InputValues->z_spacing);
     if(err < 0)
@@ -142,7 +147,10 @@ Result<> EbsdToH5Ebsd::operator()()
       std::string ss = fmt::format("Could not write the Euler Transformation Axis to the HDF5 File");
       return MakeErrorResult(-99508, ss);
     }
+  }
 
+  {
+    const hid_t fileId = file.get();
     // Now generate all the file names the user is asking for and populate the table
     std::vector<std::string> fileList = m_InputValues->input_file_list_info.generate();
     if(fileList.empty())
@@ -153,16 +161,17 @@ Result<> EbsdToH5Ebsd::operator()()
 
     int32 zStartIndex = m_InputValues->input_file_list_info.start_index;
 
-    // Write the Manufacturer of the OIM file here
-    // This list will grow to be the number of EBSD file formats we support
+    const auto writeManufacturer = [fileId](const std::string& manufacturer) {
+      const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+      const hdf5::H5ErrorPrintingGuard printingGuard;
+      return H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5Ebsd::Manufacturer, manufacturer);
+    };
     auto firstFilePath = fs::path(fileList[0]);
     const std::string ext = ebsd_reader_utilities::NormalizedExtension(firstFilePath);
     if(ext == "." + ebsdlib::Ang::FileExt)
     {
-      err = H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5Ebsd::Manufacturer, ebsdlib::Ang::Manufacturer);
-      if(err < 0)
+      if(writeManufacturer(ebsdlib::Ang::Manufacturer) < 0)
       {
-
         std::string ss = fmt::format("Could not write the Manufacturer Data to the HDF5 File");
         return MakeErrorResult(-99509, ss);
       }
@@ -170,8 +179,7 @@ Result<> EbsdToH5Ebsd::operator()()
     }
     else if(ext == "." + ebsdlib::Ctf::FileExt)
     {
-      err = H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5Ebsd::Manufacturer, ebsdlib::Ctf::Manufacturer);
-      if(err < 0)
+      if(writeManufacturer(ebsdlib::Ctf::Manufacturer) < 0)
       {
         std::string ss = fmt::format("Could not write the Manufacturer Data to the HDF5 File");
         return MakeErrorResult(-99510, ss);
@@ -179,7 +187,7 @@ Result<> EbsdToH5Ebsd::operator()()
       fileImporter = ebsdlib::H5CtfImporter::New();
       ebsdlib::CtfReader ctfReader;
       ctfReader.setFileName(fileList.front());
-      err = ctfReader.readHeaderOnly();
+      const int32 err = ctfReader.readHeaderOnly();
       if(ctfReader.getZCells() > 1 && fileList.size() == 1)
       {
         zStartIndex = 0;
@@ -233,7 +241,12 @@ Result<> EbsdToH5Ebsd::operator()()
     {
       m_MessageHandler.sendInfoMessage(fmt::format("Converting File: '{}'", ebsdFName));
 
-      err = fileImporter->importFile(fileId, z, ebsdFName);
+      int32 err = 0;
+      {
+        const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+        const hdf5::H5ErrorPrintingGuard printingGuard;
+        err = fileImporter->importFile(fileId, z, ebsdFName);
+      }
       if(err < 0)
       {
         return MakeErrorResult(err, std::string(fileImporter->getPipelineMessage()));
@@ -254,7 +267,9 @@ Result<> EbsdToH5Ebsd::operator()()
     }
 
     // Write Z index start, Z index end and Z Spacing to the HDF5 file
-    err = H5Support::H5Lite::writeScalarDataset(fileId, ebsdlib::H5Ebsd::ZStartIndex, zStartIndex);
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::H5ErrorPrintingGuard printingGuard;
+    herr_t err = H5Support::H5Lite::writeScalarDataset(fileId, ebsdlib::H5Ebsd::ZStartIndex, zStartIndex);
     if(err < 0)
     {
       std::string ss = fmt::format("Could not write the Z Start Index Scalar to the HDF5 File");
@@ -308,6 +323,11 @@ Result<> EbsdToH5Ebsd::operator()()
         std::string ss = fmt::format("Error writing index dataset to H5Ebsd");
         return MakeErrorResult(-99520, ss);
       }
+    }
+
+    if(file.close() < 0)
+    {
+      return MakeErrorResult(-99521, fmt::format("Cannot close the output HDF5 file '{}'.", absPath.string()));
     }
   }
 

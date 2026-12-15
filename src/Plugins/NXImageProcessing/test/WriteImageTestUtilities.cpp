@@ -3,8 +3,8 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Utilities/ImageIO/IImageIO.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOFactory.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <cstring>
 
@@ -12,7 +12,7 @@ namespace write_image_test
 {
 namespace
 {
-void CheckDatasetLayout(const hdf5::DatasetIO& dataset, ShapeType shape, DataType type)
+void CheckDatasetLayout(const hdf5::H5DatasetIO& dataset, ShapeType shape, DataType type)
 {
   REQUIRE((dataset.getId() > 0));
   REQUIRE(dataset.isValid());
@@ -27,7 +27,7 @@ void CheckDatasetLayout(const hdf5::DatasetIO& dataset, ShapeType shape, DataTyp
 void CheckDataset(const std::filesystem::path& file, const std::string& datasetPath, const ShapeType& shape, DataType type)
 {
   REQUIRE_FALSE(datasetPath.empty());
-  auto fileIO = hdf5::FileIO::ReadFile(file);
+  auto fileIO = hdf5::H5FileIO::ReadFile(file);
   REQUIRE(fileIO.isValid());
   CheckDatasetLayout(fileIO.openDataset(datasetPath), shape, type);
 }

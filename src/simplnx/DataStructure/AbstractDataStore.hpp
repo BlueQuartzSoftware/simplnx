@@ -29,7 +29,7 @@ namespace nx::core
 
 namespace hdf5
 {
-class DatasetIO;
+class H5DatasetIO;
 }
 
 /**
@@ -75,6 +75,26 @@ public:
     : m_DataStore(&dataStore)
     , m_Index(index)
     {
+    }
+
+    ~ValueProxy() noexcept = default;
+
+    /** @brief Refers to the same store element as the source proxy. */
+    ValueProxy(const ValueProxy&) = default;
+
+    /** @brief Refers to the same store element as the source proxy. */
+    ValueProxy(ValueProxy&&) noexcept = default;
+
+    /**
+     * @brief Writes the source value through the destination proxy.
+     * @param other The proxy to read from.
+     * @return This proxy.
+     */
+    // NOLINTNEXTLINE(cppcoreguidelines-noexcept-move-operations,performance-noexcept-move-constructor) Writing to a data store can throw.
+    ValueProxy& operator=(ValueProxy&& other)
+    {
+      *this = static_cast<const ValueProxy&>(other);
+      return *this;
     }
 
     /**
@@ -694,10 +714,13 @@ public:
   // End std::iterator support //
   ///////////////////////////////
 
+  AbstractDataStore& operator=(const AbstractDataStore&) = delete;
+  AbstractDataStore& operator=(AbstractDataStore&&) = delete;
+
   /**
    * @brief Destroys the data store.
    */
-  ~AbstractDataStore() override = default;
+  ~AbstractDataStore() noexcept override = default;
 
   virtual value_type getValue(usize index) const = 0;
 
@@ -1286,14 +1309,14 @@ public:
    * @param dataset HDF5 dataset to read.
    * @return Error from the HDF5 read.
    */
-  virtual Result<> readHdf5(const hdf5::DatasetIO& dataset) = 0;
+  virtual Result<> readHdf5(const hdf5::H5DatasetIO& dataset) = 0;
 
   /**
    * @brief Writes values to an HDF5 dataset.
    * @param dataset HDF5 dataset to write.
    * @return Error from the HDF5 write.
    */
-  virtual Result<> writeHdf5(hdf5::DatasetIO& dataset) const = 0;
+  virtual Result<> writeHdf5(hdf5::H5DatasetIO& dataset) const = 0;
 
   /**
    * @brief Returns the value that initializes elements when the store grows.

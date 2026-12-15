@@ -7,10 +7,12 @@
 #include "simplnx/Parameters/GeneratedFileListParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include "H5Support/H5Lite.h"
-#include "H5Support/H5ScopedSentinel.h"
 #include "H5Support/H5Utilities.h"
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 
 #include <catch2/catch.hpp>
 #include <hdf5.h>
@@ -18,6 +20,8 @@
 #include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <mutex>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -34,7 +38,8 @@ herr_t ValidateGroupPath(const std::string& outputFilePath, const char* groupPat
 {
   UNSCOPED_INFO(fmt::format("Validating Group: /{}", groupPath));
   hid_t outFileId = H5Utilities::openFile(outputFilePath, true);
-  H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
+  const hdf5::EbsdLibFileIdHandle outFileIdHandle{outFileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   return (H5Utilities::objectExists(outFileId, groupPath) ? 1 : k_GroupDoesNotExist);
 }
@@ -44,7 +49,8 @@ herr_t ValidateDataset(const std::string& outputFilePath, hid_t exemplarFileId, 
   UNSCOPED_INFO(fmt::format("Validating Dataset: /{}", datasetPath));
 
   hid_t outFileId = H5Utilities::openFile(outputFilePath, true);
-  H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
+  const hdf5::EbsdLibFileIdHandle outFileIdHandle{outFileId};
+  const hdf5::H5ErrorPrintingGuard printingGuard;
 
   if(!H5Utilities::objectExists(outFileId, datasetPath))
   {
@@ -164,18 +170,20 @@ int TraverseFile(const std::string& fileName, std::string& outputFilePath)
   /*
    * Open file
    */
-  hid_t file = H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(file > 0);
+  // H5Ovisit invokes the visitor synchronously. Its H5Support calls share this lock.
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  hdf5::FileIdHandle file{H5Fopen(fileName.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
   /*
    * Begin iteration using H5Ovisit
    */
-  herr_t status = H5Ovisit(file, H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, &outputFilePath);
+  herr_t status = H5Ovisit(file.get(), H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, &outputFilePath);
   REQUIRE(status >= 0);
 
   /*
    * Close and release resources.
    */
-  status = H5Fclose(file);
+  status = file.close();
   REQUIRE(status >= 0);
 
   return 0;
@@ -235,9 +243,33 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd", "[OrientationAnalysis][EbsdToH5Eb
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
 
-  // Execute the filter and check the result
-  auto executeResult = filter.execute(dataStructure, args);
+  H5E_auto2_t previousHandlerPtr = nullptr;
+  void* previousDataPtr = nullptr;
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    REQUIRE(H5Eget_auto2(H5E_DEFAULT, &previousHandlerPtr, &previousDataPtr) >= 0);
+  }
+  // A message handler may use HDF5 while the writer still owns its file. Probe from a different
+  // thread so a regression cannot recursively lock the mutex on the calling thread.
+  usize checkedMessages = 0;
+  const IFilter::MessageHandler checkCallback{[&](const IFilter::Message& message) {
+    if(message.message.starts_with("Converting File:"))
+    {
+      const bool restored = std::async(std::launch::async, [&] {
+                              const std::unique_lock probe(hdf5::support::ApiLock(), std::try_to_lock);
+                              H5E_auto2_t handlerPtr = nullptr;
+                              void* dataPtr = nullptr;
+                              return probe.owns_lock() && H5Eget_auto2(H5E_DEFAULT, &handlerPtr, &dataPtr) >= 0 && handlerPtr == previousHandlerPtr && dataPtr == previousDataPtr;
+                            }).get();
+      if(restored)
+      {
+        ++checkedMessages;
+      }
+    }
+  }};
+  auto executeResult = filter.execute(dataStructure, args, nullptr, checkCallback);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+  REQUIRE(checkedMessages == k_FileListInfo.generate().size());
 
   ::TraverseFile(k_ExemplarFilePath, outputFilePath);
 

@@ -9,7 +9,7 @@
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
 
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <fmt/format.h>
 
@@ -84,20 +84,22 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, cons
 
 Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options)
 {
-  auto fileWriter = nx::core::hdf5::FileIO::WriteFile(filepath);
+  auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(filepath);
   if(!fileWriter.isValid())
   {
     return MakeErrorResult(-8054, fmt::format("Failed to create file at path {}", filepath.string()));
   }
-  return WriteFile(dataStructure, fileWriter, options);
+  auto result = WriteFile(dataStructure, fileWriter, options);
+  AppendWriteResult(result, fileWriter.close());
+  return result;
 }
 
-Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& fileWriter)
+Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::H5FileIO& fileWriter)
 {
   return WriteFile(dataStructure, fileWriter, WriteOptions{});
 }
 
-Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::FileIO& fileWriter, const WriteOptions& options)
+Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::core::hdf5::H5FileIO& fileWriter, const WriteOptions& options)
 {
   hdf5::DataStructureWriter dataStructureWriter;
   dataStructureWriter.setWriteOptions(options);
@@ -105,12 +107,12 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, nx::
   return dataStructureWriter.writeDataStructure(dataStructure, groupIO);
 }
 
-Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath)
+Result<> DataStructureWriter::AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath)
 {
   return AppendFile(file, dataStructure, dataPath, WriteOptions{});
 }
 
-Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options)
+Result<> DataStructureWriter::AppendFile(H5FileIO& file, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options)
 {
   if(dataPath.empty())
   {
@@ -137,7 +139,7 @@ Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& data
     return {};
   }
 
-  GroupIO dataStructureGroup = file.openGroup(constants::k_DataStructureTag);
+  H5GroupIO dataStructureGroup = file.openGroup(constants::k_DataStructureTag);
   if(!dataStructureGroup.isValid())
   {
     return MakeErrorResult(-5, fmt::format("Failed to open top-level DataStructure group in file '{}'", file.getFilePath().string()));
@@ -214,16 +216,18 @@ Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, 
 
 Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath, const WriteOptions& options)
 {
-  auto file = FileIO::AppendFile(filepath);
+  auto file = H5FileIO::AppendFile(filepath);
   if(!file.isValid())
   {
     return MakeErrorResult(-4, fmt::format("Unable to open file '{}'", filepath.string()));
   }
 
-  return AppendFile(file, dataStructure, dataPath, options);
+  auto result = AppendFile(file, dataStructure, dataPath, options);
+  AppendWriteResult(result, file.close());
+  return result;
 }
 
-Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
   // Connectivity caches are rebuilt from the geometry on demand and have no file representation.
   if(isOmittedConnectivity(dataObject->getId()))
@@ -255,7 +259,7 @@ Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::
   return factory->writeDataObject(*this, dataObject, parentGroup);
 }
 
-Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
   Result<> result;
   for(const auto& [key, object] : dataMap)
@@ -270,7 +274,7 @@ Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf
   return result;
 }
 
-Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStructure, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
   if(!parentGroup.isValid())
   {
@@ -287,7 +291,7 @@ bool DataStructureWriter::isOmittedConnectivity(DataObject::IdType objectId) con
   return m_OmittedConnectivityIds.contains(objectId);
 }
 
-Result<> DataStructureWriter::writeDataObjectLink(const DataObject* dataObject, nx::core::hdf5::GroupIO& parentGroup)
+Result<> DataStructureWriter::writeDataObjectLink(const DataObject* dataObject, nx::core::hdf5::H5ContainerIO& parentGroup)
 {
   auto objectPath = getPathForObjectId(dataObject->getId());
   auto result = parentGroup.createLink(objectPath);
@@ -364,7 +368,7 @@ void DataStructureWriter::clearIdMap()
   m_IdMap.clear();
 }
 
-void DataStructureWriter::addWriter(nx::core::hdf5::ObjectIO& objectWriter, DataObject::IdType objectId)
+void DataStructureWriter::addWriter(nx::core::hdf5::H5ObjectIO& objectWriter, DataObject::IdType objectId)
 {
   m_IdMap[objectId] = objectWriter.getObjectPath();
 }
