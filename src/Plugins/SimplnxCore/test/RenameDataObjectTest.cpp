@@ -558,14 +558,14 @@ TEST_CASE("SimplnxCore::RenameDataObjectFilter: Overwrite preserves retained des
   REQUIRE(sourcePtr != nullptr);
   REQUIRE(targetPtr != nullptr);
   const auto sourceId = sourcePtr->getId();
-  const auto targetId = targetPtr->getId();
-  auto* deletedPtr = DataGroup::Create(dataStructure, "Deleted", targetId);
+  const auto overwriteGroupId = targetPtr->getId();
+  auto* deletedPtr = DataGroup::Create(dataStructure, "Deleted", overwriteGroupId);
   REQUIRE(deletedPtr != nullptr);
   auto* gonePtr = ScalarData<int32>::Create(dataStructure, "Gone", 11, deletedPtr->getId());
   REQUIRE(gonePtr != nullptr);
   const auto deletedId = deletedPtr->getId();
   const auto goneId = gonePtr->getId();
-  const std::optional<DataObject::IdType> sharedParentId = retainedPlacement == 0 ? std::nullopt : std::make_optional(retainedPlacement == 1 ? otherParentPtr->getId() : targetId);
+  const std::optional<DataObject::IdType> sharedParentId = retainedPlacement == 0 ? std::nullopt : std::make_optional(retainedPlacement == 1 ? otherParentPtr->getId() : overwriteGroupId);
   auto* sharedPtr = DataGroup::Create(dataStructure, "Shared", sharedParentId);
   REQUIRE(sharedPtr != nullptr);
   const auto sharedId = sharedPtr->getId();
@@ -574,7 +574,7 @@ TEST_CASE("SimplnxCore::RenameDataObjectFilter: Overwrite preserves retained des
   const auto keepId = keepPtr->getId();
   if(retainedPlacement != 2)
   {
-    REQUIRE(dataStructure.setAdditionalParent(sharedId, targetId));
+    REQUIRE(dataStructure.setAdditionalParent(sharedId, overwriteGroupId));
   }
 
   RenameDataObjectFilter filter;
@@ -589,7 +589,7 @@ TEST_CASE("SimplnxCore::RenameDataObjectFilter: Overwrite preserves retained des
   REQUIRE(dataStructure.getData(DataPath({"P", "Target"})) != nullptr);
   CHECK(dataStructure.getData(DataPath({"P", "Target"}))->getId() == sourceId);
   CHECK(dataStructure.getData(DataPath({"P", "Source"})) == nullptr);
-  CHECK(dataStructure.getData(targetId) == nullptr);
+  CHECK(dataStructure.getData(overwriteGroupId) == nullptr);
   CHECK(dataStructure.getData(deletedId) == nullptr);
   CHECK(dataStructure.getData(goneId) == nullptr);
   CHECK(dataStructure.getData(DataPath({"P", "Target", "Deleted"})) == nullptr);

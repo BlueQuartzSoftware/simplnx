@@ -1348,6 +1348,34 @@ TEST_CASE("DatasetIO: value getters release temporary datatype handles", "[simpl
   }
 }
 
+TEST_CASE("ObjectIO: moveObj transfers group handle ownership", "[simplnx][HDF5][ObjectIO][Lifetime]")
+{
+  struct GroupWithMoveObj : hdf5::GroupIO
+  {
+    using ObjectIO::moveObj;
+  };
+
+  const fs::path path = GetDataDir() / "group_move_obj_lifetime.h5";
+  fs::create_directories(path.parent_path());
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+
+  hid_t transferredId = H5I_INVALID_HID;
+  {
+    GroupWithMoveObj destination;
+    {
+      auto source = file.createGroup("source");
+      REQUIRE(source.isValid());
+      transferredId = source.getId();
+      destination.moveObj(std::move(source));
+      REQUIRE(destination.getId() == transferredId);
+    }
+    CHECK(IsHdf5IdValid(transferredId));
+  }
+  CHECK_FALSE(IsHdf5IdValid(transferredId));
+}
+
 TEST_CASE("DatasetIO: move assignment preserves single dataset ownership", "[simplnx][HDF5][DatasetIO][Lifetime]")
 {
   const fs::path path = GetDataDir() / "dataset_move_assignment_lifetime.h5";

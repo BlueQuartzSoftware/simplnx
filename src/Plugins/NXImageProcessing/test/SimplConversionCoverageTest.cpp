@@ -13,6 +13,8 @@
 #include "NXImageProcessing/NXImageProcessingPlugin.hpp"
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 
+#include <fmt/format.h>
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -208,9 +210,9 @@ TEST_CASE("NXImageProcessing::every SIMPL map entry converts a DREAM3D 6.x fixtu
       }
       fixturesForEntry++;
       fixturesExercised++;
-      fixturesUsed.insert(version + "/" + className + ".json");
+      fixturesUsed.insert(fmt::format("{}/{}.json", version, className));
 
-      DYNAMIC_SECTION(version + "::" + className)
+      DYNAMIC_SECTION(fmt::format("{}::{}", version, className))
       {
         Arguments args;
         const auto pipeline = unit_test::LoadSIMPLConversionPipeline(fixturePath, newUuid, args);

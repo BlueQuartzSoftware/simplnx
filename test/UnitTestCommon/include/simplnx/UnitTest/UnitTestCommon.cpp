@@ -8,6 +8,8 @@
 #include "simplnx/Pipeline/Pipeline.hpp"
 #include "simplnx/Pipeline/PipelineFilter.hpp"
 
+#include <fmt/format.h>
+
 #include <zlib.h>
 
 #include <algorithm>
@@ -369,14 +371,7 @@ uint64 ParseOctal(const char* data, size_t length)
  */
 bool IsZeroBlock(const std::array<char, 512>& block)
 {
-  for(char c : block)
-  {
-    if(c != '\0')
-    {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::all_of(block, [](char c) { return c == '\0'; });
 }
 
 /**
@@ -454,7 +449,7 @@ std::error_code TestFileSentinel::decompress()
     // The tar prefix starts at byte 345. The entry name starts at byte 0.
     std::string prefix(header.data() + 345, strnlen(header.data() + 345, 155));
     std::string name(header.data(), strnlen(header.data(), 100));
-    std::string entryPath = prefix.empty() ? name : (prefix + "/" + name);
+    std::string entryPath = prefix.empty() ? name : fmt::format("{}/{}", prefix, name);
 
     // A preceding GNU long-name entry replaces the fixed-width header name.
     if(!gnuLongName.empty())

@@ -107,10 +107,10 @@ Result<usize> CountSamplesForEdge(const Float32ArrayType& edgeVertices, const UI
   return ComputeCheckedSampleCount(dist, samplingRes);
 }
 
-[[nodiscard]] Result<> SampleEdge(int64 edgeIndex, const Float32ArrayType& edgeVertices, UInt64ArrayType& edges, float32 samplingRes, Float32ArrayType& vertices, UInt64ArrayType* pointEdgeIdsArrayPtr,
-                                  Float32ArrayType* cumulativeSampleDistArrayPtr, int64& vertCount)
+[[nodiscard]] Result<> SampleEdge(int64 sourceEdgeId, const Float32ArrayType& edgeVertices, UInt64ArrayType& edges, float32 samplingRes, Float32ArrayType& vertices,
+                                  UInt64ArrayType* pointEdgeIdsArrayPtr, Float32ArrayType* cumulativeSampleDistArrayPtr, int64& outputVertexIndex)
 {
-  auto result = ComputeEdgeVector(edgeVertices, edges, edgeIndex);
+  auto result = ComputeEdgeVector(edgeVertices, edges, sourceEdgeId);
   if(result.invalid())
   {
     return ConvertResult(std::move(result));
@@ -130,27 +130,27 @@ Result<usize> CountSamplesForEdge(const Float32ArrayType& edgeVertices, const UI
   const float32 halfDelX = delX * 0.5f;
   const float32 halfDelY = delY * 0.5f;
   const float32 halfDelZ = delZ * 0.5f;
-  const auto endpoint1 = edges[2 * edgeIndex];
+  const auto endpoint1 = edges[2 * sourceEdgeId];
   const float32 startX = edgeVertices[3 * endpoint1] + halfDelX;
   const float32 startY = edgeVertices[3 * endpoint1 + 1] + halfDelY;
   const float32 startZ = edgeVertices[3 * endpoint1 + 2] + halfDelZ;
 
   for(int32 j = 0; j < sampleCount; ++j)
   {
-    vertices[3 * vertCount] = startX + delX * static_cast<float32>(j);
-    vertices[3 * vertCount + 1] = startY + delY * static_cast<float32>(j);
-    vertices[3 * vertCount + 2] = startZ + delZ * static_cast<float32>(j);
+    vertices[3 * outputVertexIndex] = startX + delX * static_cast<float32>(j);
+    vertices[3 * outputVertexIndex + 1] = startY + delY * static_cast<float32>(j);
+    vertices[3 * outputVertexIndex + 2] = startZ + delZ * static_cast<float32>(j);
 
     if(pointEdgeIdsArrayPtr != nullptr)
     {
-      pointEdgeIdsArrayPtr->setValue(vertCount, edgeIndex);
+      pointEdgeIdsArrayPtr->setValue(outputVertexIndex, sourceEdgeId);
     }
     if(cumulativeSampleDistArrayPtr != nullptr)
     {
       // Samples lie at subdivision centers, so distance includes the first half subdivision.
-      cumulativeSampleDistArrayPtr->setValue(vertCount, step * (static_cast<float32>(j) + 0.5f));
+      cumulativeSampleDistArrayPtr->setValue(outputVertexIndex, step * (static_cast<float32>(j) + 0.5f));
     }
-    ++vertCount;
+    ++outputVertexIndex;
   }
 
   return {};
@@ -266,14 +266,14 @@ Result<> PointSampleEdgeGeometry::operator()()
 
   // --- Step 2: Generate and write each sampled point ---
   m_MessageHandler.sendInfoMessage("Generating sampled points along edge geometry...");
-  int64 vertCount = 0;
+  int64 outputVertexIndex = 0;
   for(int64 i = 0; i < numEdges; i++)
   {
     if(m_ShouldCancel)
     {
       return {};
     }
-    Result<> sampleResult = SampleEdge(i, edgeVertices, edges, m_InputValues->scan_vector_sampling_res, vertices, vertexEdgeIdsDataArrayPtr, cumulativeSampleDistArrayPtr, vertCount);
+    Result<> sampleResult = SampleEdge(i, edgeVertices, edges, m_InputValues->scan_vector_sampling_res, vertices, vertexEdgeIdsDataArrayPtr, cumulativeSampleDistArrayPtr, outputVertexIndex);
     if(sampleResult.invalid())
     {
       return sampleResult;

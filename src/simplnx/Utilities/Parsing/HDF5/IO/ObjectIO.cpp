@@ -161,10 +161,7 @@ ObjectIO::ObjectType ObjectIO::getObjectType() const
 
 void ObjectIO::moveObj(ObjectIO&& rhs) noexcept
 {
-  m_FilePath = std::move(rhs.m_FilePath);
-  m_ObjectName = std::move(rhs.m_ObjectName);
-  m_ParentId = rhs.m_ParentId;
-  m_Id = rhs.m_Id;
+  *this = std::move(rhs);
 }
 
 usize ObjectIO::getNumAttributes() const

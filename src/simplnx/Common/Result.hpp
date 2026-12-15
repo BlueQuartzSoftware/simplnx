@@ -152,7 +152,7 @@ Result<> ConvertResult(Result<T>&& result)
   {
     voidResult.expected = nonstd::make_unexpected(std::move(result.errors()));
   }
-  voidResult.warnings() = std::move(result.warnings());
+  voidResult.warnings() = std::move(result).m_warnings;
   return voidResult;
 }
 
@@ -170,7 +170,7 @@ Result<T> ConvertResultTo(Result<>&& fromResult, T&& value)
     convertedResult.expected = nonstd::make_unexpected(std::move(fromResult.errors()));
   }
   // Always move the warnings AFTER the other check above...
-  convertedResult.warnings() = std::move(fromResult.warnings());
+  convertedResult.warnings() = std::move(fromResult).m_warnings;
 
   return convertedResult;
 }
@@ -179,7 +179,7 @@ template <class ToT, class FromT>
 Result<ToT> ConvertInvalidResult(Result<FromT>&& result)
 {
   Result<ToT> convertedResult{std::move(nonstd::make_unexpected(std::move(result.errors())))};
-  convertedResult.warnings() = std::move(result.warnings());
+  convertedResult.warnings() = std::move(result).m_warnings;
 
   return convertedResult;
 }
@@ -190,10 +190,10 @@ requires(std::is_convertible_v<FromT, ToT>)
 {
   if(from.invalid())
   {
-    return {{nonstd::make_unexpected(std::move(from.errors()))}, std::move(from.warnings())};
+    return {{nonstd::make_unexpected(std::move(from.errors()))}, std::move(from).m_warnings};
   }
 
-  return {{std::move(from.value())}, std::move(from.warnings())};
+  return {{std::move(from.value())}, std::move(from).m_warnings};
 }
 
 /**

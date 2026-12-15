@@ -258,8 +258,7 @@ struct GenerateHistogramFunctor
       return MakeErrorResult(-23760, fmt::format("GenerateHistogramFunctor: The range min value is larger than the max value. Min value: {} | Max Value: {}", rangeMinMax.first, rangeMinMax.second));
     }
 
-    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(),
-                             std::make_pair(static_cast<Type>(rangeMinMax.first), static_cast<Type>(rangeMinMax.second)), std::forward<ArgsT>(args)...);
+    return GenerateHistogram(inputStore, binRangesArray->template getIDataStoreRefAs<AbstractDataStore<Type>>(), std::pair<Type, Type>{std::move(rangeMinMax)}, std::forward<ArgsT>(args)...);
   }
 };
 } // namespace serial
@@ -287,7 +286,7 @@ public:
    * @param histogramStore this is the AbstractDataStore that will hold the counts for each bin (variable type sizing)
    * @param overflow this is an atomic counter for the number of values that fall outside the bin range
    */
-  GenerateHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, std::pair<float64, float64>&& rangeMinMax, const std::atomic_bool& shouldCancel,
+  GenerateHistogramImpl(const AbstractDataStore<Type>& inputStore, AbstractDataStore<Type>& binRangesStore, const std::pair<float64, float64>& rangeMinMax, const std::atomic_bool& shouldCancel,
                         const int32 numBins, AbstractDataStore<SizeType>& histogramStore, AbstractDataStore<SizeType>& mostPopulatedStore,
                         const std::unique_ptr<mask_compare_utilities::MaskCompare>& mask, std::atomic<usize>& overflow)
   : m_Range(std::make_pair(static_cast<Type>(rangeMinMax.first), static_cast<Type>(rangeMinMax.second)))

@@ -936,7 +936,7 @@ void WriteStlFile::sendThreadSafeProgressMessage(Result<>&& result)
   {
     // The first error wins, so a later worker cannot bury the original cause.
     m_HasErrors.store(true);
-    m_Result = MergeResults(std::move(m_Result), Result<>{{nonstd::make_unexpected(std::move(result.errors()))}});
+    m_Result.expected = std::move(result).expected;
   }
 }
 

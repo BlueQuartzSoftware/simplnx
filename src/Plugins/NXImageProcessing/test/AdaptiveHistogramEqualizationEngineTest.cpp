@@ -267,7 +267,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
     const std::vector<uint8> input = MakeAhePattern<uint8>(k_DimX, k_DimY, 1);
     const auto [minimum, maximum] = std::ranges::minmax_element(input);
     const usize span = static_cast<usize>(*maximum - *minimum);
-    const usize lutBytes = (2 * span + 1) * sizeof(float);
+    const usize fixedScratchBytes = (2 * span + 1) * sizeof(float);
     const std::vector<uint8> expected = AdaptiveHistogramEqualizationOracle<uint8>(input, k_DimX, k_DimY, 1, k_OracleRadius, 1.0f, 0.25f);
 
     struct TransferCase
@@ -288,8 +288,8 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
     {
       DYNAMIC_SECTION(transferCase.label)
       {
-        const usize targetBytes = transferCase.buffer_bytes + lutBytes;
-        const auto planResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), targetBytes, lutBytes,
+        const usize targetBytes = transferCase.buffer_bytes + fixedScratchBytes;
+        const auto planResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8), targetBytes, fixedScratchBytes,
                                                                                                     /*useHorizontalSums=*/true);
         SIMPLNX_RESULT_REQUIRE_VALID(planResult);
         const auto& plan = planResult.value();
@@ -305,7 +305,7 @@ TEST_CASE("NXImageProcessing::AdaptiveHistogramEqualizationEngine: bounded 2D fa
     }
 
     const auto fixedPlanResult = image_processing::detail::CreateAdaptiveHistogramEqualization2DPlan(k_DimX, k_DimY, k_Radius[0], k_Radius[1], sizeof(uint8),
-                                                                                                     image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, lutBytes,
+                                                                                                     image_processing::detail::k_AdaptiveHistogramEqualization2DTargetBytes, fixedScratchBytes,
                                                                                                      /*useHorizontalSums=*/true, /*preferFixedOutput=*/true);
     SIMPLNX_RESULT_REQUIRE_VALID(fixedPlanResult);
     REQUIRE(fixedPlanResult.value().fixed_output);

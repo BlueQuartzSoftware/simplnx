@@ -138,18 +138,7 @@ std::vector<std::string> DataMap::getNames() const
 
 bool DataMap::contains(const std::string& name) const
 {
-  for(const auto& iter : m_Map)
-  {
-    if(iter.second == nullptr)
-    {
-      continue;
-    }
-    if(iter.second->getName() == name)
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(m_Map, [&name](const auto& iter) { return iter.second != nullptr && iter.second->getName() == name; });
 }
 
 bool DataMap::contains(const DataObject* obj) const

@@ -10,6 +10,8 @@
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
+#include <algorithm>
+
 namespace nx::core::unit_test::comparison
 {
 inline bool CompareDataObject(const DataObject& exemplarObject, const DataObject& testObject);
@@ -21,23 +23,10 @@ inline bool CompareBaseGroup(const BaseGroup& exemplarObject, const BaseGroup& t
     return false;
   }
 
-  for(auto&& [id, object] : exemplarObject)
-  {
-    std::string childName = object->getName();
-    if(!testObject.contains(childName))
-    {
-      return false;
-    }
-    const DataObject* exemplarChildPtr = exemplarObject[childName];
-    const DataObject* testChildPtr = testObject[childName];
-    // Recursive. Could have issues with a deeply nested DataStructure
-    if(!CompareDataObject(*exemplarChildPtr, *testChildPtr))
-    {
-      return false;
-    }
-  }
-
-  return true;
+  return std::ranges::all_of(exemplarObject, [&testObject](const auto& entry) {
+    const auto childName = entry.second->getName();
+    return testObject.contains(childName) && CompareDataObject(*entry.second, *testObject[childName]);
+  });
 }
 
 inline bool CompareIArray(const IArray& exemplarObject, const IArray& testObject)

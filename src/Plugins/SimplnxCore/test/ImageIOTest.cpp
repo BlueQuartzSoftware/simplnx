@@ -89,7 +89,7 @@ void WriteTiff(const fs::path& path, const std::vector<TiffPage>& pages)
     const size_t rowBytes = static_cast<size_t>(page.width) * page.spp;
     for(uint32_t row = 0; row < page.height; ++row)
     {
-      // TIFFWriteScanline takes a non-const void* but does not modify the buffer.
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
       REQUIRE(TIFFWriteScanline(tifPtr, const_cast<uint8_t*>(page.pixels.data() + static_cast<size_t>(row) * rowBytes), row, 0) >= 0);
     }
     REQUIRE(TIFFWriteDirectory(tifPtr) != 0);

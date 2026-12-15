@@ -301,7 +301,10 @@ private:
 class InterfaceCompletionNode : public PipelineFilter
 {
 public:
-  using PipelineFilter::PipelineFilter;
+  InterfaceCompletionNode(IFilter::UniquePointerType filter, Arguments args)
+  : PipelineFilter(std::move(filter), std::move(args))
+  {
+  }
 
   ~InterfaceCompletionNode() override = default;
   InterfaceCompletionNode(const InterfaceCompletionNode&) = delete;
@@ -408,18 +411,12 @@ public:
   }
 
   /**
-   * @brief Copies the group topology and shares only the fault control.
+   * @brief Copies the group topology and shares only the fault control, including when constructed from an rvalue.
    * @param other Supplies identity and the shared control.
    */
   SnapshotGroup(const SnapshotGroup& other) = default;
 
   ~SnapshotGroup() override = default;
-
-  // Rvalues retain the source topology and shared fault control through the copy contract.
-  SnapshotGroup(SnapshotGroup&& other) noexcept
-  : SnapshotGroup(static_cast<const SnapshotGroup&>(other))
-  {
-  }
 
   SnapshotGroup& operator=(const SnapshotGroup&) = delete;
   SnapshotGroup& operator=(SnapshotGroup&&) = delete;

@@ -665,7 +665,7 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
     for(uint32_t row = 0; row < height; ++row)
     {
-      // TIFFWriteScanline takes a non-const void* but does not modify the buffer.
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
       REQUIRE(TIFFWriteScanline(tifPtr, const_cast<uint8_t*>(pixels.data() + static_cast<size_t>(row) * width), row, 0) >= 0);
     }
     REQUIRE(TIFFWriteDirectory(tifPtr) != 0);
@@ -880,6 +880,7 @@ std::vector<uint8_t> GzipCompress(const std::vector<uint8_t>& data)
   z_stream zs{};
   REQUIRE(deflateInit2(&zs, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) == Z_OK);
   std::vector<uint8_t> out(deflateBound(&zs, static_cast<uLong>(data.size())));
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) zlib reads next_in through a legacy mutable pointer.
   zs.next_in = const_cast<Bytef*>(data.data());
   zs.avail_in = static_cast<uInt>(data.size());
   zs.next_out = out.data();

@@ -14,6 +14,8 @@
 
 #include "plugin_source_dirs.hpp"
 
+#include <fmt/format.h>
+
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -399,7 +401,7 @@ std::string MarkdownInlineToRst(const std::string& markDown, bool plainText = fa
         {
           const std::string label = MarkdownInlineToRst(markDown.substr(index + 1, textEnd - index - 1), true);
           const std::string url = EscapeRst(markDown.substr(textEnd + 2, urlEnd - textEnd - 2));
-          converted = plainText ? label : "`" + label + " <" + url + ">`_";
+          converted = plainText ? label : fmt::format("`{} <{}>`_", label, url);
           spanEnd = urlEnd + 1;
         }
       }
@@ -422,7 +424,7 @@ std::string MarkdownInlineToRst(const std::string& markDown, bool plainText = fa
         // RST cannot nest inline markup. Keep the outer style and flatten inner spans.
         const std::string rstDelimiter = value == '`' ? "``" : (delimiterSize >= 2 ? "**" : "*");
         const std::string rstContent = value == '`' ? (plainText ? EscapeRst(content) : content) : MarkdownInlineToRst(content, true);
-        converted = plainText ? rstContent : rstDelimiter + rstContent + rstDelimiter;
+        converted = plainText ? rstContent : fmt::format("{}{}{}", rstDelimiter, rstContent, rstDelimiter);
         spanEnd = end + delimiterSize;
       }
       else

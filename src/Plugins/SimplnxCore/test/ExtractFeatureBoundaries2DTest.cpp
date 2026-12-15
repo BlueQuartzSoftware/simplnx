@@ -112,14 +112,14 @@ void VerifyOutput(const DataStructure& dataStructure, const DataPath& exemplarDa
   {
     const DataPath computedPath = k_OutputEdgeGeometryPath.createChildPath("Shared Vertex List");
     const DataPath exemplarPath = exemplarDataPath.createChildPath("Shared Vertex List");
-    unit_test::CompareFloatArraysWithNans<float>(dataStructure, computedPath, exemplarPath);
+    unit_test::CompareFloatArraysWithNans<float>(dataStructure, exemplarPath, computedPath);
   }
 
   // Compare Edge List
   {
     const DataPath computedPath = k_OutputEdgeGeometryPath.createChildPath("Shared Edge List");
     const DataPath exemplarPath = exemplarDataPath.createChildPath("Shared Edge List");
-    unit_test::CompareArrays<uint64>(dataStructure, computedPath, exemplarPath);
+    unit_test::CompareArrays<uint64>(dataStructure, exemplarPath, computedPath);
   }
 }
 
