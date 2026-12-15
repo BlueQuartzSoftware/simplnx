@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <exception>
 #include <iomanip>
 #include <memory>
 #include <ostream>
@@ -279,9 +280,10 @@ struct PrintBinaryDataArray
       try
       {
         outputStrm.write(reinterpret_cast<const char*>(buffer.get()), static_cast<std::streamsize>(sizeof(ScalarType) * count));
-      } catch(const std::ios_base::failure&)
+      } catch(const std::exception&)
       {
-        // The caller's stream throws on failure. Report it like a stream that does not throw.
+        // The caller's stream throws on failure: std::ios_base::failure, or the exception its stream buffer threw.
+        // Report it like a stream that does not throw.
         threw = true;
       }
       // A stream that was not good before the write skips it without setting badbit, so check the whole state.
