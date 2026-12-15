@@ -24,12 +24,13 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <cmath>
+#include <fmt/format.h>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 
 using namespace nx::core;
@@ -67,38 +68,44 @@ constexpr usize k_InvalidAxisIndex = std::numeric_limits<usize>::max();
  */
 std::optional<usize> ScaledCellCount(usize cells, float32 percent)
 {
-  // Scientific notation gives at most nine significant digits. For example, 33.3% is 333 * 10^-3.
-  std::array<char, 32> text{};
-  const auto conversion = std::to_chars(text.data(), text.data() + text.size(), percent, std::chars_format::scientific);
-  if(conversion.ec != std::errc{})
+  // fmt provides shortest round-trip digits on all supported platforms, including macOS 12.
+  const auto text = fmt::format("{}", percent);
+  std::string_view decimal(text);
+  int32 shift = 0;
+  if(const auto separator = decimal.find('e'); separator != std::string_view::npos)
   {
-    return std::nullopt;
+    auto exponent = decimal.substr(separator + 1);
+    if(exponent.starts_with('+'))
+    {
+      exponent.remove_prefix(1);
+    }
+    const auto parsed = std::from_chars(exponent.data(), exponent.data() + exponent.size(), shift);
+    if(parsed.ec != std::errc{})
+    {
+      return std::nullopt;
+    }
+    decimal = decimal.substr(0, separator);
   }
-  const std::string_view decimal(text.data(), static_cast<usize>(conversion.ptr - text.data()));
-  const auto separator = decimal.find('e');
-  if(separator == std::string_view::npos)
+  // Account for the decimal point and divide by 100. For example, 33.3% is 333 * 10^-3.
+  const auto point = decimal.find('.');
+  if(point != std::string_view::npos)
   {
-    return std::nullopt;
+    shift -= static_cast<int32>(decimal.size() - point - 1);
+  }
+  shift -= 2;
+  while(decimal.ends_with('0'))
+  {
+    decimal.remove_suffix(1);
+    ++shift;
   }
   uint64 factor = 0;
-  int32 digitCount = 0;
-  for(const char digit : decimal.substr(0, separator))
+  for(const char digit : decimal)
   {
     if(digit != '.')
     {
       factor = factor * 10 + static_cast<uint64>(digit - '0');
-      ++digitCount;
     }
   }
-  const auto exponent = decimal.substr(separator + 1);
-  int32 power = 0;
-  const auto parsed = std::from_chars(exponent.data() + (exponent.front() == '+' ? 1 : 0), conversion.ptr, power);
-  if(parsed.ec != std::errc{})
-  {
-    return std::nullopt;
-  }
-  // One digit precedes the decimal point. Dividing by 100 shifts it two more places.
-  int32 shift = power - (digitCount - 1) - 2;
 
   // Split the count so both products fit in uint64 even when cells * factor would overflow.
   static_assert(std::numeric_limits<float32>::max_digits10 <= 9);
@@ -141,16 +148,14 @@ std::optional<usize> ScaledCellCount(usize cells, float32 percent)
  * @param srcDimSize Source Image Geometry dimension for this axis
  * @param srcOriginComp Source Image Geometry origin component for this axis
  * @param srcSpacingComp Source Image Geometry spacing component for this axis
+ * @param derivedSpacing Whether the filter computed spacing from exact dimensions or a scale factor.
  * @return Source indices or k_InvalidAxisIndex for positions outside the source bounds.
  */
-std::vector<usize> ComputeAxisSrcIndices(usize destDimSize, float64 destOriginComp, float64 destSpacingComp, usize srcDimSize, float64 srcOriginComp, float64 srcSpacingComp)
+std::vector<usize> ComputeAxisSrcIndices(usize destDimSize, float64 destOriginComp, float64 destSpacingComp, usize srcDimSize, float64 srcOriginComp, float64 srcSpacingComp, bool derivedSpacing)
 {
-  // Preflight retains at least one cell per axis. If its center reaches or passes the far face of a
-  // thinner same-origin source, the last source cell is the closest measured sample.
-  if(destDimSize == 1 && srcDimSize > 0 && destOriginComp == srcOriginComp && 0.5 * destSpacingComp >= static_cast<float64>(srcDimSize) * srcSpacingComp)
-  {
-    return {srcDimSize - 1};
-  }
+  // Rounding derived spacing to Float32 can move a retained center past the far face.
+  // Explicit spacing retains its existing exception for a single cell wider than the source.
+  const bool useNearestEdge = srcDimSize > 0 && destOriginComp == srcOriginComp && (derivedSpacing || destDimSize == 1);
   std::vector<usize> srcIndices(destDimSize, k_InvalidAxisIndex);
   const float64 originOffset = destOriginComp - srcOriginComp;
   for(usize i = 0; i < destDimSize; i++)
@@ -159,6 +164,10 @@ std::vector<usize> ComputeAxisSrcIndices(usize destDimSize, float64 destOriginCo
     if(sourcePosition >= 0 && sourcePosition < static_cast<float64>(srcDimSize))
     {
       srcIndices[i] = static_cast<usize>(sourcePosition);
+    }
+    else if(useNearestEdge && sourcePosition >= static_cast<float64>(srcDimSize))
+    {
+      srcIndices[i] = srcDimSize - 1;
     }
   }
   return srcIndices;
@@ -175,13 +184,14 @@ template <typename T>
 class ResampleImageGeomArrayImpl
 {
 public:
-  ResampleImageGeomArrayImpl(ResampleImageGeom* algorithm, const IDataArray& srcArray, IDataArray& destArray, const ImageGeom& srcImageGeom, const ImageGeom& destImageGeom,
+  ResampleImageGeomArrayImpl(ResampleImageGeom* algorithm, const IDataArray& srcArray, IDataArray& destArray, const ImageGeom& srcImageGeom, const ImageGeom& destImageGeom, bool derivedSpacing,
                              const std::atomic_bool& shouldCancel, copy_from_array::ParallelTaskResult& taskResult)
   : m_AlgorithmPtr(algorithm)
   , m_SrcArray(srcArray)
   , m_DestArray(destArray)
   , m_SrcImageGeom(srcImageGeom)
   , m_DestImageGeom(destImageGeom)
+  , m_DerivedSpacing(derivedSpacing)
   , m_ShouldCancel(shouldCancel)
   , m_TaskResult(taskResult)
   {
@@ -200,9 +210,9 @@ public:
     const FloatVec3Type destSpacing = m_DestImageGeom.getSpacing();
 
     // Precompute the independent source-cell mapping for each axis.
-    const std::vector<usize> xIndices = ComputeAxisSrcIndices(destDims[0], destOrigin[0], destSpacing[0], srcDims[0], srcOrigin[0], srcSpacing[0]);
-    const std::vector<usize> yIndices = ComputeAxisSrcIndices(destDims[1], destOrigin[1], destSpacing[1], srcDims[1], srcOrigin[1], srcSpacing[1]);
-    const std::vector<usize> zIndices = ComputeAxisSrcIndices(destDims[2], destOrigin[2], destSpacing[2], srcDims[2], srcOrigin[2], srcSpacing[2]);
+    const std::vector<usize> xIndices = ComputeAxisSrcIndices(destDims[0], destOrigin[0], destSpacing[0], srcDims[0], srcOrigin[0], srcSpacing[0], m_DerivedSpacing);
+    const std::vector<usize> yIndices = ComputeAxisSrcIndices(destDims[1], destOrigin[1], destSpacing[1], srcDims[1], srcOrigin[1], srcSpacing[1], m_DerivedSpacing);
+    const std::vector<usize> zIndices = ComputeAxisSrcIndices(destDims[2], destOrigin[2], destSpacing[2], srcDims[2], srcOrigin[2], srcSpacing[2], m_DerivedSpacing);
 
     const usize numComponents = m_DestArray.getNumberOfComponents();
     const usize destRowLength = destDims[0] * numComponents;
@@ -303,6 +313,7 @@ private:
   IDataArray& m_DestArray;
   const ImageGeom& m_SrcImageGeom;
   const ImageGeom& m_DestImageGeom;
+  bool m_DerivedSpacing = false;
   const std::atomic_bool& m_ShouldCancel;
   copy_from_array::ParallelTaskResult& m_TaskResult;
 };
@@ -662,7 +673,8 @@ Result<> ResampleImageGeom::operator()()
       m_MessageHandler.sendInfoMessage(fmt::format("Resampling Data Array: '{}'", srcName));
     }
 
-    ExecuteParallelFunction<ResampleImageGeomArrayImpl>(oldDataArray.getDataType(), taskRunner, this, oldDataArray, newDataArray, selectedImageGeom, destImageGeom, m_ShouldCancel, taskResult);
+    ExecuteParallelFunction<ResampleImageGeomArrayImpl>(oldDataArray.getDataType(), taskRunner, this, oldDataArray, newDataArray, selectedImageGeom, destImageGeom,
+                                                        m_InputValues->resampling_mode != k_SpacingModeIndex, m_ShouldCancel, taskResult);
   }
 
   taskRunner.wait();

@@ -79,7 +79,7 @@ If the stack is too large, decrease **Scaling (%)** or **Exact 2D Dimensions (Pi
 
 If preflight cannot calculate a valid output cell count or spacing, it warns and uses a temporary size for the preview.
 The filter calculates the size again as it reads each image. If that calculation fails, it stops before it copies that image.
-Cells outside the source image receive zero values.
+If rounding the spacing puts a pixel center at or beyond the far edge, the filter copies the nearest edge pixel on that axis.
 Images copied earlier can remain in the output.
 
 ### Grayscale Conversion

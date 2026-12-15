@@ -2184,7 +2184,9 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested stack overflows ev
   ReadImageStackFilter filter;
   constexpr nx::core::uint64 k_HalfRange = nx::core::uint64{1} << 63;
   args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
-  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{k_HalfRange, 1});
+  // Keep X at one so the two input columns require an unrepresentable spacing of 4e38.
+  // The requested Y count still overflows with two slices, even though preflight falls back to one cell.
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{1, k_HalfRange});
   args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
   args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{2e38F, 1, 1});
   args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
