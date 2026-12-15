@@ -23,17 +23,17 @@ constexpr usize k_ChunkValues = 65536;
 
 // Color-table normalization uses exact integer differences and handles very wide finite ranges.
 // For a nonfinite sample or bound, equal bounds give zero. Otherwise, the normalization formula uses Float64 intermediates.
-template <typename T>
-float64 NormalizeComponent(T value, T low, T high)
+template <typename OutputT, typename T>
+OutputT NormalizeComponent(T value, T low, T high)
 {
   if constexpr(std::is_floating_point_v<T>)
   {
     if(!std::isfinite(value) || !std::isfinite(low) || !std::isfinite(high))
     {
-      return low == high ? 0.0 : (static_cast<float64>(value) - low) / (static_cast<float64>(high) - low);
+      return low == high ? OutputT{0} : static_cast<OutputT>((static_cast<float64>(value) - low) / (static_cast<float64>(high) - low));
     }
   }
-  return color_table_utilities::NormalizeValue(value, low, high);
+  return static_cast<OutputT>(color_table_utilities::NormalizeValue(value, low, high));
 }
 
 /**
@@ -50,12 +50,7 @@ struct CombineAttributeArraysImpl
     using OutputType = std::conditional_t<k_OutputType == nx::core::DataType::float32, float32, DataType>;
     using InputArrayType = DataArray<DataType>;
     using InputDataStoreType = AbstractDataStore<DataType>;
-    auto* outputStorePtr = outputArray.getIDataStoreAs<AbstractDataStore<OutputType>>();
-    if(outputStorePtr == nullptr)
-    {
-      return MakeErrorResult(-66008,
-                             fmt::format("Combined array '{}' must have type {} for the selected normalization setting.", outputArray.getName(), DataTypeToString(GetDataType<OutputType>()).view()));
-    }
+    auto& outputStore = outputArray.getIDataStoreRefAs<AbstractDataStore<OutputType>>();
     const usize numArrays = inputArraysVec.size();
     std::vector<const InputArrayType*> inputArrays;
     inputArrays.reserve(numArrays);
@@ -78,7 +73,7 @@ struct CombineAttributeArraysImpl
     }
 
     const usize numTuples = inputArrays[0]->getNumberOfTuples();
-    const usize stackedDims = outputStorePtr->getNumberOfComponents();
+    const usize stackedDims = outputStore.getNumberOfComponents();
     const usize tuplesPerChunk = std::max<usize>(1, k_ChunkValues / std::max<usize>(1, stackedDims));
     auto inputBuffer = std::make_unique<DataType[]>(tuplesPerChunk * maxInputComponents);
     auto outputBuffer = std::make_unique<OutputType[]>(tuplesPerChunk * stackedDims);
@@ -161,7 +156,7 @@ struct CombineAttributeArraysImpl
             const DataType value = inputBuffer[tupleIndex * numComps + compIndex];
             if constexpr(Normalize)
             {
-              outputBuffer[stackedDims * tupleIndex + outputCompIndex] = static_cast<OutputType>(NormalizeComponent(value, minValues[outputCompIndex], maxValues[outputCompIndex]));
+              outputBuffer[stackedDims * tupleIndex + outputCompIndex] = NormalizeComponent<OutputType>(value, minValues[outputCompIndex], maxValues[outputCompIndex]);
             }
             else
             {
@@ -171,7 +166,7 @@ struct CombineAttributeArraysImpl
         }
       }
 
-      auto writeResult = outputStorePtr->copyFromBuffer(tupleOffset * stackedDims, nonstd::span<const OutputType>(outputBuffer.get(), tupleCount * stackedDims));
+      auto writeResult = outputStore.copyFromBuffer(tupleOffset * stackedDims, nonstd::span<const OutputType>(outputBuffer.get(), tupleCount * stackedDims));
       if(writeResult.invalid())
       {
         return writeResult;

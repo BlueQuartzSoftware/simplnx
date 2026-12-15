@@ -466,13 +466,22 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Normalization", "[SimplnxCore][C
 namespace
 {
 template <typename InputT, typename OutputT>
-void CheckCombineValues(const std::array<InputT, 3>& values, const std::array<OutputT, 6>& expected, bool normalize)
+void CheckCombineValues(const std::array<InputT, 3>& values, const std::array<OutputT, 6>& expected, bool normalize, bool requireDisk = false)
 {
   DataStructure dataStructure;
-  auto* valuesPtr = DataArray<InputT>::template CreateWithStore<DataStore<InputT>>(dataStructure, k_Array1, ShapeType{3}, ShapeType{1});
-  auto* constantPtr = DataArray<InputT>::template CreateWithStore<DataStore<InputT>>(dataStructure, k_Array2, ShapeType{3}, ShapeType{1});
+  const auto createInput = [&](const std::string& name) {
+    auto store = data_store_utilities::CreateDataStore<InputT>(dataStructure, DataPath({name}), {values.size()}, {1});
+    return DataArray<InputT>::Create(dataStructure, name, store);
+  };
+  auto* valuesPtr = createInput(k_Array1);
+  auto* constantPtr = createInput(k_Array2);
   REQUIRE(valuesPtr != nullptr);
   REQUIRE(constantPtr != nullptr);
+  if(requireDisk)
+  {
+    REQUIRE(valuesPtr->getDataFormat() == "HDF5-OOC");
+    REQUIRE(constantPtr->getDataFormat() == "HDF5-OOC");
+  }
   constantPtr->fill(static_cast<InputT>(1));
   for(usize index = 0; index < values.size(); ++index)
   {
@@ -500,6 +509,10 @@ void CheckCombineValues(const std::array<InputT, 3>& values, const std::array<Ou
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto* outputPtr = dataStructure.getDataAs<DataArray<OutputT>>(k_OutputArrayPath);
   REQUIRE(outputPtr != nullptr);
+  if(requireDisk)
+  {
+    REQUIRE(outputPtr->getDataFormat() == "HDF5-OOC");
+  }
   REQUIRE(outputPtr->getTupleShape() == ShapeType{3});
   REQUIRE(outputPtr->getComponentShape() == ShapeType{2});
   for(usize index = 0; index < expected.size(); ++index)
@@ -545,6 +558,14 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Output type and native input ran
   {
     CheckCombineValues<bool, float32>({false, true, false}, {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F}, true);
   }
+}
+
+TEST_CASE("SimplnxCore::CombineAttributeArrays: Normalize disk-backed arrays", "[SimplnxCore][CombineAttributeArrays][.OocStoreContract]")
+{
+  REQUIRE(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"));
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  CheckCombineValues<int32, float32>({-2000000000, 0, 2000000000}, {0.0F, 0.0F, 0.5F, 0.0F, 1.0F, 0.0F}, true, true);
+  CheckCombineValues<float64, float64>({0.0, 1.0, 3.0}, {0.0, 0.0, 1.0 / 3.0, 0.0, 1.0, 0.0}, true, true);
 }
 
 TEST_CASE("SimplnxCore::CombineAttributeArrays: Bulk boundary and write failure propagation", "[SimplnxCore][CombineAttributeArrays]")
