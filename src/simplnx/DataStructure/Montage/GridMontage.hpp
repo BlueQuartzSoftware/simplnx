@@ -59,6 +59,8 @@ public:
    */
   static GridMontage* Import(DataStructure& dataStructure, std::string name, IdType importId, const std::optional<IdType>& parentId = {});
 
+  ~GridMontage() override;
+
   /**
    * @brief Creates a copy of the specified GridMontage but does not add it to
    * the DataStructure. It is up to the caller to delete the created montage.
@@ -73,7 +75,8 @@ public:
    */
   GridMontage(GridMontage&& other) noexcept;
 
-  ~GridMontage() override;
+  GridMontage& operator=(const GridMontage&) = delete;
+  GridMontage& operator=(GridMontage&&) noexcept = delete;
 
   /**
    * @brief Returns the typename of the DataObject as a std::string.

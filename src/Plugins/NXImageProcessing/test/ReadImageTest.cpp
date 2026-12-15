@@ -112,6 +112,11 @@ public:
     fs::remove(m_Path, errorCode);
   }
 
+  TemporaryTiledFilterFixture(const TemporaryTiledFilterFixture&) = delete;
+  TemporaryTiledFilterFixture(TemporaryTiledFilterFixture&&) = delete;
+  TemporaryTiledFilterFixture& operator=(const TemporaryTiledFilterFixture&) = delete;
+  TemporaryTiledFilterFixture& operator=(TemporaryTiledFilterFixture&&) = delete;
+
   const fs::path& path() const
   {
     return m_Path;

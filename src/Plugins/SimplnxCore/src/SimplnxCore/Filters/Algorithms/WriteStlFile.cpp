@@ -318,6 +318,11 @@ public:
    */
   ~SingleOutWrapper() = default;
 
+  SingleOutWrapper(const SingleOutWrapper&) = default;
+  SingleOutWrapper(SingleOutWrapper&&) = default;
+  SingleOutWrapper& operator=(const SingleOutWrapper&) = delete;
+  SingleOutWrapper& operator=(SingleOutWrapper&&) noexcept = delete;
+
   /**
    * @brief Writes the captured triangle range and latches its result in the filter.
    *
@@ -412,6 +417,11 @@ public:
    * @brief Destroys the borrowed group writer.
    */
   ~MultiWriteStlFileImpl() = default;
+
+  MultiWriteStlFileImpl(const MultiWriteStlFileImpl&) = default;
+  MultiWriteStlFileImpl(MultiWriteStlFileImpl&&) = default;
+  MultiWriteStlFileImpl& operator=(const MultiWriteStlFileImpl&) = delete;
+  MultiWriteStlFileImpl& operator=(MultiWriteStlFileImpl&&) noexcept = delete;
 
   /**
    * @brief Starts writing at the first temporary file and latches the result in the filter.

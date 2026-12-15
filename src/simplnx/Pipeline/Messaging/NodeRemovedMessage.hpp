@@ -25,6 +25,10 @@ public:
   NodeRemovedMessage(Pipeline* pipeline, usize index);
 
   ~NodeRemovedMessage() override;
+  NodeRemovedMessage(const NodeRemovedMessage&) = default;
+  NodeRemovedMessage(NodeRemovedMessage&&) = default;
+  NodeRemovedMessage& operator=(const NodeRemovedMessage&) = default;
+  NodeRemovedMessage& operator=(NodeRemovedMessage&&) = default;
 
   /**
    * @brief Returns the index at which the pipeline node was removed.

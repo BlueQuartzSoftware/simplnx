@@ -30,6 +30,11 @@ public:
   }
   ~PopulateReducedGeometryTrianglesImpl() = default;
 
+  PopulateReducedGeometryTrianglesImpl(const PopulateReducedGeometryTrianglesImpl&) = default;
+  PopulateReducedGeometryTrianglesImpl(PopulateReducedGeometryTrianglesImpl&&) noexcept = default;
+  PopulateReducedGeometryTrianglesImpl& operator=(const PopulateReducedGeometryTrianglesImpl&) = delete;
+  PopulateReducedGeometryTrianglesImpl& operator=(PopulateReducedGeometryTrianglesImpl&&) noexcept = delete;
+
   void generate(usize start, usize end) const
   {
     for(usize index = start; index < end; index++)

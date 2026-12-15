@@ -24,6 +24,8 @@ public:
    */
   GridTileIndex();
 
+  ~GridTileIndex() override;
+
   /**
    * @brief Creates a copy of the specified GridTileIndex.
    * @param other
@@ -36,7 +38,8 @@ public:
    */
   GridTileIndex(GridTileIndex&& other) noexcept;
 
-  ~GridTileIndex() override;
+  GridTileIndex& operator=(const GridTileIndex&) = delete;
+  GridTileIndex& operator=(GridTileIndex&&) noexcept = delete;
 
   /**
    * @brief Returns the index's row position.

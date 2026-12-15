@@ -353,6 +353,12 @@ public:
    * @param outputStrm Receives header text.
    */
   virtual void writeHeader(std::ostream& outputStrm) const = 0;
+
+protected:
+  ITupleWriter(const ITupleWriter&) = default;
+  ITupleWriter(ITupleWriter&&) = default;
+  ITupleWriter& operator=(const ITupleWriter&) = default;
+  ITupleWriter& operator=(ITupleWriter&&) = default;
 };
 
 /**
@@ -438,6 +444,10 @@ public:
   {
   }
   ~TupleWriter() override = default;
+  TupleWriter(const TupleWriter&) = delete;
+  TupleWriter(TupleWriter&&) = delete;
+  TupleWriter& operator=(const TupleWriter&) = delete;
+  TupleWriter& operator=(TupleWriter&&) = delete;
 
   /**
    * @brief Appends one numeric tuple and refills the bounded page when necessary.

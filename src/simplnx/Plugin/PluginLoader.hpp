@@ -21,6 +21,10 @@ public:
 
 protected:
   IPluginLoader() = default;
+  IPluginLoader(const IPluginLoader&) = default;
+  IPluginLoader(IPluginLoader&&) = default;
+  IPluginLoader& operator=(const IPluginLoader&) = default;
+  IPluginLoader& operator=(IPluginLoader&&) = default;
 };
 
 class SIMPLNX_EXPORT InMemoryPluginLoader : public IPluginLoader
@@ -32,6 +36,10 @@ public:
   }
 
   ~InMemoryPluginLoader() noexcept override = default;
+  InMemoryPluginLoader(const InMemoryPluginLoader&) = default;
+  InMemoryPluginLoader(InMemoryPluginLoader&&) = default;
+  InMemoryPluginLoader& operator=(const InMemoryPluginLoader&) = default;
+  InMemoryPluginLoader& operator=(InMemoryPluginLoader&&) = default;
 
   bool isLoaded() const override
   {
@@ -70,6 +78,10 @@ public:
   PluginLoader(std::filesystem::path path);
 
   ~PluginLoader() noexcept override;
+  PluginLoader(const PluginLoader&) = default;
+  PluginLoader(PluginLoader&& other) noexcept;
+  PluginLoader& operator=(const PluginLoader&) = default;
+  PluginLoader& operator=(PluginLoader&& other) noexcept;
 
   /**
    * @brief Returns true if the plugin is loaded. Returns false otherwise.

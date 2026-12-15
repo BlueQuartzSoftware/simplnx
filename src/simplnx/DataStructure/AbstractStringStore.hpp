@@ -381,5 +381,9 @@ public:
 
 protected:
   AbstractStringStore() = default;
+  AbstractStringStore(const AbstractStringStore&) = default;
+  AbstractStringStore(AbstractStringStore&&) noexcept = default;
+  AbstractStringStore& operator=(const AbstractStringStore&) = default;
+  AbstractStringStore& operator=(AbstractStringStore&&) noexcept = default;
 };
 } // namespace nx::core

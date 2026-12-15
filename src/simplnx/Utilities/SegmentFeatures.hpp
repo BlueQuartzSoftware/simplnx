@@ -108,6 +108,8 @@ public:
   class CompareFunctor
   {
   public:
+    CompareFunctor() = default;
+
     /**
      * @brief Destroys the comparison interface.
      */
@@ -123,6 +125,12 @@ public:
     {
       return false;
     }
+
+  protected:
+    CompareFunctor(const CompareFunctor&) = default;
+    CompareFunctor(CompareFunctor&&) = default;
+    CompareFunctor& operator=(const CompareFunctor&) = default;
+    CompareFunctor& operator=(CompareFunctor&&) = default;
   };
 
   /**

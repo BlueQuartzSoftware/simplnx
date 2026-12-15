@@ -39,6 +39,11 @@ public:
 
   virtual ~ComputeNeighborListStatisticsImpl() = default;
 
+  ComputeNeighborListStatisticsImpl(const ComputeNeighborListStatisticsImpl&) = default;
+  ComputeNeighborListStatisticsImpl(ComputeNeighborListStatisticsImpl&&) noexcept = default;
+  ComputeNeighborListStatisticsImpl& operator=(const ComputeNeighborListStatisticsImpl&) = delete;
+  ComputeNeighborListStatisticsImpl& operator=(ComputeNeighborListStatisticsImpl&&) noexcept = delete;
+
   void compute(usize start, usize end) const
   {
     auto* array0Ptr = m_Length ? m_Arrays[0]->template getIDataStoreAs<AbstractDataStore<uint64>>() : nullptr;

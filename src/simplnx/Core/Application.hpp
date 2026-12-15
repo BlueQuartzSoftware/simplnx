@@ -38,6 +38,10 @@ public:
    * The destructor logs a preference-write error because it cannot return it.
    */
   ~Application();
+  Application(const Application&) = delete;
+  Application(Application&&) = delete;
+  Application& operator=(const Application&) = delete;
+  Application& operator=(Application&&) = delete;
 
   /**
    * @brief Returns the global application instance without creating one.

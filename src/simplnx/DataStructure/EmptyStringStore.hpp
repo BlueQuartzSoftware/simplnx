@@ -30,9 +30,13 @@ public:
   {
   }
 
+  ~EmptyStringStore() override = default;
+
   EmptyStringStore(const EmptyStringStore& rhs) = default;
   EmptyStringStore(EmptyStringStore&& rhs) = default;
-  ~EmptyStringStore() override = default;
+
+  EmptyStringStore& operator=(const EmptyStringStore&) = delete;
+  EmptyStringStore& operator=(EmptyStringStore&&) noexcept = delete;
 
   /**
    * @brief Copies string shape metadata without allocating values.

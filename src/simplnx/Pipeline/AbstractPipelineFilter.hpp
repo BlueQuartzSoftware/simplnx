@@ -23,6 +23,10 @@ public:
    * @brief
    */
   ~AbstractPipelineFilter() noexcept override;
+  AbstractPipelineFilter(const AbstractPipelineFilter&) = delete;
+  AbstractPipelineFilter(AbstractPipelineFilter&&) = delete;
+  AbstractPipelineFilter& operator=(const AbstractPipelineFilter&) = delete;
+  AbstractPipelineFilter& operator=(AbstractPipelineFilter&&) = delete;
 
   /**
    * @brief Returns the node type for quick type checking.

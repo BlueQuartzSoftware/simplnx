@@ -71,6 +71,11 @@ struct ScopedTempFile
     fs::remove(path, errorCode);
   }
 
+  ScopedTempFile(const ScopedTempFile&) = delete;
+  ScopedTempFile(ScopedTempFile&&) = delete;
+  ScopedTempFile& operator=(const ScopedTempFile&) = delete;
+  ScopedTempFile& operator=(ScopedTempFile&&) = delete;
+
   fs::path path;
 };
 

@@ -111,10 +111,11 @@ public:
   }
 
   TemporaryRecordVector() = default;
-  TemporaryRecordVector(TemporaryRecordVector&&) noexcept = default;
-  TemporaryRecordVector& operator=(TemporaryRecordVector&&) noexcept = default;
+  ~TemporaryRecordVector() noexcept = default;
   TemporaryRecordVector(const TemporaryRecordVector&) = delete;
+  TemporaryRecordVector(TemporaryRecordVector&&) noexcept = default;
   TemporaryRecordVector& operator=(const TemporaryRecordVector&) = delete;
+  TemporaryRecordVector& operator=(TemporaryRecordVector&&) noexcept = default;
 
   /**
    * @brief Returns the owned byte-record store.

@@ -19,6 +19,11 @@ public:
   MMGeometryOBJ(MMSurfaceNet* surfaceNet);
   ~MMGeometryOBJ();
 
+  MMGeometryOBJ(const MMGeometryOBJ&);
+  MMGeometryOBJ(MMGeometryOBJ&&) noexcept;
+  MMGeometryOBJ& operator=(const MMGeometryOBJ&);
+  MMGeometryOBJ& operator=(MMGeometryOBJ&&) noexcept;
+
   // OBJ data for a single model consists of a vector of unique vertex positions
   // (x, y, z) and a vector of triangle faces (v0, v1, v2), where v0, v1 and v2 are
   // indices into the vertex position vector. Note that indices in OBJData start at

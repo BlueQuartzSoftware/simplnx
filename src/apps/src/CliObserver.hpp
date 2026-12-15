@@ -15,6 +15,11 @@ public:
   PipelineObserver(Pipeline* pipeline = nullptr);
   ~PipelineObserver() override;
 
+  PipelineObserver(const PipelineObserver&) = delete;
+  PipelineObserver(PipelineObserver&&) = delete;
+  PipelineObserver& operator=(const PipelineObserver&) = delete;
+  PipelineObserver& operator=(PipelineObserver&&) = delete;
+
 protected:
   /**
    * @brief Called when the specified pipeline node emits a message.

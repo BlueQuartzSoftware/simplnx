@@ -177,6 +177,11 @@ public:
    */
   ~GenerateFeatureHistogramImpl() = default;
 
+  GenerateFeatureHistogramImpl(const GenerateFeatureHistogramImpl&) = default;
+  GenerateFeatureHistogramImpl(GenerateFeatureHistogramImpl&&) noexcept = default;
+  GenerateFeatureHistogramImpl& operator=(const GenerateFeatureHistogramImpl&) = delete;
+  GenerateFeatureHistogramImpl& operator=(GenerateFeatureHistogramImpl&&) noexcept = delete;
+
   /**
    * @brief Computes one parallel feature range.
    * @param range Inclusive-exclusive feature range.

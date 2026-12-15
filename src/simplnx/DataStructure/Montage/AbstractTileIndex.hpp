@@ -22,6 +22,8 @@ public:
    */
   AbstractTileIndex();
 
+  virtual ~AbstractTileIndex();
+
   /**
    * @brief Constructs a new AbstractTileIndex and copies values from the
    * specified tile index.
@@ -36,7 +38,8 @@ public:
    */
   AbstractTileIndex(AbstractTileIndex&& other) noexcept;
 
-  virtual ~AbstractTileIndex();
+  AbstractTileIndex& operator=(const AbstractTileIndex&) = delete;
+  AbstractTileIndex& operator=(AbstractTileIndex&&) noexcept = delete;
 
   /**
    * @brief Returns the montage linked to this tile index.

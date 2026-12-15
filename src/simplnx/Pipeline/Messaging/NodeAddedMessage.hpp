@@ -26,6 +26,10 @@ public:
   NodeAddedMessage(Pipeline* pipeline, AbstractPipelineNode* newNode, usize index);
 
   ~NodeAddedMessage() override;
+  NodeAddedMessage(const NodeAddedMessage&) = default;
+  NodeAddedMessage(NodeAddedMessage&&) = default;
+  NodeAddedMessage& operator=(const NodeAddedMessage&) = default;
+  NodeAddedMessage& operator=(NodeAddedMessage&&) = default;
 
   /**
    * @brief Returns a pointer to the new pipeline node.

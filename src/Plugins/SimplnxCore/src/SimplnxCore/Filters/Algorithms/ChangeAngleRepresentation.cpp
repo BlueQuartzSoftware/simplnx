@@ -100,6 +100,11 @@ public:
   }
   ~ConvertContiguousValuesImpl() noexcept = default;
 
+  ConvertContiguousValuesImpl(const ConvertContiguousValuesImpl&) = default;
+  ConvertContiguousValuesImpl(ConvertContiguousValuesImpl&&) noexcept = default;
+  ConvertContiguousValuesImpl& operator=(const ConvertContiguousValuesImpl&) = delete;
+  ConvertContiguousValuesImpl& operator=(ConvertContiguousValuesImpl&&) noexcept = delete;
+
   void operator()(const Range& range) const
   {
     if(m_ShouldCancel)

@@ -27,6 +27,11 @@ public:
   // NOLINTNEXTLINE(cppcoreguidelines-noexcept-destructor,performance-noexcept-destructor) wait() rethrows an exception from a task. A noexcept destructor would end the program instead.
   virtual ~ParallelTaskAlgorithm();
 
+  ParallelTaskAlgorithm(const ParallelTaskAlgorithm&) = delete;
+  ParallelTaskAlgorithm(ParallelTaskAlgorithm&&) = delete;
+  ParallelTaskAlgorithm& operator=(const ParallelTaskAlgorithm&) = delete;
+  ParallelTaskAlgorithm& operator=(ParallelTaskAlgorithm&&) = delete;
+
   /**
    * @brief Return maximum threads to use for parallelization.  If Parallel Algorithms
    * is not enabled, the maximum hardware concurrency is returned instead.

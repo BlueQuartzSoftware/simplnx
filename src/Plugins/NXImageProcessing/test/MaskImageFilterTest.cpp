@@ -86,7 +86,9 @@ public:
   }
 
   MaskCacheBudgetScope(const MaskCacheBudgetScope&) = delete;
+  MaskCacheBudgetScope(MaskCacheBudgetScope&&) = delete;
   MaskCacheBudgetScope& operator=(const MaskCacheBudgetScope&) = delete;
+  MaskCacheBudgetScope& operator=(MaskCacheBudgetScope&&) = delete;
 
 private:
   CacheMemoryBudgetManager& m_Manager;

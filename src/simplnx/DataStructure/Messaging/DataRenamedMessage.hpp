@@ -28,6 +28,8 @@ public:
    */
   DataRenamedMessage(const DataStructure* dataStructure, DataObject::IdType dataId, std::string oldName, std::string newName);
 
+  ~DataRenamedMessage() override;
+
   /**
    * @brief Creates a copy of the target DataRenamedMessage.
    * @param other
@@ -40,7 +42,8 @@ public:
    */
   DataRenamedMessage(DataRenamedMessage&& other) noexcept;
 
-  ~DataRenamedMessage() override;
+  DataRenamedMessage& operator=(const DataRenamedMessage&) = delete;
+  DataRenamedMessage& operator=(DataRenamedMessage&&) noexcept = delete;
 
   /**
    * @brief Returns the AbstractDataStructureMessage type.

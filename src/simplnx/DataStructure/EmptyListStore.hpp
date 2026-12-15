@@ -34,6 +34,8 @@ public:
   {
   }
 
+  ~EmptyListStore() override = default;
+
   /**
    * @brief Copy constructor.
    * @param rhs The EmptyListStore to copy from
@@ -46,7 +48,8 @@ public:
    */
   EmptyListStore(EmptyListStore&& rhs) = default;
 
-  ~EmptyListStore() override = default;
+  EmptyListStore& operator=(const EmptyListStore&) = delete;
+  EmptyListStore& operator=(EmptyListStore&&) noexcept = delete;
 
   /**
    * @brief Returns the number of tuples in the EmptyListStore.

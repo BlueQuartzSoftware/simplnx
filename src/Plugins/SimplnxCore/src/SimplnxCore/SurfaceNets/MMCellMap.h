@@ -26,6 +26,11 @@ public:
 
   ~MMCellMap();
 
+  MMCellMap(const MMCellMap&) = delete;
+  MMCellMap(MMCellMap&& other) noexcept;
+  MMCellMap& operator=(const MMCellMap&) = delete;
+  MMCellMap& operator=(MMCellMap&&) noexcept = delete;
+
   /**
    * @brief Initializes cells and creates vertex storage.
    * @return The vertex-store resize error.

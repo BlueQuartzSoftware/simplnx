@@ -77,6 +77,30 @@ public:
     {
     }
 
+    ~ValueProxy() noexcept = default;
+    ValueProxy(const ValueProxy&) = default;
+    ValueProxy(ValueProxy&&) noexcept = default;
+
+    /**
+     * @brief Copies a value from another proxy.
+     * @param value Source proxy.
+     * @return This proxy.
+     */
+    ValueProxy& operator=(const ValueProxy& value)
+    {
+      if(this != &value)
+      {
+        *this = static_cast<T>(value);
+      }
+      return *this;
+    }
+
+    ValueProxy& operator=(ValueProxy&& value) noexcept(false)
+    {
+      *this = static_cast<const ValueProxy&>(value);
+      return *this;
+    }
+
     /**
      * @brief Stores a value through the proxy.
      * @param value Value to store.
@@ -195,20 +219,6 @@ public:
     ValueProxy& operator>>=(T value)
     {
       m_DataStore->bitwiseRShift(m_Index, value);
-      return *this;
-    }
-
-    /**
-     * @brief Copies a value from another proxy.
-     * @param value Source proxy.
-     * @return This proxy.
-     */
-    ValueProxy& operator=(const ValueProxy& value)
-    {
-      if(this != &value)
-      {
-        *this = static_cast<T>(value);
-      }
       return *this;
     }
 
@@ -698,6 +708,8 @@ public:
    * @brief Destroys the data store.
    */
   ~AbstractDataStore() override = default;
+  AbstractDataStore& operator=(const AbstractDataStore&) = delete;
+  AbstractDataStore& operator=(AbstractDataStore&&) noexcept = delete;
 
   virtual value_type getValue(usize index) const = 0;
 
