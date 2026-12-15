@@ -1,6 +1,6 @@
 # Deviations from DREAM.3D v6.5.171: ReadCtfDataFilter
 
-Part 1 lists differences from DREAM.3D v6.5.171. D8 is also a SIMPLNX defect that added header validation. Part 2 lists SIMPLNX defects: D4, D6, and D7 restore the legacy behavior, and D9 adds header validation. All entries use one stable ID sequence.
+Part 1 lists differences from DREAM.3D v6.5.171. D8 is also a SIMPLNX defect that added header validation. Part 2 lists SIMPLNX defects and behavior changes. D4, D6, D7, and D10 restore legacy behavior. D9 adds header validation. All entries use one stable ID sequence.
 
 ---
 
@@ -196,3 +196,25 @@ Part 1 lists differences from DREAM.3D v6.5.171. D8 is also a SIMPLNX defect tha
 **Recommendation:** Trust SIMPLNX. Correct ZCells to a positive slice count, or remove the key for a 2D file.
 
 **Evidence:** PR #1973. `Zero ZCells preflight rejected (-67601)` fails without the preflight check because preflight succeeds. It checks `-67601` in preflight and execute. `Class 1 Analytical Oracle` checks the absent-key one-slice import, and `Invalid Cells Preflight Error (-19604)` checks negative ZCells. The v7.4.2 source changes ZCells 0 to one slice in preflight and relies on an execute-time check. `vv_work:ReadCtfDataFilter/header_validation_2026-12-07/ReadMe.md` records the stock DREAM.3D v6.5.171 run and the current SIMPLNX runs, in-core and forced out-of-core, for `ZCells 0` and `ZCells -1` on a two-slice file.
+
+---
+
+### ReadCtfDataFilter-D10
+
+| Field | Value |
+|---|---|
+| **Deviation ID** | `ReadCtfDataFilter-D10` |
+| **Filter UUID** | `7751923c-afb9-4032-8372-8078325c69a4` |
+| **Status** | active |
+| **Affected released versions** | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. |
+| **Fixed in** | The DREAM3D-NX release after v7.4.2 |
+
+**Symptom:** When an LF phase line ended with Laue group 11 or 10, the import stored Triclinic in `CrystalStructures`. Group 9 at the end of an LF line caused the import to fail with `stoi: no conversion`. An empty phase name caused the same failure with LF or CRLF. When a comment ended an LF line, the preflight text lost the last character of the comment. All output arrays were correct in that case.
+
+**Root cause:** Bug. The reader removed one character after reading each phase line. With CRLF it removed the carriage return. With LF it removed the last data character. The parser also skipped empty fields, which shifted later fields to the left. The corrected reader consumes either line ending and keeps empty fields in position.
+
+**Affected users:** Users who imported LF files with a Laue group number or a comment at the end of a phase line, or files with an empty phase name.
+
+**Recommendation:** Check the line endings in the original CTF file. If it uses LF and a phase line ends with the Laue group number, compare that phase's `CrystalStructures` value with the file. Group 11 means Cubic_High, 10 means Cubic_Low, and 9 means Hexagonal_High. Re-import affected files with the DREAM3D-NX release after v7.4.2.
+
+**Evidence:** `vv_work:ReadCtfDataFilter/phase_line_2026-12-15/ReadMe.md` records in-core runs with DREAM3D-NX v7.4.2, development builds with EbsdLib 3.1.4 and 3.1.5, and stock DREAM.3D v6.5.171. The v7.4.2 and 3.1.4 builds showed the defects. The 3.1.5 and legacy builds read these cases correctly. `Phase Line Endings and Empty Fields` checks all three ensemble arrays for five phase lines with each line ending.
