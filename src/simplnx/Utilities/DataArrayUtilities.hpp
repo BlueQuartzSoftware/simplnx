@@ -634,7 +634,7 @@ SIMPLNX_EXPORT bool CheckArraysHaveSameTupleCount(const DataStructure& dataStruc
  * @param featureIds Feature identifier array.
  * @param ignoreNegativeValues True to ignore negative identifiers.
  * @param messageHandler Receives validation progress.
- * @return Error for negative, out-of-range, or unreadable identifiers.
+ * @return Error for a disallowed negative identifier, an out-of-range nonnegative identifier, or a failed read.
  */
 SIMPLNX_EXPORT Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure& dataStructure, const DataPath& sourceDataPath, const Int32ArrayType& featureIds,
                                                                            bool ignoreNegativeValues, const IFilter::MessageHandler& messageHandler);

@@ -23,6 +23,7 @@
 #include <limits>
 #include <string_view>
 #include <system_error>
+#include <utility>
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -459,20 +460,18 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
     globalMin = std::min(globalMin, *batchMin);
     globalMax = std::max(globalMax, *batchMax);
   }
-  const int32* minFeatureIdPtr = &globalMin;
-  const int32* maxFeatureIdPtr = &globalMax;
 
-  if(!ignoreNegativeValues && *minFeatureIdPtr < 0)
+  if(!ignoreNegativeValues && globalMin < 0)
   {
     return MakeErrorResult(
         -5355, fmt::format("Feature Ids array with name '{}' has negative values within the array. The most negative value encountered was '{}'. All values must be positive within the array",
-                           featureIds.getName(), *minFeatureIdPtr));
+                           featureIds.getName(), globalMin));
   }
 
-  if(*maxFeatureIdPtr >= numFeatures)
+  if(std::cmp_greater_equal(globalMax, numFeatures))
   {
     return MakeErrorResult(-5351, fmt::format("Feature Ids array with name '{}' has a value '{}' that would exceed the number of tuples {} in the selected Data Path: '{}'", featureIds.getName(),
-                                              *maxFeatureIdPtr, numFeatures, sourceDataPath.toString()));
+                                              globalMax, numFeatures, sourceDataPath.toString()));
   }
 
   return {};

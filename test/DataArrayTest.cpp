@@ -93,6 +93,21 @@ TEST_CASE("DataArrayUtilities::ValidateFeatureIds checks every component", "[sim
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("DataArrayUtilities::ValidateFeatureIds handles exclusively negative labels", "[simplnx][DataArrayUtilities][FeatureIdsValidation]")
+{
+  DataStructure data;
+  REQUIRE(AttributeMatrix::Create(data, "Features", ShapeType{0}) != nullptr);
+  auto* labelsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Labels", {1}, {2});
+  REQUIRE(labelsPtr != nullptr);
+  (*labelsPtr)[0] = -2;
+  (*labelsPtr)[1] = -1;
+  const auto ignored = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(data, DataPath({"Features"}), *labelsPtr, true, {});
+  SIMPLNX_RESULT_REQUIRE_VALID(ignored);
+  const auto strict = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(data, DataPath({"Features"}), *labelsPtr, false, {});
+  SIMPLNX_RESULT_REQUIRE_INVALID(strict);
+  CHECK(strict.errors().front().code == -5355);
+}
+
 TEST_CASE("DataArrayUtilities::ValidateFeatureIds accepts empty arrays", "[simplnx][DataArrayUtilities][FeatureIdsValidation]")
 {
   unit_test::LoadPlugins();

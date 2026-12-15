@@ -1,12 +1,17 @@
 #include "SimplnxCore/Filters/ComputeTriangleGeomVolumesFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/DataStructure/DataStore.hpp"
+#include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Parameters/ArrayCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
+
+#include <array>
 
 using namespace nx::core;
 using namespace nx::core::unit_test;
@@ -26,6 +31,70 @@ const DataPath k_FaceLabelsPath = k_GeometryPath.createChildPath(k_FaceAttribute
 } // namespace compute_triangle_geom_sizes_filter_test
 
 using namespace compute_triangle_geom_sizes_filter_test;
+
+TEST_CASE("SimplnxCore::ComputeTriangleGeomVolumes: ignored face labels preserve feature data", "[SimplnxCore][ComputeTriangleGeomVolumes]")
+{
+  // Cover an empty face list, an exterior-only tetrahedron, and a tetrahedron enclosing feature 3.
+  const auto [faceCount, firstLabel] = GENERATE(table<usize, int32>({{0, -1}, {4, -2}, {4, 3}}));
+  CAPTURE(faceCount, firstLabel);
+  const bool exteriorOnly = firstLabel < 0;
+  DataStructure data;
+  const CreateTriangleGeometryActionType mesh(k_GeometryPath, faceCount, 4, "VertexData", k_FaceAttributeMatrixName, "Vertices", "Faces");
+  const auto meshResult = mesh.apply(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(meshResult);
+  auto& geom = data.getDataRefAs<TriangleGeom>(k_GeometryPath);
+  geom.setVertexCoordinate(0, {0, 0, 0});
+  geom.setVertexCoordinate(1, {1, 0, 0});
+  geom.setVertexCoordinate(2, {0, 2, 0});
+  geom.setVertexCoordinate(3, {0, 0, 3});
+  std::array<std::array<usize, 3>, 4> faces = {{{0, 2, 1}, {0, 1, 3}, {0, 3, 2}, {1, 2, 3}}};
+  auto* labelsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, k_FaceLabelsName, {faceCount}, {2}, geom.getFaceAttributeMatrixRef().getId());
+  REQUIRE(labelsPtr != nullptr);
+  for(usize i = 0; i < faceCount; ++i)
+  {
+    geom.setFacePointIds(i, nonstd::span<usize>(faces[i].data(), 3));
+    (*labelsPtr)[2 * i] = firstLabel;
+    (*labelsPtr)[2 * i + 1] = -1;
+  }
+
+  // A multidimensional feature table also detects reshaping that preserves the tuple count.
+  const ShapeType shape = exteriorOnly ? ShapeType{2, 2} : ShapeType{4};
+  auto* featuresPtr = AttributeMatrix::Create(data, k_FaceFeatureName, shape, geom.getId());
+  REQUIRE(featuresPtr != nullptr);
+  auto* tagsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Tags", shape, {2}, featuresPtr->getId());
+  auto* weightsPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(data, "Weights", shape, {1}, featuresPtr->getId());
+  REQUIRE(tagsPtr != nullptr);
+  REQUIRE(weightsPtr != nullptr);
+  for(usize i = 0; i < 4; ++i)
+  {
+    (*tagsPtr)[2 * i] = static_cast<int32>(i) + 11;
+    (*tagsPtr)[2 * i + 1] = -static_cast<int32>(i) - 11;
+    (*weightsPtr)[i] = static_cast<float32>(i) + 0.5F;
+  }
+
+  const ComputeTriangleGeomVolumesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_TriGeometryDataPath_Key, k_GeometryPath);
+  args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_FaceLabelsArrayPath_Key, k_FaceLabelsPath);
+  args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_FeatureAttributeMatrixPath_Key, k_FeatureAttributeMatrixPath);
+  args.insertOrAssign(ComputeTriangleGeomVolumesFilter::k_VolumesArrayName_Key, k_VolumesArrayName);
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const auto& volumes = data.getDataRefAs<Float32ArrayType>(k_FeatureAttributeMatrixPath.createChildPath(k_VolumesArrayName));
+  REQUIRE(featuresPtr->getShape() == shape);
+  REQUIRE(volumes.getTupleShape() == shape);
+  REQUIRE(tagsPtr->getTupleShape() == shape);
+  REQUIRE(weightsPtr->getTupleShape() == shape);
+  for(usize i = 0; i < 4; ++i)
+  {
+    // The tetrahedron has volume 1 * 2 * 3 / 6 = 1. Only feature 3 can receive it.
+    CHECK(volumes[i] == (i == 3 && !exteriorOnly ? 1.0F : 0.0F));
+    CHECK((*tagsPtr)[2 * i] == static_cast<int32>(i) + 11);
+    CHECK((*tagsPtr)[2 * i + 1] == -static_cast<int32>(i) - 11);
+    CHECK((*weightsPtr)[i] == static_cast<float32>(i) + 0.5F);
+  }
+}
 
 TEST_CASE("SimplnxCore::ComputeTriangleGeomSizes", "[SimplnxCore][ComputeTriangleGeomSizes]")
 {
