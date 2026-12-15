@@ -31,6 +31,8 @@ public:
    */
   DataRemovedMessage(const DataStructure* dataStructure, DataObject::IdType identifier, std::string name);
 
+  ~DataRemovedMessage() override;
+
   /**
    * @brief Creates a copy of the target DataRemovedMessage.
    * @param other
@@ -43,7 +45,8 @@ public:
    */
   DataRemovedMessage(DataRemovedMessage&& other) noexcept;
 
-  ~DataRemovedMessage() override;
+  DataRemovedMessage& operator=(const DataRemovedMessage&) = delete;
+  DataRemovedMessage& operator=(DataRemovedMessage&&) noexcept = delete;
 
   /**
    * @brief Returns the AbsractDataStructureMessage type.

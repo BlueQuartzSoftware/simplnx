@@ -130,7 +130,9 @@ public:
   }
 
   CacheBudgetSentinel(const CacheBudgetSentinel&) = delete;
+  CacheBudgetSentinel(CacheBudgetSentinel&&) = delete;
   CacheBudgetSentinel& operator=(const CacheBudgetSentinel&) = delete;
+  CacheBudgetSentinel& operator=(CacheBudgetSentinel&&) = delete;
 
 private:
   CacheMemoryBudgetManager& m_Manager;

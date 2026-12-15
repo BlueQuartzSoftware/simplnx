@@ -25,6 +25,11 @@ public:
   }
   virtual ~CalculateCentroidsImpl() = default;
 
+  CalculateCentroidsImpl(const CalculateCentroidsImpl&) = default;
+  CalculateCentroidsImpl(CalculateCentroidsImpl&&) noexcept = default;
+  CalculateCentroidsImpl& operator=(const CalculateCentroidsImpl&) = delete;
+  CalculateCentroidsImpl& operator=(CalculateCentroidsImpl&&) noexcept = delete;
+
   void generate(size_t start, size_t end) const
   {
     for(usize triangleIndex = start; triangleIndex < end; triangleIndex++)

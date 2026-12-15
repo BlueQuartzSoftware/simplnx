@@ -26,6 +26,10 @@ public:
   NodeMovedMessage(Pipeline* pipeline, usize fromIndex, usize toIndex);
 
   ~NodeMovedMessage() override;
+  NodeMovedMessage(const NodeMovedMessage&) = default;
+  NodeMovedMessage(NodeMovedMessage&&) = default;
+  NodeMovedMessage& operator=(const NodeMovedMessage&) = default;
+  NodeMovedMessage& operator=(NodeMovedMessage&&) = default;
 
   /**
    * @brief Returns the node's new pipeline index.

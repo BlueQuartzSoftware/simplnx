@@ -102,6 +102,11 @@ public:
   // virtual dtor
   ~RunBinaryTest() = default;
 
+  RunBinaryTest(const RunBinaryTest&) = delete;
+  RunBinaryTest(RunBinaryTest&&) = delete;
+  RunBinaryTest& operator=(const RunBinaryTest&) = delete;
+  RunBinaryTest& operator=(RunBinaryTest&&) = delete;
+
   void execute()
   {
     setMemb(); // set up member variables according to template type (glorified if switch)

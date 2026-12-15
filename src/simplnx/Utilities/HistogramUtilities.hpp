@@ -328,6 +328,10 @@ public:
   }
 
   ~GenerateHistogramImpl() = default;
+  GenerateHistogramImpl(const GenerateHistogramImpl&) = default;
+  GenerateHistogramImpl(GenerateHistogramImpl&&) = default;
+  GenerateHistogramImpl& operator=(const GenerateHistogramImpl&) = delete;
+  GenerateHistogramImpl& operator=(GenerateHistogramImpl&&) = delete;
 
   /**
    * @function operator()

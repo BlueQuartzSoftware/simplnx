@@ -104,6 +104,13 @@ NeighborList<T>::NeighborList(const NeighborList<T>& other)
 }
 
 template <typename T>
+NeighborList<T>::NeighborList(NeighborList<T>&& other) noexcept(false)
+: NeighborList(static_cast<const NeighborList&>(other))
+{
+  // The source can still be registered in a DataStructure and must retain its store.
+}
+
+template <typename T>
 NeighborList<T>& NeighborList<T>::operator=(const NeighborList<T>& rhs)
 {
   if(this == &rhs)

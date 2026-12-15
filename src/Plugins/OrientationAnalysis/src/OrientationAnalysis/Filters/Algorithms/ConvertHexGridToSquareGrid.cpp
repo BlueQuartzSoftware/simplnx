@@ -37,6 +37,8 @@ public:
   {
   }
 
+  ~Converter() noexcept = default;
+
   Converter(const Converter&) = delete;            // Copy Constructor Default Implemented
   Converter(Converter&&) = delete;                 // Move Constructor Not Implemented
   Converter& operator=(const Converter&) = delete; // Copy Assignment Not Implemented

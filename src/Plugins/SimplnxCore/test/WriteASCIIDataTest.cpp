@@ -46,6 +46,11 @@ public:
   // virtual dtor
   ~RunASCIIDataTest() = default;
 
+  RunASCIIDataTest(const RunASCIIDataTest&) = delete;
+  RunASCIIDataTest(RunASCIIDataTest&&) = delete;
+  RunASCIIDataTest& operator=(const RunASCIIDataTest&) = delete;
+  RunASCIIDataTest& operator=(RunASCIIDataTest&&) = delete;
+
   void execute()
   {
     setMemb(); // set up member variables according to template type (if switch)

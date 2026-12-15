@@ -403,6 +403,11 @@ public:
   }
   ~ReverseWindingImpl() = default;
 
+  ReverseWindingImpl(const ReverseWindingImpl&) = default;
+  ReverseWindingImpl(ReverseWindingImpl&&) noexcept = default;
+  ReverseWindingImpl& operator=(const ReverseWindingImpl&) = delete;
+  ReverseWindingImpl& operator=(ReverseWindingImpl&&) noexcept = delete;
+
   void generateWithLabels(usize start, usize end) const
   {
     for(size_t i = start; i < end; i++)

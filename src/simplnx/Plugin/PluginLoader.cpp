@@ -98,6 +98,24 @@ PluginLoader::PluginLoader(std::filesystem::path path)
 
 PluginLoader::~PluginLoader() noexcept = default;
 
+PluginLoader::PluginLoader(PluginLoader&& other) noexcept
+: m_Path(std::move(other.m_Path))
+, m_Handle(std::exchange(other.m_Handle, nullptr))
+, m_Plugin(std::move(other.m_Plugin))
+{
+}
+
+PluginLoader& PluginLoader::operator=(PluginLoader&& other) noexcept
+{
+  if(this != &other)
+  {
+    m_Path = std::move(other.m_Path);
+    m_Handle = std::exchange(other.m_Handle, nullptr);
+    m_Plugin = std::move(other.m_Plugin);
+  }
+  return *this;
+}
+
 void PluginLoader::loadPlugin()
 {
   m_Handle = LoadSharedLibrary(m_Path);

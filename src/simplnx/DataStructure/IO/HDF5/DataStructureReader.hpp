@@ -34,6 +34,10 @@ public:
   DataStructureReader& operator=(DataStructureReader&&) = delete;
 
   ~DataStructureReader() noexcept;
+  DataStructureReader(const DataStructureReader&) = default;
+  DataStructureReader(DataStructureReader&&) noexcept = default;
+  DataStructureReader& operator=(const DataStructureReader&) = default;
+  DataStructureReader& operator=(DataStructureReader&&) noexcept = default;
 
   /**
    * @brief Attempts to read a DataStructure from the corresponding file path.

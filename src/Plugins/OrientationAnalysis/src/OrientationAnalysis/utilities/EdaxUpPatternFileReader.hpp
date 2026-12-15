@@ -26,6 +26,11 @@ public:
   explicit EdaxUpPatternFileReader(std::filesystem::path filePath);
   ~EdaxUpPatternFileReader() noexcept override = default;
 
+  EdaxUpPatternFileReader(const EdaxUpPatternFileReader&) = delete;
+  EdaxUpPatternFileReader(EdaxUpPatternFileReader&&) noexcept = delete;
+  EdaxUpPatternFileReader& operator=(const EdaxUpPatternFileReader&) = delete;
+  EdaxUpPatternFileReader& operator=(EdaxUpPatternFileReader&&) noexcept = delete;
+
   Result<EbsdPatternFileInfo> readFileInfo() const override;
   Result<> readPatternData(const EbsdPatternFileInfo& fileInfo, IDataArray& outputArray, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler) const override;
 

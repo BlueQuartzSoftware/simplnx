@@ -30,6 +30,8 @@ public:
    */
   DataReparentedMessage(const DataStructure* dataStructure, DataObject::IdType targetData, DataObject::IdType targetParent, bool parentAdded = true);
 
+  ~DataReparentedMessage() override;
+
   /**
    * @brief Copy constructor
    * @param other
@@ -42,7 +44,8 @@ public:
    */
   DataReparentedMessage(DataReparentedMessage&& other) noexcept;
 
-  ~DataReparentedMessage() override;
+  DataReparentedMessage& operator=(const DataReparentedMessage&) = delete;
+  DataReparentedMessage& operator=(DataReparentedMessage&&) noexcept = delete;
 
   /**
    * @brief Returns the AbsractDataStructureMessage type.

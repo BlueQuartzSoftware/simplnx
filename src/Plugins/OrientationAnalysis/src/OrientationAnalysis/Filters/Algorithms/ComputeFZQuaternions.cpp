@@ -80,6 +80,11 @@ public:
 
   ~GenerateFZQuatsAbstractImpl() = default;
 
+  GenerateFZQuatsAbstractImpl(const GenerateFZQuatsAbstractImpl&) = default;
+  GenerateFZQuatsAbstractImpl(GenerateFZQuatsAbstractImpl&&) noexcept = default;
+  GenerateFZQuatsAbstractImpl& operator=(const GenerateFZQuatsAbstractImpl&) = delete;
+  GenerateFZQuatsAbstractImpl& operator=(GenerateFZQuatsAbstractImpl&&) noexcept = delete;
+
   void convert(usize start, usize end) const
   {
     for(usize chunkStart = start; chunkStart < end;)

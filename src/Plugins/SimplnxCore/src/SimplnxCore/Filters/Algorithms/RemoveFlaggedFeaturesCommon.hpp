@@ -128,6 +128,11 @@ public:
    */
   ~RunCropImageGeometryImpl() = default;
 
+  RunCropImageGeometryImpl(const RunCropImageGeometryImpl&) = default;
+  RunCropImageGeometryImpl(RunCropImageGeometryImpl&&) = default;
+  RunCropImageGeometryImpl& operator=(const RunCropImageGeometryImpl&) = delete;
+  RunCropImageGeometryImpl& operator=(RunCropImageGeometryImpl&&) noexcept = delete;
+
   /**
    * @brief Preflights and executes the delegated crop, latching any failure.
    *

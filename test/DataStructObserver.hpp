@@ -24,6 +24,11 @@ public:
   DataStructObserver(nx::core::DataStructure& dataStruct);
   ~DataStructObserver() override;
 
+  DataStructObserver(const DataStructObserver&) = delete;
+  DataStructObserver(DataStructObserver&&) = delete;
+  DataStructObserver& operator=(const DataStructObserver&) = delete;
+  DataStructObserver& operator=(DataStructObserver&&) = delete;
+
   /**
    * @brief
    * @param target

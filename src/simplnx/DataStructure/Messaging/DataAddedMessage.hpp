@@ -29,6 +29,8 @@ public:
    */
   DataAddedMessage(const DataStructure* dataStructure, DataObject::IdType addedId);
 
+  ~DataAddedMessage() override;
+
   /**
    * @brief Copy constructor
    * @param other
@@ -41,7 +43,8 @@ public:
    */
   DataAddedMessage(DataAddedMessage&& other) noexcept;
 
-  ~DataAddedMessage() override;
+  DataAddedMessage& operator=(const DataAddedMessage&) = delete;
+  DataAddedMessage& operator=(DataAddedMessage&&) noexcept = delete;
 
   /**
    * @brief Returns the AbsractDataStructureMessage type.

@@ -26,6 +26,7 @@ public:
    * @brief Constructs a new PipelineNodeObserver.
    */
   PipelineNodeObserver();
+  virtual ~PipelineNodeObserver() noexcept;
 
   /**
    * @brief Copy constructor not implemented.
@@ -39,7 +40,8 @@ public:
    */
   PipelineNodeObserver(PipelineNodeObserver&& other) = delete;
 
-  virtual ~PipelineNodeObserver() noexcept;
+  PipelineNodeObserver& operator=(const PipelineNodeObserver&) = delete;
+  PipelineNodeObserver& operator=(PipelineNodeObserver&&) = delete;
 
   /**
    * @brief Returns a pointer to the observed pipeline node. Returns nullptr

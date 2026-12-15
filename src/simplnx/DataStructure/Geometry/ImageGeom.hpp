@@ -72,6 +72,8 @@ public:
    */
   static ImageGeom* Import(DataStructure& dataStructure, std::string name, IdType importId, const std::optional<IdType>& parentId = {});
 
+  ~ImageGeom() noexcept override = default;
+
   /**
    * @brief Copy constructor creates a new ImageGeom as a copy of another.
    * @param other The ImageGeom object to copy from
@@ -84,7 +86,8 @@ public:
    */
   ImageGeom(ImageGeom&& other) noexcept = default;
 
-  ~ImageGeom() noexcept override = default;
+  ImageGeom& operator=(const ImageGeom&) = delete;
+  ImageGeom& operator=(ImageGeom&&) noexcept = delete;
 
   /**
    * @brief Returns the type of geometry.

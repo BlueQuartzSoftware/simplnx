@@ -257,6 +257,11 @@ public:
    */
   virtual ~ComputeVertexToTriangleDistancesImpl() = default;
 
+  ComputeVertexToTriangleDistancesImpl(const ComputeVertexToTriangleDistancesImpl&) = default;
+  ComputeVertexToTriangleDistancesImpl(ComputeVertexToTriangleDistancesImpl&&) = default;
+  ComputeVertexToTriangleDistancesImpl& operator=(const ComputeVertexToTriangleDistancesImpl&) = delete;
+  ComputeVertexToTriangleDistancesImpl& operator=(ComputeVertexToTriangleDistancesImpl&&) noexcept = delete;
+
   /**
    * @brief Processes one parallel vertex range.
    * @param range Specifies the half-open vertex-index range.

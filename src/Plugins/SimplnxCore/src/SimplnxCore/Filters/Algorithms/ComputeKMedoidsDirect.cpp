@@ -40,7 +40,9 @@ public:
   ~KMedoidsTemplate() = default;
 
   KMedoidsTemplate(const KMedoidsTemplate&) = delete;
-  void operator=(const KMedoidsTemplate&) = delete;
+  KMedoidsTemplate(KMedoidsTemplate&&) noexcept = default;
+  KMedoidsTemplate& operator=(const KMedoidsTemplate&) = delete;
+  KMedoidsTemplate& operator=(KMedoidsTemplate&&) noexcept = delete;
 
   // -----------------------------------------------------------------------------
   /**

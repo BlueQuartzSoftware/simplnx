@@ -44,6 +44,11 @@ public:
 
   virtual ~ComputeIPFColorsImpl() = default;
 
+  ComputeIPFColorsImpl(const ComputeIPFColorsImpl&) = default;
+  ComputeIPFColorsImpl(ComputeIPFColorsImpl&&) noexcept = default;
+  ComputeIPFColorsImpl& operator=(const ComputeIPFColorsImpl&) = delete;
+  ComputeIPFColorsImpl& operator=(ComputeIPFColorsImpl&&) noexcept = delete;
+
   /**
    * @brief Computes IPF colors for voxels in the range [start, end).
    *

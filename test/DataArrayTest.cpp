@@ -1716,6 +1716,11 @@ public:
     }
   }
 
+  ProbedCopyStore(const ProbedCopyStore&) = delete;
+  ProbedCopyStore(ProbedCopyStore&&) = delete;
+  ProbedCopyStore& operator=(const ProbedCopyStore&) = delete;
+  ProbedCopyStore& operator=(ProbedCopyStore&&) = delete;
+
   std::string getDataFormat() const override
   {
     return m_Format;

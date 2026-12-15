@@ -122,6 +122,11 @@ public:
   }
   virtual ~CalculateFaceIPFColorsImpl() = default;
 
+  CalculateFaceIPFColorsImpl(const CalculateFaceIPFColorsImpl&) = default;
+  CalculateFaceIPFColorsImpl(CalculateFaceIPFColorsImpl&&) noexcept = default;
+  CalculateFaceIPFColorsImpl& operator=(const CalculateFaceIPFColorsImpl&) = delete;
+  CalculateFaceIPFColorsImpl& operator=(CalculateFaceIPFColorsImpl&&) noexcept = delete;
+
   void generate(usize start, usize end) const
   {
     const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();

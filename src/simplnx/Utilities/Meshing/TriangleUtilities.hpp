@@ -189,6 +189,10 @@ public:
    * @brief Destroys the borrowed worker.
    */
   ~CalculateNormalsImpl() = default;
+  CalculateNormalsImpl(const CalculateNormalsImpl&) = default;
+  CalculateNormalsImpl(CalculateNormalsImpl&&) = default;
+  CalculateNormalsImpl& operator=(const CalculateNormalsImpl&) = delete;
+  CalculateNormalsImpl& operator=(CalculateNormalsImpl&&) = delete;
 
   /**
    * @brief Computes normals for one triangle range.

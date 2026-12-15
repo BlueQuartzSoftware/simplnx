@@ -7,6 +7,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace nx::core
 {
@@ -78,6 +79,26 @@ public:
   }
 
   /**
+   * @brief Destroys the DynamicListArray and deallocates all memory for element lists.
+   */
+  ~DynamicListArray() override
+  {
+    // This makes sure we deallocate any lists that have been created
+    for(usize i = 0; i < this->m_Size; i++)
+    {
+      if(this->m_Array[i].cells != nullptr)
+      {
+        delete[] this->m_Array[i].cells;
+      }
+    }
+    // Now delete all the "ElementList" structures
+    if(this->m_Array != nullptr)
+    {
+      delete[] this->m_Array;
+    }
+  }
+
+  /**
    * @brief Creates a copy of the specified DynamicListArray. This copy is not
    * added to the DataStructure. The caller is responsible for deleting the
    * DynamicListArray.
@@ -102,30 +123,13 @@ public:
    */
   DynamicListArray(DynamicListArray&& other) noexcept
   : DataObject(std::move(other))
-  , m_Array(std::move(other.m_Array))
-  , m_Size(other.m_Size)
+  , m_Array(std::exchange(other.m_Array, nullptr))
+  , m_Size(std::exchange(other.m_Size, 0))
   {
   }
 
-  /**
-   * @brief Destroys the DynamicListArray and deallocates all memory for element lists.
-   */
-  ~DynamicListArray() override
-  {
-    // This makes sure we deallocate any lists that have been created
-    for(usize i = 0; i < this->m_Size; i++)
-    {
-      if(this->m_Array[i].cells != nullptr)
-      {
-        delete[] this->m_Array[i].cells;
-      }
-    }
-    // Now delete all the "ElementList" structures
-    if(this->m_Array != nullptr)
-    {
-      delete[] this->m_Array;
-    }
-  }
+  DynamicListArray& operator=(const DynamicListArray&) = delete;
+  DynamicListArray& operator=(DynamicListArray&&) noexcept = delete;
 
   /**
    * @brief Returns the DataObject type as an enum value.

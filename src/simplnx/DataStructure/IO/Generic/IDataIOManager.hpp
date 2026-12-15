@@ -318,6 +318,10 @@ protected:
    * @brief Creates an empty I/O manager.
    */
   IDataIOManager();
+  IDataIOManager(const IDataIOManager&) = default;
+  IDataIOManager(IDataIOManager&&) = default;
+  IDataIOManager& operator=(const IDataIOManager&) = default;
+  IDataIOManager& operator=(IDataIOManager&&) = default;
 
   /**
    * @brief Registers a numeric-store creation callback.
