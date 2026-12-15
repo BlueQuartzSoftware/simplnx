@@ -337,7 +337,7 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
 
     std::vector<usize> dims = createImageGeomActionPtr->dims();
     dims.back() = outputDims.back();
-    // Both slice products fit. In Exact mode the preview can round the requested size or use a one-cell fallback.
+    // Check the requested size even when invalid derived spacing gives a one-cell preview.
     const usize plannedSlicePixels = dims[0] * dims[1];
     const bool requestedSliceIsLarger = requestedSlicePixels > plannedSlicePixels;
     const usize largestSlicePixels = requestedSliceIsLarger ? requestedSlicePixels : plannedSlicePixels;

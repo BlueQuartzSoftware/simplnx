@@ -16,6 +16,7 @@
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/GeometryHelpers.hpp"
+#include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
 #include "simplnx/Utilities/ParallelAlgorithmUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/ParallelTaskAlgorithm.hpp"
@@ -23,9 +24,13 @@
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <optional>
+#include <string_view>
 
 using namespace nx::core;
 
@@ -54,6 +59,76 @@ constexpr usize k_ProgressRowBatch = 256;
 
 // This sentinel marks a destination position outside the source bounds.
 constexpr usize k_InvalidAxisIndex = std::numeric_limits<usize>::max();
+
+/**
+ * @brief Truncates the scaled cell count using the shortest decimal percentage that round-trips to the input Float32.
+ * @pre The percentage is finite and positive.
+ * @return The count before the one-cell minimum, or no value if it exceeds usize.
+ */
+std::optional<usize> ScaledCellCount(usize cells, float32 percent)
+{
+  // Scientific notation gives at most nine significant digits. For example, 33.3% is 333 * 10^-3.
+  std::array<char, 32> text{};
+  const auto conversion = std::to_chars(text.data(), text.data() + text.size(), percent, std::chars_format::scientific);
+  if(conversion.ec != std::errc{})
+  {
+    return std::nullopt;
+  }
+  const std::string_view decimal(text.data(), static_cast<usize>(conversion.ptr - text.data()));
+  const auto separator = decimal.find('e');
+  if(separator == std::string_view::npos)
+  {
+    return std::nullopt;
+  }
+  uint64 factor = 0;
+  int32 digitCount = 0;
+  for(const char digit : decimal.substr(0, separator))
+  {
+    if(digit != '.')
+    {
+      factor = factor * 10 + static_cast<uint64>(digit - '0');
+      ++digitCount;
+    }
+  }
+  const auto exponent = decimal.substr(separator + 1);
+  int32 power = 0;
+  const auto parsed = std::from_chars(exponent.data() + (exponent.front() == '+' ? 1 : 0), conversion.ptr, power);
+  if(parsed.ec != std::errc{})
+  {
+    return std::nullopt;
+  }
+  // One digit precedes the decimal point. Dividing by 100 shifts it two more places.
+  int32 shift = power - (digitCount - 1) - 2;
+
+  // Split the count so both products fit in uint64 even when cells * factor would overflow.
+  static_assert(std::numeric_limits<float32>::max_digits10 <= 9);
+  constexpr uint64 k_Base = 1000000000;
+  uint64 low = (cells % k_Base) * factor;
+  uint64 high = (cells / k_Base) * factor + low / k_Base;
+  low %= k_Base;
+  while(shift < 0)
+  {
+    low = (high % 10) * (k_Base / 10) + low / 10;
+    high /= 10;
+    ++shift;
+  }
+  constexpr usize k_Max = std::numeric_limits<usize>::max();
+  if(high > (k_Max - low) / k_Base)
+  {
+    return std::nullopt;
+  }
+  auto count = static_cast<usize>(high * k_Base + low);
+  while(shift > 0)
+  {
+    if(count > k_Max / 10)
+    {
+      return std::nullopt;
+    }
+    count *= 10;
+    --shift;
+  }
+  return count;
+}
 
 /**
  * @brief Maps destination positions on one axis to source cell indices.
@@ -251,7 +326,8 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
     }
     else if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
     {
-      spacing = sourceSpacing[axis] * static_cast<float32>(sourceDimensions[axis]) / static_cast<float32>(inputValues.exact_dimensions[axis]);
+      const float64 extent = static_cast<float64>(sourceSpacing[axis]) * static_cast<float64>(sourceDimensions[axis]);
+      spacing = image_processing::NarrowFloatingImageValue<float32>(extent / static_cast<float64>(inputValues.exact_dimensions[axis]));
     }
     else
     {
@@ -266,6 +342,25 @@ Result<ResampledImageLayout> nx::core::ComputeResampledImageLayout(const ImageGe
                                                                inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], spacing, sourceSpacing[axis], sourceDimensions[axis]));
     }
     layout.spacing[axis] = spacing;
+    if(inputValues.resampling_mode == k_ExactDimensionsModeIndex)
+    {
+      // Both filters validate the requested integer dimensions before computing the layout.
+      // Reconstructing the count from rounded spacing can lose a cell.
+      layout.dimensions[axis] = static_cast<usize>(inputValues.exact_dimensions[axis]);
+      continue;
+    }
+    if(inputValues.resampling_mode == k_ScalingModeIndex)
+    {
+      const auto count = ScaledCellCount(sourceDimensions[axis], inputValues.scaling[axis]);
+      if(!count.has_value())
+      {
+        return MakeErrorResult<ResampledImageLayout>(k_DimensionRepresentation,
+                                                     fmt::format("Image Geometry '{}' has too many cells on the {} axis after scaling {} cells by {}%. Reduce the percentage.",
+                                                                 inputValues.selected_image_geometry_path.toString(), "XYZ"[axis], sourceDimensions[axis], inputValues.scaling[axis]));
+      }
+      layout.dimensions[axis] = std::max<usize>(1, count.value());
+      continue;
+    }
     const float32 quotient = (sourceSpacing[axis] * static_cast<float32>(sourceDimensions[axis])) / spacing;
     if(!std::isfinite(quotient) || quotient < 0 || static_cast<float64>(quotient) >= exclusiveBound)
     {

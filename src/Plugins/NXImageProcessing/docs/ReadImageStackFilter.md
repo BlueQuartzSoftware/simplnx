@@ -63,8 +63,12 @@ When **Postprocessed** is selected, the processing order becomes:
 Use **Resample Images** to choose how the filter reads each image.
 
 - *Do Not Resample (0)* keeps the original pixel counts.
-- *Scaling (1)* changes the X and Y pixel counts by a percentage. A value of 100 keeps the original counts. A value of 50 gives half the original counts. A value of 200 doubles them.
-- In *Exact X/Y Dimensions (2)* mode, the filter resamples each image to the X and Y pixel counts in **Exact 2D Dimensions (Pixels)**. The Z dimension is the number of images left after Z cropping.
+- *Scaling (1)* multiplies each cropped X and Y pixel count by **Scaling (%)** and divides by 100. The filter drops any fractional pixel and keeps at least one pixel per axis. For example, at 150%, a 10 × 5 image becomes 15 × 7 pixels. The spacing changes inversely with the percentage, so discarding a fractional pixel can shorten the physical width or height.
+- *Exact X/Y Dimensions (2)* uses the pixel counts in **Exact 2D Dimensions (Pixels)** directly. The filter calculates the X and Y spacing from the size of each cropped image. Rounding the spacing to Float32 does not change the requested counts.
+
+For the *Scaling* pixel counts, the filter uses the shortest decimal percentage that gives the saved Float32 value. For example, 33.3% of 1,000 pixels gives 333 pixels.
+
+In all three modes, the Z dimension is the number of images left after Z cropping. A *Postprocessed* spacing override changes the final spacing without changing the pixel counts.
 
 ### Valid Parameter Values
 

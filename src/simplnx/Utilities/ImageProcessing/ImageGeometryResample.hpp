@@ -53,6 +53,9 @@ struct ResampledImageLayout
 
 /**
  * @brief Computes a layout from source metadata without allocating cell arrays.
+ * @details Exact dimensions use the requested counts. Scaling truncates the product of the source count and the
+ * shortest round-trip decimal percentage divided by 100. Only Spacing derives counts from the physical lengths.
+ * Each axis retains at least one cell.
  * @param source Provides geometry dimensions and spacing, which can be provisional during preflight.
  * @param inputValues Selects the active resampling formula and parameters.
  * @pre Active parameter vectors have three components and valid domains.

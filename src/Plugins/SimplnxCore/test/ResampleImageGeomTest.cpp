@@ -1530,6 +1530,40 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact count boundaries", "[Simp
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
+TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Requested counts survive rounded spacing", "[SimplnxCore][ResampleImageGeomFilter]")
+{
+  DataStructure ds;
+  CreateSamplingImage(ds);
+  auto args = MakeFeatureResampleArgs(false, false);
+  const bool exact = GENERATE(false, true);
+  CAPTURE(exact);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, exact ? k_ExactDimensionsModeIndex : k_ScalingModeIndex);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{7, 1, 1});
+  args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{350, 100, 100});
+
+  // Two cells at 350% give seven. Dividing the width by the stored spacing gives just under seven.
+  ResampleImageGeomFilter filter;
+  const auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview = ds;
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const DataPath outputPath({"Resampled"});
+  CHECK(unit_test::GetRequiredData<ImageGeom>(preview, outputPath).getDimensions() == SizeVec3Type{7, 1, 1});
+
+  const auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& output = unit_test::GetRequiredData<ImageGeom>(ds, outputPath);
+  CHECK(output.getDimensions() == SizeVec3Type{7, 1, 1});
+  CHECK(output.getSpacing() == FloatVec3Type{2.0F / 7, 1, 1});
+  const auto& values = unit_test::GetRequiredData<Int32ArrayType>(ds, DataPath({"Resampled", "Cell Data", "Marker"}));
+  REQUIRE(values.getTupleShape() == ShapeType{1, 1, 7});
+  for(usize i = 0; i < 7; ++i)
+  {
+    CHECK(values[i] == (i < 3 ? 7 : 9));
+  }
+}
+
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived dimension representation", "[SimplnxCore][GeometryCountControls]")
 {
 
