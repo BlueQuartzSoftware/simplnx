@@ -25,12 +25,8 @@ using namespace nx::core;
 
 namespace
 {
-Result<> ValidateLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights)
+Result<> ValidateLuminosityWeightRules(const VectorFloat32ParameterType::ValueType& weights)
 {
-  if(weights.size() != 3 || std::ranges::any_of(weights, [](float32 weight) { return !std::isfinite(weight); }))
-  {
-    return MakeErrorResult(-10712, "Color Weighting must contain three finite values.");
-  }
   if(std::ranges::any_of(weights, [](float32 weight) { return weight < 0.0F; }))
   {
     return MakeErrorResult(-10704, "One or more of the Color Weight values is negative. All weights must be zero or positive.");
@@ -41,6 +37,15 @@ Result<> ValidateLuminosityWeights(const VectorFloat32ParameterType::ValueType& 
     return MakeErrorResult(-10704, fmt::format("Color Weight values should sum up to 1.0. Current sum is {}", sum));
   }
   return {};
+}
+
+Result<> ValidateLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights)
+{
+  if(weights.size() != 3 || std::ranges::any_of(weights, [](float32 weight) { return !std::isfinite(weight); }))
+  {
+    return MakeErrorResult(-10712, "Color Weighting must contain three finite values.");
+  }
+  return ValidateLuminosityWeightRules(weights);
 }
 
 uint8 ConvertWeightedGray(float32 value, usize& clipped)
@@ -55,14 +60,16 @@ uint8 ConvertWeightedGray(float32 value, usize& clipped)
 }
 } // namespace
 
-IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues)
+namespace
+{
+IFilter::PreflightResult PreflightColorToGrayScaleImpl(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, bool parametersValidated)
 {
   Result<OutputActions> resultOutputActions;
   std::vector<IFilter::PreflightValue> preflightUpdatedValues;
 
   if(inputValues.conversion_algorithm == to_underlying(ConvertColorToGrayScale::ConversionType::Luminosity))
   {
-    auto weightsResult = ValidateLuminosityWeights(inputValues.color_weights);
+    auto weightsResult = parametersValidated ? ValidateLuminosityWeightRules(inputValues.color_weights) : ValidateLuminosityWeights(inputValues.color_weights);
     if(weightsResult.invalid())
     {
       return {.output_actions = ConvertResultTo<OutputActions>(std::move(weightsResult), {})};
@@ -106,6 +113,17 @@ IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
+}
+} // namespace
+
+IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues)
+{
+  return PreflightColorToGrayScaleImpl(dataStructure, inputValues, false);
+}
+
+IFilter::PreflightResult nx::core::PreflightColorToGrayScaleFromFilter(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues)
+{
+  return PreflightColorToGrayScaleImpl(dataStructure, inputValues, true);
 }
 
 namespace
@@ -688,7 +706,7 @@ Result<> ExecuteGrayScaleConversion(DataStructure& dataStructure, const IFilter:
     const auto& inputColorData = inputColorArray.getDataStoreRef();
     auto& outputGrayData = outputGrayArray.getDataStoreRef();
     const auto conversionType = static_cast<ConvertColorToGrayScale::ConversionType>(inputValues.conversion_algorithm);
-    const FloatVec3Type colorWeights = inputValues.color_weights;
+    const FloatVec3Type colorWeights = conversionType == ConvertColorToGrayScale::ConversionType::Luminosity ? FloatVec3Type(inputValues.color_weights) : FloatVec3Type{};
 
     Result<> result = DispatchAlgorithm<ConvertColorToGrayScaleDirect, ConvertColorToGrayScaleScanline>({&inputColorArray, &outputGrayArray}, inputColorData, outputGrayData, conversionType,
                                                                                                         colorWeights, inputValues.color_channel, shouldCancel, clipped);

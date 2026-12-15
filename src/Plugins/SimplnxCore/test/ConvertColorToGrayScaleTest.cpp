@@ -525,6 +525,113 @@ TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Rejects nonfinite luminosity we
   CHECK(clipped == 0);
 }
 
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Filter validates luminosity parameters", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const bool wrongSize = GENERATE(false, true);
+  DataStructure dataStructure;
+  auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB", {1}, {3});
+  REQUIRE(inputPtr != nullptr);
+  ConvertColorToGrayScaleFilter filter;
+  auto args = filter.getDefaultArguments();
+  const std::vector<float32> weights = wrongSize ? std::vector<float32>{0.5F, 0.5F} : std::vector<float32>{std::numeric_limits<float32>::quiet_NaN(), 0.5F, 0.5F};
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(weights));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_InputDataArrayPath_Key, std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{DataPath({"RGB"})}));
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  CHECK(preflight.output_actions.errors()[0].code == (wrongSize ? -1 : -86200));
+}
+
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Raw utility rejects invalid weight counts", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const usize count = GENERATE(as<usize>{}, 0, 2, 4);
+  ConvertColorToGrayScaleInputValues values{};
+  values.conversion_algorithm = 0;
+  values.color_weights.assign(count, 0.5F);
+  values.input_data_array_paths = {DataPath({"RGB"})};
+  values.output_data_array_paths = {DataPath({"Gray_RGB"})};
+  DataStructure dataStructure;
+  auto preflight = PreflightColorToGrayScale(dataStructure, values);
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  CHECK(preflight.output_actions.errors()[0].code == -10712);
+
+  usize clipped = 0;
+  const std::atomic_bool cancel = false;
+  auto execution = ConvertColorToGrayScaleArraysWithCount(dataStructure, values, {}, cancel, clipped);
+  SIMPLNX_RESULT_REQUIRE_INVALID(execution);
+  CHECK(execution.errors()[0].code == -10712);
+  CHECK(clipped == 0);
+}
+
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Other modes accept empty weights", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  const auto algorithm = GENERATE(as<ChoicesParameter::ValueType>{}, 1, 2, 3);
+  CAPTURE(algorithm);
+  DataStructure dataStructure;
+  auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB", {1}, {3});
+  REQUIRE(inputPtr != nullptr);
+  (*inputPtr)[0] = 200;
+  (*inputPtr)[1] = 100;
+  (*inputPtr)[2] = 50;
+  ConvertColorToGrayScaleInputValues values{};
+  values.conversion_algorithm = algorithm;
+  values.color_channel = 2;
+  values.input_data_array_paths = {DataPath({"RGB"})};
+  values.output_array_prefix = "Gray_";
+  auto preflight = PreflightColorToGrayScale(dataStructure, values);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto actions = preflight.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(actions);
+  const std::atomic_bool cancel = false;
+  auto execution = scope.execute([&] { return ConvertColorToGrayScaleArrays(dataStructure, values, {}, cancel); });
+  SIMPLNX_RESULT_REQUIRE_VALID(execution);
+  CHECK(execution.warnings().empty());
+  const DataPath outputPath({"Gray_RGB"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
+  const auto& output = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
+  const std::array<uint8, 3> expected{117, 125, 50};
+  CHECK(output[0] == expected[algorithm - 1]);
+}
+
+TEST_CASE("SimplnxCore::ConvertColorToGrayScale: preserves clipping warning on cancellation", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  for(const auto* namePtr : {"RGB", "RGB2"})
+  {
+    auto* inputPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, namePtr, {1}, {3});
+    REQUIRE(inputPtr != nullptr);
+    inputPtr->fill(255);
+  }
+
+  ConvertColorToGrayScaleFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_ConversionAlgorithm_Key, std::make_any<ChoicesParameter::ValueType>(0));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{0.4F, 0.4F, 0.21F}));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_InputDataArrayPath_Key,
+                      std::make_any<MultiArraySelectionParameter::ValueType>(MultiArraySelectionParameter::ValueType{DataPath({"RGB"}), DataPath({"RGB2"})}));
+  args.insertOrAssign(ConvertColorToGrayScaleFilter::k_OutputArrayPrefix_Key, std::make_any<std::string>("Gray_"));
+  std::atomic_bool cancel = false;
+  usize arraysStarted = 0;
+  IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.message.starts_with("Converting data") && ++arraysStarted == 2)
+    {
+      cancel = true;
+    }
+  }};
+  auto execution = scope.executeFilter(filter, dataStructure, args, nullptr, handler, cancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+  REQUIRE(execution.result.errors().size() == 1);
+  CHECK(execution.result.errors()[0].code == -1);
+  REQUIRE(execution.result.warnings().size() == 1);
+  CHECK(execution.result.warnings()[0].message.find("clipped 1 value") != std::string::npos);
+  CHECK(execution.result.warnings()[0].message.find("completed output only") != std::string::npos);
+}
+
 TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Mismatched output path count", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
 {
   unit_test::LoadPlugins();

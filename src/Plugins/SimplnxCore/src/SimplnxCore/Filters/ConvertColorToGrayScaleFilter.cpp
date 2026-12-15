@@ -93,7 +93,7 @@ IFilter::PreflightResult ConvertColorToGrayScaleFilter::preflightImpl(const Data
   inputValues.color_channel = filterArgs.value<int32>(k_ColorChannel_Key);
   inputValues.input_data_array_paths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_InputDataArrayPath_Key);
   inputValues.output_array_prefix = filterArgs.value<StringParameter::ValueType>(k_OutputArrayPrefix_Key);
-  return PreflightColorToGrayScale(dataStructure, inputValues);
+  return PreflightColorToGrayScaleFromFilter(dataStructure, inputValues);
 }
 
 //------------------------------------------------------------------------------
@@ -119,7 +119,12 @@ Result<> ConvertColorToGrayScaleFilter::executeImpl(DataStructure& dataStructure
     inputValues.output_data_array_paths.push_back(outputDataArrayPath);
   }
 
-  return ConvertColorToGrayScaleArrays(dataStructure, inputValues, messageHandler, shouldCancel);
+  auto result = ConvertColorToGrayScaleArrays(dataStructure, inputValues, messageHandler, shouldCancel);
+  if(shouldCancel && result.valid())
+  {
+    return MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
+  }
+  return result;
 }
 } // namespace nx::core
 
