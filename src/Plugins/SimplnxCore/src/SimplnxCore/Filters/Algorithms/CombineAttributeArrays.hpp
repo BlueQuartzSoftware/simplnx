@@ -2,6 +2,7 @@
 
 #include "SimplnxCore/SimplnxCore_export.hpp"
 
+#include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/Filter/IFilter.hpp"
@@ -30,13 +31,20 @@ struct SIMPLNXCORE_EXPORT CombineAttributeArraysInputValues
  * output values, so transient memory does not scale with the tuple count. Min
  * and max arrays scale with the combined component count.
  *
- * Normalization finds each component's extrema in its source type and writes
- * Float32 fractions. A constant component becomes zero. With normalization off,
+ * Normalization finds each component's extrema in its source type and keeps
+ * Float64 precision for Float64 inputs. Other inputs produce Float32 fractions.
+ * A constant component becomes zero. With normalization off,
  * the output has the source type. Cancellation can leave output pages partial.
  */
 class SIMPLNXCORE_EXPORT CombineAttributeArrays
 {
 public:
+  /// Normalization promotes integer and Boolean inputs to Float32 and preserves floating-point types.
+  static constexpr DataType GetOutputType(DataType inputType, bool normalize) noexcept
+  {
+    return normalize && inputType != DataType::float64 ? DataType::float32 : inputType;
+  }
+
   /**
    * @brief Initializes component-wise array combination.
    * @param dataStructure Provides source and output arrays.
@@ -58,7 +66,7 @@ public:
    * @return Empty-selection warning or source and destination transfer errors.
    * @pre All source arrays exist, have one common DataType, and have equal tuple counts.
    * @pre Output components equal the sum of source components and output does not alias a source.
-   * @pre The output type is Float32 when normalizing, or the common input type when copying.
+   * @pre The output array has the type returned by GetOutputType() for the common input type and normalization setting.
    * @pre Component counts and their products fit usize.
    */
   Result<> operator()();

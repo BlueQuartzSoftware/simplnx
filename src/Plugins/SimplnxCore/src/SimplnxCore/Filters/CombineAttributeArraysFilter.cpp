@@ -55,8 +55,9 @@ Parameters CombineAttributeArraysFilter::parameters() const
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
 
-  params.insert(std::make_unique<BoolParameter>(k_NormalizeData_Key, "Normalize Array (Float32 output)",
-                                                "Scale each component independently to [0, 1] and write Float32 values. Constant components become zero. When off, keep the input values and type.",
+  params.insert(std::make_unique<BoolParameter>(k_NormalizeData_Key, "Normalize Array (Float32 or Float64 output)",
+                                                "Scale each component independently to [0, 1]. Float64 inputs keep Float64. All other inputs produce Float32. "
+                                                "Constant components become zero. When off, keep the input values and type.",
                                                 false));
   params.insert(std::make_unique<BoolParameter>(k_MoveValues_Key, "Move Data", "Whether to remove the original arrays after combining the data", false));
 
@@ -127,7 +128,7 @@ IFilter::PreflightResult CombineAttributeArraysFilter::preflightImpl(const DataS
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedDataArrayPathsValue[0]);
     auto tupleShape = dataArrayPtr->getTupleShape();
-    const DataType outputType = normalize ? DataType::float32 : dataArrayPtr->getDataType();
+    const DataType outputType = CombineAttributeArrays::GetOutputType(dataArrayPtr->getDataType(), normalize);
     auto action = std::make_unique<CreateArrayAction>(outputType, tupleShape, std::vector<usize>{numComps}, selectedDataArrayPathsValue[0].replaceName(stackedDataArrayName));
     resultOutputActions.value().appendAction(std::move(action));
   }

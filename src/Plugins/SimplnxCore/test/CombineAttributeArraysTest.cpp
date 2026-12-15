@@ -531,7 +531,15 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Output type and native input ran
   SECTION("Finite Float64 extremes span more than Float64 max")
   {
     constexpr auto k_Max = std::numeric_limits<float64>::max();
-    CheckCombineValues<float64, float32>({-k_Max, 0.0, k_Max}, k_Normalized, true);
+    CheckCombineValues<float64, float64>({-k_Max, 0.0, k_Max}, {0.0, 0.0, 0.5, 0.0, 1.0, 0.0}, true);
+  }
+  SECTION("Float64 normalization retains values that round to the same Float32")
+  {
+    for(const float64 middle : {0.5, 0.50000001})
+    {
+      CAPTURE(middle);
+      CheckCombineValues<float64, float64>({0.0, middle, 1.0}, {0.0, 0.0, middle, 0.0, 1.0, 0.0}, true);
+    }
   }
   SECTION("Boolean inputs produce Float32 normalized components")
   {

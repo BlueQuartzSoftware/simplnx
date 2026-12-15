@@ -28,11 +28,13 @@ After executing the **Filter**, the combined array will still have component dim
 
 _Combined (vector first)_: tuple 1 - { v1 v2 v3 s1 } ; tuple 2 - { v1 v2 v3 s1 } ; tuple 3 - { v1 v2 v3 s1 } ...
 
-**Normalize Array (Float32 output)** is off by default. With the option off, the combined array keeps the input values and their primitive type.
+**Normalize Array (Float32 or Float64 output)** is off by default. With the option off, the combined array keeps the input values and their primitive type.
 
-With the option on, the combined array has type **Float32** for every input type, including Boolean and Float64. For finite input, each component is scaled independently across all tuples to the dimensionless interval [0, 1]. A constant component becomes zero. For example, integer values `10, 15, 20` in one component become `0.0, 0.5, 1.0`. Values in the output are rounded to Float32 precision.
+With the option on, **Float64** inputs produce **Float64** output. **Float32**, integer and Boolean inputs produce **Float32** output.
 
-Saved pipelines keep their normalization setting. If normalization is on, check downstream thresholds that previously used integer results and filters that require a specific input type. Use [Convert AttributeArray DataType](ConvertDataFilter.md) if a downstream filter needs another type. Converting fractions to integers loses the fractional part.
+For finite input, the filter scales each component independently across all tuples to the dimensionless interval [0, 1]. A constant component becomes zero. For example, integer values `10, 15, 20` in one component become `0.0, 0.5, 1.0`.
+
+Saved pipelines keep their normalization setting. If you normalize integer or Boolean arrays, check downstream filters that require the original type and thresholds that previously used integer results. Use [Convert AttributeArray DataType](ConvertDataFilter.md) if a downstream filter needs another type. Converting fractions to integers loses the fractional part.
 
 **NOTE:** If you are wanting to instead concatenate/append data arrays together into a longer array, please see the [Concatenate Data Arrays](ConcatenateDataArraysFilter.md) filter.
 

@@ -24,16 +24,16 @@ constexpr usize k_ChunkValues = 65536;
 // Color-table normalization uses exact integer differences and handles very wide finite ranges.
 // For a nonfinite sample or bound, equal bounds give zero. Otherwise, the normalization formula uses Float64 intermediates.
 template <typename T>
-float32 NormalizeComponent(T value, T low, T high)
+float64 NormalizeComponent(T value, T low, T high)
 {
   if constexpr(std::is_floating_point_v<T>)
   {
     if(!std::isfinite(value) || !std::isfinite(low) || !std::isfinite(high))
     {
-      return low == high ? 0.0F : static_cast<float32>((static_cast<float64>(value) - low) / (static_cast<float64>(high) - low));
+      return low == high ? 0.0 : (static_cast<float64>(value) - low) / (static_cast<float64>(high) - low);
     }
   }
-  return static_cast<float32>(color_table_utilities::NormalizeValue(value, low, high));
+  return color_table_utilities::NormalizeValue(value, low, high);
 }
 
 /**
@@ -46,7 +46,8 @@ struct CombineAttributeArraysImpl
   template <typename DataType>
   Result<> operator()(const std::vector<const IDataArray*>& inputArraysVec, IDataArray& outputArray, const std::atomic_bool& shouldCancel)
   {
-    using OutputType = std::conditional_t<Normalize, float32, DataType>;
+    constexpr auto k_OutputType = CombineAttributeArrays::GetOutputType(GetDataType<DataType>(), Normalize);
+    using OutputType = std::conditional_t<k_OutputType == nx::core::DataType::float32, float32, DataType>;
     using InputArrayType = DataArray<DataType>;
     using InputDataStoreType = AbstractDataStore<DataType>;
     auto* outputStorePtr = outputArray.getIDataStoreAs<AbstractDataStore<OutputType>>();
@@ -160,7 +161,7 @@ struct CombineAttributeArraysImpl
             const DataType value = inputBuffer[tupleIndex * numComps + compIndex];
             if constexpr(Normalize)
             {
-              outputBuffer[stackedDims * tupleIndex + outputCompIndex] = NormalizeComponent(value, minValues[outputCompIndex], maxValues[outputCompIndex]);
+              outputBuffer[stackedDims * tupleIndex + outputCompIndex] = static_cast<OutputType>(NormalizeComponent(value, minValues[outputCompIndex], maxValues[outputCompIndex]));
             }
             else
             {
