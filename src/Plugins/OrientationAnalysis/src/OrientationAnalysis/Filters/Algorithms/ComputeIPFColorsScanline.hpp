@@ -34,7 +34,7 @@ public:
    * @param messageHandler Supplies the filter message handler.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies the selected arrays and color settings.
-   * @pre dataStructure, msgHandler, shouldCancel, and inputValues outlive this
+   * @pre dataStructure, messageHandler, shouldCancel, and inputValues outlive this
    *      executor.
    */
   ComputeIPFColorsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const ComputeIPFColorsInputValues* inputValues);

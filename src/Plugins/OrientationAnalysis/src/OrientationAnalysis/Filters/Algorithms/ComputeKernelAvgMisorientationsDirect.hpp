@@ -30,7 +30,7 @@ public:
    * @param messageHandler Receives progress messages.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies the selected arrays and KAM settings.
-   * @pre dataStructure, msgHandler, shouldCancel, and inputValues remain valid
+   * @pre dataStructure, messageHandler, shouldCancel, and inputValues remain valid
    *      while this executor runs.
    * @pre inputValues identifies valid arrays and contains three nonnegative
    *      kernel radii.

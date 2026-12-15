@@ -68,7 +68,7 @@ public:
    * @param messageHandler Supplies progress messages.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies selected arrays and averaging methods.
-   * @pre dataStructure, msgHandler, shouldCancel, and inputValues outlive this
+   * @pre dataStructure, messageHandler, shouldCancel, and inputValues outlive this
    *      executor.
    */
   ComputeAvgOrientations(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, ComputeAvgOrientationsInputValues* inputValues);
