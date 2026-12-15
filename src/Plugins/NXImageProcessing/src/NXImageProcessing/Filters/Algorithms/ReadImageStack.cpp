@@ -252,7 +252,14 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
 
   Result<> outputResult;
   usize clippedCount = 0;
-  auto finish = [&](Result<> result, bool partial) { return ReportGrayScaleClipping(MergeResults(std::move(outputResult), std::move(result)), clippedCount, partial); };
+  auto finish = [&](Result<> result, bool partial) {
+    result = MergeResults(std::move(outputResult), std::move(result));
+    if(shouldCancel && result.valid())
+    {
+      result = MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
+    }
+    return ReportGrayScaleClipping(std::move(result), clippedCount, partial || shouldCancel);
+  };
 
   auto zRangeResult = ComputeCroppedZRange(croppingOptions, files.size(), origin, spacing, shouldChangeOrigin, shouldChangeSpacing, originSpacingProcessing);
   if(zRangeResult.invalid())

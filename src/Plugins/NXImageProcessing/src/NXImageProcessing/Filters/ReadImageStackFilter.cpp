@@ -401,7 +401,7 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
     grayscaleInputValues.color_channel = 0;
     grayscaleInputValues.input_data_array_paths = {imageDataPath};
     grayscaleInputValues.output_array_prefix = "grayscale_";
-    PreflightResult grayscaleImageResult = PreflightColorToGrayScale(tmpDs, grayscaleInputValues);
+    PreflightResult grayscaleImageResult = PreflightColorToGrayScaleFromFilter(tmpDs, grayscaleInputValues);
     if(grayscaleImageResult.output_actions.invalid())
     {
       return grayscaleImageResult;

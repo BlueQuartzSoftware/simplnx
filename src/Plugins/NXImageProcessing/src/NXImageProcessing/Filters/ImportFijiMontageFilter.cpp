@@ -375,7 +375,14 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
 
   Result<> result;
   usize clippedCount = 0;
-  auto finish = [&](Result<> outcome, bool partial) { return ReportGrayScaleClipping(MergeResults(std::move(result), std::move(outcome)), clippedCount, partial); };
+  auto finish = [&](Result<> outcome, bool partial) {
+    outcome = MergeResults(std::move(result), std::move(outcome));
+    if(shouldCancel && outcome.valid())
+    {
+      outcome = MergeResults(std::move(outcome), MakeErrorResult(-1, "Filter cancelled"));
+    }
+    return ReportGrayScaleClipping(std::move(outcome), clippedCount, partial || shouldCancel);
+  };
   usize successfulTileCount = 0;
   for(const auto& tile : tiles)
   {
@@ -449,7 +456,7 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
       grayscaleInputValues.input_data_array_paths = {paths.array_path};
       grayscaleInputValues.output_array_prefix = "gray";
 
-      auto grayscalePreflight = PreflightColorToGrayScale(dataStructure, grayscaleInputValues);
+      auto grayscalePreflight = PreflightColorToGrayScaleFromFilter(dataStructure, grayscaleInputValues);
       if(grayscalePreflight.output_actions.invalid())
       {
         return finish(ConvertResult(std::move(grayscalePreflight.output_actions)), true);

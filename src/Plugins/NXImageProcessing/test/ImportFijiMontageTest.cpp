@@ -432,6 +432,7 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: grayscale conversion", "[
 TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: reports clipped grayscale values", "[NXImageProcessing][ImportFijiMontageFilter]")
 {
   unit_test::LoadPlugins();
+  const bool cancelAfterFirstImage = GENERATE(false, true);
   const fs::path dir = FijiOutputDir();
   WriteRgbTile(dir / "clip_a.png", 3, 2, 255, 255, 255);
   WriteRgbTile(dir / "clip_b.png", 3, 2, 255, 255, 255);
@@ -446,7 +447,25 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: reports clipped grayscale
 
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  auto execution = filter.execute(dataStructure, args);
+  std::atomic_bool cancel = false;
+  usize arraysStarted = 0;
+  IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(cancelAfterFirstImage && message.message.starts_with("Converting data") && ++arraysStarted == 2)
+    {
+      cancel = true;
+    }
+  }};
+  auto execution = filter.execute(dataStructure, args, nullptr, handler, cancel);
+  if(cancelAfterFirstImage)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+    REQUIRE(execution.result.errors().size() == 1);
+    CHECK(execution.result.errors()[0].code == -1);
+    REQUIRE(execution.result.warnings().size() == 1);
+    CHECK(execution.result.warnings()[0].message.find("clipped 6 value") != std::string::npos);
+    CHECK(execution.result.warnings()[0].message.find("completed output only") != std::string::npos);
+    return;
+  }
   SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
   REQUIRE(execution.result.warnings().size() == 1);
   CHECK(execution.result.warnings()[0].message.find("clipped 12 value") != std::string::npos);

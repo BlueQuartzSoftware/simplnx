@@ -101,6 +101,15 @@ private:
 SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues);
 
 /**
+ * @brief Plans grayscale output after a filter has validated its parameters.
+ * @param dataStructure Contains the selected input arrays.
+ * @param inputValues Contains conversion settings and output naming settings.
+ * @pre Luminosity weights have exactly three finite values, as checked by VectorParameter.
+ * @return Output actions or a validation error.
+ */
+SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScaleFromFilter(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues);
+
+/**
  * @brief Converts selected arrays without a plugin dependency.
  * @param dataStructure Contains the input and output arrays.
  * @param inputValues Contains conversion settings and array paths.
