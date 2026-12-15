@@ -127,7 +127,10 @@ when it goes out of scope. Do not call `H5Dclose()`, `H5Sclose()` or another clo
   lock, call it outside the block or use its `...Locked` variant where one exists.
 - `close()` keeps an id that HDF5 refuses to close, so the caller can try again. The destructors and move assignments
   of the wrappers and of `ChunkedDataInfo` lock only when they own an id, and call `closeAndRelease()` once per id,
-  so no close runs outside the lock.
+  so no close runs outside the lock. An `H5FileIO` stays closed after a successful `close()`.
+- After a read, the handle may close the id silently. There are two exceptions: a function that promises to clean up
+  before it publishes its output, and a function that already reported a failed close to its caller. Both call
+  `close()` and return an error when it fails.
 - Move file, group and dataset wrappers as their own types. Both `H5ObjectIO` and `H5ContainerIO` protect
   their moves because the base classes transfer metadata without the id.
 - For writes, see

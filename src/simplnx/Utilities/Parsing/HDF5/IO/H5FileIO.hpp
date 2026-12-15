@@ -148,6 +148,9 @@ public:
    * file stays open until it is unmounted. Before publishing or committing a file that must be complete, release
    * every other HDF5 holder of the file that you control, then check this result.
    *
+   * After a successful close, the wrapper stays closed, and reads and writes through it fail. To open the file
+   * again, call ReadFile(), WriteFile() or AppendFile().
+   *
    * The destructor and move assignment skip the check for open objects and discard the close result.
    * Takes support::ApiLock() when the file is open, so do not call it while holding the HDF5 lock.
    * @return Success, -20623 if the file cannot be confirmed ready to close, or -20620 if H5Fclose() fails.
@@ -162,6 +165,10 @@ protected:
    */
   H5FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
+  /**
+   * @brief Returns the stored file id. Unlike the group and dataset wrappers, this class never opens its file on demand.
+   * @return File id, or H5I_INVALID_HID if this wrapper has no open file.
+   */
   hid_t open() const override;
   /** @copydoc H5ObjectIO::storedId() */
   hid_t storedId() const override;

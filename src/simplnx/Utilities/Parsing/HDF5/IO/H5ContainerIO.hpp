@@ -121,10 +121,9 @@ public:
   /**
    * @brief Gets one child name by its HDF5 index.
    * @param idx Selects a child in the range [0, getNumChildren()).
-   * @return Child name.
-   * @pre This wrapper is valid, the index is in range, and the name has at most 1023 bytes.
+   * @return Child name, or an empty string if the query fails.
    *
-   * The current API does not report HDF5 query failures or truncated names.
+   * Names longer than 1023 bytes are truncated without an error.
    */
   virtual std::string getChildNameByIdx(hsize_t idx) const;
 

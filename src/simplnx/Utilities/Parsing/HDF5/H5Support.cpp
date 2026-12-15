@@ -88,12 +88,18 @@ std::string nx::core::hdf5::support::GetObjectPath(hid_t locationId)
 hid_t nx::core::hdf5::support::GetDatasetType(hid_t locationId, const std::string& datasetName)
 {
   const std::lock_guard<std::mutex> hdf5Lock(ApiLock());
-  const DatasetIdHandle dataset{H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT)};
+  DatasetIdHandle dataset{H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT)};
   if(!dataset.isValid())
   {
     return -1;
   }
-  return H5Dget_type(dataset.get());
+  DatatypeIdHandle type{H5Dget_type(dataset.get())};
+  const herr_t status = dataset.close();
+  if(status < 0)
+  {
+    return status;
+  }
+  return type.release();
 }
 
 herr_t nx::core::hdf5::support::FindAttr(hid_t /*locationID*/, const char* name, const H5A_info_t* /*info*/, void* opData)

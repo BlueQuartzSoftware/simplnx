@@ -24,6 +24,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 #include <utility>
@@ -637,6 +638,45 @@ TEST_CASE("H5FileIO: destructor and move assignment hold the HDF5 lock when a cl
   REQUIRE(observations.locked == observations.attempts);
 }
 
+TEST_CASE("H5FileIO: a closed file stays closed for reads and writes", "[simplnx][HDF5][H5FileIO]")
+{
+  const bool append = GENERATE(false, true);
+  CAPTURE(append);
+  const auto fixture = MakeWrapperFixture("FileStaysClosed.h5");
+  {
+    auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+    const auto written = file.writeStringAttribute("marker", "original");
+    SIMPLNX_RESULT_REQUIRE_VALID(written);
+    const auto closed = file.close();
+    SIMPLNX_RESULT_REQUIRE_VALID(closed);
+  }
+
+  FileOwnershipProbe file(append ? hdf5::H5FileIO::AppendFile(fixture.path) : hdf5::H5FileIO::ReadFile(fixture.path));
+  REQUIRE(file.isOpen());
+  const auto closed = file.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(closed);
+  const auto written = file.writeStringAttribute("marker", "replacement");
+  SIMPLNX_RESULT_REQUIRE_INVALID(written);
+  REQUIRE(written.errors().front().code == -20635);
+  REQUIRE_FALSE(file.createGroup("unexpected").isValid());
+  REQUIRE(file.readStringAttribute("marker").invalid());
+  REQUIRE(file.getChildNameByIdx(0).empty());
+  REQUIRE(file.getId() == H5I_INVALID_HID);
+  REQUIRE_FALSE(file.isOpen());
+
+  const auto reopened = hdf5::H5FileIO::ReadFile(fixture.path);
+  REQUIRE(reopened.isValid());
+  const hid_t id = reopened.getId();
+  {
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    REQUIRE(H5Fget_obj_count(id, H5F_OBJ_FILE) == 1);
+  }
+  const auto marker = reopened.readStringAttribute("marker");
+  SIMPLNX_RESULT_REQUIRE_VALID(marker);
+  REQUIRE(marker.value() == "original");
+  REQUIRE(reopened.getChildNames().empty());
+}
+
 TEST_CASE("H5FileIO: close refuses while an object in the file is open", "[simplnx][HDF5][H5FileIO]")
 {
   const auto fixture = MakeWrapperFixture("FileCloseWithOpenChild.h5");
@@ -737,6 +777,55 @@ TEST_CASE("Writers report a failed file close", "[simplnx][HDF5][H5FileIO]")
     SIMPLNX_RESULT_REQUIRE_VALID(secondFixtureResult);
     RequireWriterReportsFailedClose([&]() { return hdf5::DataStructureWriter::AppendFile(fixture.path, appendStructure, DataPath({"Appended"})); });
   }
+}
+
+TEST_CASE("GetDatasetType reports a failed dataset close", "[simplnx][HDF5][H5IdHandle]")
+{
+  const auto target = MakeWrapperFixture("DatasetTypeTarget.h5");
+  const auto source = MakeWrapperFixture("DatasetTypeSource.h5");
+  {
+    auto file = hdf5::H5FileIO::WriteFile(target.path);
+    auto dataset = file.createDataset("data");
+    const auto created = dataset.createEmptyDataset<int32>({1});
+    SIMPLNX_RESULT_REQUIRE_VALID(created);
+  }
+
+  const hid_t driverId = unit_test::fail_close_vfd::RegisterFailCloseVfd();
+  REQUIRE(driverId >= 0);
+  const unit_test::fail_close_vfd::DriverRouteGuard route(driverId);
+  auto file = hdf5::H5FileIO::WriteFile(source.path);
+  REQUIRE(file.isValid());
+  const hid_t fileId = file.getId();
+  {
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    REQUIRE(H5Lcreate_external(target.path.string().c_str(), "/data", fileId, "linked", H5P_DEFAULT, H5P_DEFAULT) >= 0);
+  }
+  // The external file uses the source file's driver. Only the linked dataset holds the target file open.
+  const auto queryType = [&] {
+    const hid_t id = hdf5::support::GetDatasetType(fileId, "linked");
+    const std::lock_guard lock(hdf5::support::ApiLock());
+    const hdf5::DatatypeIdHandle type{id};
+    return id;
+  };
+  REQUIRE(queryType() > 0);
+
+  bool datasetCloseFailed = false;
+  const auto onError = [](hid_t stack, void* data) -> herr_t {
+    return H5Ewalk2(
+        stack, H5E_WALK_DOWNWARD,
+        [](unsigned, const H5E_error2_t* entry, void* observed) -> herr_t {
+          if(std::string_view(entry->func_name) == "H5Dclose")
+          {
+            *static_cast<bool*>(observed) = true;
+          }
+          return 0;
+        },
+        data);
+  };
+  const auto restore = InstallErrorHandler(onError, &datasetCloseFailed);
+  const unit_test::fail_close_vfd::FailCloseArmGuard arm(driverId);
+  REQUIRE(queryType() < 0);
+  REQUIRE(datasetCloseFailed);
 }
 
 TEST_CASE("H5DatasetIO: CloseChunkedDataset reports a failed dataset close", "[simplnx][HDF5][H5DatasetIO]")

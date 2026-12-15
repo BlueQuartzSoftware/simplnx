@@ -172,19 +172,7 @@ void H5FileIO::closeUnchecked() noexcept
 
 hid_t H5FileIO::open() const
 {
-  if(isOpen())
-  {
-    return getId();
-  }
-  // Resolve the path before the non-recursive HDF5 lock.
-  const std::string pathStr = getFilePath().string();
-  hid_t id = H5I_INVALID_HID;
-  {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    id = H5Fopen(pathStr.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
-  }
-  storeId(id);
-  return id;
+  return m_FileId.get();
 }
 
 hid_t H5FileIO::storedId() const

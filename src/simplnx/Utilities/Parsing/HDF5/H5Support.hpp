@@ -226,11 +226,12 @@ inline std::string HdfTypeForPrimitiveAsStr()
 std::string SIMPLNX_EXPORT GetObjectPath(hid_t locationId);
 
 /**
- * @brief Opens a dataset and returns its data-type identifier.
+ * @brief Opens a dataset and returns its datatype id.
  *
- * @param locationId Valid HDF5 file or group identifier.
+ * @param locationId Valid HDF5 file or group id.
  * @param datasetName Dataset path.
- * @return Owned data-type identifier, or a negative HDF5 error.
+ * @return Owned datatype id, or a negative value if the dataset cannot be opened, its type cannot be read, or the dataset
+ * fails to close.
  *
  * Takes support::ApiLock(). Hold a positive result in a DatatypeIdHandle, and close or destroy the handle while holding the HDF5 lock.
  */

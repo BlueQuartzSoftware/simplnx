@@ -87,7 +87,10 @@ std::string H5ContainerIO::getChildNameByIdx(hsize_t idx) const
   char buffer[size];
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    H5Gget_objname_by_idx(selfId, idx, buffer, size);
+    if(H5Gget_objname_by_idx(selfId, idx, buffer, size) < 0)
+    {
+      return {};
+    }
   }
   return GetNameFromBuffer(buffer);
 }
