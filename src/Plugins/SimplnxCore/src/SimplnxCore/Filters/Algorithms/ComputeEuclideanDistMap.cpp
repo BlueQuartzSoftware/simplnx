@@ -348,7 +348,9 @@ public:
             {
               x2 = m_Spacing[0] * static_cast<float64>(nearestNeighbor % xpoints);
               y2 = m_Spacing[1] * static_cast<float64>((nearestNeighbor / xpoints) % ypoints);
-              z2 = m_Spacing[2] * static_cast<float64>(nearestNeighbor / zBlock);
+              // Integer division selects the containing slice. Keep it separate from the cast to avoid clang-tidy's bugprone-integer-division warning.
+              const int64 seedSlice = nearestNeighbor / zBlock;
+              z2 = m_Spacing[2] * static_cast<float64>(seedSlice);
               dist = ((x1 - x2) * (x1 - x2)) + ((y1 - y2) * (y1 - y2)) + ((z1 - z2) * (z1 - z2));
               dist = sqrt(dist);
               voxelDistance[zStride + yStride + p] = dist;

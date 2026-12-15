@@ -806,7 +806,9 @@ Result<> ConvertToEuclideanDistances(Float32AbstractDataStoreType& distances, co
         const usize seedIndex = static_cast<usize>(nearestSeed);
         const float64 x2 = spacing[0] * static_cast<float64>(seedIndex % dimX);
         const float64 y2 = spacing[1] * static_cast<float64>((seedIndex / dimX) % dimY);
-        const float64 z2 = spacing[2] * static_cast<float64>(seedIndex / sliceSize);
+        // Integer division selects the containing slice. Keep it separate from the cast to avoid clang-tidy's bugprone-integer-division warning.
+        const usize seedSlice = seedIndex / sliceSize;
+        const float64 z2 = spacing[2] * static_cast<float64>(seedSlice);
         const float64 xDistance = x1 - x2;
         const float64 yDistance = y1 - y2;
         const float64 zDistance = z1 - z2;
