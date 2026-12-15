@@ -2,6 +2,7 @@
 
 #include "SimplnxCore/Filters/Algorithms/RotateSampleRefFrame.hpp"
 #include "SimplnxCore/Filters/RotateSampleRefFrameFilter.hpp"
+#include "SimplnxCore/utils/OnScaleNameBatch.hpp"
 
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -492,12 +493,30 @@ Result<> WriteOnScaleTableFile::operator()()
   {
     return {};
   }
-  m_MessageHandler.sendInfoMessage("Writing OnScale phase names...");
+  m_MessageHandler.sendInfoMessage(fmt::format("Writing {} OnScale phase names...", maxGrainId));
   output << "name " << maxGrainId << '\n';
   const usize phaseNameCount = phaseNames.getNumberOfTuples();
-  for(usize grainId = 1; grainId <= maxGrainId; grainId++)
+  usize namesWritten = 0;
+  // Scale the progress denominator so the time estimator does not see an unbounded name count.
+  progressThrottle.reset(onscale_detail::k_ProgressScale, "Writing OnScale phase names");
+  while(namesWritten < maxGrainId)
   {
-    output << (grainId < phaseNameCount ? phaseNames[grainId] : fmt::format("Phase_{}", grainId)) << ' ';
+    if(m_ShouldCancel)
+    {
+      return {};
+    }
+    const auto batch = onscale_detail::NextNameBatch(namesWritten, maxGrainId);
+    for(usize index = 0; index < batch.count; index++)
+    {
+      const usize grainId = batch.first_id + index;
+      output << (grainId < phaseNameCount ? phaseNames[grainId] : fmt::format("Phase_{}", grainId)) << ' ';
+    }
+    if(!output)
+    {
+      return makeWriteError();
+    }
+    namesWritten += batch.count;
+    progressThrottle.updatePercent(onscale_detail::NameProgress(namesWritten, maxGrainId), 2);
   }
   output << "\nmatr " << dimensions[0] * dimensions[1] * dimensions[2] << '\n';
 
