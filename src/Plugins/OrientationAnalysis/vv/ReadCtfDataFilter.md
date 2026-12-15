@@ -15,17 +15,17 @@
 | Aspect | Current state |
 |--------|---------------|
 | Algorithm Relationship | Minor changes to `ReadCtfData` in DREAM.3D v6.5.171. SIMPLNX preserves phase zero, validates malformed input, and aligns both hexagonal Laue classes. |
-| Oracle (confirmed) | Classes 1 and 4 use hand-authored CTF fixtures and exact expected values in `test/ReadCtfDataTest.cpp`. All pass in both builds. |
+| Oracle (confirmed) | Classes 1 and 4 use hand-authored CTF fixtures and exact expected values in `test/ReadCtfDataTest.cpp`. The phase-line case compares all three ensemble arrays with the CTF phase definitions. |
 | Code paths enumerated | 24 of 38 exercised. Remaining paths include defensive guards, cancellation, display text, and I/O failures. |
-| Tests today | 15 test cases: 3 analytical cases, 10 error cases, 1 SIMPL conversion case, and 1 hidden block-boundary case. The 14 default cases cover geometry, arrays, conversions, geometry overrides, and input errors. |
+| Tests today | 16 test cases include 4 analytical cases, 10 error cases, 1 SIMPL conversion case, and 1 hidden block-boundary case. The 15 default cases cover geometry, arrays, phase lines, conversions, geometry overrides, and input errors. |
 | Exemplar archive | None. The retired `6_6_read_ctf_data_2.tar.gz` was replaced by inline analytical fixtures. |
-| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-24. On 2026-12-07 both DREAM3D-NX storage settings reproduced all four archived current-pipeline outputs. Only unindexed phase values and their aligned Euler angles differ from stock (D1 and D2). |
+| Legacy comparison | Run against DREAM.3D v6.5.171 on 2026-07-24. On 2026-12-07 both DREAM3D-NX storage settings reproduced all four archived current-pipeline outputs. In those four outputs, only unindexed phase values and their aligned Euler angles differ from stock (D1 and D2). |
 | Bug flags | None |
 | V&V phase | The current legacy comparison is complete. Changes since sign-off need a second-engineer review. |
 
 ## Summary
 
-`ReadCtfDataFilter` imports an Oxford/HKL CTF file into an Image Geometry with cell and phase data. Classes 1 and 4 check geometry, copied arrays, phase-zero preservation, and all four angle-conversion modes, and error tests check the rejection of malformed headers. All pass in both builds.
+`ReadCtfDataFilter` imports an Oxford/HKL CTF file into an Image Geometry with cell and phase data. Hand-authored CTF files check geometry, array values, angle conversions, and header errors. The phase-line comparison confirmed the fix for truncated phase lines and empty names (D10).
 
 ## Algorithm Relationship
 
@@ -39,13 +39,13 @@
 
 *Applied:* Hand-authored CTF text defines geometry and copied values; double-precision angle formulas define float32 expectations, and invariants check phase preservation and ensemble sizing.
 
-*Encoded:* `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` — `Class 1 Analytical Oracle`, `Euler Conversion Combinations`, and `3D Multi-Slice CTF` use three fixture layouts, including four conversion modes and two slice-spacing variants. All pass in both builds.
+*Encoded:* In `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp`, `Class 1 Analytical Oracle`, `Euler Conversion Combinations`, and `3D Multi-Slice CTF` use three fixture layouts, including four conversion modes and two slice-spacing variants. Those three cases pass in both builds. `Phase Line Endings and Empty Fields` checks five phase lines with both LF and CRLF against the fixture text and the CTF Laue-group table.
 
 *Second-engineer review:* Jared Duffey, 2026-07-28; separate oracle re-derivation skipped because the expectations follow direct copies and elementwise formulas.
 
 ## Bugs found and fixed
 
-All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `ReadCtfDataFilter-D3`, `ReadCtfDataFilter-D4`, `ReadCtfDataFilter-D6`, and `ReadCtfDataFilter-D7`. The fixes for `ReadCtfDataFilter-D5`, `ReadCtfDataFilter-D8`, and `ReadCtfDataFilter-D9` will be in the DREAM3D-NX release after v7.4.2.
+All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `ReadCtfDataFilter-D3`, `ReadCtfDataFilter-D4`, `ReadCtfDataFilter-D6`, and `ReadCtfDataFilter-D7`. The fixes for `ReadCtfDataFilter-D5`, `ReadCtfDataFilter-D8`, `ReadCtfDataFilter-D9`, and `ReadCtfDataFilter-D10` will be in the DREAM3D-NX release after v7.4.2.
 
 | Deviation | Defect | Affected released versions | Resolution |
 |-----------|--------|----------------------------|------------|
@@ -56,6 +56,7 @@ All defects in this table are fixed. DREAM3D-NX v7.4.2 contains the fixes for `R
 | `ReadCtfDataFilter-D7` | Some reader failures produced error code zero. | DREAM3D-NX v7.0.0 through v7.4.1. DREAM.3D v6.5.171 was not affected. | Use the negative reader return code when its error-code member is not negative. |
 | `ReadCtfDataFilter-D8` | An unsupported Laue Group crashed the preflight preview. Invalid stored steps reached the Image Geometry. | DREAM3D-NX v7.0.0 through v7.4.2; the preview crash affects v7.2.1 through v7.4.2. DREAM.3D v6.5.171 accepted negative and NaN steps and unsupported Laue Group values. | Preflight returns `-67600` for an unsupported Laue Group and `-1556` for a stored step that is not finite and positive. |
 | `ReadCtfDataFilter-D9` | An explicit ZCells 0 passed preflight and failed only when the data was read. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 also accepted the header and wrote a partial file. | Preflight returns `-67601` for an explicit ZCells 0. A missing ZCells key still gives one slice. |
+| `ReadCtfDataFilter-D10` | An LF phase line could give the wrong crystal structure or lose a comment character. A truncated Laue group or an empty phase name could stop the import. | DREAM3D-NX v7.0.0 through v7.4.2. DREAM.3D v6.5.171 was not affected. | Read LF and CRLF phase lines in full and keep empty fields in position. |
 
 ## Code path coverage
 
@@ -76,7 +77,7 @@ Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` pref
 | 7 | Preflight | Missing Z spacing → default to 1 | `3D Multi-Slice CTF` / `ZStep absent` |
 | 8 | Preflight | Stored ZStep is zero or negative, and Set Spacing is off → `-1556` | `Zero Step Rejected by Geometry Validation (-1556)` — explicit `ZStep 0` variant |
 | 9 | Preflight | Create int32 and float32 cell arrays | `Class 1 Analytical Oracle` — all nine cell arrays |
-| 10 | Ensemble | Allocate phase count plus one; fill invalid slot and phase metadata | `Class 1 Analytical Oracle` — all three ensemble arrays |
+| 10 | Ensemble | Allocate phase count plus one; fill invalid slot and phase metadata | `Class 1 Analytical Oracle` and `Phase Line Endings and Empty Fields` check all three ensemble arrays |
 | 11 | Preflight | Generate scan and phase display text | *Not directly tested. Tests do not assert display strings.* |
 | 12 | Read | Propagate reader failures | `EbsdLib Error Passthrough - Truncated Data (-105)`, `EbsdLib Error Passthrough - Unknown Column (-107)` |
 | 13 | Ensemble | No phase definitions → `-19600` | `Empty Phases rejected (-19600)` |
@@ -108,11 +109,12 @@ Test names below omit the common `OrientationAnalysis::ReadCtfDataFilter: ` pref
 
 ## Test inventory
 
-All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp`. On 2026-12-07 all 14 ordinary cases passed in both builds. The hidden block-boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`.
+All cases are in `src/Plugins/OrientationAnalysis/test/ReadCtfDataTest.cpp` (754 lines). On 2026-12-07 all 14 ordinary cases then present passed in both builds. The hidden block-boundary case passed in the out-of-core build through `OrientationAnalysisOocStoreContracts`. On 2026-12-15 all 15 ordinary cases passed in the in-core Release build. The new phase-line case has only been run in-core.
 
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `OrientationAnalysis::ReadCtfDataFilter: Class 1 Analytical Oracle` | new-for-V&V | Checks 3×2×1 geometry, spacing, origin, units, all nine cell arrays, all three ensemble arrays, and tuple dimensions. |
+| `OrientationAnalysis::ReadCtfDataFilter: Phase Line Endings and Empty Fields` | new-for-V&V | Checks preflight, execution, and all three tuples of CrystalStructures, MaterialName, and LatticeConstants. Covers D10 with three terminal Laue groups, empty internal fields, and an empty phase name, each with LF and CRLF. |
 | `OrientationAnalysis::ReadCtfDataFilter: Euler Conversion Combinations` | new-for-V&V | Checks 18 Euler values, crystal structures, and unchanged phases in `Degrees, No Hex Alignment`, `Degrees, Hex Alignment`, `Radians, No Hex Alignment`, and `Radians, Hex Alignment`. Includes 6/m and 6/mmm witnesses for D5 and rounding witnesses for D6. |
 | `OrientationAnalysis::ReadCtfDataFilter: 3D Multi-Slice CTF` | new-for-V&V | Checks 2×2×2 dimensions, phases, Bands, and EulerAngles in `ZStep 0.75` and `ZStep absent`; covers D4. |
 | `OrientationAnalysis::ReadCtfDataFilter: Empty Phases rejected (-19600)` | new-for-V&V | Checks the explicit error for a file with no phase definitions; covers D3. |
