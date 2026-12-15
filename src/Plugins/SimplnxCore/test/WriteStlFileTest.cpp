@@ -656,10 +656,10 @@ TEST_CASE("SimplnxCore::WriteStlFile: worker results retain the first error and 
 
   writer.sendThreadSafeProgressMessage(MakeWarningVoidResult(1, "Warning before errors"));
   auto first = MakeErrorResult(-1, "First error");
-  first.warnings().push_back({2, "First worker warning"});
+  first.warnings().push_back({.code = 2, .message = "First worker warning"});
   writer.sendThreadSafeProgressMessage(std::move(first));
   auto second = MakeErrorResult(-2, "Second error");
-  second.warnings().push_back({3, "Second worker warning"});
+  second.warnings().push_back({.code = 3, .message = "Second worker warning"});
   writer.sendThreadSafeProgressMessage(std::move(second));
 
   const auto result = writer.getWorkerResult();
