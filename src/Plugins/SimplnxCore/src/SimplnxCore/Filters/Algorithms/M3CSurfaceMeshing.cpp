@@ -463,9 +463,9 @@ struct NeighborAccessor
   Neighbor operator[](SiteIdType site_id) const
   {
     // Recover the legacy loop coordinates for this one-based site.
-    const SiteIdType within = (site_id - 1) % nsp;      // == j + (i - 1)
-    const int i = static_cast<int>(within % x_dim) + 1; // 1..xDim
-    const SiteIdType j = within - (i - 1);              // multiple of xDim, 0..nsp-xDim
+    const SiteIdType within = (site_id - 1) % nsp; // == j + (i - 1)
+    const SiteIdType i = within % x_dim + 1;       // 1..xDim
+    const SiteIdType j = within - (i - 1);         // multiple of xDim, 0..nsp-xDim
     const SiteIdType k = ((site_id - 1) / nsp) * nsp;
 
     Neighbor n{};
@@ -1643,7 +1643,7 @@ int64 GetNumberTriangles(const int32* p, Face* sq, const NeighborAccessor& neigh
       ii = -1;
     }
     int fcid = 0;
-    for(int tsq : sqID)
+    for(const SiteIdType tsq : sqID)
     {
       SiteIdType tFCnode = sq[tsq].f_cnode;
       if(tFCnode != -1)
@@ -1700,7 +1700,7 @@ int64 GetNumberTriangles(const int32* p, Face* sq, const NeighborAccessor& neigh
     {
       std::vector<SiteIdType> arrayFE(nFE);
       int tindex = 0;
-      for(int tsq : sqID)
+      for(const SiteIdType tsq : sqID)
       {
         int tnfe = sq[tsq].n_edge;
         for(int i2 = 0; i2 < tnfe; i2++)
@@ -1800,7 +1800,7 @@ void GetCase0Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
       t1[ctid].n_spin[0] = e1[te0].n_spin[0];
       t1[ctid].n_spin[1] = e1[te0].n_spin[1];
       mCubeID[ctid] = mcid;
-      int newNode0 = tv2;
+      SiteIdType newNode0 = tv2;
       cnumT++;
       ctid++;
 
@@ -1989,7 +1989,7 @@ void GetCase2Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
         t1[ctid].n_spin[0] = e1[te0].n_spin[0];
         t1[ctid].n_spin[1] = e1[te0].n_spin[1];
         mCubeID[ctid] = mcid;
-        int newNode0 = tv2;
+        SiteIdType newNode0 = tv2;
         cnumT++;
         ctid++;
         do
@@ -2108,7 +2108,7 @@ void GetCase2Triangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
         t1[ctid].n_spin[0] = e1[te0].n_spin[0];
         t1[ctid].n_spin[1] = e1[te0].n_spin[1];
         mCubeID[ctid] = mcid;
-        int newNode0 = tv2;
+        SiteIdType newNode0 = tv2;
         cnumT++;
         ctid++;
         do
@@ -2365,7 +2365,7 @@ void GetCaseMTriangles(Triangle* t1, SiteIdType* mCubeID, const SiteIdType* afe,
         t1[ctid].n_spin[0] = e1[te0].n_spin[0];
         t1[ctid].n_spin[1] = e1[te0].n_spin[1];
         mCubeID[ctid] = mcid;
-        int newNode0 = tv2;
+        SiteIdType newNode0 = tv2;
         cnumT++;
         ctid++;
         do
@@ -2709,7 +2709,7 @@ void GetTriangles(const SiteCoords& p, Triangle* t, SiteIdType* mCubeID, Face* s
       ii = -1;
     }
     int fcid = 0;
-    for(int tsq : sqID)
+    for(const SiteIdType tsq : sqID)
     {
       SiteIdType tFCnode = sq[tsq].f_cnode;
       if(tFCnode != -1)
@@ -2737,7 +2737,7 @@ void GetTriangles(const SiteCoords& p, Triangle* t, SiteIdType* mCubeID, Face* s
       }
       std::vector<SiteIdType> arrayFE(nFE);
       int tindex = 0;
-      for(int tsq : sqID)
+      for(const SiteIdType tsq : sqID)
       {
         int tnfe = sq[tsq].n_edge;
         for(int i2 = 0; i2 < tnfe; i2++)
@@ -2944,7 +2944,7 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
   {
     if(triangle.n_spin[0] * triangle.n_spin[1] < 0)
     {
-      for(long tn : triangle.node_id)
+      for(const SiteIdType tn : triangle.node_id)
       {
         if(nodeType[tn] < 10)
         {
@@ -2983,14 +2983,14 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
   // the nodes they retire and the surface-node promotion has added +10 to the rest.
   const SiteIdType numCandidateNodes = 7 * numSites;
   constexpr SiteIdType k_NodeBlock = 128;
-  const SiteIdType numNodeBlocks = (numCandidateNodes + k_NodeBlock - 1) / k_NodeBlock;
+  const SiteIdType numNodeBlocks = 1 + (numCandidateNodes - 1) / k_NodeBlock;
   std::vector<uint32> nodeBlockBase(static_cast<usize>(numNodeBlocks));
   int64 realNodeRunning = 0;
   for(SiteIdType b = 0; b < numNodeBlocks; b++)
   {
     nodeBlockBase[static_cast<usize>(b)] = static_cast<uint32>(realNodeRunning);
     const SiteIdType lo = b * k_NodeBlock;
-    const SiteIdType hi = std::min<SiteIdType>(lo + k_NodeBlock, numCandidateNodes);
+    const SiteIdType hi = lo + std::min(k_NodeBlock, numCandidateNodes - lo);
     for(SiteIdType c = lo; c < hi; c++)
     {
       if(nodeType[c] > 0)
@@ -3172,6 +3172,37 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
 
 namespace nx::core
 {
+#if SIMPLNX_BUILD_TESTS
+std::array<int64, 4> m3c_detail::TriangulateForTesting(const std::array<int64, 4>& nodes)
+{
+  // Use the same four nodes for a closed loop and an open chain between two face centers.
+  std::array<Segment, 4> edges{};
+  for(usize i = 0; i < edges.size(); ++i)
+  {
+    edges[i] = Segment{.node_id = {nodes[i], nodes[(i + 1) % nodes.size()]}, .n_spin = {1, 2}};
+  }
+  constexpr std::array<SiteIdType, 4> k_EdgeIds = {0, 1, 2, 3};
+  // The triangle helpers take the six-entry face-center array of a cube; they read only the first nfctr entries.
+  constexpr std::array<SiteIdType, 6> k_Centers = {10, 11, 12, -1, -1, -1};
+  const std::array<SiteIdType, 6> endpoints = {nodes.front(), nodes.back(), -1, -1, -1, -1};
+  constexpr std::array<float64, 3> k_UnusedCoord = {0.0, 0.0, 0.0};
+  const NodeCoords coords{};
+  std::array<Triangle, 4> triangles{};
+  std::array<SiteIdType, 4> cubes{};
+  std::array<SiteIdType, 4> result{};
+  int64 end = 0;
+  GetCase0Triangles(triangles.data(), cubes.data(), k_EdgeIds.data(), coords, edges.data(), 4, 0, &end, k_UnusedCoord, k_UnusedCoord, 1);
+  result[0] = end == 2 ? triangles[1].node_id[2] : -1;
+  GetCase2Triangles(triangles.data(), cubes.data(), k_EdgeIds.data(), coords, edges.data(), 3, endpoints, 2, 0, &end, k_UnusedCoord, k_UnusedCoord, 1);
+  result[1] = end == 2 ? triangles[1].node_id[2] : -1;
+  GetCase2Triangles(triangles.data(), cubes.data(), k_EdgeIds.data(), coords, edges.data(), 4, k_Centers, 2, 0, &end, k_UnusedCoord, k_UnusedCoord, 1);
+  result[2] = end == 2 ? triangles[1].node_id[2] : -1;
+  GetCaseMTriangles(triangles.data(), cubes.data(), k_EdgeIds.data(), coords, edges.data(), 4, k_Centers, 3, 0, &end, 13, k_UnusedCoord, k_UnusedCoord, 1);
+  result[3] = end == 2 ? triangles[1].node_id[2] : -1;
+  return result;
+}
+#endif
+
 M3CSurfaceMeshing::M3CSurfaceMeshing(DataStructure& dataStructure, M3CSurfaceMeshingInputValues* inputValues, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& mesgHandler)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
@@ -3257,9 +3288,9 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
   const auto& featureIdsStore = featureIds.getDataStoreRef();
   const SizeVec3Type gridDims = imageGeom.getDimensions();
   const std::array<usize, 3> dims = {gridDims[0], gridDims[1], gridDims[2]};
-  if(dims[0] == 0 || dims[1] == 0 || dims[2] == 0 || dims[0] > std::numeric_limits<usize>::max() / dims[1] || dims[0] * dims[1] > std::numeric_limits<usize>::max() / dims[2])
+  if(dims[0] == 0 || dims[1] == 0 || dims[2] == 0)
   {
-    return MakeErrorResult(-90546, "M3C out-of-core input dimensions are zero or overflow the cell count.");
+    return MakeErrorResult(-90546, "M3C out-of-core input dimensions must be positive.");
   }
   const usize cellCount = dims[0] * dims[1] * dims[2];
   // First bounded pass preserves initialize_micro's zero-feature renumbering
@@ -3293,22 +3324,8 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
   maxGrainId++;
 
   const std::array<usize, 3> fileDim = {dims[0] + 2, dims[1] + 2, dims[2] + 2};
-  if(fileDim[0] < dims[0] || fileDim[1] < dims[1] || fileDim[2] < dims[2] || fileDim[0] > std::numeric_limits<usize>::max() / fileDim[1] ||
-     fileDim[0] * fileDim[1] > std::numeric_limits<usize>::max() / fileDim[2])
-  {
-    return MakeErrorResult(-90549, "M3C out-of-core padded dimensions overflow.");
-  }
-  if(fileDim[0] > static_cast<usize>(std::numeric_limits<int>::max()) || fileDim[0] * fileDim[1] > static_cast<usize>(std::numeric_limits<SiteIdType>::max()) ||
-     fileDim[0] * fileDim[1] * fileDim[2] > static_cast<usize>(std::numeric_limits<SiteIdType>::max()))
-  {
-    return MakeErrorResult(-90550, "M3C out-of-core padded dimensions cannot be represented by its signed site/index arithmetic.");
-  }
   const SiteIdType numSites = static_cast<SiteIdType>(fileDim[0] * fileDim[1] * fileDim[2]);
   const SiteIdType numSitesPerPlane = static_cast<SiteIdType>(fileDim[0] * fileDim[1]);
-  if(numSites > std::numeric_limits<SiteIdType>::max() / 7)
-  {
-    return MakeErrorResult(-90551, "M3C out-of-core square or candidate-node count overflows its site index type.");
-  }
 
   // Four LRU Z slices cover local cube and slice-plane anomaly lookups while keeping the
   // padded ghost shell implicit. The cache also handles the NeighborAccessor's

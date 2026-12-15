@@ -10,10 +10,18 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 
+#include <array>
 #include <vector>
 
 namespace nx::core
 {
+#if SIMPLNX_BUILD_TESTS
+namespace m3c_detail
+{
+/** Returns the node carried into the second triangle for each M3C edge traversal. */
+SIMPLNXCORE_EXPORT std::array<int64, 4> TriangulateForTesting(const std::array<int64, 4>& nodes);
+} // namespace m3c_detail
+#endif
 
 /**
  * @struct M3CSurfaceMeshingInputValues

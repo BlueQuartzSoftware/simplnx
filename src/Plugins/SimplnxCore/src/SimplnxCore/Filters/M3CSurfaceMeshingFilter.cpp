@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/M3CSurfaceMeshing.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
@@ -17,6 +18,8 @@
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+
+#include <limits>
 
 using namespace nx::core;
 
@@ -145,6 +148,30 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
   auto pFaceLabelsName = filterArgs.value<std::string>(k_FaceLabelsArrayName_Key);
   auto pGridGeometryPath = filterArgs.value<DataPath>(k_GridGeometryDataPath_Key);
 
+  // All sweeps add one ghost cell on each face and assign seven candidate nodes per padded site.
+  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pGridGeometryPath);
+  const auto dims = imageGeom.getDimensions();
+  constexpr usize k_MaxExtent = std::numeric_limits<usize>::max() - 2;
+  if(dims[0] > k_MaxExtent || dims[1] > k_MaxExtent || dims[2] > k_MaxExtent)
+  {
+    return MakePreflightErrorResult(-90549, "The M3C grid is too large to add a layer of cells on each face. Reduce the image dimensions.");
+  }
+  const usize x = dims[0] + 2;
+  const usize y = dims[1] + 2;
+  const usize z = dims[2] + 2;
+  if(x > std::numeric_limits<usize>::max() / y || x * y > std::numeric_limits<usize>::max() / z)
+  {
+    return MakePreflightErrorResult(-90549, "The padded M3C grid has too many cells. Reduce the image dimensions.");
+  }
+  if(x > static_cast<usize>(std::numeric_limits<int>::max()) || x * y * z > static_cast<usize>(std::numeric_limits<int64>::max()))
+  {
+    return MakePreflightErrorResult(-90550, "The padded M3C grid exceeds the supported row width or site count. Reduce the image dimensions.");
+  }
+  if(x * y * z > static_cast<usize>(std::numeric_limits<int64>::max()) / 7)
+  {
+    return MakePreflightErrorResult(-90551, "The padded M3C grid has too many candidate nodes for signed 64-bit indices. Reduce the image dimensions.");
+  }
+
   std::vector<DataPath> cellArrayPaths = {pFeatureIdsArrayPath};
   for(const auto& path : pSelectedDataArrayPaths)
   {
@@ -166,9 +193,8 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
 
   // Create the Triangle Geometry
   {
-    auto createTriangleGeometryAction =
-        std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, k_NumElements, pVertexGroupDataName, pFaceGroupDataName, TriangleGeom::k_SharedVertexListName,
-                                                           TriangleGeom::k_SharedFacesListName, dataStructure.getDataRefAs<IGeometry>(pGridGeometryPath).getUnits());
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, k_NumElements, pVertexGroupDataName, pFaceGroupDataName,
+                                                                                           TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
   }
   // NodeTypes (int8, 1 component) on the vertex AttributeMatrix

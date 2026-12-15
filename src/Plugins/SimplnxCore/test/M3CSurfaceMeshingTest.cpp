@@ -1,9 +1,11 @@
+#include "SimplnxCore/Filters/Algorithms/M3CSurfaceMeshing.hpp"
 #include "SimplnxCore/Filters/M3CSurfaceMeshingFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "SurfaceMeshingTestUtils.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry2D.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -437,6 +439,15 @@ int32 TripleLineFeatureId(usize x, usize y, usize split)
   return y < split ? 2 : 3;
 }
 } // namespace
+
+// Issue #1874. Candidate node IDs can exceed INT32_MAX even for a cube with only four edges.
+TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large node IDs", "[SimplnxCore][M3CSurfaceMeshingFilter]")
+{
+  const int64 last = GENERATE(2147483647LL, 2147483648LL, 4294967296LL);
+  const auto carried = m3c_detail::TriangulateForTesting({last - 3, last - 2, last - 1, last});
+  CAPTURE(last);
+  CHECK(carried == std::array<int64, 4>{last, last, last, last});
+}
 
 // Every checkerboard square has alternating corners and square index 15.
 // This fixture runs treat_anomaly() on each effective square and detects a null-neighbor failure.
@@ -1538,6 +1549,43 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Saddle tie does not add handles
   REQUIRE(eulerCharacteristic == 2);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large padded grid", "[SimplnxCore][M3CSurfaceMeshingFilter]")
+{
+  using FilterType = M3CSurfaceMeshingFilter;
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+
+  // Issue #1874. A 1024-cubed image needs both square and node IDs above INT32_MAX.
+  // An empty store supplies the tuple count for preflight without allocating the voxels.
+  const auto [x, y, z, expectedError] = GENERATE(table<usize, usize, usize, int32>({
+      {1024, 1024, 1024, 0},
+      {1, 1, 1ULL << 61, -90549},          // Only the padded grid overflows the site count.
+      {2147483646, 1, 1, -90550},          // The padded row width exceeds INT_MAX.
+      {1200000, 1200000, 1200000, -90551}, // Seven candidates per site exceed INT64_MAX.
+  }));
+  CAPTURE(x, y, z);
+  imagePtr->setDimensions({x, y, z});
+  auto store = EmptyDataStore<int32>::Create({z, y, x}, {1}, "");
+  SIMPLNX_RESULT_REQUIRE_VALID(store);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Ids", std::shared_ptr<AbstractDataStore<int32>>(std::move(store.value()))) != nullptr);
+  Arguments args;
+  args.insertOrAssign(FilterType::k_GridGeometryDataPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Ids"})));
+
+  FilterType filter;
+  const auto result = filter.preflight(dataStructure, args);
+  if(expectedError == 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == expectedError);
+  }
 }
 
 TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[SimplnxCore][M3CSurfaceMeshingFilter][TupleCount]")

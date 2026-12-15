@@ -157,6 +157,9 @@ as issue #1705), not a fix for it.
 
 ### Notes and Limitations
 
+- Preflight checks the grid size after adding two cells to each dimension. The padded **X** dimension
+  must fit in a signed 32-bit integer. The total number of candidate nodes (seven per padded cell)
+  must fit in a signed 64-bit integer. If either limit is exceeded, reduce the image dimensions.
 - The volume is automatically wrapped in a temporary ghost layer so that **Features** touching the
   edge of the volume are meshed correctly; no manual padding is required. The ghost layer is internal
   only: the generated mesh lies entirely within the bounds of the input **Image Geometry**, and its
@@ -172,11 +175,6 @@ as issue #1705), not a fix for it.
   spacing, so a **RectGrid Geometry** cannot be meshed correctly by this **Filter**.
 - The mesh is generated using multiple threads. For a given input the result is deterministic and
   reproducible — it does not depend on the number of threads.
-- **Memory:** the volume is swept one **Z** slice at a time, so the per-**Cell** working scratch is
-  proportional to a slice (roughly the square of the in-plane dimension), not to the whole volume.
-  Peak memory is therefore dominated by the size of the generated mesh itself (the number of
-  triangles and vertices) rather than by the input dimensions; meshes with a very large number of
-  small **Features** produce more triangles and use more memory.
 - The ambiguous "checkerboard" marching square (two **Features** on opposite
   corners of a **Cell** face) is resolved as `M3CSliceBySlice` did, by counting each corner's
   same-**Feature** neighbors within the slice plane.
@@ -186,6 +184,19 @@ based on the algorithm of Wu & Sullivan, "Multiple material marching cubes algor
 Methods in Engineering*, 58(2):189–207, 2003.  
 
 **Cell Feature Ids** and **Cell Attribute Arrays to Transfer** must each have one tuple per cell of the selected geometry. They can be in any Attribute Matrix.
+
+## Algorithm
+
+M3C counts the triangles in each cube before it creates the mesh. The candidate node IDs
+refer to positions in the padded grid. Only the nodes that the mesh uses become vertices.
+
+With in-memory arrays, M3C processes adjacent **Z** slices together. It keeps the padded
+**Feature Ids** and candidate node types for the full volume in memory. Memory use also
+increases with the number of triangles and vertices.
+
+If an input or output array uses out-of-core storage, M3C reads the data in batches and
+uses temporary files for candidate nodes and triangle counts. This limits the memory
+needed for those records and requires additional disk space.
 
 ## Comparison of Surface Meshing Filters
 
