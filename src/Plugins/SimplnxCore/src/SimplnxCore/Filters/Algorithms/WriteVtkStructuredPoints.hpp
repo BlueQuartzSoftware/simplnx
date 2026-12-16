@@ -29,9 +29,9 @@ struct SIMPLNXCORE_EXPORT WriteVtkStructuredPointsInputValues
  * @class WriteVtkStructuredPoints
  * @brief Streams selected Image Geometry cell arrays to a legacy VTK structured-points file.
  *
- * In-memory arrays use a direct bounded writer. Out-of-core arrays use sequential
- * copyIntoBuffer() chunks. Binary byte swapping is confined to the chunk buffer,
- * so the source DataStore is never modified.
+ * Binary output reads every store in bounded pages and swaps bytes in the page
+ * buffer, so the source array is never modified. ASCII output reads in-memory
+ * values directly and uses bounded bulk reads for other stores.
  */
 class SIMPLNXCORE_EXPORT WriteVtkStructuredPoints
 {

@@ -132,6 +132,8 @@ public:
       return m_List.at(i);
     }
 
+    // The proxy keeps its own store and tuple, so assigning writes the list of rhs into this tuple. There is no move
+    // assignment on purpose: taking the list out of an edited rhs would make rhs write an empty list to its own tuple.
     ReferenceList& operator=(const ReferenceList& rhs)
     {
       m_Edited = true;
@@ -150,20 +152,13 @@ public:
       m_List = rhs;
       return *this;
     }
-    ReferenceList& operator=(ReferenceList&& rhs) noexcept
-    {
-      m_Edited = rhs.m_Edited;
-      m_List = std::move(rhs.m_List);
-      m_Index = rhs.m_Index;
-      return *this;
-    }
     constexpr void swap(ReferenceList& rhs) noexcept
     {
+      // Only the lists are exchanged: each proxy writes the other list back to its own store and tuple.
       m_Edited = true;
       rhs.m_Edited = true;
 
       std::swap(m_List, rhs.m_List);
-      std::swap(m_Index, rhs.m_Index);
     }
 
     friend void swap(ReferenceList lhs, ReferenceList rhs) noexcept

@@ -12,6 +12,8 @@ For an introduction to Image Geometry dimensions and spacing, see [Create Image 
 
 This filter also has an option to mirror the resulting geometry in the chosen direction.  If the X direction is chosen, it will mirror the positions of the YZ planes.  If the Y direction is chosen, it will mirror the positions of the XZ planes.  If the Z direction is chosen, it will mirror the positions of the XY planes.
 
+Mirroring moves each cell's list in a Neighbor List cell array along with the cell, as it does for the values of the other cell arrays. Earlier versions left the lists of a Neighbor List in their original order, so they no longer matched the mirrored cells.
+
 ### Direction
 
 The *Direction* parameter selects the axis along which the input geometries are appended onto the destination geometry:

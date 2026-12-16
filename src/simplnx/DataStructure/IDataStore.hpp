@@ -161,20 +161,6 @@ public:
    */
   virtual std::unique_ptr<IDataStore> createNewInstance() const = 0;
 
-  /**
-   * @brief Writes store values to a binary file.
-   * @param absoluteFilePath Destination file path.
-   * @return Error code and message.
-   */
-  virtual std::pair<int32, std::string> writeBinaryFile(const std::string& absoluteFilePath) const = 0;
-
-  /**
-   * @brief Writes store values to a binary stream.
-   * @param outputStream Destination stream.
-   * @return Error code and message.
-   */
-  virtual std::pair<int32, std::string> writeBinaryFile(std::ostream& outputStream) const = 0;
-
 protected:
   /**
    * @brief Creates a data store.

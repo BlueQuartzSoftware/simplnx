@@ -1047,41 +1047,6 @@ public:
   }
 
   /**
-   * @brief Writes contiguous values to a binary file.
-   * @param absoluteFilePath Destination file path.
-   * @return Error code and message.
-   */
-  std::pair<int32, std::string> writeBinaryFile(const std::string& absoluteFilePath) const override
-  {
-    std::ofstream outStrm(absoluteFilePath, std::ios_base::out | std::ios_base::binary);
-    if(!outStrm.is_open())
-    {
-      return {-10170, fmt::format("File could not be opened for writing:\n  '{}'", absoluteFilePath)};
-    }
-
-    return writeBinaryFile(outStrm);
-  }
-
-  /**
-   * @brief Writes contiguous values to a binary stream.
-   * @param outputStream Destination stream.
-   * @return Error code and message.
-   */
-  std::pair<int32, std::string> writeBinaryFile(std::ostream& outputStream) const override
-  {
-    usize totalElements = getNumberOfComponents() * getNumberOfTuples();
-
-    outputStream.write(reinterpret_cast<char*>(m_Data.get()), sizeof(T) * totalElements);
-
-    if(outputStream.bad())
-    {
-      return {-10175, fmt::format("Error writing binary file:\n  Total Elements:'{}'\n", totalElements)};
-    }
-
-    return {0, ""};
-  }
-
-  /**
    * @brief Reads HDF5 values into contiguous storage.
    * @param dataset HDF5 dataset to read.
    * @return Error from the HDF5 read.

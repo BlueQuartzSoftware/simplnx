@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
+#include <exception>
 #include <iomanip>
 #include <memory>
 #include <ostream>
@@ -19,6 +20,7 @@ namespace // for nonmember functions
 // Delimiter underlying values index this table. Keep the enum and table order equal.
 const std::array<std::string, 5> k_DelimiterStrings = {" ", ";", ",", ":", "\t"};
 constexpr usize k_ProgressBatchSize = 1000;
+constexpr int32 k_BinaryWriteError = -10175;
 
 /**
  * @struct PrintNeighborList
@@ -274,10 +276,21 @@ struct PrintBinaryDataArray
         std::transform(buffer.get(), buffer.get() + count, buffer.get(), [](ScalarType value) { return nx::core::Byteswap(value); });
       }
 
-      outputStrm.write(reinterpret_cast<const char*>(buffer.get()), static_cast<std::streamsize>(sizeof(ScalarType) * count));
-      if(outputStrm.bad())
+      bool threw = false;
+      try
       {
-        return MakeErrorResult(-10175, fmt::format("Error writing binary data for array '{}'.", inputDataArray.getName()));
+        outputStrm.write(reinterpret_cast<const char*>(buffer.get()), static_cast<std::streamsize>(sizeof(ScalarType) * count));
+      } catch(const std::exception&)
+      {
+        // The caller's stream throws on failure: std::ios_base::failure, or the exception its stream buffer threw.
+        // Report it like a stream that does not throw.
+        threw = true;
+      }
+      // A stream that was not good before the write skips it without setting badbit, so check the whole state.
+      if(threw || !outputStrm.good())
+      {
+        return MakeErrorResult(k_BinaryWriteError,
+                               fmt::format("Failed to write the values of data array '{}'. Check that the destination has sufficient free space and is writable.", inputDataArray.getName()));
       }
     }
     return {};
@@ -542,6 +555,11 @@ std::string DelimiterToString(uint64 delim)
   return k_DelimiterStrings[delim];
 };
 
+Result<> WriteBinaryArray(std::ostream& outputStrm, const IDataArray& dataArray, const std::atomic_bool& shouldCancel, bool swapEndian)
+{
+  return ExecuteDataFunction(PrintBinaryDataArray{}, dataArray.getDataType(), outputStrm, dataArray, shouldCancel, swapEndian);
+}
+
 Result<> PrintDataSetsToMultipleFiles(const std::vector<DataPath>& objectPaths, DataStructure& dataStructure, const std::string& directoryPath, const IFilter::MessageHandler& mesgHandler,
                                       const std::atomic_bool& shouldCancel, const std::string& fileExtension, bool exportToBinary, const std::string& delimiter, bool includeIndex, bool includeHeaders,
                                       size_t tuplesPerLine, bool swapEndian)
@@ -576,7 +594,7 @@ Result<> PrintDataSetsToMultipleFiles(const std::vector<DataPath>& objectPaths, 
       {
         if(exportToBinary)
         {
-          result = ExecuteDataFunction(PrintBinaryDataArray{}, dataArrayPtr->getDataType(), outStrm, *dataArrayPtr, shouldCancel, swapEndian);
+          result = WriteBinaryArray(outStrm, *dataArrayPtr, shouldCancel, swapEndian);
         }
         else
         {
