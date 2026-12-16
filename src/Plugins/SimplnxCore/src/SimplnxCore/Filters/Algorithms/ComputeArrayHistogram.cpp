@@ -259,15 +259,15 @@ private:
 };
 
 /**
- * @brief Compares a sample with an interior edge when rounding could change sides.
+ * @brief Accumulates exact weighted endpoints for reporting and comparing bin edges.
  *
  * Test n*x >= (n-i)*min + i*max without division. In units of 2^-1074 a finite
  * double needs at most 2098 bits, and the positive Int32 bin count adds at most
  * 31 bits. Signed base-2^16 digits leave room for all three products and carries.
- * Only ambiguous coordinates need this fallback, including adjacent 64-bit
+ * Only ambiguous sample coordinates need the exact comparison, including adjacent 64-bit
  * integers at a custom boundary that round to the same double.
  */
-class EdgeComparison
+class EdgeAccumulator
 {
 public:
   template <typename T>
@@ -325,8 +325,61 @@ public:
     return carry >= 0;
   }
 
+  /**
+   * @brief Divide the exact weighted sum by the positive bin count and round
+   * once to the nearest Float64. Each unit in the lowest digit is 2^-1074.
+   */
+  float64 dividedBy(uint64 divisor) const
+  {
+    const bool negative = !nonnegative();
+    std::array<uint16, k_DigitCount> digits = {};
+    int64 carry = 0;
+    usize used = 0;
+    for(usize i = 0; i < m_Digits.size(); ++i)
+    {
+      carry += negative ? -m_Digits[i] : m_Digits[i];
+      digits[i] = static_cast<uint16>(carry);
+      carry >>= 16;
+      if(digits[i] != 0)
+      {
+        used = i + 1;
+      }
+    }
+
+    // Divide from the most significant digit. On the final step, shift
+    // the divisor to retain exactly 53 bits (fewer for subnormal results).
+    uint64 significand = 0;
+    uint64 remainder = 0;
+    int32 exponent = -1074;
+    while(used > 0)
+    {
+      const uint64 part = (remainder << 16) | digits[--used];
+      const int32 discard = std::max(0, static_cast<int32>(std::bit_width(significand)) + 16 - std::numeric_limits<float64>::digits);
+      divisor <<= discard;
+      significand = (significand << (16 - discard)) | (part / divisor);
+      remainder = part % divisor;
+      if(discard != 0)
+      {
+        exponent += static_cast<int32>(16 * used) + discard;
+        break;
+      }
+    }
+
+    // Unread nonzero digits turn an apparent tie into a round up.
+    // Otherwise an exact tie rounds to the even significand.
+    const bool halfway = 2 * remainder == divisor;
+    const bool roundUp = halfway && ((significand & 1U) != 0 || std::ranges::any_of(digits | std::views::take(used), [](uint16 word) { return word != 0; }));
+    if(2 * remainder > divisor || roundUp)
+    {
+      ++significand;
+    }
+    const float64 result = std::ldexp(static_cast<float64>(significand), exponent);
+    return negative ? -result : result;
+  }
+
 private:
-  std::array<int64, 134> m_Digits = {};
+  static constexpr usize k_DigitCount = 134;
+  std::array<int64, k_DigitCount> m_Digits = {};
 };
 
 /**
@@ -359,32 +412,28 @@ struct HistogramBins
 
   float64 edge(usize index) const
   {
+    // Round the weighted average once. Interpolating with a rounded fraction
+    // such as 7/25 can put the lower edge of [7, 8) above its own mode.
+    const auto left = static_cast<int64>(count - index);
+    const auto right = static_cast<int64>(index);
+    EdgeAccumulator numerator;
     if constexpr(std::is_integral_v<T>)
     {
       if(!custom)
       {
-        const auto [whole, remainder] = edgeOffset(index);
-        const auto base = static_cast<T>(static_cast<uint64>(minimum) + whole);
-        return static_cast<float64>(base) + static_cast<float64>(remainder) / static_cast<float64>(count);
+        numerator.add(minimum, left);
+        numerator.add(maximum, right);
+        return numerator.dividedBy(count);
       }
     }
-    const float64 bins = static_cast<float64>(count);
-    const float64 step = static_cast<float64>(index);
-    if(lower < 0 && upper > 0)
-    {
-      // A rounded interpolation fraction can move an exact zero edge. Combine
-      // the weighted endpoints before division and recover the product residual.
-      const float64 scale = std::max(-lower, upper) > std::numeric_limits<float64>::max() / bins ? 0x1p-31 : 1.0;
-      const float64 positive = (upper * scale) * step;
-      const float64 residual = std::fma(upper * scale, step, -positive);
-      return ((std::fma(lower * scale, bins - step, positive) + residual) / bins) / scale;
-    }
-    return std::lerp(lower, upper, step / bins);
+    numerator.add(lower, left);
+    numerator.add(upper, right);
+    return numerator.dividedBy(count);
   }
 
   bool atOrAbove(T value, usize index) const
   {
-    EdgeComparison comparison;
+    EdgeAccumulator comparison;
     comparison.add(value, static_cast<int64>(count));
     comparison.add(lower, -static_cast<int64>(count - index));
     comparison.add(upper, -static_cast<int64>(index));
