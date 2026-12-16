@@ -1,10 +1,16 @@
 #include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
+#include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/DataStructure/ListStore.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
 #include "simplnx/Filter/Arguments.hpp"
 #include "simplnx/Filter/IFilter.hpp"
+#include "simplnx/Filter/Output.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
@@ -172,6 +178,44 @@ protected:
     throw std::runtime_error(k_ThrowMessage.str());
   }
 };
+
+/** @brief A numeric store whose source file was replaced: every bulk read throws. */
+class StaleNumericStore final : public DataStore<int32>
+{
+public:
+  StaleNumericStore()
+  : DataStore<int32>({4}, {1}, 0)
+  {
+  }
+
+  Result<> copyIntoBuffer(usize, nonstd::span<int32>) const override
+  {
+    throw StaleFileError("input.h5", "Grains", true);
+  }
+};
+
+/** @brief A list store whose source file was replaced: every list read throws. */
+class StaleListStore final : public ListStore<int32>
+{
+public:
+  StaleListStore()
+  : ListStore<int32>(ShapeType{3})
+  {
+  }
+
+  VectorType getList(int32) const override
+  {
+    throw StaleFileError("input.h5", "Neighbors", true);
+  }
+};
+
+/** @brief Copies source to copy through the action path a filter uses and returns the result. */
+Result<> ApplyCopyAction(DataStructure& data, const DataPath& source, const DataPath& copy)
+{
+  OutputActions actions;
+  actions.appendAction(std::make_unique<CopyDataObjectAction>(source, copy, std::vector<DataPath>{copy}));
+  return actions.applyRegular(data, IDataAction::Mode::Execute);
+}
 
 class StaleSourceFilter : public ThrowingFilter
 {
@@ -708,4 +752,34 @@ TEST_CASE("IFilter: Preserve the identity error of a stale array", "[simplnx][IF
   const StaleFileError uncertain("input.h5", "Grains", false);
   CHECK(uncertain.code() == -93801);
   CHECK(std::string_view(uncertain.what()).find("cannot tell") != std::string_view::npos);
+}
+
+TEST_CASE("IFilter: A copy action reports a stale source instead of dropping it", "[simplnx][IFilter][FileIdentity]")
+{
+  DataStructure data;
+  auto* outer = DataGroup::Create(data, "Outer");
+  REQUIRE(outer != nullptr);
+  auto* inner = DataGroup::Create(data, "Inner", outer->getId());
+  REQUIRE(inner != nullptr);
+  REQUIRE(DataArray<int32>::Create(data, "Grains", std::make_shared<StaleNumericStore>(), inner->getId()) != nullptr);
+
+  // Copying the outer group copies the nested array, whose read throws during the transfer.
+  const auto result = ApplyCopyAction(data, DataPath({"Outer"}), DataPath({"Copy"}));
+  REQUIRE(result.invalid());
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == StaleFileError::k_Replaced);
+  CHECK(result.errors().front().message.find("Run the pipeline again") != std::string::npos);
+}
+
+TEST_CASE("IFilter: A NeighborList copy reports a stale source", "[simplnx][IFilter][FileIdentity][NeighborList]")
+{
+  DataStructure data;
+  REQUIRE(NeighborList<int32>::Create(data, "Neighbors", std::make_shared<StaleListStore>()) != nullptr);
+
+  // The in-memory copy reads every list, which throws during the transfer.
+  const auto result = ApplyCopyAction(data, DataPath({"Neighbors"}), DataPath({"Copy"}));
+  REQUIRE(result.invalid());
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == StaleFileError::k_Replaced);
+  CHECK(result.errors().front().message.find("Run the pipeline again") != std::string::npos);
 }

@@ -1,4 +1,6 @@
 #include "StringArray.hpp"
+
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/IArray.hpp"
@@ -140,6 +142,10 @@ std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath, Copy
     copiedStore = mode == CopyMode::MetadataOnly ? std::make_unique<EmptyStringStore>(getTupleShape()) : m_Strings->deepCopy("");
   } catch(const std::bad_alloc&)
   {
+    throw;
+  } catch(const StaleFileError&)
+  {
+    // A replaced source is reported to the user, not turned into a failed copy.
     throw;
   } catch(const std::exception&)
   {

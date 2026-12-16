@@ -1,5 +1,7 @@
 #include "Output.hpp"
 
+#include "simplnx/Common/StaleFileError.hpp"
+
 using namespace nx::core;
 
 namespace nx::core
@@ -10,7 +12,15 @@ Result<> OutputActions::ApplyActions(nonstd::span<const AnyDataActionType> actio
   std::vector<Warning> warnings;
   for(const auto& action : actions)
   {
-    Result<> actionResult = action->apply(dataStructure, mode);
+    Result<> actionResult;
+    try
+    {
+      actionResult = action->apply(dataStructure, mode);
+    } catch(const StaleFileError& error)
+    {
+      // Copies read their sources inside actions, so a replaced source can surface here as well as in executeImpl().
+      actionResult = MakeErrorResult(error.code(), error.what());
+    }
     if(!ExtractResult(std::move(actionResult), errors, warnings))
     {
       break;

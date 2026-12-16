@@ -1,5 +1,7 @@
 #include "StoreCopyUtilities.hpp"
 
+#include "simplnx/Common/StaleFileError.hpp"
+
 #include "simplnx/Common/StoreCopyConfig.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/Core/Preferences.hpp"
@@ -295,6 +297,10 @@ std::unique_ptr<IDataStore> CopyDataStore(const IDataStore& source, const std::s
   } catch(const std::bad_alloc&)
   {
     throw;
+  } catch(const StaleFileError&)
+  {
+    // Keep the type so that the filter reports the replaced source and its recovery advice.
+    throw;
   } catch(const std::exception& error)
   {
     throw std::runtime_error("Numeric store copy to format '" + destinationFormat + "' failed: " + error.what());
@@ -317,6 +323,10 @@ std::unique_ptr<IListStore> CopyListStore(const IListStore& source, DataType dat
     return ExecuteDataFunction(CopyListFunctor{}, dataType, source, destinationFormat);
   } catch(const std::bad_alloc&)
   {
+    throw;
+  } catch(const StaleFileError&)
+  {
+    // Keep the type so that the filter reports the replaced source and its recovery advice.
     throw;
   } catch(const std::exception& error)
   {
@@ -352,6 +362,10 @@ std::unique_ptr<AbstractStringStore> CopyStringStore(const AbstractStringStore& 
     return destination;
   } catch(const std::bad_alloc&)
   {
+    throw;
+  } catch(const StaleFileError&)
+  {
+    // Keep the type so that the filter reports the replaced source and its recovery advice.
     throw;
   } catch(const std::exception& error)
   {
