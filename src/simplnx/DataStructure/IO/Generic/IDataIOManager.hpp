@@ -224,6 +224,11 @@ public:
    * @brief Update readers of the previous file to use the written objects in the verified file.
    * Only update held readers whose recorded identity and contents match the target.
    * All arguments are borrowed until return. Report each object that could not be updated as a warning.
+   *
+   * The caller identifies the installed file by path and closes it again before this call, so another program could
+   * replace it in between. Compare the identity of the handle you open for reading with finalIdentity, using
+   * FileIdentity::FromHdf5() and FileIdentity::sameFileAndContents(), before you read any layout or dataset from it.
+   * On a mismatch, leave the readers detached and report a warning.
    */
   virtual WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPaths& /*paths*/, const std::filesystem::path& /*file*/, const FileIdentity& /*target*/,
                                            const FileIdentity& /*finalIdentity*/)
