@@ -179,7 +179,7 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
   {
     return gridError(k_PaddedCellCountOverflow, fmt::format("The grid exceeds the limit of {} padded cells.", k_MaxCells));
   }
-  constexpr usize k_MaxRowWidth = std::numeric_limits<int>::max();
+  constexpr usize k_MaxRowWidth = std::numeric_limits<int32>::max();
   if(x > k_MaxRowWidth)
   {
     return gridError(k_PaddedRowTooWide, fmt::format("The padded X dimension is {} cells. M3C supports at most {} cells per padded row.", x, k_MaxRowWidth));
