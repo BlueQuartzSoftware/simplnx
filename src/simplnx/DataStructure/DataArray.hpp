@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/Common/StaleFileError.hpp"
 #include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
@@ -322,6 +323,10 @@ public:
       dataStore = std::dynamic_pointer_cast<StoreType>(sharedStore);
     } catch(const std::bad_alloc&)
     {
+      throw;
+    } catch(const StaleFileError&)
+    {
+      // A replaced source is reported to the user, not turned into a failed copy.
       throw;
     } catch(const std::exception&)
     {
