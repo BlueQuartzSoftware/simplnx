@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/DynamicListArray.hpp"
 #include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/Geometry/EdgeGeom.hpp"
@@ -3408,6 +3409,30 @@ TEST_CASE("StringArray deepCopy gives a placeholder its own placeholder", "[simp
   REQUIRE(copyPtr->resizeTuples(ShapeType{5}).valid());
   REQUIRE(copyPtr->getTupleShape() == ShapeType{5});
   REQUIRE(originalPtr->getTupleShape() == ShapeType{2});
+}
+
+TEST_CASE("DynamicListArray move construction transfers its lists", "[simplnx][DynamicListArray]")
+{
+  using ListArrayType = DynamicListArray<uint16, usize>;
+  DataStructure dataStructure;
+  auto* originalPtr = ListArrayType::Create(dataStructure, "Lists", std::nullopt);
+  REQUIRE(originalPtr != nullptr);
+  originalPtr->allocateLists(std::array<uint16, 2>{1, 1});
+  originalPtr->insertCellReference(0, 0, 17);
+  originalPtr->insertCellReference(1, 0, 42);
+
+  std::unique_ptr<DataObject> copy;
+  copy.reset(originalPtr->shallowCopy());
+  auto* sourcePtr = dynamic_cast<ListArrayType*>(copy.get());
+  REQUIRE(sourcePtr != nullptr);
+  ListArrayType destination(std::move(*sourcePtr));
+  REQUIRE(sourcePtr->size() == 0);
+  copy.reset();
+  REQUIRE(destination.size() == 2);
+  REQUIRE(destination.getNumberOfElements(0) == 1);
+  REQUIRE(destination.getNumberOfElements(1) == 1);
+  REQUIRE(destination.getElementListPointer(0)[0] == 17);
+  REQUIRE(destination.getElementListPointer(1)[0] == 42);
 }
 
 TEST_CASE("StringStore rejects mismatched tuple shape", "[simplnx][StringStore][DataStruct]")

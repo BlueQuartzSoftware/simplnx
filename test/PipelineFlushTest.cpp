@@ -411,10 +411,11 @@ public:
   }
 
   /**
-   * @brief Copies the group topology and shares only the fault control, including when constructed from an rvalue.
+   * @brief Copies the group topology and shares only the fault control.
    * @param other Supplies identity and the shared control.
    */
   SnapshotGroup(const SnapshotGroup& other) = default;
+  SnapshotGroup(SnapshotGroup&&) = delete;
 
   ~SnapshotGroup() override = default;
 
