@@ -6,6 +6,8 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageTransferResult.hpp"
+#include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
 #include <algorithm>
@@ -273,9 +275,17 @@ struct ReadChunkToFloat64Functor
     {
       destBuffer[i] = static_cast<float64>(rawBuf[i]);
     }
-    return {};
+    return readResult;
   }
 };
+
+/// Reports the first nonfinite result using the index in the full output array.
+Result<> NonFiniteIntegerResult(const DataPath& outputPath, DataType outputType, usize index, float64 value)
+{
+  return MakeErrorResult(static_cast<int32>(CalculatorErrorCode::NonFiniteIntegerResult),
+                         fmt::format("Cannot store {} at flat index {} in '{}' as {}. Check the expression or select a floating-point output type.", value, index, outputPath.toString(),
+                                     DataTypeToString(outputType).view()));
+}
 
 /**
  * @struct WriteChunkFromFloat64Functor
@@ -289,25 +299,37 @@ struct WriteChunkFromFloat64Functor
   /**
    * @brief Writes one bounded output range.
    * @tparam T Specifies the output element type.
-   * @param ds Contains the output array.
+   * @param dataStructure Contains the output array.
    * @param outputPath Identifies the output array.
    * @param startIndex Identifies the first output value.
    * @param srcBuffer Supplies float64 values.
-   * @return The output-store bulk-write result.
+   * @param clippedCount Counts clipped values in successfully written chunks.
+   * @return A conversion error or the bulk write result.
    */
   template <typename T>
-  Result<> operator()(DataStructure& dataStructure, const DataPath& outputPath, usize startIndex, nonstd::span<const float64> srcBuffer)
+  Result<> operator()(DataStructure& dataStructure, const DataPath& outputPath, usize startIndex, nonstd::span<const float64> srcBuffer, usize& clippedCount)
   {
     auto& outputStore = dataStructure.getDataRefAs<DataArray<T>>(outputPath).getDataStoreRef();
-    const usize count = srcBuffer.size();
-
-    // The bool vector specialization has no contiguous data. This buffer avoids that specialization.
-    auto writeBuf = std::make_unique<T[]>(count);
-    for(usize i = 0; i < count; i++)
+    std::vector<T> writeBuf(srcBuffer.size());
+    usize clippedInChunk = 0;
+    for(usize i = 0; i < srcBuffer.size(); i++)
     {
-      writeBuf[i] = static_cast<T>(srcBuffer[i]);
+      const auto status = image_processing::ConvertTerminalImageValue(srcBuffer[i], writeBuf[i]);
+      if(status == image_processing::TerminalImageConversionStatus::NonFinite)
+      {
+        return NonFiniteIntegerResult(outputPath, GetDataType<T>(), startIndex + i, srcBuffer[i]);
+      }
+      if(status == image_processing::TerminalImageConversionStatus::Clipped)
+      {
+        ++clippedInChunk;
+      }
     }
-    return outputStore.copyFromBuffer(startIndex, nonstd::span<const T>(writeBuf.get(), count));
+    auto result = outputStore.copyFromBuffer(startIndex, nonstd::span<const T>(writeBuf.data(), writeBuf.size()));
+    if(result.valid())
+    {
+      clippedCount += clippedInChunk;
+    }
+    return result;
   }
 };
 
@@ -323,15 +345,28 @@ struct FillScalarResultFunctor
   /**
    * @brief Fills the output array.
    * @tparam T Specifies the output element type.
-   * @param ds Contains the output array.
+   * @param dataStructure Contains the output array.
    * @param outputPath Identifies the output array.
    * @param scalarValue Supplies the result value.
+   * @param clippedCount Counts each copy of a clipped scalar.
+   * @return An error if the scalar is nonfinite and the output type is integral.
    */
   template <typename T>
-  void operator()(DataStructure& dataStructure, const DataPath& outputPath, float64 scalarValue)
+  Result<> operator()(DataStructure& dataStructure, const DataPath& outputPath, float64 scalarValue, usize& clippedCount)
   {
     auto& output = dataStructure.getDataRefAs<DataArray<T>>(outputPath);
-    output.fill(static_cast<T>(scalarValue));
+    T convertedValue{};
+    const auto status = image_processing::ConvertTerminalImageValue(scalarValue, convertedValue);
+    if(status == image_processing::TerminalImageConversionStatus::NonFinite)
+    {
+      return NonFiniteIntegerResult(outputPath, GetDataType<T>(), 0, scalarValue);
+    }
+    output.fill(convertedValue);
+    if(status == image_processing::TerminalImageConversionStatus::Clipped)
+    {
+      clippedCount = output.getSize();
+    }
+    return {};
   }
 };
 
@@ -1876,26 +1911,36 @@ Result<> ArrayCalculatorParser::parseAndValidate(std::vector<usize>& outTupleSha
 Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const DataPath& outputPath, NumericType scalarType, CalculatorParameter::AngleUnits units,
                                              const IFilter::MessageHandler& messageHandler)
 {
-  Result<> parseResult = parse();
-  if(parseResult.invalid())
+  Result<> evaluationResult = parse();
+  if(evaluationResult.invalid())
   {
-    return parseResult;
+    return evaluationResult;
   }
 
   const DataType outputDataType = ConvertNumericTypeToDataType(scalarType);
+  usize clippedCount = 0;
+  auto finish = [&]() -> Result<> {
+    if(clippedCount != 0)
+    {
+      evaluationResult.warnings().push_back({.code = static_cast<int32>(CalculatorWarningCode::IntegerOutputClipped),
+                                             .message = fmt::format("Clipped {} {} in '{}' to the {} range after truncation. Select a wider output type to retain the results.", clippedCount,
+                                                                    clippedCount == 1 ? "value" : "values", outputPath.toString(), DataTypeToString(outputDataType).view())});
+    }
+    return std::move(evaluationResult);
+  };
 
   // A local RPN copy permits literal tuple/component reduction without changing parser state.
   std::vector<RpnItem> rpn = m_RpnItems;
   Result<> reduceResult = ResolveTupleComponentExtracts(m_DataStructure, rpn, units);
   if(reduceResult.invalid())
   {
-    return reduceResult;
+    return MergeResults(std::move(evaluationResult), std::move(reduceResult));
   }
 
   Result<ShapeSimResult> shapeResult = SimulateShapes(m_DataStructure, rpn, 0, rpn.size() - 1);
   if(shapeResult.invalid())
   {
-    return ConvertResult(std::move(shapeResult));
+    return MergeResults(std::move(evaluationResult), ConvertResult(std::move(shapeResult)));
   }
   const ShapeSimResult& shapeInfo = shapeResult.value();
 
@@ -1905,10 +1950,10 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
     Result<float64> scalarResult = EvaluateSingleValue(m_DataStructure, rpn, rpn.size() - 1, spanStart, 0, 0, units);
     if(scalarResult.invalid())
     {
-      return ConvertResult(std::move(scalarResult));
+      return MergeResults(std::move(evaluationResult), ConvertResult(std::move(scalarResult)));
     }
-    ExecuteDataFunction(FillScalarResultFunctor{}, outputDataType, dataStructure, outputPath, scalarResult.value());
-    return parseResult;
+    image_processing::AccumulateTransferResult(evaluationResult, ExecuteDataFunctionNoBool(FillScalarResultFunctor{}, outputDataType, dataStructure, outputPath, scalarResult.value(), clippedCount));
+    return finish();
   }
 
   // Array-valued evaluation reuses buffers bounded by chunk size and RPN stack depth.
@@ -1959,7 +2004,7 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
   {
     if(m_ShouldCancel)
     {
-      return {};
+      return finish();
     }
     const usize tupleCount = std::min(tuplesPerChunk, outputNumTuples - tupleStart);
     usize depth = 0;
@@ -1984,22 +2029,20 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
         entry.is_scalar = false;
         entry.num_components = numComps;
         entry.buffer.resize(count);
+        Result<> readResult;
         if(item.source_data_type == DataType::float64)
         {
           const auto& typedArray = dynamic_cast<const Float64ArrayType&>(*sourceArrayPtr);
-          Result<> readResult = typedArray.getDataStoreRef().copyIntoBuffer(tupleStart * numComps, nonstd::span<float64>(entry.buffer.data(), count));
-          if(readResult.invalid())
-          {
-            return readResult;
-          }
+          readResult = typedArray.getDataStoreRef().copyIntoBuffer(tupleStart * numComps, nonstd::span<float64>(entry.buffer.data(), count));
         }
         else
         {
-          Result<> readResult = ExecuteDataFunction(ReadChunkToFloat64Functor{}, item.source_data_type, *sourceArrayPtr, tupleStart * numComps, nonstd::span<float64>(entry.buffer.data(), count));
-          if(readResult.invalid())
-          {
-            return readResult;
-          }
+          readResult = ExecuteDataFunction(ReadChunkToFloat64Functor{}, item.source_data_type, *sourceArrayPtr, tupleStart * numComps, nonstd::span<float64>(entry.buffer.data(), count));
+        }
+        image_processing::AccumulateTransferResult(evaluationResult, std::move(readResult));
+        if(evaluationResult.invalid())
+        {
+          return finish();
         }
         depth++;
         break;
@@ -2110,28 +2153,26 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
       std::copy(result.buffer.begin(), result.buffer.begin() + static_cast<std::ptrdiff_t>(tupleCount * outputNumComps), outWriteBuf.begin());
     }
 
+    Result<> writeResult;
     if(outputDataType == DataType::float64)
     {
       auto& outputStore = dataStructure.getDataRefAs<Float64ArrayType>(outputPath).getDataStoreRef();
-      Result<> writeResult = outputStore.copyFromBuffer(tupleStart * outputNumComps, nonstd::span<const float64>(outWriteBuf.data(), tupleCount * outputNumComps));
-      if(writeResult.invalid())
-      {
-        return writeResult;
-      }
+      writeResult = outputStore.copyFromBuffer(tupleStart * outputNumComps, nonstd::span<const float64>(outWriteBuf.data(), tupleCount * outputNumComps));
     }
     else
     {
-      Result<> writeResult = ExecuteDataFunction(WriteChunkFromFloat64Functor{}, outputDataType, dataStructure, outputPath, tupleStart * outputNumComps,
-                                                 nonstd::span<const float64>(outWriteBuf.data(), tupleCount * outputNumComps));
-      if(writeResult.invalid())
-      {
-        return writeResult;
-      }
+      writeResult = ExecuteDataFunctionNoBool(WriteChunkFromFloat64Functor{}, outputDataType, dataStructure, outputPath, tupleStart * outputNumComps,
+                                              nonstd::span<const float64>(outWriteBuf.data(), tupleCount * outputNumComps), clippedCount);
+    }
+    image_processing::AccumulateTransferResult(evaluationResult, std::move(writeResult));
+    if(evaluationResult.invalid())
+    {
+      return finish();
     }
     progressThrottle.updatePercent(tupleStart + tupleCount);
   }
 
-  return parseResult;
+  return finish();
 }
 
 ArrayCalculator::ArrayCalculator(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ArrayCalculatorInputValues* inputValues)

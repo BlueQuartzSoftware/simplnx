@@ -3,6 +3,7 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/Common/Numbers.hpp"
+#include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
@@ -11,11 +12,14 @@
 #include "simplnx/Parameters/CalculatorParameter.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
+#include <cmath>
 #include <filesystem>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <utility>
@@ -133,14 +137,14 @@ DataStructure CreateComponentShapeDataStructure()
 
 // -----------------------------------------------------------------------------
 static IFilter::ExecuteResult CreateAndExecuteArrayCalculatorFilter(const std::string& equation, const DataPath& calculatedPath, const CalculatorParameter::AngleUnits& units,
-                                                                    DataStructure& dataStructure, ArrayCalculatorFilter& filter)
+                                                                    DataStructure& dataStructure, ArrayCalculatorFilter& filter, NumericType outputType = NumericType::float64)
 {
   Arguments args;
 
   // Create default Parameters for the filter.
   args.insertOrAssign(ArrayCalculatorFilter::k_CalculatorParameter_Key,
                       std::make_any<CalculatorParameter::ValueType>(CalculatorParameter::ValueType{.m_selected_group = DataPath({k_AttributeMatrix}), .equation = equation, .m_units = units}));
-  args.insertOrAssign(ArrayCalculatorFilter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(NumericType::float64));
+  args.insertOrAssign(ArrayCalculatorFilter::k_ScalarType_Key, std::make_any<NumericTypeParameter::ValueType>(outputType));
   args.insertOrAssign(ArrayCalculatorFilter::k_CalculatedArray_Key, std::make_any<DataPath>(calculatedPath));
 
   return filter.execute(dataStructure, args);
@@ -1508,6 +1512,113 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Component shape and scalar broadc
     REQUIRE(output[i] == expected[i]);
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+// Issue #1874. Integer conversion applies to the final value, including a scalar repeated across the output.
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Integer output conversion", "[SimplnxCore][ArrayCalculatorFilter]")
+{
+  ArrayCalculatorFilter filter;
+  auto dataStructure = CreateDataStructure();
+
+  SECTION("A clipped scalar counts each destination value")
+  {
+    const auto result = CreateAndExecuteArrayCalculatorFilter("1000", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter, NumericType::uint8);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE(result.result.warnings().size() == 1);
+    CHECK(result.result.warnings().front().code == -74042);
+    CHECK(result.result.warnings().front().message.find("10 values") != std::string::npos);
+    const auto* outputPtr = dataStructure.getDataAs<UInt8ArrayType>(k_AttributeArrayPath);
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(outputPtr->getSize() == 10);
+    CHECK((*outputPtr)[0] == 255);
+    CHECK((*outputPtr)[9] == 255);
+  }
+
+  SECTION("A nonfinite scalar is invalid only for integer output")
+  {
+    const auto result = CreateAndExecuteArrayCalculatorFilter("sqrt(-1)", k_NumericArrayPath, CalculatorParameter::Radians, dataStructure, filter, NumericType::int32);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().front().code == -74041);
+    const auto floating = CreateAndExecuteArrayCalculatorFilter("sqrt(-1)", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter);
+    SIMPLNX_RESULT_REQUIRE_VALID(floating.result);
+    const auto* outputPtr = dataStructure.getDataAs<Float64ArrayType>(k_AttributeArrayPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK(std::isnan((*outputPtr)[0]));
+  }
+
+  SECTION("The first value above UInt64 maximum clips without wrapping")
+  {
+    const auto result = CreateAndExecuteArrayCalculatorFilter("2^64", k_NumericArrayPath, CalculatorParameter::Radians, dataStructure, filter, NumericType::uint64);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE(result.result.warnings().size() == 1);
+    CHECK(result.result.warnings().front().code == -74042);
+    const auto* outputPtr = dataStructure.getDataAs<UInt64ArrayType>(k_NumericArrayPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK((*outputPtr)[0] == std::numeric_limits<uint64>::max());
+  }
+}
+
+// Issue #1874. Counts and indices must refer to the entire array, including the final partial chunk.
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Integer output across chunks", "[SimplnxCore][ArrayCalculatorFilter]")
+{
+  const auto appPtr = Application::GetOrCreateInstance();
+  const bool useDisk = appPtr->getIOManager("HDF5-OOC") != nullptr;
+  const unit_test::PreferencesSentinel preferences(useDisk ? DataStorageMode::ForceOutOfCore : DataStorageMode::ForceInCore, 1);
+  const auto expectedStore = useDisk ? IDataStore::StoreType::OutOfCore : IDataStore::StoreType::InMemory;
+  // Two components per tuple put the last two values in the second chunk.
+  constexpr usize k_TupleCount = 32769;
+  DataStructure dataStructure;
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrix, {k_TupleCount});
+  REQUIRE(matrixPtr != nullptr);
+  auto store = data_store_utilities::CreateDataStore<float64>(dataStructure, k_AttributeMatrixPath.createChildPath("A"), {k_TupleCount}, {2});
+  auto* inputPtr = Float64ArrayType::Create(dataStructure, "A", store, matrixPtr->getId());
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(inputPtr->getStoreType() == expectedStore);
+  inputPtr->fill(3.75);
+  ArrayCalculatorFilter filter;
+
+  SECTION("Truncate before clipping and warn once across both chunks")
+  {
+    (*inputPtr)[0] = -1.5;
+    (*inputPtr)[1] = -0.75;
+    (*inputPtr)[65536] = 255.75;
+    (*inputPtr)[65537] = 256.0;
+    const auto result = CreateAndExecuteArrayCalculatorFilter("A + 0", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter, NumericType::uint8);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    REQUIRE(result.result.warnings().size() == 1);
+    CHECK(result.result.warnings().front().code == -74042);
+    CHECK(result.result.warnings().front().message.find("2 values") != std::string::npos);
+    const auto* outputPtr = dataStructure.getDataAs<UInt8ArrayType>(k_AttributeArrayPath);
+    REQUIRE(outputPtr != nullptr);
+    REQUIRE(outputPtr->getStoreType() == expectedStore);
+    REQUIRE(outputPtr->getNumberOfTuples() == k_TupleCount);
+    REQUIRE(outputPtr->getNumberOfComponents() == 2);
+    CHECK((*outputPtr)[0] == 0);
+    CHECK((*outputPtr)[1] == 0);
+    CHECK((*outputPtr)[2] == 3);
+    CHECK((*outputPtr)[65536] == 255);
+    CHECK((*outputPtr)[65537] == 255);
+  }
+
+  SECTION("A division by zero reports the global index and destination")
+  {
+    (*inputPtr)[0] = 0.00001;
+    (*inputPtr)[65536] = 0.5;
+    (*inputPtr)[65537] = 0.0;
+    const auto result = CreateAndExecuteArrayCalculatorFilter("1 / A", k_AttributeArrayPath, CalculatorParameter::Radians, dataStructure, filter, NumericType::int16);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    const auto& error = result.result.errors().front();
+    CHECK(error.code == -74041);
+    CHECK(error.message.find("65537") != std::string::npos);
+    CHECK(error.message.find("int16") != std::string::npos);
+    CHECK(error.message.find(k_AttributeArrayPath.toString()) != std::string::npos);
+    REQUIRE(result.result.warnings().size() == 1);
+    CHECK(result.result.warnings().front().code == -74042);
+    const auto* outputPtr = dataStructure.getDataAs<Int16ArrayType>(k_AttributeArrayPath);
+    REQUIRE(outputPtr != nullptr);
+    CHECK((*outputPtr)[0] == std::numeric_limits<int16>::max());
+    CHECK((*outputPtr)[65536] == 0);
+  }
 }
 
 TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Bulk multi-page calculation and failure propagation", "[SimplnxCore][ArrayCalculatorFilter]")
