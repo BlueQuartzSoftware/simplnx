@@ -31,6 +31,8 @@ is the relative error of the distribution function at a given point, *f* is the 
 See also the documentation for [Compute GBCD (Metric-Based Approach)](ComputeGBCDMetricBasedFilter.md) for additional information.
 
 
+**Number of Sampling Points (on a Hemisphere)** accepts 1 through 20,000, inclusive. The default is 3,000. Preflight warns above 5,000 because more points are rarely needed. Higher counts increase the time required to compute the distribution.
+
 ## Format of Output Files
 
 Output files are formatted to be readable by GMT plotting program. The first line is always "0.0 0.0 0.0 0.0". Each of the remaining lines contains three numbers. The first two columns are angles (in degrees) describing a given sampling direction; let us denote them  *col*<sub>1</sub> and *col*<sub>2</sub>, respectively. The third column is either the value of the GBCD (in MRD) for that direction or its error (in MRD or %, depending on user's selection). If you use other software, you can retrive spherical angles &theta; and &phi; of the sampling directions in the following way:
