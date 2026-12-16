@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <utility>
+#include <vector>
 
 #include "simplnx/Core/Preferences.hpp"
 #include "simplnx/DataStructure/AbstractStringStore.hpp"
@@ -13,6 +15,21 @@
 
 namespace nx::core
 {
+namespace
+{
+std::vector<DataIOCollection::SetupFunctionType>& SetupFunctions()
+{
+  // A function-local static is constructed on first use, so a file-scope initializer in another file can add to it.
+  static std::vector<DataIOCollection::SetupFunctionType> setupFunctions;
+  return setupFunctions;
+}
+} // namespace
+
+void DataIOCollection::AddSetupFunction(SetupFunctionType setupFunction)
+{
+  SetupFunctions().push_back(std::move(setupFunction));
+}
+
 DataIOCollection::DataIOCollection()
 {
   // Only the built-in CoreDataIOManager can use the reserved in-memory format name.
@@ -21,7 +38,11 @@ DataIOCollection::DataIOCollection()
 
   (void)addIOManager(std::make_shared<nx::core::hdf5::DataIOManager>());
 
-  // Optional managers register through plugins so core remains storage-format neutral.
+  // Optional managers register through setup functions or plugins, so core remains storage-format neutral.
+  for(const auto& setupFunction : SetupFunctions())
+  {
+    setupFunction(*this);
+  }
 }
 DataIOCollection::~DataIOCollection() noexcept = default;
 

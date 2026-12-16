@@ -14,6 +14,10 @@
 #include "simplnx/Utilities/MemoryUtilities.hpp"
 
 #include <array>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace nx::core;
 
@@ -138,6 +142,45 @@ TEST_CASE("Data Format: core factories reject null managers and retain in-memory
   CHECK(fallbackListStore->getTupleShape() == tupleShape);
   fallbackListStore->setList(4, {3, 5, 8});
   CHECK((fallbackListStore->getList(4) == std::vector<int32>{3, 5, 8}));
+}
+
+TEST_CASE("Data Format: added setup functions run in order on each later collection", "[simplnx][IOTest][DataFormat]")
+{
+  const DataIOCollection existingCollection;
+  const auto existingDisplayNames = existingCollection.getFormatDisplayNames();
+
+  // The functions stay registered for the rest of the process. They hold the call log weakly, so they do nothing in
+  // collections created after this test ends.
+  auto callLog = std::make_shared<std::vector<std::string>>();
+  // formatName must be a string literal: the function keeps the pointer.
+  const auto addLoggingSetupFunction = [&callLog](const char* formatName) {
+    DataIOCollection::AddSetupFunction([weakCallLog = std::weak_ptr<std::vector<std::string>>(callLog), formatName](DataIOCollection& collection) {
+      const auto log = weakCallLog.lock();
+      if(log == nullptr)
+      {
+        return;
+      }
+      const auto hasManager = [&collection](const std::string& name) { return std::ranges::any_of(collection, [&name](const auto& entry) { return entry.first == name; }); };
+      const std::string name(formatName);
+      log->push_back(hasManager(std::string(Preferences::k_InMemoryFormat)) && hasManager("HDF5") ? name : name + " before the built-in managers");
+      collection.registerFormatDisplayName(name, name);
+    });
+  };
+  addLoggingSetupFunction("SetupFunctionTest-First");
+  addLoggingSetupFunction("SetupFunctionTest-Second");
+
+  // Adding a function runs it on no collection, including those that already exist.
+  CHECK(callLog->empty());
+  CHECK(existingCollection.getFormatDisplayNames() == existingDisplayNames);
+
+  const DataIOCollection newCollection;
+  REQUIRE((*callLog == std::vector<std::string>{"SetupFunctionTest-First", "SetupFunctionTest-Second"}));
+  const auto newDisplayNames = newCollection.getFormatDisplayNames();
+  for(const std::string formatName : {"SetupFunctionTest-First", "SetupFunctionTest-Second"})
+  {
+    CHECK(std::ranges::find(newDisplayNames, std::make_pair(formatName, formatName)) != newDisplayNames.end());
+  }
+  CHECK(existingCollection.getFormatDisplayNames() == existingDisplayNames);
 }
 
 TEST_CASE("Data Format: NeighborList action retains an explicit InMemory format", "[IOTest][DataFormat]")
