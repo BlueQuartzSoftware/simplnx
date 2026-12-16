@@ -16,14 +16,14 @@ namespace nx::core
  */
 struct SIMPLNXCORE_EXPORT PottsModelInputValues
 {
-  int32 Iterations = 100;
-  float64 Temperature = 273.0;
-  bool PeriodicBoundaries = false;
-  bool UseMask = false;
-  DataPath MaskArrayPath;
-  std::vector<DataPath> IgnoredDataArrayPaths;
-  DataPath FeatureIdsArrayPath;
-  uint64 SeedValue = 0;
+  int32 iterations = 100;
+  float64 temperature = 273.0;
+  bool periodic_boundaries = false;
+  bool use_mask = false;
+  DataPath mask_array_path;
+  std::vector<DataPath> ignored_data_array_paths;
+  DataPath feature_ids_array_path;
+  uint64 seed_value = 0;
 };
 
 /**
@@ -45,7 +45,7 @@ public:
   /**
    * @brief Destroys the algorithm.
    */
-  ~PottsModel() noexcept;
+  ~PottsModel() noexcept = default;
 
   PottsModel(const PottsModel&) = delete;
   PottsModel(PottsModel&&) noexcept = delete;

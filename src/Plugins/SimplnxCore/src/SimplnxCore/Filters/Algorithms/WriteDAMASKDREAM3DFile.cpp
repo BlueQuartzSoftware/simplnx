@@ -58,8 +58,6 @@ WriteDAMASKDREAM3DFile::WriteDAMASKDREAM3DFile(DataStructure& dataStructure, con
 {
 }
 
-WriteDAMASKDREAM3DFile::~WriteDAMASKDREAM3DFile() noexcept = default;
-
 Result<> WriteDAMASKDREAM3DFile::operator()()
 {
   if(m_ShouldCancel)
@@ -67,46 +65,46 @@ Result<> WriteDAMASKDREAM3DFile::operator()()
     return {};
   }
 
-  const auto& sourceGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->ImageGeometryPath);
+  const auto& sourceGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
   DataStructure outputDataStructure;
-  auto* outputGeom = ImageGeom::Create(outputDataStructure, k_DataContainerName.str());
-  if(outputGeom == nullptr)
+  auto* outputGeomPtr = ImageGeom::Create(outputDataStructure, k_DataContainerName.str());
+  if(outputGeomPtr == nullptr)
   {
     return MakeErrorResult(-12122, "Could not create the canonical output Image Geometry 'DataContainer'.");
   }
 
-  outputGeom->setDimensions(sourceGeom.getDimensions());
+  outputGeomPtr->setDimensions(sourceGeom.getDimensions());
   const FloatVec3Type sourceSpacing = sourceGeom.getSpacing();
   const FloatVec3Type sourceOrigin = sourceGeom.getOrigin();
-  const auto scale = static_cast<float32>(m_InputValues->ScaleToMeters);
-  if(auto result = outputGeom->setSpacing({sourceSpacing[0] * scale, sourceSpacing[1] * scale, sourceSpacing[2] * scale}); result.invalid())
+  const auto scale = static_cast<float32>(m_InputValues->scale_to_meters);
+  if(auto result = outputGeomPtr->setSpacing({sourceSpacing[0] * scale, sourceSpacing[1] * scale, sourceSpacing[2] * scale}); result.invalid())
   {
     return result;
   }
-  if(auto result = outputGeom->setOrigin({sourceOrigin[0] * scale, sourceOrigin[1] * scale, sourceOrigin[2] * scale}); result.invalid())
+  if(auto result = outputGeomPtr->setOrigin({sourceOrigin[0] * scale, sourceOrigin[1] * scale, sourceOrigin[2] * scale}); result.invalid())
   {
     return result;
   }
-  outputGeom->setUnits(IGeometry::LengthUnit::Meter);
+  outputGeomPtr->setUnits(IGeometry::LengthUnit::Meter);
 
   const SizeVec3Type dimensions = sourceGeom.getDimensions();
   const ShapeType cellShape = {dimensions[2], dimensions[1], dimensions[0]};
-  auto* cellData = AttributeMatrix::Create(outputDataStructure, k_CellDataName.str(), cellShape, outputGeom->getId());
-  if(cellData == nullptr)
+  auto* cellDataPtr = AttributeMatrix::Create(outputDataStructure, k_CellDataName.str(), cellShape, outputGeomPtr->getId());
+  if(cellDataPtr == nullptr)
   {
     return MakeErrorResult(-12123, "Could not create the canonical output Attribute Matrix 'DataContainer/CellData'.");
   }
-  outputGeom->setCellData(*cellData);
+  outputGeomPtr->setCellData(*cellDataPtr);
 
   Result<> result;
-  if(m_InputValues->Representation == 0)
+  if(m_InputValues->representation == 0)
   {
-    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->CellEulerAnglesArrayPath, k_EulerAnglesName, cellData->getId());
+    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->cell_euler_angles_array_path, k_EulerAnglesName, cellDataPtr->getId());
     if(result.invalid())
     {
       return result;
     }
-    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->CellPhasesArrayPath, k_PhasesName, cellData->getId());
+    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->cell_phases_array_path, k_PhasesName, cellDataPtr->getId());
     if(result.invalid())
     {
       return result;
@@ -114,55 +112,55 @@ Result<> WriteDAMASKDREAM3DFile::operator()()
   }
   else
   {
-    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->FeatureIdsArrayPath, k_FeatureIdsName, cellData->getId());
+    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->feature_ids_array_path, k_FeatureIdsName, cellDataPtr->getId());
     if(result.invalid())
     {
       return result;
     }
 
-    const auto& featureEulerAngles = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->FeatureEulerAnglesArrayPath);
-    auto* featureData = AttributeMatrix::Create(outputDataStructure, k_CellFeatureDataName.str(), featureEulerAngles.getTupleShape(), outputGeom->getId());
-    if(featureData == nullptr)
+    const auto& featureEulerAngles = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->feature_euler_angles_array_path);
+    auto* featureDataPtr = AttributeMatrix::Create(outputDataStructure, k_CellFeatureDataName.str(), featureEulerAngles.getTupleShape(), outputGeomPtr->getId());
+    if(featureDataPtr == nullptr)
     {
       return MakeErrorResult(-12124, "Could not create the canonical output Attribute Matrix 'DataContainer/CellFeatureData'.");
     }
-    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->FeatureEulerAnglesArrayPath, k_EulerAnglesName, featureData->getId());
+    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->feature_euler_angles_array_path, k_EulerAnglesName, featureDataPtr->getId());
     if(result.invalid())
     {
       return result;
     }
-    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->FeaturePhasesArrayPath, k_PhasesName, featureData->getId());
+    result = AddCanonicalArray(m_DataStructure, outputDataStructure, m_InputValues->feature_phases_array_path, k_PhasesName, featureDataPtr->getId());
     if(result.invalid())
     {
       return result;
     }
   }
 
-  if(m_InputValues->WritePhaseNames)
+  if(m_InputValues->write_phase_names)
   {
-    const auto& phaseNames = m_DataStructure.getDataRefAs<StringArray>(m_InputValues->PhaseNamesArrayPath);
-    auto* ensembleData = AttributeMatrix::Create(outputDataStructure, k_CellEnsembleDataName.str(), phaseNames.getTupleShape(), outputGeom->getId());
-    if(ensembleData == nullptr)
+    const auto& phaseNames = m_DataStructure.getDataRefAs<StringArray>(m_InputValues->phase_names_array_path);
+    auto* ensembleDataPtr = AttributeMatrix::Create(outputDataStructure, k_CellEnsembleDataName.str(), phaseNames.getTupleShape(), outputGeomPtr->getId());
+    if(ensembleDataPtr == nullptr)
     {
       return MakeErrorResult(-12125, "Could not create the canonical output Attribute Matrix 'DataContainer/CellEnsembleData'.");
     }
-    if(StringArray::CreateWithValues(outputDataStructure, k_PhaseNameName, phaseNames.getTupleShape(), phaseNames.values(), ensembleData->getId()) == nullptr)
+    if(StringArray::CreateWithValues(outputDataStructure, k_PhaseNameName, phaseNames.getTupleShape(), phaseNames.values(), ensembleDataPtr->getId()) == nullptr)
     {
       return MakeErrorResult(
-          -12126, fmt::format("Could not map selected phase-name array '{}' to canonical output path 'DataContainer/CellEnsembleData/PhaseName'.", m_InputValues->PhaseNamesArrayPath.toString()));
+          -12126, fmt::format("Could not map selected phase-name array '{}' to canonical output path 'DataContainer/CellEnsembleData/PhaseName'.", m_InputValues->phase_names_array_path.toString()));
     }
   }
 
-  auto atomicFileResult = AtomicFile::Create(m_InputValues->OutputFile);
+  auto atomicFileResult = AtomicFile::Create(m_InputValues->output_file);
   if(atomicFileResult.invalid())
   {
     return ConvertResult(std::move(atomicFileResult));
   }
   AtomicFile atomicFile = std::move(atomicFileResult.value());
 
-  m_MessageHandler.sendInfoMessage(fmt::format("Writing canonical DAMASK DREAM3D file '{}'.", m_InputValues->OutputFile.string()));
+  m_MessageHandler.sendInfoMessage(fmt::format("Writing canonical DAMASK DREAM3D file '{}'.", m_InputValues->output_file.string()));
   hdf5::DataStructureWriter::WriteOptions writeOptions;
-  writeOptions.compression_level = m_InputValues->UseCompression ? m_InputValues->CompressionLevel : 0;
+  writeOptions.compression_level = m_InputValues->use_compression ? m_InputValues->compression_level : 0;
   result = dream3d::WriteFile(atomicFile.tempFilePath(), outputDataStructure, Pipeline{}, false, writeOptions);
   if(result.invalid() || m_ShouldCancel)
   {

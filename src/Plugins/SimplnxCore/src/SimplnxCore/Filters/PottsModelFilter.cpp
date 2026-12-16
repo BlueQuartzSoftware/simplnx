@@ -115,8 +115,8 @@ IFilter::UniquePointerType PottsModelFilter::clone() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                                                         const ExecutionContext& executionContext) const
+IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
+                                                         const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   const auto iterations = filterArgs.value<int32>(k_Iterations_Key);
   const auto temperature = filterArgs.value<float64>(k_Temperature_Key);
@@ -137,14 +137,14 @@ IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& da
 
   const DataPath cellAttributeMatrixPath = featureIdsArrayPath.getParent();
   const DataPath imageGeometryPath = cellAttributeMatrixPath.getParent();
-  const auto* imageGeometry = dataStructure.getDataAs<ImageGeom>(imageGeometryPath);
-  if(imageGeometry == nullptr || imageGeometry->getCellDataPath() != cellAttributeMatrixPath)
+  const auto* imageGeometryPtr = dataStructure.getDataAs<ImageGeom>(imageGeometryPath);
+  if(imageGeometryPtr == nullptr || imageGeometryPtr->getCellDataPath() != cellAttributeMatrixPath)
   {
     return MakePreflightErrorResult(k_InvalidFeatureIdsLocationError,
                                     fmt::format("The 'Feature IDs' array at path '{}' must be in the cell attribute matrix of an image geometry.", featureIdsArrayPath.toString()));
   }
 
-  const auto imageDimensions = imageGeometry->getDimensions().toArray();
+  const auto imageDimensions = imageGeometryPtr->getDimensions().toArray();
   const usize singletonDimensionCount = std::count(imageDimensions.cbegin(), imageDimensions.cend(), 1);
   if(singletonDimensionCount > 1)
   {
@@ -167,8 +167,8 @@ IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& da
   if(useMask)
   {
     const DataPath maskAttributeMatrixPath = maskArrayPath.getParent();
-    const auto* maskImageGeometry = dataStructure.getDataAs<ImageGeom>(maskAttributeMatrixPath.getParent());
-    if(maskImageGeometry == nullptr || maskImageGeometry->getCellDataPath() != maskAttributeMatrixPath)
+    const auto* maskImageGeometryPtr = dataStructure.getDataAs<ImageGeom>(maskAttributeMatrixPath.getParent());
+    if(maskImageGeometryPtr == nullptr || maskImageGeometryPtr->getCellDataPath() != maskAttributeMatrixPath)
     {
       return MakePreflightErrorResult(k_InvalidMaskLocationError, fmt::format("The 'Mask' array at path '{}' must be in the cell attribute matrix of an image geometry.", maskArrayPath.toString()));
     }
@@ -192,12 +192,12 @@ IFilter::PreflightResult PottsModelFilter::preflightImpl(const DataStructure& da
   }
   AppendDataObjectModifications(dataStructure, resultOutputActions.value().modified_actions, cellAttributeMatrixPath, modifiedArrayExclusions);
 
-  return {std::move(resultOutputActions)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 
 //------------------------------------------------------------------------------
-Result<> PottsModelFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler,
-                                       const std::atomic_bool& shouldCancel, const ExecutionContext& executionContext) const
+Result<> PottsModelFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
+                                       const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   auto seed = filterArgs.value<uint64>(k_SeedValue_Key);
   if(!filterArgs.value<bool>(k_UseSeed_Key))
@@ -208,14 +208,14 @@ Result<> PottsModelFilter::executeImpl(DataStructure& dataStructure, const Argum
   dataStructure.getDataRefAs<UInt64ArrayType>(DataPath({filterArgs.value<std::string>(k_SeedArrayName_Key)}))[0] = seed;
 
   PottsModelInputValues inputValues;
-  inputValues.Iterations = filterArgs.value<int32>(k_Iterations_Key);
-  inputValues.Temperature = filterArgs.value<float64>(k_Temperature_Key);
-  inputValues.PeriodicBoundaries = filterArgs.value<bool>(k_PeriodicBoundaries_Key);
-  inputValues.UseMask = filterArgs.value<bool>(k_UseMask_Key);
-  inputValues.MaskArrayPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-  inputValues.IgnoredDataArrayPaths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_IgnoredDataArrayPaths_Key);
-  inputValues.FeatureIdsArrayPath = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
-  inputValues.SeedValue = seed;
+  inputValues.iterations = filterArgs.value<int32>(k_Iterations_Key);
+  inputValues.temperature = filterArgs.value<float64>(k_Temperature_Key);
+  inputValues.periodic_boundaries = filterArgs.value<bool>(k_PeriodicBoundaries_Key);
+  inputValues.use_mask = filterArgs.value<bool>(k_UseMask_Key);
+  inputValues.mask_array_path = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
+  inputValues.ignored_data_array_paths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_IgnoredDataArrayPaths_Key);
+  inputValues.feature_ids_array_path = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
+  inputValues.seed_value = seed;
 
   return PottsModel(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

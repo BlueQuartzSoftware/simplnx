@@ -23,7 +23,7 @@ constexpr float64 k_BoltzmannConstant = 1.38064852e-23;
 constexpr int32 k_NoEligibleCellsError = -72005;
 constexpr int32 k_InvalidDimensionalityError = -72006;
 
-using Neighborhood = std::vector<std::array<int8, 3>>;
+using NeighborhoodType = std::vector<std::array<int8, 3>>;
 
 enum class Dimension : uint8
 {
@@ -49,6 +49,7 @@ public:
    */
   SpinLattice(const ImageGeom& imageGeometry, float64 temperature, bool periodicBoundaries, DataArray<int32>& featureIds, const mask_compare_utilities::MaskCompare* mask, std::mt19937_64& generator)
   : m_Temperature(temperature)
+  , m_KT(k_BoltzmannConstant * m_Temperature)
   , m_PeriodicBoundaries(periodicBoundaries)
   , m_FeatureIds(featureIds)
   , m_Mask(mask)
@@ -56,7 +57,6 @@ public:
   {
     determineDimensionality(imageGeometry);
     generateNeighborhood();
-    m_KT = k_BoltzmannConstant * m_Temperature;
     m_Neighbors.reserve(m_Neighborhood.size());
   }
 
@@ -113,7 +113,7 @@ private:
   {
     m_Dimensions = imageGeometry.getDimensions().toArray();
     m_DimensionType = Dimension::Three;
-    if(std::find(m_Dimensions.cbegin(), m_Dimensions.cend(), 1) != m_Dimensions.cend())
+    if(std::ranges::find(m_Dimensions, 1) != m_Dimensions.cend())
     {
       m_DimensionType = Dimension::Two;
     }
@@ -160,9 +160,9 @@ private:
     {
       if(m_PeriodicBoundaries)
       {
-        const usize modifiedX = applyModularOperation(x, neighbor[0], m_Dimensions[0]);
-        const usize modifiedY = applyModularOperation(y, neighbor[1], m_Dimensions[1]);
-        const usize modifiedZ = applyModularOperation(z, neighbor[2], m_Dimensions[2]);
+        const usize modifiedX = ApplyModularOperation(x, neighbor[0], m_Dimensions[0]);
+        const usize modifiedY = ApplyModularOperation(y, neighbor[1], m_Dimensions[1]);
+        const usize modifiedZ = ApplyModularOperation(z, neighbor[2], m_Dimensions[2]);
         appendNeighborIfSelected(neighborIndex(modifiedX, modifiedY, modifiedZ));
         continue;
       }
@@ -186,7 +186,7 @@ private:
     }
   }
 
-  static usize modularSubtraction(usize value, usize offset, usize modulus)
+  static usize ModularSubtraction(usize value, usize offset, usize modulus)
   {
     if(value >= offset)
     {
@@ -195,7 +195,7 @@ private:
     return modulus - offset + value;
   }
 
-  static usize modularAddition(usize value, usize offset, usize modulus)
+  static usize ModularAddition(usize value, usize offset, usize modulus)
   {
     if(offset == 0)
     {
@@ -209,13 +209,13 @@ private:
     return modulus - offset + value;
   }
 
-  static usize applyModularOperation(usize value, int8 offset, usize modulus)
+  static usize ApplyModularOperation(usize value, int8 offset, usize modulus)
   {
     if(offset < 0)
     {
-      return modularSubtraction(value, static_cast<usize>(-offset), modulus);
+      return ModularSubtraction(value, static_cast<usize>(-offset), modulus);
     }
-    return modularAddition(value, static_cast<usize>(offset), modulus);
+    return ModularAddition(value, static_cast<usize>(offset), modulus);
   }
 
   usize neighborIndex(usize x, usize y, usize z) const
@@ -234,7 +234,7 @@ private:
   const mask_compare_utilities::MaskCompare* m_Mask = nullptr;
   std::mt19937_64& m_Generator;
   std::uniform_real_distribution<float64> m_AcceptanceDistribution{0.0, 1.0};
-  Neighborhood m_Neighborhood;
+  NeighborhoodType m_Neighborhood;
   std::vector<usize> m_Neighbors;
   std::array<usize, 3> m_Dimensions = {};
   Dimension m_DimensionType = Dimension::Three;
@@ -252,29 +252,26 @@ PottsModel::PottsModel(DataStructure& dataStructure, const IFilter::MessageHandl
 }
 
 //------------------------------------------------------------------------------
-PottsModel::~PottsModel() noexcept = default;
-
-//------------------------------------------------------------------------------
 Result<> PottsModel::operator()()
 {
-  auto& featureIds = m_DataStructure.getDataRefAs<DataArray<int32>>(m_InputValues->FeatureIdsArrayPath);
+  auto& featureIds = m_DataStructure.getDataRefAs<DataArray<int32>>(m_InputValues->feature_ids_array_path);
   const usize totalCells = featureIds.getNumberOfTuples();
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> mask;
-  if(m_InputValues->UseMask)
+  if(m_InputValues->use_mask)
   {
-    mask = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->MaskArrayPath);
+    mask = mask_compare_utilities::InstantiateMaskCompare(m_DataStructure, m_InputValues->mask_array_path);
   }
 
-  auto excludedArrayPaths = m_InputValues->IgnoredDataArrayPaths;
-  excludedArrayPaths.push_back(m_InputValues->FeatureIdsArrayPath);
-  if(m_InputValues->UseMask)
+  auto excludedArrayPaths = m_InputValues->ignored_data_array_paths;
+  excludedArrayPaths.push_back(m_InputValues->feature_ids_array_path);
+  if(m_InputValues->use_mask)
   {
-    excludedArrayPaths.push_back(m_InputValues->MaskArrayPath);
+    excludedArrayPaths.push_back(m_InputValues->mask_array_path);
   }
 
   std::vector<IDataArray*> propagatedArrays;
-  const auto cellArrayPaths = GetAllChildDataPaths(m_DataStructure, m_InputValues->FeatureIdsArrayPath.getParent(), DataObject::Type::DataArray, excludedArrayPaths);
+  const auto cellArrayPaths = GetAllChildDataPaths(m_DataStructure, m_InputValues->feature_ids_array_path.getParent(), DataObject::Type::DataArray, excludedArrayPaths);
   if(cellArrayPaths.has_value())
   {
     propagatedArrays.reserve(cellArrayPaths->size());
@@ -304,12 +301,12 @@ Result<> PottsModel::operator()()
 
   if(eligibleCellCount == 0)
   {
-    const std::string maskDescription = mask == nullptr ? "without a mask" : fmt::format("with the mask at path '{}'", m_InputValues->MaskArrayPath.toString());
+    const std::string maskDescription = mask == nullptr ? "without a mask" : fmt::format("with the mask at path '{}'", m_InputValues->mask_array_path.toString());
     return MakeErrorResult(k_NoEligibleCellsError, fmt::format("The 'Feature IDs' array at path '{}' has no nonzero cells that are eligible for selection {}.",
-                                                               m_InputValues->FeatureIdsArrayPath.toString(), maskDescription));
+                                                               m_InputValues->feature_ids_array_path.toString(), maskDescription));
   }
 
-  const DataPath imageGeometryPath = m_InputValues->FeatureIdsArrayPath.getParent().getParent();
+  const DataPath imageGeometryPath = m_InputValues->feature_ids_array_path.getParent().getParent();
   const auto& imageGeometry = m_DataStructure.getDataRefAs<ImageGeom>(imageGeometryPath);
   const auto imageDimensions = imageGeometry.getDimensions().toArray();
   if(std::count(imageDimensions.cbegin(), imageDimensions.cend(), 1) > 1)
@@ -318,25 +315,25 @@ Result<> PottsModel::operator()()
                                                                      imageGeometryPath.toString(), imageDimensions[0], imageDimensions[1], imageDimensions[2]));
   }
 
-  std::mt19937_64 generator(m_InputValues->SeedValue);
+  std::mt19937_64 generator(m_InputValues->seed_value);
   std::uniform_int_distribution<usize> siteDistribution(0, totalCells - 1);
-  SpinLattice lattice(imageGeometry, m_InputValues->Temperature, m_InputValues->PeriodicBoundaries, featureIds, mask.get(), generator);
+  SpinLattice lattice(imageGeometry, m_InputValues->temperature, m_InputValues->periodic_boundaries, featureIds, mask.get(), generator);
 
-  const usize iterationCount = static_cast<usize>(m_InputValues->Iterations);
+  const usize iterationCount = static_cast<usize>(m_InputValues->iterations);
   const usize maxTotalProgress = attemptsPerIteration > std::numeric_limits<usize>::max() / iterationCount ? std::numeric_limits<usize>::max() : iterationCount * attemptsPerIteration;
   ThrottledMessageHandler progressThrottle(m_MessageHandler);
   progressThrottle.reset(maxTotalProgress, "Coarsening");
   // The minimum batch reduces progress-reporting overhead on typical volumes. The percentage term keeps one-percent granularity on large volumes.
   const usize progressBatchSize = std::max<usize>(1024, attemptsPerIteration / 100);
 
-  for(int32 iteration = 0; iteration < m_InputValues->Iterations; iteration++)
+  for(int32 iteration = 0; iteration < m_InputValues->iterations; iteration++)
   {
     if(m_ShouldCancel)
     {
       return {};
     }
 
-    progressThrottle.trySendMessage(fmt::format("Iteration {} of {}, {} total flips so far", iteration + 1, m_InputValues->Iterations, lattice.totalFlips()));
+    progressThrottle.trySendMessage(fmt::format("Iteration {} of {}, {} total flips so far", iteration + 1, m_InputValues->iterations, lattice.totalFlips()));
     usize pendingProgress = 0;
 
     for(usize attemptIndex = 0; attemptIndex < attemptsPerIteration; attemptIndex++)
@@ -350,9 +347,9 @@ Result<> PottsModel::operator()()
       const std::optional<usize> donorCell = lattice.attemptFlip(currentCell);
       if(donorCell.has_value())
       {
-        for(IDataArray* propagatedArray : propagatedArrays)
+        for(IDataArray* propagatedArrayPtr : propagatedArrays)
         {
-          propagatedArray->copyTuple(*donorCell, currentCell);
+          propagatedArrayPtr->copyTuple(*donorCell, currentCell);
         }
       }
 

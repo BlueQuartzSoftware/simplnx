@@ -93,8 +93,8 @@ IFilter::UniquePointerType ComputeMDFFilter::clone() const
 }
 
 //------------------------------------------------------------------------------
-IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                                                         const ExecutionContext& executionContext) const
+IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
+                                                         const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   auto pCellEulerAnglesArrayPathValue = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
   auto pCellPhasesArrayPathValue = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
@@ -106,24 +106,24 @@ IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& da
 
   if(pHalfwidthValue <= 0.0f || pHalfwidthValue > 90.0f)
   {
-    return {MakeErrorResult<OutputActions>(-96500, fmt::format("Kernel halfwidth must be in (0, 90] degrees, got {}", pHalfwidthValue))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-96500, fmt::format("Kernel halfwidth must be in (0, 90] degrees, got {}", pHalfwidthValue))};
   }
   if(pNumCurvePointsValue < 2)
   {
-    return {MakeErrorResult<OutputActions>(-96501, fmt::format("Number of curve points must be at least 2, got {}", pNumCurvePointsValue))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-96501, fmt::format("Number of curve points must be at least 2, got {}", pNumCurvePointsValue))};
   }
 
   const auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
   usize numEnsembles = crystalStructuresRef.getNumberOfTuples();
   if(numEnsembles < 2)
   {
-    return {MakeErrorResult<OutputActions>(-96502, "Crystal Structures array must contain at least one ensemble beyond index 0")};
+    return {.output_actions = MakeErrorResult<OutputActions>(-96502, "Crystal Structures array must contain at least one ensemble beyond index 0")};
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pCellEulerAnglesArrayPathValue, pCellPhasesArrayPathValue, pFeatureIdsArrayPathValue});
   if(!tupleValidityCheck)
   {
-    return {MakeErrorResult<OutputActions>(-96503, fmt::format("Cell input arrays must have equal tuple counts.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-96503, fmt::format("Cell input arrays must have equal tuple counts.\n{}", tupleValidityCheck.error()))};
   }
 
   Result<OutputActions> resultOutputActions;
@@ -147,24 +147,24 @@ IFilter::PreflightResult ComputeMDFFilter::preflightImpl(const DataStructure& da
     }
   }
 
-  return {std::move(resultOutputActions)};
+  return {.output_actions = std::move(resultOutputActions)};
 }
 
 //------------------------------------------------------------------------------
-Result<> ComputeMDFFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler,
-                                       const std::atomic_bool& shouldCancel, const ExecutionContext& executionContext) const
+Result<> ComputeMDFFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
+                                       const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   ComputeMDFInputValues inputValues;
 
-  inputValues.ImageGeometryPath = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
-  inputValues.CellEulerAnglesArrayPath = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
-  inputValues.CellPhasesArrayPath = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
-  inputValues.FeatureIdsArrayPath = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
-  inputValues.CrystalStructuresArrayPath = filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key);
-  inputValues.OutputGroupPath = filterArgs.value<DataPath>(k_OutputGroupPath_Key);
-  inputValues.HalfwidthDegrees = filterArgs.value<float32>(k_Halfwidth_Key);
-  inputValues.NumCurvePoints = filterArgs.value<int32>(k_NumCurvePoints_Key);
-  inputValues.UseAreaWeights = filterArgs.value<bool>(k_UseAreaWeights_Key);
+  inputValues.image_geometry_path = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
+  inputValues.cell_euler_angles_array_path = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
+  inputValues.cell_phases_array_path = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
+  inputValues.feature_ids_array_path = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
+  inputValues.crystal_structures_array_path = filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key);
+  inputValues.output_group_path = filterArgs.value<DataPath>(k_OutputGroupPath_Key);
+  inputValues.halfwidth_degrees = filterArgs.value<float32>(k_Halfwidth_Key);
+  inputValues.num_curve_points = filterArgs.value<int32>(k_NumCurvePoints_Key);
+  inputValues.use_area_weights = filterArgs.value<bool>(k_UseAreaWeights_Key);
 
   return ComputeMDF(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

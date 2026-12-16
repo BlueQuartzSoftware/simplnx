@@ -20,6 +20,7 @@
 #include <EbsdLib/Orientation/Rodrigues.hpp>
 
 #include <cmath>
+#include <numbers>
 
 using namespace nx::core;
 
@@ -29,18 +30,18 @@ DataStructure CreateDataStructure()
 {
   DataStructure dataStructure;
 
-  auto* imageGeom = ImageGeom::Create(dataStructure, "ImageGeom");
-  imageGeom->setDimensions({4, 4, 1});
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
+  imageGeomPtr->setDimensions({4, 4, 1});
 
-  auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {16}, imageGeom->getId());
-  unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {16}, {3}, cellAM->getId());
-  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {16}, {1}, cellAM->getId());
-  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {16}, {1}, cellAM->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {16}, imageGeomPtr->getId());
+  unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {16}, {3}, cellAMPtr->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {16}, {1}, cellAMPtr->getId());
+  unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {16}, {1}, cellAMPtr->getId());
 
-  auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
-  (*crystalStructures)[0] = 999;
-  (*crystalStructures)[1] = 1;
+  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAMPtr->getId());
+  (*crystalStructuresPtr)[0] = 999;
+  (*crystalStructuresPtr)[1] = 1;
 
   return dataStructure;
 }
@@ -53,14 +54,14 @@ DataStructure CreateBicrystalDataStructure(bool splitFeatures)
 {
   DataStructure dataStructure;
 
-  auto* imageGeom = ImageGeom::Create(dataStructure, "ImageGeom");
-  imageGeom->setDimensions({8, 8, 1});
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
+  imageGeomPtr->setDimensions({8, 8, 1});
 
   const usize numCells = 64;
-  auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeom->getId());
-  auto* eulerAngles = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
-  auto* phases = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
-  auto* featureIds = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeomPtr->getId());
+  auto* eulerAnglesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAMPtr->getId());
+  auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAMPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAMPtr->getId());
 
   const auto fortyFiveDegrees = static_cast<float32>(45.0 * constants::k_PiOver180D);
   for(usize y = 0; y < 8; y++)
@@ -68,19 +69,19 @@ DataStructure CreateBicrystalDataStructure(bool splitFeatures)
     for(usize x = 0; x < 8; x++)
     {
       const usize cellIndex = y * 8 + x;
-      (*phases)[cellIndex] = 1;
+      (*phasesPtr)[cellIndex] = 1;
       const bool secondFeature = splitFeatures && (x >= 4);
-      (*featureIds)[cellIndex] = secondFeature ? 2 : 1;
-      (*eulerAngles)[cellIndex * 3 + 0] = secondFeature ? fortyFiveDegrees : 0.0f;
-      (*eulerAngles)[cellIndex * 3 + 1] = 0.0f;
-      (*eulerAngles)[cellIndex * 3 + 2] = 0.0f;
+      (*featureIdsPtr)[cellIndex] = secondFeature ? 2 : 1;
+      (*eulerAnglesPtr)[cellIndex * 3 + 0] = secondFeature ? fortyFiveDegrees : 0.0f;
+      (*eulerAnglesPtr)[cellIndex * 3 + 1] = 0.0f;
+      (*eulerAnglesPtr)[cellIndex * 3 + 2] = 0.0f;
     }
   }
 
-  auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
-  (*crystalStructures)[0] = 999;
-  (*crystalStructures)[1] = 1;
+  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAMPtr->getId());
+  (*crystalStructuresPtr)[0] = 999;
+  (*crystalStructuresPtr)[1] = 1;
 
   return dataStructure;
 }
@@ -96,20 +97,20 @@ DataStructure CreateSigma3TwinDataStructure()
 {
   DataStructure dataStructure;
 
-  auto* imageGeom = ImageGeom::Create(dataStructure, "ImageGeom");
-  imageGeom->setDimensions({8, 8, 1});
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeom");
+  imageGeomPtr->setDimensions({8, 8, 1});
 
   const usize numCells = 64;
-  auto* cellAM = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeom->getId());
-  auto* eulerAngles = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAM->getId());
-  auto* phases = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAM->getId());
-  auto* featureIds = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAM->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {numCells}, imageGeomPtr->getId());
+  auto* eulerAnglesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numCells}, {3}, cellAMPtr->getId());
+  auto* phasesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {numCells}, {1}, cellAMPtr->getId());
+  auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {numCells}, {1}, cellAMPtr->getId());
 
   // Feature 1: a deliberately non-identity, non-symmetric orientation.
   const ebsdlib::QuatD quat1 = ebsdlib::EulerDType(0.3, 0.4, 0.5).toQuaternion();
   // Sigma3 twin misorientation: 60 degrees about [111].
   const double sixtyDegrees = 60.0 * constants::k_PiOver180D;
-  const double invSqrt3 = 1.0 / std::sqrt(3.0);
+  const double invSqrt3 = 1.0 / std::numbers::sqrt3;
   const double s = std::sin(sixtyDegrees / 2.0);
   const ebsdlib::QuatD twinMiso(invSqrt3 * s, invSqrt3 * s, invSqrt3 * s, std::cos(sixtyDegrees / 2.0));
   // Choose feature-2 orientation q2 so that q1 * conj(q2) == twinMiso, i.e. q2 = conj(twinMiso) * q1.
@@ -122,20 +123,20 @@ DataStructure CreateSigma3TwinDataStructure()
     for(usize x = 0; x < 8; x++)
     {
       const usize cellIndex = y * 8 + x;
-      (*phases)[cellIndex] = 1;
+      (*phasesPtr)[cellIndex] = 1;
       const bool secondFeature = (x >= 4);
-      (*featureIds)[cellIndex] = secondFeature ? 2 : 1;
+      (*featureIdsPtr)[cellIndex] = secondFeature ? 2 : 1;
       const ebsdlib::EulerDType& e = secondFeature ? euler2 : euler1;
-      (*eulerAngles)[cellIndex * 3 + 0] = static_cast<float32>(e[0]);
-      (*eulerAngles)[cellIndex * 3 + 1] = static_cast<float32>(e[1]);
-      (*eulerAngles)[cellIndex * 3 + 2] = static_cast<float32>(e[2]);
+      (*eulerAnglesPtr)[cellIndex * 3 + 0] = static_cast<float32>(e[0]);
+      (*eulerAnglesPtr)[cellIndex * 3 + 1] = static_cast<float32>(e[1]);
+      (*eulerAnglesPtr)[cellIndex * 3 + 2] = static_cast<float32>(e[2]);
     }
   }
 
-  auto* ensembleAM = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeom->getId());
-  auto* crystalStructures = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAM->getId());
-  (*crystalStructures)[0] = 999;
-  (*crystalStructures)[1] = 1;
+  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* crystalStructuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAMPtr->getId());
+  (*crystalStructuresPtr)[0] = 999;
+  (*crystalStructuresPtr)[1] = 1;
 
   return dataStructure;
 }
@@ -224,7 +225,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Cubic bicrystal", "[OrientationAnaly
   // Independently compute the MDF bin that EbsdLib assigns the 45deg@[001] misorientation using
   // the SAME quaternion convention as the algorithm (miso = q1 * q2.conjugate()).
   auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  ebsdlib::LaueOps::Pointer cubicOps = orientationOps[1];
+  const ebsdlib::LaueOps::Pointer& cubicOps = orientationOps[1];
   const double fortyFiveDegrees = 45.0 * constants::k_PiOver180D;
   ebsdlib::QuatD quat1 = ebsdlib::EulerDType(0.0, 0.0, 0.0).toQuaternion();
   ebsdlib::QuatD quat2 = ebsdlib::EulerDType(fortyFiveDegrees, 0.0, 0.0).toQuaternion();
@@ -322,7 +323,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   DataPath angleDistPath = phaseGroupPath.createChildPath("Angle Distribution");
 
   auto orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  ebsdlib::LaueOps::Pointer cubicOps = orientationOps[1];
+  const ebsdlib::LaueOps::Pointer& cubicOps = orientationOps[1];
 
   // 1. The MDF array peak bin, folded to the fundamental zone, is a 60 degree / <111> misorientation.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath("MDF")));
@@ -346,7 +347,7 @@ TEST_CASE("OrientationAnalysis::ComputeMDF: Sigma3 twin peaks at 60/<111>", "[Or
   REQUIRE(peakAngleDeg > 56.0);
   REQUIRE(peakAngleDeg < 63.0);
   // Axis is <111>: all three |components| ~ 1/sqrt(3) = 0.577.
-  const double invSqrt3 = 1.0 / std::sqrt(3.0);
+  const double invSqrt3 = 1.0 / std::numbers::sqrt3;
   REQUIRE(std::abs(std::abs(peakAxisAngle[0]) - invSqrt3) < 0.1);
   REQUIRE(std::abs(std::abs(peakAxisAngle[1]) - invSqrt3) < 0.1);
   REQUIRE(std::abs(std::abs(peakAxisAngle[2]) - invSqrt3) < 0.1);

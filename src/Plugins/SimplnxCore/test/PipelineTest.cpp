@@ -112,14 +112,14 @@ public:
   }
 
 protected:
-  PreflightResult preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                                const ExecutionContext& executionContext) const override
+  PreflightResult preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const MessageHandler& /*messageHandler*/, const std::atomic_bool& /*shouldCancel*/,
+                                const ExecutionContext& /*executionContext*/) const override
   {
     return {};
   }
 
-  Result<> executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                       const ExecutionContext& executionContext) const override
+  Result<> executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
+                       const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
   {
     return {};
   }
@@ -146,7 +146,7 @@ Result<Arguments> ConvertLegacyTestFilter(const nlohmann::json& json)
   Result<Arguments> result{std::move(args)};
   if(mode == "warning")
   {
-    result.warnings().push_back(Warning{k_LegacyConversionWarning, "The test converter accepted a tolerated legacy value."});
+    result.warnings().push_back(Warning{.code = k_LegacyConversionWarning, .message = "The test converter accepted a tolerated legacy value."});
   }
   return result;
 }
@@ -162,7 +162,7 @@ public:
 
   SIMPLMapType getSimplToSimplnxMap() const override
   {
-    return {{k_LegacyConversionSimplId, {k_LegacyConversionFilterId, ConvertLegacyTestFilter}}};
+    return {{k_LegacyConversionSimplId, {.simplnx_uuid = k_LegacyConversionFilterId, .convert_json = ConvertLegacyTestFilter}}};
   }
 };
 
@@ -279,13 +279,13 @@ TEST_CASE("PipelineTest: Invalid SIMPL conversion creates a visible unknown filt
 
   Pipeline& pipeline = pipelineResult.value();
   REQUIRE(pipeline.size() == 1);
-  auto* pipelineFilter = dynamic_cast<PipelineFilter*>(pipeline.at(0));
-  REQUIRE(pipelineFilter != nullptr);
-  REQUIRE(pipelineFilter->getFilter() == nullptr);
-  REQUIRE(pipelineFilter->getArguments().empty());
+  auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipeline.at(0));
+  REQUIRE(pipelineFilterPtr != nullptr);
+  REQUIRE(pipelineFilterPtr->getFilter() == nullptr);
+  REQUIRE(pipelineFilterPtr->getArguments().empty());
   REQUIRE_FALSE(LegacyConversionTestFilter().getDefaultArguments().empty());
-  CHECK(pipelineFilter->getComments().find("Legacy Conversion Human Name") != std::string::npos);
-  CHECK(pipelineFilter->getComments().find("The test converter rejected its legacy parameters.") != std::string::npos);
+  CHECK(pipelineFilterPtr->getComments().find("Legacy Conversion Human Name") != std::string::npos);
+  CHECK(pipelineFilterPtr->getComments().find("The test converter rejected its legacy parameters.") != std::string::npos);
 }
 
 TEST_CASE("PipelineTest: SIMPL conversion warnings reach the pipeline caller")
@@ -306,10 +306,10 @@ TEST_CASE("PipelineTest: SIMPL conversion warnings reach the pipeline caller")
   CHECK(pipelineResult.warnings()[0].code == k_LegacyConversionWarning);
   CHECK(pipelineResult.warnings()[0].message == "The test converter accepted a tolerated legacy value.");
 
-  auto* pipelineFilter = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
-  REQUIRE(pipelineFilter != nullptr);
-  REQUIRE(pipelineFilter->getFilter() != nullptr);
-  CHECK(pipelineFilter->getArguments().value<float32>(k_LegacyValueKey) == k_LegacyConvertedValue);
+  auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
+  REQUIRE(pipelineFilterPtr != nullptr);
+  REQUIRE(pipelineFilterPtr->getFilter() != nullptr);
+  CHECK(pipelineFilterPtr->getArguments().value<float32>(k_LegacyValueKey) == k_LegacyConvertedValue);
 }
 
 TEST_CASE("PipelineTest: SIMPL converter exceptions create a visible unknown filter")
@@ -322,11 +322,11 @@ TEST_CASE("PipelineTest: SIMPL converter exceptions create a visible unknown fil
     REQUIRE_NOTHROW(pipelineResult = Pipeline::FromSIMPLJson(CreateLegacyConversionPipeline("json_exception"), &filterList));
     SIMPLNX_RESULT_REQUIRE_VALID(pipelineResult);
 
-    auto* pipelineFilter = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
-    REQUIRE(pipelineFilter != nullptr);
-    REQUIRE(pipelineFilter->getFilter() == nullptr);
-    CHECK(pipelineFilter->getComments().find("Legacy Conversion Human Name") != std::string::npos);
-    CHECK(pipelineFilter->getComments().find("MissingLegacyValue") != std::string::npos);
+    auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
+    REQUIRE(pipelineFilterPtr != nullptr);
+    REQUIRE(pipelineFilterPtr->getFilter() == nullptr);
+    CHECK(pipelineFilterPtr->getComments().find("Legacy Conversion Human Name") != std::string::npos);
+    CHECK(pipelineFilterPtr->getComments().find("MissingLegacyValue") != std::string::npos);
   }
 
   SECTION("standard exception falls back to the legacy UUID")
@@ -335,11 +335,11 @@ TEST_CASE("PipelineTest: SIMPL converter exceptions create a visible unknown fil
     REQUIRE_NOTHROW(pipelineResult = Pipeline::FromSIMPLJson(CreateLegacyConversionPipeline("std_exception", false), &filterList));
     SIMPLNX_RESULT_REQUIRE_VALID(pipelineResult);
 
-    auto* pipelineFilter = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
-    REQUIRE(pipelineFilter != nullptr);
-    REQUIRE(pipelineFilter->getFilter() == nullptr);
-    CHECK(pipelineFilter->getComments().find(k_LegacyConversionSimplId.str()) != std::string::npos);
-    CHECK(pipelineFilter->getComments().find("The test converter threw a standard exception.") != std::string::npos);
+    auto* pipelineFilterPtr = dynamic_cast<PipelineFilter*>(pipelineResult.value().at(0));
+    REQUIRE(pipelineFilterPtr != nullptr);
+    REQUIRE(pipelineFilterPtr->getFilter() == nullptr);
+    CHECK(pipelineFilterPtr->getComments().find(k_LegacyConversionSimplId.str()) != std::string::npos);
+    CHECK(pipelineFilterPtr->getComments().find("The test converter threw a standard exception.") != std::string::npos);
   }
 }
 

@@ -49,43 +49,43 @@ template <typename T>
 DataArray<T>& CreateArray(DataStructure& dataStructure, const DataPath& path, const ShapeType& tupleShape, const ShapeType& componentShape, const std::vector<T>& values, DataObject::IdType parentId)
 {
   auto store = data_store_utilities::CreateDataStore<T>(dataStructure, path, tupleShape, componentShape);
-  auto* array = DataArray<T>::Create(dataStructure, path.getTargetName(), store, parentId);
-  REQUIRE(array != nullptr);
-  REQUIRE(values.size() == array->getSize());
-  std::copy(values.cbegin(), values.cend(), array->begin());
-  return *array;
+  auto* arrayPtr = DataArray<T>::Create(dataStructure, path.getTargetName(), store, parentId);
+  REQUIRE(arrayPtr != nullptr);
+  REQUIRE(values.size() == arrayPtr->getSize());
+  std::copy(values.cbegin(), values.cend(), arrayPtr->begin());
+  return *arrayPtr;
 }
 
 DataStructure CreateDataStructure()
 {
   DataStructure dataStructure;
-  auto* imageGeom = ImageGeom::Create(dataStructure, k_SourceGeomPath.getTargetName());
-  REQUIRE(imageGeom != nullptr);
-  imageGeom->setDimensions({2, 2, 1});
-  REQUIRE(imageGeom->setSpacing({2.0F, 3.0F, 4.0F}).valid());
-  REQUIRE(imageGeom->setOrigin({5.0F, 6.0F, 7.0F}).valid());
-  imageGeom->setUnits(IGeometry::LengthUnit::Micrometer);
+  auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_SourceGeomPath.getTargetName());
+  REQUIRE(imageGeomPtr != nullptr);
+  imageGeomPtr->setDimensions({2, 2, 1});
+  REQUIRE(imageGeomPtr->setSpacing({2.0F, 3.0F, 4.0F}).valid());
+  REQUIRE(imageGeomPtr->setOrigin({5.0F, 6.0F, 7.0F}).valid());
+  imageGeomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
 
   const ShapeType cellShape = {1, 2, 2};
-  auto* cellData = AttributeMatrix::Create(dataStructure, k_SourceCellDataPath.getTargetName(), cellShape, imageGeom->getId());
-  REQUIRE(cellData != nullptr);
-  imageGeom->setCellData(*cellData);
-  CreateArray<float32>(dataStructure, k_SourceCellEulerPath, cellShape, {3}, {0.0F, 0.0F, 0.0F, 0.1F, 0.2F, 0.3F, 0.4F, 0.5F, 0.6F, 0.7F, 0.8F, 0.9F}, cellData->getId());
-  CreateArray<int32>(dataStructure, k_SourceCellPhasesPath, cellShape, {1}, {1, 1, 2, 2}, cellData->getId());
-  CreateArray<int32>(dataStructure, k_SourceFeatureIdsPath, cellShape, {1}, {0, 1, 2, 2}, cellData->getId());
-  CreateArray<float32>(dataStructure, k_SourceUnrelatedPath, cellShape, {1}, {9.0F, 8.0F, 7.0F, 6.0F}, cellData->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_SourceCellDataPath.getTargetName(), cellShape, imageGeomPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  imageGeomPtr->setCellData(*cellDataPtr);
+  CreateArray<float32>(dataStructure, k_SourceCellEulerPath, cellShape, {3}, {0.0F, 0.0F, 0.0F, 0.1F, 0.2F, 0.3F, 0.4F, 0.5F, 0.6F, 0.7F, 0.8F, 0.9F}, cellDataPtr->getId());
+  CreateArray<int32>(dataStructure, k_SourceCellPhasesPath, cellShape, {1}, {1, 1, 2, 2}, cellDataPtr->getId());
+  CreateArray<int32>(dataStructure, k_SourceFeatureIdsPath, cellShape, {1}, {0, 1, 2, 2}, cellDataPtr->getId());
+  CreateArray<float32>(dataStructure, k_SourceUnrelatedPath, cellShape, {1}, {9.0F, 8.0F, 7.0F, 6.0F}, cellDataPtr->getId());
 
   const ShapeType featureShape = {3};
-  auto* featureData = AttributeMatrix::Create(dataStructure, k_SourceFeatureDataPath.getTargetName(), featureShape, imageGeom->getId());
-  REQUIRE(featureData != nullptr);
-  CreateArray<float32>(dataStructure, k_SourceFeatureEulerPath, featureShape, {3}, {0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F, 1.25F, 1.5F}, featureData->getId());
-  CreateArray<int32>(dataStructure, k_SourceFeaturePhasesPath, featureShape, {1}, {0, 1, 2}, featureData->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_SourceFeatureDataPath.getTargetName(), featureShape, imageGeomPtr->getId());
+  REQUIRE(featureDataPtr != nullptr);
+  CreateArray<float32>(dataStructure, k_SourceFeatureEulerPath, featureShape, {3}, {0.0F, 0.0F, 0.0F, 0.25F, 0.5F, 0.75F, 1.0F, 1.25F, 1.5F}, featureDataPtr->getId());
+  CreateArray<int32>(dataStructure, k_SourceFeaturePhasesPath, featureShape, {1}, {0, 1, 2}, featureDataPtr->getId());
 
   const ShapeType ensembleShape = {3};
-  auto* ensembleData = AttributeMatrix::Create(dataStructure, k_SourceEnsembleDataPath.getTargetName(), ensembleShape, imageGeom->getId());
-  REQUIRE(ensembleData != nullptr);
-  auto* phaseNames = StringArray::CreateWithValues(dataStructure, k_SourcePhaseNamesPath.getTargetName(), ensembleShape, {"Unknown", "Ferrite", "Austenite"}, ensembleData->getId());
-  REQUIRE(phaseNames != nullptr);
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_SourceEnsembleDataPath.getTargetName(), ensembleShape, imageGeomPtr->getId());
+  REQUIRE(ensembleDataPtr != nullptr);
+  auto* phaseNamesPtr = StringArray::CreateWithValues(dataStructure, k_SourcePhaseNamesPath.getTargetName(), ensembleShape, {"Unknown", "Ferrite", "Austenite"}, ensembleDataPtr->getId());
+  REQUIRE(phaseNamesPtr != nullptr);
   return dataStructure;
 }
 

@@ -25,65 +25,65 @@ namespace
 {
 std::optional<float64> UnitScaleToMeters(IGeometry::LengthUnit unit)
 {
-  using LengthUnit = IGeometry::LengthUnit;
+  using LengthUnitType = IGeometry::LengthUnit;
   switch(unit)
   {
-  case LengthUnit::Yoctometer:
+  case LengthUnitType::Yoctometer:
     return 1.0e-24;
-  case LengthUnit::Zeptometer:
+  case LengthUnitType::Zeptometer:
     return 1.0e-21;
-  case LengthUnit::Attometer:
+  case LengthUnitType::Attometer:
     return 1.0e-18;
-  case LengthUnit::Femtometer:
+  case LengthUnitType::Femtometer:
     return 1.0e-15;
-  case LengthUnit::Picometer:
+  case LengthUnitType::Picometer:
     return 1.0e-12;
-  case LengthUnit::Nanometer:
+  case LengthUnitType::Nanometer:
     return 1.0e-9;
-  case LengthUnit::Micrometer:
+  case LengthUnitType::Micrometer:
     return 1.0e-6;
-  case LengthUnit::Millimeter:
+  case LengthUnitType::Millimeter:
     return 1.0e-3;
-  case LengthUnit::Centimeter:
+  case LengthUnitType::Centimeter:
     return 1.0e-2;
-  case LengthUnit::Decimeter:
+  case LengthUnitType::Decimeter:
     return 1.0e-1;
-  case LengthUnit::Meter:
+  case LengthUnitType::Meter:
     return 1.0;
-  case LengthUnit::Decameter:
+  case LengthUnitType::Decameter:
     return 1.0e1;
-  case LengthUnit::Hectometer:
+  case LengthUnitType::Hectometer:
     return 1.0e2;
-  case LengthUnit::Kilometer:
+  case LengthUnitType::Kilometer:
     return 1.0e3;
-  case LengthUnit::Megameter:
+  case LengthUnitType::Megameter:
     return 1.0e6;
-  case LengthUnit::Gigameter:
+  case LengthUnitType::Gigameter:
     return 1.0e9;
-  case LengthUnit::Terameter:
+  case LengthUnitType::Terameter:
     return 1.0e12;
-  case LengthUnit::Petameter:
+  case LengthUnitType::Petameter:
     return 1.0e15;
-  case LengthUnit::Exameter:
+  case LengthUnitType::Exameter:
     return 1.0e18;
-  case LengthUnit::Zettameter:
+  case LengthUnitType::Zettameter:
     return 1.0e21;
-  case LengthUnit::Yottameter:
+  case LengthUnitType::Yottameter:
     return 1.0e24;
-  case LengthUnit::Angstrom:
+  case LengthUnitType::Angstrom:
     return 1.0e-10;
-  case LengthUnit::Mil:
+  case LengthUnitType::Mil:
     return 2.54e-5;
-  case LengthUnit::Inch:
+  case LengthUnitType::Inch:
     return 2.54e-2;
-  case LengthUnit::Foot:
+  case LengthUnitType::Foot:
     return 3.048e-1;
-  case LengthUnit::Mile:
+  case LengthUnitType::Mile:
     return 1609.344;
-  case LengthUnit::Fathom:
+  case LengthUnitType::Fathom:
     return 1.8288;
-  case LengthUnit::Unspecified:
-  case LengthUnit::Unknown:
+  case LengthUnitType::Unspecified:
+  case LengthUnitType::Unknown:
     return std::nullopt;
   }
   return std::nullopt;
@@ -200,8 +200,8 @@ IFilter::UniquePointerType WriteDAMASKDREAM3DFileFilter::clone() const
   return std::make_unique<WriteDAMASKDREAM3DFileFilter>();
 }
 
-IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& messageHandler,
-                                                                     const std::atomic_bool& shouldCancel, const ExecutionContext& executionContext) const
+IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
+                                                                     const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   const auto outputFile = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputFile_Key);
   if(outputFile.empty())
@@ -227,7 +227,7 @@ IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataS
   auto scaleResult = ResolveScaleToMeters(imageGeom.getUnits(), filterArgs.value<float64>(k_ScaleToMeters_Key));
   if(scaleResult.invalid())
   {
-    return {ConvertInvalidResult<OutputActions>(std::move(scaleResult))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(scaleResult))};
   }
 
   Result<> validationResult;
@@ -261,7 +261,7 @@ IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataS
   }
   if(validationResult.invalid())
   {
-    return {ConvertResultTo<OutputActions>(std::move(validationResult), {})};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(validationResult), {})};
   }
 
   if(filterArgs.value<bool>(k_WritePhaseNames_Key))
@@ -280,11 +280,11 @@ IFilter::PreflightResult WriteDAMASKDREAM3DFileFilter::preflightImpl(const DataS
   updatedValues.push_back(
       {"Canonical Output", representation == 0 ? "DataContainer/CellData/{EulerAngles, Phases}" : "DataContainer/CellData/FeatureIds and DataContainer/CellFeatureData/{EulerAngles, Phases}"});
   updatedValues.push_back({"Output Geometry in Meters", geometry_helpers::description::GenerateGeometryInfo(imageGeom.getDimensions(), spacing, origin, IGeometry::LengthUnit::Meter)});
-  return {Result<OutputActions>{}, std::move(updatedValues)};
+  return {.output_actions = Result<OutputActions>{}, .output_values = std::move(updatedValues)};
 }
 
-Result<> WriteDAMASKDREAM3DFileFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* pipelineNode, const MessageHandler& messageHandler,
-                                                   const std::atomic_bool& shouldCancel, const ExecutionContext& executionContext) const
+Result<> WriteDAMASKDREAM3DFileFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
+                                                   const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   const DataPath geometryPath = filterArgs.value<DataPath>(k_ImageGeometryPath_Key);
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geometryPath);
@@ -295,18 +295,18 @@ Result<> WriteDAMASKDREAM3DFileFilter::executeImpl(DataStructure& dataStructure,
   }
 
   WriteDAMASKDREAM3DFileInputValues inputValues;
-  inputValues.OutputFile = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputFile_Key);
-  inputValues.UseCompression = filterArgs.value<bool>(k_UseCompression_Key);
-  inputValues.CompressionLevel = filterArgs.value<int32>(k_CompressionLevel_Key);
-  inputValues.Representation = filterArgs.value<ChoicesParameter::ValueType>(k_Representation_Key);
-  inputValues.WritePhaseNames = filterArgs.value<bool>(k_WritePhaseNames_Key);
-  inputValues.ScaleToMeters = scaleResult.value();
-  inputValues.ImageGeometryPath = geometryPath;
-  inputValues.CellEulerAnglesArrayPath = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
-  inputValues.CellPhasesArrayPath = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
-  inputValues.FeatureIdsArrayPath = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
-  inputValues.FeatureEulerAnglesArrayPath = filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key);
-  inputValues.FeaturePhasesArrayPath = filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key);
-  inputValues.PhaseNamesArrayPath = filterArgs.value<DataPath>(k_PhaseNamesArrayPath_Key);
+  inputValues.output_file = filterArgs.value<FileSystemPathParameter::ValueType>(k_OutputFile_Key);
+  inputValues.use_compression = filterArgs.value<bool>(k_UseCompression_Key);
+  inputValues.compression_level = filterArgs.value<int32>(k_CompressionLevel_Key);
+  inputValues.representation = filterArgs.value<ChoicesParameter::ValueType>(k_Representation_Key);
+  inputValues.write_phase_names = filterArgs.value<bool>(k_WritePhaseNames_Key);
+  inputValues.scale_to_meters = scaleResult.value();
+  inputValues.image_geometry_path = geometryPath;
+  inputValues.cell_euler_angles_array_path = filterArgs.value<DataPath>(k_CellEulerAnglesArrayPath_Key);
+  inputValues.cell_phases_array_path = filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key);
+  inputValues.feature_ids_array_path = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
+  inputValues.feature_euler_angles_array_path = filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key);
+  inputValues.feature_phases_array_path = filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key);
+  inputValues.phase_names_array_path = filterArgs.value<DataPath>(k_PhaseNamesArrayPath_Key);
   return WriteDAMASKDREAM3DFile(dataStructure, messageHandler, shouldCancel, &inputValues)();
 }

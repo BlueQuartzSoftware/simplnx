@@ -26,23 +26,20 @@ ComputeMDF::ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandl
 }
 
 // -----------------------------------------------------------------------------
-ComputeMDF::~ComputeMDF() noexcept = default;
-
-// -----------------------------------------------------------------------------
 Result<> ComputeMDF::operator()()
 {
-  const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->ImageGeometryPath);
+  const auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
   SizeVec3Type dims = imageGeom.getDimensions();
   FloatVec3Type spacing = imageGeom.getSpacing();
 
-  const auto& eulerAnglesRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->CellEulerAnglesArrayPath).getDataStoreRef();
-  const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->CellPhasesArrayPath).getDataStoreRef();
-  const auto& featureIdsRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->FeatureIdsArrayPath).getDataStoreRef();
-  const auto& crystalStructuresRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->CrystalStructuresArrayPath).getDataStoreRef();
+  const auto& eulerAnglesRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_euler_angles_array_path).getDataStoreRef();
+  const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getDataStoreRef();
+  const auto& featureIdsRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getDataStoreRef();
+  const auto& crystalStructuresRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path).getDataStoreRef();
 
   std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
   const usize numEnsembles = crystalStructuresRef.getNumberOfTuples();
-  const double halfwidth = static_cast<double>(m_InputValues->HalfwidthDegrees) * constants::k_PiOver180D;
+  const double halfwidth = static_cast<double>(m_InputValues->halfwidth_degrees) * constants::k_PiOver180D;
 
   // One misorientation KDE per valid ensemble/phase (ensemble 0 is the unused "invalid" phase).
   std::vector<std::unique_ptr<ebsdlib::MisorientationKDE>> kdes(numEnsembles);
@@ -98,7 +95,7 @@ Result<> ComputeMDF::operator()()
           // Using conj(q1)*q2 here computes the misorientation in the crystal frame instead, which the MDF
           // fundamental-zone folding (getMDFFZRod/getMisoBin) mis-reduces, smearing the true correlation.
           ebsdlib::QuatD misoQuat = quat1 * quat2.conjugate();
-          double weight = m_InputValues->UseAreaWeights ? faceAreas[axis] : 1.0;
+          double weight = m_InputValues->use_area_weights ? faceAreas[axis] : 1.0;
           kdes[phase]->addMisorientation(misoQuat, weight);
         }
       }
@@ -108,7 +105,7 @@ Result<> ComputeMDF::operator()()
   // Per-phase evaluation and output.
   for(usize ensembleIndex = 1; ensembleIndex < numEnsembles; ensembleIndex++)
   {
-    DataPath phaseGroupPath = m_InputValues->OutputGroupPath.createChildPath(PhaseGroupName(static_cast<int32>(ensembleIndex)));
+    DataPath phaseGroupPath = m_InputValues->output_group_path.createChildPath(PhaseGroupName(static_cast<int32>(ensembleIndex)));
     auto& mdfArrayRef = m_DataStructure.getDataRefAs<Float64ArrayType>(phaseGroupPath.createChildPath(k_MDFArrayName));
     ebsdlib::MisorientationKDE& kde = *kdes[ensembleIndex];
     kde.finalize();
@@ -129,7 +126,7 @@ Result<> ComputeMDF::operator()()
       m_MessageHandler.sendWarningMessage(fmt::format("Phase {}: no same-phase feature boundaries found; MDF left as zeros", ensembleIndex));
       mdfArrayRef.fill(0.0);
       // Still emit the angle axis and the Mackenzie (random) reference, with a zero measured density.
-      auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->NumCurvePoints));
+      auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->num_curve_points));
       for(usize i = 0; i < curve.Angles.size(); i++)
       {
         anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;
@@ -158,7 +155,7 @@ Result<> ComputeMDF::operator()()
     }
 
     m_MessageHandler.sendInfoMessage(fmt::format("Phase {}: computing angle distribution curve", ensembleIndex));
-    auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->NumCurvePoints));
+    auto curve = kde.computeAngleCurve(static_cast<usize>(m_InputValues->num_curve_points));
     for(usize i = 0; i < curve.Angles.size(); i++)
     {
       anglesRef[i] = curve.Angles[i] * constants::k_180OverPiD;

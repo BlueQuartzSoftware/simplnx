@@ -25,15 +25,15 @@ inline std::string PhaseGroupName(int32 p)
 
 struct ORIENTATIONANALYSIS_EXPORT ComputeMDFInputValues
 {
-  DataPath ImageGeometryPath;
-  DataPath CellEulerAnglesArrayPath;
-  DataPath CellPhasesArrayPath;
-  DataPath FeatureIdsArrayPath;
-  DataPath CrystalStructuresArrayPath;
-  DataPath OutputGroupPath;
-  float32 HalfwidthDegrees;
-  int32 NumCurvePoints;
-  bool UseAreaWeights;
+  DataPath image_geometry_path;
+  DataPath cell_euler_angles_array_path;
+  DataPath cell_phases_array_path;
+  DataPath feature_ids_array_path;
+  DataPath crystal_structures_array_path;
+  DataPath output_group_path;
+  float32 halfwidth_degrees;
+  int32 num_curve_points;
+  bool use_area_weights;
 };
 
 /**
@@ -45,7 +45,7 @@ class ORIENTATIONANALYSIS_EXPORT ComputeMDF
 {
 public:
   ComputeMDF(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ComputeMDFInputValues* inputValues);
-  ~ComputeMDF() noexcept;
+  ~ComputeMDF() noexcept = default;
 
   ComputeMDF(const ComputeMDF&) = delete;
   ComputeMDF(ComputeMDF&&) noexcept = delete;

@@ -15,19 +15,19 @@ namespace nx::core
  */
 struct SIMPLNXCORE_EXPORT WriteDAMASKDREAM3DFileInputValues
 {
-  std::filesystem::path OutputFile;
-  bool UseCompression = true;
-  int32 CompressionLevel = 5;
-  uint64 Representation = 0;
-  bool WritePhaseNames = false;
-  float64 ScaleToMeters = 1.0;
-  DataPath ImageGeometryPath;
-  DataPath CellEulerAnglesArrayPath;
-  DataPath CellPhasesArrayPath;
-  DataPath FeatureIdsArrayPath;
-  DataPath FeatureEulerAnglesArrayPath;
-  DataPath FeaturePhasesArrayPath;
-  DataPath PhaseNamesArrayPath;
+  std::filesystem::path output_file;
+  bool use_compression = true;
+  int32 compression_level = 5;
+  uint64 representation = 0;
+  bool write_phase_names = false;
+  float64 scale_to_meters = 1.0;
+  DataPath image_geometry_path;
+  DataPath cell_euler_angles_array_path;
+  DataPath cell_phases_array_path;
+  DataPath feature_ids_array_path;
+  DataPath feature_euler_angles_array_path;
+  DataPath feature_phases_array_path;
+  DataPath phase_names_array_path;
 };
 
 /**
@@ -46,7 +46,7 @@ public:
    */
   WriteDAMASKDREAM3DFile(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, WriteDAMASKDREAM3DFileInputValues* inputValues);
 
-  ~WriteDAMASKDREAM3DFile() noexcept;
+  ~WriteDAMASKDREAM3DFile() noexcept = default;
 
   WriteDAMASKDREAM3DFile(const WriteDAMASKDREAM3DFile&) = delete;
   WriteDAMASKDREAM3DFile(WriteDAMASKDREAM3DFile&&) noexcept = delete;
