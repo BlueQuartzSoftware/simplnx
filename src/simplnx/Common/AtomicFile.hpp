@@ -72,10 +72,19 @@ public:
    */
   [[nodiscard]] std::filesystem::path tempFilePath() const;
 
-  /** @brief Installs the application's observer without extending its lifetime between commits. */
+  /**
+   * @brief Installs the application's observer without extending its lifetime between commits.
+   *
+   * Registration does not wait for a commit in progress, so a commit callback can create the Application.
+   * The observer takes part from the next commit on.
+   */
   static void SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer);
 
-  /** @brief Receives the destination, its previous identity (null for a new file) and the verified final identity. */
+  /**
+   * @brief Receives the destination, its previous identity and the verified final identity.
+   *
+   * The previous identity is null for a new file and when no observer is registered.
+   */
   using CommitCallback = std::function<Result<>(const std::filesystem::path&, const FileIdentity*, const FileIdentity&)>;
 
   /**
@@ -85,8 +94,7 @@ public:
    * @return Success or a filesystem error. The temporary file may be missing (-15781)
    * or inaccessible (-15785). Error -15782 reports a failed replacement.
    * A flush or identity error can stop the save before the rename. If a manager
-   * cannot release the destination, the save fails with -93811. A successful
-   * rename with an unverifiable destination returns a warning.
+   * cannot release the destination, the save fails with -93811.
    * @post Failures before a rename and definite refusals leave the destination unchanged. A rename error on a network
    * filesystem may leave the final state uncertain. The diagnostic states preservation only when known.
    * Check the destination before retrying an uncertain failure. Any remaining temporary
@@ -97,9 +105,12 @@ public:
 
   /**
    * @brief Runs the callback after a verified rename and before releasing readers.
+   *
+   * After the rename, the installed file must match the staged file in size and modification time,
+   * and in volume and file ID where both are stable. The creation time is not compared because a rename can change it.
    * @pre The callback and observer must not commit another file.
-   * @return A verification failure skips the callback and adds a warning. A callback error is
-   * returned to the caller. Neither outcome rolls back a successful rename.
+   * @return A verification failure skips the callback and adds a warning (-93812 if the installed file cannot be read,
+   * -93813 if it does not match). A callback error is returned to the caller. Neither outcome rolls back a successful rename.
    */
   [[nodiscard]] Result<> commit(const CommitCallback& callback);
 
