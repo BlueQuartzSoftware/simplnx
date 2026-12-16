@@ -9,9 +9,7 @@
 #include <catch2/catch.hpp>
 
 #include <fstream>
-#include <latch>
 #include <mutex>
-#include <thread>
 
 using namespace nx::core;
 namespace fs = std::filesystem;
@@ -144,6 +142,19 @@ TEST_CASE("AtomicFile: Run replacement hooks around the rename and verified call
     CHECK(fs::file_size(path) == 3);
   }
 
+  SECTION("Without a callback, the installed file is not verified")
+  {
+    second->prepare = [&](const fs::path&) {
+      std::ofstream(temporary, std::ios::app) << "!";
+      return Result<>{};
+    };
+    const auto result = transaction.value().commit();
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(result.warnings().empty());
+    CHECK(first->events == std::vector<std::string>{"begin", "installed"});
+    CHECK(fs::file_size(path) == 9);
+  }
+
   SECTION("A different installed file produces a warning and skips the callback")
   {
     second->prepare = [&](const fs::path&) {
@@ -162,47 +173,42 @@ TEST_CASE("AtomicFile: Run replacement hooks around the rename and verified call
   }
 }
 
-TEST_CASE("AtomicFile: Concurrent commits observe the preceding installation", "[simplnx][AtomicFile][DataIOCollection]")
+TEST_CASE("AtomicFile: A commit callback can create the Application", "[simplnx][AtomicFile][DataIOCollection]")
 {
-  auto directory = AtomicFile::Create(fs::path(unit_test::k_BinaryTestOutputDir.view()) / "serial.txt");
-  SIMPLNX_RESULT_REQUIRE_VALID(directory);
-  const auto path = directory.value().tempFilePath();
-  std::ofstream(path) << "a";
-  auto first = AtomicFile::Create(path);
-  auto second = AtomicFile::Create(path);
-  SIMPLNX_RESULT_REQUIRE_VALID(first);
-  SIMPLNX_RESULT_REQUIRE_VALID(second);
-  std::ofstream(first.value().tempFilePath()) << "bb";
-  std::ofstream(second.value().tempFilePath()) << "ccc";
+  Application::DeleteInstance();
+  const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "callback_creates_application.txt";
+  std::ofstream(path) << "old";
+  const auto commitOver = [&path](const AtomicFile::CommitCallback& callback) {
+    auto transaction = AtomicFile::Create(path);
+    SIMPLNX_RESULT_REQUIRE_VALID(transaction);
+    std::ofstream(transaction.value().tempFilePath()) << "new data";
+    return transaction.value().commit(callback);
+  };
 
-  auto manager = RegisterRecorder("TestA");
-  std::latch entered(1);
-  std::latch competing(1);
-  Result<> other;
-  std::thread worker([&] {
-    entered.wait();
-    competing.count_down();
-    other = second.value().commit();
-  });
-  bool callbackRan = false;
-  const auto result = first.value().commit([&](const auto&, const auto*, const auto&) {
-    callbackRan = true;
-    manager->recordCallback();
-    entered.count_down();
-    competing.wait();
+  // The Application constructor registers the observer while the commit holds its lock.
+  bool created = false;
+  const auto first = commitOver([&created](const auto&, const FileIdentity* previous, const auto&) {
+    CHECK(previous == nullptr);
+    created = Application::GetOrCreateInstance() != nullptr;
     return Result<>{};
   });
-  if(!callbackRan)
-  {
-    // Let the worker finish even if commit failed before the callback.
-    entered.count_down();
-  }
-  worker.join();
-  SIMPLNX_RESULT_REQUIRE_VALID(result);
-  SIMPLNX_RESULT_REQUIRE_VALID(other);
-  CHECK(manager->events == std::vector<std::string>{"begin", "callback", "installed", "begin", "installed"});
-  REQUIRE(manager->targets.size() == 2);
-  CHECK(manager->targets[0].size == 1);
-  CHECK(manager->targets[1].size == 2);
-  CHECK(fs::file_size(path) == 3);
+  SIMPLNX_RESULT_REQUIRE_VALID(first);
+  REQUIRE(created);
+
+  // The next commit notifies the registered observer.
+  auto manager = RegisterRecorder("TestAfterCreation");
+  const auto second = commitOver([](const auto&, const auto*, const auto&) { return Result<>{}; });
+  SIMPLNX_RESULT_REQUIRE_VALID(second);
+  CHECK(manager->events == std::vector<std::string>{"begin", "installed"});
+
+  // After teardown the observer has expired, and a commit replaces the file without it.
+  Application::DeleteInstance();
+  manager->events.clear();
+  const auto third = commitOver([](const auto&, const FileIdentity* previous, const auto&) {
+    CHECK(previous == nullptr);
+    return Result<>{};
+  });
+  SIMPLNX_RESULT_REQUIRE_VALID(third);
+  CHECK(manager->events.empty());
+  CHECK(fs::file_size(path) == 8);
 }

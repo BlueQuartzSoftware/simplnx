@@ -35,7 +35,10 @@ namespace fs = std::filesystem;
 
 namespace
 {
+// Serializes replacements so that an observer sees one begin/end pair at a time.
 std::mutex ReplacementMutex;
+// Guards only the registration. A commit callback can register an observer without waiting for ReplacementMutex.
+std::mutex ObserverMutex;
 std::weak_ptr<IFileReplacementObserver> ReplacementObserver;
 constexpr int32 k_TargetInspectionFailed = -93810;
 constexpr int32 k_InUse = -93811;
@@ -238,7 +241,7 @@ fs::path AtomicFile::tempFilePath() const
 
 void AtomicFile::SetReplacementObserver(std::weak_ptr<IFileReplacementObserver> observer)
 {
-  const std::lock_guard lock(ReplacementMutex);
+  const std::lock_guard lock(ObserverMutex);
   ReplacementObserver = std::move(observer);
 }
 
@@ -266,17 +269,26 @@ Result<> AtomicFile::commit(const CommitCallback& callback)
   {
     return MakeErrorResult(k_FlushFailed, DescribeFileReplacementFailure(flush, m_FilePath));
   }
-  auto staged = FileIdentity::FromPath(m_TempFilePath);
-
-  const std::lock_guard lock(ReplacementMutex);
-  const auto observer = ReplacementObserver.lock();
-  const bool verify = observer || callback;
-  if(verify && staged.invalid())
+  // Only a callback needs the installed file verified, so only then is the staged file identified.
+  std::optional<FileIdentity> staged;
+  if(callback)
   {
-    return ConvertResult(std::move(staged));
+    auto stagedIdentity = FileIdentity::FromPath(m_TempFilePath);
+    if(stagedIdentity.invalid())
+    {
+      return ConvertResult(std::move(stagedIdentity));
+    }
+    staged = stagedIdentity.value();
   }
+
+  // The strong reference keeps the observer alive until its end hook runs.
+  const auto observer = [] {
+    const std::lock_guard observerLock(ObserverMutex);
+    return ReplacementObserver.lock();
+  }();
+  const std::lock_guard lock(ReplacementMutex);
   std::optional<FileIdentity> target;
-  const bool exists = verify && fs::exists(m_FilePath, existsError);
+  const bool exists = observer && fs::exists(m_FilePath, existsError);
   if(existsError)
   {
     return MakeErrorResult(k_TargetInspectionFailed, fmt::format("Could not inspect output file '{}'. {}", m_FilePath, existsError.message()));
@@ -315,23 +327,28 @@ Result<> AtomicFile::commit(const CommitCallback& callback)
     return MergeResults(std::move(result), MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath)));
   }
   renamed = true;
-  if(!verify)
+  if(!callback)
   {
     return result;
   }
 
   const auto installed = FileIdentity::FromPath(m_FilePath);
-  // A rename can change the creation time on a stable volume. On other volumes
-  // samePhysicalFile also checks birth time because the file ID can change.
-  if(installed.invalid() || !staged.value().samePhysicalFile(installed.value()) || staged.value().size != installed.value().size || staged.value().modified != installed.value().modified)
+  if(installed.invalid())
   {
-    const int32 code = installed.invalid() ? k_FinalOpenFailed : k_FinalMismatch;
-    return MergeResults(std::move(result), MakeWarningVoidResult(code, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
+    return MergeResults(std::move(result),
+                        MakeWarningVoidResult(k_FinalOpenFailed, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
   }
-  if(callback)
+  // A rename keeps the size and modification time but can change the creation time, even on
+  // volumes without stable file IDs. So the check compares IDs only where both are stable and leaves out the creation time.
+  const auto& before = *staged;
+  const auto& after = installed.value();
+  const bool sameIds = !before.stable_ids || !after.stable_ids || before.samePhysicalFile(after);
+  if(!sameIds || before.size != after.size || before.modified != after.modified)
   {
-    result = MergeResults(std::move(result), callback(m_FilePath, target ? &*target : nullptr, installed.value()));
+    return MergeResults(std::move(result),
+                        MakeWarningVoidResult(k_FinalMismatch, fmt::format("Saved file '{}' but could not verify it. Readers were not updated. Check the file before using it.", m_FilePath)));
   }
+  result = MergeResults(std::move(result), callback(m_FilePath, target ? &*target : nullptr, after));
   return result;
 }
 
