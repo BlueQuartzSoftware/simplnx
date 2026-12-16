@@ -11,11 +11,20 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <algorithm>
 #include <filesystem>
+#include <limits>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
+
+namespace
+{
+constexpr int32 k_AxisDimensionTooLarge = -12075;
+constexpr int32 k_PointCountTooLarge = -12076;
+} // namespace
 
 namespace nx::core
 {
@@ -91,9 +100,34 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
     return MakePreflightErrorResult(-2070, "No cell data arrays are selected. You must select at least one array.");
   }
 
+  const auto dims = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getDimensions();
+  constexpr usize k_MaxAxisPoints = std::min<usize>(std::numeric_limits<int32>::max(), std::numeric_limits<usize>::max() / sizeof(float32));
+  constexpr auto k_MaxTotalPoints = std::min<uint64>(std::numeric_limits<usize>::max(), std::numeric_limits<int64>::max());
+  uint64 pointCount = 1;
+  for(usize axis = 0; axis < 3; ++axis)
+  {
+    const usize cells = dims[axis];
+    if(cells >= k_MaxAxisPoints)
+    {
+      return MakePreflightErrorResult(k_AxisDimensionTooLarge,
+                                      fmt::format("Image Geometry '{}' dimensions ({}) have {} cells along {}. The maximum is {} cells per axis for legacy VTK export. Crop or split the geometry.",
+                                                  pImageGeometryPathValue.toString(), string_utilities::FormatDimensions3D(dims), cells, "XYZ"[axis], k_MaxAxisPoints - 1));
+    }
+    const usize points = cells + 1;
+    // VTK counts points with vtkIdType; the writer also needs the product to fit in usize.
+    if(pointCount > k_MaxTotalPoints / points)
+    {
+      return MakePreflightErrorResult(k_PointCountTooLarge, fmt::format("Image Geometry '{}' dimensions ({}) exceed the legacy VTK point count limit of {}. Crop or split the geometry.",
+                                                                        pImageGeometryPathValue.toString(), string_utilities::FormatDimensions3D(dims), k_MaxTotalPoints));
+    }
+    pointCount *= points;
+  }
+
+  const usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getNumberOfCells();
   for(const auto& arrayPath : pSelectedDataArrayPathsValue)
   {
-    const usize components = dataStructure.getDataRefAs<IDataArray>(arrayPath).getNumberOfComponents();
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(arrayPath);
+    const usize components = array.getNumberOfComponents();
     if(components < 1 || components > 4)
     {
       return MakePreflightErrorResult(
@@ -108,7 +142,6 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
   }
 
   usize numTuples = dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPathsValue[0]).getNumberOfTuples();
-  usize numCells = dataStructure.getDataRefAs<ImageGeom>(pImageGeometryPathValue).getNumberOfCells();
   if(numCells != numTuples)
   {
     return MakePreflightErrorResult(
