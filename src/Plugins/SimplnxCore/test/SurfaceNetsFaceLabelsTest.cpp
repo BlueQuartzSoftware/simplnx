@@ -14,6 +14,7 @@
 
 #include <array>
 #include <set>
+#include <type_traits>
 #include <utility>
 
 using namespace nx::core;
@@ -85,6 +86,12 @@ surface_meshing_test::MeshResult RunSurfaceNetsForFaceLabels()
   });
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::MMCellMap: copying is disabled", "[SimplnxCore][MMCellMap]")
+{
+  STATIC_REQUIRE_FALSE(std::is_copy_constructible_v<MMCellMap>);
+  STATIC_REQUIRE_FALSE(std::is_copy_assignable_v<MMCellMap>);
+}
 
 TEST_CASE("SimplnxCore::MMCellMap: BackTopEdge endpoints", "[SimplnxCore][MMCellMap]")
 {

@@ -122,7 +122,7 @@ public:
    * @param other The DynamicListArray to move from
    */
   DynamicListArray(DynamicListArray&& other) noexcept
-  : DataObject(std::move(other))
+  : DataObject(std::move(static_cast<DataObject&>(other)))
   , m_Array(std::exchange(other.m_Array, nullptr))
   , m_Size(std::exchange(other.m_Size, 0))
   {

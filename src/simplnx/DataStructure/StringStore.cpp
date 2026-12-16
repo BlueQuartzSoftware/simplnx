@@ -41,20 +41,6 @@ StringStore::StringStore(std::vector<std::string> strings, const ShapeType& tupl
 
 StringStore::~StringStore() = default;
 
-StringStore::StringStore(StringStore&& other) noexcept(false)
-: StringStore(ShapeType{0})
-{
-  *this = std::move(other);
-}
-
-StringStore& StringStore::operator=(StringStore&& other) noexcept
-{
-  m_TupleShape.swap(other.m_TupleShape);
-  std::swap(m_NumTuples, other.m_NumTuples);
-  m_Data.swap(other.m_Data);
-  return *this;
-}
-
 usize StringStore::getNumberOfTuples() const
 {
   return m_NumTuples;

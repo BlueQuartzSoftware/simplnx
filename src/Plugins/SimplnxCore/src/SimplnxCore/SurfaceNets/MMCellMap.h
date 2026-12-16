@@ -27,7 +27,7 @@ public:
   ~MMCellMap();
 
   MMCellMap(const MMCellMap&) = delete;
-  MMCellMap(MMCellMap&& other) noexcept;
+  MMCellMap(MMCellMap&&) noexcept = delete;
   MMCellMap& operator=(const MMCellMap&) = delete;
   MMCellMap& operator=(MMCellMap&&) noexcept = delete;
 

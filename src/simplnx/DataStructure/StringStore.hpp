@@ -33,9 +33,9 @@ public:
 
   ~StringStore() override;
   StringStore(const StringStore&) = default;
-  StringStore(StringStore&& other) noexcept(false);
+  StringStore(StringStore&&) noexcept = delete;
   StringStore& operator=(const StringStore&) = default;
-  StringStore& operator=(StringStore&& other) noexcept;
+  StringStore& operator=(StringStore&&) noexcept = delete;
 
   /**
    * @brief Copies string storage into the required destination format.

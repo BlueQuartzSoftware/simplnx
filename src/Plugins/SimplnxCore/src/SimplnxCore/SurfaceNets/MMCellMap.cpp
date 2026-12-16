@@ -10,7 +10,6 @@
 #include <exception>
 #include <iostream>
 #include <iterator>
-#include <utility>
 
 #include "MMCellMap.h"
 #include "MMSurfaceNet.h"
@@ -95,18 +94,6 @@ MMCellMap::MMCellMap(TriangleGeom::SharedVertexListType::StoreType& verticesStor
 MMCellMap::~MMCellMap()
 {
   delete[] m_CellArray;
-}
-
-// ----------------------------------------------------------------------------
-MMCellMap::MMCellMap(MMCellMap&& other) noexcept
-: m_ArraySize(other.m_ArraySize)
-, m_VoxelSize(other.m_VoxelSize)
-, m_NxDims(other.m_NxDims)
-, m_CellArray(std::exchange(other.m_CellArray, nullptr))
-, m_VertexArray(std::move(other.m_VertexArray))
-, m_VerticesStoreRef(other.m_VerticesStoreRef)
-, m_NxLabelsPtr(other.m_NxLabelsPtr)
-{
 }
 
 // ----------------------------------------------------------------------------

@@ -79,9 +79,9 @@ public:
 
   ~PluginLoader() noexcept override;
   PluginLoader(const PluginLoader&) = default;
-  PluginLoader(PluginLoader&& other) noexcept;
+  PluginLoader(PluginLoader&&) noexcept = delete;
   PluginLoader& operator=(const PluginLoader&) = default;
-  PluginLoader& operator=(PluginLoader&& other) noexcept;
+  PluginLoader& operator=(PluginLoader&&) noexcept = delete;
 
   /**
    * @brief Returns true if the plugin is loaded. Returns false otherwise.
