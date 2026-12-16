@@ -45,17 +45,17 @@ std::vector<float32> MakeSmoothingSignal(bool isStep)
   return signal;
 }
 
-void CheckSmoothingGradient(bool isStep, const std::vector<float32>& values, const std::vector<float32>& edges)
+void CheckSmoothingGradient(bool isStep, const std::vector<float32>& smoothed, const std::vector<float32>& gradient)
 {
-  REQUIRE(values.size() == 64);
-  REQUIRE(edges.size() == 64);
+  REQUIRE(smoothed.size() == 64);
+  REQUIRE(gradient.size() == 64);
   if(isStep)
   {
     // Smoothing spreads the edge into both neighboring columns while keeping the dark side on the left.
-    REQUIRE(values[6] > 1.0e-3F);
-    REQUIRE(values[6] < 0.5F);
-    REQUIRE(values[9] > 0.5F);
-    REQUIRE(values[9] < 1.0F - 1.0e-3F);
+    REQUIRE(smoothed[6] > 1.0e-3F);
+    REQUIRE(smoothed[6] < 0.5F);
+    REQUIRE(smoothed[9] > 0.5F);
+    REQUIRE(smoothed[9] < 1.0F - 1.0e-3F);
   }
   for(usize row = 0; row < 4; ++row)
   {
@@ -64,28 +64,28 @@ void CheckSmoothingGradient(bool isStep, const std::vector<float32>& values, con
     {
       const usize index = rowOffset + column;
       CAPTURE(column, row);
-      REQUIRE(std::isfinite(values[index]));
-      REQUIRE(std::isfinite(edges[index]));
+      REQUIRE(std::isfinite(smoothed[index]));
+      REQUIRE(std::isfinite(gradient[index]));
       if(!isStep)
       {
-        REQUIRE(values[index] == Approx(4).margin(1.0e-6));
-        REQUIRE(std::abs(edges[index]) <= 1.0e-6);
+        REQUIRE(smoothed[index] == Approx(4).margin(1.0e-6));
+        REQUIRE(std::abs(gradient[index]) <= 1.0e-6);
       }
       else
       {
         // Reflection/complement and row invariance are independent of the recursive implementation.
         const usize reflectedIndex = rowOffset + 15 - column;
-        REQUIRE(values[index] + values[reflectedIndex] == Approx(1).margin(1.0e-5));
-        REQUIRE(values[index] == Approx(values[column]).margin(1.0e-5));
-        REQUIRE(edges[index] == Approx(edges[reflectedIndex]).margin(1.0e-5));
-        REQUIRE(edges[index] == Approx(edges[column]).margin(1.0e-5));
+        REQUIRE(smoothed[index] + smoothed[reflectedIndex] == Approx(1).margin(1.0e-5));
+        REQUIRE(smoothed[index] == Approx(smoothed[column]).margin(1.0e-5));
+        REQUIRE(gradient[index] == Approx(gradient[reflectedIndex]).margin(1.0e-5));
+        REQUIRE(gradient[index] == Approx(gradient[column]).margin(1.0e-5));
         const usize left = rowOffset + (column == 0 ? 0 : column - 1);
         const usize right = rowOffset + std::min<usize>(15, column + 1);
-        const float64 expectedGradient = 0.5 * std::abs(static_cast<float64>(values[right]) - values[left]);
-        REQUIRE(edges[index] == Approx(expectedGradient).margin(1.0e-5));
-        REQUIRE(edges[index] <= edges[rowOffset + 7] + 1.0e-5F);
-        REQUIRE(edges[rowOffset + 7] > 0);
-        REQUIRE(edges[rowOffset + 7] == Approx(edges[rowOffset + 8]).margin(1.0e-5));
+        const float64 expectedGradient = 0.5 * std::abs(static_cast<float64>(smoothed[right]) - smoothed[left]);
+        REQUIRE(gradient[index] == Approx(expectedGradient).margin(1.0e-5));
+        REQUIRE(gradient[index] <= gradient[rowOffset + 7] + 1.0e-5F);
+        REQUIRE(gradient[rowOffset + 7] > 0);
+        REQUIRE(gradient[rowOffset + 7] == Approx(gradient[rowOffset + 8]).margin(1.0e-5));
       }
     }
   }

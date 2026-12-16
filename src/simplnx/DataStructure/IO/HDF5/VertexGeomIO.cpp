@@ -37,9 +37,9 @@ Result<> VertexGeomIO::finishImportingData(DataStructure& dataStructure, const D
   return INodeGeom0dIO::FinishImportingNodeGeom0dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> VertexGeomIO::WriteData(DataStructureWriter& structureReader, const VertexGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
+Result<> VertexGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const VertexGeom& geometry, GroupWriterType& parentGroupWriter, bool importable)
 {
-  return INodeGeom0dIO::WriteNodeGeom0dData(structureReader, geometry, parentGroupWriter, importable);
+  return INodeGeom0dIO::WriteNodeGeom0dData(dataStructureWriter, geometry, parentGroupWriter, importable);
 }
 
 Result<> VertexGeomIO::writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter) const

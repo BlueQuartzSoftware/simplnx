@@ -27,7 +27,7 @@ struct SIMPLNXCORE_EXPORT CombineNodeBasedGeometriesInputValues
 class SIMPLNXCORE_EXPORT CombineNodeBasedGeometries
 {
 public:
-  CombineNodeBasedGeometries(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, CombineNodeBasedGeometriesInputValues* inputValues);
+  CombineNodeBasedGeometries(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, CombineNodeBasedGeometriesInputValues* inputValues);
   ~CombineNodeBasedGeometries() noexcept = default;
 
   CombineNodeBasedGeometries(const CombineNodeBasedGeometries&) = delete;

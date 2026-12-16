@@ -71,11 +71,11 @@ public:
    * @param dataStructure The DataStructure to import the NeighborList into
    * @param name The name for the imported NeighborList
    * @param importId The ID to use for the imported object
-   * @param storeData Shared pointer to the AbstractListStore containing the data to import
+   * @param dataStore Shared pointer to the AbstractListStore containing the data to import
    * @param parentId Optional parent object ID to insert the NeighborList under
    * @return NeighborList<T>* Pointer to the imported NeighborList, or nullptr if import failed
    */
-  static NeighborList* Import(DataStructure& dataStructure, const std::string& name, IdType importId, const std::shared_ptr<StoreType>& storeData, const std::optional<IdType>& parentId = {});
+  static NeighborList* Import(DataStructure& dataStructure, const std::string& name, IdType importId, const std::shared_ptr<StoreType>& dataStore, const std::optional<IdType>& parentId = {});
 
   ~NeighborList() override = default;
 

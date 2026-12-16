@@ -293,7 +293,7 @@ public:
    * @brief Applies the filter's algorithm to the DataStructure with the given arguments. Returns any warnings/errors.
    * On failure, there is no guarantee that the DataStructure is in a correct state.
    * @param dataStructure
-   * @param args
+   * @param filterArgs
    * @param pipelineNode = nullptr
    * @param messageHandler = {}
    * @param shouldCancel

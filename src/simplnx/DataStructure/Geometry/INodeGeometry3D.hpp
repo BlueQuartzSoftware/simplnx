@@ -129,24 +129,24 @@ public:
 
   /**
    * @brief Sets the vertex IDs making up the specified cell.
-   * @param tetId The index of the cell to modify
+   * @param cellId The index of the cell to modify
    * @param vertexIds The index into the shared vertex list of each vertex
    */
-  void setCellPointIds(usize tetId, nonstd::span<usize> vertexIds);
+  void setCellPointIds(usize cellId, nonstd::span<usize> vertexIds);
 
   /**
    * @brief Returns the vertices that make up the specified cell.
-   * @param tetId The index of the cell to query
+   * @param cellId The index of the cell to query
    * @param vertexIds The index into the shared vertex list of each vertex
    */
-  void getCellPointIds(usize tetId, nonstd::span<usize> vertexIds) const;
+  void getCellPointIds(usize cellId, nonstd::span<usize> vertexIds) const;
 
   /**
    * @brief Returns the vertex coordinates for a specified cell.
-   * @param tetId The index of the cell to query
+   * @param cellId The index of the cell to query
    * @param coords The coordinates of each vertex
    */
-  void getCellCoordinates(usize tetId, nonstd::span<FloatVec3Type> coords) const;
+  void getCellCoordinates(usize cellId, nonstd::span<FloatVec3Type> coords) const;
 
   /**
    * @brief Returns the DataStructure unique ID of the polyhedron list array.

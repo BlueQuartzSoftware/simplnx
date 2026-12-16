@@ -921,12 +921,12 @@ Result<> ExecuteBlockCache(DataStructure& dataStructure, const ComputeKernelAvgM
 } // namespace
 } // namespace nx::core
 
-ComputeKernelAvgMisorientationsScanline::ComputeKernelAvgMisorientationsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
+ComputeKernelAvgMisorientationsScanline::ComputeKernelAvgMisorientationsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                                                  const ComputeKernelAvgMisorientationsInputValues* inputValues)
 : m_DataStructure(dataStructure)
 , m_InputValues(inputValues)
 , m_ShouldCancel(shouldCancel)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 {
 }
 

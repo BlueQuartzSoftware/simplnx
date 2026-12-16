@@ -27,13 +27,13 @@ public:
    * Returns a Result<> with any errors or warnings encountered during the process.
    * @param dataStructureReader
    * @param parentGroup
-   * @param montageName
+   * @param objectName
    * @param importId
    * @param parentId
    * @param useEmptyDataStore = false
    * @return Result<>
    */
-  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& montageName, DataObject::IdType importId,
+  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false) const override;
 
   /**

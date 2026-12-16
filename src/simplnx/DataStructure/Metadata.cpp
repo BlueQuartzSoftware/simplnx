@@ -6,9 +6,9 @@ namespace nx::core
 {
 Metadata::Metadata() = default;
 
-Metadata::Metadata(const Metadata& rhs) = default;
+Metadata::Metadata(const Metadata& other) = default;
 
-Metadata::Metadata(Metadata&& rhs) noexcept = default;
+Metadata::Metadata(Metadata&& other) noexcept = default;
 
 Metadata& Metadata::operator=(const Metadata& rhs) = default;
 

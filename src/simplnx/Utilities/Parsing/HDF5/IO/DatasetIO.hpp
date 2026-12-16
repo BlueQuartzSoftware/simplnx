@@ -152,12 +152,12 @@ public:
   /**
    * @brief Reads the complete dataset into a shaped in-memory DataStore.
    * @tparam T Specifies the scalar type.
-   * @param tupleDims Specifies tuple dimensions.
-   * @param componentDims Specifies component dimensions.
+   * @param tupleShape Specifies tuple dimensions.
+   * @param componentShape Specifies component dimensions.
    * @return DataStore or null after size mismatch or read failure.
    */
   template <typename T>
-  std::shared_ptr<AbstractDataStore<T>> readAsDataStore(const ShapeType& tupleDims, const ShapeType& componentDims) const;
+  std::shared_ptr<AbstractDataStore<T>> readAsDataStore(const ShapeType& tupleShape, const ShapeType& componentShape) const;
 
   /**
    * @brief Reads an optional HDF5 hyperslab into a caller span.
@@ -276,12 +276,12 @@ public:
    * @param chunkInfo Provides open dataset handles.
    * @param dims Specifies full dataset shape.
    * @param values Receives selected values.
-   * @param chunkDims Specifies selected chunk shape.
+   * @param chunkShape Specifies selected chunk shape.
    * @param offset Specifies chunk-grid offsets.
    * @return Selection, shape, or HDF5 read error, or success.
    */
   template <typename T>
-  nx::core::Result<> readChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<T> values, const DimsType& chunkDims, nonstd::span<const usize> offset) const;
+  nx::core::Result<> readChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<T> values, const DimsType& chunkShape, nonstd::span<const usize> offset) const;
 
   /**
    * @brief Writes one chunk selection through open chunk handles.
@@ -289,13 +289,13 @@ public:
    * @param chunkInfo Provides open dataset handles.
    * @param dims Specifies full dataset shape.
    * @param values Provides selected values.
-   * @param chunkDims Specifies nominal chunk shape.
+   * @param chunkShape Specifies nominal chunk shape.
    * @param trueChunkDims Specifies clipped boundary shape.
    * @param offset Specifies chunk-grid offsets.
    * @return Selection, shape, or HDF5 write error, or success.
    */
   template <typename T>
-  nx::core::Result<> writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const T> values, const DimsType& chunkDims, const DimsType& trueChunkDims,
+  nx::core::Result<> writeChunk(const ChunkedDataInfo& chunkInfo, const DimsType& dims, nonstd::span<const T> values, const DimsType& chunkShape, const DimsType& trueChunkDims,
                                 nonstd::span<const usize> offset);
 
   /**

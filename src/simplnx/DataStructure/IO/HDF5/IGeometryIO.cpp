@@ -9,12 +9,12 @@ namespace nx::core::hdf5
 IGeometryIO::IGeometryIO() = default;
 IGeometryIO::~IGeometryIO() noexcept = default;
 
-Result<> IGeometryIO::ReadGeometryData(DataStructureReader& dataStructureReader, IGeometry& geometry, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> IGeometryIO::ReadGeometryData(DataStructureReader& dataStructureReader, IGeometry& geometry, const GroupReaderType& parentGroup, const std::string& geometryName, DataObject::IdType importId,
                                        const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
 
-  Result<> result = BaseGroupIO::ReadBaseGroupData(dataStructureReader, geometry, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = BaseGroupIO::ReadBaseGroupData(dataStructureReader, geometry, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;

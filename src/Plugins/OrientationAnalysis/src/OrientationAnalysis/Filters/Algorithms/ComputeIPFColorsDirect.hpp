@@ -32,13 +32,13 @@ public:
   /**
    * @brief Initializes direct IPF color computation.
    * @param dataStructure Provides the selected arrays.
-   * @param msgHandler Supplies the filter message handler.
+   * @param messageHandler Supplies the filter message handler.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies the selected arrays and color settings.
-   * @pre dataStructure, msgHandler, shouldCancel, and inputValues outlive this
+   * @pre dataStructure, messageHandler, shouldCancel, and inputValues outlive this
    *      executor.
    */
-  ComputeIPFColorsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel, const ComputeIPFColorsInputValues* inputValues);
+  ComputeIPFColorsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const ComputeIPFColorsInputValues* inputValues);
 
   /**
    * @brief Destroys the direct IPF color executor.

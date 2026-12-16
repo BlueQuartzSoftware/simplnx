@@ -60,9 +60,9 @@ uint64 GetTotalMemory()
   return pages * pageSize;
 }
 
-DataStorage GetAvailableStorageOnDrive(const std::filesystem::path& directory)
+DataStorage GetAvailableStorageOnDrive(const std::filesystem::path& path)
 {
-  std::filesystem::space_info info = std::filesystem::space(directory);
+  std::filesystem::space_info info = std::filesystem::space(path);
   DataStorage storage;
   storage.free = info.available;
   storage.total = info.capacity;

@@ -18,9 +18,9 @@ ObjectIO::ObjectIO(hid_t parentId, std::string objectName)
 {
 }
 
-ObjectIO::ObjectIO(std::filesystem::path filepath, std::string objectName)
+ObjectIO::ObjectIO(std::filesystem::path filepath, std::string objectPath)
 : m_FilePath(std::move(filepath))
-, m_ObjectName(std::move(objectName))
+, m_ObjectName(std::move(objectPath))
 {
 }
 
@@ -290,10 +290,10 @@ Result<std::string> ObjectIO::readStringAttribute(const std::string& attributeNa
   return returnResult;
 }
 
-Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const std::string& text) const
+Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const std::string& value) const
 {
   Result<> returnError = {};
-  size_t size = text.size();
+  size_t size = value.size();
 
   // Resolve self-locking deletion and ID access before the attribute leaf section.
   deleteAttribute(attributeName);
@@ -310,7 +310,7 @@ Result<> ObjectIO::writeStringAttribute(const std::string& attributeName, const 
     returnError = MakeErrorResult(attributeId, "Error Creating String Attribute");
   }
 
-  herr_t error = H5Awrite(attributeId, attributeType, text.c_str());
+  herr_t error = H5Awrite(attributeId, attributeType, value.c_str());
   if(error < 0)
   {
     returnError = MakeErrorResult(error, "Error Writing String Attribute");

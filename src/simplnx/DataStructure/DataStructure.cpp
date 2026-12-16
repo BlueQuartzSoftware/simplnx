@@ -89,16 +89,16 @@ DataStructure::DataStructure()
 {
 }
 
-DataStructure::DataStructure(const DataStructure& dataStructure)
-: m_DataObjects(dataStructure.m_DataObjects)
-, m_RootGroup(dataStructure.m_RootGroup)
-, m_IsValid(dataStructure.m_IsValid)
-, m_NextId(dataStructure.m_NextId)
-, m_FormatResolver(dataStructure.m_FormatResolver)
+DataStructure::DataStructure(const DataStructure& other)
+: m_DataObjects(other.m_DataObjects)
+, m_RootGroup(other.m_RootGroup)
+, m_IsValid(other.m_IsValid)
+, m_NextId(other.m_NextId)
+, m_FormatResolver(other.m_FormatResolver)
 {
   // Keep copied objects alive while the root map rebinds their DataStructure.
   std::map<DataObject::IdType, std::shared_ptr<DataObject>> sharedData;
-  for(const auto& [identifier, dataWkPtr] : dataStructure.m_DataObjects)
+  for(const auto& [identifier, dataWkPtr] : other.m_DataObjects)
   {
     auto dataPtr = dataWkPtr.lock();
     if(dataPtr != nullptr)
@@ -111,12 +111,12 @@ DataStructure::DataStructure(const DataStructure& dataStructure)
   m_RootGroup.setDataStructure(this);
 }
 
-DataStructure::DataStructure(DataStructure&& dataStructure) noexcept
-: m_DataObjects(std::move(dataStructure.m_DataObjects))
-, m_RootGroup(std::move(dataStructure.m_RootGroup))
-, m_IsValid(dataStructure.m_IsValid)
-, m_NextId(dataStructure.m_NextId)
-, m_FormatResolver(std::move(dataStructure.m_FormatResolver))
+DataStructure::DataStructure(DataStructure&& other) noexcept
+: m_DataObjects(std::move(other.m_DataObjects))
+, m_RootGroup(std::move(other.m_RootGroup))
+, m_IsValid(other.m_IsValid)
+, m_NextId(other.m_NextId)
+, m_FormatResolver(std::move(other.m_FormatResolver))
 {
   m_RootGroup.setDataStructure(this);
 }

@@ -20,11 +20,11 @@ std::string QuadGeomIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> QuadGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> QuadGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                               const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* geometryPtr = QuadGeom::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  return INodeGeom2dIO::ReadNodeGeom2dData(structureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* geometryPtr = QuadGeom::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  return INodeGeom2dIO::ReadNodeGeom2dData(dataStructureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
 Result<> QuadGeomIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& dataStructureGroup) const

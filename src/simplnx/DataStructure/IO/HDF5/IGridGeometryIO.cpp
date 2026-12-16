@@ -10,16 +10,16 @@ namespace nx::core::hdf5
 IGridGeometryIO::IGridGeometryIO() = default;
 IGridGeometryIO::~IGridGeometryIO() noexcept = default;
 
-Result<> IGridGeometryIO::ReadGridGeometryData(DataStructureReader& dataStructureReader, IGridGeometry& geometry, const GroupReaderType& parentGroup, const std::string& objectName,
+Result<> IGridGeometryIO::ReadGridGeometryData(DataStructureReader& dataStructureReader, IGridGeometry& geometry, const GroupReaderType& parentGroup, const std::string& geometryName,
                                                DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  Result<> result = IGeometryIO::ReadGeometryData(dataStructureReader, geometry, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = IGeometryIO::ReadGeometryData(dataStructureReader, geometry, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;
   }
 
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
   IGeometry::OptionalIdType cellDataId = ReadDataId(groupReader, io_constants::k_CellDataTag);
 
   geometry.setCellData(cellDataId);

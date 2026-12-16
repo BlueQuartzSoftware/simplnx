@@ -13,16 +13,16 @@ namespace nx::core::hdf5
 INodeGeom0dIO::INodeGeom0dIO() = default;
 INodeGeom0dIO::~INodeGeom0dIO() noexcept = default;
 
-Result<> INodeGeom0dIO::ReadNodeGeom0dData(DataStructureReader& dataStructureReader, INodeGeometry0D& geometry, const GroupReaderType& parentGroup, const std::string& objectName,
+Result<> INodeGeom0dIO::ReadNodeGeom0dData(DataStructureReader& dataStructureReader, INodeGeometry0D& geometry, const GroupReaderType& parentGroup, const std::string& geometryName,
                                            DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  Result<> result = IGeometryIO::ReadGeometryData(dataStructureReader, geometry, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = IGeometryIO::ReadGeometryData(dataStructureReader, geometry, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;
   }
 
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
 
   if(const auto unitsAttr = groupReader.readScalarAttribute<uint32>(io_constants::k_H5Units); unitsAttr.valid())
   {

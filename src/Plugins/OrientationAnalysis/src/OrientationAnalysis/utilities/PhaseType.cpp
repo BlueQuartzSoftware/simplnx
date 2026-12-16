@@ -20,12 +20,12 @@ std::vector<PhaseType::EnumType> PhaseType::ToVector(TypesType& types)
 }
 
 // -----------------------------------------------------------------------------
-PhaseType::TypesType PhaseType::FromVector(std::vector<PhaseType::EnumType>& vec)
+PhaseType::TypesType PhaseType::FromVector(std::vector<PhaseType::EnumType>& phaseTypeValues)
 {
-  PhaseType::TypesType types(vec.size());
-  for(int i = 0; i < vec.size(); i++)
+  PhaseType::TypesType types(phaseTypeValues.size());
+  for(int i = 0; i < phaseTypeValues.size(); i++)
   {
-    types[i] = static_cast<PhaseType::Type>(vec[i]);
+    types[i] = static_cast<PhaseType::Type>(phaseTypeValues[i]);
   }
   return types;
 }

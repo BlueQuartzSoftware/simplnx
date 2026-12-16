@@ -11,16 +11,16 @@ namespace nx::core::hdf5
 INodeGeom2dIO::INodeGeom2dIO() = default;
 INodeGeom2dIO::~INodeGeom2dIO() noexcept = default;
 
-Result<> INodeGeom2dIO::ReadNodeGeom2dData(DataStructureReader& dataStructureReader, INodeGeometry2D& geometry, const GroupReaderType& parentGroup, const std::string& objectName,
+Result<> INodeGeom2dIO::ReadNodeGeom2dData(DataStructureReader& dataStructureReader, INodeGeometry2D& geometry, const GroupReaderType& parentGroup, const std::string& geometryName,
                                            DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  Result<> result = INodeGeom1dIO::ReadNodeGeom1dData(dataStructureReader, geometry, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = INodeGeom1dIO::ReadNodeGeom1dData(dataStructureReader, geometry, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;
   }
 
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
 
   geometry.setFaceListId(ReadDataId(groupReader, io_constants::k_FaceListTag));
   geometry.setFaceDataId(ReadDataId(groupReader, io_constants::k_FaceDataTag));

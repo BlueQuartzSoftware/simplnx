@@ -43,7 +43,7 @@ struct SIMPLNX_EXPORT ColorPreset
 
   nlohmann::json toJson() const;
 
-  std::string toJsonString(int index = -1) const;
+  std::string toJsonString(int indent = -1) const;
 };
 
 using ColorPresetsVectorType = std::vector<ColorPreset>;

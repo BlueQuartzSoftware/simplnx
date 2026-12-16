@@ -59,7 +59,7 @@ public:
   Result<> operator()(bool allocate);
 
   const std::atomic_bool& getCancel();
-  void updateProgress(const std::string& progMessage);
+  void updateProgress(const std::string& progressMessage);
 
   /**
    * @brief Reports a warning encountered while parsing. Access shim for the parser helper, which

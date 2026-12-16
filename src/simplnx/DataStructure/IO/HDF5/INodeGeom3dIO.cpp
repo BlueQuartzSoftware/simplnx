@@ -11,16 +11,16 @@ namespace nx::core::hdf5
 INodeGeom3dIO::INodeGeom3dIO() = default;
 INodeGeom3dIO::~INodeGeom3dIO() noexcept = default;
 
-Result<> INodeGeom3dIO::ReadNodeGeom3dData(DataStructureReader& dataStructureReader, INodeGeometry3D& geom, const GroupReaderType& parentGroup, const std::string& objectName,
+Result<> INodeGeom3dIO::ReadNodeGeom3dData(DataStructureReader& dataStructureReader, INodeGeometry3D& geom, const GroupReaderType& parentGroup, const std::string& geometryName,
                                            DataObject::IdType importId, const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore)
 {
-  Result<> result = INodeGeom2dIO::ReadNodeGeom2dData(dataStructureReader, geom, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = INodeGeom2dIO::ReadNodeGeom2dData(dataStructureReader, geom, parentGroup, geometryName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;
   }
 
-  auto groupReader = parentGroup.openGroup(objectName);
+  auto groupReader = parentGroup.openGroup(geometryName);
 
   geom.setPolyhedronListId(ReadDataId(groupReader, io_constants::k_PolyhedronListTag));
   geom.setPolyhedraDataId(ReadDataId(groupReader, io_constants::k_PolyhedronDataTag));

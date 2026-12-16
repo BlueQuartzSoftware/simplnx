@@ -27,15 +27,15 @@ public:
   /**
    * @brief Initializes the direct KAM executor.
    * @param dataStructure Provides the selected arrays and Image Geometry.
-   * @param msgHandler Receives progress messages.
+   * @param messageHandler Receives progress messages.
    * @param shouldCancel Signals cancellation.
    * @param inputValues Identifies the selected arrays and KAM settings.
-   * @pre dataStructure, msgHandler, shouldCancel, and inputValues remain valid
+   * @pre dataStructure, messageHandler, shouldCancel, and inputValues remain valid
    *      while this executor runs.
    * @pre inputValues identifies valid arrays and contains three nonnegative
    *      kernel radii.
    */
-  ComputeKernelAvgMisorientationsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel,
+  ComputeKernelAvgMisorientationsDirect(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                         const ComputeKernelAvgMisorientationsInputValues* inputValues);
 
   /**

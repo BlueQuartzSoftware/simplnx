@@ -26,10 +26,10 @@ constexpr usize k_ChunkTuples = 65536;
 } // namespace
 
 // -----------------------------------------------------------------------------
-ComputeIPFColorsScanline::ComputeIPFColorsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
+ComputeIPFColorsScanline::ComputeIPFColorsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
                                                    const ComputeIPFColorsInputValues* inputValues)
 : m_DataStructure(dataStructure)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 , m_ShouldCancel(shouldCancel)
 , m_InputValues(inputValues)
 {

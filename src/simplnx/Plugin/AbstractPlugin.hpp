@@ -55,7 +55,7 @@ public:
 
   IdType getId() const;
 
-  bool containsFilterId(FilterHandle::FilterIdType identifier) const;
+  bool containsFilterId(FilterHandle::FilterIdType filterId) const;
 
   /**
    * @brief Creates a filter from its registered factory.

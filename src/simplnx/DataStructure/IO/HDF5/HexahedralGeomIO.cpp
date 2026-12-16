@@ -20,11 +20,11 @@ std::string HexahedralGeomIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> HexahedralGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> HexahedralGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* geomPtr = HexahedralGeom::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  return INodeGeom3dIO::ReadNodeGeom3dData(structureReader, *geomPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* geomPtr = HexahedralGeom::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  return INodeGeom3dIO::ReadNodeGeom3dData(dataStructureReader, *geomPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
 }
 
 Result<> HexahedralGeomIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& dataStructureGroup) const
@@ -38,10 +38,10 @@ Result<> HexahedralGeomIO::finishImportingData(DataStructure& dataStructure, con
   return INodeGeom3dIO::FinishImportingNodeGeom3dData(dataStructure, dataPath, dataStructureGroup);
 }
 
-Result<> HexahedralGeomIO::WriteData(DataStructureWriter& structureReader, const HexahedralGeom& geom, GroupWriterType& parentGroup, bool importable)
+Result<> HexahedralGeomIO::WriteData(DataStructureWriter& dataStructureWriter, const HexahedralGeom& geom, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(geom.getName());
-  return INodeGeom3dIO::WriteNodeGeom3dData(structureReader, geom, parentGroup, importable);
+  return INodeGeom3dIO::WriteNodeGeom3dData(dataStructureWriter, geom, parentGroup, importable);
 }
 
 Result<> HexahedralGeomIO::writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter) const

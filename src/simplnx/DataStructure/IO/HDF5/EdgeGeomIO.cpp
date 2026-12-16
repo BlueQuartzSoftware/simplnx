@@ -22,11 +22,11 @@ std::string EdgeGeomIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> EdgeGeomIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> EdgeGeomIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                               const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
-  auto* geometryPtr = EdgeGeom::Import(structureReader.getDataStructure(), objectName, importId, parentId);
-  Result<> result = INodeGeom1dIO::ReadNodeGeom1dData(structureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  auto* geometryPtr = EdgeGeom::Import(dataStructureReader.getDataStructure(), objectName, importId, parentId);
+  Result<> result = INodeGeom1dIO::ReadNodeGeom1dData(dataStructureReader, *geometryPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;

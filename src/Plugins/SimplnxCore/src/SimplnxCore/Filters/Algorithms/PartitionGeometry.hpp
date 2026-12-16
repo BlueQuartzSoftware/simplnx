@@ -77,12 +77,12 @@ public:
   /**
    * @brief Creates a geometry-partition dispatcher.
    * @param dataStructure Provides input geometry and partition outputs.
-   * @param msgHandler Is retained for the dispatched interface.
+   * @param messageHandler Is retained for the dispatched interface.
    * @param shouldCancel Stops later initialization or partition work when true.
    * @param inputValues Specifies validated paths and partition settings. The caller
    * must keep this object alive for the dispatcher lifetime.
    */
-  PartitionGeometry(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel, PartitionGeometryInputValues* inputValues);
+  PartitionGeometry(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, PartitionGeometryInputValues* inputValues);
   /**
    * @brief Destroys the non-owning dispatcher.
    */

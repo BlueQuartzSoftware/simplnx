@@ -8,9 +8,9 @@
 
 using namespace nx::core;
 
-ComputeIPFColors::ComputeIPFColors(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, ComputeIPFColorsInputValues* inputValues)
+ComputeIPFColors::ComputeIPFColors(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, ComputeIPFColorsInputValues* inputValues)
 : m_DataStructure(dataStructure)
-, m_MessageHandler(mesgHandler)
+, m_MessageHandler(messageHandler)
 , m_ShouldCancel(shouldCancel)
 , m_InputValues(inputValues)
 {

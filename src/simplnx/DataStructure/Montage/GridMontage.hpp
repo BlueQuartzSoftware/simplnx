@@ -131,12 +131,12 @@ public:
   /**
    * @brief Returns the GridTileIndex for the specified tile position. Returns
    * an invalid GridTileIndex if the tile position is out of bounds.
-   * @param row
    * @param col
+   * @param row
    * @param depth
    * @return GridTileIndex
    */
-  GridTileIndex getTileIndex(usize row, usize col, usize depth = 0) const;
+  GridTileIndex getTileIndex(usize col, usize row, usize depth = 0) const;
 
   /**
    * @brief Returns a GridTileIndex pointing at the specified 3D tile index.

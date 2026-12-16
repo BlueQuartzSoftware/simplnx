@@ -166,11 +166,11 @@ protected:
   /**
    * @brief Reads scalar or vector arrays until the next data section.
    * @param in Provides the VTK stream at an attribute keyword.
-   * @param numPts Specifies tuples in the current section.
+   * @param numValues Specifies tuples in the current section.
    * @param nextKeyWord Identifies the next point or cell section.
    * @return Next section tuple count, zero at end, or a parser error.
    */
-  Result<int32> readDataTypeSection(std::istream& in, int32 numPts, const std::string& nextKeyWord);
+  Result<int32> readDataTypeSection(std::istream& in, int32 numValues, const std::string& nextKeyWord);
 
   /**
    * @brief Reads one SCALARS declaration and its values.

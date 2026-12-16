@@ -23,12 +23,12 @@ public:
   /**
    * @brief Initializes scanline K-Medoids clustering.
    * @param dataStructure Contains input and output arrays.
-   * @param mesgHandler Receives iteration messages.
+   * @param messageHandler Receives iteration messages.
    * @param shouldCancel Signals cancellation between bounded operations.
    * @param inputValues Selects settings and array paths.
    * @pre All arguments and the inputValues object outlive this executor.
    */
-  ComputeKMedoidsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, const KMedoidsInputValues* inputValues);
+  ComputeKMedoidsScanline(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel, const KMedoidsInputValues* inputValues);
   ~ComputeKMedoidsScanline() noexcept = default;
 
   ComputeKMedoidsScanline(const ComputeKMedoidsScanline&) = delete;

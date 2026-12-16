@@ -28,13 +28,13 @@ public:
    * Returns a Result<> with any errors or warnings encountered during the process.
    * @param dataStructureReader
    * @param parentGroup
-   * @param geomName
+   * @param objectName
    * @param importId
    * @param parentId
    * @param useEmptyDataStore
    * @return Result<>
    */
-  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& geomName, DataObject::IdType importId,
+  Result<> readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                     const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore = false) const override;
 
   /**

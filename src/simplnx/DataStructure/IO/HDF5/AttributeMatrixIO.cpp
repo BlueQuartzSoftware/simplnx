@@ -21,7 +21,7 @@ std::string AttributeMatrixIO::getTypeName() const
   return DataObjectType::k_TypeName;
 }
 
-Result<> AttributeMatrixIO::readData(DataStructureReader& structureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
+Result<> AttributeMatrixIO::readData(DataStructureReader& dataStructureReader, const GroupReaderType& parentGroup, const std::string& objectName, DataObject::IdType importId,
                                      const std::optional<DataObject::IdType>& parentId, bool useEmptyDataStore) const
 {
 
@@ -39,9 +39,9 @@ Result<> AttributeMatrixIO::readData(DataStructureReader& structureReader, const
   {
     return MakeErrorResult(-1550, fmt::format("Failed to read AttributeMatrix tuple shape for '{}'", objectName));
   }
-  auto* dataObjectPtr = DataObjectType::Import(structureReader.getDataStructure(), objectName, tupleShape, importId, parentId);
+  auto* dataObjectPtr = DataObjectType::Import(dataStructureReader.getDataStructure(), objectName, tupleShape, importId, parentId);
 
-  Result<> result = BaseGroupIO::ReadBaseGroupData(structureReader, *dataObjectPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
+  Result<> result = BaseGroupIO::ReadBaseGroupData(dataStructureReader, *dataObjectPtr, parentGroup, objectName, importId, parentId, useEmptyDataStore);
   if(result.invalid())
   {
     return result;

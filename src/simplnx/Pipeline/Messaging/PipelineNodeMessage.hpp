@@ -23,7 +23,7 @@ public:
    * @param node
    * @param message
    */
-  PipelineNodeMessage(AbstractPipelineNode* node, const std::shared_ptr<AbstractPipelineMessage>& msg);
+  PipelineNodeMessage(AbstractPipelineNode* node, const std::shared_ptr<AbstractPipelineMessage>& message);
 
   ~PipelineNodeMessage() override;
 

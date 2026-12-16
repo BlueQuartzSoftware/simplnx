@@ -42,9 +42,9 @@ std::string AbstractPlugin::getVendor() const
   return m_Vendor;
 }
 
-bool AbstractPlugin::containsFilterId(FilterHandle::FilterIdType uuid) const
+bool AbstractPlugin::containsFilterId(FilterHandle::FilterIdType filterId) const
 {
-  return m_InitializerMap.find(uuid) != m_InitializerMap.end();
+  return m_InitializerMap.find(filterId) != m_InitializerMap.end();
 }
 
 AbstractPlugin::FilterContainerType AbstractPlugin::getFilterHandles() const
@@ -57,14 +57,14 @@ AbstractPlugin::FilterContainerType::size_type AbstractPlugin::getFilterCount() 
   return m_FilterHandles.size();
 }
 
-IFilter::UniquePointerType AbstractPlugin::createFilter(FilterHandle::FilterIdType identifier) const
+IFilter::UniquePointerType AbstractPlugin::createFilter(FilterHandle::FilterIdType filterId) const
 {
-  if(!containsFilterId(identifier))
+  if(!containsFilterId(filterId))
   {
     return nullptr;
   }
 
-  return m_InitializerMap.at(identifier)();
+  return m_InitializerMap.at(filterId)();
 }
 
 void AbstractPlugin::addFilter(const FilterCreationFuncType& filterFunc)

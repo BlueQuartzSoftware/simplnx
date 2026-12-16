@@ -79,10 +79,10 @@ public:
 
   /**
    * @brief
-   * @param value
+   * @param dataPath
    * @return Result<>
    */
-  Result<> validatePath(const DataStructure& dataStructure, const DataPath& value) const;
+  Result<> validatePath(const DataStructure& dataStructure, const DataPath& dataPath) const;
 
   /**
    * @brief
