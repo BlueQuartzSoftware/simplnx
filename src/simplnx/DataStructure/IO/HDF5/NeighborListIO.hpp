@@ -7,6 +7,7 @@
 #include "simplnx/DataStructure/EmptyListStore.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStoreIO.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
@@ -289,18 +290,17 @@ public:
     // the packed array as well as the companion counts.
     auto datasetWriter = parentGroupWriter.createDataset(neighborList.getName());
     datasetWriter.setCompressionLevel(dataStructureWriter.getWriteOptions().compression_level);
-    result = data_store_io::WriteDataStore<T>(datasetWriter, flattenedData);
-    if(result.invalid())
+    AppendWriteResult(result, data_store_io::WriteDataStore<T>(datasetWriter, flattenedData));
+    if(result.valid())
     {
-      return result;
+      AppendWriteResult(result, datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName()));
     }
-    result = datasetWriter.writeStringAttribute("Linked NumNeighbors Dataset", neighborList.getNumNeighborsArrayName());
-    if(result.invalid())
+    if(result.valid())
     {
-      return result;
+      AppendWriteResult(result, dataStructureWriter.writeObjectAttributes(neighborList, datasetWriter, importable));
     }
-    auto attributeResult = WriteObjectAttributes(dataStructureWriter, neighborList, datasetWriter, importable);
-    return MergeResults(std::move(attributeResult), datasetWriter.close());
+    AppendWriteResult(result, datasetWriter.close());
+    return result;
   }
 
   /**

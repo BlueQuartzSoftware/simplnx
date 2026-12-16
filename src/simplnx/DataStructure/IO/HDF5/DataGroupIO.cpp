@@ -30,7 +30,7 @@ Result<> DataGroupIO::readData(DataStructureReader& dataStructureReader, const G
 Result<> DataGroupIO::WriteData(DataStructureWriter& dataStructureWriter, const DataGroup& dataGroup, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(dataGroup.getName());
-  return WriteBaseGroupData(dataStructureWriter, dataGroup, parentGroup, importable);
+  return WriteBaseGroupData(dataStructureWriter, dataGroup, groupWriter, importable);
 }
 
 Result<> DataGroupIO::writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter) const

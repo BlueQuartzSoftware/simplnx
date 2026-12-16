@@ -1,5 +1,6 @@
 #pragma once
 
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/IO/HDF5/IDataIO.hpp"
 #include "simplnx/DataStructure/ScalarData.hpp"
 
@@ -66,8 +67,9 @@ public:
     {
       return MakeErrorResult(-460, fmt::format("Failed to write ScalarData '{}'", scalarData.getName()));
     }
-    auto attributeResult = WriteObjectAttributes(dataStructureWriter, scalarData, datasetWriter, importable);
-    return MergeResults(std::move(attributeResult), datasetWriter.close());
+    AppendWriteResult(h5Result, dataStructureWriter.writeObjectAttributes(scalarData, datasetWriter, importable));
+    AppendWriteResult(h5Result, datasetWriter.close());
+    return h5Result;
   }
 
   /**

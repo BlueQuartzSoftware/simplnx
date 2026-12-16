@@ -66,6 +66,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -1226,6 +1227,48 @@ static void CheckXdmfFile(const fs::path& dream3dPath)
     REQUIRE(line.compare(start, expectedPrefix.size(), expectedPrefix) == 0);
   }
   REQUIRE(referenceCount > 0);
+}
+
+TEST_CASE("SimplnxCore::WriteDREAM3DFilter: failed TupleDims write preserves the destination", "[SimplnxCore][WriteDREAM3DFilter][HDF5]")
+{
+  Application::GetOrCreateInstance();
+  const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / ("tuple_dims_" + Uuid::GenerateV4().str() + ".dream3d");
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    fs::remove(path, error);
+  });
+  const auto readBytes = [&path] {
+    std::ifstream input(path, std::ios::binary);
+    REQUIRE(input.good());
+    return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  };
+
+  Arguments args;
+  args.insertOrAssign(WriteDREAM3DFilter::k_ExportFilePath, path);
+  args.insertOrAssign(WriteDREAM3DFilter::k_WriteXdmf, false);
+  const WriteDREAM3DFilter filter;
+  DataStructure original;
+  REQUIRE(AttributeMatrix::Create(original, "AM", {1, 1, 1}) != nullptr);
+  const auto saved = filter.execute(original, args).result;
+  SIMPLNX_RESULT_REQUIRE_VALID(saved);
+  const auto before = readBytes();
+  const auto initial = dream3d::ReadFile(path);
+  SIMPLNX_RESULT_REQUIRE_VALID(initial);
+
+  // One tuple, but the shape alone exceeds the compact HDF5 attribute size limit.
+  DataStructure replacement;
+  REQUIRE(AttributeMatrix::Create(replacement, "AM", ShapeType(16384, 1)) != nullptr);
+  const auto failed = filter.execute(replacement, args).result;
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed);
+  REQUIRE_FALSE(failed.errors().empty());
+  CHECK(failed.errors().front().code == -20634);
+  CHECK_THAT(failed.errors().front().message, Catch::Matchers::Contains("TupleDims"));
+  CHECK((readBytes() == before));
+  const auto reopened = dream3d::ReadFile(path);
+  SIMPLNX_RESULT_REQUIRE_VALID(reopened);
+  const auto* matrixPtr = reopened.value().second.getDataAs<AttributeMatrix>(DataPath({"AM"}));
+  REQUIRE(matrixPtr != nullptr);
+  CHECK(matrixPtr->getShape() == ShapeType{1, 1, 1});
 }
 
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement", "[SimplnxCore][WriteDREAM3DFilter]")

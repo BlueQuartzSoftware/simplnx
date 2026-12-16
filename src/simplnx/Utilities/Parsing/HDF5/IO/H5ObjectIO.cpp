@@ -220,7 +220,7 @@ void H5ObjectIO::deleteAttributes() const
 Result<std::string> H5ObjectIO::readStringAttribute(const std::string& attributeName) const
 {
   const hid_t selfId = getId();
-  const std::string objectName = getName();
+  const std::string objectName = getAttributeOwnerName();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
   if(selfId <= 0 || H5Aexists(selfId, attributeName.c_str()) <= 0)
   {

@@ -2,11 +2,13 @@
 #include "OrientationAnalysis/Filters/EbsdToH5EbsdFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/GeneratedFileListParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include "H5Support/H5Lite.h"
@@ -278,7 +280,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd", "[OrientationAnalysis][EbsdToH5Eb
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: Cancellation before publication preserves the destination", "[OrientationAnalysis][EbsdToH5Ebsd]")
+TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: cancellation and close failure preserve the destination", "[OrientationAnalysis][EbsdToH5Ebsd]")
 {
   unit_test::LoadPlugins();
 
@@ -311,23 +313,33 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: Cancellation before publication pr
 
       auto preflightResult2 = filter.preflight(dataStructure, args).output_actions;
       SIMPLNX_RESULT_REQUIRE_VALID(preflightResult2);
-      std::atomic_bool shouldCancel = false;
-      bool sawSaveCheckpoint = false;
-      const std::string saveMessage = fmt::format("Saving converted data to '{}'", outputPath.string());
-      IFilter::MessageHandler cancelAtSaveCheckpoint{[&](const IFilter::Message& message) {
-        if(message.type == IFilter::Message::Type::Info && message.message == saveMessage)
-        {
-          sawSaveCheckpoint = true;
-          shouldCancel.store(true);
-        }
-      }};
-      const auto executeResult = filter.execute(dataStructure, args, nullptr, cancelAtSaveCheckpoint, shouldCancel);
-
-      REQUIRE(sawSaveCheckpoint);
-      REQUIRE(shouldCancel.load());
-      SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-      REQUIRE_FALSE(executeResult.result.errors().empty());
-      REQUIRE(executeResult.result.errors().front().code == -1);
+      SECTION("Cancellation after close")
+      {
+        std::atomic_bool shouldCancel = false;
+        const std::string saveMessage = fmt::format("Saving converted data to '{}'", outputPath.string());
+        IFilter::MessageHandler cancelAtSaveCheckpoint{[&](const IFilter::Message& message) {
+          if(message.type == IFilter::Message::Type::Info && message.message == saveMessage)
+          {
+            shouldCancel.store(true);
+          }
+        }};
+        const auto executeResult = filter.execute(dataStructure, args, nullptr, cancelAtSaveCheckpoint, shouldCancel);
+        REQUIRE(shouldCancel.load());
+        SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+        REQUIRE_FALSE(executeResult.result.errors().empty());
+        REQUIRE(executeResult.result.errors().front().code == -1);
+      }
+#if SIMPLNX_BUILD_TESTS
+      SECTION("Output file close fails")
+      {
+        const auto disarm = MakeScopeGuard([]() noexcept { hdf5::FailNextIdCloseForTesting(H5I_BADID); });
+        hdf5::FailNextIdCloseForTesting(H5I_FILE);
+        const auto executeResult = filter.execute(dataStructure, args);
+        SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+        REQUIRE_FALSE(executeResult.result.errors().empty());
+        REQUIRE(executeResult.result.errors().front().code == -99521);
+      }
+#endif
       if(destinationExists)
       {
         std::ifstream inputStream(outputPath, std::ios::binary);

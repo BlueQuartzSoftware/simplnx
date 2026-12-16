@@ -29,7 +29,7 @@ Result<> GridMontageIO::readData(DataStructureReader& dataStructureReader, const
 Result<> GridMontageIO::WriteData(DataStructureWriter& dataStructureWriter, const GridMontage& montage, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(montage.getName());
-  return BaseGroupIO::WriteBaseGroupData(dataStructureWriter, montage, parentGroup, importable);
+  return BaseGroupIO::WriteBaseGroupData(dataStructureWriter, montage, groupWriter, importable);
 }
 
 Result<> GridMontageIO::writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter) const
