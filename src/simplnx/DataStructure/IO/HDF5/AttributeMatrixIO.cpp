@@ -3,6 +3,7 @@
 #include "DataStructureReader.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/IO/Generic/IOConstants.hpp"
+#include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
 
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
@@ -53,10 +54,12 @@ Result<> AttributeMatrixIO::readData(DataStructureReader& dataStructureReader, c
 Result<> AttributeMatrixIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& attributeMatrix, GroupWriterType& parentGroup, bool importable)
 {
   auto groupWriter = parentGroup.createGroup(attributeMatrix.getName());
-  const auto& tupleShape = attributeMatrix.getShape();
-  groupWriter.writeVectorAttribute(io_constants::k_TupleDims, tupleShape);
-
-  return WriteBaseGroupData(dataStructureWriter, attributeMatrix, parentGroup, importable);
+  auto result = groupWriter.writeVectorAttribute(io_constants::k_TupleDims, attributeMatrix.getShape());
+  if(result.valid())
+  {
+    AppendWriteResult(result, WriteBaseGroupData(dataStructureWriter, attributeMatrix, groupWriter, importable));
+  }
+  return result;
 }
 
 Result<> AttributeMatrixIO::writeDataObject(DataStructureWriter& dataStructureWriter, const DataObject* dataObject, GroupWriterType& parentWriter) const

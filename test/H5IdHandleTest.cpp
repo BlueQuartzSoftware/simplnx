@@ -1,7 +1,9 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/ScalarData.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
@@ -538,6 +540,171 @@ TEST_CASE("HDF5 GetDatasetType reports a failed close and releases both identifi
   }
   const auto fileClose = file.close();
   SIMPLNX_RESULT_REQUIRE_VALID(fileClose);
+}
+#endif
+
+TEST_CASE("HDF5 group attributes accept paths with a trailing slash", "[simplnx][HDF5][H5ObjectIO]")
+{
+  const auto fixture = MakeWrapperFixture("GroupPathAttributes.h5");
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+  REQUIRE(file.isValid());
+  {
+    auto group = file.createGroup("g");
+    const auto numeric = group.writeScalarAttribute<int32>("answer", 42);
+    SIMPLNX_RESULT_REQUIRE_VALID(numeric);
+    const auto text = group.writeStringAttribute("label", "ok");
+    SIMPLNX_RESULT_REQUIRE_VALID(text);
+  }
+
+  const std::string path = GENERATE("g", "g/", "/g/");
+  CAPTURE(path);
+  const auto group = file.openGroup(path);
+  REQUIRE(group.isValid());
+  const auto answer = group.readScalarAttribute<int32>("answer");
+  SIMPLNX_RESULT_REQUIRE_VALID(answer);
+  CHECK(answer.value() == 42);
+  const auto label = group.readStringAttribute("label");
+  SIMPLNX_RESULT_REQUIRE_VALID(label);
+  CHECK(label.value() == "ok");
+  const auto missingNumbers = group.readVectorAttribute<int32>("missing");
+  SIMPLNX_RESULT_REQUIRE_INVALID(missingNumbers);
+  const auto missingText = group.readStringAttribute("missing");
+  SIMPLNX_RESULT_REQUIRE_INVALID(missingText);
+  REQUIRE(missingText.errors().size() == 1);
+  CHECK(missingText.errors().front().code == -445);
+}
+
+TEST_CASE("HDF5 DataStructureReader accepts equivalent group paths", "[simplnx][HDF5][DataStructureReader]")
+{
+  Application::GetOrCreateInstance();
+  const auto fixture = MakeWrapperFixture("GroupPathStructure.h5");
+  DataStructure original;
+  REQUIRE(DataGroup::Create(original, "Child") != nullptr);
+  const auto written = hdf5::DataStructureWriter::WriteFile(original, fixture.path);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+  const auto file = hdf5::H5FileIO::ReadFile(fixture.path);
+  const std::string path = GENERATE("DataStructure", "DataStructure/", "/DataStructure/");
+  CAPTURE(path);
+  const auto group = file.openGroup(path);
+  REQUIRE(group.isValid());
+  hdf5::DataStructureReader reader;
+  const auto loaded = reader.readGroup(group, false);
+  SIMPLNX_RESULT_REQUIRE_VALID(loaded);
+  CHECK(loaded.value().getNextId() == original.getNextId());
+  CHECK(loaded.value().containsData(DataPath({"Child"})));
+}
+
+TEST_CASE("HDF5 auxiliary metadata cannot redirect a hard link", "[simplnx][HDF5][DataStructureWriter]")
+{
+  Application::GetOrCreateInstance();
+  const auto fixture = MakeWrapperFixture("AuxiliaryMetadata.h5");
+  auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+  auto first = file.createGroup("First");
+  auto second = file.createGroup("Second");
+  DataStructure original;
+  const auto* groupPtr = DataGroup::Create(original, "Shared");
+  REQUIRE(groupPtr != nullptr);
+  hdf5::DataStructureWriter writer;
+  const auto written = writer.writeDataObject(groupPtr, first);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+
+  // A NeighborList writes its auxiliary counts from a separate DataStructure.
+  DataStructure temporary;
+  const auto* countsPtr = ScalarData<int32>::Create(temporary, "Counts", 0);
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(countsPtr->getId() == groupPtr->getId());
+  auto counts = first.createDataset("Counts");
+  const auto created = counts.createEmptyDataset<int32>({1});
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const auto metadata = writer.writeObjectAttributes(*countsPtr, counts, false);
+  SIMPLNX_RESULT_REQUIRE_VALID(metadata);
+  const auto importable = counts.readScalarAttribute<int32>("Importable");
+  SIMPLNX_RESULT_REQUIRE_VALID(importable);
+  CHECK(importable.value() == 0);
+
+  const auto linked = writer.writeDataObject(groupPtr, second);
+  SIMPLNX_RESULT_REQUIRE_VALID(linked);
+  CHECK(second.isGroup("Shared"));
+  CHECK_FALSE(second.exists("Counts"));
+}
+
+#if SIMPLNX_BUILD_TESTS
+TEST_CASE("HDF5 writers propagate required metadata close failures", "[simplnx][HDF5][DataStructureWriter]")
+{
+  Application::GetOrCreateInstance();
+  const auto fixture = MakeWrapperFixture("MetadataClose.h5");
+  const auto disarm = MakeScopeGuard([]() noexcept { hdf5::FailNextIdCloseForTesting(H5I_BADID); });
+  DataStructure structure;
+
+  SECTION("NextObjectId is required even for an empty structure")
+  {
+    hdf5::FailNextIdCloseForTesting(H5I_ATTR);
+    const auto result = hdf5::DataStructureWriter::WriteFile(structure, fixture.path);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == -20630);
+    CHECK_THAT(result.errors().front().message, Catch::Matchers::Contains("NextObjectId"));
+  }
+
+  SECTION("TupleDims is required before writing an attribute matrix")
+  {
+    const auto* matrixPtr = AttributeMatrix::Create(structure, "AM", {1});
+    REQUIRE(matrixPtr != nullptr);
+    auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+    hdf5::DataStructureWriter writer;
+    hdf5::FailNextIdCloseForTesting(H5I_ATTR);
+    const auto result = writer.writeDataObject(matrixPtr, file);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == -20631);
+    CHECK_THAT(result.errors().front().message, Catch::Matchers::Contains("TupleDims"));
+  }
+
+  SECTION("A failed final close prevents linking to the incomplete dataset")
+  {
+    const auto* scalarPtr = ScalarData<int32>::Create(structure, "Value", 42);
+    REQUIRE(scalarPtr != nullptr);
+    auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+    auto first = file.createGroup("First");
+    auto second = file.createGroup("Second");
+    hdf5::DataStructureWriter writer;
+    hdf5::FailNextIdCloseForTesting(H5I_DATASET);
+    const auto failure = writer.writeDataObject(scalarPtr, first);
+    SIMPLNX_RESULT_REQUIRE_INVALID(failure);
+    REQUIRE(failure.errors().size() == 1);
+    CHECK(failure.errors().front().code == -20622);
+
+    const auto marker = first.openDataset("Value").writeStringAttribute("Incomplete", "yes");
+    SIMPLNX_RESULT_REQUIRE_VALID(marker);
+    const auto retry = writer.writeDataObject(scalarPtr, second);
+    SIMPLNX_RESULT_REQUIRE_VALID(retry);
+    auto dataset = second.openDataset("Value");
+    REQUIRE(dataset.exists());
+    CHECK_FALSE(dataset.hasAttribute("Incomplete"));
+  }
+
+  SECTION("A retry writes the object instead of linking to a failed write")
+  {
+    const auto* objectPtr = DataGroup::Create(structure, "Child");
+    REQUIRE(objectPtr != nullptr);
+    auto file = hdf5::H5FileIO::WriteFile(fixture.path);
+    auto first = file.createGroup("First");
+    auto second = file.createGroup("Second");
+    hdf5::DataStructureWriter writer;
+    hdf5::FailNextIdCloseForTesting(H5I_ATTR);
+    const auto failure = writer.writeDataObject(objectPtr, first);
+    SIMPLNX_RESULT_REQUIRE_INVALID(failure);
+    REQUIRE(failure.errors().size() == 1);
+    CHECK(failure.errors().front().code == -20632);
+    CHECK_THAT(failure.errors().front().message, Catch::Matchers::Contains("ObjectType"));
+    const auto retry = writer.writeDataObject(objectPtr, second);
+    SIMPLNX_RESULT_REQUIRE_VALID(retry);
+    const auto child = second.openGroup("Child");
+    const auto id = child.readScalarAttribute<DataObject::IdType>("ObjectId");
+    SIMPLNX_RESULT_REQUIRE_VALID(id);
+    CHECK(id.value() == objectPtr->getId());
+    CHECK_FALSE(first.openGroup("Child").hasAttribute("ObjectId"));
+  }
 }
 #endif
 

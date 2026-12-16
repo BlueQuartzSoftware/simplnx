@@ -1,6 +1,5 @@
 #pragma once
 
-#include "DataStructureWriter.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/IO/Generic/IOConstants.hpp"
@@ -311,10 +310,9 @@ public:
       return storeResult;
     }
 
-    auto storeWarnings = std::move(storeResult.warnings());
-    auto attributeResult = WriteObjectAttributes(dataStructureWriter, dataArray, datasetWriter, importable);
-    attributeResult.warnings().insert(attributeResult.warnings().begin(), std::make_move_iterator(storeWarnings.begin()), std::make_move_iterator(storeWarnings.end()));
-    return MergeResults(std::move(attributeResult), datasetWriter.close());
+    AppendWriteResult(storeResult, dataStructureWriter.writeObjectAttributes(dataArray, datasetWriter, importable));
+    AppendWriteResult(storeResult, datasetWriter.close());
+    return storeResult;
   }
 
   DataObject::Type getDataType() const override

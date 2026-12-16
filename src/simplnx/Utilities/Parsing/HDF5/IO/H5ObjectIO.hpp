@@ -61,6 +61,7 @@ SIMPLNX_EXPORT std::mutex& ApiLock();
  * @class H5ObjectIO
  * @brief Base wrapper for one HDF5 file, group, or dataset object.
  *
+ * Attribute reads accept the group's stored HDF5 path, including a trailing slash.
  * Public HDF5 operations use support::ApiLock(). A public wrapper method must
  * not run while the caller holds that nonrecursive lock.
  */
@@ -192,7 +193,7 @@ public:
   {
     if(getId() <= 0)
     {
-      return MakeErrorResult<T>(-970, fmt::format("Cannot read attribute '{}'. Object '{}' is invalid", attributeName, getName()));
+      return MakeErrorResult<T>(-970, fmt::format("Cannot read attribute '{}'. Object '{}' is invalid", attributeName, getAttributeOwnerName()));
     }
 
     auto vectorResult = readVectorAttribute<T>(attributeName);
@@ -221,9 +222,9 @@ public:
   template <typename T>
   Result<std::vector<T>> readVectorAttribute(const std::string& attributeName) const
   {
-    // getId() and getName() can take support::ApiLock(), so call them before locking.
+    // Resolve the id before locking and preserve the full path in diagnostics.
     const hid_t objectId = getId();
-    const std::string objectName = getName();
+    const std::string objectName = getAttributeOwnerName();
     if(objectId <= 0)
     {
       return MakeErrorResult<std::vector<T>>(-1, fmt::format("Cannot Read Attribute '{}' within Invalid Object '{}'", attributeName, objectName));
@@ -276,7 +277,7 @@ public:
    *
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
-  Result<> writeStringAttribute(const std::string& attributeName, const std::string& value) const;
+  [[nodiscard]] Result<> writeStringAttribute(const std::string& attributeName, const std::string& value) const;
 
   /**
    * @brief Creates or replaces one scalar attribute.
@@ -290,7 +291,7 @@ public:
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
-  Result<> writeScalarAttribute(const std::string& attributeName, const T& value)
+  [[nodiscard]] Result<> writeScalarAttribute(const std::string& attributeName, const T& value)
   {
     // getId() can take support::ApiLock(), so call it before locking.
     const hid_t objectId = getId();
@@ -341,7 +342,7 @@ public:
    * Takes support::ApiLock(), so do not call it while holding the HDF5 lock.
    */
   template <typename T>
-  Result<> writeVectorAttribute(const std::string& attributeName, const std::vector<T>& value)
+  [[nodiscard]] Result<> writeVectorAttribute(const std::string& attributeName, const std::vector<T>& value)
   {
     // getId() can take support::ApiLock(), so call it before locking.
     const hid_t objectId = getId();

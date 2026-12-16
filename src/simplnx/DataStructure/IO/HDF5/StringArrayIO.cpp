@@ -3,6 +3,7 @@
 #include "DataStructureReader.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 
@@ -112,25 +113,17 @@ Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, cons
 {
   auto datasetWriter = parentGroup.createDataset(stringArray.getName());
 
-  // writeVectorOfStrings can modify its argument, so write a copy of the values.
-  DataObjectType::CollectionType strings = stringArray.values();
-  auto result = datasetWriter.writeVectorOfStrings(strings);
-  if(result.invalid())
+  auto result = datasetWriter.writeVectorOfStrings(stringArray.values());
+  if(result.valid())
   {
-    return result;
+    AppendWriteResult(result, datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape()));
   }
-
-  // Tuple dimensions let metadata-only import create a placeholder without values.
+  if(result.valid())
   {
-    result = datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape());
-    if(result.invalid())
-    {
-      return result;
-    }
+    AppendWriteResult(result, dataStructureWriter.writeObjectAttributes(stringArray, datasetWriter, importable));
   }
-
-  auto attributeResult = WriteObjectAttributes(dataStructureWriter, stringArray, datasetWriter, importable);
-  return MergeResults(std::move(attributeResult), datasetWriter.close());
+  AppendWriteResult(result, datasetWriter.close());
+  return result;
 }
 
 Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& parentGroupReader) const

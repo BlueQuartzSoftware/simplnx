@@ -18,7 +18,6 @@ class DataFactoryManager;
 namespace hdf5
 {
 class DataIOManager;
-class IDataIO;
 class H5ObjectIO;
 
 /**
@@ -42,10 +41,6 @@ class H5ObjectIO;
  */
 class SIMPLNX_EXPORT DataStructureWriter
 {
-  friend class nx::core::DataObject;
-  friend SIMPLNX_EXPORT Result<> WriteObjectAttributes(DataStructureWriter& /*dataStructureWriter*/, H5ObjectIO& /*objectWriter*/, const DataObject* /*dataObject*/, bool /*importable*/);
-  friend class hdf5::IDataIO;
-
   using DataMapType = std::map<DataObject::IdType, std::string>;
 
 public:
@@ -162,7 +157,19 @@ public:
    */
   Result<> writeDataObject(const DataObject* dataObject, H5ContainerIO& parentGroup);
 
-  Result<> writeDataMap(const DataMap& dataMap, H5ContainerIO& parentGroup);
+  /**
+   * @brief Writes ObjectType, ObjectId and Importable before registering an object for hard links.
+   * @param dataObject Source of the type and identifier.
+   * @param objectWriter Open group or dataset that receives the attributes.
+   * @param importable Whether the reader should import this object into the data structure.
+   * @return The first failed attribute write or close and any accumulated warnings.
+   *
+   * A failed write leaves the identifier map unchanged. Auxiliary datasets such as
+   * neighbor counts have their own identifier space and are never link targets in this map.
+   */
+  [[nodiscard]] Result<> writeObjectAttributes(const DataObject& dataObject, H5ObjectIO& objectWriter, bool importable);
+
+  [[nodiscard]] Result<> writeDataMap(const DataMap& dataMap, H5ContainerIO& parentGroup);
 
   /**
    * @brief Writes a data structure under an HDF5 file or group.
@@ -214,8 +221,6 @@ protected:
   std::string getPathForObjectSibling(DataObject::IdType objectId, const std::string& siblingName) const;
 
   void clearIdMap();
-
-  void addWriter(H5ObjectIO& objectWriter, DataObject::IdType objectId);
 
 private:
   WriteOptions m_WriteOptions;

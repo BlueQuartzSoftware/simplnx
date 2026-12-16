@@ -5,10 +5,8 @@
 #include "simplnx/DataStructure/DataObject.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
-#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/H5ObjectIO.hpp"
 
 #include <fmt/format.h>
 
@@ -46,30 +44,6 @@ void hdf5::FailWriteDiagnosticAllocation()
   }
 }
 #endif
-Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ObjectIO& objectWriter, const DataObject* dataObject, bool importable)
-{
-  // Add to DataStructureWriter for use in linking
-  dataStructureWriter.addWriter(objectWriter, dataObject->getId());
-
-  int32 importablei32 = (importable ? 1 : 0);
-  Result<> result = objectWriter.writeStringAttribute(constants::k_ObjectTypeTag, dataObject->getTypeName());
-  if(result.invalid())
-  {
-    return result;
-  }
-  result = objectWriter.writeScalarAttribute(constants::k_ObjectIdTag, dataObject->getId());
-  if(result.invalid())
-  {
-    return result;
-  }
-  result = objectWriter.writeScalarAttribute(constants::k_ImportableTag, importablei32);
-  if(result.invalid())
-  {
-    return result;
-  }
-
-  return {};
-}
 
 Result<> hdf5::ReadBaseGroup(DataStructureReader& dataStructureReader, const nx::core::hdf5::H5ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStores)
 {
@@ -96,31 +70,5 @@ Result<> hdf5::ReadDataMap(DataStructureReader& dataStructureReader, DataMap& /*
     }
   }
   return result;
-}
-
-Result<> hdf5::WriteBaseGroup(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& parentContainer, const BaseGroup* baseGroup, bool importable)
-{
-  auto groupWriter = parentContainer.createGroup(baseGroup->getName());
-
-  Result<> error = WriteObjectAttributes(dataStructureWriter, groupWriter, baseGroup, importable);
-  if(error.invalid())
-  {
-    return error;
-  }
-
-  return WriteDataMap(dataStructureWriter, groupWriter, baseGroup->getDataMap());
-}
-
-Result<> hdf5::WriteDataMap(DataStructureWriter& dataStructureWriter, nx::core::hdf5::H5ContainerIO& groupWriter, const DataMap& dataMap)
-{
-  for(const auto& [id, dataObject] : dataMap)
-  {
-    Result<> error = dataStructureWriter.writeDataObject(dataObject.get(), groupWriter);
-    if(error.invalid())
-    {
-      return error;
-    }
-  }
-  return {};
 }
 } // namespace nx::core

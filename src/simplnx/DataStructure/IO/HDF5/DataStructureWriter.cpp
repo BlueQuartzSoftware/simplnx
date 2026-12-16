@@ -206,7 +206,8 @@ Result<> DataStructureWriter::AppendFile(H5FileIO& file, const DataStructure& da
   const DataObject& dataObject = dataStructureShallowCopy.getDataRef(dataPath);
   hdf5::DataStructureWriter dataStructureWriter;
   dataStructureWriter.setWriteOptions(options);
-  return dataStructureWriter.writeDataObject(&dataObject, dataStructureGroup);
+  AppendWriteResult(writeNextIdResult, dataStructureWriter.writeDataObject(&dataObject, dataStructureGroup));
+  return writeNextIdResult;
 }
 
 Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, const DataStructure& dataStructure, const DataPath& dataPath)
@@ -244,19 +245,43 @@ Result<> DataStructureWriter::writeDataObject(const DataObject* dataObject, nx::
   // Recovery writers let registered managers replace disk-backed arrays with
   // placeholder datasets and backing metadata. This preserves recovery links
   // without copying data. An empty override uses the normal type factory.
-  if(auto overrideResult = Application::GetOrCreateInstance()->getIOCollection().onRecoveryWrite(*this, dataObject, parentGroup); overrideResult.has_value())
+  auto result = Application::GetOrCreateInstance()->getIOCollection().onRecoveryWrite(*this, dataObject, parentGroup);
+  if(!result.has_value())
   {
-    return std::move(overrideResult.value());
+    auto factory = m_IOManager->getFactoryAs<IDataIO>(dataObject->getTypeName());
+    if(factory == nullptr)
+    {
+      return MakeErrorResult(-5, fmt::format("Could not find IO factory for datatype: {}", dataObject->getTypeName()));
+    }
+    result = factory->writeDataObject(*this, dataObject, parentGroup);
   }
 
-  auto factory = m_IOManager->getFactoryAs<IDataIO>(dataObject->getTypeName());
-  if(factory == nullptr)
+  // A geometry attribute, child write or dataset close can fail after the common attributes succeeded.
+  if(result->invalid())
   {
-    std::string ss = fmt::format("Could not find IO factory for datatype: {}", dataObject->getTypeName());
-    return MakeErrorResult(-5, ss);
+    m_IdMap.erase(dataObject->getId());
   }
+  return std::move(result.value());
+}
 
-  return factory->writeDataObject(*this, dataObject, parentGroup);
+Result<> DataStructureWriter::writeObjectAttributes(const DataObject& dataObject, H5ObjectIO& objectWriter, bool importable)
+{
+  auto result = objectWriter.writeStringAttribute(constants::k_ObjectTypeTag, dataObject.getTypeName());
+  if(result.invalid())
+  {
+    return result;
+  }
+  AppendWriteResult(result, objectWriter.writeScalarAttribute(constants::k_ObjectIdTag, dataObject.getId()));
+  if(result.invalid())
+  {
+    return result;
+  }
+  AppendWriteResult(result, objectWriter.writeScalarAttribute<int32>(constants::k_ImportableTag, importable ? 1 : 0));
+  if(result.valid() && importable)
+  {
+    m_IdMap[dataObject.getId()] = objectWriter.getObjectPath();
+  }
+  return result;
 }
 
 Result<> DataStructureWriter::writeDataMap(const DataMap& dataMap, nx::core::hdf5::H5ContainerIO& parentGroup)
@@ -281,9 +306,14 @@ Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStruct
     std::string ss = "Failed to write DataStructure to HDF5 group";
     return MakeErrorResult(-700, ss);
   }
-  parentGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
+  auto result = parentGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
+  if(result.invalid())
+  {
+    return result;
+  }
   m_OmittedConnectivityIds = FindConnectivityCaches(dataStructure);
-  return writeDataMap(dataStructure.getDataMap(), parentGroup);
+  AppendWriteResult(result, writeDataMap(dataStructure.getDataMap(), parentGroup));
+  return result;
 }
 
 bool DataStructureWriter::isOmittedConnectivity(DataObject::IdType objectId) const
@@ -368,8 +398,4 @@ void DataStructureWriter::clearIdMap()
   m_IdMap.clear();
 }
 
-void DataStructureWriter::addWriter(nx::core::hdf5::H5ObjectIO& objectWriter, DataObject::IdType objectId)
-{
-  m_IdMap[objectId] = objectWriter.getObjectPath();
-}
 } // namespace nx::core::hdf5

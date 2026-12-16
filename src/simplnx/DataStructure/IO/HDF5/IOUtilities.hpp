@@ -20,10 +20,8 @@ class DataObject;
 namespace hdf5
 {
 class DataStructureReader;
-class DataStructureWriter;
 
 class H5ContainerIO;
-class H5ObjectIO;
 
 /**
  * @brief Appends each new write diagnostic without copying the accumulated collections.
@@ -125,16 +123,6 @@ inline void AppendWriteResult(Result<>& accumulated, Result<> next)
   {
   }
 }
-/**
- * @brief Attempts to write the DataObject attributes to HDF5.
- * Returns a Result<> with any errors or warnings encountered during the process.
- * @param dataStructureWriter
- * @param objectWriter
- * @param dataObject
- * @param importable
- * @return Result<>
- */
-Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructureWriter, H5ObjectIO& objectWriter, const DataObject* dataObject, bool importable);
 
 /**
  * @brief Attempts to read the DataMap from HDF5.
@@ -159,26 +147,5 @@ Result<> SIMPLNX_EXPORT ReadDataMap(DataStructureReader& dataStructureReader, Da
  * @return Result<>
  */
 Result<> SIMPLNX_EXPORT ReadBaseGroup(DataStructureReader& dataStructureReader, const H5ContainerIO& groupReader, BaseGroup* baseGroup, bool useEmptyDataStore = false);
-
-/**
- * @brief Attempts to write the BaseGroup to HDF5.
- * Returns a Result<> with any errors or warnings encountered during the process.
- * @param dataStructureWriter
- * @param parentContainer The file or group to write the object into.
- * @param baseGroup
- * @param importable = true
- * @return Result<>
- */
-Result<> SIMPLNX_EXPORT WriteBaseGroup(DataStructureWriter& dataStructureWriter, H5ContainerIO& parentContainer, const BaseGroup* baseGroup, bool importable = true);
-
-/**
- * @brief Attempts to write the DataMap to HDF5.
- * Returns a Result<> with any errors or warnings encountered during the process.
- * @param dataStructureWriter
- * @param groupWriter
- * @param dataMap
- * @return Result<>
- */
-Result<> SIMPLNX_EXPORT WriteDataMap(DataStructureWriter& dataStructureWriter, H5ContainerIO& groupWriter, const DataMap& dataMap);
 } // namespace hdf5
 } // namespace nx::core

@@ -84,16 +84,6 @@ protected:
   static Result<> WriteDataId(ObjectWriterType& objectWriter, const std::optional<DataObject::IdType>& objectId, const std::string& tag);
 
   /**
-   * @brief Writes common DataObject attributes (name, ID, etc.) to HDF5.
-   * @param dataStructureWriter The DataStructure writer
-   * @param dataObject The DataObject whose attributes to write
-   * @param objectWriter The HDF5 object writer to write to
-   * @param importable Whether the object is importable
-   * @return Result<> Result with any errors or warnings
-   */
-  static Result<> WriteObjectAttributes(DataStructureWriter& dataStructureWriter, const DataObject& dataObject, ObjectWriterType& objectWriter, bool importable);
-
-  /**
    * @brief Protected constructor.
    */
   IDataIO();
