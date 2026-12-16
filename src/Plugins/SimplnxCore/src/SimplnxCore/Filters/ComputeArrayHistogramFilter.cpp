@@ -21,6 +21,7 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidCustomRange = -57298;
 constexpr int32 k_InvalidNumberOfBins = -57299;
 
 Result<> ValidateNumberOfBins(int32 numberOfBins)
@@ -96,8 +97,8 @@ Parameters ComputeArrayHistogramFilter::parameters() const
       std::make_unique<BoolParameter>(k_UserDefinedRange_Key, "Use Custom Min & Max Range", "Whether the user can set the min and max values to consider for the histogram", false));
   params.insert(std::make_unique<Float64ParameterType>(k_MinRange_Key, "Min Value", "Specifies the inclusive lower bound of the histogram.", 0.0));
   params.insert(std::make_unique<Float64ParameterType>(k_MaxRange_Key, "Max Value", "Specifies the exclusive upper bound of the histogram.", 1.0));
-  params.insertLinkableParameter(
-      std::make_unique<BoolParameter>(k_CalculateModalBinRanges_Key, "Calculate Modal Bin Ranges", "Whether to compute the histogram bin ranges that contain the mode values.", false));
+  params.insertLinkableParameter(std::make_unique<BoolParameter>(k_CalculateModalBinRanges_Key, "Calculate Modal Bin Ranges",
+                                                                 "Report the Float64 bounds of the bin containing each selected finite mode that falls in range.", false));
   params.insertLinkableParameter(std::make_unique<BoolParameter>(k_UseMask_Key, "Use Mask Array", "Specifies whether or not to use a mask array", false));
   params.insert(std::make_unique<ArraySelectionParameter>(k_MaskArrayPath_Key, "Mask Array", "DataPath to the boolean mask array. Values that are true will mark that cell/point as usable.",
                                                           DataPath{}, GetDataArrayOnlyTypes(), ArraySelectionParameter::AllowedDataTypesType{DataType::boolean, DataType::uint8},
@@ -115,7 +116,8 @@ Parameters ComputeArrayHistogramFilter::parameters() const
   params.insert(std::make_unique<DataGroupSelectionParameter>(k_DataGroupPath_Key, "Output DataGroup Path", "The complete path to the DataGroup in which to store the calculated histogram(s)",
                                                               DataPath{}, DataGroupSelectionParameter::AllowedTypeSetType{BaseGroup::GroupType::AttributeMatrix, BaseGroup::GroupType::DataGroup}));
   params.insert(std::make_unique<StringParameter>(k_HistoBinCountName_Key, "Histogram Bin Counts Array Name", "Name of the created \"Bin Counts\" array for each input array.", "Bin Counts"));
-  params.insert(std::make_unique<StringParameter>(k_HistoBinRangeName_Key, "Histogram Bin Ranges Array Name", "Name of the created \"Bin Ranges\" array for each input array.", "Bin Ranges"));
+  params.insert(
+      std::make_unique<StringParameter>(k_HistoBinRangeName_Key, "Histogram Bin Ranges Array Name", "Name of the Float64 array of lower and upper bin bounds for each input array.", "Bin Ranges"));
   params.insert(std::make_unique<StringParameter>(k_HistoMostPopulatedBinName_Key, "Most Populated Bin Array Name", "Name of the created \"Most Populated Bin\" array for each input array.",
                                                   "Most Populated Bin"));
   params.insert(std::make_unique<DataObjectNameParameter>(k_HistoModalBinRangesName_Key, "Modal Bin Ranges Array Name", "Name of the created \"Modal Bin Ranges\" array for each input array.",
@@ -153,6 +155,16 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
   if(binCountResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(binCountResult), {})};
+  }
+  if(filterArgs.value<bool>(k_UserDefinedRange_Key))
+  {
+    const auto minimum = filterArgs.value<float64>(k_MinRange_Key);
+    const auto maximum = filterArgs.value<float64>(k_MaxRange_Key);
+    if(!(minimum < maximum))
+    {
+      return MakePreflightErrorResult(k_InvalidCustomRange,
+                                      fmt::format("Min Value ({}) must be less than Max Value ({}). Increase Max Value or disable Use Custom Min & Max Range.", minimum, maximum));
+    }
   }
   auto pNewDataGroupValue = filterArgs.value<bool>(k_CreateNewDataGroup_Key);
   auto pDataGroupNameValue = filterArgs.value<DataPath>(k_DataGroupPath_Key);
@@ -210,8 +222,8 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
     }
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)}, std::vector<usize>{2},
-                                                                   arrayGroupPath.createChildPath(pBinRangeName));
+      auto createArrayAction =
+          std::make_unique<CreateArrayAction>(DataType::float64, std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)}, std::vector<usize>{2}, arrayGroupPath.createChildPath(pBinRangeName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 
@@ -221,7 +233,7 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
     }
     if(pCalculateModalBinRanges)
     {
-      auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataArrayPtr->getDataType(), std::vector<usize>{1}, arrayGroupPath.createChildPath(pBinModalBinRangesName));
+      auto createArrayAction = std::make_unique<CreateNeighborListAction>(DataType::float64, std::vector<usize>{1}, arrayGroupPath.createChildPath(pBinModalBinRangesName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }
