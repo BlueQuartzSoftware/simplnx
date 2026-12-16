@@ -355,13 +355,13 @@ struct FillScalarResultFunctor
   Result<> operator()(DataStructure& dataStructure, const DataPath& outputPath, float64 scalarValue, usize& clippedCount)
   {
     auto& output = dataStructure.getDataRefAs<DataArray<T>>(outputPath);
-    T value{};
-    const auto status = image_processing::ConvertTerminalImageValue(scalarValue, value);
+    T convertedValue{};
+    const auto status = image_processing::ConvertTerminalImageValue(scalarValue, convertedValue);
     if(status == image_processing::TerminalImageConversionStatus::NonFinite)
     {
       return NonFiniteIntegerResult(outputPath, GetDataType<T>(), 0, scalarValue);
     }
-    output.fill(value);
+    output.fill(convertedValue);
     if(status == image_processing::TerminalImageConversionStatus::Clipped)
     {
       clippedCount = output.getSize();
