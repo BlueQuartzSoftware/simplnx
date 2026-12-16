@@ -91,6 +91,8 @@ public:
   /**
    * @brief Selects resident or external-scratch meshing.
    * @return Error from selected meshing, or success after cancellation.
+   * @pre Each Image Geometry dimension plus 2 fits in usize, and the padded X dimension fits in int32.
+   * @pre Seven times the padded cell count fits in int64.
    */
   Result<> operator()();
 
