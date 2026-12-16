@@ -23,6 +23,7 @@
 #include <memory>
 #include <nonstd/span.hpp>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -959,7 +960,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Preserve tiny width tied mode mul
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
-  // Width 2^-35 < 1E-10; bins {0,1} tie. Each raw mode retains one overall-bound pair.
+  // Width 2^-35 < 1E-10; bins {0,1} tie. Each mode contributes its own bin pair.
   CheckCustomModalHistogram<float32>(scope, {0, 0x1p-35F}, 0x1p-34, {1, 1}, {0, 0x1p-35F, 0x1p-35F, 0x1p-34F}, {0, 0x1p-35F, 0x1p-35F, 0x1p-34F});
 }
 
@@ -1048,6 +1049,12 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classificat
     constexpr float64 k_Tiny = std::numeric_limits<float64>::denorm_min();
     CheckHistogramCounts<float64>(scope, {0, k_Tiny, 2 * k_Tiny}, {1, 0, 1, 1});
   }
+  SECTION("Subnormal midpoint rounds to the even endpoint")
+  {
+    constexpr float64 k_Unit = std::numeric_limits<float64>::denorm_min();
+    // The exact edge is 1.5 units. Only the reported pair rounds to 2 units.
+    CheckCustomModalHistogram<float64>(scope, {k_Unit, 2 * k_Unit, 2 * k_Unit}, 3 * k_Unit, {1, 2}, {0, 2 * k_Unit, 2 * k_Unit, 3 * k_Unit}, {2 * k_Unit, 3 * k_Unit});
+  }
   SECTION("Modes outside the custom bounds contribute no pair")
   {
     CheckCustomModalHistogram<int32>(scope, {-1, -1, 0, 1, 2, 2}, 2.0, {1, 1}, {0, 1, 1, 2}, {});
@@ -1122,4 +1129,56 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: constant or no finite selected va
     C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{0, 0});
     CHECK(modesPtr->getList(0).empty());
   }
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: exactly representable bin and modal bounds", "[SimplnxCore][ComputeArrayHistogram]", float64, int32)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  auto* inputPtr = DataArray<TestType>::template CreateWithStore<DataStore<TestType>>(dataStructure, "Input", {4}, {1});
+  REQUIRE(inputPtr != nullptr);
+  float64 lower = 0;
+  float64 width = 1;
+  if constexpr(std::is_floating_point_v<TestType>)
+  {
+    // At 2^52 the weighted products round. At 2^1023 they overflow without scaling.
+    lower = GENERATE(0.0, -25.0, -7.0, 0x1p52, 0x1p1023);
+    width = lower == 0x1p1023 ? 0x1p1018 : 1.0;
+  }
+  CAPTURE(lower, width);
+  const auto edgeValue = [&](usize i) { return lower + static_cast<float64>(i) * width; };
+  const auto mode = static_cast<TestType>(edgeValue(7));
+  FillArray(*inputPtr, std::vector<TestType>{static_cast<TestType>(lower), mode, mode, static_cast<TestType>(edgeValue(25))});
+
+  // Automatic Float64 and custom integer histograms have 25 equal intervals.
+  // Rounding 7/25 before scaling it by 25 puts the reported edge above 7.
+  auto args = C02HistogramArgs(std::is_integral_v<TestType>);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_NumberOfBins_Key, std::make_any<int32>(25));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(25.0));
+  const ComputeArrayHistogramFilter filter;
+  auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+  const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Bin Counts"));
+  const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+  REQUIRE(rangesPtr != nullptr);
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(modesPtr != nullptr);
+  REQUIRE(countsPtr->getSize() == 25);
+  REQUIRE(rangesPtr->getNumberOfTuples() == 25);
+  REQUIRE(rangesPtr->getNumberOfComponents() == 2);
+  CHECK((*countsPtr)[7] == 2);
+  CHECK((*countsPtr)[24] == (std::is_integral_v<TestType> ? 0 : 1));
+  for(usize i = 0; i < 25; ++i)
+  {
+    CAPTURE(i);
+    CHECK((*rangesPtr)[2 * i] == edgeValue(i));
+    CHECK((*rangesPtr)[2 * i + 1] == edgeValue(i + 1));
+  }
+  CHECK(modesPtr->getList(0) == std::vector<float64>{edgeValue(7), edgeValue(8)});
 }
