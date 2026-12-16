@@ -60,6 +60,13 @@ An existing `.xdmf` file at that path may not match the new `.dream3d` file.
   This message can also appear if you do not have permission to replace the file.
 - If the message says the file or output folder may be read-only, fix any read-only settings or permissions and run the filter again.
 
+The filter can save over a file that the pipeline read from, including a file that out-of-core arrays still read. It writes a temporary file, lets the arrays release the old file, replaces it, and then points the arrays at the new file.
+
+- Error `-93811` means DREAM3D-NX could not release the file. The file has not changed. Save again, or save to a different file.
+- Warning `-93812` or `-93813` means the file was saved, but the filter could not confirm that the file on disk is the one it wrote, so arrays that read the old file were not updated. Check the saved file, and run the pipeline again before you use those arrays.
+- A warning that names an array means the filter could not point that array at the new file. Run the pipeline again before you use it.
+- A later filter that reads such an array reports `-93800` or `-93801` and asks you to run the pipeline again.
+
 ### Required Input Sources
 
 None — this filter writes whatever currently exists in the **DataStructure** to the output file. If the file already exists it is overwritten. The one exception is geometry connectivity: the vertex-incidence and element-neighbor lists that some filters build for an Edge, Triangle, Quad, Tetrahedral or Hexahedral geometry. These lists are not saved. Filters that need them rebuild them after the file is read. The geometry's vertex, edge, face and cell lists are always saved.
