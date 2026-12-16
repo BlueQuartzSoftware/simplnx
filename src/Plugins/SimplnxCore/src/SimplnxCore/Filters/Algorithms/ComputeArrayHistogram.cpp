@@ -482,7 +482,8 @@ struct HistogramBins
     // Scale before subtraction when the range would exceed Float64. A coordinate
     // has two subtractions, a division and a multiplication. Allow twice their
     // combined rounding error, plus one ulp for a wide integer sample.
-    const float64 scale = lower < 0 && upper > std::numeric_limits<float64>::max() + lower ? 0.5 : 1.0;
+    // Include equality because max + lower can round to upper even when upper - lower overflows.
+    const float64 scale = lower < 0 && upper >= std::numeric_limits<float64>::max() + lower ? 0.5 : 1.0;
     const float64 width = upper * scale - lower * scale;
     const float64 bins = static_cast<float64>(count);
     const float64 position = ((sample * scale - lower * scale) / width) * bins;
