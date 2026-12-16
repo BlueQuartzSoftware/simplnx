@@ -1182,3 +1182,46 @@ TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: exactly representable bi
   }
   CHECK(modesPtr->getList(0) == std::vector<float64>{edgeValue(7), edgeValue(8)});
 }
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: finite endpoints with an overflowing span", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool custom = GENERATE(false, true);
+  CAPTURE(scenario, custom);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Float64 max + lower rounds to upper, although upper - lower overflows.
+  constexpr float64 k_Lower = -0x1.8p+971;
+  constexpr float64 k_Upper = 0x1.ffffffffffffep+1023;
+  DataStructure dataStructure;
+  auto* inputPtr = Float64ArrayType::CreateWithStore<DataStore<float64>>(dataStructure, "Input", {4}, {1});
+  REQUIRE(inputPtr != nullptr);
+  FillArray(*inputPtr, std::vector<float64>{k_Lower, k_Upper / 2, k_Upper / 2, k_Upper});
+
+  auto args = C02HistogramArgs(custom);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(k_Lower));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(k_Upper));
+  const ComputeArrayHistogramFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  // Upper/2 is just above the midpoint. Only the automatic range includes Upper.
+  C02CheckCounts(dataStructure, {1, 0, 2, custom ? 0U : 1U});
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* winnerPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Most Populated Bin"));
+  const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+  const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+  REQUIRE(winnerPtr != nullptr);
+  REQUIRE(rangesPtr != nullptr);
+  REQUIRE(modesPtr != nullptr);
+  C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{2, 2});
+
+  // Exact rational interpolation at 2/4 and 3/4, rounded once to Float64.
+  constexpr float64 k_Start = 0x1.ffffffffffffcp+1022;
+  constexpr float64 k_End = 0x1.7fffffffffffep+1023;
+  REQUIRE(rangesPtr->getSize() == 8);
+  CHECK((*rangesPtr)[4] == k_Start);
+  CHECK((*rangesPtr)[5] == k_End);
+  CHECK(modesPtr->getList(0) == std::vector<float64>{k_Start, k_End});
+}
