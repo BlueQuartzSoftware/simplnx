@@ -194,9 +194,11 @@ With in-memory arrays, M3C processes adjacent **Z** slices together. It keeps th
 **Feature Ids** and candidate node types for the full volume in memory. Memory use also
 increases with the number of triangles and vertices.
 
-If an input or output array uses out-of-core storage, M3C reads the data in batches and
-uses temporary files for candidate nodes and triangle counts. This limits the memory
-needed for those records and requires additional disk space.
+M3C uses out-of-core processing if **Cell Feature Ids**, a selected **Cell Attribute Array**
+or a mesh output array uses out-of-core storage. It reads data in batches and uses temporary
+files for candidate nodes and triangle counts. This limits memory use and requires additional
+disk space. Storing only a **Feature Attribute Array to Transfer** on disk does not trigger
+out-of-core processing.
 
 ## Comparison of Surface Meshing Filters
 

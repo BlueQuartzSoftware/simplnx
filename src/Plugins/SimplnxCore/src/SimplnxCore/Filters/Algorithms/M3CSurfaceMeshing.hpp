@@ -18,7 +18,11 @@ namespace nx::core
 #if SIMPLNX_BUILD_TESTS
 namespace m3c_detail
 {
-/** Returns the node carried into the second triangle for each M3C edge traversal. */
+/**
+ * @brief Exercises the four M3C edge traversals without allocating the full grid.
+ * @param nodes Four candidate node IDs in traversal order.
+ * @return The node ID carried into the second triangle for each traversal, or -1 if it did not produce two triangles.
+ */
 SIMPLNXCORE_EXPORT std::array<int64, 4> TriangulateForTesting(const std::array<int64, 4>& nodes);
 } // namespace m3c_detail
 #endif

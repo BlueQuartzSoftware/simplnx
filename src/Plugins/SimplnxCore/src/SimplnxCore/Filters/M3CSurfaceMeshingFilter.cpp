@@ -18,13 +18,24 @@
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <fmt/format.h>
 #include <limits>
 
 using namespace nx::core;
 
 namespace nx::core
 {
+namespace
+{
+constexpr int32 k_PaddedExtentOverflow = -90562;
+constexpr int32 k_PaddedCellCountOverflow = -90549;
+constexpr int32 k_PaddedRowTooWide = -90550;
+constexpr int32 k_SiteCountOverflow = -90563;
+constexpr int32 k_CandidateNodeCountOverflow = -90551;
+} // namespace
+
 //------------------------------------------------------------------------------
 std::string M3CSurfaceMeshingFilter::name() const
 {
@@ -151,25 +162,37 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
   // All sweeps add one ghost cell on each face and assign seven candidate nodes per padded site.
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pGridGeometryPath);
   const auto dims = imageGeom.getDimensions();
+  const auto gridError = [&](int32 code, const std::string& reason) {
+    return MakePreflightErrorResult(
+        code, fmt::format("Image Geometry '{}' has dimensions {}. {} Reduce the image dimensions.", pGridGeometryPath.toString(), string_utilities::FormatDimensions3D(dims), reason));
+  };
   constexpr usize k_MaxExtent = std::numeric_limits<usize>::max() - 2;
   if(dims[0] > k_MaxExtent || dims[1] > k_MaxExtent || dims[2] > k_MaxExtent)
   {
-    return MakePreflightErrorResult(-90549, "The M3C grid is too large to add a layer of cells on each face. Reduce the image dimensions.");
+    return gridError(k_PaddedExtentOverflow, fmt::format("To leave room for padding, M3C accepts at most {} cells per axis.", k_MaxExtent));
   }
   const usize x = dims[0] + 2;
   const usize y = dims[1] + 2;
   const usize z = dims[2] + 2;
-  if(x > std::numeric_limits<usize>::max() / y || x * y > std::numeric_limits<usize>::max() / z)
+  constexpr usize k_MaxCells = std::numeric_limits<usize>::max();
+  if(x > k_MaxCells / y || x * y > k_MaxCells / z)
   {
-    return MakePreflightErrorResult(-90549, "The padded M3C grid has too many cells. Reduce the image dimensions.");
+    return gridError(k_PaddedCellCountOverflow, fmt::format("The grid exceeds the limit of {} padded cells.", k_MaxCells));
   }
-  if(x > static_cast<usize>(std::numeric_limits<int>::max()) || x * y * z > static_cast<usize>(std::numeric_limits<int64>::max()))
+  constexpr usize k_MaxRowWidth = std::numeric_limits<int>::max();
+  if(x > k_MaxRowWidth)
   {
-    return MakePreflightErrorResult(-90550, "The padded M3C grid exceeds the supported row width or site count. Reduce the image dimensions.");
+    return gridError(k_PaddedRowTooWide, fmt::format("The padded X dimension is {} cells. M3C supports at most {} cells per padded row.", x, k_MaxRowWidth));
   }
-  if(x * y * z > static_cast<usize>(std::numeric_limits<int64>::max()) / 7)
+  const usize numSites = x * y * z;
+  constexpr usize k_MaxIndex = std::numeric_limits<int64>::max();
+  if(numSites > k_MaxIndex)
   {
-    return MakePreflightErrorResult(-90551, "The padded M3C grid has too many candidate nodes for signed 64-bit indices. Reduce the image dimensions.");
+    return gridError(k_SiteCountOverflow, fmt::format("The grid has {} padded sites. M3C supports at most {} padded sites.", numSites, k_MaxIndex));
+  }
+  if(numSites > k_MaxIndex / 7)
+  {
+    return gridError(k_CandidateNodeCountOverflow, fmt::format("With seven nodes per site, {} padded sites exceed the limit of {} candidate nodes.", numSites, k_MaxIndex));
   }
 
   std::vector<DataPath> cellArrayPaths = {pFeatureIdsArrayPath};

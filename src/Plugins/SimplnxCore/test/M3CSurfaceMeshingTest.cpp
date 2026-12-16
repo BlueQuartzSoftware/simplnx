@@ -1560,15 +1560,19 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large padded grid", "[SimplnxCo
 
   // Issue #1874. A 1024-cubed image needs both square and node IDs above INT32_MAX.
   // An empty store supplies the tuple count for preflight without allocating the voxels.
-  const auto [x, y, z, expectedError] = GENERATE(table<usize, usize, usize, int32>({
-      {1024, 1024, 1024, 0},
-      {1, 1, 1ULL << 61, -90549},          // Only the padded grid overflows the site count.
-      {2147483646, 1, 1, -90550},          // The padded row width exceeds INT_MAX.
-      {1200000, 1200000, 1200000, -90551}, // Seven candidates per site exceed INT64_MAX.
+  const auto [x, y, z, expectedError, expectedLimit] = GENERATE(table<usize, usize, usize, int32, std::string>({
+      {1024, 1024, 1024, 0, ""},
+      {1, 1, std::numeric_limits<usize>::max(), -90562, "18446744073709551613 cells per axis"},
+      {1, 1, 1ULL << 61, -90549, "18446744073709551615 padded cells"},
+      {2147483646, 1, 1, -90550, "2147483647 cells per padded row"},
+      {1, 1, 1ULL << 60, -90563, "9223372036854775807 padded sites"},
+      {1200000, 1200000, 1200000, -90551, "9223372036854775807 candidate nodes"},
   }));
   CAPTURE(x, y, z);
   imagePtr->setDimensions({x, y, z});
-  auto store = EmptyDataStore<int32>::Create({z, y, x}, {1}, "");
+  // An extent that overflows during padding cannot have a matching int32 store, even as a placeholder.
+  const usize storeZ = z == std::numeric_limits<usize>::max() ? 1 : z;
+  auto store = EmptyDataStore<int32>::Create({storeZ, y, x}, {1}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(store);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Ids", std::shared_ptr<AbstractDataStore<int32>>(std::move(store.value()))) != nullptr);
   Arguments args;
@@ -1584,7 +1588,11 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large padded grid", "[SimplnxCo
   else
   {
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors().front().code == expectedError);
+    const auto& error = result.output_actions.errors().front();
+    REQUIRE(error.code == expectedError);
+    CHECK(error.message.find("'Image'") != std::string::npos);
+    CHECK(error.message.find(fmt::format("Z={}, Y={}, X={}", z, y, x)) != std::string::npos);
+    CHECK(error.message.find(expectedLimit) != std::string::npos);
   }
 }
 
