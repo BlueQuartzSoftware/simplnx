@@ -178,13 +178,18 @@ std::unique_ptr<AbstractStringStore> DataIOCollection::createStringStore(const s
   return nullptr;
 }
 
-void DataIOCollection::finalizeStores(DataStructure& dataStructure)
+Result<> DataIOCollection::finalizeStores(DataStructure& dataStructure)
 {
-  // Each manager finalizes only the stores it owns after pipeline execution.
+  Result<> result;
   for(const auto& [ioType, manager] : m_ManagerMap)
   {
-    manager->onFinalizeStores(dataStructure);
+    result = MergeResults(std::move(result), manager->onFinalizeStores(dataStructure));
+    if(result.invalid())
+    {
+      return result;
+    }
   }
+  return result;
 }
 
 bool DataIOCollection::anyManagerFinalizesImport() const

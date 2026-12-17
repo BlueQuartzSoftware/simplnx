@@ -246,11 +246,13 @@ public:
    * @brief Finalizes this manager's stores after pipeline execution.
    * @param dataStructure DataStructure that owns the stores.
    *
-   * An out-of-core manager can close write handles and reopen read handles. The
-   * base implementation is a no-op.
+   * @return Warnings or a failure preparing stores for reading. The default succeeds without changing any stores.
+   *
+   * Managers must tolerate retries after a partial failure, including stores already finalized.
    */
-  virtual void onFinalizeStores([[maybe_unused]] DataStructure& dataStructure)
+  [[nodiscard]] virtual Result<> onFinalizeStores([[maybe_unused]] DataStructure& dataStructure)
   {
+    return {};
   }
 
   /**

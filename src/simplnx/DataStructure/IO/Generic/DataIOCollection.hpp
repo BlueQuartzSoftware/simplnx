@@ -263,10 +263,12 @@ public:
    * @brief Finalizes stores through every registered manager.
    * @param dataStructure DataStructure that owns pipeline output stores.
    *
-   * Managers run in map order. An out-of-core manager can close write handles
-   * and reopen read handles. The core in-memory manager is a no-op.
+   * @return The first failure and all warnings up to that point, or success with any warnings.
+   *
+   * Managers run in map order. Previous changes are not rolled back on failure.
+   * Retry with the same structure before displaying its results.
    */
-  void finalizeStores(DataStructure& dataStructure);
+  [[nodiscard]] Result<> finalizeStores(DataStructure& dataStructure);
 
   /**
    * @brief Reports whether deferred DREAM3D import finalization is available.
