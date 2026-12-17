@@ -20,8 +20,9 @@ namespace nx::core::hdf5
  *
  * Static open methods serialize their HDF5 calls with support::ApiLock().
  * Different wrapper objects can operate on different threads, but concurrent
- * access to the same FileIO object is not supported. HDF5 receives a narrow
- * native path string.
+ * access to the same FileIO object is not supported. HDF5 receives the path's
+ * narrow string, so on Windows a file name must use characters of the active
+ * code page (simplnx#2117).
  */
 class SIMPLNX_EXPORT FileIO : public GroupIO
 {
