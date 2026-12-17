@@ -640,7 +640,14 @@ struct ObjectMorphGather2DBody
         const usize maskPosition = (static_cast<usize>(sourceY) - mask_y_begin) * mask_width + (static_cast<usize>(sourceX) - mask_x_begin);
         hit = mask[maskPosition] != 0;
       }
-      output[tuple] = dilate ? ((inputValue == object_value || hit) ? object_value : inputValue) : (hit ? background_value : inputValue);
+      if(dilate)
+      {
+        output[tuple] = (inputValue == object_value || hit) ? object_value : inputValue;
+      }
+      else
+      {
+        output[tuple] = hit ? background_value : inputValue;
+      }
     }
   }
 };

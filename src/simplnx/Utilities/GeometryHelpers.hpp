@@ -1297,7 +1297,15 @@ void Find2DElementAreas(const DataArray<T>* elemList, const Float32ArrayType* ve
     float32 nx = (normal[0] > 0.0 ? normal[0] : -normal[0]);
     float32 ny = (normal[1] > 0.0 ? normal[1] : -normal[1]);
     float32 nz = (normal[2] > 0.0 ? normal[2] : -normal[2]);
-    int32 projection = (nx > ny ? (nx > nz ? 0 : 2) : (ny > nz ? 1 : 2));
+    int32 projection = 2;
+    if(nx > ny)
+    {
+      projection = nx > nz ? 0 : 2;
+    }
+    else
+    {
+      projection = ny > nz ? 1 : 2;
+    }
 
     float* coordinatesPtr = coordinate.data();
     for(int64 j = 0; j < numVertsPerElem; j++)

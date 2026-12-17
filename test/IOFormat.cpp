@@ -291,7 +291,13 @@ TEST_CASE("Data Format: external-sort capability is optional and storage neutral
   ExternalSortConfig config;
   config.record_size = 2;
   config.max_records_per_batch = 3;
-  config.compare = [](nonstd::span<const std::byte> left, nonstd::span<const std::byte> right) { return left[0] < right[0] ? -1 : (left[0] > right[0] ? 1 : 0); };
+  config.compare = [](nonstd::span<const std::byte> left, nonstd::span<const std::byte> right) {
+    if(left[0] < right[0])
+    {
+      return -1;
+    }
+    return left[0] > right[0] ? 1 : 0;
+  };
 
   auto sortResult = collection.createExternalSort(config);
   SIMPLNX_RESULT_REQUIRE_VALID(sortResult);

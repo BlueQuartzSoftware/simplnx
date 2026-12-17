@@ -19,14 +19,27 @@ inline void Base64Decode(char const* input, std::vector<unsigned char>& output)
     {
       break;
     }
-    /* clang-format off */
-    const int value = ('A' <= symbol && symbol <= 'Z' ? symbol - 'A' :
-                       'a' <= symbol && symbol <= 'z' ? symbol - 'a' + 26 :
-                       '0' <= symbol && symbol <= '9' ? symbol - '0' + 52 :
-                       symbol == '+'                  ? 62 :
-                       symbol == '/'                  ? 63 :
-                                                        0);
-    /* clang-format on */
+    int value = 0;
+    if('A' <= symbol && symbol <= 'Z')
+    {
+      value = symbol - 'A';
+    }
+    else if('a' <= symbol && symbol <= 'z')
+    {
+      value = symbol - 'a' + 26;
+    }
+    else if('0' <= symbol && symbol <= '9')
+    {
+      value = symbol - '0' + 52;
+    }
+    else if(symbol == '+')
+    {
+      value = 62;
+    }
+    else if(symbol == '/')
+    {
+      value = 63;
+    }
     data = data << 6 | value;
     held += 6;
     if(held >= 8)

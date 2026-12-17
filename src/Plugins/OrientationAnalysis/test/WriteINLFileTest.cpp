@@ -486,7 +486,8 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Geometry cell tuple counts",
   WriteINLFileFilter filter;
   Arguments args = filter.getDefaultArguments();
   args.insertOrAssign(WriteINLFileFilter::k_ImageGeomPath_Key, std::make_any<DataPath>(DataPath({"TupleGeometry"})));
-  const usize commonCount = testCase == 0 ? 4 : (testCase == 1 ? 12 : 8);
+  const usize countUnlessShort = testCase == 1 ? 12 : 8;
+  const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
   auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
   REQUIRE(inputAM0Ptr != nullptr);

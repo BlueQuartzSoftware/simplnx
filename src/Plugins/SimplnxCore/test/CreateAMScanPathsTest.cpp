@@ -215,7 +215,8 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Tiny hatch spacing stops execut
   constexpr float32 k_MinY = 1000.0F;
   const auto row = GENERATE(0, 1, 2);
   const float32 spacing = row == 2 ? 1e-4F : 1e-5F;
-  const float32 height = row == 0 ? 1.0F : row == 1 ? 16.0F : 200.0F;
+  constexpr std::array<float32, 3> k_Heights = {1.0F, 16.0F, 200.0F};
+  const float32 height = k_Heights[row];
   CHECK((k_MinY + spacing == k_MinY) == (row < 2));
 
   DataStructure ds;

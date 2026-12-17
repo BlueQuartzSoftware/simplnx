@@ -1061,7 +1061,13 @@ Result<> UpdateGlobalConductance(F& fn, const StoreT& accum, const SizeVec3Type&
   const int64 ny = static_cast<int64>(dims[1]);
   const int64 nz = static_cast<int64>(dims[2]);
   const usize slice = static_cast<usize>(nX) * static_cast<usize>(ny);
-  auto clampi = [](int64 v, int64 hi) { return v < 0 ? int64{0} : (v > hi ? hi : v); };
+  auto clampi = [](int64 v, int64 hi) {
+    if(v < 0)
+    {
+      return int64{0};
+    }
+    return std::min(v, hi);
+  };
 
   // 3-plane rolling window (radius 1, fixed -- CalculateAverageGradientMagnitudeSquared's derivative operator is
   // ALWAYS radius 1, independent of the calling functor's own radius()).
@@ -1161,7 +1167,13 @@ Result<> InitializeFiniteDifferenceWorkingStoreAndConductance(F& fn, const Input
   const int64 ny = static_cast<int64>(dims[1]);
   const int64 nz = static_cast<int64>(dims[2]);
   const usize slice = static_cast<usize>(nX) * static_cast<usize>(ny);
-  auto clampi = [](int64 value, int64 high) { return value < 0 ? int64{0} : (value > high ? high : value); };
+  auto clampi = [](int64 value, int64 high) {
+    if(value < 0)
+    {
+      return int64{0};
+    }
+    return std::min(value, high);
+  };
 
   std::array<std::vector<Real>, 3> win = {std::vector<Real>(slice), std::vector<Real>(slice), std::vector<Real>(slice)};
   std::array<int64, 3> windowZ = {std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min(), std::numeric_limits<int64>::min()};
@@ -1717,7 +1729,13 @@ Result<> ApplyFiniteDifference3DPingPong(const AbstractDataStore<T>& inStore, Ab
   const int64 nz = static_cast<int64>(dims[2]);
   const usize slice = dims[0] * dims[1];
   const int64 radius = fn.radius();
-  auto clampi = [](int64 value, int64 high) { return value < 0 ? int64{0} : (value > high ? high : value); };
+  auto clampi = [](int64 value, int64 high) {
+    if(value < 0)
+    {
+      return int64{0};
+    }
+    return std::min(value, high);
+  };
 
   if(numberOfIterations == 0)
   {
@@ -2217,7 +2235,7 @@ Result<> ApplyFiniteDifference(const AbstractDataStore<T>& inStore, AbstractData
   }
   // Raw callers supply finite, positive spacing on every active axis. ImageGeom enforces this at the filter boundary.
   const std::array<double, 3> sc = {1.0 / static_cast<double>(spacing[0]), 1.0 / static_cast<double>(spacing[1]), 1.0 / static_cast<double>(spacing[2])};
-  auto clampi = [](int64 v, int64 hi) { return v < 0 ? int64{0} : (v > hi ? hi : v); };
+  auto clampi = [](int64 v, int64 hi) { return std::clamp(v, int64{0}, hi); };
   const std::vector<usize> shape{static_cast<usize>(nz), static_cast<usize>(ny), static_cast<usize>(nX)};
 
   if(hasOutOfCoreEndpoint)

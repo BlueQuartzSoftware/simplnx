@@ -134,7 +134,8 @@ TEST_CASE("SimplnxCore::WriteAvizoUniformCoordinateFilter: Valid Filter Executio
   DataStructure dataStructure;
   const DataPath labelsPath = CreateUniformWriterInput(dataStructure, {3, 2, 1}, {101, 102, 103, 104, 105, 106});
   const std::string actual = WriteUniformFile(dataStructure, labelsPath, binary, binary ? "UniformCentersBinary.am" : "UniformCentersAscii.am");
-  const std::string firstLine = binary ? (std::endian::native == std::endian::little ? "# AmiraMesh BINARY-LITTLE-ENDIAN 2.1\n" : "# AmiraMesh BINARY 2.1\n") : "# AmiraMesh 3D ASCII 2.0\n";
+  constexpr const char* k_BinaryFirstLine = std::endian::native == std::endian::little ? "# AmiraMesh BINARY-LITTLE-ENDIAN 2.1\n" : "# AmiraMesh BINARY 2.1\n";
+  const std::string firstLine = binary ? k_BinaryFirstLine : "# AmiraMesh 3D ASCII 2.0\n";
   // X centers are 10+(i+0.5)*2=11,13,15; Y centers are -3.5,-0.5; the only Z center is 4.
   const std::array<float64, 6> expectedBox = {11, 15, -3.5, -0.5, 4, 4};
   const std::string expectedHeader = firstLine + R"(

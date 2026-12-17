@@ -511,10 +511,18 @@ Result<WatershedExternalMemoryPlan<TInput>> CreateWatershedExternalMemoryPlan(us
 
   plan.use_tiled_voxel_layout = plan.use_bucket_queue && !plan.complete_primary_state_cache && !plan.use_split_bucket_state;
   plan.use_packed_combined_state = plan.use_bucket_queue && !plan.use_split_bucket_state && !plan.use_packed_resident_status_state;
-  plan.voxel_record_bytes = plan.use_split_bucket_state ?
-                                sizeof(WatershedBucketVoxelRecord) :
-                                (plan.use_packed_resident_status_state ? sizeof(WatershedPackedResidentStatusVoxelRecordType<TInput>) :
-                                                                         (plan.use_packed_combined_state ? sizeof(WatershedPackedVoxelRecordType<TInput>) : sizeof(WatershedVoxelRecord<TInput>)));
+  if(plan.use_split_bucket_state)
+  {
+    plan.voxel_record_bytes = sizeof(WatershedBucketVoxelRecord);
+  }
+  else if(plan.use_packed_resident_status_state)
+  {
+    plan.voxel_record_bytes = sizeof(WatershedPackedResidentStatusVoxelRecordType<TInput>);
+  }
+  else
+  {
+    plan.voxel_record_bytes = plan.use_packed_combined_state ? sizeof(WatershedPackedVoxelRecordType<TInput>) : sizeof(WatershedVoxelRecord<TInput>);
+  }
   plan.voxel_records_per_page = std::max<usize>(1, k_WatershedPageTargetBytes / plan.voxel_record_bytes);
   if(plan.use_tiled_voxel_layout)
   {
@@ -591,7 +599,11 @@ Result<WatershedExternalMemoryPlan<TInput>> CreateWatershedExternalMemoryPlan(us
   const usize voxelPageCount = valueCount / plan.voxel_records_per_page + static_cast<usize>(valueCount % plan.voxel_records_per_page != 0);
   const usize inputPageCount = plan.use_split_bucket_state ? valueCount / plan.input_records_per_page + static_cast<usize>(valueCount % plan.input_records_per_page != 0) : 0;
   const usize bucketPageCount = plan.use_bucket_queue ? plan.bucket_block_count / plan.bucket_blocks_per_page + static_cast<usize>(plan.bucket_block_count % plan.bucket_blocks_per_page != 0) : 0;
-  const usize bucketUsefulPageCount = plan.use_bucket_queue ? (plan.complete_primary_state_cache ? bucketPageCount : std::min(bucketPageCount, 2 * plan.bucket_count)) : 0;
+  usize bucketUsefulPageCount = 0;
+  if(plan.use_bucket_queue)
+  {
+    bucketUsefulPageCount = plan.complete_primary_state_cache ? bucketPageCount : std::min(bucketPageCount, 2 * plan.bucket_count);
+  }
   const usize heapPageCount = plan.use_bucket_queue ? 0 : valueCount / plan.heap_records_per_page + static_cast<usize>(valueCount % plan.heap_records_per_page != 0);
   plan.voxel_cache_pages = std::min(voxelPageCount, std::max<usize>(1, voxelCacheTarget / voxelPageBytes));
   plan.input_cache_pages = plan.use_split_bucket_state ? std::min(inputPageCount, std::max<usize>(1, inputCacheTarget / inputPageBytes)) : 0;

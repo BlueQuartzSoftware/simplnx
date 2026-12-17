@@ -234,7 +234,15 @@ TEST_CASE("OrientationAnalysis::ComputeFZQuaternionsFilter: analytical Bool, UIn
   scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(k_AnalyticalQuatsPath));
 
   const bool useMask = maskType != k_NoMask;
-  const DataPath maskPath = maskType == k_BoolMask ? k_AnalyticalBoolMaskPath : (maskType == k_UInt8Mask ? k_AnalyticalUInt8MaskPath : DataPath{});
+  DataPath maskPath;
+  if(maskType == k_BoolMask)
+  {
+    maskPath = k_AnalyticalBoolMaskPath;
+  }
+  else if(maskType == k_UInt8Mask)
+  {
+    maskPath = k_AnalyticalUInt8MaskPath;
+  }
   const ComputeFZQuaternionsFilter filter;
   const Arguments args = CreateAnalyticalArguments(useMask, maskPath);
 

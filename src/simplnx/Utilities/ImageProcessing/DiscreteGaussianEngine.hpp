@@ -9,6 +9,7 @@
 #include "simplnx/Utilities/ImageProcessing/GaussianTemporaryStore.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
@@ -273,7 +274,7 @@ Result<> DiscreteGaussianYXPlanePass(const SrcStoreT& src, DstStoreT& dst, const
   const int64 dimY64 = static_cast<int64>(dimY);
   const int64 yRadius = static_cast<int64>(yKernel.size() / 2);
   const int64 xRadius = static_cast<int64>(xKernel.size() / 2);
-  auto clampi = [](int64 value, int64 high) { return value < 0 ? int64{0} : (value > high ? high : value); };
+  auto clampi = [](int64 value, int64 high) { return std::clamp(value, int64{0}, high); };
 
   std::vector<T> sourcePlane(planeValues);
   std::vector<T> intermediatePlane(planeValues);
@@ -386,7 +387,13 @@ Result<> DiscreteGaussian2DBounded(const SrcStoreT& src, DstStoreT& dst, const S
   const int64 dimY64 = static_cast<int64>(dimY);
   const int64 radiusX64 = static_cast<int64>(radiusX);
   const int64 radiusY64 = static_cast<int64>(radiusY);
-  auto clampIndex = [](int64 value, int64 high) { return value < 0 ? int64{0} : (value > high ? high : value); };
+  auto clampIndex = [](int64 value, int64 high) {
+    if(value < 0)
+    {
+      return int64{0};
+    }
+    return std::min(value, high);
+  };
 
   if(plan.core_cols == dimX)
   {
@@ -579,8 +586,9 @@ Result<> DiscreteGaussianAxisPass(const SrcStoreT& src, DstStoreT& dst, const Si
   const int64 nz = static_cast<int64>(dims[2]);
   const usize slice = static_cast<usize>(nX) * static_cast<usize>(ny);
   const int64 r = static_cast<int64>(kernel.size() / 2);
-  const int64 ln = (axis == 0) ? nX : ((axis == 1) ? ny : nz);
-  auto clampi = [](int64 v, int64 hi) { return v < 0 ? int64{0} : (v > hi ? hi : v); };
+  const int64 nonXLength = axis == 1 ? ny : nz;
+  const int64 ln = axis == 0 ? nX : nonXLength;
+  auto clampi = [](int64 v, int64 hi) { return std::clamp(v, int64{0}, hi); };
 
   // Convolve one gathered line (length ln) of doubles `in` into `out` (length ln, static_cast<T>).
   auto convLine = [&](const std::vector<double>& in, std::vector<T>& out) {

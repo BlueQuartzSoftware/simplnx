@@ -293,7 +293,13 @@ struct ZeroCrossing2DBlockBody
   {
     const int64 maxX = static_cast<int64>(dim_x) - 1;
     const int64 maxY = static_cast<int64>(dim_y) - 1;
-    const auto clamp = [](int64 value, int64 upper) { return value < 0 ? int64{0} : (value > upper ? upper : value); };
+    const auto clamp = [](int64 value, int64 upper) {
+      if(value < 0)
+      {
+        return int64{0};
+      }
+      return std::min(value, upper);
+    };
     for(usize tuple = range.min(); tuple < range.max(); ++tuple)
     {
       const usize localX = tuple % output_width;

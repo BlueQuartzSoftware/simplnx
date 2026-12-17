@@ -93,7 +93,8 @@ TEST_CASE("ApplyPointwise: buffered warnings survive success cancellation and a 
     actual.push_back(warning.code);
   }
   REQUIRE(actual == expected);
-  const usize committed = cancelDuringMapping ? 0 : (writeFailure ? 2 : 4);
+  const usize committedWithoutCancellation = writeFailure ? 2 : 4;
+  const usize committed = cancelDuringMapping ? 0 : committedWithoutCancellation;
   for(usize i = 0; i < 4; ++i)
   {
     CHECK(output.getValue(i) == (i < committed ? 4 : -1));

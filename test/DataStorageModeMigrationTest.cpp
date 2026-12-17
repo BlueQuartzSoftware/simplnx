@@ -293,8 +293,18 @@ TEST_CASE("Preferences preserves valid OOC threshold values", "[Core][Preference
         // 37 bytes is above 0 and becomes 0.01 GB (10737418 bytes). UINT64_MAX becomes 17179869183.99 GB.
         const std::string gbKey = key == Preferences::k_LargeDataSize_Key ? std::string(Preferences::k_LargeDataSizeGB_Key) : std::string(Preferences::k_LargeDataStructureSizeGB_Key);
         const uint64 inputBytes = validValue.get<uint64>();
-        const uint64 expectedBytes = inputBytes == 0 ? uint64{0} : (inputBytes == 37 ? uint64{10737418} : uint64{18446744073698814198ULL});
-        const double expectedGB = inputBytes == 0 ? 0.0 : (inputBytes == 37 ? 0.01 : 17179869183.99);
+        uint64 expectedBytes = 18446744073698814198ULL;
+        double expectedGB = 17179869183.99;
+        if(inputBytes == 0)
+        {
+          expectedBytes = 0;
+          expectedGB = 0.0;
+        }
+        else if(inputBytes == 37)
+        {
+          expectedBytes = 10737418;
+          expectedGB = 0.01;
+        }
         const auto written = ReadThresholdJson(files.input);
         CHECK_FALSE(written.contains(key));
         REQUIRE(written.contains(gbKey));

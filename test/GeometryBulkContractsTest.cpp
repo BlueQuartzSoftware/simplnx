@@ -318,7 +318,15 @@ TEST_CASE("Geometry list resize preserves resident failures and context", "[simp
   }
   else
   {
-    const usize components = listKind == 1 ? 2 : (listKind == 2 ? 4 : 8);
+    usize components = 8;
+    if(listKind == 1)
+    {
+      components = 2;
+    }
+    else if(listKind == 2)
+    {
+      components = 4;
+    }
     auto store = std::make_shared<FailingResidentStore<uint64>>(ShapeType{2}, ShapeType{components}, uint64{13});
     store->reject_resize = true;
     auto* arrayPtr = UInt64ArrayType::Create(dataStructure, "Indices", store, geometryPtr->getId());

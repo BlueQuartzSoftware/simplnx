@@ -1290,29 +1290,31 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Parameter domain regressi
   {
     MakeValidationVertices(dataStructure);
   }
-  const usize type = row < 4 ? 5 : row < 6 ? 4 : 3;
+  constexpr std::array<usize, 9> k_Types = {5, 5, 5, 5, 4, 4, 3, 3, 3};
+  const usize type = k_Types[row];
   auto args = ValidationTransformArgs(type, image);
   const float32 nan = std::numeric_limits<float32>::quiet_NaN();
   const float32 inf = std::numeric_limits<float32>::infinity();
   const std::vector<VectorFloat32ParameterType::ValueType> values = {{0, 1, 1}, {-1, 1, 1}, {nan, 1, 1}, {nan, 1, 1}, {inf, 0, 0}, {nan, 0, 0}, {0, 0, 0, 90}, {nan, 0, 1, 90}, {0, 0, 1, inf}};
-  args.insertOrAssign(type == 5 ? ApplyTransformationToGeometryFilter::k_Scale_Key :
-                      type == 4 ? ApplyTransformationToGeometryFilter::k_Translation_Key :
-                                  ApplyTransformationToGeometryFilter::k_Rotation_Key,
-                      values[row]);
+  constexpr std::array k_Keys = {ApplyTransformationToGeometryFilter::k_Rotation_Key, ApplyTransformationToGeometryFilter::k_Translation_Key, ApplyTransformationToGeometryFilter::k_Scale_Key};
+  args.insertOrAssign(k_Keys[type - 3], values[row]);
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   const std::array<int32, 9> codes = {-86004, -86004, k_NumberNotFinite, k_NumberNotFinite, k_NumberNotFinite, k_NumberNotFinite, -86052, k_NumberNotFinite, k_NumberNotFinite};
   REQUIRE(result.output_actions.errors()[0].code == codes[row]);
-  CHECK(result.output_actions.errors()[0].message.find(type == 5 ? "Scale" : type == 4 ? "Translation" : "Rotation") != std::string::npos);
-  CHECK(result.output_actions.errors()[0].message.find(row == 8 ? "(w (Deg))" : row == 7 ? "(x)" : "X") != std::string::npos);
+  constexpr std::array<const char*, 3> k_Names = {"Rotation", "Translation", "Scale"};
+  CHECK(result.output_actions.errors()[0].message.find(k_Names[type - 3]) != std::string::npos);
+  constexpr std::array<const char*, 9> k_Components = {"X", "X", "X", "X", "X", "X", "X", "(x)", "(w (Deg))"};
+  CHECK(result.output_actions.errors()[0].message.find(k_Components[row]) != std::string::npos);
 }
 TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Result domain regression", "[SimplnxCore][ApplyTransformationToGeometryFilter][NumericDomainRed]")
 {
   const auto row = GENERATE(0, 1, 2);
   CAPTURE(row);
   DataStructure dataStructure;
-  auto* geomPtr = MakeValidationImage(dataStructure, {1, 1, 1}, {row == 0 ? 2.0f : row == 1 ? 0.25f : 1.0f, 1, 1}, {row == 2 ? 3e38f : 0, 0, 0});
+  constexpr std::array<float32, 3> k_SpacingX = {2.0f, 0.25f, 1.0f};
+  auto* geomPtr = MakeValidationImage(dataStructure, {1, 1, 1}, {k_SpacingX[row], 1, 1}, {row == 2 ? 3e38f : 0, 0, 0});
   const auto oldSpacing = geomPtr->getSpacing();
   const auto oldOrigin = geomPtr->getOrigin();
   auto args = ValidationTransformArgs(row == 2 ? 4 : 5, true);
@@ -1356,14 +1358,16 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Execute rejects invalid p
   {
     MakeValidationVertices(dataStructure);
   }
-  auto args = ValidationTransformArgs(row == 0 ? 5 : row == 1 ? 4 : 3, row == 0);
+  constexpr std::array<usize, 3> k_Types = {5, 4, 3};
+  auto args = ValidationTransformArgs(k_Types[row], row == 0);
   args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Scale_Key, VectorFloat32ParameterType::ValueType{0, 1, 1});
   args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Translation_Key, VectorFloat32ParameterType::ValueType{std::numeric_limits<float32>::quiet_NaN(), 0, 0});
   args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Rotation_Key, VectorFloat32ParameterType::ValueType{0, 0, 0, 90});
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
-  REQUIRE(result.result.errors()[0].code == (row == 0 ? -86004 : row == 1 ? k_NumberNotFinite : -86052));
+  constexpr std::array<int32, 3> k_ExpectedCodes = {-86004, k_NumberNotFinite, -86052};
+  REQUIRE(result.result.errors()[0].code == k_ExpectedCodes[row]);
   if(row != 0)
   {
     auto* geomPtr = dataStructure.getDataAs<VertexGeom>(DataPath({"ValidationVertices"}));
@@ -1403,7 +1407,8 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Execute rejects vector le
   {
     MakeValidationVertices(dataStructure);
   }
-  auto args = ValidationTransformArgs(row == 0 ? 4 : row == 1 ? 5 : 3, row == 2);
+  constexpr std::array<usize, 3> k_Types = {4, 5, 3};
+  auto args = ValidationTransformArgs(k_Types[row], row == 2);
   if(row == 2)
   {
     args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Rotation_Key, VectorFloat32ParameterType::ValueType{0, 0, 0, 90});
@@ -1491,11 +1496,8 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Finite extremes and inact
   }
   auto args = ValidationTransformArgs(row == 2 || row == 5 ? 4 : 5, image);
   args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Rotation_Key, VectorFloat32ParameterType::ValueType{0, 0, 0, 90});
-  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Scale_Key, VectorFloat32ParameterType::ValueType{row == 0 ? std::numeric_limits<float32>::denorm_min() :
-                                                                                                              row == 1 ? 1e20f :
-                                                                                                              row == 3 ? -1.0f :
-                                                                                                                         0.0f,
-                                                                                                              1, 1});
+  constexpr std::array<float32, 6> k_ScaleX = {std::numeric_limits<float32>::denorm_min(), 1e20f, 0.0f, -1.0f, 0.0f, 0.0f};
+  args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Scale_Key, VectorFloat32ParameterType::ValueType{k_ScaleX[row], 1, 1});
   args.insertOrAssign(ApplyTransformationToGeometryFilter::k_Translation_Key, VectorFloat32ParameterType::ValueType{row == 2 ? 2e38f : 1.0f, 0, 0});
   ApplyTransformationToGeometryFilter filter;
   auto pre = filter.preflight(dataStructure, args);
@@ -1632,14 +1634,42 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Selected vector preflight
   MakeValidationVertices(dataStructure);
   ApplyTransformationToGeometryInputValues input{};
   input.selected_geometry_path = DataPath({row == 6 || row == 7 ? "ValidationVertices" : "ValidationImage"});
-  input.transformation_selection = row < 3 ? 4 : row < 8 ? 5 : row < 11 ? 3 : 0;
-  input.translation = row == 0 ? std::vector<float32>{1, 2} : row == 1 ? std::vector<float32>{std::numeric_limits<float32>::infinity(), 0, 0} : std::vector<float32>{1, 2, 3};
-  input.scale = row == 3             ? std::vector<float32>{1, 2} :
-                row == 4             ? std::vector<float32>{0, 1, 1} :
-                row == 5 || row == 6 ? std::vector<float32>{std::numeric_limits<float32>::quiet_NaN(), 1, 1} :
-                row == 7             ? std::vector<float32>{-1, 0, 1} :
-                                       std::vector<float32>{1, 2, 3};
-  input.rotation = row == 8 ? std::vector<float32>{0, 0, 1} : row == 9 ? std::vector<float32>{0, 0, 0, 90} : std::vector<float32>{0, 0, 2, 90};
+  constexpr std::array<usize, 15> k_Types = {4, 4, 4, 5, 5, 5, 5, 5, 3, 3, 3, 0, 0, 0, 0};
+  input.transformation_selection = k_Types[row];
+  if(row == 0)
+  {
+    input.translation = {1, 2};
+  }
+  else
+  {
+    input.translation = row == 1 ? std::vector<float32>{std::numeric_limits<float32>::infinity(), 0, 0} : std::vector<float32>{1, 2, 3};
+  }
+  switch(row)
+  {
+  case 3:
+    input.scale = {1, 2};
+    break;
+  case 4:
+    input.scale = {0, 1, 1};
+    break;
+  case 5:
+  case 6:
+    input.scale = {std::numeric_limits<float32>::quiet_NaN(), 1, 1};
+    break;
+  case 7:
+    input.scale = {-1, 0, 1};
+    break;
+  default:
+    input.scale = {1, 2, 3};
+  }
+  if(row == 8)
+  {
+    input.rotation = {0, 0, 1};
+  }
+  else
+  {
+    input.rotation = row == 9 ? std::vector<float32>{0, 0, 0, 90} : std::vector<float32>{0, 0, 2, 90};
+  }
   if(row == 12)
   {
     input.transformation_selection = 1;
@@ -1682,7 +1712,16 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Selected vector preflight
     REQUIRE(result.errors()[0].code == codes[row]);
     if(codes[row] == -1)
     {
-      INFO("Malformed active parameter: " << (row == 0 ? "Translation" : row == 3 ? "Scale" : "Rotation Axis-Angle"));
+      const char* parameterNamePtr = "Rotation Axis-Angle";
+      if(row == 0)
+      {
+        parameterNamePtr = "Translation";
+      }
+      else if(row == 3)
+      {
+        parameterNamePtr = "Scale";
+      }
+      INFO("Malformed active parameter: " << parameterNamePtr);
       CHECK(result.errors()[0].message == (row == 8 ? "VectorParameter requires size 4. Received size 3." : "VectorParameter requires size 3. Received size 2."));
     }
   }
@@ -1694,10 +1733,12 @@ TEST_CASE("SimplnxCore::ApplyTransformationToGeometry: Preflight accepts one mal
   CAPTURE(row);
   DataStructure dataStructure;
   MakeValidationVertices(dataStructure);
-  auto args = ValidationTransformArgs(row < 2 ? 4 : row < 4 ? 5 : 3, false);
-  const auto malformedKey = row == 0 || row == 5 ? ApplyTransformationToGeometryFilter::k_Scale_Key :
-                            row == 1 || row == 3 ? ApplyTransformationToGeometryFilter::k_Rotation_Key :
-                                                   ApplyTransformationToGeometryFilter::k_Translation_Key;
+  constexpr std::array<usize, 6> k_Types = {4, 4, 5, 5, 3, 3};
+  auto args = ValidationTransformArgs(k_Types[row], false);
+  constexpr std::array k_MalformedKeys = {ApplyTransformationToGeometryFilter::k_Scale_Key,       ApplyTransformationToGeometryFilter::k_Rotation_Key,
+                                          ApplyTransformationToGeometryFilter::k_Translation_Key, ApplyTransformationToGeometryFilter::k_Rotation_Key,
+                                          ApplyTransformationToGeometryFilter::k_Translation_Key, ApplyTransformationToGeometryFilter::k_Scale_Key};
+  const auto malformedKey = k_MalformedKeys[row];
   args.insertOrAssign(malformedKey, VectorFloat32ParameterType::ValueType{});
   ApplyTransformationToGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args);

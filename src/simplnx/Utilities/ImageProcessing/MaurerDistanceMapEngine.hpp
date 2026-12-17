@@ -1319,7 +1319,16 @@ Result<> StreamMaurer3DInitAndTransformXY(const AbstractDataStore<T>& inputStore
                   {
                     continue; // ITK ignores out-of-bounds neighbors because the image border is not background.
                   }
-                  const T neighborValue = zOffset == 0 ? curDataPtr[flat2d(adjacentX, adjacentY)] : zOffset < 0 ? prevDataPtr[flat2d(adjacentX, adjacentY)] : nextDataPtr[flat2d(adjacentX, adjacentY)];
+                  const T* neighborPlanePtr = nullptr;
+                  if(zOffset == 0)
+                  {
+                    neighborPlanePtr = curDataPtr;
+                  }
+                  else
+                  {
+                    neighborPlanePtr = zOffset < 0 ? prevDataPtr : nextDataPtr;
+                  }
+                  const T neighborValue = neighborPlanePtr[flat2d(adjacentX, adjacentY)];
                   if(neighborValue == parameters.background_value)
                   {
                     isBoundary = true;
@@ -1764,12 +1773,28 @@ public:
       {
         return {};
       }
-      const usize nd = (d == 0) ? static_cast<usize>(nX) : (d == 1) ? static_cast<usize>(ny) : static_cast<usize>(nz);
-      const usize stride = (d == 0) ? 1u : (d == 1) ? static_cast<usize>(nX) : slice;
+      usize nd = 0;
+      usize stride = 0;
       // The line count is the product of the orthogonal extents. The flattened line index preserves Z-Y-X storage order.
-      const usize numLines = (d == 0) ? (static_cast<usize>(nz) * static_cast<usize>(ny)) :
-                             (d == 1) ? (static_cast<usize>(nz) * static_cast<usize>(nX)) :
-                                        (static_cast<usize>(ny) * static_cast<usize>(nX));
+      usize numLines = 0;
+      if(d == 0)
+      {
+        nd = static_cast<usize>(nX);
+        stride = 1;
+        numLines = static_cast<usize>(nz) * static_cast<usize>(ny);
+      }
+      else if(d == 1)
+      {
+        nd = static_cast<usize>(ny);
+        stride = static_cast<usize>(nX);
+        numLines = static_cast<usize>(nz) * static_cast<usize>(nX);
+      }
+      else
+      {
+        nd = static_cast<usize>(nz);
+        stride = slice;
+        numLines = static_cast<usize>(ny) * static_cast<usize>(nX);
+      }
       const std::string progressLabel = fmt::format("Maurer: Transforming Axis {}", d);
       m_MessageHandler.sendInfoMessage(progressLabel);
       progressThrottle.reset(numLines, progressLabel);
@@ -1786,13 +1811,14 @@ public:
           {
             return;
           }
-          const usize base = (d == 0) ? (k * static_cast<usize>(nX)) : (d == 1) ? ((k / static_cast<usize>(nX)) * slice + (k % static_cast<usize>(nX))) : k;
           if(d == 0)
           {
+            const usize base = k * static_cast<usize>(nX);
             detail::Voronoi1DEncodedSign(nonstd::span<float32>(workDataPtr + base, nd), nd, m_UseSpacing, sp[d], g, h);
           }
           else
           {
+            const usize base = d == 1 ? (k / static_cast<usize>(nX)) * slice + (k % static_cast<usize>(nX)) : k;
             runLine(work, base, stride, nd, sp[d], g, h, lineBuf);
           }
           if(((k - lineRange.min() + 1) & 31ULL) == 0)

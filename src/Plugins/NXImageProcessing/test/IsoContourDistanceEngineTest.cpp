@@ -26,6 +26,15 @@ using namespace nx::core::image_processing;
 
 namespace
 {
+usize AxisCoordinate(int axis, usize x, usize y, usize z)
+{
+  if(axis == 0)
+  {
+    return x;
+  }
+  return axis == 1 ? y : z;
+}
+
 usize FlatIndex(usize x, usize y, usize z, usize dimX, usize dimY)
 {
   return (z * dimY + y) * dimX + x;
@@ -219,7 +228,15 @@ std::vector<float32> ReferenceIsoContour(const std::vector<T>& field, usize dimX
       {
         const int64 x = static_cast<int64>(xIndex);
         const RealTType center = sampleReal(x, y, z);
-        float32 best = center > level ? positiveFar : (center < level ? negativeFar : 0.0f);
+        float32 best = 0.0f;
+        if(center > level)
+        {
+          best = positiveFar;
+        }
+        else if(center < level)
+        {
+          best = negativeFar;
+        }
 
         const auto evaluateEdge = [&](int64 edgeX, int64 edgeY, int64 edgeZ, int32 axis, bool targetIsFirst) {
           const int64 neighborX = edgeX + (axis == 0 ? 1 : 0);
@@ -570,7 +587,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: axis ramp == an
     {
       for(usize x = 0; x < k_Dx; ++x)
       {
-        const usize coord = (axis == 0) ? x : (axis == 1) ? y : z;
+        const usize coord = AxisCoordinate(axis, x, y, z);
         field[FlatIndex(x, y, z, k_Dx, k_Dy)] = static_cast<T>(coord);
       }
     }
@@ -585,7 +602,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::IsoContourDistanceEngine: axis ramp == an
     {
       for(usize x = 0; x < k_Dx; ++x)
       {
-        const int64 coord = static_cast<int64>((axis == 0) ? x : (axis == 1) ? y : z);
+        const int64 coord = static_cast<int64>(AxisCoordinate(axis, x, y, z));
         const float32 got = out[FlatIndex(x, y, z, k_Dx, k_Dy)];
         INFO("axis " << axis << " coord " << coord << " aniso " << aniso);
         if(coord == 2 || coord == 3)

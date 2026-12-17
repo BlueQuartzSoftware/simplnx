@@ -173,7 +173,8 @@ inline Result<PointwiseBatchPlan> MakePointwiseBatchPlan(usize totalValues, usiz
 
   const usize alignmentBound = std::max(targetValues, largestEndpointAlignment);
   const bool useFallback = combinedAlignmentOverflow || combinedAlignment > alignmentBound;
-  const usize selectedAlignment = useFallback ? (writerAlignment != 0 ? writerAlignment : largestEndpointAlignment) : combinedAlignment;
+  const usize fallbackAlignment = writerAlignment != 0 ? writerAlignment : largestEndpointAlignment;
+  const usize selectedAlignment = useFallback ? fallbackAlignment : combinedAlignment;
   if(selectedAlignment == 0 || totalValues % selectedAlignment != 0)
   {
     return MakeErrorResult<PointwiseBatchPlan>(-8698,

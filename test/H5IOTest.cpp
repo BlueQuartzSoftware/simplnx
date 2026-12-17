@@ -112,7 +112,15 @@ TEST_CASE("HDF5 group construction failure preserves native ownership", "[simpln
 {
   const auto operation = GENERATE(0, 1, 2);
   const auto groupName = GENERATE(std::string{"child"}, std::string(256, 'g'));
-  const auto* const operationNamePtr = operation == 0 ? "open existing group" : operation == 1 ? "create existing group" : "create missing group";
+  const char* operationNamePtr = "create missing group";
+  if(operation == 0)
+  {
+    operationNamePtr = "open existing group";
+  }
+  else if(operation == 1)
+  {
+    operationNamePtr = "create existing group";
+  }
   DYNAMIC_SECTION(operationNamePtr << " with " << groupName.size() << " name bytes")
   {
     const auto path = std::filesystem::temp_directory_path() / ("h5io_group_ownership_" + Uuid::GenerateV4().str() + ".h5");
@@ -897,9 +905,19 @@ TEST_CASE("HDF5 hyperslab sparse overflow fixture candidates", "[simplnx][HDF5][
         REQUIRE(file.isValid());
         const hid_t fileId = file.getId();
         const std::vector<uint64> byteOverflowDimensions = sizeof(usize) >= 8 ? std::vector<uint64>{2147483648ULL, 2147483648ULL} : std::vector<uint64>{65536, 8192};
-        const std::vector<uint64> dimensions = caseIndex == 0 ? std::vector<uint64>{4294967296ULL, 4294967296ULL} :
-                                               caseIndex == 1 ? byteOverflowDimensions :
-                                                                std::vector<uint64>{4294967296ULL, 4294967296ULL, 0};
+        std::vector<uint64> dimensions;
+        if(caseIndex == 0)
+        {
+          dimensions = {4294967296ULL, 4294967296ULL};
+        }
+        else if(caseIndex == 1)
+        {
+          dimensions = byteOverflowDimensions;
+        }
+        else
+        {
+          dimensions = {4294967296ULL, 4294967296ULL, 0};
+        }
         std::vector<hsize_t> nativeDimensions;
         nativeDimensions.reserve(dimensions.size());
         for(const uint64 dimension : dimensions)

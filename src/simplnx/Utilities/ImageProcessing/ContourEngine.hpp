@@ -352,7 +352,15 @@ struct ContourRollingPlaneBody
         {
           continue;
         }
-        const T* neighborPlanePtr = needsPreviousPlane ? previous_plane : (needsNextPlane ? next_plane : current_plane);
+        const T* neighborPlanePtr = nullptr;
+        if(needsPreviousPlane)
+        {
+          neighborPlanePtr = previous_plane;
+        }
+        else
+        {
+          neighborPlanePtr = needsNextPlane ? next_plane : current_plane;
+        }
         neighbors[count++] = neighborPlanePtr[static_cast<usize>(neighborY) * dim_x + static_cast<usize>(neighborX)];
       }
       out_plane[tuple] = predicate(center, nonstd::span<const T>(neighbors.data(), count));
@@ -654,6 +662,13 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     // its final local index is computed here directly (hasNext becomes false for it, exactly as this window's
     // final iteration always reported).
     const usize computeCountNow = isLastBand ? currentBandCount : currentBandCount - 1;
+    const auto previousPlane = [&](usize local) -> const T* {
+      if(local > 0)
+      {
+        return currentBandDataPtr + (local - 1) * sliceValues;
+      }
+      return hasPreviousCarry ? previousPlaneCarry.get() : nullptr;
+    };
 
     usize computed = 0;
     for(; computed < computeCountNow; ++computed)
@@ -665,7 +680,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
       const usize z = currentBandStart + computed;
       const bool hasPrevious = z != 0;
       const bool hasNext = computed + 1 < currentBandCount;
-      const T* previousPlanePtr = computed > 0 ? currentBandDataPtr + (computed - 1) * sliceValues : (hasPreviousCarry ? previousPlaneCarry.get() : nullptr);
+      const T* previousPlanePtr = previousPlane(computed);
       const T* nextPlanePtr = hasNext ? currentBandDataPtr + (computed + 1) * sliceValues : nullptr;
       ParallelDataAlgorithm parallelAlgorithm;
       parallelAlgorithm.setRange(0, sliceValues);
@@ -711,7 +726,7 @@ Result<> ApplyContour(const AbstractDataStore<T>& in, AbstractDataStore<T>& out,
     // for a single-plane band, the boundary plane carried from the band before it.
     const usize deferredLocal = currentBandCount - 1;
     const usize deferredZ = currentBandStart + deferredLocal;
-    const T* deferredPreviousPtr = deferredLocal > 0 ? currentBandDataPtr + (deferredLocal - 1) * sliceValues : (hasPreviousCarry ? previousPlaneCarry.get() : nullptr);
+    const T* deferredPreviousPtr = previousPlane(deferredLocal);
     ParallelDataAlgorithm parallelAlgorithm;
     parallelAlgorithm.setRange(0, sliceValues);
     parallelAlgorithm.execute(detail::ContourRollingPlaneBody<T, PredicateT>{.previous_plane = deferredPreviousPtr,

@@ -38,6 +38,21 @@ using namespace nx::core;
 namespace
 {
 /**
+ * @brief Converts a triangle side's spin to the FaceLabels value that QuickSurfaceMesh and SurfaceNets use.
+ * @param spin Spin on one side of the triangle.
+ * @param maxGrainId Spin that stands for the reserved Feature ID 0.
+ * @return -1 for a negative ghost spin, 0 for maxGrainId, and the spin itself otherwise.
+ */
+int32 ToFaceLabel(int spin, int maxGrainId)
+{
+  if(spin < 0)
+  {
+    return -1;
+  }
+  return spin == maxGrainId ? 0 : static_cast<int32>(spin);
+}
+
+/**
  * @class TemporaryRecordVector
  * @brief Fixed-record scratch vector with a bounded typed page cache.
  * @tparam T Specifies the fixed scratch-record type.
@@ -3051,20 +3066,16 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
     }
   }
 
-  // FaceLabels matches QuickSurfaceMesh and SurfaceNets. Negative ghost labels
-  // become -1, and the reserved zero label becomes 0. The smaller label is first
+  // Triangles: remap to compacted node ids and write the ordered FaceLabels. The smaller label is first
   // because downstream filters require this order. Winding repair uses the same order.
-  const auto toFaceLabel = [maxGrainId](int nSpin) -> int32 { return (nSpin < 0) ? -1 : ((nSpin == maxGrainId) ? 0 : nSpin); };
-
-  // Triangles: remap to compacted node ids and write the ordered FaceLabels.
   for(int64 i = 0; i < nTriangleFinal; i++)
   {
     triStore[static_cast<usize>(i) * 3 + 0] = static_cast<IGeometry::MeshIndexType>(compactedNodeId(triangles[i].node_id[0]));
     triStore[static_cast<usize>(i) * 3 + 1] = static_cast<IGeometry::MeshIndexType>(compactedNodeId(triangles[i].node_id[1]));
     triStore[static_cast<usize>(i) * 3 + 2] = static_cast<IGeometry::MeshIndexType>(compactedNodeId(triangles[i].node_id[2]));
 
-    const int32 labelA = toFaceLabel(triangles[i].n_spin[0]);
-    const int32 labelB = toFaceLabel(triangles[i].n_spin[1]);
+    const int32 labelA = ToFaceLabel(triangles[i].n_spin[0], maxGrainId);
+    const int32 labelB = ToFaceLabel(triangles[i].n_spin[1], maxGrainId);
     faceLabels[static_cast<usize>(i) * 2 + 0] = (labelA <= labelB) ? labelA : labelB;
     faceLabels[static_cast<usize>(i) * 2 + 1] = (labelA <= labelB) ? labelB : labelA;
   }
@@ -3089,8 +3100,8 @@ Result<> FinalizeMesh(DataStructure& dataStructure, const M3CSurfaceMeshingInput
     for(int64 i = 0; i < nTriangleFinal; i++)
     {
       // Use the FaceLabels order so each transferred component aligns with its label.
-      const int32 labelA = toFaceLabel(triangles[i].n_spin[0]);
-      const int32 labelB = toFaceLabel(triangles[i].n_spin[1]);
+      const int32 labelA = ToFaceLabel(triangles[i].n_spin[0], maxGrainId);
+      const int32 labelB = ToFaceLabel(triangles[i].n_spin[1], maxGrainId);
       const bool side0IsComp0 = (labelA <= labelB);
       const int nSpinComp0 = side0IsComp0 ? triangles[i].n_spin[0] : triangles[i].n_spin[1];
       const int nSpinComp1 = side0IsComp0 ? triangles[i].n_spin[1] : triangles[i].n_spin[0];
@@ -3967,7 +3978,6 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
     AddFeatureTupleTransferInstance(m_DataStructure, m_InputValues->selected_feature_data_array_paths[index], m_InputValues->created_data_array_paths[cellArrayCount + index],
                                     m_InputValues->feature_ids_array_path, transfers);
   }
-  const auto outputLabel = [maxGrainId](int spin) { return spin < 0 ? int32{-1} : (spin == maxGrainId ? int32{0} : static_cast<int32>(spin)); };
   const auto sourceCell = [&](int label, SiteIdType cube) -> Result<usize> {
     const Neighbor n = neighbors[cube];
     const SiteIdType corners[8] = {cube, n.neigh_id[1], n.neigh_id[7], n.neigh_id[8], n.neigh_id[18], n.neigh_id[19], n.neigh_id[25], n.neigh_id[26]};
@@ -4131,8 +4141,8 @@ Result<> M3CSurfaceMeshing::runOutOfCore(const std::vector<const IArray*>& dispa
           }
           faceValues[local * 3 + vertex] = static_cast<IGeometry::MeshIndexType>(node.compact_id);
         }
-        const int32 a = outputLabel(triangle.n_spin[0]);
-        const int32 b = outputLabel(triangle.n_spin[1]);
+        const int32 a = ToFaceLabel(triangle.n_spin[0], maxGrainId);
+        const int32 b = ToFaceLabel(triangle.n_spin[1], maxGrainId);
         const bool aFirst = a <= b;
         labelValues[local * 2] = aFirst ? a : b;
         labelValues[local * 2 + 1] = aFirst ? b : a;

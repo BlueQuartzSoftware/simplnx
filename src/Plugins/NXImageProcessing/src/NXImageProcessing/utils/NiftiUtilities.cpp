@@ -242,7 +242,8 @@ Result<NiftiMetadata> ReadNiftiHeader(const std::filesystem::path& filePath, boo
         {
           continue;
         }
-        const float64 comp = (row == 0) ? cx : (row == 1) ? cy : cz;
+        const float64 nonXComponent = row == 1 ? cy : cz;
+        const float64 comp = row == 0 ? cx : nonXComponent;
         if(std::fabs(comp) > rotEps * std::max(mag, 1.0e-6))
         {
           md.affine_has_rotation = true;

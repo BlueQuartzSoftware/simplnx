@@ -520,11 +520,24 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Gaussian and u
   args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_FindSummation_Key, false);
   REQUIRE_NOTHROW(ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"})));
   ds.getDataRefAs<Float32ArrayType>(DataPath({"Points", "Vertex Data", "Value"}))[0] = 7;
-  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_GaussianSigmas_Key, row == 0 ? std::vector<float32>{0, 1, 1} :
-                                                                                      row == 1 ? std::vector<float32>{1, 1} :
-                                                                                      row == 2 ? std::vector<float32>{std::ldexp(1.0F, -70), 1, 1} :
-                                                                                      row == 3 ? std::vector<float32>{} :
-                                                                                                 std::vector<float32>{1, 2, 3});
+  std::vector<float32> sigmas;
+  switch(row)
+  {
+  case 0:
+    sigmas = {0, 1, 1};
+    break;
+  case 1:
+    sigmas = {1, 1};
+    break;
+  case 2:
+    sigmas = {std::ldexp(1.0F, -70), 1, 1};
+    break;
+  case 3:
+    break;
+  default:
+    sigmas = {1, 2, 3};
+  }
+  args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_GaussianSigmas_Key, std::move(sigmas));
   if(row == 3)
   {
     args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_InterpolationTechnique_Key, uint64{0});
@@ -663,7 +676,19 @@ TEST_CASE("SimplnxCore::InterpolatePointCloudToRegularGridFilter: Kernel executi
   DataStructure ds;
   auto args = CreateCountInterpolationFixture(ds);
   InterpolatePointCloudToRegularGridFilter filter;
-  const auto extent = row == 0 ? std::vector<float32>{1e20F, 0, 0} : row == 1 ? std::vector<float32>(3, std::ldexp(1.0F, 22)) : std::vector<float32>{std::ldexp(1.0F, 31), std::ldexp(1.0F, 31), 0};
+  std::vector<float32> extent;
+  if(row == 0)
+  {
+    extent = {1e20F, 0, 0};
+  }
+  else if(row == 1)
+  {
+    extent.assign(3, std::ldexp(1.0F, 22));
+  }
+  else
+  {
+    extent = {std::ldexp(1.0F, 31), std::ldexp(1.0F, 31), 0};
+  }
   args.insertOrAssign(InterpolatePointCloudToRegularGridFilter::k_KernelSize_Key, extent);
   DataStructure preflightDs = ds;
   auto preflight = filter.preflight(preflightDs, args);

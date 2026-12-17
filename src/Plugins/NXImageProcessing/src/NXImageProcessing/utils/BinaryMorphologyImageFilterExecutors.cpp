@@ -94,7 +94,15 @@ struct BinaryMorphologyCompositeExecuteFn
     //    foreground 0.) The derived value is 0 or the type max, both always representable, so it needs no range
     //    check; it is also the SafeBorder pad constant. Because this matches ITK, Closing is legacy-parity tested
     //    for foreground 0 as well (see BinaryMorphologicalClosingImageFilterTest).
-    const T bgT = (op == BinaryCompositeOp::Opening) ? static_cast<T>(background) : ((fgT == T{0}) ? std::numeric_limits<T>::max() : T{0});
+    T bgT = T{0};
+    if(op == BinaryCompositeOp::Opening)
+    {
+      bgT = static_cast<T>(background);
+    }
+    else if(fgT == T{0})
+    {
+      bgT = std::numeric_limits<T>::max();
+    }
 
     // VALIDATE-ONCE: run the binary-input safeguard EXACTLY ONCE on the ORIGINAL input, then drive the engine
     // directly on the scratch/out stores below -- the {fg, bg} intermediate is binary by construction and must
@@ -104,9 +112,8 @@ struct BinaryMorphologyCompositeExecuteFn
       return r;
     }
 
-    const std::string scratchFormat = inStore.getStoreType() == IDataStore::StoreType::OutOfCore  ? inArray.getDataFormat() :
-                                      outStore.getStoreType() == IDataStore::StoreType::OutOfCore ? outArray.getDataFormat() :
-                                                                                                    inArray.getDataFormat();
+    const bool useOutputFormat = inStore.getStoreType() != IDataStore::StoreType::OutOfCore && outStore.getStoreType() == IDataStore::StoreType::OutOfCore;
+    const std::string scratchFormat = useOutputFormat ? outArray.getDataFormat() : inArray.getDataFormat();
 
     // Bounded-memory ring pipeline (see ApplyBinaryMorphologyCompositePipeline) for an active OOC endpoint,
     // reserving its bounded working-memory requirement up front; a reservation shortfall or a purely in-core

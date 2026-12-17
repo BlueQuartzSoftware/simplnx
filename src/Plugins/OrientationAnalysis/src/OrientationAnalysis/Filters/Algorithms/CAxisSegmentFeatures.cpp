@@ -338,7 +338,11 @@ Result<> CAxisSegmentFeatures::prepareForSlice(int64 iz, int64 /*dimX*/, int64 /
     return {};
   }
 
-  int slot = m_BufferedSliceZ[0] == iz ? 0 : (m_BufferedSliceZ[1] == iz ? 1 : -1);
+  int slot = 0;
+  if(m_BufferedSliceZ[0] != iz)
+  {
+    slot = m_BufferedSliceZ[1] == iz ? 1 : -1;
+  }
   if(slot >= 0)
   {
     m_BufferUseSequence[static_cast<usize>(slot)] = m_NextBufferUseSequence++;

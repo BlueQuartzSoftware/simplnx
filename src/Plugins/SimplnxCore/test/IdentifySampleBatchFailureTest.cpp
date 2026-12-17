@@ -814,7 +814,11 @@ Outcome RunFailure(FailureState& state, HandlerKind handler, usize completedPlan
  */
 int32 ExpectedCode(FaultKind kind, bool primary)
 {
-  return kind == FaultKind::Result ? (primary ? k_PrimaryCode : k_SecondaryCode) : (kind == FaultKind::Allocation ? -272 : -2);
+  if(kind == FaultKind::Result)
+  {
+    return primary ? k_PrimaryCode : k_SecondaryCode;
+  }
+  return kind == FaultKind::Allocation ? -272 : -2;
 }
 
 /**
@@ -1017,7 +1021,8 @@ TEST_CASE("IdentifySample batch cancellation publishes only completed planes", "
   unit_test::LoadPlugins();
   const auto point = GENERATE(CancelAt::Pre, CancelAt::Gather, CancelAt::BeforePlane, CancelAt::RecordWrite, CancelAt::CommitRead);
   const bool useBool = GENERATE(false, true);
-  const usize completed = point == CancelAt::CommitRead ? 8 : (point == CancelAt::BeforePlane || point == CancelAt::RecordWrite ? 1 : 0);
+  const usize completedBeforeCommit = point == CancelAt::BeforePlane || point == CancelAt::RecordWrite ? 1 : 0;
+  const usize completed = point == CancelAt::CommitRead ? 8 : completedBeforeCommit;
   FailureState state;
   state.cancel_at = point;
   const auto outcome =
@@ -1994,8 +1999,11 @@ Outcome RunOrthogonalTransfer(ChoicesParameter::ValueType plane, OrthogonalStop 
     REQUIRE(exceptionMessage == "secondary copy payload 202");
   }
 
-  const usize secondReadCount = stop == OrthogonalStop::MessageCancel ? 0 : (readFailure ? (plane == 0 ? 1 : 2) : copiesPerPlane);
-  const usize secondWriteCount = writeFailure ? (plane == 0 ? 1 : 2) : (writeCancel ? copiesPerPlane : 0);
+  const usize copiesBeforeFailure = plane == 0 ? 1 : 2;
+  const usize readsBeforeStop = readFailure ? copiesBeforeFailure : copiesPerPlane;
+  const usize secondReadCount = stop == OrthogonalStop::MessageCancel ? 0 : readsBeforeStop;
+  const usize writesBeforeStop = writeCancel ? copiesPerPlane : 0;
+  const usize secondWriteCount = writeFailure ? copiesBeforeFailure : writesBeforeStop;
   REQUIRE(state.reads == copiesPerPlane + secondReadCount);
   REQUIRE(state.writes == copiesPerPlane + secondWriteCount);
   REQUIRE(state.transfer_count == state.reads + state.writes);
@@ -2004,7 +2012,8 @@ Outcome RunOrthogonalTransfer(ChoicesParameter::ValueType plane, OrthogonalStop 
   {
     for(const bool write : {false, true})
     {
-      const usize copyCount = fixed == 0 ? copiesPerPlane : (write ? secondWriteCount : secondReadCount);
+      const usize secondCopyCount = write ? secondWriteCount : secondReadCount;
+      const usize copyCount = fixed == 0 ? copiesPerPlane : secondCopyCount;
       for(usize row = 0; row < copyCount; ++row)
       {
         REQUIRE(transferIdx < state.transfer_count);

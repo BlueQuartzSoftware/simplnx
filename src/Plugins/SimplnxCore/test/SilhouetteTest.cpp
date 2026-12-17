@@ -155,9 +155,27 @@ TEST_CASE("SimplnxCore::Silhouette: Direct and Scanline Bool UInt8 metric parity
         std::array<float64, 6> analytical = {1.0, 1.0, 0.0, 0.0, 0.0, 0.0};
         if(metric <= 2)
         {
-          const float64 ownMean = metric == 0 ? 2.5 : (metric == 1 ? 12.5 : 3.5);
-          const float64 distanceC = metric == 0 ? std::sqrt(32.0) : (metric == 1 ? 32.0 : 8.0);
-          const float64 distanceD = metric == 0 ? std::sqrt(113.0) : (metric == 1 ? 113.0 : 15.0);
+          float64 ownMean = 0;
+          float64 distanceC = 0;
+          float64 distanceD = 0;
+          if(metric == 0)
+          {
+            ownMean = 2.5;
+            distanceC = std::sqrt(32.0);
+            distanceD = std::sqrt(113.0);
+          }
+          else if(metric == 1)
+          {
+            ownMean = 12.5;
+            distanceC = 32.0;
+            distanceD = 113.0;
+          }
+          else
+          {
+            ownMean = 3.5;
+            distanceC = 8.0;
+            distanceD = 15.0;
+          }
           analytical[3] = 1.0 - ownMean / distanceC;
           analytical[4] = 1.0 - ownMean / distanceD;
         }

@@ -63,9 +63,8 @@ struct MorphologyCompositeExecuteFn
     const AbstractDataStore<T>& inStore = inArray.getDataStoreRef();
     AbstractDataStore<T>& outStore = outArray.getDataStoreRef();
     const bool hasActiveOocEndpoint = inStore.getStoreType() == IDataStore::StoreType::OutOfCore || outStore.getStoreType() == IDataStore::StoreType::OutOfCore;
-    const std::string scratchFormat = inStore.getStoreType() == IDataStore::StoreType::OutOfCore  ? inArray.getDataFormat() :
-                                      outStore.getStoreType() == IDataStore::StoreType::OutOfCore ? outArray.getDataFormat() :
-                                                                                                    inArray.getDataFormat();
+    const bool useOutputFormat = inStore.getStoreType() != IDataStore::StoreType::OutOfCore && outStore.getStoreType() == IDataStore::StoreType::OutOfCore;
+    const std::string scratchFormat = useOutputFormat ? outArray.getDataFormat() : inArray.getDataFormat();
 
     const auto tryMorphologyPipeline = [&](MorphOp firstOp, MorphOp secondOp, detail::MorphologyCompositeOutputMode outputMode) -> std::optional<Result<>> {
       if(!hasActiveOocEndpoint)

@@ -970,7 +970,15 @@ public:
             Eigen::Vector3f uvw;
             for(usize axis = 0; axis < 3; axis++)
             {
-              float32 cellSize = (axis == 0) ? m_Params.x_res : (axis == 1) ? m_Params.y_res : m_Params.z_res;
+              float32 cellSize = 0;
+              if(axis == 0)
+              {
+                cellSize = m_Params.x_res;
+              }
+              else
+              {
+                cellSize = axis == 1 ? m_Params.y_res : m_Params.z_res;
+              }
               uvw[axis] = (static_cast<float32>(coordsOld[axis]) - p1Coord[axis]) / cellSize;
               uvw[axis] = std::max(uvw[axis], 0.0f);
               uvw[axis] = std::min(uvw[axis], 1.0f);

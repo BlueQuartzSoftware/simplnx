@@ -1031,11 +1031,9 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
 #endif
       const auto got = injectedFailure ? std::ptrdiff_t{-1} : detail::PositionalRead(readHandle, stored.data.get(), static_cast<usize>(metadata.record.stored_size), metadata.record.stored_address);
 #if SIMPLNX_BUILD_TESTS
-      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath,
-                               got == static_cast<std::ptrdiff_t>(metadata.record.stored_size) ? CodecIoEventForTesting::StoredRead :
-                               got < 0                                                         ? CodecIoEventForTesting::StoredReadFailed :
-                                                                                                 CodecIoEventForTesting::StoredReadShort,
-                               got >= 0 ? static_cast<uint64>(got) : metadata.record.stored_size, metadata.record.stored_size);
+      const auto readError = got < 0 ? CodecIoEventForTesting::StoredReadFailed : CodecIoEventForTesting::StoredReadShort;
+      const auto readEvent = got == static_cast<std::ptrdiff_t>(metadata.record.stored_size) ? CodecIoEventForTesting::StoredRead : readError;
+      ObserveCodecIoForTesting(m_FilePath, m_DatasetPath, readEvent, got >= 0 ? static_cast<uint64>(got) : metadata.record.stored_size, metadata.record.stored_size);
 #endif
       return got;
     };

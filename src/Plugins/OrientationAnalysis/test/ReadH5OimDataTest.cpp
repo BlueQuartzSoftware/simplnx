@@ -479,7 +479,8 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
       const bool invalidHeader = scanName == (laterScan ? "Scan2" : "Scan");
       const std::string header = scanName + "/EBSD/Header/";
       const auto intValue = [&](const std::string& name, const std::string& target, int32 normal) {
-        REQUIRE(H5Lite::writeScalarDataset<int32>(id, header + name, invalidHeader && field == target ? (variant % 2 == 0 ? 0 : -1) : normal) >= 0);
+        const int32 invalidValue = variant % 2 == 0 ? 0 : -1;
+        REQUIRE(H5Lite::writeScalarDataset<int32>(id, header + name, invalidHeader && field == target ? invalidValue : normal) >= 0);
       };
       const auto stepValue = [&](const std::string& name, const std::string& target) {
         const std::array<double, 4> values = {-1.0, std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(), 0.0};
@@ -542,7 +543,16 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: HeaderValidation", "[OrientationA
     REQUIRE(result.errors()[0].code == -9583);
     return;
   }
-  REQUIRE(result.errors()[0].code == (field == "symmetry" ? -67600 : field == "columns" || field == "rows" || field == "width" || field == "height" ? -67601 : -67602));
+  int32 expected = -67602;
+  if(field == "symmetry")
+  {
+    expected = -67600;
+  }
+  else if(field == "columns" || field == "rows" || field == "width" || field == "height")
+  {
+    expected = -67601;
+  }
+  REQUIRE(result.errors()[0].code == expected);
 }
 
 namespace
@@ -655,15 +665,39 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: StructuralValidation", "[Orientat
                       std::make_any<bool>(field == "width" || field == "height" || field == "short" || field == "type" || field == "rank" || field == "components" || field == "missing"));
   auto result = filter.preflight(ds, args).output_actions;
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
-  const int32 expected = field == "columns" || field == "rows" ? -67606 :
-                         field == "xstep" || field == "ystep"  ? -67607 :
-                         field == "phases"                     ? -67608 :
-                         field == "material"                   ? -67619 :
-                         field == "width" || field == "height" ? -67620 :
-                         field == "missing"                    ? -67609 :
-                         field == "type"                       ? -67610 :
-                         field == "rank"                       ? -67611 :
-                                                                 -67612;
+  int32 expected = -67612;
+  if(field == "columns" || field == "rows")
+  {
+    expected = -67606;
+  }
+  else if(field == "xstep" || field == "ystep")
+  {
+    expected = -67607;
+  }
+  else if(field == "phases")
+  {
+    expected = -67608;
+  }
+  else if(field == "material")
+  {
+    expected = -67619;
+  }
+  else if(field == "width" || field == "height")
+  {
+    expected = -67620;
+  }
+  else if(field == "missing")
+  {
+    expected = -67609;
+  }
+  else if(field == "type")
+  {
+    expected = -67610;
+  }
+  else if(field == "rank")
+  {
+    expected = -67611;
+  }
   REQUIRE(result.errors().front().code == expected);
   REQUIRE(result.errors().front().message.find(path.string()) != std::string::npos);
   WriteStructuralOimFixture(path, "valid");
@@ -741,7 +775,16 @@ TEST_CASE("OrientationAnalysis::ReadH5OimData: StructuralValidation valid patter
     const std::atomic_bool cancel = false;
     auto result = ReadH5OimData(ds, {}, cancel, &values)();
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
-    REQUIRE(result.errors().front().code == (stale == 1 ? -67616 : stale == 2 ? -67617 : -67618));
+    int32 expected = -67618;
+    if(stale == 1)
+    {
+      expected = -67616;
+    }
+    else if(stale == 2)
+    {
+      expected = -67617;
+    }
+    REQUIRE(result.errors().front().code == expected);
   }
   else
   {

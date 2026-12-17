@@ -521,7 +521,8 @@ std::vector<T> BinaryOracle(const std::vector<T>& in, usize dimX, usize dimY, us
             ++fgCount;
           }
         }
-        const T result = dilate ? ((fgCount > 0) ? fg : bg) : ((fgCount == numOffsets) ? fg : bg);
+        const bool isForeground = dilate ? fgCount > 0 : fgCount == numOffsets;
+        const T result = isForeground ? fg : bg;
         out[FlatIndex(x, y, z, dimX, dimY)] = result;
       }
     }
@@ -1013,7 +1014,8 @@ TEMPLATE_TEST_CASE("NXImageProcessing::MorphologyEngine: binary 2D boundary igno
   const std::vector<uint8> point = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   const std::vector<uint8> crossAndPerimeter = {1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1};
   const auto& input = k_Dilate ? point : cross;
-  const auto& expected = k_Dilate ? (boundaryToForeground ? crossAndPerimeter : cross) : point;
+  const auto& dilated = boundaryToForeground ? crossAndPerimeter : cross;
+  const auto& expected = k_Dilate ? dilated : point;
 
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");

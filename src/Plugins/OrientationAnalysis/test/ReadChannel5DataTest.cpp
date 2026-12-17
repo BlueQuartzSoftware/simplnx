@@ -812,7 +812,16 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation", "[Orientati
   const auto executeResult = filter.execute(ds, argsForValidation);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
-  REQUIRE(result.errors()[0].code == (prefix == "LaueGroup=" ? -67600 : prefix.find("Cells") != std::string::npos ? -67601 : -1556));
+  int32 expected = -1556;
+  if(prefix == "LaueGroup=")
+  {
+    expected = -67600;
+  }
+  else if(prefix.find("Cells") != std::string::npos)
+  {
+    expected = -67601;
+  }
+  REQUIRE(result.errors()[0].code == expected);
 }
 
 TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation count limits and nonfinite steps", "[OrientationAnalysis][ReadChannel5Data]")
@@ -820,7 +829,15 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation count limits 
   const std::string field = GENERATE("xCells=1", "yCells=1", "GridDistX=0.25", "GridDistY=0.5");
   const int variant = GENERATE(0, 1);
   const bool cells = field.find("Cells") != std::string::npos;
-  const std::string value = cells ? (variant == 0 ? "2147483648" : "65536") : (variant == 0 ? "nan" : "inf");
+  std::string value;
+  if(cells)
+  {
+    value = variant == 0 ? "2147483648" : "65536";
+  }
+  else
+  {
+    value = variant == 0 ? "nan" : "inf";
+  }
   CAPTURE(field, value);
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "invalid_limits.cpr";
   auto crc = path;
@@ -853,7 +870,8 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data: HeaderValidation count limits 
   const auto executeResult = filter.execute(ds, argsForValidation);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
   REQUIRE(executeResult.result.errors()[0].code == result.errors()[0].code);
-  REQUIRE(result.errors()[0].code == (cells ? (variant == 0 ? -67604 : -67605) : -1556));
+  const int32 cellError = variant == 0 ? -67604 : -67605;
+  REQUIRE(result.errors()[0].code == (cells ? cellError : -1556));
 }
 
 TEST_CASE("OrientationAnalysis::ReadChannel5Data: StructuralValidation required fields", "[OrientationAnalysis][ReadChannel5Data]")

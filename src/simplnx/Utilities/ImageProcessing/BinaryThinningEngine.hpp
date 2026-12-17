@@ -309,7 +309,7 @@ Result<> ApplyBinaryThinningResident(const AbstractDataStore<T>& inStore, Abstra
   const int64 nz = static_cast<int64>(dims[2]);
   const usize slice = static_cast<usize>(nX) * static_cast<usize>(ny);
 
-  auto clampi = [](int64 v, int64 hi) { return v < 0 ? int64{0} : (v > hi ? hi : v); };
+  auto clampi = [](int64 v, int64 hi) { return std::clamp(v, int64{0}, hi); };
 
   std::vector<T> inBuf(slice);
   std::vector<uint8> work(slice); // 0/1 working slice
@@ -472,7 +472,7 @@ void ThinBinarySliceInPlace(T* typedValues, uint8* workValues, uint64* deletionM
 
   const int64 signedDimX = static_cast<int64>(dimX);
   const int64 signedDimY = static_cast<int64>(dimY);
-  const auto clamp = [](int64 value, int64 upper) { return value < 0 ? int64{0} : (value > upper ? upper : value); };
+  const auto clamp = [](int64 value, int64 upper) { return std::clamp(value, int64{0}, upper); };
   const auto at = [&](int64 x, int64 y) {
     const int64 flatIndex = clamp(y, signedDimY - 1) * signedDimX + clamp(x, signedDimX - 1);
     return static_cast<int>(workValues[static_cast<usize>(flatIndex)]);
@@ -727,7 +727,7 @@ Result<> ApplyBinaryThinningFixed2D(const AbstractDataStore<T>& inStore, Abstrac
 
   const int64 nX = static_cast<int64>(dims[0]);
   const int64 ny = static_cast<int64>(dims[1]);
-  const auto clamp = [](int64 value, int64 upper) { return value < 0 ? int64{0} : (value > upper ? upper : value); };
+  const auto clamp = [](int64 value, int64 upper) { return std::clamp(value, int64{0}, upper); };
   const auto at = [&](int64 x, int64 y) {
     const int64 flatIndex = clamp(y, ny - 1) * nX + clamp(x, nX - 1);
     return static_cast<int>(work[static_cast<usize>(flatIndex)]);
