@@ -1,5 +1,4 @@
 #include "DataStructureWriter.hpp"
-#include <utility>
 
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry1D.hpp"
@@ -12,10 +11,12 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
 
 #include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
 #include <array>
 #include <optional>
 #include <set>
+#include <utility>
 
 namespace nx::core::hdf5
 {
@@ -87,7 +88,7 @@ Result<> DataStructureWriter::WriteFile(const DataStructure& dataStructure, cons
   auto fileWriter = nx::core::hdf5::FileIO::WriteFile(filepath);
   if(!fileWriter.isValid())
   {
-    return MakeErrorResult(-8054, fmt::format("Failed to create file at path {}", filepath.string()));
+    return MakeErrorResult(-8054, fmt::format("Failed to create file at path '{}'", filepath));
   }
   return WriteFile(dataStructure, fileWriter, options);
 }
@@ -140,7 +141,7 @@ Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& data
   GroupIO dataStructureGroup = file.openGroup(constants::k_DataStructureTag);
   if(!dataStructureGroup.isValid())
   {
-    return MakeErrorResult(-5, fmt::format("Failed to open top-level DataStructure group in file '{}'", file.getFilePath().string()));
+    return MakeErrorResult(-5, fmt::format("Failed to open top-level DataStructure group in file '{}'", file.getFilePath()));
   }
 
   const std::string& targetName = dataPath[0];
@@ -181,7 +182,7 @@ Result<> DataStructureWriter::AppendFile(FileIO& file, const DataStructure& data
     if(!dataStructureShallowCopy.removeData(cacheId))
     {
       return MakeErrorResult(k_ConnectivityRemovalError,
-                             fmt::format("Cannot drop geometry connectivity object {} before appending '{}' to file '{}'.", cacheId, dataPath.toString(), file.getFilePath().string()));
+                             fmt::format("Cannot drop geometry connectivity object {} before appending '{}' to file '{}'.", cacheId, dataPath.toString(), file.getFilePath()));
     }
   }
 
@@ -217,7 +218,7 @@ Result<> DataStructureWriter::AppendFile(const std::filesystem::path& filepath, 
   auto file = FileIO::AppendFile(filepath);
   if(!file.isValid())
   {
-    return MakeErrorResult(-4, fmt::format("Unable to open file '{}'", filepath.string()));
+    return MakeErrorResult(-4, fmt::format("Unable to open file '{}'", filepath));
   }
 
   return AppendFile(file, dataStructure, dataPath, options);
@@ -277,9 +278,13 @@ Result<> DataStructureWriter::writeDataStructure(const DataStructure& dataStruct
     std::string ss = "Failed to write DataStructure to HDF5 group";
     return MakeErrorResult(-700, ss);
   }
-  parentGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
+  auto result = parentGroup.writeScalarAttribute(constants::k_NextIdTag, dataStructure.getNextId());
+  if(result.invalid())
+  {
+    return result;
+  }
   m_OmittedConnectivityIds = FindConnectivityCaches(dataStructure);
-  return writeDataMap(dataStructure.getDataMap(), parentGroup);
+  return MergeResults(std::move(result), writeDataMap(dataStructure.getDataMap(), parentGroup));
 }
 
 bool DataStructureWriter::isOmittedConnectivity(DataObject::IdType objectId) const

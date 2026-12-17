@@ -46,8 +46,13 @@ void hdf5::FailWriteDiagnosticAllocation()
 #endif
 Result<> hdf5::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, nx::core::hdf5::ObjectIO& objectWriter, const DataObject* dataObject, bool importable)
 {
-  // Add to DataStructureWriter for use in linking
-  dataStructureWriter.addWriter(objectWriter, dataObject->getId());
+  // Record the object's path so later parents of the object receive hard links to it. A helper dataset that is not
+  // importable (the NeighborList counts) comes from a temporary DataStructure, so its identifier can equal that of an
+  // object being written. Recording it would link that object's other parents to the helper.
+  if(importable)
+  {
+    dataStructureWriter.addWriter(objectWriter, dataObject->getId());
+  }
 
   int32 importablei32 = (importable ? 1 : 0);
   Result<> result = objectWriter.writeStringAttribute(constants::k_ObjectTypeTag, dataObject->getTypeName());
