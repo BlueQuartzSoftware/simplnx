@@ -12,13 +12,11 @@ using namespace nx::core;
 TriangleGeom::TriangleGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry2D(dataStructure, std::move(name))
 {
-  setUnitDimensionality(2);
 }
 
 TriangleGeom::TriangleGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry2D(dataStructure, std::move(name), importId)
 {
-  setUnitDimensionality(2);
 }
 
 IGeometry::Type TriangleGeom::getGeomType() const

@@ -714,7 +714,6 @@ private:
         if(m_Allocate)
         {
           auto& quadGeom = m_DataStructure.getDataRefAs<QuadGeom>(m_QuadGeomPath);
-          quadGeom.setSpatialDimensionality(2);
           AbstractDataStore<IGeometry::MeshIndexArrayType::value_type>& quads = quadGeom.getFaces()->getDataStoreRef();
           auto quadResult = readQuadGeometry(quads, numCells);
           if(quadResult.invalid())

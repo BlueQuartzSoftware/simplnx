@@ -42,25 +42,46 @@ using namespace nx::core;
  */
 static void TestAbstractGeometry(IGeometry* geom)
 {
-  SECTION("abstract geometry")
+  SECTION("length units")
   {
-    SECTION("units")
-    {
-      const auto units = IGeometry::LengthUnit::Fathom;
-      geom->setUnits(units);
-      REQUIRE(geom->getUnits() == units);
-    }
-    SECTION("dimensionality")
-    {
-      const uint32 uDims = 20;
-      geom->setUnitDimensionality(uDims);
-      REQUIRE(geom->getUnitDimensionality() == uDims);
-
-      const uint32 sDims = 14;
-      geom->setSpatialDimensionality(sDims);
-      REQUIRE(geom->getSpatialDimensionality() == sDims);
-    }
+    const auto units = IGeometry::LengthUnit::Fathom;
+    geom->setUnits(units);
+    REQUIRE(geom->getUnits() == units);
   }
+}
+
+template <class GeometryT>
+static void CheckGeometryDimensions(uint32 unitDimension)
+{
+  static_assert(!requires(GeometryT& geometry, uint32 value) { geometry.setUnitDimensionality(value); });
+  static_assert(!requires(GeometryT& geometry, uint32 value) { geometry.setSpatialDimensionality(value); });
+
+  INFO(GeometryT::k_TypeName.view());
+  const auto checkDimensions = [unitDimension](const IGeometry* geometryPtr) {
+    REQUIRE(geometryPtr != nullptr);
+    CHECK(geometryPtr->getUnitDimensionality() == unitDimension);
+    CHECK(geometryPtr->getSpatialDimensionality() == 3);
+  };
+
+  DataStructure dataStructure;
+  checkDimensions(GeometryT::Create(dataStructure, "Created"));
+  auto* importedPtr = GeometryT::Import(dataStructure, "Imported", 100);
+  checkDimensions(importedPtr);
+  const auto copy = importedPtr->deepCopy(DataPath({"Copy"}));
+  checkDimensions(dynamic_cast<const GeometryT*>(copy.get()));
+}
+
+TEST_CASE("Geometry dimensionality is fixed across creation, import and deepCopy", "[simplnx][IGeometry]")
+{
+  // The geometry type determines both dimensions, including on deep copies (#2078).
+  CheckGeometryDimensions<VertexGeom>(0);
+  CheckGeometryDimensions<EdgeGeom>(1);
+  CheckGeometryDimensions<TriangleGeom>(2);
+  CheckGeometryDimensions<QuadGeom>(2);
+  CheckGeometryDimensions<TetrahedralGeom>(3);
+  CheckGeometryDimensions<HexahedralGeom>(3);
+  CheckGeometryDimensions<ImageGeom>(3);
+  CheckGeometryDimensions<RectGridGeom>(3);
 }
 
 /**
@@ -311,7 +332,7 @@ TEST_CASE("ImageGeom::findElementSizes 3D valid spacing")
   REQUIRE((*voxelSizesPtr)[voxelSizesPtr->getNumberOfTuples() - 1] == Approx(2.0f * 3.0f * 5.0f));
 }
 
-TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper example)")
+TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper example)", "[simplnx][ImageGeom]")
 {
   // This mirrors the 'piece of paper' example in Geometry.rst: dims 17x22x1,
   // spacing {0.5, 0.5, 0.004}. The element size is the product of all three
@@ -319,6 +340,9 @@ TEST_CASE("ImageGeom::findElementSizes 2D uses spacing product verbatim (paper e
   DataStructure dataStructure;
   auto* geomPtr = ImageGeom::Create(dataStructure, "Paper");
   geomPtr->setDimensions(SizeVec3Type{17, 22, 1});
+  CHECK(geomPtr->getDimensionality() == 2);
+  CHECK(geomPtr->getUnitDimensionality() == 3);
+  CHECK(geomPtr->getSpatialDimensionality() == 3);
   REQUIRE(geomPtr->setSpacing(FloatVec3Type{0.5f, 0.5f, 0.004f}).valid());
 
   REQUIRE(geomPtr->findElementSizes(false).valid());

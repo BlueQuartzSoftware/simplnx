@@ -4,13 +4,13 @@
 
 namespace nx::core
 {
-INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name)
-: INodeGeometry1D(dataStructure, std::move(name))
+INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
+: INodeGeometry1D(dataStructure, std::move(name), unitDimension)
 {
 }
 
-INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId)
-: INodeGeometry1D(dataStructure, std::move(name), importId)
+INodeGeometry2D::INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
+: INodeGeometry1D(dataStructure, std::move(name), importId, unitDimension)
 {
 }
 

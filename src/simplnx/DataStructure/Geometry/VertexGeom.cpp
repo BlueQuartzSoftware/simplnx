@@ -12,13 +12,11 @@ using namespace nx::core;
 VertexGeom::VertexGeom(DataStructure& dataStructure, std::string name)
 : INodeGeometry0D(dataStructure, std::move(name))
 {
-  setUnitDimensionality(0);
 }
 
 VertexGeom::VertexGeom(DataStructure& dataStructure, std::string name, IdType importId)
 : INodeGeometry0D(dataStructure, std::move(name), importId)
 {
-  setUnitDimensionality(0);
 }
 
 VertexGeom::VertexGeom(const VertexGeom&) = default;
