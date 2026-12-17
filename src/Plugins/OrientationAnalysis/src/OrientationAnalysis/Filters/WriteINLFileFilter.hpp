@@ -9,7 +9,7 @@ namespace nx::core
 {
 /**
  * @class WriteINLFileFilter
- * @brief This filter will ....
+ * @brief Exports orientations at image cell centers in INL format.
  */
 class ORIENTATIONANALYSIS_EXPORT WriteINLFileFilter : public IFilter
 {

@@ -60,7 +60,7 @@ public:
   WriteINLFile& operator=(WriteINLFile&&) noexcept = delete;
 
   /**
-   * @brief Writes the INL header and one record per image cell.
+   * @brief Writes the image bounds in the INL header and one record at each cell center.
    * @return Directory, input bulk-read, output-write, or cancellation errors.
    * @pre Cell arrays match the image cell count and use component counts 1, 3, and 1.
    * @pre Cell phase IDs are nonnegative and index all ensemble arrays.
