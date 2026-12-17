@@ -266,11 +266,11 @@ INodeGeometry2D::SharedEdgeListType* INodeGeometry2D::createSharedEdgeList(usize
   return edgesPtr;
 }
 
-void INodeGeometry2D::copyMembersInto(INodeGeometry2D& copy, const DataPath& copyPath)
+void INodeGeometry2D::copyMembersInto(INodeGeometry2D& copy, const DataPath& copyPath, CopyMode mode)
 {
-  INodeGeometry1D::copyMembersInto(copy, copyPath);
+  INodeGeometry1D::copyMembersInto(copy, copyPath, mode);
 
-  copy.m_FaceAttributeMatrixId = deepCopyOwnedChild(copyPath, getFaceAttributeMatrix());
+  copy.m_FaceAttributeMatrixId = deepCopyOwnedChild(copyPath, getFaceAttributeMatrix(), mode);
   copy.m_UnsharedEdgeListId = adoptCopiedChild<MeshIndexArrayType>(copyPath, k_UnsharedEdgesListName);
   // A 2D geometry owns its faces; its edges are derived by findEdges() and adopted under the shared name.
   copy.setEdgeListId(adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry2D::k_SharedEdgeListName));

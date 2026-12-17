@@ -18,16 +18,13 @@ DataMap::DataMap(DataMap&& other) noexcept
 
 DataMap::~DataMap() = default;
 
-DataMap DataMap::deepCopy(const DataPath& parentCopyPath) const
+DataMap DataMap::deepCopy(const DataPath& parentCopyPath, DataObject::CopyMode mode) const
 {
   DataMap dataMap(*this);
 
-  const auto keys = getKeys();
-  for(const auto& key : keys)
+  for(auto& [id, child] : dataMap.m_Map)
   {
-    const auto& dataObj = m_Map.at(key);
-    const auto copy = dataObj->deepCopy(parentCopyPath.createChildPath(dataObj->getName()));
-    dataMap.m_Map[key] = copy;
+    child = child->deepCopy(parentCopyPath.createChildPath(child->getName()), mode);
   }
   return dataMap;
 }

@@ -587,7 +587,7 @@ Result<> DeepCopy(DataStructure& dataStructure, const DataPath& sourceDataPath, 
   ArrayType& iDataArray = dataStructure.getDataRefAs<ArrayType>(sourceDataPath);
   if(dataStructure.removeData(destDataPath))
   {
-    iDataArray.deepCopy(destDataPath);
+    iDataArray.deepCopy(destDataPath, DataObject::CopyMode::Full);
   }
   else
   {

@@ -63,17 +63,17 @@ DataObject* EdgeGeom::shallowCopy()
   return new EdgeGeom(*this);
 }
 
-std::shared_ptr<DataObject> EdgeGeom::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> EdgeGeom::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // Construct without an identifier because insertion creates it.
   auto copy = std::shared_ptr<EdgeGeom>(new EdgeGeom(dataStruct, copyPath.getTargetName()));
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
 
-    INodeGeometry1D::copyMembersInto(*copy, copyPath);
-    copy->setEdgeListId(deepCopyOwnedChild(copyPath, getEdges()));
+    INodeGeometry1D::copyMembersInto(*copy, copyPath, mode);
+    copy->setEdgeListId(deepCopyOwnedChild(copyPath, getEdges(), mode));
     copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
     copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
     copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));

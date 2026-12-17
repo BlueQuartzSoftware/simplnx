@@ -276,11 +276,11 @@ INodeGeometry3D::SharedTriListType* INodeGeometry3D::createSharedTriList(usize n
   return trianglesPtr;
 }
 
-void INodeGeometry3D::copyMembersInto(INodeGeometry3D& copy, const DataPath& copyPath)
+void INodeGeometry3D::copyMembersInto(INodeGeometry3D& copy, const DataPath& copyPath, CopyMode mode)
 {
-  INodeGeometry2D::copyMembersInto(copy, copyPath);
+  INodeGeometry2D::copyMembersInto(copy, copyPath, mode);
 
-  copy.m_PolyhedronAttributeMatrixId = deepCopyOwnedChild(copyPath, getPolyhedraAttributeMatrix());
+  copy.m_PolyhedronAttributeMatrixId = deepCopyOwnedChild(copyPath, getPolyhedraAttributeMatrix(), mode);
   copy.m_UnsharedFaceListId = adoptCopiedChild<MeshIndexArrayType>(copyPath, k_UnsharedFacesListName);
   // A 3D geometry owns its polyhedra; its faces are derived by findFaces() and adopted under the shared name.
   copy.setFaceListId(adoptCopiedChild<MeshIndexArrayType>(copyPath, INodeGeometry3D::k_SharedFacesListName));

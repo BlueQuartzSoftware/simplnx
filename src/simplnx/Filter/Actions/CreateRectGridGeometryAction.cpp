@@ -162,9 +162,9 @@ Result<> CreateRectGridGeometryAction::apply(DataStructure& dataStructure, Mode 
 
   if(m_ArrayHandlingType == ArrayHandlingType::Copy)
   {
-    std::shared_ptr<DataObject> xCopy = xBoundsPtr->deepCopy(getCreatedPath().createChildPath(m_XBoundsArrayName));
-    std::shared_ptr<DataObject> yCopy = yBoundsPtr->deepCopy(getCreatedPath().createChildPath(m_YBoundsArrayName));
-    std::shared_ptr<DataObject> zCopy = zBoundsPtr->deepCopy(getCreatedPath().createChildPath(m_ZBoundsArrayName));
+    std::shared_ptr<DataObject> xCopy = CopyDataObject(*xBoundsPtr, getCreatedPath().createChildPath(m_XBoundsArrayName), mode);
+    std::shared_ptr<DataObject> yCopy = CopyDataObject(*yBoundsPtr, getCreatedPath().createChildPath(m_YBoundsArrayName), mode);
+    std::shared_ptr<DataObject> zCopy = CopyDataObject(*zBoundsPtr, getCreatedPath().createChildPath(m_ZBoundsArrayName), mode);
     const auto xBoundsArray = std::dynamic_pointer_cast<Float32ArrayType>(xCopy);
     const auto yBoundsArray = std::dynamic_pointer_cast<Float32ArrayType>(yCopy);
     const auto zBoundsArray = std::dynamic_pointer_cast<Float32ArrayType>(zCopy);
@@ -172,7 +172,7 @@ Result<> CreateRectGridGeometryAction::apply(DataStructure& dataStructure, Mode 
     {
       return MakeErrorResult(k_BoundsCopyFailed, fmt::format("Failed to copy bounds arrays for rectilinear grid geometry at '{}'.", getCreatedPath().toString()));
     }
-    // The copies have the same values as the validated inputs.
+    // The copies retain the validated bounds dimensions in both modes.
     rectGridGeomPtr->setXBoundsId(xBoundsArray->getId());
     rectGridGeomPtr->setYBoundsId(yBoundsArray->getId());
     rectGridGeomPtr->setZBoundsId(zBoundsArray->getId());

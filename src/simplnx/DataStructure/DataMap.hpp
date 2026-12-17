@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/DataStructure/DataObject.hpp"
 #include "simplnx/simplnx_export.hpp"
 
 #include <map>
@@ -13,7 +14,6 @@
 namespace nx::core
 {
 class DataStructure;
-class DataObject;
 class DataPath;
 
 /**
@@ -55,11 +55,12 @@ public:
   ~DataMap();
 
   /**
-   * @brief Creates and returns a deep copy of the DataMap.
-   * @param parentCopyPath The path to the parent of the copied DataMap
-   * @return DataMap A deep copy of this DataMap
+   * @brief Copies each child under the destination parent in the data structure.
+   * @param parentCopyPath Path to the destination parent.
+   * @param mode Copy mode to pass to every descendant.
+   * @return A map from each source identifier to its copy, or nullptr for a failed copy.
    */
-  DataMap deepCopy(const DataPath& parentCopyPath) const;
+  DataMap deepCopy(const DataPath& parentCopyPath, DataObject::CopyMode mode) const;
 
   /**
    * @brief Returns the number of items in the DataMap.

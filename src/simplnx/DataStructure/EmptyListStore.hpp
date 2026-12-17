@@ -26,11 +26,13 @@ public:
   /**
    * @brief Constructs an EmptyListStore using the specified tuple shape.
    * @param tupleShape The shape of the tuple dimensions
+   * @param outOfCore Whether the represented list data uses nonresident storage.
    */
-  EmptyListStore(const ShapeType& tupleShape)
+  EmptyListStore(const ShapeType& tupleShape, bool outOfCore = false)
   : AbstractListStore<T>()
   , m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
   , m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>()))
+  , m_OutOfCore(outOfCore)
   {
   }
 
@@ -47,6 +49,12 @@ public:
   EmptyListStore(EmptyListStore&& rhs) = default;
 
   ~EmptyListStore() override = default;
+
+  /** @brief Reports the residency of the represented lists without allocating list values. */
+  bool isOutOfCore() const noexcept override
+  {
+    return m_OutOfCore;
+  }
 
   /**
    * @brief Returns the number of tuples in the EmptyListStore.
@@ -74,7 +82,7 @@ public:
    * @throws std::bad_alloc If a metadata allocation fails.
    *
    * In-core builds use the in-memory selection for unavailable formats. OOC builds reject unavailable formats.
-   * This placeholder has no planned-format field. Format validation does not allocate a destination value store.
+   * Format validation does not allocate a value store.
    * This store validates destinationFormat and does not resolve storage policy itself.
    * Resolve destination policy before this call. Use NeighborList::deepCopy for automatic policy selection.
    */
@@ -315,5 +323,6 @@ public:
 private:
   ShapeType m_TupleShape;
   usize m_NumTuples = 0;
+  bool m_OutOfCore = false;
 };
 } // namespace nx::core

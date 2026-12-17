@@ -105,12 +105,13 @@ public:
   /**
    * @brief Copies the array into the data structure.
    * @param copyPath Identifies the destination array.
+   * @param mode CopyMode::MetadataOnly preserves the tuple shape without allocating strings.
+   * CopyMode::Full copies available string values into memory.
    * @return Inserted object, or nullptr when copyPath exists, the store is null, store copying fails, or insertion fails.
    * @throws std::bad_alloc If allocation fails.
-   * @post The copy has its own store. The store holds an in-memory copy of the values.
-   * If this array is a placeholder, the copy is a new placeholder with the same tuple shape.
+   * @post The copy has its own store. A placeholder source always produces a placeholder.
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   size_t size() const override;
 
