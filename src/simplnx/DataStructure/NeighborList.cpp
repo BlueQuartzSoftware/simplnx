@@ -105,9 +105,9 @@ NeighborList<T>::NeighborList(const NeighborList<T>& other)
 
 template <typename T>
 NeighborList<T>::NeighborList(NeighborList<T>&& other) noexcept(false)
+// NOLINTNEXTLINE(performance-move-constructor-init) The source can still be registered in a DataStructure and must retain its store.
 : NeighborList(static_cast<const NeighborList&>(other))
 {
-  // The source can still be registered in a DataStructure and must retain its store.
 }
 
 template <typename T>
