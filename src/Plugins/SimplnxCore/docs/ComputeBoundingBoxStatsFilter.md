@@ -6,13 +6,13 @@ Statistics
 
 ## Description
 
-**NOTE:** This filter allows each **Cell** value to contribute to 0 or more bounding boxes (a 1-to-many architecture). This comes with the caveat that the *Standardize Data* option offered by [Compute Attribute Array Statistics](ComputeArrayStatisticsFilter.md) cannot be included as functionality in this filter.
+This filter computes statistics for a scalar numeric array within each supplied bounding box. A **Cell** can belong to several overlapping boxes or to none. Unlike [Compute Attribute Array Statistics](ComputeArrayStatisticsFilter.md), this filter cannot standardize a cell against a single group.
 
-This filter computes a variety of statistics for a given scalar array, restricted to the **Cells** that fall inside each supplied bounding box. Because boxes may overlap (or leave gaps), a single **Cell** may be counted toward several boxes, exactly one box, or none. The currently available statistics are array length, minimum, maximum, (arithmetic) mean, median, mode, standard deviation, summation, and number of unique values; any combination of these statistics may be computed. Any scalar array, of any primitive type, may be used as input. The type of each output array depends on the kind of statistic computed:
+Select the statistics you need. **Mode** requires integer input. Boolean arrays are not supported. **BoundsHasData** is false for an empty box. Check this flag before using the statistics.
 
 | Statistic               | Primitive Type                      |
 |-------------------------|-------------------------------------|
-| Length                  | signed 64-bit integer               |
+| Length                  | unsigned 64-bit integer             |
 | Minimum                 | same type as input                  |
 | Maximum                 | same type as input                  |
 | Mean                    | 32-bit float                        |
@@ -26,7 +26,15 @@ The *Unified Bounds Array* is a 6-component **DataArray** that contains the lowe
 
 The user must select or create a destination **Attribute Matrix** in which the computed statistics are stored. When selecting an existing **Attribute Matrix**, a reasonable choice is the **Attribute Matrix** that the *Unified Bounds Array* comes from. However, the only requirement is that the number of tuples in the selected destination **Attribute Matrix** match the number of tuples (boxes) in the *Unified Bounds Array*. This requirement is enforced during preflight. If the option to create a new **Attribute Matrix** is selected, it is created in the supplied **Geometry**, sized appropriately.
 
-Special operations occur for certain statistics if the supplied array is of type *bool* (for example, a mask array produced by [Multi-Threshold Objects](MultiThresholdObjectsFilter.md)). The length, minimum, maximum, median, mode, and summation are computed as normal (although the resulting values may be platform dependent). The mean and standard deviation for a boolean array are *true* if there are more instances of *true* in the array than *false*. These operations for boolean inputs are chosen as a basic convention, and are not intended to be representative of true boolean logic.
+### Summation, Mean and Standard Deviation
+
+The filter counts cells with an integer and calculates these three statistics in Float64. For example, two UInt8 cells with values 200 and 200 give a sum of 400, a mean of 200 and a standard deviation of 0. The sum can exceed the range of the input type.
+
+**Standard Deviation** uses the population formula. The filter divides the sum of squared differences from the mean by the number of cells, then takes the square root. It uses the Float64 mean even if you do not request a Mean array. The results have the same units as the input values.
+
+The filter uses compensated summation for floating-point inputs and for squared differences. This reduces rounding error when adding values of different magnitudes. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Large integer totals can lose precision, and small differences between large values can be lost. Extreme Float64 inputs can also overflow an intermediate sum or squared difference.
+
+Each result is stored independently as Float32. The stored value can round, underflow to zero or overflow to positive or negative infinity without a warning. For example, two values of `2e38` give an infinite Float32 sum, but the mean remains approximately `2e38` and the standard deviation is zero. NaN and infinity can propagate through the calculation. Check downstream thresholds when comparing results from different versions.
 
 ### Required Input Sources
 
