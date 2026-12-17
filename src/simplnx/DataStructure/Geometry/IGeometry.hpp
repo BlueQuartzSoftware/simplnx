@@ -151,28 +151,18 @@ public:
   virtual void getShapeFunctions(const Vec3<float64>& pCoords, float64* shape) const = 0;
 
   /**
-   * @brief Returns the dimensionality of the units used by the geometry.
-   * @return uint32 The unit dimensionality (typically 1, 2, or 3)
+   * @brief Returns the topological dimension of the geometry's primary element.
+   * The geometry type fixes this value at construction. Vertices are 0D, edges are 1D,
+   * faces are 2D, and cells are 3D. Image and rectilinear grids use cells even for a single slice.
    */
   uint32 getUnitDimensionality() const;
 
   /**
-   * @brief Sets the dimensionality of the units used by the geometry.
-   * @param value The unit dimensionality to set
-   */
-  void setUnitDimensionality(uint32 value);
-
-  /**
-   * @brief Returns the spatial dimensionality of the geometry.
-   * @return uint32 The spatial dimensionality (typically 1, 2, or 3)
+   * @brief Returns the dimension of the coordinate space. All geometries use XYZ coordinates.
+   * @return 3, including for planar meshes and single-slice images.
+   * @see getUnitDimensionality() for the dimension of an element.
    */
   uint32 getSpatialDimensionality() const;
-
-  /**
-   * @brief Sets the spatial dimensionality of the geometry.
-   * @param value The spatial dimensionality to set
-   */
-  void setSpatialDimensionality(uint32 value);
 
   /**
    * @brief Converts a set of geometry types to a set of their string representations.
@@ -234,19 +224,33 @@ public:
 
 protected:
   /**
+   * @brief Identifies the primary element of a geometry by its topological dimension.
+   * Each level of the node geometry hierarchy forwards the dimension of the most derived type.
+   */
+  enum class UnitDimension : uint32
+  {
+    Vertex = 0,
+    Edge = 1,
+    Face = 2,
+    Cell = 3
+  };
+
+  /**
    * @brief Constructs an IGeometry with the specified name.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
+   * @param unitDimension Topological dimension of the primary element
    */
-  IGeometry(DataStructure& dataStructure, std::string name);
+  IGeometry(DataStructure& dataStructure, std::string name, UnitDimension unitDimension);
 
   /**
    * @brief Constructs an IGeometry with the specified name and import ID.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
    * @param importId The ID to use for this imported object
+   * @param unitDimension Topological dimension of the primary element
    */
-  IGeometry(DataStructure& dataStructure, std::string name, IdType importId);
+  IGeometry(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension);
 
   /**
    * @brief Updates the array IDs. Should only be called by DataObject::checkUpdatedIds.
@@ -291,10 +295,10 @@ protected:
   }
 
   /**
-   * @brief Copies the members IGeometry declares into a geometry copy.
+   * @brief Copies the length unit and resolves the copied element sizes.
    *
-   * Derived geometries chain to their base's override of this method from deepCopy() so that each
-   * level copies only the members it declares.
+   * Each deepCopy() implementation calls its base class's copyMembersInto() to copy inherited
+   * data. The destination constructor has already established both dimensionalities.
    *
    * @param copy Geometry copy to populate
    * @param copyPath Path of the geometry copy
@@ -305,7 +309,7 @@ private:
   std::optional<IdType> m_ElementSizesId;
 
   LengthUnit m_Units = LengthUnit::Meter;
-  uint32 m_UnitDimensionality = 3;
-  uint32 m_SpacialDimensionality = 3;
+  const UnitDimension m_UnitDimensionality;
+  const uint32 m_SpatialDimensionality = 3;
 };
 } // namespace nx::core

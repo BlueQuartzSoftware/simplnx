@@ -18,13 +18,15 @@ constexpr std::array k_LengthUnitChoices = {LengthUnitType::Yoctometer, LengthUn
 
 namespace nx::core
 {
-IGeometry::IGeometry(DataStructure& dataStructure, std::string name)
+IGeometry::IGeometry(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
 : BaseGroup(dataStructure, std::move(name))
+, m_UnitDimensionality(unitDimension)
 {
 }
 
-IGeometry::IGeometry(DataStructure& dataStructure, std::string name, IdType importId)
+IGeometry::IGeometry(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
 : BaseGroup(dataStructure, std::move(name), importId)
+, m_UnitDimensionality(unitDimension)
 {
 }
 
@@ -56,22 +58,12 @@ void IGeometry::deleteElementSizes()
 
 uint32 IGeometry::getUnitDimensionality() const
 {
-  return m_UnitDimensionality;
-}
-
-void IGeometry::setUnitDimensionality(uint32 value)
-{
-  m_UnitDimensionality = value;
+  return to_underlying(m_UnitDimensionality);
 }
 
 uint32 IGeometry::getSpatialDimensionality() const
 {
-  return m_SpacialDimensionality;
-}
-
-void IGeometry::setSpatialDimensionality(uint32 value)
-{
-  m_SpacialDimensionality = value;
+  return m_SpatialDimensionality;
 }
 
 std::set<std::string> IGeometry::StringListFromGeometryType(const std::set<IGeometry::Type>& geomTypes)

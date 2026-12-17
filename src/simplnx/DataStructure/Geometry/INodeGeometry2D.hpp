@@ -226,16 +226,18 @@ protected:
    * @brief Constructs an INodeGeometry2D with the specified name.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
+   * @param unitDimension Topological dimension of the primary element
    */
-  INodeGeometry2D(DataStructure& dataStructure, std::string name);
+  INodeGeometry2D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension = UnitDimension::Face);
 
   /**
    * @brief Constructs an INodeGeometry2D with the specified name and import ID.
    * @param dataStructure The DataStructure this geometry belongs to
    * @param name The name for this geometry
    * @param importId The ID to use for this imported object
+   * @param unitDimension Topological dimension of the primary element
    */
-  INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId);
+  INodeGeometry2D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension = UnitDimension::Face);
 
   /**
    * @brief Creates a new shared edge list with the specified number of edges.

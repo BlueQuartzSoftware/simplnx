@@ -1855,24 +1855,6 @@ Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core:
 }
 
 // Begin legacy geometry import methods
-void ReadGenericGeomDims(IGeometry* geom, const nx::core::hdf5::H5GroupIO& geomGroup)
-{
-  int32 sDims = 0;
-  if(auto sDimsResult = geomGroup.readScalarAttribute<int32>("SpatialDimensionality"); sDimsResult.valid())
-  {
-    sDims = sDimsResult.value();
-  }
-
-  int32 uDims = 0;
-  if(auto uDimsResult = geomGroup.readScalarAttribute<int32>("UnitDimensionality"); uDimsResult.valid())
-  {
-    uDims = uDimsResult.value();
-  }
-
-  geom->setSpatialDimensionality(sDims);
-  geom->setUnitDimensionality(uDims);
-}
-
 Result<IDataArray*> ReadLegacyGeomArray(DataStructure& dataStructure, IGeometry* geometry, const nx::core::hdf5::H5GroupIO& geomGroup, const std::string& arrayName, bool preflight)
 {
   auto dataArraySet = geomGroup.openDataset(arrayName);
@@ -1901,7 +1883,6 @@ Result<DataObject*> ReadLegacyVertexGeom(DataStructure& dataStructure, const nx:
   {
     return MakeErrorResult<DataObject*>(-502680, fmt::format("Failed to create legacy Vertex Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   Result<Float32ArrayType*> sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -1922,7 +1903,6 @@ Result<DataObject*> ReadLegacyTriangleGeom(DataStructure& dataStructure, const n
   {
     return MakeErrorResult<DataObject*>(-502681, fmt::format("Failed to create legacy Triangle Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   auto sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -1953,7 +1933,6 @@ Result<DataObject*> ReadLegacyTetrahedralGeom(DataStructure& dataStructure, cons
   {
     return MakeErrorResult<DataObject*>(-502682, fmt::format("Failed to create legacy Tetrahedral Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   auto sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -1984,7 +1963,6 @@ Result<DataObject*> ReadLegacyRectGridGeom(DataStructure& dataStructure, const n
   {
     return MakeErrorResult<DataObject*>(-502683, fmt::format("Failed to create legacy RectGrid Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
 
   // DIMENSIONS array
   {
@@ -2047,7 +2025,6 @@ Result<DataObject*> ReadLegacyQuadGeom(DataStructure& dataStructure, const nx::c
   {
     return MakeErrorResult<DataObject*>(-502684, fmt::format("Failed to create legacy Quad Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   auto sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -2078,7 +2055,6 @@ Result<DataObject*> ReadLegacyHexGeom(DataStructure& dataStructure, const nx::co
   {
     return MakeErrorResult<DataObject*>(-502685, fmt::format("Failed to create legacy Hexahedral Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   auto sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -2109,7 +2085,6 @@ Result<DataObject*> ReadLegacyEdgeGeom(DataStructure& dataStructure, const nx::c
   {
     return MakeErrorResult<DataObject*>(-502686, fmt::format("Failed to create legacy Edge Geometry '{}'.", name));
   }
-  ReadGenericGeomDims(geomPtr, geomGroup);
   auto sharedVertexList = ReadLegacyGeomArrayAs<Float32ArrayType>(dataStructure, geomPtr, geomGroup, legacy::k_VertexListName, preflight);
   if(sharedVertexList.invalid())
   {
@@ -2140,8 +2115,6 @@ Result<DataObject*> ReadLegacyImageGeom(DataStructure& dataStructure, const nx::
   {
     return MakeErrorResult<DataObject*>(-502687, fmt::format("Failed to create legacy Image Geometry '{}'.", name));
   }
-
-  ReadGenericGeomDims(geomPtr, geomGroup);
 
   // DIMENSIONS array
   {
@@ -2278,168 +2251,6 @@ Result<> ReadLegacyDataContainer(DataStructure& dataStructure, const nx::core::h
   return result;
 }
 
-Result<> FinishImportingLegacyImageGeom(DataStructure& /*dataStructure*/, IGeometry* geometry, const hdf5::H5GroupIO& /*geometryReader*/)
-{
-  auto* imageGeomPtr = dynamic_cast<ImageGeom*>(geometry);
-  if(imageGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502678, "Failed to finish importing legacy Image Geometry. Existing geometry is not of the correct type");
-  }
-
-  return {};
-}
-
-Result<> FinishImportingLegacyEdgeGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* edgeGeomPtr = dynamic_cast<EdgeGeom*>(geometryPtr);
-  if(edgeGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502677, "Failed to finish importing legacy Edge Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(edgeGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyHexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* hexGeomPtr = dynamic_cast<HexahedralGeom*>(geometryPtr);
-  if(hexGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502676, "Failed to finish importing legacy Hex Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(hexGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyQuadGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* quadGeomPtr = dynamic_cast<QuadGeom*>(geometryPtr);
-  if(quadGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502675, "Failed to finish importing legacy Quad Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(quadGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyRectGridGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* rectGridGeomPtr = dynamic_cast<RectGridGeom*>(geometryPtr);
-  if(rectGridGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502674, "Failed to finish importing legacy RectGrid Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(rectGridGeomPtr, geomGroup);
-
-  // DIMENSIONS array
-  {
-    auto dimsDataset = geomGroup.openDataset("DIMENSIONS");
-    auto dims = dimsDataset.readAsVector<int64>();
-    rectGridGeomPtr->setDimensions(SizeVec3Type(dims[0], dims[1], dims[2]));
-  }
-
-  return {};
-}
-
-Result<> FinishImportingLegacyTetrahedralGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* tetrahedralGeomPtr = dynamic_cast<TetrahedralGeom*>(geometryPtr);
-  if(tetrahedralGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502673, "Failed to finish importing legacy Tetrahedral Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(tetrahedralGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyTriangleGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* triangleGeomPtr = dynamic_cast<TriangleGeom*>(geometryPtr);
-  if(triangleGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502672, "Failed to finish importing legacy Triangle Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(triangleGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyVertexGeom(DataStructure& /*dataStructure*/, IGeometry* geometryPtr, const hdf5::H5GroupIO& geomGroup)
-{
-  auto* vertexGeomPtr = dynamic_cast<VertexGeom*>(geometryPtr);
-  if(vertexGeomPtr == nullptr)
-  {
-    return MakeErrorResult(-502671, "Failed to finish importing legacy Vertex Geometry. Existing geometry is not of the correct type");
-  }
-
-  ReadGenericGeomDims(vertexGeomPtr, geomGroup);
-  return {};
-}
-
-Result<> FinishImportingLegacyDataContainer(DataStructure& dataStructure, const hdf5::H5ContainerIO& parentReader, const DataPath& dataPath)
-{
-  const std::string& dcName = dataPath[0];
-  auto dcGroup = parentReader.openGroup(dcName);
-
-  // Check for geometry
-  auto geomGroup = dcGroup.openGroup(legacy::k_GeometryTag.c_str());
-  if(geomGroup.isValid())
-  {
-    auto* geometryPtr = dataStructure.getDataAs<IGeometry>(dataPath);
-    if(geometryPtr == nullptr)
-    {
-      return MakeErrorResult(-502679, fmt::format("Failed to finish importing of geometry at path '{}'. Existing geometry not found.", dataPath.toString()));
-    }
-
-    std::string geomName;
-    auto geomNameResult = geomGroup.readStringAttribute(legacy::k_GeometryTypeNameTag);
-    if(geomNameResult.invalid())
-    {
-      return ConvertResult(std::move(geomNameResult));
-    }
-    geomName = std::move(geomNameResult.value());
-    if(geomName == legacy::geometry_type::k_ImageGeom)
-    {
-      return FinishImportingLegacyImageGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_EdgeGeom)
-    {
-      return FinishImportingLegacyEdgeGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_HexGeom)
-    {
-      return FinishImportingLegacyHexGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_QuadGeom)
-    {
-      return FinishImportingLegacyQuadGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_RectGridGeom)
-    {
-      return FinishImportingLegacyRectGridGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_TetrahedralGeom)
-    {
-      return FinishImportingLegacyTetrahedralGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_TriangleGeom)
-    {
-      return FinishImportingLegacyTriangleGeom(dataStructure, geometryPtr, geomGroup);
-    }
-    if(geomName == legacy::geometry_type::k_VertexGeom)
-    {
-      return FinishImportingLegacyVertexGeom(dataStructure, geometryPtr, geomGroup);
-    }
-  }
-
-  return {};
-}
-
 Result<std::vector<std::shared_ptr<DataObject>>> ImportLegacyDataObjectFromFile(const nx::core::hdf5::H5FileIO& fileReader, const DataPath& dataPath)
 {
   DataStructure dataStructure;
@@ -2495,10 +2306,9 @@ Result<> FinishImportingLegacyDataObject(DataStructure& dataStructure, const nx:
     return {};
   }
 
+  // Geometry construction is complete. Only geometry arrays and attribute matrix arrays need data.
   switch(dataPath.getLength())
   {
-  case 1:
-    return FinishImportingLegacyDataContainer(dataStructure, parentReader, dataPath);
   case 2: {
     auto* geometryPtr = dataStructure.getDataAs<IGeometry>(dataPath.getParent());
     if(geometryPtr != nullptr)

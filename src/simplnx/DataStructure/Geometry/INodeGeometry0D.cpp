@@ -6,13 +6,13 @@
 
 namespace nx::core
 {
-INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name)
-: IGeometry(dataStructure, std::move(name))
+INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, UnitDimension unitDimension)
+: IGeometry(dataStructure, std::move(name), unitDimension)
 {
 }
 
-INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId)
-: IGeometry(dataStructure, std::move(name), importId)
+INodeGeometry0D::INodeGeometry0D(DataStructure& dataStructure, std::string name, IdType importId, UnitDimension unitDimension)
+: IGeometry(dataStructure, std::move(name), importId, unitDimension)
 {
 }
 

@@ -5,12 +5,12 @@
 namespace nx::core
 {
 INodeGeometry3D::INodeGeometry3D(DataStructure& dataStructure, std::string name)
-: INodeGeometry2D(dataStructure, std::move(name))
+: INodeGeometry2D(dataStructure, std::move(name), UnitDimension::Cell)
 {
 }
 
 INodeGeometry3D::INodeGeometry3D(DataStructure& dataStructure, std::string name, IdType importId)
-: INodeGeometry2D(dataStructure, std::move(name), importId)
+: INodeGeometry2D(dataStructure, std::move(name), importId, UnitDimension::Cell)
 {
 }
 

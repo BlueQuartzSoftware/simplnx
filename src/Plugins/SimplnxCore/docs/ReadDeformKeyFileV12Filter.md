@@ -10,10 +10,7 @@ This filter reads a **DEFORM** version 12 "key file" and imports its mesh and fi
 
 ### What the Filter Creates
 
-The filter builds a **Quad Geometry** — a surface mesh made of four-sided (quadrilateral) elements — from the key file. The **Quad Geometry** holds:
-
-- **Node coordinates**: the positions of the mesh nodes (vertices).
-- **Connectivity**: which four nodes form each quadrilateral element.
+The filter builds a **Quad Geometry** with two-dimensional faces in three-dimensional space. It stores each node as `(x, y, 0)`, so the mesh lies in the XY plane. The connectivity data identifies the four nodes of each face.
 
 Alongside the geometry, the filter creates two attribute groups for the field variables stored in the key file:
 
