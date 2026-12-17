@@ -19,6 +19,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/UnitTest/ReaderGeometryTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <catch2/catch.hpp>
 
@@ -58,7 +59,6 @@ const std::string k_GridBlockFmt = "XCells\t{}\n"
                                    "Euler angles refer to Sample Coordinate system (CS0)!\tMag\t2000\tCoverage\t100\tDevice\t0\tKV\t20\tTiltAngle\t70\tTiltAxis\t0\n";
 
 // Phase sections contain lattice constants, angles, names, Laue groups, and comments.
-// The reader drops the final comment character for LF-only fixtures, so tests omit comments.
 const std::string k_TwoPhaseBlock = "Phases\t2\n"
                                     "2.5;2.5;4.25\t90;90;120\tHex Phase A\t9\tVV toy hexagonal phase\n"
                                     "3.625;3.625;3.625\t90;90;90\tCopper\t11\tVV toy cubic phase\n";
@@ -89,7 +89,7 @@ std::string MakeToyCtf(const std::string& extraHeaderLines = "", const std::stri
 fs::path WriteCtfFile(const std::string& fileName, const std::string& contents)
 {
   const fs::path filePath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fileName;
-  std::ofstream out(filePath, std::ios::out | std::ios::trunc);
+  std::ofstream out(filePath, std::ios::binary | std::ios::trunc);
   REQUIRE(out.is_open());
   out << contents;
   out.close();
@@ -209,6 +209,74 @@ TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Class 1 Analytical Oracle", "
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+//------------------------------------------------------------------------------
+// Class 1 (analytical) oracle. Expected values are hand-derived from the fixture text
+// and the CTF Laue-group table. EbsdLib 3.1.4 and earlier removed the last character of
+// each LF phase line and skipped empty fields, so these phase lines gave a wrong crystal
+// structure or stopped the import.
+//------------------------------------------------------------------------------
+TEST_CASE("OrientationAnalysis::ReadCtfDataFilter: Phase Line Endings and Empty Fields", "[OrientationAnalysis][ReadCtfDataFilter]")
+{
+  unit_test::LoadPlugins();
+
+  const std::string phasePrefix = "Phases\t2\n2.5;2.5;4.25\t90;90;120\tHex Phase A\t9\tVV toy hexagonal phase\n";
+  const std::string cubic = "3.625;3.625;3.625\t90;90;90\t";
+  const std::string hexagonal = "2.75;2.75;4.5\t90;90;120\t";
+  const std::vector<float32> cubicLattice = {3.625F, 3.625F, 3.625F, 90, 90, 90};
+  struct PhaseCase
+  {
+    std::string label;
+    std::string line;
+    uint32 expectedStructure;
+    std::string expectedName;
+    std::vector<float32> expectedLattice;
+  };
+  // CTF Laue groups 11, 10 and 9 correspond to m-3m, m-3 and 6/mmm.
+  const std::vector<PhaseCase> cases = {
+      {"laue11", cubic + "Copper\t11", ebsdlib::CrystalStructure::Cubic_High, "Copper", cubicLattice},
+      {"laue10", cubic + "Pyrite\t10", ebsdlib::CrystalStructure::Cubic_Low, "Pyrite", cubicLattice},
+      {"laue9", hexagonal + "Zinc\t9", ebsdlib::CrystalStructure::Hexagonal_High, "Zinc", {2.75F, 2.75F, 4.5F, 90, 90, 120}},
+      {"empty_internal", cubic + "Copper\t11\t225\t\t\tcomment", ebsdlib::CrystalStructure::Cubic_High, "Copper", cubicLattice},
+      {"empty_name", cubic + "\t11\tcomment", ebsdlib::CrystalStructure::Cubic_High, "", cubicLattice},
+  };
+  const DataPath ensemblePath = k_DataContainerPath.createChildPath(k_EnsembleAttributeMatrix);
+  for(const auto& phase : cases)
+  {
+    const std::string fixture = MakeToyCtf("", phasePrefix + phase.line + "\n");
+    for(const bool crlf : {false, true})
+    {
+      const auto fileName = fmt::format("read_ctf_{}_{}.ctf", phase.label, crlf ? "crlf" : "lf");
+      CAPTURE(fileName);
+      const auto args = MakeDefaultArgs(WriteCtfFile(fileName, crlf ? string_utilities::Replace(fixture, "\n", "\r\n") : fixture));
+      ReadCtfDataFilter filter;
+      DataStructure dataStructure;
+      auto preflight = filter.preflight(dataStructure, args);
+      SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+      auto execute = filter.execute(dataStructure, args);
+      SIMPLNX_RESULT_REQUIRE_VALID(execute.result);
+
+      const auto structuresPath = ensemblePath.createChildPath("CrystalStructures");
+      const auto latticePath = ensemblePath.createChildPath("LatticeConstants");
+      const auto& structures = dataStructure.getDataRefAs<UInt32ArrayType>(structuresPath);
+      const auto& lattice = dataStructure.getDataRefAs<Float32ArrayType>(latticePath);
+      REQUIRE(structures.getNumberOfTuples() == 3);
+      REQUIRE(structures.getNumberOfComponents() == 1);
+      REQUIRE(lattice.getNumberOfTuples() == 3);
+      REQUIRE(lattice.getNumberOfComponents() == 6);
+      CompareArrayValues<uint32>(dataStructure, structuresPath, {999, 0, phase.expectedStructure});
+      std::vector<float32> expectedLattice = {0, 0, 0, 0, 0, 0, 2.5F, 2.5F, 4.25F, 90, 90, 120};
+      expectedLattice.insert(expectedLattice.end(), phase.expectedLattice.begin(), phase.expectedLattice.end());
+      CompareArrayValues<float32>(dataStructure, latticePath, expectedLattice);
+
+      const auto& names = dataStructure.getDataRefAs<StringArray>(ensemblePath.createChildPath("MaterialName"));
+      REQUIRE(names.getNumberOfTuples() == 3);
+      REQUIRE(names[0] == "Invalid Phase");
+      REQUIRE(names[1] == "Hex Phase A");
+      REQUIRE(names[2] == phase.expectedName);
+    }
+  }
 }
 
 // The oracle covers DegreesToRadians and EdaxHexagonalAlignment combinations.

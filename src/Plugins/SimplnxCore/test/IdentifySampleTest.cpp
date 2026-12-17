@@ -200,6 +200,55 @@ TEST_CASE("SimplnxCore::IdentifySampleFilter", "[SimplnxCore][IdentifySampleFilt
   }
 }
 
+TEMPLATE_TEST_CASE("SimplnxCore::IdentifySampleFilter: unit dimensions hole filling", "[SimplnxCore][IdentifySampleFilter]", bool, uint8)
+{
+  unit_test::LoadPlugins();
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const auto dims = GENERATE(SizeVec3Type{5, 5, 1}, SizeVec3Type{5, 1, 5}, SizeVec3Type{1, 5, 5}, SizeVec3Type{1, 1, 1});
+  const bool fillHoles = GENERATE(false, true);
+  CAPTURE(scenario, dims[0], dims[1], dims[2], fillHoles);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  DataStructure dataStructure;
+  auto* geometryPtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(geometryPtr != nullptr);
+  geometryPtr->setDimensions(dims);
+  REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
+  REQUIRE(geometryPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
+  const ShapeType shape{dims[2], dims[1], dims[0]};
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", shape, geometryPtr->getId());
+  REQUIRE(cellDataPtr != nullptr);
+  geometryPtr->setCellData(*cellDataPtr);
+  auto store = data_store_utilities::CreateDataStore<TestType>(dataStructure, k_NonSquareMaskPath, shape, {1});
+  auto* maskPtr = DataArray<TestType>::Create(dataStructure, "Mask", store, cellDataPtr->getId());
+  REQUIRE(maskPtr != nullptr);
+
+  // Each 5 by 5 plane has one enclosed center hole and one bad corner.
+  // The corner (or the sole voxel in a 1 by 1 by 1 image) must stay bad.
+  maskPtr->fill(static_cast<TestType>(true));
+  maskPtr->setValue(0, static_cast<TestType>(false));
+  if(maskPtr->getNumberOfTuples() > 1)
+  {
+    maskPtr->setValue(12, static_cast<TestType>(false));
+  }
+
+  IdentifySampleFilter filter;
+  auto args = CreateNonSquareArguments();
+  args.insertOrAssign(IdentifySampleFilter::k_FillHoles_Key, std::make_any<bool>(fillHoles));
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  for(usize i = 0; i < maskPtr->getNumberOfTuples(); i++)
+  {
+    CAPTURE(i);
+    const bool expected = i != 0 && (i != 12 || fillHoles);
+    CHECK(maskPtr->getValue(i) == static_cast<TestType>(expected));
+  }
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
 TEST_CASE("SimplnxCore::IdentifySampleFilter: genuine HDF5 equivalence-page and slice oracle", "[SimplnxCore][IdentifySampleFilter][.OocStoreContract]")
 {
   unit_test::LoadPlugins();
