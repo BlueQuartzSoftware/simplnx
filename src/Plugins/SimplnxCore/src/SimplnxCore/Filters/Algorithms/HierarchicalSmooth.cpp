@@ -8,6 +8,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/INodeGeometry2D.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
 
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <map>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -181,22 +183,6 @@ MatindexType Getindex(const std::vector<int>& fromThis)
     idx(i) = fromThis[i];
   }
   return idx;
-}
-
-MatindexType Getindex(const std::vector<int>& fromThis, const MatindexType& inThis)
-{
-  std::unordered_map<int, int> dict;
-  for(int i = 0; i < inThis.rows(); i++)
-  {
-    dict.insert({inThis(i), i});
-  }
-  std::vector<int> vtemp;
-  for(int fromThi : fromThis)
-  {
-    auto got = dict.find(fromThi);
-    vtemp.push_back(got->second);
-  }
-  return Getindex(vtemp);
 }
 
 MatindexType Getcomplement(const MatindexType& nSet, int n)
@@ -597,6 +583,11 @@ struct VolumeSolverData
   double error{};
   double error_threshold{};
   OrderedEdgeDictType<std::vector<int>> boundary_dict;
+
+  bool isQuadPoint(int32 nodeIndex) const
+  {
+    return type(nodeIndex) % 10 == node_type::k_QuadPoint;
+  }
 };
 
 Result<> InitVolumeSolver(VolumeSolverData& vs, TrimeshType&& volumeMesh, MeshnodeType&& surfaceNodes, FacelabelType&& fLabels, NodetypeType&& nodeType, int nIterations, double errorThreshold,
@@ -633,7 +624,7 @@ Result<> InitVolumeSolver(VolumeSolverData& vs, TrimeshType&& volumeMesh, Meshno
   vs.status = IsSmoothedType(vs.type.size());
   for(int i = 0; i < vs.type.size(); i++)
   {
-    vs.status(i) = (vs.type(i) % 10 == 4); // quad junction points considered already smoothed
+    vs.status(i) = vs.isQuadPoint(i); // quad junction points considered already smoothed
   }
 
   vs.node_smooth = vs.node;
@@ -723,7 +714,7 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
       int count = 0;
       for(count = start; count <= stop; count++)
       {
-        if(vs.type(fb[count].first) % 10 == 4)
+        if(vs.isQuadPoint(fb[count].first))
         {
           break;
         }
@@ -752,7 +743,7 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
         {
           int effectiveJ = start + (j - start) % thisSize;
           vtemp.push_back(fb[effectiveJ].first);
-          if(vs.type(fb[effectiveJ].first) % 10 == 4)
+          if(vs.isQuadPoint(fb[effectiveJ].first))
           {
             // Reached terminal quad point
             MatindexType thisTripleLineIndex = Getindex(vtemp);
@@ -776,15 +767,23 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
       return {};
     }
 
-    // Smooth entire boundary subject to fixed triple points
+    // A quad point can be interior to this patch. Constrain it along with the free boundary.
     MeshnodeType boundaryNode = SliceMeshnodeCols(vs.node_smooth, nUniq);
-    std::vector<int> fixed;
-    for(auto& i : fb)
+    std::unordered_set<int32> freeBoundaryNodes;
+    for(const auto& edge : fb)
     {
-      fixed.push_back(i.first);
+      freeBoundaryNodes.insert(edge.first);
     }
-    MatindexType nFixed = Getindex(fixed, nUniq);
-    MeshnodeType boundaryNodeSmooth = Smooth(boundaryNode, nFixed, gl);
+    std::vector<int32> fixed;
+    for(int32 i = 0; i < nUniq.size(); i++)
+    {
+      const int32 node = nUniq(i);
+      if(vs.isQuadPoint(node) || freeBoundaryNodes.contains(node))
+      {
+        fixed.push_back(i);
+      }
+    }
+    MeshnodeType boundaryNodeSmooth = Smooth(boundaryNode, Getindex(fixed), gl);
     Merge(boundaryNodeSmooth, vs.node_smooth, nUniq);
     MarkSectionAsComplete(vs, nUniq);
     boundaryCount++;
