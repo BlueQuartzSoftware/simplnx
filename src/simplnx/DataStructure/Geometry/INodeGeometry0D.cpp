@@ -301,12 +301,12 @@ void INodeGeometry0D::setVertexAttributeMatrix(const AttributeMatrix& attributeM
   m_VertexAttributeMatrixId = attributeMatrix.getId();
 }
 
-void INodeGeometry0D::copyMembersInto(INodeGeometry0D& copy, const DataPath& copyPath)
+void INodeGeometry0D::copyMembersInto(INodeGeometry0D& copy, const DataPath& copyPath, CopyMode mode)
 {
   IGeometry::copyMembersInto(copy, copyPath);
 
-  copy.m_VertexAttributeMatrixId = deepCopyOwnedChild(copyPath, getVertexAttributeMatrix());
-  copy.m_VertexDataArrayId = deepCopyOwnedChild(copyPath, getVertices());
+  copy.m_VertexAttributeMatrixId = deepCopyOwnedChild(copyPath, getVertexAttributeMatrix(), mode);
+  copy.m_VertexDataArrayId = deepCopyOwnedChild(copyPath, getVertices(), mode);
 }
 
 void INodeGeometry0D::checkUpdatedIdsImpl(const std::unordered_map<DataObject::IdType, DataObject::IdType>& updatedIdsMap)

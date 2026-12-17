@@ -17,12 +17,17 @@
 #include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
+#include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataStoreFormatResolver.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
+#include "simplnx/DataStructure/NeighborList.hpp"
+#include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
+#include "simplnx/Filter/Actions/CopyDataObjectAction.hpp"
+#include "simplnx/UnitTest/PlaceholderPlanManager.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -586,7 +591,7 @@ TEMPLATE_TEST_CASE("DataArray deepCopy preserves resident initialization", "[sim
   auto* sourceArrayPtr = DataArray<TestType>::Create(dataStructure, "Values", sourceStore, sourceAMPtr->getId());
   REQUIRE(sourceArrayPtr != nullptr);
 
-  auto copy = sourceAMPtr->deepCopy(DataPath({"Copy"}));
+  auto copy = sourceAMPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full);
   REQUIRE(copy != nullptr);
   AttributeMatrix* copyAMPtr = nullptr;
   DataArray<TestType>* copyArrayPtr = nullptr;
@@ -625,7 +630,7 @@ TEST_CASE("DataArray deepCopy preserves signed initialization and destination be
   auto* sourceArrayPtr = DataArray<int32>::Create(dataStructure, sourcePath.getTargetName(), sourceStore);
   REQUIRE(sourceArrayPtr != nullptr);
 
-  auto firstCopy = sourceArrayPtr->deepCopy(copyPath);
+  auto firstCopy = sourceArrayPtr->deepCopy(copyPath, DataObject::CopyMode::Full);
   REQUIRE(firstCopy != nullptr);
   DataArray<int32>* copyArrayPtr = nullptr;
   REQUIRE_NOTHROW(copyArrayPtr = &dataStructure.getDataRefAs<DataArray<int32>>(copyPath));
@@ -643,7 +648,7 @@ TEST_CASE("DataArray deepCopy preserves signed initialization and destination be
   CHECK(sourceArrayPtr->getNumberOfTuples() == 1);
   CHECK(sourceArrayPtr->getDataStoreRef().getValue(0) == 7);
 
-  auto collision = sourceArrayPtr->deepCopy(copyPath);
+  auto collision = sourceArrayPtr->deepCopy(copyPath, DataObject::CopyMode::Full);
   CHECK(collision == nullptr);
   CHECK(dataStructure.getDataAs<DataArray<int32>>(copyPath) == copyArrayPtr);
   CHECK(copyArrayPtr->getNumberOfTuples() == 4);
@@ -664,7 +669,7 @@ TEST_CASE("DataArray deepCopy preserves Empty store metadata", "[simplnx][DataAr
   auto* sourceArrayPtr = DataArray<int32>::Create(dataStructure, "Source", sourceStore);
   REQUIRE(sourceArrayPtr != nullptr);
 
-  auto copy = sourceArrayPtr->deepCopy(DataPath({"Copy"}));
+  auto copy = sourceArrayPtr->deepCopy(DataPath({"Copy"}), DataObject::CopyMode::Full);
   REQUIRE(copy != nullptr);
   DataArray<int32>* copyArrayPtr = nullptr;
   REQUIRE_NOTHROW(copyArrayPtr = &dataStructure.getDataRefAs<DataArray<int32>>(DataPath({"Copy"})));
@@ -2114,11 +2119,11 @@ TEST_CASE("Store-copy factories cannot return incompatible stores or hide failur
   REQUIRE(arrayPtr != nullptr);
   if(failure == 4)
   {
-    REQUIRE_THROWS_AS(arrayPtr->deepCopy(DataPath({"FailureCopy"})), std::bad_alloc);
+    REQUIRE_THROWS_AS(arrayPtr->deepCopy(DataPath({"FailureCopy"}), DataObject::CopyMode::Full), std::bad_alloc);
   }
   else
   {
-    REQUIRE(arrayPtr->deepCopy(DataPath({"FailureCopy"})) == nullptr);
+    REQUIRE(arrayPtr->deepCopy(DataPath({"FailureCopy"}), DataObject::CopyMode::Full) == nullptr);
   }
   REQUIRE_FALSE(dataStructure.containsData(DataPath({"FailureCopy"})));
 }
@@ -2472,7 +2477,7 @@ TEST_CASE("StorageFormatPlan: scalar-shape metadata copy retains identity-produc
   REQUIRE(sourcePtr != nullptr);
   const DataPath copyPath({"MetadataCopy"});
 
-  auto copiedObject = sourcePtr->deepCopy(copyPath);
+  auto copiedObject = sourcePtr->deepCopy(copyPath, DataObject::CopyMode::Full);
 
   REQUIRE(copiedObject != nullptr);
   REQUIRE(resolver->paths == std::vector<DataPath>{copyPath});
@@ -2690,6 +2695,133 @@ TEST_CASE("List and string store copies own independent values and preserve plac
   }
 }
 
+// Issue #2065: pipeline preflight can start with populated arrays.
+TEST_CASE("CopyDataObjectAction copies nested arrays only during execution", "[simplnx][CopyDataObjectAction]")
+{
+  DataStructure dataStructure;
+  const ShapeType tuples{2, 3};
+  const ShapeType components{2, 2};
+  auto* groupPtr = DataGroup::Create(dataStructure, "Source");
+  REQUIRE(groupPtr != nullptr);
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Data", tuples, groupPtr->getId());
+  REQUIRE(matrixPtr != nullptr);
+  auto numbers = std::make_shared<RecordingCopyStore>(tuples, components, 17);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Numbers", numbers, matrixPtr->getId()) != nullptr);
+  auto* namesPtr = StringArray::CreateWithValues(dataStructure, "Names", tuples, {"a", "b", "c", "d", "e", "f"}, matrixPtr->getId());
+  REQUIRE(namesPtr != nullptr);
+  auto lists = std::make_shared<RecordingCopyListStore>(tuples);
+  lists->setList(1, std::vector<int32>{4, 5});
+  auto* neighborsPtr = Int32NeighborListType::Create(dataStructure, "Neighbors", lists, matrixPtr->getId());
+  REQUIRE(neighborsPtr != nullptr);
+  neighborsPtr->setNumNeighborsArrayName("Counts");
+
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const CopyDataObjectAction action(DataPath({"Source"}), DataPath({"Copy"}), {});
+  auto result = action.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  auto& copiedNumbers = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Copy", "Data", "Numbers"}));
+  auto& copiedNames = dataStructure.getDataRefAs<StringArray>(DataPath({"Copy", "Data", "Names"}));
+  auto& copiedLists = dataStructure.getDataRefAs<Int32NeighborListType>(DataPath({"Copy", "Data", "Neighbors"}));
+  CHECK(copiedNumbers.getTupleShape() == tuples);
+  CHECK(copiedNumbers.getComponentShape() == components);
+  CHECK(copiedNames.getTupleShape() == tuples);
+  CHECK(copiedNames.getComponentShape() == ShapeType{1});
+  CHECK(copiedLists.getTupleShape() == tuples);
+  CHECK(copiedLists.getComponentShape() == ShapeType{1});
+  CHECK(copiedLists.getNumNeighborsArrayName() == "Counts");
+
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    CHECK(numbers->formats.empty());
+    CHECK(lists->formats.empty());
+    CHECK(copiedNumbers.getStoreType() == IDataStore::StoreType::Empty);
+    CHECK(copiedNames.isPlaceholder());
+    CHECK(copiedLists.getIListStoreAs<EmptyListStore<int32>>() != nullptr);
+  }
+  else
+  {
+    CHECK(copiedNumbers.getValue(3) == 17);
+    CHECK(copiedNames[2] == "c");
+    CHECK(copiedLists.getList(1) == std::vector<int32>{4, 5});
+    copiedNumbers.setValue(3, 9);
+    copiedNames[2] = "changed";
+    copiedLists.setList(1, std::vector<int32>{8});
+  }
+  CHECK(numbers->getValue(3) == 17);
+  CHECK((*namesPtr)[2] == "c");
+  CHECK(lists->getList(1) == std::vector<int32>{4, 5});
+}
+
+TEST_CASE("CopyDataObjectAction preflight retains the numeric source format without reading values", "[simplnx][CopyDataObjectAction]")
+{
+  const std::string format = "copy-preflight-store";
+  auto probe = std::make_shared<StoreCopyProbe>();
+  auto registration = unit_test::RegisterPlaceholderPlanManager(Application::GetOrCreateInstance()->getIOCollection(), format);
+  SIMPLNX_RESULT_REQUIRE_VALID(registration);
+  DataStructure dataStructure;
+  auto store = std::make_shared<ProbedCopyStore>(ShapeType{3}, ShapeType{2}, probe, format);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Source", store) != nullptr);
+  const DataPath destination({"Copy"});
+  const CopyDataObjectAction action(DataPath({"Source"}), destination, {destination});
+  auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& copy = dataStructure.getDataRefAs<Int32ArrayType>(destination);
+  CHECK(probe->read_sizes.empty());
+  CHECK(copy.getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(copy.getDataFormat() == format);
+  CHECK(copy.getIDataStore()->getPlannedStoreType() == IDataStore::StoreType::OutOfCore);
+}
+
+TEST_CASE("CopyDataObjectAction preflight creates placeholders for externally owned vertices", "[simplnx][CopyDataObjectAction]")
+{
+  DataStructure dataStructure;
+  auto* geometryPtr = VertexGeom::Create(dataStructure, "Points");
+  REQUIRE(geometryPtr != nullptr);
+  geometryPtr->setUnits(IGeometry::LengthUnit::Millimeter);
+  auto* verticesPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Vertices", {4}, {3});
+  REQUIRE(verticesPtr != nullptr);
+  geometryPtr->setVertices(*verticesPtr);
+  const DataPath destination({"Copy"});
+  const CopyDataObjectAction action(DataPath({"Points"}), destination, {destination});
+  auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& copy = dataStructure.getDataRefAs<VertexGeom>(destination);
+  REQUIRE(copy.getVertices() != nullptr);
+  CHECK(copy.getVertices() != verticesPtr);
+  CHECK(copy.getVertices()->getStoreType() == IDataStore::StoreType::Empty);
+  CHECK(copy.getNumberOfVertices() == 4);
+}
+
+TEST_CASE("CopyDataObjectAction preserves dynamic list counts without preflight links", "[simplnx][CopyDataObjectAction][DynamicListArray]")
+{
+  DataStructure dataStructure;
+  auto* linksPtr = Int32Int32DynamicListArrayType::Create(dataStructure, "Links", {});
+  REQUIRE(linksPtr != nullptr);
+  linksPtr->allocateLists(std::vector<int32>{0, 1});
+  linksPtr->insertCellReference(1, 0, 7);
+  const DataPath destination({"Copy"});
+  const CopyDataObjectAction action(DataPath({"Links"}), destination, {destination});
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  auto result = action.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  auto& copy = dataStructure.getDataRefAs<Int32Int32DynamicListArrayType>(destination);
+  REQUIRE(copy.size() == 2);
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    CHECK_THROWS_AS(copy.getElementList(1), std::runtime_error);
+    DataStructure preview(dataStructure);
+    CHECK(preview.getDataRefAs<Int32Int32DynamicListArrayType>(destination).size() == 2);
+  }
+  else
+  {
+    CHECK(copy.getNumberOfElements(0) == 0);
+    REQUIRE(copy.getNumberOfElements(1) == 1);
+    CHECK(copy.getElementListPointer(1)[0] == 7);
+    copy.insertCellReference(1, 0, 9);
+    CHECK(linksPtr->getElementListPointer(1)[0] == 7);
+  }
+}
+
 TEST_CASE("Array and NeighborList copies pass resolved memory formats and destination paths", "[simplnx][DataStore][DeepCopy]")
 {
   DataStructure dataStructure;
@@ -2698,7 +2830,7 @@ TEST_CASE("Array and NeighborList copies pass resolved memory formats and destin
   auto store = std::make_shared<RecordingCopyStore>(ShapeType{3}, ShapeType{2}, 7);
   auto* arrayPtr = DataArray<int32>::Create(dataStructure, "Numeric", store);
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->deepCopy(DataPath({"NumericCopy"})) != nullptr);
+  REQUIRE(arrayPtr->deepCopy(DataPath({"NumericCopy"}), DataObject::CopyMode::Full) != nullptr);
   REQUIRE(store->formats == std::vector<std::string>{""});
   REQUIRE(resolver->paths.back() == DataPath({"NumericCopy"}));
   REQUIRE(resolver->bytes.back() == 6 * sizeof(int32));
@@ -2719,7 +2851,7 @@ TEST_CASE("Array and NeighborList copies pass resolved memory formats and destin
   REQUIRE(listStore->formats == std::vector<std::string>{""});
   REQUIRE(resolver->paths.back() == expectedPath);
   REQUIRE(resolver->bytes.back() == 3 * sizeof(int32));
-  REQUIRE(sourcePtr->deepCopy(DataPath({"ListCopy"})) != nullptr);
+  REQUIRE(sourcePtr->deepCopy(DataPath({"ListCopy"}), DataObject::CopyMode::Full) != nullptr);
   REQUIRE(listStore->formats == std::vector<std::string>{"", ""});
   REQUIRE(resolver->paths.back() == DataPath({"ListCopy"}));
   REQUIRE(sourcePtr->eraseTuples({1}) == 0);
@@ -2787,7 +2919,7 @@ TEST_CASE("Large metadata array copies resolve exact logical bytes without alloc
     REQUIRE(sourceStore->getDataFormat().empty());
     REQUIRE(sourcePtr->getIDataStore() == sourceStore.get());
     const DataPath destinationPath({"LargeMetadataCopy"});
-    auto copy = sourcePtr->deepCopy(destinationPath);
+    auto copy = sourcePtr->deepCopy(destinationPath, DataObject::CopyMode::Full);
     REQUIRE(copy != nullptr);
     REQUIRE(resolver->paths == std::vector<DataPath>{destinationPath});
     REQUIRE(resolver->bytes == std::vector<uint64>{k_LogicalBytes});

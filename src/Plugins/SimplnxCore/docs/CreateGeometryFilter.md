@@ -51,7 +51,7 @@ The shared-list scheme is space-efficient and supports *nonmanifold* meshes (e.g
 
 The *Array Handling* parameter controls what happens to the input arrays passed to this filter:
 
-- **Copy Attribute Arrays [0]**: input arrays are copied into the new geometry. Originals are left in place.
+- **Copy Attribute Arrays [0]** keeps the original arrays in place. Preflight creates placeholders with the same types and dimensions. Execution copies the values into the new geometry.
 - **Move Attribute Arrays [1]**: input arrays are moved into the new geometry and removed from their original location. Saves memory when the original copies are no longer needed.
 
 ### Validation

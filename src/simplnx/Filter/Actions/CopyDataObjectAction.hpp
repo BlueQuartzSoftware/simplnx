@@ -6,7 +6,7 @@
 namespace nx::core
 {
 /**
- * @brief Action for copying a BaseGroup in a DataStructure
+ * @brief Copies a data object and its descendants.
  */
 class SIMPLNX_EXPORT CopyDataObjectAction : public IDataCreationAction
 {
@@ -15,8 +15,8 @@ public:
 
   /**
    * @brief Constructs a CopyDataObjectAction.
-   * @param path The path to the source BaseGroup to copy
-   * @param newPath The path where the copied BaseGroup will be created
+   * @param path The path to the source DataObject to copy
+   * @param newPath The path where the copied DataObject will be created
    * @param allCreatedPaths All DataPaths that will be created by this action
    */
   CopyDataObjectAction(DataPath path, const DataPath& newPath, const std::vector<DataPath>& allCreatedPaths);
@@ -29,7 +29,7 @@ public:
   CopyDataObjectAction& operator=(CopyDataObjectAction&&) noexcept = delete;
 
   /**
-   * @brief Applies this action's change to the given DataStructure in the given mode.
+   * @brief Creates array placeholders during preflight and independent copies of the values during execution.
    * Returns any warnings/errors. On error, DataStructure is not guaranteed to be consistent.
    * @param dataStructure The DataStructure to modify
    * @param mode The mode (Preflight or Execute)
@@ -44,13 +44,13 @@ public:
   UniquePointerType clone() const override;
 
   /**
-   * @brief Returns the path of the BaseGroup to be copied.
+   * @brief Returns the path of the DataObject to be copied.
    * @return const DataPath&
    */
   const DataPath& path() const;
 
   /**
-   * @brief Returns the new DataPath of the BaseGroup to be created.
+   * @brief Returns the new DataPath of the DataObject to be created.
    * @return const DataPath&
    */
   const DataPath& newPath() const;
@@ -62,17 +62,6 @@ public:
   std::vector<DataPath> getAllCreatedPaths() const override;
 
 private:
-  /**
-   * @brief Recursively copies all the data in (and including) the target path
-   * @param dataStructure
-   * @param targetPath
-   * @param copyPath
-   * @return std::shared_ptr<DataObject>
-   */
-  static std::shared_ptr<DataObject> CopyData(DataStructure& dataStructure, const DataPath& sourcePath, const DataPath& destPath);
-
-  ////////////
-  // Variables
   DataPath m_Path;
   DataPath m_NewPath;
   std::vector<DataPath> m_AllCreatedPaths;

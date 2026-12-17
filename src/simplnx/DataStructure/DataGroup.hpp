@@ -85,9 +85,10 @@ public:
   /**
    * @brief Creates and returns a deep copy of the DataGroup at the specified path.
    * @param copyPath The DataPath where the deep copy will be placed
+   * @param mode How to copy array values in this object and its descendants.
    * @return Shared pointer to the deep copy
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Creates and returns a shallow copy of the DataGroup. The caller is

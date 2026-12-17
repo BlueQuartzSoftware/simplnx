@@ -52,7 +52,7 @@ DataGroup* DataGroup::Import(DataStructure& dataStructure, std::string name, IdT
   return data.get();
 }
 
-std::shared_ptr<DataObject> DataGroup::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> DataGroup::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // Don't construct with identifier since it will get created when inserting into data structure
@@ -60,7 +60,7 @@ std::shared_ptr<DataObject> DataGroup::deepCopy(const DataPath& copyPath)
   copy->clear();
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
     return copy;
   }
   return nullptr;

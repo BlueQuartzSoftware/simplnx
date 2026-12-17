@@ -112,8 +112,10 @@ public:
   DataObject* shallowCopy() override;
 
   /**
-   * @brief Copies lists using the destination DataStructure policy.
+   * @brief Inserts a copy of the neighbor lists or a placeholder.
    * @param copyPath Destination path for policy selection and insertion.
+   * @param mode CopyMode::MetadataOnly preserves the tuple shape and whether the source uses out-of-core storage.
+   * CopyMode::Full copies available values using the destination storage policy.
    * @return Inserted independent copy, or nullptr if the path exists or insertion fails.
    * @throws std::runtime_error If destination selection or store copying fails.
    * @throws std::bad_alloc If allocation fails.
@@ -121,7 +123,7 @@ public:
    * The policy estimate uses tuple count times sizeof(T), a lower bound that requires no list reads.
    * Metadata placeholders remain empty. Explicit in-memory selection requires all destination lists in RAM.
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Sets the initialization value used for new neighbor list entries.

@@ -3,6 +3,7 @@
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/DataStructure/EmptyListStore.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/StoreCopyUtilities.hpp"
@@ -151,19 +152,27 @@ DataObject* NeighborList<T>::shallowCopy()
 }
 
 template <typename T>
-std::shared_ptr<DataObject> NeighborList<T>::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> NeighborList<T>::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   if(dataStruct.containsData(copyPath))
   {
     return nullptr;
   }
-  // This lower-bound estimate avoids reading lists merely to select destination storage.
-  const auto bytes = CalculateStoreCopyBytes(getTupleShape(), ShapeType{1}, sizeof(T));
-  const auto format = array_creation_utilities::ResolveStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
-  auto copiedStore = m_Store->deepCopy(format);
+  std::shared_ptr<StoreType> copiedStore;
+  if(mode == CopyMode::MetadataOnly)
+  {
+    copiedStore = std::make_shared<EmptyListStore<T>>(getTupleShape(), m_Store->isOutOfCore());
+  }
+  else
+  {
+    // This lower-bound estimate avoids reading lists merely to select destination storage.
+    const auto bytes = CalculateStoreCopyBytes(getTupleShape(), ShapeType{1}, sizeof(T));
+    const auto format = array_creation_utilities::ResolveStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
+    copiedStore = m_Store->deepCopy(format);
+  }
   // Insertion assigns the identifier for the copy.
-  auto copy = std::shared_ptr<NeighborList<T>>(new NeighborList<T>(dataStruct, copyPath.getTargetName(), std::shared_ptr<StoreType>(std::move(copiedStore))));
+  auto copy = std::shared_ptr<NeighborList<T>>(new NeighborList<T>(dataStruct, copyPath.getTargetName(), copiedStore));
   // A sibling copy shares the counts dataset name. Saving both after their row lengths diverge stores wrong counts (simplnx#2122).
   copy->setNumNeighborsArrayName(getNumNeighborsArrayName());
   if(dataStruct.insert(copy, copyPath.getParent()))
