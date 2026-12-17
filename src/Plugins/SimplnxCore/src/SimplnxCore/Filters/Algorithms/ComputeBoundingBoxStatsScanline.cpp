@@ -1,6 +1,7 @@
 #include "ComputeBoundingBoxStatsScanline.hpp"
 
 #include "ComputeBoundingBoxStats.hpp"
+#include "ComputeBoundingBoxStatsCommon.hpp"
 
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/Common/Uuid.hpp"
@@ -26,6 +27,8 @@ using namespace nx::core;
 
 namespace
 {
+using namespace nx::core::bounding_box_stats;
+
 constexpr usize k_MinXIndex = 0;
 constexpr usize k_MinYIndex = 1;
 constexpr usize k_MinZIndex = 2;
@@ -155,36 +158,6 @@ std::array<usize, 6> GetVoxelIndices(nonstd::span<const float32> unifiedBounds, 
 
   return voxelIndices;
 }
-
-/**
- * @struct StatsCache
- * @brief Stores statistics that one input pass can collect.
- * @tparam T Input value type.
- *
- * Mode storage exists only when mode is requested. Standard deviation uses a
- * second pass, so this cache does not reserve storage for either result.
- */
-template <typename T>
-struct StatsCache
-{
-  using value_type = T;
-  T min_value = std::numeric_limits<T>::quiet_NaN();
-  T max_value = std::numeric_limits<T>::quiet_NaN();
-  usize count = 0;
-  T summation_value = static_cast<T>(0);
-};
-
-/**
- * @struct CompleteStatsCache
- * @brief Extends the base cache with frequency-derived statistics.
- * @tparam T Input value type.
- */
-template <typename T>
-struct CompleteStatsCache : StatsCache<T>
-{
-  float32 median_value = std::numeric_limits<float32>::quiet_NaN();
-  usize unique_val_count = 0;
-};
 
 /**
  * @class TempDirectory
@@ -573,6 +546,7 @@ Result<std::filesystem::path> MergeSortedRuns(const std::filesystem::path& sourc
  * @param inputBuffer Supplies fixed-size read scratch.
  * @param shouldCancel Signals cancellation.
  * @param stats Receives the complete result after the scan.
+ * @param collectSum Whether a requested statistic uses the sum.
  * @param reportProgress Reports completed scan blocks.
  * @return Success, or a bulk-read error.
  *
@@ -580,17 +554,20 @@ Result<std::filesystem::path> MergeSortedRuns(const std::filesystem::path& sourc
  */
 template <typename T>
 Result<> StreamBaseStats(const ImageGeom& imageGeom, const AbstractDataStore<T>& inputStore, const std::array<usize, 6>& voxelIndices, T* inputBuffer, const std::atomic_bool& shouldCancel,
-                         StatsCache<T>& stats, const ScanProgressType& reportProgress)
+                         StatsCache<T>& stats, bool collectSum, const ScanProgressType& reportProgress)
 {
   T minValue = std::numeric_limits<T>::max();
   T maxValue = std::numeric_limits<T>::lowest();
-  T summationValue = static_cast<T>(0);
+  BoxSum<T> sum;
   usize count = 0;
   Result<> result = ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Computing Bounding Box Statistics", [&](T value) {
     count++;
     minValue = std::min(minValue, value);
     maxValue = std::max(maxValue, value);
-    summationValue += value;
+    if(collectSum)
+    {
+      sum.add(value);
+    }
   });
   if(result.invalid() || shouldCancel)
   {
@@ -605,7 +582,7 @@ Result<> StreamBaseStats(const ImageGeom& imageGeom, const AbstractDataStore<T>&
   stats.count = count;
   stats.min_value = minValue;
   stats.max_value = maxValue;
-  stats.summation_value = summationValue;
+  stats.summation_value = sum.value();
   return {};
 }
 
@@ -621,6 +598,7 @@ Result<> StreamBaseStats(const ImageGeom& imageGeom, const AbstractDataStore<T>&
  * @param destinationPath Identifies alternating merge output.
  * @param shouldCancel Signals cancellation.
  * @param stats Receives base statistics after the complete input scan.
+ * @param collectSum Whether a requested statistic uses the sum.
  * @param reportProgress Reports completed scan and merge blocks.
  * @return The sorted-file path, or a storage or temporary-file error.
  *
@@ -630,7 +608,7 @@ Result<> StreamBaseStats(const ImageGeom& imageGeom, const AbstractDataStore<T>&
 template <typename T>
 Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeom, const AbstractDataStore<T>& inputStore, const std::array<usize, 6>& voxelIndices, T* inputBuffer, T* runBuffer,
                                                        const std::filesystem::path& sourcePath, const std::filesystem::path& destinationPath, const std::atomic_bool& shouldCancel,
-                                                       CompleteStatsCache<T>& stats, const ScanProgressType& reportProgress)
+                                                       CompleteStatsCache<T>& stats, bool collectSum, const ScanProgressType& reportProgress)
 {
   std::ofstream runStream(sourcePath, std::ios::binary | std::ios::trunc);
   if(!runStream.is_open())
@@ -640,7 +618,7 @@ Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeo
 
   T minValue = std::numeric_limits<T>::max();
   T maxValue = std::numeric_limits<T>::lowest();
-  T summationValue = static_cast<T>(0);
+  BoxSum<T> sum;
   usize count = 0;
   usize runCount = 0;
   bool writeFailed = false;
@@ -648,7 +626,10 @@ Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeo
     count++;
     minValue = std::min(minValue, value);
     maxValue = std::max(maxValue, value);
-    summationValue += value;
+    if(collectSum)
+    {
+      sum.add(value);
+    }
     runBuffer[runCount++] = value;
     if(runCount == k_ChunkSize)
     {
@@ -685,7 +666,7 @@ Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeo
   stats.count = count;
   stats.min_value = minValue;
   stats.max_value = maxValue;
-  stats.summation_value = summationValue;
+  stats.summation_value = sum.value();
   if(count == 0)
   {
     return {sourcePath};
@@ -788,15 +769,15 @@ Result<> StreamStdDeviation(const ImageGeom& imageGeom, const AbstractDataStore<
     }
 
     const std::array<usize, 6> voxelIndices = GetVoxelIndices(unifiedBounds, targetBoundsIndex, imageGeom);
-    const float32 meanValue = statsVector[targetBoundsIndex].summation_value / static_cast<float32>(statsVector[targetBoundsIndex].count);
-    float64 sumOfDiffs = 0.0f;
+    const auto& stats = statsVector[targetBoundsIndex];
+    PopulationDeviation deviation(stats.mean());
     Result<> result = ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Computing Bounding Box Standard Deviation",
-                                      [&](T value) { sumOfDiffs += static_cast<float64>((value - meanValue) * (value - meanValue)); });
+                                      [&](T value) { deviation.add(static_cast<float64>(value)); });
     if(result.invalid() || shouldCancel)
     {
       return result;
     }
-    stdDevStore.setValue(targetBoundsIndex, static_cast<float32>(std::sqrt(sumOfDiffs / static_cast<float64>(statsVector[targetBoundsIndex].count))));
+    stdDevStore.setValue(targetBoundsIndex, deviation.result(stats.count));
     reportCompleted();
   }
   return {};
@@ -912,13 +893,11 @@ Result<> FillStatsArrays(const std::vector<StatsCacheT>& statsVector, DataStruct
       }
       if(summationArrayPtr != nullptr)
       {
-        summationArrayPtr->setValue(i, statsVector[i].summation_value);
+        summationArrayPtr->setValue(i, image_processing::NarrowFloatingImageValue<float32>(statsVector[i].summation_value));
       }
       if(meanArrayPtr != nullptr)
       {
-        float32 meanValue = 0.0f;
-        meanValue = statsVector[i].summation_value / static_cast<float32>(statsVector[i].count);
-        meanArrayPtr->setValue(i, meanValue);
+        meanArrayPtr->setValue(i, image_processing::NarrowFloatingImageValue<float32>(statsVector[i].mean()));
       }
       if constexpr(std::is_same_v<StatsCacheT, CompleteStatsCache<typename StatsCacheT::value_type>>)
       {
@@ -982,6 +961,7 @@ struct ExecuteBoundsStatsCalculationsScanline
 
     const auto& inputStore = dynamic_cast<const DataArray<T>&>(inputIDataArray).getDataStoreRef();
     auto inputBuffer = std::make_unique<T[]>(k_ChunkSize);
+    const bool collectSum = inputValues->calculate_summation || inputValues->calculate_mean || inputValues->calculate_std_dev;
     const bool calculateFrequencyStats = inputValues->calculate_median || inputValues->calculate_num_unique_values || inputValues->calculate_mode;
     if(calculateFrequencyStats)
     {
@@ -1016,7 +996,7 @@ struct ExecuteBoundsStatsCalculationsScanline
         }
         const std::array<usize, 6> voxelIndices = GetVoxelIndices(nonstd::span<const float32>(unifiedBounds.get(), numBoundValues), targetBoundsIndex, imageGeom);
         Result<std::filesystem::path> sortResult = StreamStatsAndSortedRuns(imageGeom, inputStore, voxelIndices, inputBuffer.get(), runBuffer.get(), sourcePath, destinationPath, shouldCancel,
-                                                                            statsVector[targetBoundsIndex], reportProgress);
+                                                                            statsVector[targetBoundsIndex], collectSum, reportProgress);
         if(sortResult.invalid())
         {
           return ConvertResult(std::move(sortResult));
@@ -1062,7 +1042,7 @@ struct ExecuteBoundsStatsCalculationsScanline
         return {};
       }
       const std::array<usize, 6> voxelIndices = GetVoxelIndices(nonstd::span<const float32>(unifiedBounds.get(), numBoundValues), targetBoundsIndex, imageGeom);
-      Result<> statsResult = StreamBaseStats(imageGeom, inputStore, voxelIndices, inputBuffer.get(), shouldCancel, statsVector[targetBoundsIndex], reportProgress);
+      Result<> statsResult = StreamBaseStats(imageGeom, inputStore, voxelIndices, inputBuffer.get(), shouldCancel, statsVector[targetBoundsIndex], collectSum, reportProgress);
       if(statsResult.invalid() || shouldCancel)
       {
         return statsResult;
