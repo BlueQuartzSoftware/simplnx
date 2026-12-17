@@ -422,7 +422,7 @@ void CheckTwoPhaseIntensityTupleShapes(DataStorageMode storageMode)
     REQUIRE(app->getIOManager("HDF5-OOC") != nullptr);
   }
   const PreferencesSentinel preferencesSentinel(storageMode, 1);
-  constexpr usize k_ImageSize = 128; // The filter rejects image sizes below 128 (-680002).
+  constexpr usize k_ImageSize = 128; // The Image Size parameter rejects values below 128.
   DataStructure dataStructure;
   const DataPath eulerPath({"Eulers"});
   const DataPath phasePath({"Phases"});
@@ -587,11 +587,10 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
     std::string key;
     int32 minimum;
     int32 maximum;
-    int32 code;
   };
-  const std::array<Boundary, 3> boundaries = {{{.key = WritePoleFigureFilter::k_ImageSize_Key, .minimum = 128, .maximum = 8000, .code = -680002},
-                                               {.key = WritePoleFigureFilter::k_LambertSize_Key, .minimum = 16, .maximum = 1024, .code = -680004},
-                                               {.key = WritePoleFigureFilter::k_NumColors_Key, .minimum = 4, .maximum = 256, .code = -680005}}};
+  const std::array<Boundary, 3> boundaries = {{{.key = WritePoleFigureFilter::k_ImageSize_Key, .minimum = 128, .maximum = 8000},
+                                               {.key = WritePoleFigureFilter::k_LambertSize_Key, .minimum = 16, .maximum = 1024},
+                                               {.key = WritePoleFigureFilter::k_NumColors_Key, .minimum = 4, .maximum = 256}}};
   for(const auto& boundary : boundaries)
   {
     for(const int32 value : {boundary.minimum - 1, boundary.minimum, boundary.maximum, boundary.maximum + 1})
@@ -604,7 +603,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
         {
           SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
           REQUIRE(result.output_actions.errors().size() == 1);
-          REQUIRE(result.output_actions.errors()[0].code == boundary.code);
+          REQUIRE(result.output_actions.errors()[0].code == (value < boundary.minimum ? k_NumberBelowLowerBound : k_NumberAboveUpperBound));
         }
         else
         {
@@ -637,7 +636,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
       {
         SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
         REQUIRE(result.output_actions.errors().size() == 1);
-        REQUIRE(result.output_actions.errors()[0].code == -680002);
+        REQUIRE(result.output_actions.errors()[0].code == (value == 127 ? k_NumberBelowLowerBound : k_NumberAboveUpperBound));
       }
       else
       {
@@ -653,9 +652,9 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     REQUIRE(result.output_actions.errors().size() == 3);
-    for(const int32 code : {-680002, -680004, -680005})
+    for(const Error& error : result.output_actions.errors())
     {
-      REQUIRE(std::count_if(result.output_actions.errors().begin(), result.output_actions.errors().end(), [code](const Error& error) { return error.code == code; }) == 1);
+      REQUIRE(error.code == k_NumberBelowLowerBound);
     }
   }
   SECTION("Color Intensity accepts all maximum dimensions")
@@ -671,7 +670,32 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
     args.insertOrAssign(WritePoleFigureFilter::k_ImageSize_Key, std::make_any<int32>(1));
     auto result = filter.preflight(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
-    REQUIRE(result.output_actions.errors()[0].code == -680002);
+    REQUIRE(result.output_actions.errors()[0].code == k_NumberBelowLowerBound);
+  }
+  for(const int32 radius : {0, 1})
+  {
+    DYNAMIC_SECTION("Discrete Marker Radius = " << radius)
+    {
+      args.insertOrAssign(WritePoleFigureFilter::k_GenerationAlgorithm_Key, std::make_any<ChoicesParameter::ValueType>(1));
+      args.insertOrAssign(WritePoleFigureFilter::k_DiscreteMarkerRadius_Key, std::make_any<int32>(radius));
+      auto result = filter.preflight(dataStructure, args);
+      if(radius < 1)
+      {
+        SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+        REQUIRE(result.output_actions.errors().size() == 1);
+        REQUIRE(result.output_actions.errors()[0].code == k_NumberBelowLowerBound);
+      }
+      else
+      {
+        SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+      }
+    }
+  }
+  SECTION("Color Intensity ignores Discrete Marker Radius")
+  {
+    args.insertOrAssign(WritePoleFigureFilter::k_DiscreteMarkerRadius_Key, std::make_any<int32>(0));
+    auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
   }
   SECTION("Color Intensity executes at all minimum dimensions")
   {
