@@ -95,6 +95,12 @@ public:
       return *this;
     }
 
+    /**
+     * @brief Writes the value of another proxy through this proxy, as the copy assignment does. This proxy keeps its
+     * own store and index: it is not pointed at the source's element.
+     * @param value Source proxy.
+     * @return This proxy.
+     */
     ValueProxy& operator=(ValueProxy&& value) noexcept(false)
     {
       *this = static_cast<const ValueProxy&>(value);

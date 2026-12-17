@@ -35,6 +35,12 @@ public:
 
   ~NeighborList() override = default;
   NeighborList(const NeighborList& other);
+
+  /**
+   * @brief Copies another NeighborList instead of moving it. The source can still be registered in a DataStructure, so
+   * it keeps its store, and both lists share that store.
+   * @param other NeighborList to copy.
+   */
   NeighborList(NeighborList&& other) noexcept(false);
 
   /**

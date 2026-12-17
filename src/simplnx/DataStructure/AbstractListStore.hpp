@@ -116,6 +116,12 @@ public:
       }
     }
     ReferenceList(const ReferenceList&) = delete;
+
+    /**
+     * @brief Takes over the list and the pending write-back of another proxy. Only this proxy writes the edited list
+     * back to the tuple, so the tuple is written once.
+     * @param other Proxy to move from.
+     */
     ReferenceList(ReferenceList&& other) noexcept
     : m_Edited(std::exchange(other.m_Edited, false))
     , m_List(std::move(other.m_List))
