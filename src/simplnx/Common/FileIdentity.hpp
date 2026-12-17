@@ -24,9 +24,9 @@ namespace nx::core
 struct SIMPLNX_EXPORT FileIdentity
 {
 #ifdef _WIN32
-  using NativeHandle = void*; ///< Windows HANDLE.
+  using NativeHandleType = void*; ///< Windows HANDLE.
 #else
-  using NativeHandle = int; ///< POSIX file descriptor.
+  using NativeHandleType = int; ///< POSIX file descriptor.
 #endif
 
   /** @brief Seconds since the Unix epoch and the fractional part in nanoseconds. */
@@ -46,7 +46,7 @@ struct SIMPLNX_EXPORT FileIdentity
   bool stable_ids = false;
 
   /** @brief Reads metadata without closing the caller's handle. */
-  static Result<FileIdentity> FromHandle(NativeHandle handle);
+  static Result<FileIdentity> FromHandle(NativeHandleType handle);
 
   /**
    * @brief Reads an open sec2 file. Other HDF5 drivers return an error.

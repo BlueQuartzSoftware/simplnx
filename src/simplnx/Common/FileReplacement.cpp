@@ -172,7 +172,7 @@ FileReplacementSteps PlatformFileReplacementSteps(FileReplacementDurability dura
 }
 
 template <class Operation>
-FileReplacementOutcome RetryReplacement(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps, Operation operation)
+static FileReplacementOutcome RetryReplacement(const fs::path& replacement, const fs::path& destination, const FileReplacementSteps& steps, Operation operation)
 {
   FileReplacementOutcome outcome;
   std::chrono::milliseconds nextWait = k_FileReplacementFirstWaitMs;

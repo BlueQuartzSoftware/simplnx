@@ -70,7 +70,7 @@ void DataIOCollection::endReplacement(bool renamed) noexcept
   }
 }
 
-WarningCollectionType DataIOCollection::reattach(const DataStructure& data, const WrittenObjectPaths& paths, const std::filesystem::path& file, const FileIdentity& target,
+WarningCollectionType DataIOCollection::reattach(const DataStructure& data, const WrittenObjectPathsType& paths, const std::filesystem::path& file, const FileIdentity& target,
                                                  const FileIdentity& finalIdentity)
 {
   WarningCollectionType warnings;

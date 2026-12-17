@@ -85,7 +85,7 @@ public:
    *
    * The previous identity is null for a new file and when no observer is registered.
    */
-  using CommitCallback = std::function<Result<>(const std::filesystem::path&, const FileIdentity*, const FileIdentity&)>;
+  using CommitCallbackType = std::function<Result<>(const std::filesystem::path&, const FileIdentity*, const FileIdentity&)>;
 
   /**
    * @brief Atomically replaces the destination with the temporary file.
@@ -112,7 +112,7 @@ public:
    * @return A verification failure skips the callback and adds a warning (-93812 if the installed file cannot be read,
    * -93813 if it does not match). A callback error is returned to the caller. Neither outcome rolls back a successful rename.
    */
-  [[nodiscard]] Result<> commit(const CommitCallback& callback);
+  [[nodiscard]] Result<> commit(const CommitCallbackType& callback);
 
   /**
    * @brief Makes a best-effort purge of the temporary file without throwing.

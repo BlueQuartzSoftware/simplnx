@@ -2571,7 +2571,7 @@ TEST_CASE("DREAM3D::WriteFile passes every written path to the registered manage
       return "PathRecorder";
     }
 
-    WarningCollectionType onReattach(const DataStructure& data, const WrittenObjectPaths& paths, const fs::path& file, const FileIdentity& target, const FileIdentity& installed) override
+    WarningCollectionType onReattach(const DataStructure& data, const WrittenObjectPathsType& paths, const fs::path& file, const FileIdentity& target, const FileIdentity& installed) override
     {
       if(!active)
       {
@@ -2588,7 +2588,7 @@ TEST_CASE("DREAM3D::WriteFile passes every written path to the registered manage
 
     bool active = true;
     const DataStructure* source = nullptr;
-    WrittenObjectPaths written;
+    WrittenObjectPathsType written;
     fs::path destination;
     uint64 old_size = 0;
     uint64 new_size = 0;
@@ -2604,19 +2604,19 @@ TEST_CASE("DREAM3D::WriteFile passes every written path to the registered manage
   fs::create_directories(path.parent_path());
   std::ofstream(path) << "old";
   DataStructure data;
-  auto* group = DataGroup::Create(data, "Sample");
-  REQUIRE(group != nullptr);
-  auto* values = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {2}, {1}, group->getId());
-  REQUIRE(values != nullptr);
-  auto* list = NeighborList<int32>::Create(data, "Links", ShapeType{2}, group->getId());
-  REQUIRE(list != nullptr);
-  list->setNumNeighborsArrayName("Lengths");
-  list->setLists({{5, 7}, {9}});
+  auto* groupPtr = DataGroup::Create(data, "Sample");
+  REQUIRE(groupPtr != nullptr);
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {2}, {1}, groupPtr->getId());
+  REQUIRE(valuesPtr != nullptr);
+  auto* listPtr = NeighborList<int32>::Create(data, "Links", ShapeType{2}, groupPtr->getId());
+  REQUIRE(listPtr != nullptr);
+  listPtr->setNumNeighborsArrayName("Lengths");
+  listPtr->setLists({{5, 7}, {9}});
   // A DREAM3D 6 file holds a list's counts as an ordinary array beside it, and one dataset then serves both.
-  auto* sharedList = NeighborList<int32>::Create(data, "Pairs", ShapeType{2}, group->getId());
-  REQUIRE(sharedList != nullptr);
-  sharedList->setNumNeighborsArrayName("PairCounts");
-  sharedList->setLists({{1}, {2, 3}});
+  auto* sharedListPtr = NeighborList<int32>::Create(data, "Pairs", ShapeType{2}, groupPtr->getId());
+  REQUIRE(sharedListPtr != nullptr);
+  sharedListPtr->setNumNeighborsArrayName("PairCounts");
+  sharedListPtr->setLists({{1}, {2, 3}});
   const auto& sharedCounts = CreateConnectivityFixtureArray<int32>(data, DataPath({"Sample", "PairCounts"}), 2, 1, {1, 2});
 
   const auto result = dream3d::WriteFile(path, data);
@@ -2629,10 +2629,10 @@ TEST_CASE("DREAM3D::WriteFile passes every written path to the registered manage
   CHECK(recorder->new_size == fs::file_size(path));
   // Counts datasets are not listed. A manager finds them through the list's "Linked NumNeighbors Dataset" attribute.
   REQUIRE(recorder->written.size() == 5);
-  CHECK(recorder->written.at(group->getId()) == "/DataStructure/Sample");
-  CHECK(recorder->written.at(values->getId()) == "/DataStructure/Sample/Values");
-  CHECK(recorder->written.at(list->getId()) == "/DataStructure/Sample/Links");
-  CHECK(recorder->written.at(sharedList->getId()) == "/DataStructure/Sample/Pairs");
+  CHECK(recorder->written.at(groupPtr->getId()) == "/DataStructure/Sample");
+  CHECK(recorder->written.at(valuesPtr->getId()) == "/DataStructure/Sample/Values");
+  CHECK(recorder->written.at(listPtr->getId()) == "/DataStructure/Sample/Links");
+  CHECK(recorder->written.at(sharedListPtr->getId()) == "/DataStructure/Sample/Pairs");
   CHECK(recorder->written.at(sharedCounts.getId()) == "/DataStructure/Sample/PairCounts");
   const auto saved = hdf5::H5FileIO::ReadFile(path);
   REQUIRE(saved.isValid());
@@ -2652,14 +2652,14 @@ TEST_CASE("DREAM3D::WriteFile keeps an open HDF5 reader on the old file", "[simp
   const auto path = GetDataDir() / "OpenReader.dream3d";
   fs::create_directories(path.parent_path());
   DataStructure data;
-  auto* array = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {1}, {1});
-  REQUIRE(array != nullptr);
-  array->getDataStoreRef()[0] = 17;
+  auto* arrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Values", {1}, {1});
+  REQUIRE(arrayPtr != nullptr);
+  arrayPtr->getDataStoreRef()[0] = 17;
   const auto initial = dream3d::WriteFile(path, data);
   SIMPLNX_RESULT_REQUIRE_VALID(initial);
   const auto old = hdf5::H5FileIO::ReadFile(path);
   REQUIRE(old.isValid());
-  array->getDataStoreRef()[0] = 42;
+  arrayPtr->getDataStoreRef()[0] = 42;
   const auto saved = dream3d::WriteFile(path, data);
   SIMPLNX_RESULT_REQUIRE_VALID(saved);
   const auto current = hdf5::H5FileIO::ReadFile(path);

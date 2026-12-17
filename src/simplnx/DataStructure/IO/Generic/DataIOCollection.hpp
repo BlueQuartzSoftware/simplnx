@@ -279,7 +279,7 @@ public:
   void endReplacement(bool renamed) noexcept override;
 
   /** @brief Asks managers to update readers while the replacement holds are still active. */
-  WarningCollectionType reattach(const DataStructure& data, const WrittenObjectPaths& paths, const std::filesystem::path& file, const FileIdentity& target, const FileIdentity& finalIdentity);
+  WarningCollectionType reattach(const DataStructure& data, const WrittenObjectPathsType& paths, const std::filesystem::path& file, const FileIdentity& target, const FileIdentity& finalIdentity);
 
   /**
    * @brief Reports whether deferred DREAM3D import finalization is available.

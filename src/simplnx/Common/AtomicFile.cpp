@@ -250,7 +250,7 @@ Result<> AtomicFile::commit()
   return commit({});
 }
 
-Result<> AtomicFile::commit(const CommitCallback& callback)
+Result<> AtomicFile::commit(const CommitCallbackType& callback)
 {
   std::error_code existsError;
   const bool tempFileExists = fs::exists(m_TempFilePath, existsError);
@@ -327,7 +327,7 @@ Result<> AtomicFile::commit(const CommitCallback& callback)
     return MergeResults(std::move(result), MakeErrorResult(k_ReplacementError, DescribeFileReplacementFailure(outcome, m_FilePath)));
   }
   renamed = true;
-  if(!callback)
+  if(!callback || !staged)
   {
     return result;
   }

@@ -9,7 +9,6 @@
 #include <catch2/catch.hpp>
 
 #include <fstream>
-#include <mutex>
 
 using namespace nx::core;
 namespace fs = std::filesystem;
@@ -22,45 +21,37 @@ constexpr int32 k_TestCallbackFailure = -93821;
 class RecordingManager : public IDataIOManager
 {
 public:
-  explicit RecordingManager(std::string name)
-  : m_Name(std::move(name))
+  explicit RecordingManager(std::string managerName)
+  : name(std::move(managerName))
   {
   }
 
   std::string formatName() const override
   {
-    return m_Name;
+    return name;
   }
 
   Result<> onReplacementBegin(const fs::path& path, const FileIdentity& target) override
   {
-    {
-      const std::lock_guard lock(m_Mutex);
-      events.push_back("begin");
-      targets.push_back(target);
-    }
+    events.emplace_back("begin");
+    targets.push_back(target);
     return prepare ? prepare(path) : Result<>{};
   }
 
   void onReplacementEnd(bool renamed) noexcept override
   {
-    const std::lock_guard lock(m_Mutex);
-    events.push_back(renamed ? "installed" : "failed");
+    events.emplace_back(renamed ? "installed" : "failed");
   }
 
   void recordCallback()
   {
-    const std::lock_guard lock(m_Mutex);
-    events.push_back("callback");
+    events.emplace_back("callback");
   }
 
   std::function<Result<>(const fs::path&)> prepare;
   std::vector<std::string> events;
   std::vector<FileIdentity> targets;
-
-private:
-  std::string m_Name;
-  std::mutex m_Mutex;
+  std::string name;
 };
 
 std::shared_ptr<RecordingManager> RegisterRecorder(const std::string& name)
@@ -178,7 +169,7 @@ TEST_CASE("AtomicFile: A commit callback can create the Application", "[simplnx]
   Application::DeleteInstance();
   const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "callback_creates_application.txt";
   std::ofstream(path) << "old";
-  const auto commitOver = [&path](const AtomicFile::CommitCallback& callback) {
+  const auto commitOver = [&path](const AtomicFile::CommitCallbackType& callback) {
     auto transaction = AtomicFile::Create(path);
     SIMPLNX_RESULT_REQUIRE_VALID(transaction);
     std::ofstream(transaction.value().tempFilePath()) << "new data";
