@@ -24,6 +24,24 @@ TEST_CASE("simplnx::StatisticsCalculations: Median preserves the middle pair", "
   CHECK(FindMedian(std::vector<bool>{false, true}) == 0.5F);
 }
 
+TEST_CASE("simplnx::StatisticsCalculations: Round 64-bit medians once at Float32 boundaries", "[simplnx][StatisticsCalculations]")
+{
+  using statistics_calculations::MedianFromMiddleValues;
+  // The first two Float32 values starting at 2^62 are 2^39 apart. A half unit decides which is nearer.
+  constexpr int64 k_Tie = (int64{1} << 62) + (int64{1} << 38);
+  constexpr float32 k_Low = 0x1p62F;
+  constexpr float32 k_High = 0x1.000002p62F;
+  CHECK(MedianFromMiddleValues(k_Tie - 1, k_Tie) == k_Low);
+  CHECK(MedianFromMiddleValues(k_Tie - 1, k_Tie + 1) == k_Low);
+  CHECK(MedianFromMiddleValues(k_Tie, k_Tie + 1) == k_High);
+  CHECK(MedianFromMiddleValues(-k_Tie - 1, -k_Tie) == -k_High);
+  CHECK(MedianFromMiddleValues(int64{-1}, k_Tie + 2) == k_High / 2);
+  // The unsigned sum also exceeds the range of the input type.
+  constexpr uint64 k_UnsignedTie = (uint64{1} << 63) + (uint64{1} << 39);
+  CHECK(MedianFromMiddleValues(k_UnsignedTie, k_UnsignedTie + 1) == 0x1.000002p63F);
+  CHECK(MedianFromMiddleValues(k_UnsignedTie - 1, k_UnsignedTie) == 0x1p63F);
+}
+
 TEST_CASE("simplnx::StatisticsCalculations: Odd median index above the Float32 precision limit", "[simplnx][StatisticsCalculations]")
 {
   // The middle element is the last zero. Dividing 16,777,219 by 2.0F selects the first one instead.
