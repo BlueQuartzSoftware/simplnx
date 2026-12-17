@@ -40,10 +40,11 @@ chunks, of the same store can still race.
 - Parallelize the computation on in-memory buffers, join the workers, then write the results from one thread.
 - When parallel writes matter for in-core speed, write separate in-core (parallel) and out-of-core (serial) algorithms
   and select one with the algorithm dispatch (`docs/AlgorithmDispatch.md`).
-- A `ParallelDataAlgorithm` or `ParallelTaskAlgorithm` whose workers access a store passes every array they read or
-  write to `requireArraysInMemory()` (or `requireStoresInMemory()`). That does not load data: it runs the algorithm
-  serially when any listed array is out-of-core. Each call replaces the previous decision, so call it once with all
-  arrays, and call `setParallelizationEnabled(false)` after it, not before.
+- For `ParallelDataAlgorithm` and `ParallelTaskAlgorithm`, pass every array the workers access to
+  `requireArraysInMemory()`, or pass the stores to `requireStoresInMemory()`. Neither method loads data.
+  Both disable parallel work if any listed store is out-of-core. Each call preserves a disabled state.
+- If you use `setParallelizationEnabled(true)`, call it before the memory checks. Calling it afterward
+  overrides their decision and can allow concurrent writes.
 
 **Example of the broken rule:** `ComputeAvgOrientations::computeVmfWatsonAverage()` ran workers that wrote the
 per-feature output stores without a gate (PR #1645 made it serial); PRs #1618 and #1981 fixed two more filters.
