@@ -16,7 +16,7 @@ If an **Include List** path does not exist in the file, preflight reports a warn
 
 ### How Imported Objects Are Added
 
-The selected objects are added into the pipeline's current **DataStructure** at the same paths they had in the file. If an object being imported has the same path as an object already present in the current **DataStructure**, the existing object is replaced (overwritten) by the imported one, so take care when reading into a non-empty **DataStructure**. Any pipeline metadata stored in the file may also be read when the file is opened.
+The selected objects are added into the pipeline's current **DataStructure** at the same paths they had in the file. If a destination path already exists, the import fails with error `-6203`. Rename the existing object or exclude that path from the import. Any pipeline metadata stored in the file may also be read when the file is opened.
 
 ### Legacy Files
 
