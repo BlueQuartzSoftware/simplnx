@@ -19,8 +19,10 @@ namespace nx::core
 #if SIMPLNX_BUILD_TESTS
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Per-thread state injects and records write diagnostic allocation failures.
 thread_local bool SFailWriteDiagnosticAllocation = false;
 thread_local bool SWriteDiagnosticAllocationFailureConsumed = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 void hdf5::SetWriteDiagnosticAllocationFailure(bool enabled)

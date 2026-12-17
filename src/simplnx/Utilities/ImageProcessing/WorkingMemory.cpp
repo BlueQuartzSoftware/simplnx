@@ -7,8 +7,9 @@ namespace nx::core::image_processing
 {
 namespace
 {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The atomic override controls the process-wide working memory budget.
 std::atomic<uint64> SWorkingMemoryTuningOverrideBytes = 0;
-}
+} // namespace
 
 ScopedWorkingMemoryTuningOverride::ScopedWorkingMemoryTuningOverride(uint64 sizeBytes) noexcept
 : m_PreviousSizeBytes(SWorkingMemoryTuningOverrideBytes.exchange(sizeBytes, std::memory_order_acq_rel))

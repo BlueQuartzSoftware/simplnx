@@ -11,7 +11,6 @@ using namespace nx::core;
 
 namespace
 {
-fs::path KBaseDataFilePath = fs::path(fmt::format("{}/remove_flagged_elements_data/remove_flagged_edges_data.dream3d", nx::core::unit_test::k_TestFilesDir));
 
 constexpr StringLiteralType k_RegionIdsName = "Region Ids";
 constexpr StringLiteralType k_SliceIdsName = "Slice Ids";
@@ -28,12 +27,14 @@ const DataPath k_ExemplarReducedGeomPath({"ExemplarReducedGeometry"});
 
 TEST_CASE("SimplnxCore::RemoveFlaggedEdgesFilter: Test Algorithm", "[SimplnxCore][RemoveFlaggedEdgesFilter]")
 {
+  const fs::path baseDataFilePath = fs::path(fmt::format("{}/remove_flagged_elements_data/remove_flagged_edges_data.dream3d", nx::core::unit_test::k_TestFilesDir));
+
   unit_test::LoadPlugins();
 
   const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "remove_flagged_elements_data.tar.gz", "remove_flagged_elements_data");
 
   // Load DataStructure containing the base geometry and an exemplar cleaned geometry
-  DataStructure dataStructure = unit_test::LoadDataStructure(KBaseDataFilePath);
+  DataStructure dataStructure = unit_test::LoadDataStructure(baseDataFilePath);
   auto* inputGeomPtr = dataStructure.getDataAs<EdgeGeom>(k_EdgeGeomPath);
   REQUIRE(inputGeomPtr != nullptr);
   inputGeomPtr->setUnits(IGeometry::LengthUnit::Millimeter);

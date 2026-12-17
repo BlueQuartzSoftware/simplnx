@@ -36,8 +36,6 @@ const std::string k_OutputArrayName = "Output";
 constexpr size_t k_Size = 4;
 constexpr float32 k_Increment = 90.0f / k_Size;
 
-static std::vector<usize> KTupleShape = {k_Size * k_Size * k_Size};
-
 } // namespace compute_misorientations_test
 
 // MAJ manually verified generated reference values in March 2025. Regeneration

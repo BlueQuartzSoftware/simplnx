@@ -20,6 +20,7 @@ using namespace nx::core;
 
 namespace
 {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Each test case refills this table before it reads it.
 std::map<nx::core::Uuid, std::string> ParameterNamesByUuid;
 
 void AddParameterTrait(const char* parameterName, const char* uuid)

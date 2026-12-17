@@ -23,6 +23,7 @@
 
 namespace
 {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Per-thread test hook selects the group whose construction fails.
 thread_local std::optional<std::string> SGroupConstructionFailureName;
 
 /**

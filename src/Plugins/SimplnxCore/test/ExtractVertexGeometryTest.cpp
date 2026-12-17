@@ -42,7 +42,7 @@ const DataPath k_ComputedVertexDataPath = DataPath({"Computed Vertex Geometry"})
 const std::string k_SharedVertexListName = "Shared Vertex List";
 const std::string k_VertexAttrMatName = "Vertex Data";
 
-std::vector<std::string> KCopyMoveArrayNames = {"Confidence Index", "EulerAngles", "Image Quality", "Mask", "Mask (IQ)", "Phases"};
+const std::vector<std::string> k_CopyMoveArrayNames = {"Confidence Index", "EulerAngles", "Image Quality", "Mask", "Mask (IQ)", "Phases"};
 
 namespace extract_vertex_geometry_test
 {
@@ -164,7 +164,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays", "[Simplnx
   Arguments args;
 
   MultiArraySelectionParameter::ValueType arrayPaths;
-  for(const auto& name : KCopyMoveArrayNames)
+  for(const auto& name : k_CopyMoveArrayNames)
   {
     arrayPaths.push_back(k_InputAttrMatPath.createChildPath(name));
   }
@@ -223,7 +223,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Copy cell data arrays with mask",
   Arguments args;
 
   MultiArraySelectionParameter::ValueType arrayPaths;
-  for(const auto& name : KCopyMoveArrayNames)
+  for(const auto& name : k_CopyMoveArrayNames)
   {
     arrayPaths.push_back(k_InputAttrMatPath.createChildPath(name));
   }
@@ -279,7 +279,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Move cell data arrays", "[Simplnx
   Arguments args;
 
   MultiArraySelectionParameter::ValueType arrayPaths;
-  for(const auto& name : KCopyMoveArrayNames)
+  for(const auto& name : k_CopyMoveArrayNames)
   {
     arrayPaths.push_back(k_InputAttrMatPath.createChildPath(name));
   }
@@ -335,7 +335,7 @@ TEST_CASE("SimplnxCore::ExtractVertexGeometry: Move cell data arrays with mask",
   Arguments args;
 
   MultiArraySelectionParameter::ValueType arrayPaths;
-  for(const auto& name : KCopyMoveArrayNames)
+  for(const auto& name : k_CopyMoveArrayNames)
   {
     arrayPaths.push_back(k_InputAttrMatPath.createChildPath(name));
   }

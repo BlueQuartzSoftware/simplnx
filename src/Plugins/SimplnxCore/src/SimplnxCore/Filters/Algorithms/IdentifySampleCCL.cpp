@@ -48,9 +48,11 @@ using namespace nx::core;
 #if SIMPLNX_BUILD_TESTS
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Per-thread controls observe slices and inject allocation or diagnostic failures.
 thread_local IdentifySampleSliceObserverForTesting IdentifySampleSliceObserver;
 thread_local IdentifySampleExtraAllocationControlForTesting IdentifySampleExtraAllocationControl;
 thread_local IdentifySampleDiagnosticControlForTesting IdentifySampleDiagnosticControl;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 void ObserveIdentifySampleSlice(const IDataArray* mask, IdentifySampleSliceEventForTesting event, usize values, usize elementBytes, bool success) noexcept
 {

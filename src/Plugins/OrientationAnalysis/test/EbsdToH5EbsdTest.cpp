@@ -27,25 +27,23 @@ using namespace H5Support;
 namespace
 {
 
-std::string SOutputFilePath;
-
 const herr_t k_GroupDoesNotExist = -5;
 const herr_t k_DatasetDoesNotExist = -10;
 
-herr_t ValidateGroupPath(const char* groupPath)
+herr_t ValidateGroupPath(const std::string& outputFilePath, const char* groupPath)
 {
   UNSCOPED_INFO(fmt::format("Validating Group: /{}", groupPath));
-  hid_t outFileId = H5Utilities::openFile(SOutputFilePath, true);
+  hid_t outFileId = H5Utilities::openFile(outputFilePath, true);
   H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
 
   return (H5Utilities::objectExists(outFileId, groupPath) ? 1 : k_GroupDoesNotExist);
 }
 
-herr_t ValidateDataset(hid_t exemplarFileId, const char* datasetPath)
+herr_t ValidateDataset(const std::string& outputFilePath, hid_t exemplarFileId, const char* datasetPath)
 {
   UNSCOPED_INFO(fmt::format("Validating Dataset: /{}", datasetPath));
 
-  hid_t outFileId = H5Utilities::openFile(SOutputFilePath, true);
+  hid_t outFileId = H5Utilities::openFile(outputFilePath, true);
   H5ScopedFileSentinel scopedFileSentinel(outFileId, true);
 
   if(!H5Utilities::objectExists(outFileId, datasetPath))
@@ -135,18 +133,18 @@ herr_t ValidateDataset(hid_t exemplarFileId, const char* datasetPath)
   Operator function for H5Ovisit.  This function prints the
   name and type of the object passed to it.
  ************************************************************/
-herr_t VisitorFunction(hid_t locId, const char* name, const H5O_info_t* info, void* /*operatorData*/)
+herr_t VisitorFunction(hid_t locId, const char* name, const H5O_info_t* info, void* operatorData)
 {
   herr_t status = 0;
 
   switch(info->type)
   {
   case H5O_TYPE_GROUP:
-    status = ValidateGroupPath(name);
+    status = ValidateGroupPath(*static_cast<const std::string*>(operatorData), name);
     REQUIRE(status >= 1);
     break;
   case H5O_TYPE_DATASET:
-    status = ValidateDataset(locId, name);
+    status = ValidateDataset(*static_cast<const std::string*>(operatorData), locId, name);
     REQUIRE(status >= 0);
     break;
   case H5O_TYPE_NAMED_DATATYPE:
@@ -161,7 +159,7 @@ herr_t VisitorFunction(hid_t locId, const char* name, const H5O_info_t* info, vo
  * @param fileName
  * @return
  */
-int TraverseFile(const std::string& fileName)
+int TraverseFile(const std::string& fileName, std::string& outputFilePath)
 {
   /*
    * Open file
@@ -171,7 +169,7 @@ int TraverseFile(const std::string& fileName)
   /*
    * Begin iteration using H5Ovisit
    */
-  herr_t status = H5Ovisit(file, H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, nullptr);
+  herr_t status = H5Ovisit(file, H5_INDEX_NAME, H5_ITER_NATIVE, VisitorFunction, &outputFilePath);
   REQUIRE(status >= 0);
 
   /*
@@ -195,15 +193,15 @@ const std::string k_InputPath = fmt::format("{}/Small_IN100", unit_test::k_TestF
 const std::string k_FilePrefix = "Slice_";
 const std::string k_FileSuffix;
 const std::string k_FileExtension = ".ang";
-GeneratedFileListParameter::ValueType KFileListInfo = {.start_index = k_StartIndex,
-                                                       .end_index = k_EndIndex,
-                                                       .increment_index = k_IncrementIndex,
-                                                       .padding_digits = k_PaddingDigits,
-                                                       .ordering = k_Ordering,
-                                                       .input_path = k_InputPath,
-                                                       .file_prefix = k_FilePrefix,
-                                                       .file_suffix = k_FileSuffix,
-                                                       .file_extension = k_FileExtension};
+const GeneratedFileListParameter::ValueType k_FileListInfo = {.start_index = k_StartIndex,
+                                                              .end_index = k_EndIndex,
+                                                              .increment_index = k_IncrementIndex,
+                                                              .padding_digits = k_PaddingDigits,
+                                                              .ordering = k_Ordering,
+                                                              .input_path = k_InputPath,
+                                                              .file_prefix = k_FilePrefix,
+                                                              .file_suffix = k_FileSuffix,
+                                                              .file_extension = k_FileExtension};
 
 } // namespace
 
@@ -218,7 +216,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd", "[OrientationAnalysis][EbsdToH5Eb
   REQUIRE(fs::exists(inputPath));
 
   // Set the global variable, so we have access to it later
-  SOutputFilePath = fmt::format("{}/ebsd_to_h5ebsd_test.h5ebsd", unit_test::k_BinaryTestOutputDir);
+  std::string outputFilePath = fmt::format("{}/ebsd_to_h5ebsd_test.h5ebsd", unit_test::k_BinaryTestOutputDir);
 
   // Instantiate the filter, a DataStructure object and an Arguments Object
   EbsdToH5EbsdFilter filter;
@@ -230,8 +228,8 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd", "[OrientationAnalysis][EbsdToH5Eb
   args.insertOrAssign(EbsdToH5EbsdFilter::k_ZSpacing_Key, std::make_any<Float32ParameterType::ValueType>(0.25F));
   args.insertOrAssign(EbsdToH5EbsdFilter::k_StackingOrder_Key, std::make_any<ChoicesParameter::ValueType>(k_HighToLow));
   args.insertOrAssign(EbsdToH5EbsdFilter::k_ReferenceFrame_Key, std::make_any<ChoicesParameter::ValueType>(nx::core::ebsd_to_h5_ebsd_input_constants::k_Edax));
-  args.insertOrAssign(EbsdToH5EbsdFilter::k_OutputPath_Key, std::make_any<FileSystemPathParameter::ValueType>(fs::path(SOutputFilePath)));
-  args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, std::make_any<GeneratedFileListParameter::ValueType>(KFileListInfo));
+  args.insertOrAssign(EbsdToH5EbsdFilter::k_OutputPath_Key, std::make_any<FileSystemPathParameter::ValueType>(fs::path(outputFilePath)));
+  args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, std::make_any<GeneratedFileListParameter::ValueType>(k_FileListInfo));
 
   // Preflight the filter and check result
   auto preflightResult = filter.preflight(dataStructure, args);
@@ -241,7 +239,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd", "[OrientationAnalysis][EbsdToH5Eb
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
-  ::TraverseFile(k_ExemplarFilePath);
+  ::TraverseFile(k_ExemplarFilePath, outputFilePath);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -275,7 +273,7 @@ TEST_CASE("OrientationAnalysis::EbsdToH5Ebsd: Cancellation before publication pr
       args.insertOrAssign(EbsdToH5EbsdFilter::k_StackingOrder_Key, std::make_any<ChoicesParameter::ValueType>(k_HighToLow));
       args.insertOrAssign(EbsdToH5EbsdFilter::k_ReferenceFrame_Key, std::make_any<ChoicesParameter::ValueType>(nx::core::ebsd_to_h5_ebsd_input_constants::k_Edax));
       args.insertOrAssign(EbsdToH5EbsdFilter::k_OutputPath_Key, std::make_any<FileSystemPathParameter::ValueType>(outputPath));
-      args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, std::make_any<GeneratedFileListParameter::ValueType>(KFileListInfo));
+      args.insertOrAssign(EbsdToH5EbsdFilter::k_InputFileListInfo_Key, std::make_any<GeneratedFileListParameter::ValueType>(k_FileListInfo));
 
       auto preflightResult2 = filter.preflight(dataStructure, args).output_actions;
       SIMPLNX_RESULT_REQUIRE_VALID(preflightResult2);

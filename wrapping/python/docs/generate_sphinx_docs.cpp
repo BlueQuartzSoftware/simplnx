@@ -30,6 +30,7 @@ using namespace nx::core;
 namespace
 {
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) main() fills this table before any page is generated.
 std::map<nx::core::Uuid, std::string> ParameterNamesByUuid;
 
 const std::string k_WebServerAddress = "https://www.dream3d.io/nx_reference_manual";

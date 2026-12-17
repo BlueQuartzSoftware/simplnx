@@ -12,7 +12,6 @@ using namespace nx::core;
 
 namespace
 {
-fs::path KBaseDataFilePath = fs::path(fmt::format("{}/remove_flagged_elements_data/remove_flagged_triangles_data.dream3d", nx::core::unit_test::k_TestFilesDir));
 
 constexpr StringLiteralType k_RegionIdsName = "Region Ids";
 constexpr StringLiteralType k_FaceNormalsName = "Face Normals";
@@ -29,12 +28,14 @@ const DataPath k_ExemplarReducedGeomPath({"ExemplarReducedGeometry"});
 
 TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Test Algorithm", "[SimplnxCore][RemoveFlaggedTrianglesFilter]")
 {
+  const fs::path baseDataFilePath = fs::path(fmt::format("{}/remove_flagged_elements_data/remove_flagged_triangles_data.dream3d", nx::core::unit_test::k_TestFilesDir));
+
   unit_test::LoadPlugins();
 
   const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "remove_flagged_elements_data.tar.gz", "remove_flagged_elements_data");
 
   // Load DataStructure containing the base geometry and an exemplar cleaned geometry
-  DataStructure dataStructure = unit_test::LoadDataStructure(KBaseDataFilePath);
+  DataStructure dataStructure = unit_test::LoadDataStructure(baseDataFilePath);
 
   {
     // Instantiate the filter and an Arguments Object
