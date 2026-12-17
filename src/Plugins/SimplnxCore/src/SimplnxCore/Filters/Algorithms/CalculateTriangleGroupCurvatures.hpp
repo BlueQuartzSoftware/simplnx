@@ -65,6 +65,7 @@ public:
 
   /**
    * @brief Fits curvature to the selected triangle group.
+   * A triangle without a usable tangent frame gets NaN in every requested output and contributes to the filter warning.
    * @pre The neighborhood ring count is at least 1; triangle and output selections are valid.
    */
   void operator()() const;

@@ -2,6 +2,8 @@
 
 #include "SimplnxCore/Filters/Algorithms/FeatureFaceCurvature.hpp"
 #include "SimplnxCore/Filters/FeatureFaceCurvatureFilter.hpp"
+#include "SimplnxCore/Filters/TriangleCentroidFilter.hpp"
+#include "SimplnxCore/Filters/TriangleNormalFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/Core/Application.hpp"
@@ -13,6 +15,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -505,7 +508,8 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Patch solvability", "[Simpln
   std::vector<PatchSampleType> samples(spread.begin(), spread.begin() + static_cast<std::ptrdiff_t>(nonSeedCount + 1));
   if(duplicateSeed)
   {
-    samples.push_back(spread[0]);
+    // The duplicate provides neither a tangent direction nor a usable row.
+    samples.insert(samples.begin() + 1, spread[0]);
   }
 
   const DataStructure dataStructure = ExecutePatchFit(samples, useNormals, optionalOutputs);
@@ -566,6 +570,28 @@ DataPath CurvatureOutputPath(usize index)
   return k_MeshFacePath.createChildPath("Output" + std::to_string(index));
 }
 
+Arguments CurvatureArguments(bool optionalOutputs)
+{
+  Arguments args;
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_TriangleGeomPath_Key, std::make_any<DataPath>(k_MeshGeomPath));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceAttribMatrixPath_Key, std::make_any<DataPath>(k_MeshFacePath));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_NeighborhoodRing_Key, std::make_any<int32>(1));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_UseFaceNormals_Key, std::make_any<bool>(true));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputePrincipalDirection_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeGaussianCurvature_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeMeanCurvaturePath_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeWeingartenMatrix_Key, std::make_any<bool>(optionalOutputs));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceLabelsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Labels")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FeatureFaceIdsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Ids")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceNormalsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Normals")));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceCentroidsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Centroids")));
+  for(usize i = 0; i < k_CurvatureOutputKeys.size(); ++i)
+  {
+    args.insertOrAssign(k_CurvatureOutputKeys[i], std::make_any<DataPath>(CurvatureOutputPath(i)));
+  }
+  return args;
+}
+
 Arguments CreateCurvatureFixture(DataStructure& dataStructure, bool incidence, bool optionalOutputs, bool neighbors = false)
 {
   auto* geometryPtr = TriangleGeom::Create(dataStructure, "Triangles");
@@ -608,24 +634,7 @@ Arguments CreateCurvatureFixture(DataStructure& dataStructure, bool incidence, b
   {
     CreateSupportData(dataStructure, SupportKind::FaceNeighbors, {{}, {}, {}, {}, {}, {}, {}, {}, {}});
   }
-  Arguments args;
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_TriangleGeomPath_Key, std::make_any<DataPath>(k_MeshGeomPath));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceAttribMatrixPath_Key, std::make_any<DataPath>(k_MeshFacePath));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_NeighborhoodRing_Key, std::make_any<int32>(1));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_UseFaceNormals_Key, std::make_any<bool>(true));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputePrincipalDirection_Key, std::make_any<bool>(optionalOutputs));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeGaussianCurvature_Key, std::make_any<bool>(optionalOutputs));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeMeanCurvaturePath_Key, std::make_any<bool>(optionalOutputs));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputeWeingartenMatrix_Key, std::make_any<bool>(optionalOutputs));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceLabelsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Labels")));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FeatureFaceIdsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Ids")));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceNormalsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Normals")));
-  args.insertOrAssign(FeatureFaceCurvatureFilter::k_FaceCentroidsPath_Key, std::make_any<DataPath>(k_MeshFacePath.createChildPath("Centroids")));
-  for(usize i = 0; i < k_CurvatureOutputKeys.size(); ++i)
-  {
-    args.insertOrAssign(k_CurvatureOutputKeys[i], std::make_any<DataPath>(CurvatureOutputPath(i)));
-  }
-  return args;
+  return CurvatureArguments(optionalOutputs);
 }
 
 Result<> RunCurvature(DataStructure& dataStructure, bool cancelled)
@@ -789,6 +798,125 @@ void CheckCurvatureSuccess(bool incidence, bool cancelled, bool optionalOutputs,
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: closed cube tangent frames", "[SimplnxCore][FeatureFaceCurvatureFilter]")
+{
+  // In #1819 the first neighbor of triangle 2 lies directly below it. Swapping the bottom
+  // triangles puts a usable neighbor first without changing the surface or the seed.
+  const bool reorder = GENERATE(false, true);
+  const bool useNormals = GENERATE(false, true);
+  CAPTURE(reorder, useNormals);
+  constexpr std::array<float32, 24> k_Vertices = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1};
+  std::array<SupportIndexType, 36> indices = {0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7};
+  if(reorder)
+  {
+    std::swap_ranges(indices.begin(), indices.begin() + 3, indices.begin() + 3);
+  }
+
+  DataStructure data;
+  auto* geometryPtr = TriangleGeom::Create(data, "Triangles");
+  REQUIRE(geometryPtr != nullptr);
+  auto* faceDataPtr = AttributeMatrix::Create(data, "FaceData", {12}, geometryPtr->getId());
+  REQUIRE(faceDataPtr != nullptr);
+  geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
+  auto& vertices = CreateSupportFixtureArray<float32>(data, k_MeshGeomPath.createChildPath("Vertices"), 8, 3, geometryPtr->getId());
+  auto& faces = CreateSupportFixtureArray<SupportIndexType>(data, k_MeshGeomPath.createChildPath("Faces"), 12, 3, geometryPtr->getId());
+  const auto vertexWrite = vertices.getDataStoreRef().copyFromBuffer(0, {k_Vertices.data(), k_Vertices.size()});
+  SIMPLNX_RESULT_REQUIRE_VALID(vertexWrite);
+  const auto faceWrite = faces.getDataStoreRef().copyFromBuffer(0, {indices.data(), indices.size()});
+  SIMPLNX_RESULT_REQUIRE_VALID(faceWrite);
+  geometryPtr->setVertices(vertices);
+  geometryPtr->setFaceList(faces);
+  auto& labels = CreateSupportFixtureArray<int32>(data, k_MeshFacePath.createChildPath("Labels"), 12, 2, faceDataPtr->getId());
+  CreateSupportFixtureArray<int32>(data, k_MeshFacePath.createChildPath("Ids"), 12, 1, faceDataPtr->getId()).fill(1);
+  for(usize t = 0; t < 12; ++t)
+  {
+    labels.setComponent(t, 0, -1);
+    labels.setComponent(t, 1, 1);
+  }
+
+  Arguments normalArgs;
+  normalArgs.insertOrAssign(TriangleNormalFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(k_MeshGeomPath));
+  normalArgs.insertOrAssign(TriangleNormalFilter::k_SurfaceMeshTriangleNormalsArrayName_Key, std::make_any<std::string>("Normals"));
+  const auto normals = TriangleNormalFilter().execute(data, normalArgs);
+  SIMPLNX_RESULT_REQUIRE_VALID(normals.result);
+  Arguments centroidArgs;
+  centroidArgs.insertOrAssign(TriangleCentroidFilter::k_TriGeometryDataPath_Key, std::make_any<DataPath>(k_MeshGeomPath));
+  centroidArgs.insertOrAssign(TriangleCentroidFilter::k_CentroidsArrayName_Key, std::make_any<std::string>("Centroids"));
+  const auto centroids = TriangleCentroidFilter().execute(data, centroidArgs);
+  SIMPLNX_RESULT_REQUIRE_VALID(centroids.result);
+
+  auto args = CurvatureArguments(false);
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_NeighborhoodRing_Key, std::make_any<int32>(2));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_UseFaceNormals_Key, std::make_any<bool>(useNormals));
+  args.insertOrAssign(FeatureFaceCurvatureFilter::k_ComputePrincipalDirection_Key, std::make_any<bool>(true));
+  const auto result = FeatureFaceCurvatureFilter().execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CHECK(result.result.warnings().empty());
+
+  for(usize i : {0, 1})
+  {
+    const auto* curvaturePtr = data.getDataAs<Float64ArrayType>(CurvatureOutputPath(i));
+    REQUIRE(curvaturePtr != nullptr);
+    REQUIRE(curvaturePtr->getSize() == 12);
+    for(float64 value : *curvaturePtr)
+    {
+      CHECK(std::isfinite(value));
+    }
+  }
+
+  // A cube has no unique smooth curvature at its edges. Each fit must still give
+  // finite curvatures and an orthonormal pair in the plane of its triangle.
+  const auto* firstPtr = data.getDataAs<Float64ArrayType>(CurvatureOutputPath(5));
+  const auto* secondPtr = data.getDataAs<Float64ArrayType>(CurvatureOutputPath(6));
+  REQUIRE(firstPtr != nullptr);
+  REQUIRE(secondPtr != nullptr);
+  REQUIRE(firstPtr->getSize() == 36);
+  REQUIRE(secondPtr->getSize() == 36);
+  for(usize t = 0; t < 12; ++t)
+  {
+    CAPTURE(t);
+    const Float64Vec3Type first = {(*firstPtr)[3 * t], (*firstPtr)[3 * t + 1], (*firstPtr)[3 * t + 2]};
+    const Float64Vec3Type second = {(*secondPtr)[3 * t], (*secondPtr)[3 * t + 1], (*secondPtr)[3 * t + 2]};
+    constexpr std::array<usize, 6> k_NormalAxes = {2, 2, 1, 0, 1, 0};
+    CHECK(first.magnitude() == Approx(1.0).epsilon(1.0e-12));
+    CHECK(second.magnitude() == Approx(1.0).epsilon(1.0e-12));
+    CHECK(first.dot(second) == Approx(0.0).margin(1.0e-12));
+    CHECK(first[k_NormalAxes[t / 2]] == 0.0);
+    CHECK(second[k_NormalAxes[t / 2]] == 0.0);
+  }
+}
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: undefined tangent frame", "[SimplnxCore][FeatureFaceCurvatureFilter]")
+{
+  DataStructure data;
+  const auto args = CreateCurvatureFixture(data, false, true);
+  usize expectedCount = 1;
+  SECTION("Zero seed normal")
+  {
+    auto* normalsPtr = data.getDataAs<Float64ArrayType>(k_MeshFacePath.createChildPath("Normals"));
+    REQUIRE(normalsPtr != nullptr);
+    normalsPtr->setComponent(0, 2, 0.0);
+  }
+  SECTION("All neighbors lie along the normal")
+  {
+    expectedCount = 9;
+    auto* centroidsPtr = data.getDataAs<Float64ArrayType>(k_MeshFacePath.createChildPath("Centroids"));
+    REQUIRE(centroidsPtr != nullptr);
+    for(usize t = 0; t < 9; ++t)
+    {
+      centroidsPtr->setComponent(t, 0, 0.0);
+      centroidsPtr->setComponent(t, 1, 0.0);
+      centroidsPtr->setComponent(t, 2, static_cast<float64>(t));
+    }
+  }
+  const auto result = FeatureFaceCurvatureFilter().execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CheckSeedFit(data, true, false);
+  REQUIRE(result.result.warnings().size() == 1);
+  CHECK(result.result.warnings().front().code == -58401);
+  CHECK(result.result.warnings().front().message.find(fmt::format("{} of 9 triangles", expectedCount)) != std::string::npos);
+}
 
 TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: support ownership", "[SimplnxCore][FeatureFaceCurvatureFilter]")
 {
