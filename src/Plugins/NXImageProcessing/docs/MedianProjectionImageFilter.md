@@ -18,7 +18,7 @@ The input array must be single-component (scalar) and one of the supported types
 
 ## Algorithm
 
-The filter reduces each input pencil along the selected X, Y, or Z axis and writes one value to the corresponding slot in the collapsed image. In-memory and three-dimensional inputs use axis-aware slab staging. For a true two-dimensional image with an out-of-core endpoint, fitting Y pencils are read in bounded rectangular X tiles and gathered through at most eight fixed-budget worker pencils before upper-middle `nth_element`. If one pencil is larger than the 64 MiB working-memory budget, it is reduced with bounded external sorting, and a strided Y pencil is first transposed into generic out-of-core temporary storage. All datastore transfers are bulk operations.
+The filter reduces each input pencil along the selected X, Y, or Z axis and writes one value to the corresponding slot in the collapsed image. The filter processes in-memory input directly when the output is also in memory. For other storage, it stages data in slabs aligned with the projection axis. For a true two-dimensional image with an out-of-core endpoint, fitting Y pencils are read in bounded rectangular X tiles and gathered through at most eight fixed-budget worker pencils before upper-middle `nth_element`. If one pencil is larger than the 64 MiB working-memory budget, it is reduced with bounded external sorting, and a strided Y pencil is first transposed into generic out-of-core temporary storage. All datastore transfers are bulk operations.
 
 % Auto generated parameter table will be inserted here
 
