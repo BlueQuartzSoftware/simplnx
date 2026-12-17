@@ -470,6 +470,55 @@ private:
 #endif
 } // namespace
 
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Large integer median across grouping modes", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  using FilterType = ComputeArrayStatisticsFilter;
+  using RangeType = ComputeArrayStatistics::FeatureIdRangeControls;
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const auto [grouped, range] = GENERATE(table<bool, RangeType>({{false, RangeType::None}, {true, RangeType::None}, {true, RangeType::ShrinkToFit}}));
+  CAPTURE(scenario, grouped, range);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Values", {2}, {1});
+  REQUIRE(valuesPtr != nullptr);
+  // A median alone must not add the two values in Int32. Standard deviation requires the mean even if it is not an output.
+  const bool withDeviation = GENERATE(false, true);
+  CAPTURE(withDeviation);
+  (*valuesPtr)[0] = withDeviation ? 2 : 2000000000;
+  (*valuesPtr)[1] = withDeviation ? 5 : 2000000000;
+  FilterType filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_FindLength_Key, std::make_any<bool>(true));
+  args.insertOrAssign(FilterType::k_FindMedian_Key, std::make_any<bool>(true));
+  args.insertOrAssign(FilterType::k_FindStdDeviation_Key, std::make_any<bool>(withDeviation));
+  args.insertOrAssign(FilterType::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Values"})));
+  args.insertOrAssign(FilterType::k_DestinationAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Statistics"})));
+  if(grouped)
+  {
+    auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Ids", {2}, {1});
+    REQUIRE(idsPtr != nullptr);
+    idsPtr->fill(1);
+    args.insertOrAssign(FilterType::k_ComputeByIndex_Key, std::make_any<bool>(true));
+    args.insertOrAssign(FilterType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Ids"})));
+    args.insertOrAssign(FilterType::k_RangeType_Key, std::make_any<ChoicesParameter::ValueType>(to_underlying(range)));
+  }
+
+  const auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Statistics", "Median"}));
+  REQUIRE(mediansPtr != nullptr);
+  const usize index = grouped && range == RangeType::None ? 1 : 0;
+  REQUIRE(mediansPtr->getNumberOfTuples() == index + 1);
+  CHECK((*mediansPtr)[index] == (withDeviation ? 3.5F : 2000000000.0F));
+  if(withDeviation)
+  {
+    const auto* deviationsPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Statistics", "StandardDeviation"}));
+    REQUIRE(deviationsPtr != nullptr);
+    REQUIRE(deviationsPtr->getNumberOfTuples() == index + 1);
+    CHECK((*deviationsPtr)[index] == 1.5F);
+  }
+}
+
 TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Direct and Scanline mask grouping parity", "[SimplnxCore][ComputeArrayStatisticsFilter]")
 {
   unit_test::LoadPlugins();

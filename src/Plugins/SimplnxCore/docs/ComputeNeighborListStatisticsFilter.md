@@ -18,11 +18,16 @@ The user can independently enable any combination of:
 - **Minimum** -- smallest value in the list.
 - **Maximum** -- largest value in the list.
 - **Mean** -- arithmetic mean of the list.
-- **Median** -- median of the list.
+- **Median** -- the middle value of the sorted list, or the average of the two middle values
+  for an even count. For example, the median of *1, 1, 2, 2* is *1.5*. An empty list returns *0*.
 - **Standard Deviation** -- sample standard deviation of the list.
 - **Summation** -- sum of all values in the list.
 
 Output statistics inherit the units of the input list (e.g., degrees for a misorientation list, dimensionless count for a neighbor count list).
+
+The filter uses 64-bit arithmetic to avoid overflow when averaging the two middle values.
+The **Median** array stores 32-bit floating-point values. Large integers and high-precision
+inputs can round, and a result beyond the output range can become infinity.
 
 ### Required Input Sources
 
