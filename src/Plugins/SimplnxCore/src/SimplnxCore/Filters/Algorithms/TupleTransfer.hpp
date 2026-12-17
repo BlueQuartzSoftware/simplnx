@@ -597,7 +597,7 @@ struct SurfaceNetsTransferData
 
 /**
  * @class AbstractTupleTransfer
- * @brief Defines cell-to-face and feature-to-face tuple transfer operations.
+ * @brief Defines tuple transfers from cells or features to faces and from triangles to sampled vertices.
  *
  * Each destination face stores side zero components followed by side one
  * components. Direct methods use unchecked per-value store access and cannot
@@ -707,8 +707,11 @@ private:
 
 /**
  * @class TransferTuple
- * @brief Transfers typed cell tuples to two-sided face tuples.
+ * @brief Transfers cell tuples to two-sided faces or triangle tuples to sampled vertices.
  * @tparam T Specifies source and destination value type.
+ *
+ * PointSampleTriangleGeometryFilter copies one triangle tuple to each sampled vertex.
+ * The source and destination have the same number of components for this operation.
  *
  * Direct methods use unchecked per-value access. Batch methods validate source
  * indexes, destination runs, and component shapes before checked bulk I/O.
