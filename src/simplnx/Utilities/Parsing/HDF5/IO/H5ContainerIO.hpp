@@ -74,7 +74,7 @@ public:
    * @param childName Identifies the child dataset.
    * @return Dataset wrapper, or an invalid wrapper when this container is invalid.
    *
-   * The physical dataset is created by a later write operation.
+   * The writer inherits this container's file path for diagnostics. A later write creates the physical dataset.
    */
   H5DatasetIO createDataset(const std::string& childName);
 
@@ -83,7 +83,7 @@ public:
    * @param childName Identifies the child dataset.
    * @return Dataset wrapper, or null when this container is invalid.
    *
-   * The physical dataset is created by a later write operation.
+   * The writer inherits this container's file path for diagnostics. A later write creates the physical dataset.
    */
   std::shared_ptr<H5DatasetIO> createDatasetPtr(const std::string& childName);
 
