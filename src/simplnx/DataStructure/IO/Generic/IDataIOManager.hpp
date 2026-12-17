@@ -230,7 +230,7 @@ public:
    * FileIdentity::FromHdf5() and FileIdentity::sameFileAndContents(), before you read any layout or dataset from it.
    * On a mismatch, leave the readers detached and report a warning.
    */
-  virtual WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPaths& /*paths*/, const std::filesystem::path& /*file*/, const FileIdentity& /*target*/,
+  virtual WarningCollectionType onReattach(const DataStructure& /*data*/, const WrittenObjectPathsType& /*paths*/, const std::filesystem::path& /*file*/, const FileIdentity& /*target*/,
                                            const FileIdentity& /*finalIdentity*/)
   {
     return {};

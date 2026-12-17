@@ -58,7 +58,7 @@ bool SameSizeAndTimes(const FileIdentity& first, const FileIdentity& second) noe
 }
 } // namespace
 
-Result<FileIdentity> FileIdentity::FromHandle(NativeHandle handle)
+Result<FileIdentity> FileIdentity::FromHandle(NativeHandleType handle)
 {
   FileIdentity identity;
 #ifdef _WIN32
@@ -145,12 +145,12 @@ Result<FileIdentity> FileIdentity::FromHdf5(hid_t fileId)
   {
     return MakeErrorResult<FileIdentity>(k_DriverUnsupported, "Only the HDF5 sec2 driver supports this file identity check.");
   }
-  void* descriptor = nullptr;
-  if(H5Fget_vfd_handle(fileId, H5P_DEFAULT, &descriptor) < 0 || descriptor == nullptr)
+  void* descriptorPtr = nullptr;
+  if(H5Fget_vfd_handle(fileId, H5P_DEFAULT, &descriptorPtr) < 0 || descriptorPtr == nullptr)
   {
     return MakeErrorResult<FileIdentity>(k_HandleUnavailable, "Could not get the open HDF5 file's descriptor.");
   }
-  const int fd = *static_cast<int*>(descriptor);
+  const int fd = *static_cast<int*>(descriptorPtr);
 #ifdef _WIN32
   const auto handle = _get_osfhandle(fd);
   if(handle == -1)

@@ -188,7 +188,7 @@ public:
   {
   }
 
-  Result<> copyIntoBuffer(usize, nonstd::span<int32>) const override
+  Result<> copyIntoBuffer(usize /*startIndex*/, nonstd::span<int32> /*buffer*/) const override
   {
     throw StaleFileError("input.h5", "Grains", true);
   }
@@ -203,7 +203,7 @@ public:
   {
   }
 
-  VectorType getList(int32) const override
+  VectorType getList(int32 /*grainId*/) const override
   {
     throw StaleFileError("input.h5", "Neighbors", true);
   }
@@ -220,7 +220,8 @@ Result<> ApplyCopyAction(DataStructure& data, const DataPath& source, const Data
 class StaleSourceFilter : public ThrowingFilter
 {
 protected:
-  Result<> executeImpl(DataStructure&, const Arguments&, const PipelineFilter*, const MessageHandler&, const std::atomic_bool&, const ExecutionContext&) const override
+  Result<> executeImpl(DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
+                       const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
   {
     throw StaleFileError("input.h5", "Grains", true);
   }
@@ -757,11 +758,11 @@ TEST_CASE("IFilter: Preserve the identity error of a stale array", "[simplnx][IF
 TEST_CASE("IFilter: A copy action reports a stale source instead of dropping it", "[simplnx][IFilter][FileIdentity]")
 {
   DataStructure data;
-  auto* outer = DataGroup::Create(data, "Outer");
-  REQUIRE(outer != nullptr);
-  auto* inner = DataGroup::Create(data, "Inner", outer->getId());
-  REQUIRE(inner != nullptr);
-  REQUIRE(DataArray<int32>::Create(data, "Grains", std::make_shared<StaleNumericStore>(), inner->getId()) != nullptr);
+  auto* outerPtr = DataGroup::Create(data, "Outer");
+  REQUIRE(outerPtr != nullptr);
+  auto* innerPtr = DataGroup::Create(data, "Inner", outerPtr->getId());
+  REQUIRE(innerPtr != nullptr);
+  REQUIRE(DataArray<int32>::Create(data, "Grains", std::make_shared<StaleNumericStore>(), innerPtr->getId()) != nullptr);
 
   // Copying the outer group copies the nested array, whose read throws during the transfer.
   const auto result = ApplyCopyAction(data, DataPath({"Outer"}), DataPath({"Copy"}));

@@ -195,7 +195,7 @@ public:
    * @return Object ID to its first written HDF5 path. The reference is valid until this writer writes again or is
    * destroyed.
    */
-  [[nodiscard]] const WrittenObjectPaths& getWrittenObjectPaths() const noexcept;
+  [[nodiscard]] const WrittenObjectPathsType& getWrittenObjectPaths() const noexcept;
 
   /**
    * @brief Tests whether an object is a connectivity cache that this writer omits.
@@ -239,7 +239,7 @@ protected:
 
 private:
   WriteOptions m_WriteOptions;
-  WrittenObjectPaths m_IdMap;
+  WrittenObjectPathsType m_IdMap;
   std::set<DataObject::IdType> m_OmittedConnectivityIds;
   std::shared_ptr<DataIOManager> m_IOManager;
 };

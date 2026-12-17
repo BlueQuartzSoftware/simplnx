@@ -14,5 +14,5 @@ namespace nx::core
  * NeighborList's counts dataset is not listed: its list dataset names it in the "Linked NumNeighbors Dataset"
  * attribute.
  */
-using WrittenObjectPaths = std::map<DataObject::IdType, std::string>;
+using WrittenObjectPathsType = std::map<DataObject::IdType, std::string>;
 } // namespace nx::core
