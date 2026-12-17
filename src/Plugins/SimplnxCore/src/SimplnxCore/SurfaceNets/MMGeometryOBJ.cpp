@@ -101,11 +101,6 @@ MMGeometryOBJ::~MMGeometryOBJ()
 {
 }
 
-MMGeometryOBJ::MMGeometryOBJ(const MMGeometryOBJ&) = default;
-MMGeometryOBJ::MMGeometryOBJ(MMGeometryOBJ&&) noexcept = default;
-MMGeometryOBJ& MMGeometryOBJ::operator=(const MMGeometryOBJ&) = default;
-MMGeometryOBJ& MMGeometryOBJ::operator=(MMGeometryOBJ&&) noexcept = default;
-
 std::vector<int> MMGeometryOBJ::labels()
 {
   return m_surfaceNet->labels();

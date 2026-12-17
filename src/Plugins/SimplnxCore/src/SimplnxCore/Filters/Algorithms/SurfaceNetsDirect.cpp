@@ -17,7 +17,6 @@
 
 #include "SimplnxCore/SurfaceNets/MMCellFlag.h"
 #include "SimplnxCore/SurfaceNets/MMCellMap.h"
-#include "SimplnxCore/SurfaceNets/MMGeometryOBJ.h"
 #include "SimplnxCore/SurfaceNets/MMSurfaceNet.h"
 
 #include <fmt/format.h>
