@@ -12,7 +12,7 @@ A vertex is kept when its X, Y, and Z coordinates all fall within the box. The t
 
 Unlike cropping an **Image Geometry**, it is not known until run time how many vertices will survive the crop. Therefore this **Filter** creates a new **Vertex Geometry** to hold the cropped result rather than modifying the input in place. The user-selected vertex data arrays are copied into the new geometry with the tuples for any discarded vertices removed. The user must supply a name for the cropped geometry; all other copied objects keep the same names as in the original source.
 
-*Note:* Because the number of surviving vertices cannot be known before run time, the new **Vertex Geometry** and all associated vertex data to be copied are initialized to size 0 and then grown to the final size during execution.
+*Note:* Preflight sizes the new **Vertex Geometry** and its vertex data arrays to the input vertex count. During execution, the filter resizes them to the number of vertices inside the crop.
 
 ### Related Filters
 
