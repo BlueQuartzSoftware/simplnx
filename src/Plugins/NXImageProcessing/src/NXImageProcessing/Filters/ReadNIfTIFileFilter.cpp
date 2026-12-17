@@ -73,9 +73,11 @@ struct ReadNiftiHeaderCache
   bool use_affine_if_present{true};
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Mutex-protected per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, ReadNiftiHeaderCache> SHeaderCache;
 std::mutex SHeaderCacheMutex;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 namespace nx::core

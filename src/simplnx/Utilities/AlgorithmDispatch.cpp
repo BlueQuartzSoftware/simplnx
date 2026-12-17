@@ -4,12 +4,14 @@
 
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Atomic counters record dispatch selections across executions.
 std::atomic<nx::core::uint64> GInCoreExecutionCount = 0;
 std::atomic<nx::core::uint64> GOutOfCoreExecutionCount = 0;
 std::atomic<nx::core::uint64> GInCoreOnInMemoryStoreExecutionCount = 0;
 std::atomic<nx::core::uint64> GInCoreOnOutOfCoreStoreExecutionCount = 0;
 std::atomic<nx::core::uint64> GOutOfCoreOnInMemoryStoreExecutionCount = 0;
 std::atomic<nx::core::uint64> GOutOfCoreOnOutOfCoreStoreExecutionCount = 0;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 namespace nx::core

@@ -24,11 +24,6 @@ namespace fs = std::filesystem;
 
 namespace
 {
-DataPath FaceDataPath = DataPath({constants::k_TriangleDataContainerName, constants::k_FaceData});
-DataPath FaceLabelsPath = FaceDataPath.createChildPath(constants::k_FaceLabels);
-DataPath AvgQuatsPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_AvgQuats});
-DataPath FeaturePhasesPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_Phases});
-DataPath CrystalStructuresPath = DataPath({constants::k_SmallIN100, constants::k_PhaseData, constants::k_CrystalStructures});
 
 const std::string k_F1s = "F1List_COMPUTED";
 const std::string k_F1spts = "F1sptList_COMPUTED";
@@ -235,6 +230,12 @@ void CheckBoundaryMetricPreservation(bool requireOoc)
 
 TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: Valid Filter Execution", "[OrientationAnalysis][ComputeBoundaryStrengthsFilter]")
 {
+  const DataPath faceDataPath = DataPath({constants::k_TriangleDataContainerName, constants::k_FaceData});
+  const DataPath faceLabelsPath = faceDataPath.createChildPath(constants::k_FaceLabels);
+  const DataPath avgQuatsPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_AvgQuats});
+  const DataPath featurePhasesPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_Phases});
+  const DataPath crystalStructuresPath = DataPath({constants::k_SmallIN100, constants::k_PhaseData, constants::k_CrystalStructures});
+
   unit_test::LoadPlugins();
 
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "feature_boundary_neighbor_slip_transmission_1.tar.gz",
@@ -249,10 +250,10 @@ TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: Valid Filter Exe
 
     // Create default Parameters for the filter.
     args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_Loading_Key, std::make_any<VectorFloat64ParameterType::ValueType>(std::vector<float64>{0, 0, 1}));
-    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(FaceLabelsPath));
-    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(AvgQuatsPath));
-    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(FeaturePhasesPath));
-    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(CrystalStructuresPath));
+    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(faceLabelsPath));
+    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(avgQuatsPath));
+    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(featurePhasesPath));
+    args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(crystalStructuresPath));
     args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_SurfaceMeshF1sArrayName_Key, std::make_any<std::string>(k_F1s));
     args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_SurfaceMeshF1sptsArrayName_Key, std::make_any<std::string>(k_F1spts));
     args.insertOrAssign(ComputeBoundaryStrengthsFilter::k_SurfaceMeshF7sArrayName_Key, std::make_any<std::string>(k_F7s));
@@ -271,10 +272,10 @@ TEST_CASE("OrientationAnalysis::ComputeBoundaryStrengthsFilter: Valid Filter Exe
   WriteTestDataStructure(dataStructure, fs::path(fmt::format("{}/7_0_ComputeBoundaryStrengthsFilter.dream3d", unit_test::k_BinaryTestOutputDir)));
   // #endif
 
-  unit_test::CompareArrays<float32>(dataStructure, FaceDataPath.createChildPath("F1s"), FaceDataPath.createChildPath(k_F1s));
-  unit_test::CompareArrays<float32>(dataStructure, FaceDataPath.createChildPath("F1spts"), FaceDataPath.createChildPath(k_F1spts));
-  unit_test::CompareArrays<float32>(dataStructure, FaceDataPath.createChildPath("F7s"), FaceDataPath.createChildPath(k_F7s));
-  unit_test::CompareArrays<float32>(dataStructure, FaceDataPath.createChildPath("mPrimes"), FaceDataPath.createChildPath(k_MPrimes));
+  unit_test::CompareArrays<float32>(dataStructure, faceDataPath.createChildPath("F1s"), faceDataPath.createChildPath(k_F1s));
+  unit_test::CompareArrays<float32>(dataStructure, faceDataPath.createChildPath("F1spts"), faceDataPath.createChildPath(k_F1spts));
+  unit_test::CompareArrays<float32>(dataStructure, faceDataPath.createChildPath("F7s"), faceDataPath.createChildPath(k_F7s));
+  unit_test::CompareArrays<float32>(dataStructure, faceDataPath.createChildPath("mPrimes"), faceDataPath.createChildPath(k_MPrimes));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

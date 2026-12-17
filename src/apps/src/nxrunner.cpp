@@ -181,6 +181,7 @@ private:
   std::fstream m_LogStream;
 };
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Every command writes to this one output stream and its optional log file.
 CliStream CliOut;
 
 /**

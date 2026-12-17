@@ -19,7 +19,7 @@ PYBIND11_MODULE(orientationanalysis, mod)
 
   auto& internals = Internals::Instance();
 
-  const auto* pluginPtr = internals.addPlugin<OrientationAnalysisPlugin>();
+  internals.addPlugin<OrientationAnalysisPlugin>();
 
   auto h5EbsdReaderParameter = SIMPLNX_PY_BIND_PARAMETER(mod, ReadH5EbsdFileParameter, "ReadH5EbsdFileParameter");
   auto oemEbsdScanSelectionParameter = SIMPLNX_PY_BIND_PARAMETER(mod, OEMEbsdScanSelectionParameter, "OEMEbsdScanSelectionParameter");

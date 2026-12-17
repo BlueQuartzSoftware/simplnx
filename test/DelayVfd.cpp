@@ -16,10 +16,12 @@ namespace
 {
 // Per-operation sleep, in microseconds, applied on every open and read. Atomic
 // so the benchmark can arm and disarm the driver without touching HDF5 state.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) The delay driver shares its atomic operation delay and registered HDF5 driver ID.
 std::atomic<uint64> SDelayMicroseconds{0};
 
 // The registered driver id, cached so Register() is idempotent across calls.
 hid_t SDriverId = H5I_INVALID_HID;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 // Sleeps for the currently configured per-operation delay. A zero delay is a
 // no-op, so the registered driver behaves as a plain pass-through when disarmed.

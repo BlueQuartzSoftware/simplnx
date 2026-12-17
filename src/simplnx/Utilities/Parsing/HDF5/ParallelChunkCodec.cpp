@@ -45,11 +45,13 @@ namespace nx::core::hdf5
 #if SIMPLNX_BUILD_TESTS
 namespace
 {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Codec workers share the observer installed while they are quiescent.
 CodecIoObserverForTesting CodecIoObserver;
-}
+} // namespace
 
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Atomic totals and per-thread receipts track legacy payload accounting.
 std::atomic<uint64> LegacyOutstanding{0};
 std::atomic<uint64> LegacyTasks{0};
 std::atomic<uint64> LegacyErrorAggregations{0};
@@ -58,6 +60,7 @@ std::atomic<uint64> LegacyUnobservedReturns{0};
 thread_local testing_detail::LegacyPayloadRecordForTesting PendingLegacyPayload;
 thread_local LegacyPayloadTicketForTesting* LegacyAdmissionTicket = nullptr;
 thread_local uint64 LegacyThreadOutstanding = 0;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
  * @brief Discharges a recorded receipt without touching its former byte storage.
@@ -256,8 +259,10 @@ void LegacyPayloadTaskScopeForTesting::observeExceptionAggregation() const noexc
 
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Per-thread context identifies the metadata operation observed by the test hook.
 thread_local const std::filesystem::path* MetadataFile = nullptr;
 thread_local std::string_view MetadataDataset;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 MetadataIdentityForTesting::MetadataIdentityForTesting(const std::filesystem::path& file, std::string_view dataset) noexcept

@@ -33,9 +33,11 @@ namespace nx::core::meshing_utilities::detail
 {
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Per-thread state arms and records transfer failures.
 thread_local usize GTransferFailureCountdown = 0;
 thread_local bool GTransferFailureArmed = false;
 thread_local bool GTransferFailureConsumed = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 void SetTransferEnrichmentFailureCountdown(usize allocationsBeforeFailure)
 {

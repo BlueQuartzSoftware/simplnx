@@ -25,8 +25,6 @@ namespace fs = std::filesystem;
 
 namespace
 {
-fs::path KExemplarDataFilePath = fs::path(fmt::format("{}/label_triangle_geometry_test_v2/label_triangle_geometry_test.dream3d", nx::core::unit_test::k_TestFilesDir));
-fs::path KBaseDataFilePath = fs::path(fmt::format("{}/label_triangle_geometry_test_v2/data_to_generate_test/combined_stls.dream3d", nx::core::unit_test::k_TestFilesDir));
 
 constexpr StringLiteralType k_CreatedAMName = "Cell Feature AM";
 constexpr StringLiteralType k_NumTrianglesName = "NumTriangles";
@@ -40,11 +38,14 @@ const DataPath k_NumTrianglesPath = k_CellFeatureAMPath.createChildPath(k_NumTri
 
 TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: Valid Filter Execution", "[SimplnxCore][LabelTriangleGeometryFilter]")
 {
+  const fs::path exemplarDataFilePath = fs::path(fmt::format("{}/label_triangle_geometry_test_v2/label_triangle_geometry_test.dream3d", nx::core::unit_test::k_TestFilesDir));
+  const fs::path baseDataFilePath = fs::path(fmt::format("{}/label_triangle_geometry_test_v2/data_to_generate_test/combined_stls.dream3d", nx::core::unit_test::k_TestFilesDir));
+
   unit_test::LoadPlugins();
 
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "label_triangle_geometry_test_v2.tar.gz", "label_triangle_geometry_test_v2", true, true);
 
-  DataStructure dataStructure = unit_test::LoadDataStructure(KBaseDataFilePath);
+  DataStructure dataStructure = unit_test::LoadDataStructure(baseDataFilePath);
 
   {
     // Instantiate the filter, a DataStructure object and an Arguments Object
@@ -72,7 +73,7 @@ TEST_CASE("SimplnxCore::LabelTriangleGeometryFilter: Valid Filter Execution", "[
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
-  DataStructure exemplarDataStructure = unit_test::LoadDataStructure(KExemplarDataFilePath);
+  DataStructure exemplarDataStructure = unit_test::LoadDataStructure(exemplarDataFilePath);
 
   unit_test::CompareExemplarToGeneratedData(dataStructure, exemplarDataStructure, ::k_CellFeatureAMPath, ::k_TriangleGeomPath.toString());
   unit_test::CompareExemplarToGeneratedData(dataStructure, exemplarDataStructure, ::k_TriangleGeomPath.createChildPath(constants::k_FaceDataWithSpaces), ::k_TriangleGeomPath.toString());
