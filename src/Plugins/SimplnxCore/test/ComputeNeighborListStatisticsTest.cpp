@@ -40,6 +40,37 @@ TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Large integer media
   CHECK((*mediansPtr)[2] == 0.0F);
 }
 
+TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Single Int64 median rounds once", "[SimplnxCore][ComputeNeighborListStatisticsFilter]")
+{
+  using FilterType = ComputeNeighborListStatisticsFilter;
+  DataStructure dataStructure;
+  auto* groupPtr = DataGroup::Create(dataStructure, "Data");
+  REQUIRE(groupPtr != nullptr);
+  auto* listsPtr = NeighborList<int64>::Create(dataStructure, "Neighbors", ShapeType{3}, groupPtr->getId());
+  REQUIRE(listsPtr != nullptr);
+  // One integer above the Float32 halfway point rounds up. Converting to Float64 first loses the deciding bit.
+  constexpr int64 k_Tie = (int64{1} << 62) + (int64{1} << 38);
+  listsPtr->setLists({{k_Tie - 1}, {k_Tie}, {k_Tie + 1}});
+
+  FilterType filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_InputNeighborListPath_Key, std::make_any<DataPath>(DataPath({"Data", "Neighbors"})));
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Median"}));
+  REQUIRE(mediansPtr != nullptr);
+  REQUIRE(mediansPtr->getNumberOfTuples() == 3);
+  CHECK((*mediansPtr)[0] == 0x1p62F);
+  CHECK((*mediansPtr)[1] == 0x1p62F);
+  CHECK((*mediansPtr)[2] == 0x1.000002p62F);
+  const auto* meansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Mean"}));
+  const auto* sumsPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Summation"}));
+  REQUIRE(meansPtr != nullptr);
+  REQUIRE(sumsPtr != nullptr);
+  CHECK((*mediansPtr)[2] == (*meansPtr)[2]);
+  CHECK((*mediansPtr)[2] == (*sumsPtr)[2]);
+}
+
 TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Test Algorithm", "[ComputeNeighborListStatisticsFilter]")
 {
   unit_test::LoadPlugins();

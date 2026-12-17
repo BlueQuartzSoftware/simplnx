@@ -178,7 +178,7 @@ std::pair<float, float> FindSumMean(const C<T, Ts...>& source)
  * @tparam T Scalar type of the ordered values.
  * @param lower Value at zero-based rank (count - 1) / 2.
  * @param upper Value at zero-based rank count / 2. For an odd count both ranks select the same value.
- * @return The median rounded to Float32.
+ * @return The median rounded to Float32. Integer medians round only once.
  */
 template <typename T>
 nx::core::float32 MedianFromMiddleValues(T lower, T upper)
@@ -186,13 +186,25 @@ nx::core::float32 MedianFromMiddleValues(T lower, T upper)
   using nx::core::float32;
   using nx::core::float64;
   using nx::core::int64;
-  if constexpr(std::is_same_v<T, int64>)
+  using nx::core::uint64;
+  if constexpr(std::is_same_v<T, int64> || std::is_same_v<T, uint64>)
   {
-    // Opposite signs cannot overflow the sum. Converting the Int64 endpoints first would give 0 instead of -0.5.
-    if((lower < 0) != (upper < 0))
+    if(lower == upper)
     {
-      return static_cast<float32>(static_cast<float64>(lower + upper) * 0.5);
+      return static_cast<float32>(lower);
     }
+    // Round the exact sum directly to Float32. Scaling by a power of two is exact here.
+    if(upper > 0 ? lower <= std::numeric_limits<T>::max() - upper : lower >= std::numeric_limits<T>::lowest() - upper)
+    {
+      return static_cast<float32>(lower + upper) * 0.5F;
+    }
+
+    // When the sum overflows, the Float32 rounding boundaries are even integers.
+    // midpoint rounds toward lower. For a half-integer, setting its low bit puts
+    // it on the correct side of any boundary without forming the sum.
+    const T whole = std::midpoint(lower, upper);
+    const T half = (lower ^ upper) & T{1};
+    return static_cast<float32>(whole | half);
   }
   const float64 midpoint = std::midpoint(static_cast<float64>(lower), static_cast<float64>(upper));
   return nx::core::image_processing::NarrowFloatingImageValue<float32>(midpoint);
