@@ -292,8 +292,7 @@ bool DoesRayIntersectBox(const nx::core::Ray<T>& ray, const nx::core::BoundingBo
 
   auto end = ray.getEndPoint();
 
-  // The line should have one point fall in the box since the length
-  // is half the bounding box diameter
+  // Reject the segment if both endpoints lie beyond the same box face.
   return !((min[0] > origin[0]) && (min[0] > end[0])) && !((min[1] > origin[1]) && (min[1] > end[1])) && !((min[2] > origin[2]) && (min[2] > end[2])) && !((max[0] < origin[0]) && (max[0] < end[0])) &&
          !((max[1] < origin[1]) && (max[1] < end[1])) && !((max[2] < origin[2]) && (max[2] < end[2]));
 }
@@ -314,8 +313,7 @@ bool DoesRayIntersectBox(const nx::core::CachedRay<T>& ray, const nx::core::Boun
 
   const auto& end = ray.getEndPointRef();
 
-  // The line should have one point fall in the box since the length
-  // is half the bounding box diameter
+  // Reject the segment if both endpoints lie beyond the same box face.
   return !((min[0] > origin[0]) && (min[0] > end[0])) && !((min[1] > origin[1]) && (min[1] > end[1])) && !((min[2] > origin[2]) && (min[2] > end[2])) && !((max[0] < origin[0]) && (max[0] < end[0])) &&
          !((max[1] < origin[1]) && (max[1] < end[1])) && !((max[2] < origin[2]) && (max[2] < end[2]));
 }
