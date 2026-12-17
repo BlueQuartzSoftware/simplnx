@@ -11,6 +11,35 @@ namespace fs = std::filesystem;
 using namespace nx::core;
 using namespace nx::core::constants;
 
+TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Large integer medians", "[SimplnxCore][ComputeNeighborListStatisticsFilter]")
+{
+  using FilterType = ComputeNeighborListStatisticsFilter;
+  DataStructure dataStructure;
+  auto* groupPtr = DataGroup::Create(dataStructure, "Data");
+  REQUIRE(groupPtr != nullptr);
+  auto* listsPtr = NeighborList<int32>::Create(dataStructure, "Neighbors", ShapeType{3}, groupPtr->getId());
+  REQUIRE(listsPtr != nullptr);
+  listsPtr->setLists({{2100000000, 2000000000}, {-3, 4}, {}});
+
+  FilterType filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_InputNeighborListPath_Key, std::make_any<DataPath>(DataPath({"Data", "Neighbors"})));
+  for(const auto key : {FilterType::k_FindLength_Key, FilterType::k_FindMinimum_Key, FilterType::k_FindMaximum_Key, FilterType::k_FindMean_Key, FilterType::k_FindStandardDeviation_Key,
+                        FilterType::k_FindSummation_Key})
+  {
+    args.insertOrAssign(key, std::make_any<bool>(false));
+  }
+  args.insertOrAssign(FilterType::k_FindMedian_Key, std::make_any<bool>(true));
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto* mediansPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({"Data", "Median"}));
+  REQUIRE(mediansPtr != nullptr);
+  REQUIRE(mediansPtr->getNumberOfTuples() == 3);
+  CHECK((*mediansPtr)[0] == 2050000000.0F);
+  CHECK((*mediansPtr)[1] == 0.5F);
+  CHECK((*mediansPtr)[2] == 0.0F);
+}
+
 TEST_CASE("SimplnxCore::ComputeNeighborListStatisticsFilter: Test Algorithm", "[ComputeNeighborListStatisticsFilter]")
 {
   unit_test::LoadPlugins();

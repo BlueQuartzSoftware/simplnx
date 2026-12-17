@@ -360,7 +360,10 @@ public:
     std::vector<usize> counts(m_NumFeatures, 0);
     auto minValues = std::make_unique<T[]>(m_NumFeatures);
     auto maxValues = std::make_unique<T[]>(m_NumFeatures);
-    auto sums = std::make_unique<T[]>(m_NumFeatures);
+    // A median needs counts, but summing the input values can overflow even when no sum is requested.
+    const bool needsMean = m_Mean || m_StdDeviation;
+    const bool needsSum = m_Summation || needsMean;
+    std::vector<T> sums(needsSum ? m_NumFeatures : 0);
     for(usize k = 0; k < m_NumFeatures; k++)
     {
       minValues[k] = std::numeric_limits<T>::max();
@@ -372,7 +375,6 @@ public:
       {
         maxValues[k] = std::numeric_limits<T>::min();
       }
-      sums[k] = static_cast<T>(0);
     }
     std::vector<std::map<T, uint64>> modalMaps(m_Mode ? m_NumFeatures : 0);
 
@@ -418,7 +420,10 @@ public:
         {
           maxValues[compactIndex] = val;
         }
-        sums[compactIndex] += val;
+        if(needsSum)
+        {
+          sums[compactIndex] += val;
+        }
         if(m_Mode)
         {
           modalMaps[compactIndex][val]++;
@@ -427,8 +432,8 @@ public:
     }
 
     // Standard deviation needs means even when Mean output is disabled.
-    std::vector<float32> meanValues(m_NumFeatures, 0.0f);
-    for(usize k = 0; k < m_NumFeatures; k++)
+    std::vector<float32> meanValues(needsMean ? m_NumFeatures : 0, 0.0F);
+    for(usize k = 0; k < meanValues.size(); k++)
     {
       if(counts[k] == 0)
       {
@@ -774,25 +779,8 @@ public:
       if(m_FindMedian)
       {
         auto& values = perFeatureValues[k];
-        if(values.empty())
-        {
-          m_MedianArray->setValue(k, 0.0f);
-        }
-        else
-        {
-          std::sort(values.begin(), values.end());
-          if(values.size() % 2 == 1)
-          {
-            const usize halfElements = static_cast<usize>(std::floor(values.size() / 2.0f));
-            m_MedianArray->setValue(k, values[halfElements]);
-          }
-          else
-          {
-            const usize idxLow = (values.size() / 2) - 1;
-            const usize idxHigh = values.size() / 2;
-            m_MedianArray->setValue(k, (values[idxLow] + values[idxHigh]) * 0.5f);
-          }
-        }
+        std::sort(values.begin(), values.end());
+        m_MedianArray->setValue(k, statistics_calculations::FindSortedMedian(values));
       }
       if(m_FindNumUniqueValues)
       {
@@ -1880,8 +1868,10 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   // Boolean true counts must remain exact beyond float32's consecutive-integer range.
   using GroupSumType = std::conditional_t<std::is_same_v<T, bool>, uint64, float32>;
   using MeanType = std::conditional_t<std::is_same_v<T, bool>, float64, float32>;
-  std::vector<GroupSumType> sums(groupCount, 0);
-  std::vector<float32> means(groupCount, 0.0F);
+  const bool needsMean = inputValues.find_mean || inputValues.find_std_deviation;
+  const bool needsSum = inputValues.find_summation || needsMean;
+  std::vector<GroupSumType> sums(needsSum ? groupCount : 0, 0);
+  std::vector<float32> means(needsMean ? groupCount : 0, 0.0F);
   std::vector<float32> medians(groupCount, 0.0F);
   std::vector<float32> standardDeviations(groupCount, 0.0F);
   std::vector<int32> uniqueCounts(groupCount, 0);
@@ -2007,11 +1997,11 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
       {
         maximums[groupIndex] = value;
       }
-      if(layout.compute_by_index)
+      if(needsSum && layout.compute_by_index)
       {
         sums[groupIndex] = sums[groupIndex] + static_cast<GroupSumType>(value);
       }
-      else
+      else if(needsSum)
       {
         globalSum += static_cast<GlobalSumType>(value);
       }
@@ -2046,14 +2036,17 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
 
   if(!layout.compute_by_index && groupCount == 1)
   {
-    sums[0] = static_cast<GroupSumType>(globalSum);
+    if(needsSum)
+    {
+      sums[0] = static_cast<GroupSumType>(globalSum);
+    }
     if(lengths[0] == 0)
     {
       minimums[0] = T{};
       maximums[0] = T{};
     }
   }
-  for(usize group = 0; group < groupCount; ++group)
+  for(usize group = 0; group < means.size(); ++group)
   {
     if(shouldCancel)
     {
@@ -2268,14 +2261,7 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
       {
         return MakeErrorResult(-57313, fmt::format("ComputeArrayStatistics: exact median positions were not found for non-empty output group {}.", group));
       }
-      if(lengths[group] % 2 == 1)
-      {
-        medians[group] = static_cast<float32>(medianUpper[group]);
-      }
-      else
-      {
-        medians[group] = static_cast<float32>((medianLower[group] + medianUpper[group]) * 0.5F);
-      }
+      medians[group] = statistics_calculations::MedianFromMiddleValues(medianLower[group], medianUpper[group]);
     }
   }
 

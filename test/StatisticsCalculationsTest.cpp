@@ -2,11 +2,35 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <array>
+#include <limits>
+#include <vector>
 
 using namespace nx::core;
 using statistics_calculations::CalculateBin;
 using statistics_calculations::HistogramBinPolicy;
+
+TEST_CASE("simplnx::StatisticsCalculations: Median preserves the middle pair", "[simplnx][StatisticsCalculations]")
+{
+  using statistics_calculations::FindMedian;
+  // Issue #1874. The signed endpoints sum to -1, but converting them to Float64 first loses that difference.
+  CHECK(FindMedian(std::vector<int64>{std::numeric_limits<int64>::max(), std::numeric_limits<int64>::lowest()}) == -0.5F);
+  CHECK(FindMedian(std::vector<int64>{-6, -5}) == -5.5F);
+  CHECK(FindMedian(std::vector<uint64>{std::numeric_limits<uint64>::max(), std::numeric_limits<uint64>::max()}) == 0x1p64F);
+  CHECK(FindMedian(std::vector<float32>{2.0e38F, 3.0e38F}) == Approx(2.5e38F));
+  CHECK(FindMedian(std::vector<float64>{-std::numeric_limits<float64>::max(), std::numeric_limits<float64>::max()}) == 0.0F);
+  CHECK(FindMedian(std::vector<float64>{std::numeric_limits<float64>::max()}) == std::numeric_limits<float32>::infinity());
+  CHECK(FindMedian(std::vector<bool>{false, true}) == 0.5F);
+}
+
+TEST_CASE("simplnx::StatisticsCalculations: Odd median index above the Float32 precision limit", "[simplnx][StatisticsCalculations]")
+{
+  // The middle element is the last zero. Dividing 16,777,219 by 2.0F selects the first one instead.
+  std::vector<uint8> values(16777219, 1);
+  std::fill_n(values.begin(), 8388610, uint8{0});
+  CHECK(statistics_calculations::FindMedian(values) == 0.0F);
+}
 
 TEMPLATE_TEST_CASE("simplnx::StatisticsCalculations: Classifier policies preserve types and values", "[simplnx][StatisticsCalculations]", bool, int8, uint8, int16, uint16, int32, uint32, int64,
                    uint64, float32, float64)

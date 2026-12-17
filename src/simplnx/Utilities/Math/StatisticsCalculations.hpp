@@ -1,6 +1,7 @@
 #pragma once
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
 
 #include <nonstd/span.hpp>
 
@@ -172,30 +173,61 @@ std::pair<float, float> FindSumMean(const C<T, Ts...>& source)
   return {sum, sum / static_cast<float>(source.size())};
 }
 
-// -----------------------------------------------------------------------------
-template <template <typename, typename...> class C, typename T, typename... Ts>
-float FindMedian(const C<T, Ts...>& source)
+/**
+ * @brief Averages the two middle values without overflowing the input type.
+ * @tparam T Scalar type of the ordered values.
+ * @param lower Value at zero-based rank (count - 1) / 2.
+ * @param upper Value at zero-based rank count / 2. For an odd count both ranks select the same value.
+ * @return The median rounded to Float32.
+ */
+template <typename T>
+nx::core::float32 MedianFromMiddleValues(T lower, T upper)
 {
-  // Need a copy, not a reference, since we will be sorting the input array
-  std::vector<T> tmpList{std::cbegin(source), std::cend(source)};
-  if(tmpList.empty())
+  using nx::core::float32;
+  using nx::core::float64;
+  using nx::core::int64;
+  if constexpr(std::is_same_v<T, int64>)
   {
-    return 0.0f;
+    // Opposite signs cannot overflow the sum. Converting the Int64 endpoints first would give 0 instead of -0.5.
+    if((lower < 0) != (upper < 0))
+    {
+      return static_cast<float32>(static_cast<float64>(lower + upper) * 0.5);
+    }
   }
-  std::sort(tmpList.begin(), tmpList.end());
-  float medVal = 0.0f;
-  if(tmpList.size() % 2 == 1)
+  const float64 midpoint = std::midpoint(static_cast<float64>(lower), static_cast<float64>(upper));
+  return nx::core::image_processing::NarrowFloatingImageValue<float32>(midpoint);
+}
+
+/**
+ * @brief Finds the median of a sorted range without copying its values.
+ * @tparam T Scalar type of the values.
+ * @param values Values in ascending order.
+ * @return The Float32 median, or zero for an empty range.
+ */
+template <typename T>
+nx::core::float32 FindSortedMedian(const std::vector<T>& values)
+{
+  if(values.empty())
   {
-    size_t halfElements = static_cast<size_t>(std::floor(tmpList.size() / 2.0f));
-    medVal = tmpList[halfElements];
+    return 0.0F;
   }
-  else
-  {
-    size_t idxLow = (tmpList.size() / 2) - 1;
-    size_t idxHigh = tmpList.size() / 2;
-    medVal = (tmpList[idxLow] + tmpList[idxHigh]) * 0.5f;
-  }
-  return medVal;
+  return MedianFromMiddleValues(values[(values.size() - 1) / 2], values[values.size() / 2]);
+}
+
+/**
+ * @brief Sorts a copy of the input to find its median.
+ * @tparam C Input container template.
+ * @tparam T Scalar type of the input.
+ * @tparam Ts Remaining container template arguments.
+ * @param source Values to include in the calculation.
+ * @return The Float32 median, or zero for an empty input.
+ */
+template <template <typename, typename...> class C, typename T, typename... Ts>
+nx::core::float32 FindMedian(const C<T, Ts...>& source)
+{
+  std::vector<T> values{std::cbegin(source), std::cend(source)};
+  std::sort(values.begin(), values.end());
+  return FindSortedMedian(values);
 }
 
 // -----------------------------------------------------------------------------
