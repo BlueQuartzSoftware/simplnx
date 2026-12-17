@@ -31,8 +31,7 @@ struct QuickSurfaceMeshInputValues;
  * The direct path retains one node-ID entry for every dual-grid vertex. Its
  * memory use is proportional to the full volume.
  *
- * @warning Concurrent instances are not safe. Construction and correction use
- * shared translation-unit random-number state.
+ * Problem-voxel correction seeds its own random-number generator with a fixed value on every run, so results are repeatable.
  *
  * @see QuickSurfaceMeshScanline for bounded out-of-core execution.
  */
@@ -60,7 +59,7 @@ public:
    * @param inputValues Non-null inputs that must outlive the algorithm.
    * @pre inputValues is not null.
    *
-   * The algorithm borrows all arguments and reseeds its problem-voxel random-number generator.
+   * The algorithm borrows all arguments.
    */
   QuickSurfaceMeshDirect(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, const QuickSurfaceMeshInputValues* inputValues);
 

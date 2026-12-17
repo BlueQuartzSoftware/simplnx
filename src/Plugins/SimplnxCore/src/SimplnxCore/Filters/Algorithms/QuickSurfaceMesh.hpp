@@ -52,8 +52,7 @@ struct SIMPLNXCORE_EXPORT QuickSurfaceMeshInputValues
  * This selection avoids random chunk access and mesh-sized resident node state.
  * Test overrides can force either path for parity validation.
  *
- * @warning Concurrent dispatcher instances are not safe. Each implementation has
- * shared translation-unit random-number state for problem-voxel correction.
+ * Problem-voxel correction seeds its own random-number generator with a fixed value on every run, so results are repeatable.
  *
  * @see QuickSurfaceMeshDirect, QuickSurfaceMeshScanline.
  */
