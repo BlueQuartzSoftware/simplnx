@@ -22,7 +22,20 @@ class FileIO;
 namespace dream3d
 {
 struct NeutralMetadataHandout;
-}
+
+#if SIMPLNX_BUILD_TESTS
+/** @brief Stream operation to fail on the next XDMF write in this thread. */
+enum class XdmfFailure
+{
+  None,
+  Write,
+  Close
+};
+
+/** @brief Sets a one-shot XDMF failure for tests. */
+SIMPLNX_EXPORT void SetXdmfFailureForTesting(XdmfFailure failure);
+#endif
+} // namespace dream3d
 
 namespace dream3d::detail
 {

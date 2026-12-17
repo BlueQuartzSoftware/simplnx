@@ -1,3 +1,5 @@
+#include "simplnx/Common/ScopeGuard.hpp"
+#include "simplnx/Common/Uuid.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -27,6 +29,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
+#include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
@@ -49,6 +52,8 @@
 
 #include <hdf5.h>
 
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #include <numeric>
 #include <optional>
@@ -2287,6 +2292,114 @@ TEST_CASE("DataStructureWriter: an object written after a NeighborList keeps its
   CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/A_Lists/NeighborList", "/DataStructure/Z_Copy/NeighborList"));
   const auto counts = neighborListPtr->getNumNeighborsArrayName();
   CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/A_Lists/" + counts, "/DataStructure/Z_Copy/" + counts));
+}
+
+TEST_CASE("DREAM3D::WriteFile reports XDMF open, write and close failures", "[simplnx][DREAM3D][Xdmf]")
+{
+  Application::GetOrCreateInstance();
+  const auto directory = GetDataDir() / Uuid::GenerateV4().str();
+  REQUIRE(fs::create_directories(directory));
+  const auto cleanup = MakeScopeGuard([&directory]() noexcept {
+    std::error_code error;
+    fs::remove_all(directory, error);
+  });
+  const auto path = directory / "output.dream3d";
+  const auto sidecar = directory / "output.xdmf";
+  int32 expected = 0;
+  SECTION("open")
+  {
+    REQUIRE(fs::create_directory(sidecar));
+    expected = -6062;
+  }
+  SECTION("write")
+  {
+    dream3d::SetXdmfFailureForTesting(dream3d::XdmfFailure::Write);
+    expected = -6063;
+  }
+  SECTION("close")
+  {
+    dream3d::SetXdmfFailureForTesting(dream3d::XdmfFailure::Close);
+    expected = -6064;
+  }
+
+  const auto result = dream3d::WriteFile(path, DataStructure{}, Pipeline{}, true);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == expected);
+  CHECK_THAT(result.errors().front().message, Catch::Matchers::Contains("output.xdmf"));
+  CHECK(hdf5::FileIO::ReadFile(path).isValid());
+}
+
+TEST_CASE("DREAM3D::WriteFile refers to the HDF5 file by its UTF-8 name in XDMF", "[simplnx][DREAM3D][Xdmf]")
+{
+  Application::GetOrCreateInstance();
+  DataStructure data;
+  auto* geometryPtr = VertexGeom::Create(data, "Mesh");
+  REQUIRE(geometryPtr != nullptr);
+  auto* verticesPtr = CreateTestDataArray<float32>("Vertices", data, {1}, {3}, geometryPtr->getId());
+  REQUIRE(verticesPtr != nullptr);
+  geometryPtr->setVertices(*verticesPtr);
+  // U+00E9 is one byte in Windows-1252 and two in UTF-8, so the reference shows
+  // which encoding the writer used.
+  const auto path = GetDataDir() / fs::path(u8"mesh_caf\u00e9.dream3d");
+  const auto result = dream3d::WriteFile(path, data, Pipeline{}, true);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  REQUIRE(fs::is_regular_file(path));
+  std::ifstream input(fs::path(path).replace_extension(".xdmf"));
+  REQUIRE(input.is_open());
+  const std::string text{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+  CHECK_THAT(text, Catch::Matchers::Contains("mesh_caf\xc3\xa9.dream3d:/DataStructure/Mesh/Vertices"));
+}
+
+TEST_CASE("DREAM3D::WriteFile matches XDMF hyperslabs to the stored cell dimensions", "[simplnx][DREAM3D][Xdmf]")
+{
+  Application::GetOrCreateInstance();
+  DataStructure data;
+  auto* gridPtr = ImageGeom::Create(data, "Grid");
+  REQUIRE(gridPtr != nullptr);
+  gridPtr->setDimensions({4, 3, 2});
+  gridPtr->setUnits(IGeometry::LengthUnit::Unspecified);
+  const auto spacing = gridPtr->setSpacing({1.0F, 2.0F, 3.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacing);
+  const auto origin = gridPtr->setOrigin({0.0F, 0.0F, 0.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(origin);
+  const ShapeType shape{2, 3, 4};
+  auto* cellsPtr = AttributeMatrix::Create(data, "Cells", shape, gridPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  gridPtr->setCellData(*cellsPtr);
+  REQUIRE(CreateTestDataArray<float32>("Pairs", data, shape, {2}, cellsPtr->getId()) != nullptr);
+  REQUIRE(CreateTestDataArray<float32>("Vectors", data, shape, {6}, cellsPtr->getId()) != nullptr);
+  REQUIRE(CreateTestDataArray<float32>("Matrix", data, shape, {2, 3}, cellsPtr->getId()) != nullptr);
+  const auto path = GetDataDir() / "CellSlabs.dream3d";
+  unit_test::WriteTestDataStructure(data, path);
+
+  auto file = hdf5::FileIO::ReadFile(path);
+  REQUIRE(file.isValid());
+  auto cells = file.openGroup("DataStructure/Grid/Cells");
+  REQUIRE(cells.isValid());
+  CHECK(cells.openDataset("Pairs").getDimensions() == ShapeType{2, 3, 4, 2});
+  CHECK(cells.openDataset("Vectors").getDimensions() == ShapeType{2, 3, 4, 6});
+  CHECK(cells.openDataset("Matrix").getDimensions() == ShapeType{2, 3, 4, 2, 3});
+
+  std::ifstream input(fs::path(path).replace_extension(".xdmf"));
+  REQUIRE(input.is_open());
+  const std::string xml{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+  const auto checkSlab = [&xml](const std::string& name, const std::string& dimensions, const std::string& selector, const std::string& source) {
+    CAPTURE(name);
+    const auto begin = xml.find("<Attribute Name=\"" + name + "\"");
+    REQUIRE(begin != std::string::npos);
+    const auto end = xml.find("</Attribute>", begin);
+    REQUIRE(end != std::string::npos);
+    const auto attribute = xml.substr(begin, end - begin);
+    CHECK_THAT(attribute, Catch::Matchers::Contains("ItemType=\"HyperSlab\" Dimensions=\"" + dimensions + "\""));
+    CHECK_THAT(attribute, Catch::Matchers::Contains(selector));
+    CHECK_THAT(attribute, Catch::Matchers::Contains("Format=\"HDF\" Dimensions=\"" + source + "\""));
+  };
+  checkSlab("Pairs (Feature 0)", "2 3 4 1", "Dimensions=\"3 4\" Format=\"XML\" >\n          0 0 0 0\n          1 1 1 1\n          2 3 4 1 </DataItem>", "2 3 4 2");
+  checkSlab("Pairs (Feature 1)", "2 3 4 1", "Dimensions=\"3 4\" Format=\"XML\" >\n          0 0 0 1\n          1 1 1 1\n          2 3 4 1 </DataItem>", "2 3 4 2");
+  checkSlab("Vectors (Feature 0)", "2 3 4 3", "Dimensions=\"3 4\" Format=\"XML\" >\n          0 0 0 0\n          1 1 1 1\n          2 3 4 3 </DataItem>", "2 3 4 6");
+  checkSlab("Vectors (Feature 1)", "2 3 4 3", "Dimensions=\"3 4\" Format=\"XML\" >\n          0 0 0 3\n          1 1 1 1\n          2 3 4 3 </DataItem>", "2 3 4 6");
+  checkSlab("Matrix (Feature 1)", "2 3 4 1 3", "Dimensions=\"3 5\" Format=\"XML\" >\n          0 0 0 1 0\n          1 1 1 1 1\n          2 3 4 1 3 </DataItem>", "2 3 4 2 3");
 }
 
 TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has its counts name", "[simplnx][DataStructureWriter][NeighborList]")
