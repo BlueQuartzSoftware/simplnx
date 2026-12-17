@@ -1158,7 +1158,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: small legacy zero and re
   for(uint32 expectedLabel = 1; expectedLabel <= 3; ++expectedLabel)
   {
     const auto labelResult = forest.makeLabel();
-    SIMPLNX_RESULT_REQUIRE_VALID(labelResult);
+    REQUIRE(labelResult.has_value());
     REQUIRE(labelResult.value() == expectedLabel);
   }
   forest.link(2, 3);
@@ -1216,7 +1216,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: tiled zero-neighbor cons
   for(uint32 expectedLabel = 1; expectedLabel <= 2; ++expectedLabel)
   {
     const auto labelResult = scanlineForest.makeLabel();
-    SIMPLNX_RESULT_REQUIRE_VALID(labelResult);
+    REQUIRE(labelResult.has_value());
     REQUIRE(labelResult.value() == expectedLabel);
   }
   const image_processing::detail::CcLineType current{{.start = 1, .length = 1, .label = 2}};
@@ -1244,7 +1244,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: capacity warning context
   const IFilter::MessageHandler handler;
   image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   const auto labelResult = state.labelFor(static_cast<usize>(4294967296ULL));
-  SIMPLNX_RESULT_REQUIRE_VALID(labelResult);
+  REQUIRE(labelResult.has_value());
   auto delivered = MergeResults(MakeWarningVoidResult(8793, "Delivered child warning."), MakeErrorResult(-8794, "Delivered later transfer failure."));
   const auto result = state.finish(std::move(delivered));
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
@@ -1283,7 +1283,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentEngine: seeded warning context s
   image_processing::detail::ConnectedComponentLabelState state(LabelConversionHandling::WarnAndContinueLegacy, handler);
   // Seed only production warning context using a native metadata boundary; the actual image remains tiny.
   const auto boundaryResult = state.labelFor(static_cast<usize>(4294967296ULL));
-  SIMPLNX_RESULT_REQUIRE_VALID(boundaryResult);
+  REQUIRE(boundaryResult.has_value());
   const auto predicate = [](int32 value) { return value != 0; };
   const image_processing::detail::BeginProgressPhaseCallbackType beginPhase = [](std::string_view, usize) {};
   const image_processing::detail::ProgressCallbackType report = [](usize) {};

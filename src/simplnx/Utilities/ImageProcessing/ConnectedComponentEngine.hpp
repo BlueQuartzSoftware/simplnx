@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <fmt/format.h>
+#include <nonstd/expected.hpp>
 #include <nonstd/span.hpp>
 
 #include <atomic>
@@ -466,6 +467,18 @@ private:
   SweepTemporaryStore<uint32>* m_FixedRecordStore = nullptr;
 };
 
+// Keep the rejected native index until the caller needs the diagnostic.
+using ProvisionalLabelResultType = nonstd::expected<uint32, usize>;
+
+inline Result<> MakeProvisionalLabelOverflowError(usize candidate)
+{
+  return MakeErrorResult(k_ProvisionalLabelOverflow,
+                         fmt::format("Connected-component provisional run ID {} exceeds the uint32 limit of 4,294,967,295. Execution stopped before this ID was created. "
+                                     "Reduce the number of foreground runs. In Connected Component only, select 'Warn and Continue (Legacy Behavior)' under 'Provisional Label Limit Handling' "
+                                     "only if you intentionally accept lost foreground, merged components, and incorrect counts and statistics.",
+                                     candidate));
+}
+
 /**
  * @class ConnectedComponentLabelState
  * @brief Checks native provisional IDs and owns one warning across recursive resident attempts and retries.
@@ -488,18 +501,13 @@ public:
   ConnectedComponentLabelState& operator=(const ConnectedComponentLabelState&) = delete;
   ConnectedComponentLabelState& operator=(ConnectedComponentLabelState&&) = delete;
 
-  Result<uint32> labelFor(usize candidate)
+  [[nodiscard]] ProvisionalLabelResultType labelFor(usize candidate)
   {
-    if(candidate > std::numeric_limits<uint32>::max())
+    if(candidate > std::numeric_limits<uint32>::max()) [[unlikely]]
     {
       if(m_Handling == LabelConversionHandling::Error)
       {
-        return MakeErrorResult<uint32>(
-            k_ProvisionalLabelOverflow,
-            fmt::format("Connected-component provisional run ID {} exceeds the uint32 limit of 4,294,967,295. Execution stopped before this ID was created. "
-                        "Reduce the number of foreground runs. In Connected Component only, select 'Warn and Continue (Legacy Behavior)' under 'Provisional Label Limit Handling' "
-                        "only if you intentionally accept lost foreground, merged components, and incorrect counts and statistics.",
-                        candidate));
+        return nonstd::make_unexpected(candidate);
       }
       if(!m_WarningIssued)
       {
@@ -512,9 +520,7 @@ public:
         m_MessageHandler.sendWarningMessage(m_Warnings.warnings().front().message);
       }
     }
-    Result<uint32> result;
-    result.value() = static_cast<uint32>(candidate);
-    return result;
+    return static_cast<uint32>(candidate);
   }
 
   // Called once by the outer execution wrapper, including after cancellation, retry, or an independent error.
@@ -563,16 +569,16 @@ struct CcUnionFind
     return m_Parent;
   }
 
-  Result<uint32> makeLabel() // check the actual next table index before conversion, append, or assignment
+  [[nodiscard]] ProvisionalLabelResultType makeLabel()
   {
-    auto labelResult = m_LabelState.labelFor(m_Parent.size());
-    if(labelResult.invalid())
+    const auto label = m_LabelState.labelFor(m_Parent.size());
+    if(label.has_value())
     {
-      return labelResult;
+      m_Parent.push_back(label.value());
     }
-    m_Parent.push_back(labelResult.value());
-    return labelResult;
+    return label;
   }
+
   uint32 find(uint32 l) const noexcept // LookupSet: follow parents to the root
   {
     while(l != m_Parent[l])
@@ -663,10 +669,10 @@ inline Result<> EncodeLineInto(nonstd::span<const T> row, int64 width, const Pre
   EncodeLineGeometryInto(row, width, pred, line);
   for(CcRun& run : line)
   {
-    auto labelResult = unionFind.makeLabel();
-    if(labelResult.invalid())
+    const auto labelResult = unionFind.makeLabel();
+    if(!labelResult.has_value())
     {
-      return ConvertResult(std::move(labelResult));
+      return MakeProvisionalLabelOverflowError(labelResult.error());
     }
     run.label = labelResult.value();
   }
@@ -847,10 +853,10 @@ Result<> Pass1ThreeDimensional(const AbstractDataStore<T>& inStore, ConnectedCom
       CcLineType& line = curPlane[static_cast<usize>(y)];
       for(CcRun& run : line)
       {
-        auto labelResult = uf.makeLabel();
-        if(labelResult.invalid())
+        const auto labelResult = uf.makeLabel();
+        if(!labelResult.has_value())
         {
-          return ConvertResult(std::move(labelResult));
+          return MakeProvisionalLabelOverflowError(labelResult.error());
         }
         run.label = labelResult.value();
       }
@@ -1335,10 +1341,10 @@ Result<> Pass1TwoDimensionalTiles(const AbstractDataStore<T>& inStore, Connected
         }
         if(!runContinues)
         {
-          auto labelResult = uf.makeLabel();
-          if(labelResult.invalid())
+          const auto labelResult = uf.makeLabel();
+          if(!labelResult.has_value())
           {
-            return ConvertResult(std::move(labelResult));
+            return MakeProvisionalLabelOverflowError(labelResult.error());
           }
           currentRunLabel = labelResult.value();
           runContinues = true;
