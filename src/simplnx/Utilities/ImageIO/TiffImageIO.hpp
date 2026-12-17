@@ -42,6 +42,12 @@ public:
    * The bounded segments let callers crop or convert directly into destination pages.
    */
   Result<> readPixelDataRows(const std::filesystem::path& filePath, const ReadRowCallbackType& callback, usize pageIndex = 0) const override;
+
+  /**
+   * @brief Writes one TIFF image and checks that libtiff completed its image directory.
+   * @return A warning if either in-plane coordinate is negative and both position tags
+   * are omitted, or an error if the image could not be written or finalized.
+   */
   Result<> writePixelData(const std::filesystem::path& filePath, std::span<const uint8> buffer, const ImageMetadata& metadata) const override;
   std::set<DataType> supportedWriteDataTypes() const override;
   std::set<usize> supportedWriteComponentCounts() const override;

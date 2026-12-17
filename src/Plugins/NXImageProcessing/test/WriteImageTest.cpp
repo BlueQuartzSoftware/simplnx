@@ -13,6 +13,7 @@
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Extent.hpp"
 #include "simplnx/Common/Result.hpp"
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Core/Application.hpp"
@@ -46,6 +47,7 @@
 #include <fmt/format.h>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <random>
@@ -54,6 +56,11 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#if defined(__linux__) || defined(__APPLE__)
+#include <csignal>
+#include <sys/resource.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -2816,3 +2823,107 @@ TEST_CASE("NXImageProcessing::WriteImageFilter: enabled color and mask settings 
   REQUIRE(restored.warnings().empty());
   REQUIRE((writer.toJson(restored.value()) == saved));
 }
+
+// Issue #1914: only the two coordinates in the selected plane affect TIFF position tags.
+TEMPLATE_TEST_CASE("NXImageProcessing::WriteImageFilter: TIFF origins follow the selected plane", "[NXImageProcessing][WriteImageFilter]", uint8, uint16, float32)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const auto plane = GENERATE(k_XYPlane, k_XZPlane, k_YZPlane);
+  const usize negativeAxis = GENERATE(usize{0}, usize{1}, usize{2});
+  CAPTURE(plane, negativeAxis);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  const std::array<TestType, 24> pixels{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23};
+  write_image_test::CreateScalarImage<TestType>(dataStructure, k_ImageDataPath, {2, 3, 4}, pixels);
+  auto* geometryPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
+  REQUIRE(geometryPtr != nullptr);
+  FloatVec3Type origin{1.0F, 2.0F, 3.5F};
+  origin[negativeAxis] *= -1.0F;
+  const auto setOrigin = geometryPtr->setOrigin(origin);
+  SIMPLNX_RESULT_REQUIRE_VALID(setOrigin);
+  const auto setSpacing = geometryPtr->setSpacing({0.5F, 0.75F, 1.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(setSpacing);
+
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  auto args = write_image_test::WriteArguments(k_ImageDataPath, output.path() / "slice.tif");
+  args.insertOrAssign(WriteImageFilter::k_Plane_Key, std::make_any<ChoicesParameter::ValueType>(plane));
+  const auto result = scope.executeFilter(WriteImageFilter{}, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  constexpr std::array<usize, 3> k_NormalAxis{2, 1, 0};
+  const bool omitOrigin = negativeAxis != k_NormalAxis.at(plane);
+  REQUIRE(result.result.warnings().size() == (omitOrigin ? 1 : 0));
+  if(omitOrigin)
+  {
+    CHECK(result.result.warnings().front().code == -20107);
+  }
+
+  constexpr std::array<usize, 3> k_Widths{4, 4, 3};
+  constexpr std::array<usize, 3> k_Heights{3, 2, 2};
+  constexpr std::array<std::array<uint8, 24>, 3> k_Expected{{{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23},
+                                                             {0, 1, 2, 3, 12, 13, 14, 15, 4, 5, 6, 7, 16, 17, 18, 19, 8, 9, 10, 11, 20, 21, 22, 23},
+                                                             {0, 4, 8, 12, 16, 20, 1, 5, 9, 13, 17, 21, 2, 6, 10, 14, 18, 22, 3, 7, 11, 15, 19, 23}}};
+  const usize sliceSize = k_Widths.at(plane) * k_Heights.at(plane);
+  for(usize slice = 0; slice < pixels.size() / sliceSize; ++slice)
+  {
+    const auto path = output.path() / fmt::format("slice_{:03}.tif", slice);
+    const auto decoded = write_image_test::Decode<TestType>(path, k_Widths.at(plane), k_Heights.at(plane));
+    CHECK(std::equal(decoded.begin(), decoded.end(), k_Expected.at(plane).begin() + slice * sliceSize));
+  }
+}
+
+#if defined(__linux__) || defined(__APPLE__)
+TEST_CASE("NXImageProcessing::WriteImageFilter: TIFF directory failure preserves the destination", "[NXImageProcessing][WriteImageFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  // The uniform first slice compresses better than the second. Measure the actual file sizes
+  // so the limit allows all scanlines but cuts off the second image directory.
+  std::array<uint8, usize{3} * 256> pixels{};
+  for(usize i = 0; i < 256; ++i)
+  {
+    pixels[256 + i] = static_cast<uint8>(i);
+  }
+  write_image_test::CreateScalarImage<uint8>(dataStructure, k_ImageDataPath, {3, 16, 16}, pixels);
+  const ScopedTempDir output(k_BinaryTestOutputDir);
+  const auto args = write_image_test::WriteArguments(k_ImageDataPath, output.path() / "slice.tif");
+  const auto first = output.path() / "slice_000.tif";
+  const auto second = output.path() / "slice_001.tif";
+  const auto third = output.path() / "slice_002.tif";
+  const auto baseline = scope.executeFilter(WriteImageFilter{}, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(baseline.result);
+  const auto limit = fs::file_size(second) - 1;
+  REQUIRE(fs::file_size(first) < limit);
+  for(const auto& path : {first, second, third})
+  {
+    std::ofstream stream(path);
+    stream << "old";
+    stream.close();
+    REQUIRE(stream.good());
+  }
+
+  const auto failed = [&] {
+    struct rlimit previous{};
+    REQUIRE(getrlimit(RLIMIT_FSIZE, &previous) == 0);
+    const auto handlerPtr = std::signal(SIGXFSZ, SIG_IGN);
+    REQUIRE(handlerPtr != SIG_ERR);
+    auto restore = MakeScopeGuard([&]() noexcept {
+      setrlimit(RLIMIT_FSIZE, &previous);
+      std::signal(SIGXFSZ, handlerPtr);
+    });
+    const struct rlimit restricted{.rlim_cur = static_cast<rlim_t>(limit), .rlim_max = previous.rlim_max};
+    REQUIRE(setrlimit(RLIMIT_FSIZE, &restricted) == 0);
+    return scope.executeFilter(WriteImageFilter{}, dataStructure, args);
+  }();
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed.result);
+  REQUIRE(failed.result.errors().size() == 1);
+  CHECK(failed.result.errors().front().code == -20108);
+  CHECK(write_image_test::Decode<uint8>(first, 16, 16) == std::vector<uint8>(256, 0));
+  for(const auto& path : {second, third})
+  {
+    std::ifstream stream(path);
+    const std::string contents(std::istreambuf_iterator<char>{stream}, {});
+    CHECK(contents == "old");
+  }
+}
+#endif

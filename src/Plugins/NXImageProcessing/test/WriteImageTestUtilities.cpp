@@ -66,4 +66,6 @@ std::vector<T> Decode(const std::filesystem::path& path, usize width, usize heig
 }
 
 template std::vector<uint8> Decode<uint8>(const std::filesystem::path&, usize, usize, usize);
+template std::vector<uint16> Decode<uint16>(const std::filesystem::path&, usize, usize, usize);
+template std::vector<float32> Decode<float32>(const std::filesystem::path&, usize, usize, usize);
 } // namespace write_image_test
