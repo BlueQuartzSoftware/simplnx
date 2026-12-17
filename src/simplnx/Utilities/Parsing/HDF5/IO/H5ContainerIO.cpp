@@ -250,7 +250,9 @@ H5DatasetIO H5ContainerIO::createDataset(const std::string& childName)
     return {};
   }
 
-  return {getId(), childName};
+  H5DatasetIO dataset(getId(), childName);
+  dataset.setFilePath(getFilePath());
+  return dataset;
 }
 
 std::shared_ptr<H5DatasetIO> H5ContainerIO::createDatasetPtr(const std::string& childName)
@@ -260,7 +262,7 @@ std::shared_ptr<H5DatasetIO> H5ContainerIO::createDatasetPtr(const std::string& 
     return nullptr;
   }
 
-  return std::make_shared<H5DatasetIO>(getId(), childName);
+  return std::make_shared<H5DatasetIO>(createDataset(childName));
 }
 
 Result<> H5ContainerIO::createLink(const std::string& objectPath)

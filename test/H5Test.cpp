@@ -1258,6 +1258,29 @@ TEST_CASE("H5DatasetIO: writeSpan bypasses chunking for small arrays even with c
   REQUIRE(info.has_deflate == false);
 }
 
+TEST_CASE("H5ContainerIO: lazy dataset writers retain the destination file path", "[simplnx][HDF5][H5ContainerIO]")
+{
+  const fs::path path = GetDataDir() / "dataset_writer_path.h5";
+  DatatypeFixtureFile cleanup{path};
+  auto file = hdf5::H5FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  auto group = file.createGroup("Target");
+  REQUIRE(group.isValid());
+
+  const auto rootDataset = file.createDataset("RootValues");
+  const auto nestedPtr = group.createDatasetPtr("NestedValues");
+  REQUIRE(nestedPtr != nullptr);
+  CHECK(rootDataset.getFilePath() == path);
+  CHECK(nestedPtr->getFilePath() == path);
+  CHECK_FALSE(file.exists("RootValues"));
+  CHECK_FALSE(group.exists("NestedValues"));
+
+  const auto groupClosed = group.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(groupClosed);
+  const auto fileClosed = file.close();
+  SIMPLNX_RESULT_REQUIRE_VALID(fileClosed);
+}
+
 TEST_CASE("H5DatasetIO: writeString rejects an existing dataset and preserves its value", "[simplnx][HDF5][H5DatasetIO]")
 {
   const fs::path path = GetDataDir() / "dataset_write_string.h5";
