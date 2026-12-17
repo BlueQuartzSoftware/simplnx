@@ -2024,7 +2024,8 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested dimension boundari
   }
   SECTION("Representable large requested dimension")
   {
-    const usize count = usize{1} << 32;
+    // The two slices fit. Rounding X up to 2^63 would incorrectly overflow the stack count.
+    const usize count = GENERATE(usize{1} << 32, (usize{1} << 63) - 1);
     args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{count, 1});
     auto result = filter.preflight(ds, args);
     SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
@@ -2063,6 +2064,33 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact resampling pixel oracl
   {
     CheckResamplingDomainStack(ds, {4, 1, 2}, {0.5F, 1, 1}, {7, 7, 9, 9, 11, 11, 13, 13});
   }
+}
+
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Rounded spacing preserves all seven columns", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+{
+  DataStructure ds;
+  auto args = CreateResamplingDomainStackArgs("ReadStackSevenColumns");
+  const bool exact = GENERATE(false, true);
+  CAPTURE(exact);
+  args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, exact ? k_ExactDimensions : k_ScalingFactor);
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{7, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, 350.0F);
+  ReadImageStackFilter filter;
+  const auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  // Scaling the single row to 3.5 rows keeps three. Each slice must retain its own values.
+  const usize rows = exact ? 1 : 3;
+  std::vector<nx::core::uint8> expected;
+  for(const nx::core::uint8 left : std::array<nx::core::uint8, 2>{7, 11})
+  {
+    for(usize row = 0; row < rows; ++row)
+    {
+      expected.insert(expected.end(), 3, left);
+      expected.insert(expected.end(), 4, static_cast<nx::core::uint8>(left + 2));
+    }
+  }
+  CheckResamplingDomainStack(ds, {7, rows, 2}, {2.0F / 7, exact ? 1.0F : 2.0F / 7, 1}, expected);
 }
 
 TEST_CASE("NXImageProcessing::ReadImageStackFilter: Inactive resampling parameters", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
@@ -2108,8 +2136,8 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Resampled stack product must
   const auto mode = GENERATE(ChoicesParameter::ValueType{1}, ChoicesParameter::ValueType{2});
   CAPTURE(mode);
   args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, mode);
-  // Scaling yields about 2^32 by 2^31 pixels per slice, and there are two slices.
-  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, std::ldexp(100.0F, 31));
+  // At 215 billion percent the 2 by 1 image gives 4.3 billion by 2.15 billion pixels. One slice fits, two overflow.
+  args.insertOrAssign(ReadImageStackFilter::k_Scaling_Key, 215000000000.0F);
   args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{nx::core::uint64{1} << 63, 1});
 
   auto preflight = filter.preflight(ds, args);
@@ -2149,24 +2177,19 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: Derived spacing overflow war
   CHECK(execution.result.errors()[0].code == -86126);
 }
 
-TEST_CASE("NXImageProcessing::ReadImageStackFilter: Exact stack product covers requested and planned dimensions", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: Requested stack overflows even with a one-cell preview", "[NXImageProcessing][ReadImageStackFilter][ResamplingParameterDomains]")
 {
   DataStructure ds;
   auto args = CreateResamplingDomainStackArgs("ReadImageStackExactProduct");
   ReadImageStackFilter filter;
   constexpr nx::core::uint64 k_HalfRange = nx::core::uint64{1} << 63;
   args.insertOrAssign(ReadImageStackFilter::k_ResampleImagesChoice_Key, ChoicesParameter::ValueType{2});
-  SECTION("Requested stack overflows even with a one-cell preview")
-  {
-    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{k_HalfRange, 1});
-    args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
-    args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{2e38F, 1, 1});
-    args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
-  }
-  SECTION("Rounded preview overflows even when the requested stack fits")
-  {
-    args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{k_HalfRange - 1, 1});
-  }
+  // Keep X at one so the two input columns require an unrepresentable spacing of 4e38.
+  // The requested Y count still overflows with two slices, even though preflight falls back to one cell.
+  args.insertOrAssign(ReadImageStackFilter::k_ExactXYDimensions_Key, VectorUInt64ParameterType::ValueType{1, k_HalfRange});
+  args.insertOrAssign(ReadImageStackFilter::k_ChangeSpacing_Key, true);
+  args.insertOrAssign(ReadImageStackFilter::k_Spacing_Key, std::vector<float32>{2e38F, 1, 1});
+  args.insertOrAssign(ReadImageStackFilter::k_OriginSpacingProcessing_Key, static_cast<ChoicesParameter::ValueType>(OriginSpacingProcessing::Preprocessed));
   const auto preflight = filter.preflight(ds, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.errors().size() == 1);

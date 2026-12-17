@@ -53,6 +53,9 @@ struct ResampledImageLayout
 
 /**
  * @brief Computes a layout from source metadata without allocating cell arrays.
+ * @details Exact dimensions use the requested counts. Scaling truncates the product of the source count and the
+ * shortest round-trip decimal percentage divided by 100. Only Spacing derives counts from the physical lengths.
+ * Each axis retains at least one cell.
  * @param source Provides geometry dimensions and spacing, which can be provisional during preflight.
  * @param inputValues Selects the active resampling formula and parameters.
  * @pre Active parameter vectors have three components and valid domains.
@@ -64,8 +67,8 @@ SIMPLNX_EXPORT Result<ResampledImageLayout> ComputeResampledImageLayout(const Im
  * @class ResampleImageGeom
  * @brief Copies Image Geometry cell data to a preflight-created regular grid.
  *
- * Each destination cell samples its physical center in the source grid. If a same-origin axis retains one oversized cell
- * whose center reaches or passes the far source boundary, it uses the last source cell on that axis. Other unmapped positions produce a zero tuple.
+ * Each destination cell samples its physical center in the source grid. For same-origin grids, a center at or beyond the
+ * far boundary uses the last source cell when spacing is derived or the axis has one output cell. Other unmapped positions produce a zero tuple.
  * Axis lookup tables avoid repeated coordinate division. Each array uses one source-row buffer and one destination-row buffer.
  *
  * Cell arrays run as independent parallel tasks. Each task checks cancellation between destination Z slices.

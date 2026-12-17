@@ -12,7 +12,7 @@ The output Image Geometry retains the input geometry's length unit, including wh
 
 Copied child objects retain their names, including Attribute Matrix and DataArray names that contain the source geometry's name. For example, copying `Geom/Geom Feature Data/Geom Values` to `Geom Out` creates `Geom Out/Geom Feature Data/Geom Values`.
 
-The overall **bounds** of the volume do not change -- only the spacing and the number of cells. To scale the physical extent of a geometry, apply a scaling transformation with [Apply Transformation To Geometry](ApplyTransformationToGeometryFilter.md) instead.
+The output keeps the input origin. The physical length of each axis is its cell count multiplied by its spacing. Use *Exact Dimensions* to cover the original volume as closely as the stored spacing permits. To scale the physical extent of a geometry, apply a scaling transformation with [Apply Transformation To Geometry](ApplyTransformationToGeometryFilter.md).
 
 ![Fig. 1: Resampling overlays a new grid of a different spacing on the same physical volume; doubling the spacing along an axis halves the cell count there. Each new cell takes the value of the nearest source cell — no interpolation is performed.](Images/ResampleImageGeom_SpacingCellCount.png)
 
@@ -20,9 +20,13 @@ The overall **bounds** of the volume do not change -- only the spacing and the n
 
 The *Resampling Mode* parameter provides three ways to specify the new grid:
 
-- **Spacing [0]**: Set the new spacing directly (in physical units; same as the input geometry's spacing). The cell count adjusts accordingly. Use small spacings cautiously -- they can produce very large cell counts.
-- **Scaling [1]**: Scale spacing by a percentage per axis. A scaling factor of 30% reduces cell count to roughly 30% of the original (and increases spacing by ~3.33x).
-- **Exact Dimensions [2]**: Set the exact new cell counts per axis (integer). Spacing is computed automatically to span the original bounds.
+- **Spacing [0]** keeps the new spacing you enter in the geometry's length units. The filter divides the original length of each axis by the new spacing to get the cell count. Very small spacings can produce very large arrays.
+- **Scaling [1]** multiplies the original cell count by the percentage on each axis and divides by 100. It adjusts spacing inversely. For example, 150% of 10 cells gives 15 cells, each two-thirds as wide.
+- **Exact Dimensions [2]** uses the requested whole number of cells on each axis. The filter divides the original axis length by this count to calculate the spacing. The spacing is stored as Float32, so the physical length can differ slightly from the original.
+
+For the *Scaling* cell count, the filter uses the shortest decimal percentage that gives the saved Float32 value. For example, 33.3% of 1,000 cells gives 333 cells. A percentage of 33.29% gives 332 cells.
+
+*Spacing* and *Scaling* discard any fractional cell and keep at least one cell per axis. The filter does not adjust the spacing again to compensate. For example, five cells spaced 1 µm apart at 50% scaling give two cells spaced 2 µm apart. The axis now spans 4 µm instead of 5 µm. If even one cell is wider than the input, the output extends beyond the input on that axis.
 
 #### Spacing Examples
 
@@ -90,7 +94,7 @@ When Clear is on, the selected Feature Attribute Matrix must be a direct child o
 
 ### Required Input Sources
 
-- **Input Image Geometry** -- the geometry to be resampled. Typically produced by [Create Image Geometry](CreateImageGeometryFilter.md), [Read Image Stack](../NXImageProcessing/ReadImageStackFilter.md), or an EBSD reader.
+- **Input Image Geometry** -- the geometry to be resampled. Typically produced by [Create Image Geometry](CreateImageGeometryFilter.md), [Read Images [3D Stack]](../NXImageProcessing/ReadImageStackFilter.md), or an EBSD reader.
 
 When Clear Feature Attribute Matrix is on, error **-67460** rejects a matrix registered as Cell, Vertex, Edge, Face, or Polyhedron data by any geometry. This also applies to matrices shared through links. Select a Feature Attribute Matrix that is not registered as element data, or turn Clear off.
 
@@ -103,7 +107,7 @@ In *Exact Dimensions* mode, each **Exact Dimensions (pixels)** value must be a w
 An earlier filter can change the input spacing or dimensions during a run.
 If preflight cannot calculate a valid output cell count or spacing, it warns and shows a temporary 1 × 1 × 1 grid.
 The filter calculates the grid again when it runs. If that calculation fails, the filter stops before it copies cell data.
-Cells outside the source grid receive zero values.
+In *Exact Dimensions* and *Scaling*, if rounding the spacing puts an output cell center at or beyond the far edge, the filter copies the last source cell on that axis. In *Spacing*, cells outside the source grid receive zero values except for the single-cell case described above.
 
 % Auto generated parameter table will be inserted here
 

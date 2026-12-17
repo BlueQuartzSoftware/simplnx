@@ -1530,6 +1530,67 @@ TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Exact count boundaries", "[Simp
   unit_test::CheckArraysInheritTupleDims(ds);
 }
 
+TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Requested counts survive rounded spacing", "[SimplnxCore][ResampleImageGeomFilter]")
+{
+  DataStructure ds;
+  CreateSamplingImage(ds);
+  auto args = MakeFeatureResampleArgs(false, false);
+  const bool exact = GENERATE(false, true);
+  CAPTURE(exact);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, exact ? k_ExactDimensionsModeIndex : k_ScalingModeIndex);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{7, 1, 1});
+  args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{350, 100, 100});
+
+  // Two cells at 350% give seven. Dividing the width by the stored spacing gives just under seven.
+  ResampleImageGeomFilter filter;
+  const auto preflight = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  DataStructure preview = ds;
+  const auto applied = preflight.output_actions.value().applyAll(preview, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  const DataPath outputPath({"Resampled"});
+  CHECK(unit_test::GetRequiredData<ImageGeom>(preview, outputPath).getDimensions() == SizeVec3Type{7, 1, 1});
+
+  const auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& output = unit_test::GetRequiredData<ImageGeom>(ds, outputPath);
+  CHECK(output.getDimensions() == SizeVec3Type{7, 1, 1});
+  CHECK(output.getSpacing() == FloatVec3Type{2.0F / 7, 1, 1});
+  const auto& values = unit_test::GetRequiredData<Int32ArrayType>(ds, DataPath({"Resampled", "Cell Data", "Marker"}));
+  REQUIRE(values.getTupleShape() == ShapeType{1, 1, 7});
+  for(usize i = 0; i < 7; ++i)
+  {
+    CHECK(values[i] == (i < 3 ? 7 : 9));
+  }
+}
+
+TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Rounded spacing keeps the nearest edge value", "[SimplnxCore][ResampleImageGeomFilter]")
+{
+  DataStructure ds;
+  CreateSamplingImage(ds);
+  auto* sourcePtr = ds.getDataAs<ImageGeom>(DataPath({"Image"}));
+  REQUIRE(sourcePtr != nullptr);
+  // Use a small spacing to reproduce the same edge rounding as a multi-million-cell axis.
+  // In units of the smallest Float32 step, 12 / 7 rounds to 2. The last center is at 13, beyond the far face at 12.
+  constexpr float32 k_Step = std::numeric_limits<float32>::denorm_min();
+  const auto spacingResult = sourcePtr->setSpacing({6 * k_Step, 1, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+  const auto mode = GENERATE(k_ExactDimensionsModeIndex, k_ScalingModeIndex, k_SpacingModeIndex);
+  CAPTURE(mode);
+  auto args = MakeFeatureResampleArgs(false, false);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ResamplingMode_Key, mode);
+  args.insertOrAssign(ResampleImageGeomFilter::k_ExactDimensions_Key, std::vector<uint64>{7, 1, 1});
+  args.insertOrAssign(ResampleImageGeomFilter::k_Scaling_Key, std::vector<float32>{350, 100, 100});
+  args.insertOrAssign(ResampleImageGeomFilter::k_Spacing_Key, std::vector<float32>{2 * k_Step, 1, 1});
+  const auto result = ResampleImageGeomFilter().execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& values = unit_test::GetRequiredData<Int32ArrayType>(ds, DataPath({"Resampled", "Cell Data", "Marker"}));
+  const usize count = mode == k_SpacingModeIndex ? 6 : 7;
+  REQUIRE(values.getNumberOfTuples() == count);
+  CHECK(values[0] == 7);
+  CHECK(values[count - 1] == 9);
+}
+
 TEST_CASE("SimplnxCore::ResampleImageGeomFilter: Derived dimension representation", "[SimplnxCore][GeometryCountControls]")
 {
 

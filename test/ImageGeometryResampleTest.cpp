@@ -50,6 +50,74 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
     input.resampling_mode = 2;
     input.exact_dimensions = {2, 3, 4};
   }
+  SECTION("Exact counts survive rounded spacing and the Float32 integer limit")
+  {
+    sourcePtr->setDimensions({100, 1, 1});
+    const auto spacingResult = sourcePtr->setSpacing({1, 1, 1});
+    SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+    input.resampling_mode = 2;
+    input.exact_dimensions = {45, 7, 16777217};
+    expectedDimensions = {45, 7, 16777217};
+    expectedSpacing = {100.0F / 45, 1.0F / 7, static_cast<float32>(1.0 / 16777217)};
+  }
+  SECTION("Scaling preserves whole counts and truncates fractional counts")
+  {
+    sourcePtr->setDimensions({10, 5, 100});
+    const auto spacingResult = sourcePtr->setSpacing({0.1F, 1, 1});
+    SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+    input.resampling_mode = 1;
+    input.scaling = {150, 50, 29};
+    expectedDimensions = {15, 2, 29};
+    expectedSpacing = {0.1F / 1.5F, 2, 1.0F / 0.29F};
+  }
+  SECTION("Scaling just below a whole count does not round up")
+  {
+    input.resampling_mode = 1;
+    input.scaling = {std::nextafter(100.0F, 0.0F), 100, 100};
+    expectedDimensions = {3, 3, 2};
+    expectedSpacing = {2 / (input.scaling[0] / 100), 3, 4};
+  }
+  SECTION("Decimal scaling distinguishes a whole count from the next smaller percentage")
+  {
+    sourcePtr->setDimensions({1000, 1000, 1000});
+    input.resampling_mode = 1;
+    input.scaling = {33.3F, std::nextafter(33.3F, 0.0F), 0.01F};
+    expectedDimensions = {333, 332, 1};
+    expectedSpacing = {2 / (input.scaling[0] / 100), 3 / (input.scaling[1] / 100), 4 / (input.scaling[2] / 100)};
+  }
+  SECTION("Scaling keeps large integer counts above Float64 precision")
+  {
+    constexpr usize k_Max = std::numeric_limits<usize>::max();
+    sourcePtr->setDimensions({k_Max, 1, 1});
+    input.resampling_mode = 1;
+    input.scaling = {50, 100, 100};
+    expectedDimensions = {k_Max / 2, 1, 1};
+    expectedSpacing = {4, 3, 4};
+  }
+  SECTION("A scaled count at the exclusive upper bound fails")
+  {
+    sourcePtr->setDimensions({usize{1} << 63, 1, 1});
+    input.resampling_mode = 1;
+    input.scaling = {200, 100, 100};
+    expectedCode = -86127;
+    context = "too many cells on the X axis";
+  }
+  SECTION("Large percentages use the shortest decimal even when the binary value is an integer")
+  {
+    sourcePtr->setDimensions({2, 1, 2});
+    input.resampling_mode = 1;
+    // The shortest decimal for 100 * 2^31 stored as Float32 is 214748360000. Both slices fit.
+    input.scaling = {std::ldexp(100.0F, 31), std::ldexp(100.0F, 31), 100};
+    expectedDimensions = {4294967200ULL, 2147483600ULL, 2};
+    expectedSpacing = {std::ldexp(2.0F, -31), std::ldexp(3.0F, -31), 4};
+  }
+  SECTION("Large percentage overflows the dimension before casting")
+  {
+    input.resampling_mode = 1;
+    input.scaling = {1.0e30F, 100, 100};
+    expectedCode = -86127;
+    context = "too many cells on the X axis";
+  }
   SECTION("Minimum one")
   {
     input.spacing = {16, 18, 16};
@@ -117,7 +185,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Checked layout arithmetic", "[simplnx
     CHECK(result.errors()[0].message.find(context) != std::string::npos);
     const auto& message = result.errors()[0].message;
     CHECK(message.find("Source") != std::string::npos);
-    if(expectedCode == -86127)
+    if(expectedCode == -86127 && input.resampling_mode == 0)
     {
       CHECK(message.find("output spacing") != std::string::npos);
       CHECK(message.find("at least 0 and less than") != std::string::npos);
