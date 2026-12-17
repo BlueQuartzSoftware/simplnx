@@ -497,7 +497,8 @@ Result<> WriteOnScaleTableFile::operator()()
   output << "name " << maxGrainId << '\n';
   const usize phaseNameCount = phaseNames.getNumberOfTuples();
   usize namesWritten = 0;
-  // Scale the progress denominator so the time estimator does not see an unbounded name count.
+  // ProgressEstimator converts remainingSeconds * 1000 to unsigned long long without a range check (#2129).
+  // Scale progress to reduce overflow risk for very large feature IDs at low write rates.
   progressThrottle.reset(onscale_detail::k_ProgressScale, "Writing OnScale phase names");
   while(namesWritten < maxGrainId)
   {
