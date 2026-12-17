@@ -166,10 +166,9 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
                                                                     sourceDataPath.toString(), numTuples, inputOrientationsArray.getNumberOfTuples(), vertexAttrMatrixPath.toString()))};
     }
 
-    // We are using the CreateArrayAction here instead of the CopyArrayAction because the
-    // CopyArrayAction will have the destination DataArray have the same tuple shape
-    // as the source array, but in this case we don't want that. So we use the CreateArrayAction
-    // instead and manually update the tuple shape later one.
+    // CreateArrayAction allocates the destination with a one-dimensional tuple shape.
+    // Copying the source array directly would preserve its tuple shape.
+    // Execute copies the values and then updates the destination tuple shape.
     auto action = std::make_unique<CreateArrayAction>(type, ShapeType{numTuples}, components, destinationDataPath);
     resultOutputActions.value().appendAction(std::move(action));
   }
