@@ -19,7 +19,7 @@ Coloring a surface mesh by this value is a quick way to locate sliver triangles 
 
 ### Units
 
-The output angle is reported in **degrees** (0° to 60°; a value of 60° corresponds to a perfectly equilateral triangle).
+The filter reports the minimum angle in **degrees**, from 0° to 60°. An equilateral triangle gives 60°. For a face with a zero-length edge, the filter reports NaN.
 
 ### Required Input Sources
 
