@@ -42,6 +42,12 @@ Each result is stored independently as Float32. The stored value can round, unde
 
 **Attribute Array to Compute Statistics** must have one tuple per cell of the selected geometry. It can be in any Attribute Matrix.
 
+## Algorithm
+
+When you request **Summation**, **Mean** or **Standard Deviation**, the filter counts the cells in each box and calculates the sum, minimum and maximum in one pass.
+
+**Standard Deviation** normally requires a second pass through the cells. If the minimum, maximum and calculated mean are equal and finite, the filter writes zero without reading those cells again. This can reduce disk reads for uniform regions. The filter uses the same calculation in memory and on disk.
+
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines

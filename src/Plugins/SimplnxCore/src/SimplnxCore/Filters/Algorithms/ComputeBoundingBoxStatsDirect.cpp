@@ -905,12 +905,17 @@ public:
         continue;
       }
 
-      std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
-
-      // Accumulate locally and publish one value after the traversal.
       const auto& stats = m_StatsVector[targetBoundsIndex];
-      PopulationDeviation deviation(stats.mean());
+      const float64 mean = stats.mean();
+      if(stats.hasZeroDeviation(mean))
+      {
+        m_StdDevValues[targetBoundsIndex] = 0.0F;
+        m_ReportCompleted();
+        continue;
+      }
 
+      const auto voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
+      PopulationDeviation<T> deviation(mean);
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Standard Deviation",
                           [&](T value) { deviation.add(static_cast<float64>(value)); }))
       {

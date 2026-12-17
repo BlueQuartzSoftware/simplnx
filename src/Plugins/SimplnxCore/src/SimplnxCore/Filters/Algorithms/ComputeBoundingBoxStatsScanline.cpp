@@ -768,9 +768,17 @@ Result<> StreamStdDeviation(const ImageGeom& imageGeom, const AbstractDataStore<
       continue;
     }
 
-    const std::array<usize, 6> voxelIndices = GetVoxelIndices(unifiedBounds, targetBoundsIndex, imageGeom);
     const auto& stats = statsVector[targetBoundsIndex];
-    PopulationDeviation deviation(stats.mean());
+    const float64 mean = stats.mean();
+    if(stats.hasZeroDeviation(mean))
+    {
+      stdDevStore.setValue(targetBoundsIndex, 0.0F);
+      reportCompleted();
+      continue;
+    }
+
+    const auto voxelIndices = GetVoxelIndices(unifiedBounds, targetBoundsIndex, imageGeom);
+    PopulationDeviation<T> deviation(mean);
     Result<> result = ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Computing Bounding Box Standard Deviation",
                                       [&](T value) { deviation.add(static_cast<float64>(value)); });
     if(result.invalid() || shouldCancel)

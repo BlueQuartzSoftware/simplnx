@@ -17,6 +17,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <vector>
 
 using namespace nx::core;
@@ -1283,6 +1284,22 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation precision", 
   {
     CheckBoxStatistics<float32>(std::vector<float32>(65537, 0.1F), args, static_cast<float32>(65537.0 * 0.1F), 0.1F, 0, &scope);
   }
+  SECTION("Standard deviation alone distinguishes uniform cells from an outlier at the end")
+  {
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMin_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMax_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMean_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateSummation_Key, false);
+    CheckBoxStatistics<int16>({-3, -3, -3}, args, 0, 0, 0, &scope);
+    CheckBoxStatistics<int16>({-3, -3, 0}, args, 0, 0, std::numbers::sqrt2_v<float32>, &scope);
+  }
+  SECTION("Equal finite extrema do not hide a nonfinite sample")
+  {
+    constexpr auto k_NaN = std::numeric_limits<float32>::quiet_NaN();
+    CheckBoxStatistics<float64>({2, k_NaN, 2}, args, k_NaN, k_NaN, k_NaN, &scope);
+    constexpr auto k_Inf = std::numeric_limits<float32>::infinity();
+    CheckBoxStatistics<float32>({k_Inf, k_Inf}, args, k_Inf, k_Inf, k_NaN, &scope);
+  }
   SECTION("Cancellation retains the small middle term")
   {
     k_FillAllExceptModeArgs(args);
@@ -1313,6 +1330,8 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation on disk-back
   Arguments args;
   k_FillBaseArgs(args);
   CheckBoxStatistics<float64>({1.0e16, 1.0, -1.0e16}, args, 1, 1.0F / 3, static_cast<float32>(1.0e16 * std::sqrt(2.0 / 3.0)), nullptr);
+  CheckBoxStatistics<uint16>({0, 0, 3}, args, 3, 1, std::numbers::sqrt2_v<float32>, nullptr);
+  CheckBoxStatistics<float32>({0.1F, 0.1F}, args, 0.2F, 0.1F, 0, nullptr);
   k_FillAllArgs(args);
   CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, nullptr);
 }
