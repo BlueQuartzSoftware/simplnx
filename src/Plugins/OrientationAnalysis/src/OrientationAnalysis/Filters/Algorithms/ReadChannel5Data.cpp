@@ -33,7 +33,7 @@ template <typename T>
 Result<bool> CopyRawData(usize numElements, DataStructure& dataStructure, ebsdlib::CprReader& reader, const std::string& name, const DataPath& dataArrayPath, const std::atomic_bool& shouldCancel)
 {
   auto& dataStore = dataStructure.getDataRefAs<DataArray<T>>(dataArrayPath).getDataStoreRef();
-  const auto* rawDataPtr = reinterpret_cast<const T*>(reader.getPointerByName(name));
+  const auto* rawDataPtr = static_cast<const T*>(reader.getPointerByName(name));
 
   // The reader already owns the complete source array. Limit each DataStore transfer
   // without allocating a second cell-sized buffer.
@@ -208,8 +208,8 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
     }
   }
 
-  const auto* rawPhasePtr = reinterpret_cast<const uint8*>(reader->getPointerByName(ebsdlib::Ctf::Phase));
-  const auto* rawPhi2Ptr = reinterpret_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::phi2));
+  const auto* rawPhasePtr = static_cast<const uint8*>(reader->getPointerByName(ebsdlib::Ctf::Phase));
+  const auto* rawPhi2Ptr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::phi2));
   std::vector<uint32> crystalStructures;
   if(m_InputValues->edax_hexagonal_alignment)
   {
@@ -282,8 +282,8 @@ Result<> ReadChannel5Data::copyRawEbsdData(ebsdlib::CprReader* reader) const
 
   if(m_InputValues->create_compatible_arrays)
   {
-    const auto* rawPhi1Ptr = reinterpret_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::phi1));
-    const auto* rawPhiPtr = reinterpret_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::Phi));
+    const auto* rawPhi1Ptr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::phi1));
+    const auto* rawPhiPtr = static_cast<const float32*>(reader->getPointerByName(ebsdlib::Ctf::Phi));
 
     auto& cellEulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::EulerAngles));
     auto& eulerStore = cellEulerAngles.getDataStoreRef();
