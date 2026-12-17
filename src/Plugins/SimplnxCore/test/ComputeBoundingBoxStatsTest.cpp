@@ -15,7 +15,9 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <memory>
+#include <vector>
 
 using namespace nx::core;
 using namespace nx::core::constants;
@@ -1173,6 +1175,146 @@ TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Geometry cell tuple count
   {
     unit_test::RequireCellTupleCountError(result.output_actions, -59204, inputPath, tuples, "'Image' has 12 cells");
   }
+}
+
+namespace
+{
+template <typename T>
+void CheckBoxStatistics(const std::vector<T>& values, const Arguments& args, float32 sum, float32 mean, float32 deviation, unit_test::AlgorithmTestScope* scope)
+{
+  DataStructure data;
+  const ShapeType shape = {1, 1, values.size()};
+  auto* geomPtr = ImageGeom::Create(data, k_GeomName);
+  REQUIRE(geomPtr != nullptr);
+  geomPtr->setDimensions({values.size(), 1, 1});
+  const auto originResult = geomPtr->setOrigin({0, 0, 0});
+  SIMPLNX_RESULT_REQUIRE_VALID(originResult);
+  const auto spacingResult = geomPtr->setSpacing({1, 1, 1});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+  auto* cellsPtr = AttributeMatrix::Create(data, k_CellAMName, shape, geomPtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  geomPtr->setCellData(*cellsPtr);
+  auto* featuresPtr = AttributeMatrix::Create(data, k_FeatureAMName, {1}, geomPtr->getId());
+  REQUIRE(featuresPtr != nullptr);
+  auto input = data_store_utilities::CreateDataStore<T>(data, k_InputArrayPath, shape, {1});
+  auto bounds = data_store_utilities::CreateDataStore<float32>(data, k_UnifiedBoundsPath, {1}, {6});
+  auto* inputPtr = DataArray<T>::Create(data, k_InputArrayName, input, cellsPtr->getId());
+  auto* boundsPtr = Float32ArrayType::Create(data, k_UnifiedBoundsName, bounds, featuresPtr->getId());
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(boundsPtr != nullptr);
+  const auto writeInput = input->copyFromBuffer(0, nonstd::span<const T>(values));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeInput);
+  const std::array<float32, 6> box = {0, 0, 0, static_cast<float32>(values.size()), 1, 1};
+  const auto writeBounds = bounds->copyFromBuffer(0, nonstd::span<const float32>(box));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeBounds);
+
+  ComputeBoundingBoxStatsFilter filter;
+  if(scope == nullptr)
+  {
+    unit_test::RequireDiskBackedStore(*inputPtr);
+    unit_test::RequireDiskBackedStore(*boundsPtr);
+  }
+  const auto result = scope == nullptr ? filter.execute(data, args) : scope->executeFilter(filter, data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CHECK(result.result.warnings().empty());
+  const auto checkOutput = [&](StringLiteralType name, float32 expected) {
+    CAPTURE(name.str());
+    const auto& output = unit_test::GetRequiredData<Float32ArrayType>(data, k_FeatureAMPath.createChildPath(name));
+    REQUIRE(output.getNumberOfTuples() == 1);
+    REQUIRE(output.getNumberOfComponents() == 1);
+    if(scope == nullptr)
+    {
+      unit_test::RequireDiskBackedStore(output);
+    }
+    if(std::isnan(expected))
+    {
+      CHECK(std::isnan(output[0]));
+    }
+    else
+    {
+      CHECK(output[0] == expected);
+    }
+  };
+  if(args.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateSummation_Key))
+  {
+    checkOutput(k_Sum, sum);
+  }
+  if(args.value<bool>(ComputeBoundingBoxStatsFilter::k_CalculateMean_Key))
+  {
+    checkOutput(k_Mean, mean);
+  }
+  checkOutput(k_StdDev, deviation);
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation precision", "[SimplnxCore][ComputeBoundingBoxStatsFilter]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  Arguments args;
+  k_FillBaseArgs(args);
+  SECTION("Integer sums exceed the input range with and without frequency statistics")
+  {
+    const auto selection = GENERATE(0, 1, 2);
+    CAPTURE(selection);
+    if(selection == 1)
+    {
+      k_FillAllExceptModeArgs(args);
+    }
+    if(selection == 2)
+    {
+      k_FillAllArgs(args);
+    }
+    CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, &scope);
+  }
+  SECTION("The deviation uses the unrounded mean when the mean and sum are disabled")
+  {
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateSummation_Key, false);
+    args.insertOrAssign(ComputeBoundingBoxStatsFilter::k_CalculateMean_Key, false);
+    CheckBoxStatistics<int32>({2000000000, 2000000001}, args, 0, 0, 0.5F, &scope);
+  }
+  SECTION("Wide integers do not wrap near the unsigned limit")
+  {
+    constexpr uint64 k_High = uint64{1} << 63;
+    CheckBoxStatistics<uint64>({k_High, k_High}, args, 0x1p64F, 0x1p63F, 0, &scope);
+  }
+  SECTION("A uniform Float32 field has zero population deviation")
+  {
+    CheckBoxStatistics<float32>(std::vector<float32>(65537, 0.1F), args, static_cast<float32>(65537.0 * 0.1F), 0.1F, 0, &scope);
+  }
+  SECTION("Cancellation retains the small middle term")
+  {
+    k_FillAllExceptModeArgs(args);
+    CheckBoxStatistics<float64>({1.0e16, 1.0, -1.0e16}, args, 1, 1.0F / 3, static_cast<float32>(1.0e16 * std::sqrt(2.0 / 3.0)), &scope);
+  }
+  SECTION("Only the overflowing Float32 sum becomes infinite")
+  {
+    const float32 value = GENERATE(2.0e38F, -2.0e38F);
+    CheckBoxStatistics<float32>({value, value}, args, std::copysign(std::numeric_limits<float32>::infinity(), value), value, 0, &scope);
+  }
+  SECTION("Squaring large finite differences does not overflow Float32 intermediates")
+  {
+    CheckBoxStatistics<float32>({-2.0e38F, 2.0e38F}, args, 0, 0, 2.0e38F, &scope);
+  }
+  SECTION("A nonfinite term does not turn a one-sided infinity into a NaN sum")
+  {
+    constexpr auto k_Inf = std::numeric_limits<float64>::infinity();
+    CheckBoxStatistics<float64>({1, k_Inf, 2}, args, std::numeric_limits<float32>::infinity(), std::numeric_limits<float32>::infinity(), std::numeric_limits<float32>::quiet_NaN(), &scope);
+    constexpr auto k_NaN = std::numeric_limits<float32>::quiet_NaN();
+    CheckBoxStatistics<float32>({1, k_NaN, 2}, args, k_NaN, k_NaN, k_NaN, &scope);
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Accumulation on disk-backed arrays", "[SimplnxCore][ComputeBoundingBoxStatsFilter][.OocStoreContract]")
+{
+  REQUIRE(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"));
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  Arguments args;
+  k_FillBaseArgs(args);
+  CheckBoxStatistics<float64>({1.0e16, 1.0, -1.0e16}, args, 1, 1.0F / 3, static_cast<float32>(1.0e16 * std::sqrt(2.0 / 3.0)), nullptr);
+  k_FillAllArgs(args);
+  CheckBoxStatistics<uint8>({200, 200}, args, 400, 200, 0, nullptr);
 }
 
 TEST_CASE("SimplnxCore::ComputeBoundingBoxStatsFilter: Median ranks", "[SimplnxCore][ComputeBoundingBoxStatsFilter]")
