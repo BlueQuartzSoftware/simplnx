@@ -29,6 +29,8 @@ public:
    * @brief Destroys the list store.
    */
   virtual ~IListStore() = default;
+  IListStore& operator=(const IListStore&) = delete;
+  IListStore& operator=(IListStore&&) noexcept = delete;
 
   /**
    * @brief Reports whether list data is out-of-core.

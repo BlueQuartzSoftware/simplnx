@@ -89,6 +89,10 @@ public:
 
 protected:
   AbstractPlugin(IdType identifier, std::string name, std::string description, std::string vendor);
+  AbstractPlugin(const AbstractPlugin&) = default;
+  AbstractPlugin(AbstractPlugin&&) = default;
+  AbstractPlugin& operator=(const AbstractPlugin&) = default;
+  AbstractPlugin& operator=(AbstractPlugin&&) = default;
 
   /**
    * @brief Registers a filter factory.

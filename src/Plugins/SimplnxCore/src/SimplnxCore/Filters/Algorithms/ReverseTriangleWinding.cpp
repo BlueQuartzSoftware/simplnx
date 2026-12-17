@@ -22,6 +22,11 @@ public:
   }
   ~ReverseWindingImpl() = default;
 
+  ReverseWindingImpl(const ReverseWindingImpl&) = default;
+  ReverseWindingImpl(ReverseWindingImpl&&) noexcept = default;
+  ReverseWindingImpl& operator=(const ReverseWindingImpl&) = delete;
+  ReverseWindingImpl& operator=(ReverseWindingImpl&&) noexcept = delete;
+
   void generate(usize start, usize end) const
   {
 

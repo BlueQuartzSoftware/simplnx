@@ -805,6 +805,19 @@ TEST_CASE("AbstractListStore iterators write lists to their own tuples", "[simpl
     REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{20, 20}, {2, 2}, {3, 3, 3}});
     REQUIRE(AllLists(second) == std::vector<std::vector<int32>>{{10}, {1}, {30, 30, 30}});
   }
+  SECTION("moving an edited list writes its tuple exactly once")
+  {
+    {
+      auto source = *(first.begin() + 1);
+      source[0] = 7;
+      {
+        AbstractListStore<int32>::ReferenceList destination(std::move(source));
+      }
+      REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{1}, {7, 2}, {3, 3, 3}});
+      first.setList(1, std::vector<int32>{9});
+    }
+    REQUIRE(AllLists(first) == std::vector<std::vector<int32>>{{1}, {9}, {3, 3, 3}});
+  }
   SECTION("assignment through iterators")
   {
     *(first.begin() + 2) = *second.begin();
@@ -1712,6 +1725,11 @@ public:
       ++m_Probe->destroyed_destinations;
     }
   }
+
+  ProbedCopyStore(const ProbedCopyStore&) = delete;
+  ProbedCopyStore(ProbedCopyStore&&) = delete;
+  ProbedCopyStore& operator=(const ProbedCopyStore&) = delete;
+  ProbedCopyStore& operator=(ProbedCopyStore&&) = delete;
 
   std::string getDataFormat() const override
   {

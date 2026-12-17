@@ -90,6 +90,11 @@ public:
   }
 
   /**
+   * @brief Destroys the metadata store.
+   */
+  ~EmptyDataStore() override = default;
+
+  /**
    * @brief Copies metadata-store state.
    * @param other Source metadata store.
    */
@@ -125,10 +130,8 @@ public:
   }
   // NOLINTEND(bugprone-use-after-move)
 
-  /**
-   * @brief Destroys the metadata store.
-   */
-  ~EmptyDataStore() override = default;
+  EmptyDataStore& operator=(const EmptyDataStore&) = delete;
+  EmptyDataStore& operator=(EmptyDataStore&&) noexcept = delete;
 
   usize getNumberOfTuples() const override
   {

@@ -71,6 +71,11 @@ public:
   explicit GrainMapperReader(std::string filePath, bool readDctData, bool readAbsorptionData);
   ~GrainMapperReader();
 
+  GrainMapperReader(const GrainMapperReader&) = default;
+  GrainMapperReader(GrainMapperReader&&) noexcept = default;
+  GrainMapperReader& operator=(const GrainMapperReader&) = default;
+  GrainMapperReader& operator=(GrainMapperReader&&) noexcept = default;
+
   struct GrainMapperPhaseType
   {
     std::string name;

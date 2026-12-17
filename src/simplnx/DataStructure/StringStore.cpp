@@ -10,6 +10,7 @@
 #include <exception>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace nx::core
 {

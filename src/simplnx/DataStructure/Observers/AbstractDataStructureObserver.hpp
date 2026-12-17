@@ -27,6 +27,12 @@ public:
   AbstractDataStructureObserver();
 
   /**
+   * @brief Stops observing the current DataStructure, if there is one, and
+   * closes the connection.
+   */
+  virtual ~AbstractDataStructureObserver();
+
+  /**
    * @brief Copy constructor not defined.
    * @param other
    */
@@ -38,11 +44,8 @@ public:
    */
   AbstractDataStructureObserver(AbstractDataStructureObserver&& other) noexcept = delete;
 
-  /**
-   * @brief Stops observing the current DataStructure, if there is one, and
-   * closes the connection.
-   */
-  virtual ~AbstractDataStructureObserver();
+  AbstractDataStructureObserver& operator=(const AbstractDataStructureObserver&) = delete;
+  AbstractDataStructureObserver& operator=(AbstractDataStructureObserver&&) noexcept = delete;
 
   /**
    * @brief Returns a pointer to the observed DataStructure.

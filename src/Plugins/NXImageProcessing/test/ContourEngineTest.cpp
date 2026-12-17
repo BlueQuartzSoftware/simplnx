@@ -163,7 +163,9 @@ public:
   }
 
   CacheBudgetScope(const CacheBudgetScope&) = delete;
+  CacheBudgetScope(CacheBudgetScope&&) = delete;
   CacheBudgetScope& operator=(const CacheBudgetScope&) = delete;
+  CacheBudgetScope& operator=(CacheBudgetScope&&) = delete;
 
 private:
   CacheMemoryBudgetManager& m_Manager;

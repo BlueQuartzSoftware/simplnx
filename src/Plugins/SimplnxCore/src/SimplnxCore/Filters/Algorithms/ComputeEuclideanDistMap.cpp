@@ -153,6 +153,11 @@ public:
    */
   virtual ~ComputeDistanceMapImpl() = default;
 
+  ComputeDistanceMapImpl(const ComputeDistanceMapImpl&) = default;
+  ComputeDistanceMapImpl(ComputeDistanceMapImpl&&) noexcept = default;
+  ComputeDistanceMapImpl& operator=(const ComputeDistanceMapImpl&) = delete;
+  ComputeDistanceMapImpl& operator=(ComputeDistanceMapImpl&&) noexcept = delete;
+
   /**
    * @brief Propagates one map and writes its final distances.
    *

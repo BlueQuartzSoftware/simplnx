@@ -27,6 +27,10 @@ public:
   FilterPreflightMessage(PipelineFilter* filterNode, const std::vector<nx::core::Warning>& warnings, const std::vector<nx::core::Error>& errors);
 
   ~FilterPreflightMessage() override;
+  FilterPreflightMessage(const FilterPreflightMessage&) = default;
+  FilterPreflightMessage(FilterPreflightMessage&&) = default;
+  FilterPreflightMessage& operator=(const FilterPreflightMessage&) = default;
+  FilterPreflightMessage& operator=(FilterPreflightMessage&&) = default;
 
   /**
    * @brief Returns a pointer to the target PipelineFilter.

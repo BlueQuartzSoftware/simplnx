@@ -48,6 +48,11 @@ public:
   }
   virtual ~CalculateDihedralAnglesImpl() = default;
 
+  CalculateDihedralAnglesImpl(const CalculateDihedralAnglesImpl&) = default;
+  CalculateDihedralAnglesImpl(CalculateDihedralAnglesImpl&&) noexcept = default;
+  CalculateDihedralAnglesImpl& operator=(const CalculateDihedralAnglesImpl&) = delete;
+  CalculateDihedralAnglesImpl& operator=(CalculateDihedralAnglesImpl&&) noexcept = delete;
+
   void generate(size_t start, size_t end) const
   {
     // std::array<float64, 3> vectorEx = {x, y, z};  // coordinate example

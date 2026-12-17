@@ -17,6 +17,8 @@ class SIMPLNX_EXPORT AbstractDataStructureMessage
 public:
   using MessageType = int32;
 
+  virtual ~AbstractDataStructureMessage();
+
   /**
    * @brief Copy constructor
    * @param other
@@ -29,7 +31,8 @@ public:
    */
   AbstractDataStructureMessage(AbstractDataStructureMessage&& other) noexcept;
 
-  virtual ~AbstractDataStructureMessage();
+  AbstractDataStructureMessage& operator=(const AbstractDataStructureMessage&) = delete;
+  AbstractDataStructureMessage& operator=(AbstractDataStructureMessage&&) noexcept = delete;
 
   /**
    * @brief Returns a pointer to the DataStructure the message originated from.

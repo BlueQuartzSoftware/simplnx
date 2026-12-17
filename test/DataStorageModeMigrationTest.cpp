@@ -19,6 +19,8 @@ namespace
 {
 struct TemporaryPreferenceFiles
 {
+  TemporaryPreferenceFiles() = default;
+
   fs::path input = fs::temp_directory_path() / "simplnx_cache_memory_budget_migration_input.json";
   fs::path output = fs::temp_directory_path() / "simplnx_cache_memory_budget_migration_output.json";
 
@@ -28,6 +30,11 @@ struct TemporaryPreferenceFiles
     fs::remove(input, errorCode);
     fs::remove(output, errorCode);
   }
+
+  TemporaryPreferenceFiles(const TemporaryPreferenceFiles&) = delete;
+  TemporaryPreferenceFiles(TemporaryPreferenceFiles&&) = delete;
+  TemporaryPreferenceFiles& operator=(const TemporaryPreferenceFiles&) = delete;
+  TemporaryPreferenceFiles& operator=(TemporaryPreferenceFiles&&) = delete;
 };
 
 void WriteJson(const fs::path& path, const nlohmann::json& json)

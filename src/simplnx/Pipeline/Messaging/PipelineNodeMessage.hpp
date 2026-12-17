@@ -26,6 +26,10 @@ public:
   PipelineNodeMessage(AbstractPipelineNode* node, const std::shared_ptr<AbstractPipelineMessage>& message);
 
   ~PipelineNodeMessage() override;
+  PipelineNodeMessage(const PipelineNodeMessage&) = default;
+  PipelineNodeMessage(PipelineNodeMessage&&) = default;
+  PipelineNodeMessage& operator=(const PipelineNodeMessage&) = default;
+  PipelineNodeMessage& operator=(PipelineNodeMessage&&) = default;
 
   /**
    * @brief Returns the Pipeline's new name.

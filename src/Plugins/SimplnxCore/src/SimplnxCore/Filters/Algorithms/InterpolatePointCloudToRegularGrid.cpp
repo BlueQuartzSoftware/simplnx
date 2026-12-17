@@ -175,10 +175,11 @@ public:
   }
 
   AccumulatorStorage() = default;
-  AccumulatorStorage(AccumulatorStorage&&) noexcept = default;
-  AccumulatorStorage& operator=(AccumulatorStorage&&) noexcept = default;
+  ~AccumulatorStorage() noexcept = default;
   AccumulatorStorage(const AccumulatorStorage&) = delete;
+  AccumulatorStorage(AccumulatorStorage&&) noexcept = default;
   AccumulatorStorage& operator=(const AccumulatorStorage&) = delete;
+  AccumulatorStorage& operator=(AccumulatorStorage&&) noexcept = default;
 
   /**
    * @brief Reads one accumulator record.

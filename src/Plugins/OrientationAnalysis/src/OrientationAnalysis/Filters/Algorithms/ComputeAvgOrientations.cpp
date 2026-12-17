@@ -47,6 +47,11 @@ public:
 
   virtual ~VmfWatsonSamplingImpl() = default;
 
+  VmfWatsonSamplingImpl(const VmfWatsonSamplingImpl&) = default;
+  VmfWatsonSamplingImpl(VmfWatsonSamplingImpl&&) noexcept = default;
+  VmfWatsonSamplingImpl& operator=(const VmfWatsonSamplingImpl&) = delete;
+  VmfWatsonSamplingImpl& operator=(VmfWatsonSamplingImpl&&) noexcept = delete;
+
   void operator()(const Range& range) const
   {
     // Cell arrays must share the same tuple count.

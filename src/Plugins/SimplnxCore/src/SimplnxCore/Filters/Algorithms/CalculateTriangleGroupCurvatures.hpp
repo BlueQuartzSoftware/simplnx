@@ -63,6 +63,11 @@ public:
 
   virtual ~CalculateTriangleGroupCurvatures();
 
+  CalculateTriangleGroupCurvatures(const CalculateTriangleGroupCurvatures&) = default;
+  CalculateTriangleGroupCurvatures(CalculateTriangleGroupCurvatures&&) noexcept = default;
+  CalculateTriangleGroupCurvatures& operator=(const CalculateTriangleGroupCurvatures&) = delete;
+  CalculateTriangleGroupCurvatures& operator=(CalculateTriangleGroupCurvatures&&) noexcept = delete;
+
   /**
    * @brief Fits curvature to the selected triangle group.
    * @pre The neighborhood ring count is at least 1; triangle and output selections are valid.

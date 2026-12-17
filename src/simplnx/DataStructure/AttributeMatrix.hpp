@@ -55,6 +55,11 @@ public:
   static AttributeMatrix* Import(DataStructure& dataStructure, std::string name, ShapeType tupleShape, IdType importId, const std::optional<IdType>& parentId = {});
 
   /**
+   * @brief Destructor.
+   */
+  ~AttributeMatrix() noexcept override;
+
+  /**
    * @brief Constructs a shallow copy of the AttributeMatrix. This copy is not added
    * to the DataStructure by default.
    * @param other The AttributeMatrix to copy from
@@ -67,10 +72,8 @@ public:
    */
   AttributeMatrix(AttributeMatrix&& other) noexcept;
 
-  /**
-   * @brief Destructor.
-   */
-  ~AttributeMatrix() noexcept override;
+  AttributeMatrix& operator=(const AttributeMatrix&) = delete;
+  AttributeMatrix& operator=(AttributeMatrix&&) noexcept = delete;
 
   /**
    * @brief Returns an enumeration of the class or subclass. Used for quick comparison or type deduction

@@ -18,6 +18,8 @@ public:
   static constexpr usize k_NumEdgeVerts = 2;
 
   ~INodeGeometry1D() noexcept override = default;
+  INodeGeometry1D& operator=(const INodeGeometry1D&) = delete;
+  INodeGeometry1D& operator=(INodeGeometry1D&&) noexcept = delete;
 
   /**
    * @brief Returns a pointer to the edge list array.
@@ -280,6 +282,8 @@ protected:
    * @param importId The ID to use for this imported object
    */
   INodeGeometry1D(DataStructure& dataStructure, std::string name, IdType importId);
+  INodeGeometry1D(const INodeGeometry1D&) = default;
+  INodeGeometry1D(INodeGeometry1D&&) noexcept = default;
 
   /**
    * @brief Updates the array IDs. Should only be called by DataObject::checkUpdatedIds.

@@ -147,6 +147,10 @@ public:
   Preferences();
 
   ~Preferences() noexcept;
+  Preferences(const Preferences&) = default;
+  Preferences(Preferences&&) = default;
+  Preferences& operator=(const Preferences&) = default;
+  Preferences& operator=(Preferences&&) = default;
 
   /**
    * @brief Tests whether an explicit top-level preference exists.

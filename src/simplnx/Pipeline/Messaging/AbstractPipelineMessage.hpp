@@ -35,6 +35,12 @@ public:
    */
   virtual std::string toString() const = 0;
 
+protected:
+  AbstractPipelineMessage(const AbstractPipelineMessage&) = default;
+  AbstractPipelineMessage(AbstractPipelineMessage&&) = default;
+  AbstractPipelineMessage& operator=(const AbstractPipelineMessage&) = default;
+  AbstractPipelineMessage& operator=(AbstractPipelineMessage&&) = default;
+
 private:
   AbstractPipelineNode* m_Node = nullptr;
 };

@@ -25,6 +25,10 @@ public:
   NodeStatusMessage(AbstractPipelineNode* node, nx::core::FaultState faultState, nx::core::RunState runState);
 
   ~NodeStatusMessage() override;
+  NodeStatusMessage(const NodeStatusMessage&) = default;
+  NodeStatusMessage(NodeStatusMessage&&) = default;
+  NodeStatusMessage& operator=(const NodeStatusMessage&) = default;
+  NodeStatusMessage& operator=(NodeStatusMessage&&) = default;
 
   /**
    * @brief Returns the updated nx::core::FaultState.

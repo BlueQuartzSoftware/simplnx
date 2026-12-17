@@ -92,6 +92,10 @@ public:
   };
 
   virtual ~AbstractPipelineNode() noexcept;
+  AbstractPipelineNode(const AbstractPipelineNode&) = delete;
+  AbstractPipelineNode(AbstractPipelineNode&&) = delete;
+  AbstractPipelineNode& operator=(const AbstractPipelineNode&) = delete;
+  AbstractPipelineNode& operator=(AbstractPipelineNode&&) = delete;
 
   /**
    * @brief Returns the node type for quick type checking.

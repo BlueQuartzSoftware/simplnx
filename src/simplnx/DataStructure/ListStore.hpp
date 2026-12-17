@@ -50,6 +50,8 @@ public:
     setData(vectors);
   }
 
+  ~ListStore() override = default;
+
   /**
    * @brief Copies the list store.
    * @param other Source store.
@@ -74,7 +76,8 @@ public:
   {
   }
 
-  ~ListStore() override = default;
+  ListStore& operator=(const ListStore&) = delete;
+  ListStore& operator=(ListStore&&) noexcept = delete;
 
   /**
    * @brief Copies list storage into the required destination format.

@@ -569,6 +569,11 @@ public:
   }
   ~ComputeBaseStatsImpl() = default;
 
+  ComputeBaseStatsImpl(const ComputeBaseStatsImpl&) = default;
+  ComputeBaseStatsImpl(ComputeBaseStatsImpl&&) noexcept = default;
+  ComputeBaseStatsImpl& operator=(const ComputeBaseStatsImpl&) = delete;
+  ComputeBaseStatsImpl& operator=(ComputeBaseStatsImpl&&) noexcept = delete;
+
   // -----------------------------------------------------------------------------
   void compute(usize start, usize end) const
   {
@@ -660,6 +665,11 @@ public:
   {
   }
   ~ComputeAllStatsImpl() = default;
+
+  ComputeAllStatsImpl(const ComputeAllStatsImpl&) = default;
+  ComputeAllStatsImpl(ComputeAllStatsImpl&&) noexcept = default;
+  ComputeAllStatsImpl& operator=(const ComputeAllStatsImpl&) = delete;
+  ComputeAllStatsImpl& operator=(ComputeAllStatsImpl&&) noexcept = delete;
 
   // -----------------------------------------------------------------------------
   void compute(usize start, usize end) const
@@ -777,6 +787,11 @@ public:
   {
   }
   ~ComputeBasicAndFrequencyStatsImpl() = default;
+
+  ComputeBasicAndFrequencyStatsImpl(const ComputeBasicAndFrequencyStatsImpl&) = default;
+  ComputeBasicAndFrequencyStatsImpl(ComputeBasicAndFrequencyStatsImpl&&) noexcept = default;
+  ComputeBasicAndFrequencyStatsImpl& operator=(const ComputeBasicAndFrequencyStatsImpl&) = delete;
+  ComputeBasicAndFrequencyStatsImpl& operator=(ComputeBasicAndFrequencyStatsImpl&&) noexcept = delete;
 
   // -----------------------------------------------------------------------------
   void compute(usize start, usize end) const
@@ -899,6 +914,11 @@ public:
   {
   }
   ~ComputeStdDevImpl() = default;
+
+  ComputeStdDevImpl(const ComputeStdDevImpl&) = default;
+  ComputeStdDevImpl(ComputeStdDevImpl&&) noexcept = default;
+  ComputeStdDevImpl& operator=(const ComputeStdDevImpl&) = delete;
+  ComputeStdDevImpl& operator=(ComputeStdDevImpl&&) noexcept = delete;
 
   // -----------------------------------------------------------------------------
   void compute(usize start, usize end) const

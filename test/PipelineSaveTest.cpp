@@ -29,6 +29,11 @@ public:
   TestFilter() = default;
   ~TestFilter() override = default;
 
+  TestFilter(const TestFilter&) = delete;
+  TestFilter(TestFilter&&) = delete;
+  TestFilter& operator=(const TestFilter&) = delete;
+  TestFilter& operator=(TestFilter&&) = delete;
+
   std::string name() const override
   {
     return "TestFilter";

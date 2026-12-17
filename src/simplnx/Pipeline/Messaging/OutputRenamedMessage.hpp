@@ -27,6 +27,10 @@ public:
   OutputRenamedMessage(AbstractPipelineNode* pipeline, PipelineFilter::RenamedPathType renamedOutput);
 
   ~OutputRenamedMessage() noexcept override;
+  OutputRenamedMessage(const OutputRenamedMessage&) = default;
+  OutputRenamedMessage(OutputRenamedMessage&&) = default;
+  OutputRenamedMessage& operator=(const OutputRenamedMessage&) = default;
+  OutputRenamedMessage& operator=(OutputRenamedMessage&&) = default;
 
   /**
    * @brief Returns the PipelineFilter::RenamedPath pair.

@@ -65,6 +65,11 @@ public:
   MMSurfaceNet(TriangleGeom::SharedVertexListType::StoreType& verticesStore, Int32ArrayType* labels, size_t arraySize[3], float voxelSize[3]);
   ~MMSurfaceNet();
 
+  MMSurfaceNet(const MMSurfaceNet&) = default;
+  MMSurfaceNet(MMSurfaceNet&&) noexcept = default;
+  MMSurfaceNet& operator=(const MMSurfaceNet&) = default;
+  MMSurfaceNet& operator=(MMSurfaceNet&&) noexcept = default;
+
   // I am unsure of the ownership model of the underlying code, so I am making this
   // a shared_ptr<> instead of a unique_ptr<>
   using MmCellMapPtrType = std::shared_ptr<MMCellMap>;

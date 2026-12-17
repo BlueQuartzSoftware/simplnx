@@ -32,6 +32,10 @@ public:
   explicit StringStore(std::vector<std::string> strings, const ShapeType& tupleShape);
 
   ~StringStore() override;
+  StringStore(const StringStore&) = default;
+  StringStore(StringStore&&) noexcept = delete;
+  StringStore& operator=(const StringStore&) = default;
+  StringStore& operator=(StringStore&&) noexcept = delete;
 
   /**
    * @brief Copies string storage into the required destination format.

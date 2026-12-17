@@ -13,6 +13,11 @@ public:
   TestFilter();
   ~TestFilter() override;
 
+  TestFilter(const TestFilter&) = delete;
+  TestFilter(TestFilter&&) noexcept = delete;
+  TestFilter& operator=(const TestFilter&) = delete;
+  TestFilter& operator=(TestFilter&&) noexcept = delete;
+
   /**
    * @brief Returns the name of the filter.
    * @return std::string

@@ -493,6 +493,11 @@ public:
     }
   }
 
+  IOManagerRestore(const IOManagerRestore&) = delete;
+  IOManagerRestore(IOManagerRestore&&) = delete;
+  IOManagerRestore& operator=(const IOManagerRestore&) = delete;
+  IOManagerRestore& operator=(IOManagerRestore&&) = delete;
+
 private:
   DataIOCollection& m_Collection;
   std::shared_ptr<IDataIOManager> m_Manager;

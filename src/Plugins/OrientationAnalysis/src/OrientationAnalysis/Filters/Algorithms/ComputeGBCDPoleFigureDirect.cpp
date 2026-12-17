@@ -55,6 +55,11 @@ public:
   }
   ~ComputeGBCDPoleFigureImpl() = default;
 
+  ComputeGBCDPoleFigureImpl(const ComputeGBCDPoleFigureImpl&) = default;
+  ComputeGBCDPoleFigureImpl(ComputeGBCDPoleFigureImpl&&) noexcept = default;
+  ComputeGBCDPoleFigureImpl& operator=(const ComputeGBCDPoleFigureImpl&) = delete;
+  ComputeGBCDPoleFigureImpl& operator=(ComputeGBCDPoleFigureImpl&&) noexcept = delete;
+
   void generate(usize xStart, usize xEnd, usize yStart, usize yEnd) const
   {
     ebsdlib::Matrix3X1<float32> vec = {0.0f, 0.0f, 0.0f};

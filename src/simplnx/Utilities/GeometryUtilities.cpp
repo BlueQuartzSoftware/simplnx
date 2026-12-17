@@ -178,6 +178,10 @@ public:
   {
   }
   virtual ~ComputeTriangleAreasImpl() = default;
+  ComputeTriangleAreasImpl(const ComputeTriangleAreasImpl&) = default;
+  ComputeTriangleAreasImpl(ComputeTriangleAreasImpl&&) = default;
+  ComputeTriangleAreasImpl& operator=(const ComputeTriangleAreasImpl&) = delete;
+  ComputeTriangleAreasImpl& operator=(ComputeTriangleAreasImpl&&) = delete;
 
   void convert(size_t start, size_t end) const
   {
@@ -228,6 +232,10 @@ public:
   {
   }
   virtual ~CalculateNormalsImpl() = default;
+  CalculateNormalsImpl(const CalculateNormalsImpl&) = default;
+  CalculateNormalsImpl(CalculateNormalsImpl&&) = default;
+  CalculateNormalsImpl& operator=(const CalculateNormalsImpl&) = delete;
+  CalculateNormalsImpl& operator=(CalculateNormalsImpl&&) = delete;
 
   void generate(size_t start, size_t end) const
   {

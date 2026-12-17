@@ -2,6 +2,7 @@
 
 #include "NXImageProcessing/Filters/SignedMaurerDistanceMapImageFilter.hpp"
 
+#include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Filter/IParameter.hpp"
@@ -112,17 +113,7 @@ TEST_CASE("NXImageProcessing::SignedMaurerDistanceMapImageFilter: algorithm path
             unit_test::AlgorithmTestScope scope(scenario);
             auto& budgetManager = CacheMemoryBudgetManager::Instance();
             const uint64 previousBudget = budgetManager.budgetBytes();
-            struct BudgetRestorer
-            {
-              CacheMemoryBudgetManager& budget_manager;
-              uint64 previous_budget;
-
-              ~BudgetRestorer()
-              {
-                budget_manager.setBudgetBytes(previous_budget);
-              }
-            };
-            const BudgetRestorer budgetRestorer{.budget_manager = budgetManager, .previous_budget = previousBudget};
+            const auto budgetRestorer = MakeScopeGuard([&budgetManager, previousBudget]() noexcept { budgetManager.setBudgetBytes(previousBudget); });
             budgetManager.clear();
             // The 1,024-byte budget grants less memory than each worker scratch needs.
             // The planner fails, so the default single-worker slab runs.
