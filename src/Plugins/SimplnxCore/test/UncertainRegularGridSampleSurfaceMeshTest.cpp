@@ -105,6 +105,16 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: cell associ
   unit_test::CheckArraysInheritTupleDims(output);
 }
 
+TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Reject a zero dimension", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]")
+{
+  const DataStructure input = CreateSamplingFixtureInput();
+  const UncertainRegularGridSampleSurfaceMeshFilter filter;
+  const auto result = filter.preflight(input, CreateSamplingFixtureArguments("CellsChosen", {2, 0, 4}));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().size() == 1);
+  CHECK(result.output_actions.errors().front().code == k_NumberBelowLowerBound);
+}
+
 TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: tuple order", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]")
 {
   const DataStructure input = CreateSamplingFixtureInput();

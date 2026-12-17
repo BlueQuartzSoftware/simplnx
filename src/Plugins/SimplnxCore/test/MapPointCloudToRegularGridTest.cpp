@@ -3,6 +3,7 @@
 
 #include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -183,6 +184,10 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Invalid Filter Executi
     gridDimensions[2] = 0;
     args.insertOrAssign(MapPointCloudToRegularGridFilter::k_GridDimensions_Key, std::make_any<std::vector<int32>>(gridDimensions));
     args.insertOrAssign(MapPointCloudToRegularGridFilter::k_InputMaskPath_Key, std::make_any<DataPath>(k_MaskPath));
+    const auto boundResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(boundResult.output_actions);
+    REQUIRE(boundResult.output_actions.errors().size() == 1);
+    CHECK(boundResult.output_actions.errors().front().code == k_NumberBelowLowerBound);
   }
   SECTION("Mismatching mask & voxel indices array tuples")
   {
