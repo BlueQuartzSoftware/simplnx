@@ -5,6 +5,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Utilities/ImageProcessing/TerminalImageConversion.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -12,19 +13,25 @@
 namespace nx::core::bounding_box_stats
 {
 /**
- * @brief Accumulates a single box in Float64. Only floating-point terms need Neumaier compensation.
- * @tparam T Source type, or Float64 for squared deviations.
- * @tparam NonNegative True for squared deviations, which need no absolute values in the inner loop.
+ * @brief Accumulates a single box in Float64, compensating floating-point inputs and all squared deviations.
+ * @tparam T Original cell type.
+ * @tparam SquaredDeviation True when adding squared differences from the mean in the second pass.
  */
-template <typename T, bool NonNegative = false>
+template <typename T, bool SquaredDeviation = false>
 class BoxSum
 {
 public:
-  void add(T value)
+  void add(std::conditional_t<SquaredDeviation, float64, T> value)
   {
     const float64 term = static_cast<float64>(value);
     const float64 next = m_Sum + term;
-    if constexpr(std::is_floating_point_v<T>)
+    if constexpr(SquaredDeviation && std::is_integral_v<T>)
+    {
+      // Integer differences are bounded by the 64-bit input range. Even 2^64 squared terms fit in Float64.
+      // Both addends are nonnegative, so Neumaier's larger-magnitude term is simply the larger value.
+      m_Correction += (std::max(m_Sum, term) - next) + std::min(m_Sum, term);
+    }
+    else if constexpr(std::is_floating_point_v<T>)
     {
       // A nonfinite sum already carries the IEEE result. Avoid inf - inf in the correction.
       if(magnitude(next) <= std::numeric_limits<float64>::max())
@@ -43,7 +50,7 @@ public:
 private:
   static float64 magnitude(float64 value)
   {
-    if constexpr(NonNegative)
+    if constexpr(SquaredDeviation)
     {
       return value;
     }
@@ -71,6 +78,12 @@ struct StatsCache
   {
     return summation_value / static_cast<float64>(count);
   }
+
+  /// Equal extrema alone can hide NaNs. Only skip the pass if every subtraction would give zero.
+  [[nodiscard]] bool hasZeroDeviation(float64 boxMean) const
+  {
+    return min_value == max_value && std::isfinite(boxMean) && static_cast<float64>(min_value) == boxMean;
+  }
 };
 
 /** @brief Adds the frequency statistics when requested. */
@@ -81,7 +94,8 @@ struct CompleteStatsCache : StatsCache<T>
   usize unique_val_count = 0;
 };
 
-/** @brief Second pass over the same cells, using the unrounded mean even when Mean is not an output. */
+/** @brief Second pass over cells of type T, using the unrounded mean even when Mean is not an output. */
+template <typename T>
 class PopulationDeviation
 {
 public:
@@ -104,6 +118,6 @@ public:
 
 private:
   float64 m_Mean;
-  BoxSum<float64, true> m_Squares;
+  BoxSum<T, true> m_Squares;
 };
 } // namespace nx::core::bounding_box_stats
