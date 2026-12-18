@@ -241,6 +241,7 @@ Arguments CreateExistingPartitioningSchemeGeometryArguments(const DataPath& inpu
 using FileSentinelType = nx::core::unit_test::TestFileSentinel;
 using SharedFileSentinelType = std::shared_ptr<FileSentinelType>;
 // One shared sentinel keeps the extracted geometry fixtures available across each parameterized loop.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Generated geometry cases retain the extracted fixture until their final index.
 SharedFileSentinelType SFileSentinel;
 
 const DataPath k_SelectedTupleGeometryPath({"Selected", "Geometries", "Geometry"});

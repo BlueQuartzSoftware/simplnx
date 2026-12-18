@@ -42,8 +42,6 @@ namespace
 constexpr float64 k_RangeMin = 0.0;
 constexpr float64 k_RangeMax = 1.0;
 constexpr std::mt19937_64::result_type k_Seed = 3412341234123412;
-std::mt19937_64 Generator(k_Seed);
-std::uniform_real_distribution<> Distribution(k_RangeMin, k_RangeMax);
 
 // Fixed batches bound resident node-record memory independently of mesh size.
 constexpr uint64 k_NodeRecordBatch = 4096;
@@ -266,115 +264,6 @@ private:
   const std::atomic_bool& m_ShouldCancel;
   Result<> m_Result;
 };
-
-/**
- * @brief Resolves a body-diagonal problem-voxel case in the local slice buffer.
- * @param buf Contains local Feature IDs.
- * @param v1 First index in the Direct-compatible case order.
- * @param v2 Second index in the Direct-compatible case order.
- * @param v3 Third index in the Direct-compatible case order.
- * @param v4 Fourth index in the Direct-compatible case order.
- * @param v5 Fifth index in the Direct-compatible case order.
- * @param v6 Sixth index in the Direct-compatible case order.
- *
- * The choices and random-number sequence match QuickSurfaceMeshDirect. Only
- * the storage access changes from DataStore indexing to buffered values.
- */
-void FlipProblemVoxelCase1(int32* buf, QuickSurfaceMeshScanline::MeshIndexType v1, QuickSurfaceMeshScanline::MeshIndexType v2, QuickSurfaceMeshScanline::MeshIndexType v3,
-                           QuickSurfaceMeshScanline::MeshIndexType v4, QuickSurfaceMeshScanline::MeshIndexType v5, QuickSurfaceMeshScanline::MeshIndexType v6)
-{
-  auto val = static_cast<float32>(Distribution(Generator));
-
-  if(val < 0.25f)
-  {
-    buf[v6] = buf[v4];
-  }
-  else if(val < 0.5f)
-  {
-    buf[v6] = buf[v5];
-  }
-  else if(val < 0.75f)
-  {
-    buf[v1] = buf[v2];
-  }
-  else
-  {
-    buf[v1] = buf[v3];
-  }
-}
-
-/**
- * @brief Resolves an edge-diagonal conflict in a local Feature ID buffer.
- * @param buf Contains local Feature IDs.
- * @param v1 First index in the Direct-compatible case order.
- * @param v2 Second index in the Direct-compatible case order.
- * @param v3 Third index in the Direct-compatible case order.
- * @param v4 Fourth index in the Direct-compatible case order.
- *
- * The random-number sequence and conditional order match QuickSurfaceMeshDirect.
- * Values below 0.375 perform an initial assignment before the independent below-0.5 branch.
- */
-void FlipProblemVoxelCase2(int32* buf, QuickSurfaceMeshScanline::MeshIndexType v1, QuickSurfaceMeshScanline::MeshIndexType v2, QuickSurfaceMeshScanline::MeshIndexType v3,
-                           QuickSurfaceMeshScanline::MeshIndexType v4)
-{
-  auto val = static_cast<float32>(Distribution(Generator));
-
-  if(val < 0.125f)
-  {
-    buf[v1] = buf[v2];
-  }
-  else if(val < 0.25f)
-  {
-    buf[v1] = buf[v3];
-  }
-  else if(val < 0.375f)
-  {
-    buf[v2] = buf[v1];
-  }
-  if(val < 0.5f)
-  {
-    buf[v2] = buf[v4];
-  }
-  else if(val < 0.625f)
-  {
-    buf[v3] = buf[v1];
-  }
-  else if(val < 0.75f)
-  {
-    buf[v3] = buf[v4];
-  }
-  else if(val < 0.875f)
-  {
-    buf[v4] = buf[v2];
-  }
-  else
-  {
-    buf[v4] = buf[v3];
-  }
-}
-
-/**
- * @brief Resolves an isolated-voxel conflict in a local Feature ID buffer.
- * @param buf Contains local Feature IDs.
- * @param v1 First index in the Direct-compatible case order.
- * @param v2 Second index in the Direct-compatible case order.
- * @param v3 Third index in the Direct-compatible case order.
- *
- * The random-number sequence and two choices match QuickSurfaceMeshDirect.
- */
-void FlipProblemVoxelCase3(int32* buf, QuickSurfaceMeshScanline::MeshIndexType v1, QuickSurfaceMeshScanline::MeshIndexType v2, QuickSurfaceMeshScanline::MeshIndexType v3)
-{
-  auto val = static_cast<float32>(Distribution(Generator));
-
-  if(val < 0.5f)
-  {
-    buf[v2] = buf[v1];
-  }
-  else
-  {
-    buf[v3] = buf[v1];
-  }
-}
 } // namespace
 
 QuickSurfaceMeshScanline::QuickSurfaceMeshScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel,
@@ -384,7 +273,6 @@ QuickSurfaceMeshScanline::QuickSurfaceMeshScanline(DataStructure& dataStructure,
 , m_ShouldCancel(shouldCancel)
 , m_MessageHandler(mesgHandler)
 {
-  Generator.seed(k_Seed);
 }
 
 Result<> QuickSurfaceMeshScanline::operator()()
@@ -541,6 +429,8 @@ Result<> QuickSurfaceMeshScanline::operator()()
 
 Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
 {
+  std::mt19937_64 generator(k_Seed);
+  std::uniform_real_distribution<> distribution(k_RangeMin, k_RangeMax);
   m_MessageHandler.sendMessage(IFilter::Message::Type::Info, "Correcting Problem Voxels");
 
   auto* gridPtr = m_DataStructure.getDataAs<IGridGeometry>(m_InputValues->grid_geom_data_path);
@@ -611,7 +501,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           if(f1 == f8 && f1 != f2 && f1 != f3 && f1 != f4 && f1 != f5 && f1 != f6 && f1 != f7)
           {
             // FlipProblemVoxelCase1(featureIds, v1, v2, v3, v6, v7, v8)
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.25f)
             {
               sliceB[v4Local] = sliceB[v2Local];
@@ -637,7 +527,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           if(f2 == f7 && f2 != f1 && f2 != f3 && f2 != f4 && f2 != f5 && f2 != f6 && f2 != f8)
           {
             // FlipProblemVoxelCase1(featureIds, v2, v1, v4, v5, v8, v7)
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.25f)
             {
               sliceB[v3Local] = sliceB[v1Local];
@@ -663,7 +553,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           if(f3 == f6 && f3 != f1 && f3 != f2 && f3 != f4 && f3 != f5 && f3 != f7 && f3 != f8)
           {
             // FlipProblemVoxelCase1(featureIds, v3, v1, v4, v5, v8, v6)
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.25f)
             {
               sliceB[v2Local] = sliceB[v1Local];
@@ -689,7 +579,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           if(f4 == f5 && f4 != f1 && f4 != f2 && f4 != f3 && f4 != f6 && f4 != f7 && f4 != f8)
           {
             // FlipProblemVoxelCase1(featureIds, v4, v2, v3, v6, v7, v5)
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.25f)
             {
               sliceB[v1Local] = sliceB[v2Local];
@@ -716,7 +606,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           // Case 2 preserves the QuickSurfaceMeshDirect conditional sequence and marks each modified slice.
           auto doCase2 = [&](int32* bufX, MeshIndexType ix1, int32* bufY, MeshIndexType iy1, int32* bufZ, MeshIndexType iz1, int32* bufW, MeshIndexType iw1, bool& dirtyX, bool& dirtyY, bool& dirtyZ,
                              bool& dirtyW) {
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.125f)
             {
               bufX[ix1] = bufY[iy1];
@@ -824,7 +714,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           // Case 3 preserves the QuickSurfaceMeshDirect two-way choice and dirty-slice tracking.
           if(f2 == f3 && f2 == f4 && f2 == f5 && f2 == f6 && f2 == f7 && f2 != f1 && f2 != f8)
           {
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.5f)
             {
               sliceA[v1Local] = sliceA[v2Local];
@@ -839,7 +729,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           }
           if(f1 == f3 && f1 == f4 && f1 == f5 && f1 == f6 && f1 == f8 && f1 != f2 && f1 != f7)
           {
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.5f)
             {
               sliceA[v2Local] = sliceA[v1Local];
@@ -854,7 +744,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           }
           if(f1 == f2 && f1 == f4 && f1 == f5 && f1 == f7 && f1 == f8 && f1 != f3 && f1 != f6)
           {
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.5f)
             {
               sliceA[v3Local] = sliceA[v1Local];
@@ -869,7 +759,7 @@ Result<> QuickSurfaceMeshScanline::correctProblemVoxels()
           }
           if(f1 == f2 && f1 == f3 && f1 == f6 && f1 == f7 && f1 == f8 && f1 != f4 && f1 != f5)
           {
-            auto val = static_cast<float32>(Distribution(Generator));
+            auto val = static_cast<float32>(distribution(generator));
             if(val < 0.5f)
             {
               sliceA[v4Local] = sliceA[v1Local];

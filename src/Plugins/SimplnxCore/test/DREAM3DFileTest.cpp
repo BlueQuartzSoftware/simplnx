@@ -147,6 +147,7 @@ constexpr int16 k_ListCount = 6;
  * @var m_DataMutex
  * @brief Serializes tests that use the same temporary DREAM3D file paths.
  */
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Test cases lock the same mutex while accessing shared fixture files.
 std::mutex MDataMutex;
 
 /**

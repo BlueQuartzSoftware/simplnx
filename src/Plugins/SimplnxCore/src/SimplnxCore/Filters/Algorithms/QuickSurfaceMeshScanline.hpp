@@ -37,8 +37,7 @@ struct QuickSurfaceMeshInputValues;
  * order, and topology. Winding repair uses external sorting and temporary records.
  * The in-memory fallback uses transient adjacency only after all targets are in memory.
  *
- * @warning Concurrent instances are not safe. Construction and correction use
- * shared translation-unit random-number state.
+ * Problem-voxel correction seeds its own random-number generator with a fixed value on every run, so results are repeatable.
  *
  * @see QuickSurfaceMeshDirect for the in-memory reference implementation.
  */
@@ -68,7 +67,7 @@ public:
    * @param inputValues Non-null algorithm inputs that must outlive the algorithm.
    * @pre inputValues is not null.
    *
-   * The object borrows all arguments. It reseeds the problem-voxel random-number generator.
+   * The object borrows all arguments.
    */
   QuickSurfaceMeshScanline(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, const QuickSurfaceMeshInputValues* inputValues);
 

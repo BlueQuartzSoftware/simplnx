@@ -42,8 +42,10 @@ struct ReadCSVFileFilterCache
   fs::file_time_type last_modified_time;
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Unsynchronized per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, ReadCSVFileFilterCache> SHeaderCache;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 // -----------------------------------------------------------------------------
 Result<OutputActions> ValidateExistingGroup(const DataPath& groupPath, const DataStructure& dataStructure, const std::vector<std::string>& headers)

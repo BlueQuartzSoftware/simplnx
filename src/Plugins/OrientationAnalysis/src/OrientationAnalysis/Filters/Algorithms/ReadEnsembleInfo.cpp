@@ -39,18 +39,18 @@ const std::string k_MatrixPhase("MatrixPhase");
 const std::string k_BoundaryPhase("BoundaryPhase");
 const std::string k_Unknown("Unknown");
 
-std::map<std::string, uint32> KEnsembleCrystalInfoLookup = {
+const std::map<std::string, uint32> k_EnsembleCrystalInfoLookup = {
     {k_HexagonalHigh, ebsdlib::CrystalStructure::Hexagonal_High}, {k_CubicHigh, ebsdlib::CrystalStructure::Cubic_High},         {k_HexagonalLow, ebsdlib::CrystalStructure::Hexagonal_Low},
     {k_CubicLow, ebsdlib::CrystalStructure::Cubic_Low},           {k_TriClinic, ebsdlib::CrystalStructure::Triclinic},          {k_MonoClinic, ebsdlib::CrystalStructure::Monoclinic},
     {k_OrthoRhombic, ebsdlib::CrystalStructure::OrthoRhombic},    {k_TetragonalLow, ebsdlib::CrystalStructure::Tetragonal_Low}, {k_TetragonalHigh, ebsdlib::CrystalStructure::Tetragonal_High},
     {k_TrigonalLow, ebsdlib::CrystalStructure::Trigonal_Low},     {k_TrigonalHigh, ebsdlib::CrystalStructure::Trigonal_High}};
 
-std::map<std::string, uint32> KEnsemblePhaseTypeInfoLookup = {{k_PrimaryPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Primary)},
-                                                              {k_PrecipitatePhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Precipitate)},
-                                                              {k_TransformationPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Transformation)},
-                                                              {k_MatrixPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Matrix)},
-                                                              {k_BoundaryPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Boundary)},
-                                                              {k_Unknown, static_cast<PhaseType::EnumType>(PhaseType::Type::Unknown)}};
+const std::map<std::string, uint32> k_EnsemblePhaseTypeInfoLookup = {{k_PrimaryPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Primary)},
+                                                                     {k_PrecipitatePhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Precipitate)},
+                                                                     {k_TransformationPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Transformation)},
+                                                                     {k_MatrixPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Matrix)},
+                                                                     {k_BoundaryPhase, static_cast<PhaseType::EnumType>(PhaseType::Type::Boundary)},
+                                                                     {k_Unknown, static_cast<PhaseType::EnumType>(PhaseType::Type::Unknown)}};
 } // namespace
 
 // -----------------------------------------------------------------------------
@@ -145,14 +145,14 @@ Result<std::vector<std::array<uint32, 2>>> ReadEnsembleInfo::ReadEnsembleFile(co
     }
     const auto crystalString = inputIni[group][k_CrystalStructure].as<std::string>();
     const auto phaseString = inputIni[group][k_PhaseType].as<std::string>();
-    const auto crystal = KEnsembleCrystalInfoLookup.find(crystalString);
-    const auto phase = KEnsemblePhaseTypeInfoLookup.find(phaseString);
-    if(crystal == KEnsembleCrystalInfoLookup.end())
+    const auto crystal = k_EnsembleCrystalInfoLookup.find(crystalString);
+    const auto phase = k_EnsemblePhaseTypeInfoLookup.find(phaseString);
+    if(crystal == k_EnsembleCrystalInfoLookup.end())
     {
       return MakeErrorResult<PhaseValuesType>(
           -13007, fmt::format("File '{}' phase '{}' has invalid CrystalStructure '{}'. Use a crystal structure listed in the filter documentation.", file, group, crystalString));
     }
-    if(phase == KEnsemblePhaseTypeInfoLookup.end() || phase->second == static_cast<uint32>(PhaseType::Type::Unknown))
+    if(phase == k_EnsemblePhaseTypeInfoLookup.end() || phase->second == static_cast<uint32>(PhaseType::Type::Unknown))
     {
       return MakeErrorResult<PhaseValuesType>(-13008, fmt::format("File '{}' phase '{}' has invalid PhaseType '{}'. Use a phase type listed in the filter documentation.", file, group, phaseString));
     }

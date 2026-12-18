@@ -36,7 +36,6 @@ Result<> ErodeDilateMask::operator()()
 {
 
   auto& mask = m_DataStructure.getDataRefAs<BoolArrayType>(m_InputValues->mask_array_path);
-  const usize totalPoints = mask.getNumberOfTuples();
 
   const auto& selectedImageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->input_image_geometry);
 
@@ -48,9 +47,8 @@ Result<> ErodeDilateMask::operator()()
       static_cast<int64>(udims[2]),
   };
 
-  // Precompute face-neighbor index offsets and iteration order
+  // Precompute face-neighbor iteration order
   constexpr FaceNeighborType k_NumFaceNeighbors = VoxelNeighbors<Image3DType>::k_FaceNeighborCount;
-  const std::array<int64, k_NumFaceNeighbors> neighborVoxelIndexOffsets = InitializeFaceNeighborOffsets(dims);
   constexpr std::array<FaceNeighborType, k_NumFaceNeighbors> k_FaceNeighborInternalIdx = InitializeFaceNeighborInternalIdx();
 
   // Three adjacent Z slices prevent random per-voxel store reads.

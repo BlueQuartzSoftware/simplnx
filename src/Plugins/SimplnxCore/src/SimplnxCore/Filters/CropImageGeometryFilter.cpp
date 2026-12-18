@@ -31,8 +31,10 @@ struct CropImageGeometryFilterCache
   uint64 z_min;
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Unsynchronized per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, CropImageGeometryFilterCache> SHeaderCache;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
  * @brief

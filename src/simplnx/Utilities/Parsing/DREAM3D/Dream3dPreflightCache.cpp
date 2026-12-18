@@ -41,6 +41,7 @@ constexpr int32 k_FailedOpenFileIOError = -25;
 constexpr int32 k_CacheStoreCopyError = -6210;
 
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) Per-thread switch injects a metadata lookup failure.
 thread_local bool GForceFileMetadataFailure = false;
 #endif
 

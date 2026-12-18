@@ -27,9 +27,11 @@ namespace
 {
 constexpr int32 k_FileAccessError = -12051;
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Mutex-protected per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, OnScaleTableFileHeader> SHeaderCache;
 std::mutex SHeaderCacheMutex;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 const std::array<std::string, 3> k_BoundsNames = {"X Bounds", "Y Bounds", "Z Bounds"};
 } // namespace

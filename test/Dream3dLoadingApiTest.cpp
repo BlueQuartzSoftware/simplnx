@@ -106,6 +106,7 @@ const DataPath k_NonnumericRecoverySiblingPath({k_NonnumericGroupName, k_Nonnume
 const DataPath k_NonnumericStringArrayPath({k_NonnumericGroupName, k_NonnumericAttrMatName, k_NonnumericStringArrayName});
 const DataPath k_NonnumericNeighborListPath({k_NonnumericGroupName, k_NonnumericAttrMatName, k_NonnumericNeighborListName});
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The materialization hook counts excluded objects across loading operations.
 std::atomic_size_t GExcludedMaterializations = 0;
 
 class ImportSelectionFloatArrayIO : public hdf5::Float32ArrayIoType

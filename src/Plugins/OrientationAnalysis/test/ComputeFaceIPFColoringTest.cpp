@@ -32,18 +32,6 @@ namespace
 constexpr StringLiteralType k_FirstNXFaceIPFColors("NXFaceIPFColors 0");
 constexpr StringLiteralType k_SecondNXFaceIPFColors("NXFaceIPFColors 1");
 
-DataPath SmallIn100Group({nx::core::constants::k_SmallIN100});
-DataPath FeatureDataPath = SmallIn100Group.createChildPath(nx::core::constants::k_GrainDataWithSpaces);
-DataPath AvgEulerAnglesPath = FeatureDataPath.createChildPath(nx::core::constants::k_AvgEulerAngles);
-DataPath FeaturePhasesPath = FeatureDataPath.createChildPath(nx::core::constants::k_Phases);
-DataPath CrystalStructurePath = SmallIn100Group.createChildPath(nx::core::constants::k_PhaseData).createChildPath(nx::core::constants::k_CrystalStructures);
-
-DataPath TriangleDataContainerPath({nx::core::constants::k_TriangleDataContainerName});
-DataPath FaceDataGroup = TriangleDataContainerPath.createChildPath(nx::core::constants::k_FaceData);
-
-DataPath FaceLabels = FaceDataGroup.createChildPath(nx::core::constants::k_FaceLabels);
-DataPath FaceNormals = FaceDataGroup.createChildPath(nx::core::constants::k_FaceNormals);
-
 const DataPath k_BoundsFaceLabelsPath({"Bounds Data", "FaceLabels"});
 const DataPath k_BoundsFaceNormalsPath({"Bounds Data", "FaceNormals"});
 const DataPath k_BoundsEulerAnglesPath({"Bounds Data", "FeatureEulerAngles"});
@@ -428,6 +416,16 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: Invalid filter exe
 // This test verifies that each nondefault choice produces different output from TSL for the same input.
 TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: ColorKey choice reaches algorithm", "[OrientationAnalysis][ComputeFaceIPFColoringFilter]")
 {
+  const DataPath smallIn100Group({nx::core::constants::k_SmallIN100});
+  const DataPath featureDataPath = smallIn100Group.createChildPath(nx::core::constants::k_GrainDataWithSpaces);
+  const DataPath avgEulerAnglesPath = featureDataPath.createChildPath(nx::core::constants::k_AvgEulerAngles);
+  const DataPath featurePhasesPath = featureDataPath.createChildPath(nx::core::constants::k_Phases);
+  const DataPath crystalStructurePath = smallIn100Group.createChildPath(nx::core::constants::k_PhaseData).createChildPath(nx::core::constants::k_CrystalStructures);
+  const DataPath triangleDataContainerPath({nx::core::constants::k_TriangleDataContainerName});
+  const DataPath faceDataGroup = triangleDataContainerPath.createChildPath(nx::core::constants::k_FaceData);
+  const DataPath faceLabelsPath = faceDataGroup.createChildPath(nx::core::constants::k_FaceLabels);
+  const DataPath faceNormalsPath = faceDataGroup.createChildPath(nx::core::constants::k_FaceNormals);
+
   unit_test::LoadPlugins();
 
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
@@ -439,26 +437,26 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: ColorKey choice re
   auto baseDataFilePath = fs::path(fmt::format("{}/6_6_Small_IN100_GBCD/6_6_Small_IN100_GBCD.dream3d", unit_test::k_TestFilesDir));
   DataStructure dataStructure = unit_test::LoadDataStructure(baseDataFilePath);
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(FaceLabels));
-  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(FaceLabels));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(FaceNormals));
-  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(FaceNormals));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(AvgEulerAnglesPath));
-  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(AvgEulerAnglesPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(FeaturePhasesPath));
-  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(FeaturePhasesPath));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(CrystalStructurePath));
-  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(CrystalStructurePath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(faceLabelsPath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(faceLabelsPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(faceNormalsPath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(faceNormalsPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(avgEulerAnglesPath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(avgEulerAnglesPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(featurePhasesPath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(featurePhasesPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(crystalStructurePath));
+  scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(crystalStructurePath));
 
   // Run the filter once per kind, writing into uniquely-named output arrays.
   auto runWithKind = [&](ChoicesParameter::ValueType kindIndex, const std::string& firstName, const std::string& secondName) {
     ComputeFaceIPFColoringFilter filter;
     Arguments args;
-    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(FaceLabels));
-    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(FaceNormals));
-    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(AvgEulerAnglesPath));
-    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(FeaturePhasesPath));
-    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(CrystalStructurePath));
+    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(faceLabelsPath));
+    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(faceNormalsPath));
+    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(avgEulerAnglesPath));
+    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(featurePhasesPath));
+    args.insertOrAssign(ComputeFaceIPFColoringFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(crystalStructurePath));
     args.insertOrAssign(ComputeFaceIPFColoringFilter::k_FirstFaceIPFColorsArrayName_Key, std::make_any<std::string>(firstName));
     args.insertOrAssign(ComputeFaceIPFColoringFilter::k_SecondFaceIPFColorsArrayName_Key, std::make_any<std::string>(secondName));
     args.insertOrAssign(ComputeFaceIPFColoringFilter::k_ColorKey_Key, std::make_any<ChoicesParameter::ValueType>(kindIndex));
@@ -468,8 +466,8 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: ColorKey choice re
     auto executeResult = scope.executeFilter(filter, dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
-    const DataPath firstColorsPath = FaceLabels.replaceName(firstName);
-    const DataPath secondColorsPath = FaceLabels.replaceName(secondName);
+    const DataPath firstColorsPath = faceLabelsPath.replaceName(firstName);
+    const DataPath secondColorsPath = faceLabelsPath.replaceName(secondName);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(firstColorsPath));
     scope.requireExpectedStore(dataStructure.getDataRefAs<IDataArray>(firstColorsPath));
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(secondColorsPath));
@@ -480,9 +478,9 @@ TEST_CASE("OrientationAnalysis::ComputeFaceIPFColoringFilter: ColorKey choice re
   runWithKind(1, "FirstIPF_PUCM", "SecondIPF_PUCM");
   runWithKind(2, "FirstIPF_NH", "SecondIPF_NH");
 
-  const auto& tslFirst = dataStructure.getDataRefAs<UInt8ArrayType>(FaceDataGroup.createChildPath("FirstIPF_TSL"));
-  const auto& pucmFirst = dataStructure.getDataRefAs<UInt8ArrayType>(FaceDataGroup.createChildPath("FirstIPF_PUCM"));
-  const auto& nhFirst = dataStructure.getDataRefAs<UInt8ArrayType>(FaceDataGroup.createChildPath("FirstIPF_NH"));
+  const auto& tslFirst = dataStructure.getDataRefAs<UInt8ArrayType>(faceDataGroup.createChildPath("FirstIPF_TSL"));
+  const auto& pucmFirst = dataStructure.getDataRefAs<UInt8ArrayType>(faceDataGroup.createChildPath("FirstIPF_PUCM"));
+  const auto& nhFirst = dataStructure.getDataRefAs<UInt8ArrayType>(faceDataGroup.createChildPath("FirstIPF_NH"));
 
   REQUIRE(tslFirst.getSize() == pucmFirst.getSize());
   REQUIRE(tslFirst.getSize() == nhFirst.getSize());

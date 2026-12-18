@@ -34,8 +34,10 @@ struct ReadBinaryCTNorthstarFilterCache
   IntVec3Type end_voxel_coord;
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Unsynchronized per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, ReadBinaryCTNorthstarFilterCache> SHeaderCache;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 constexpr std::array<char, 3> k_Axes = {'X', 'Y', 'Z'};
 
 // -----------------------------------------------------------------------------

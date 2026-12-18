@@ -19,8 +19,6 @@ namespace fs = std::filesystem;
 
 namespace
 {
-DataPath EbsdPath = DataPath({constants::k_SmallIN100, constants::k_EbsdScanData});
-DataPath EulerAnglesPath = EbsdPath.createChildPath(constants::k_EulerAngles);
 const std::string k_VecColorsNX = "Vector Colors";
 } // namespace
 
@@ -110,6 +108,9 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Repeated unmasked execution c
 
 TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Valid Filter Execution", "[SimplnxCore][ComputeVectorColorsFilter]")
 {
+  const DataPath ebsdPath = DataPath({constants::k_SmallIN100, constants::k_EbsdScanData});
+  const DataPath eulerAnglesPath = ebsdPath.createChildPath(constants::k_EulerAngles);
+
   unit_test::LoadPlugins();
 
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "generate_vector_colors.tar.gz", "generate_vector_colors");
@@ -120,7 +121,7 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Valid Filter Execution", "[Si
     Arguments args;
 
     args.insertOrAssign(ComputeVectorColorsFilter::k_UseMask_Key, std::make_any<bool>(false));
-    args.insertOrAssign(ComputeVectorColorsFilter::k_VectorsArrayPath_Key, std::make_any<DataPath>(EulerAnglesPath));
+    args.insertOrAssign(ComputeVectorColorsFilter::k_VectorsArrayPath_Key, std::make_any<DataPath>(eulerAnglesPath));
     args.insertOrAssign(ComputeVectorColorsFilter::k_CellVectorColorsArrayName_Key, std::make_any<std::string>(k_VecColorsNX));
 
     auto preflightResult = filter.preflight(dataStructure, args);
@@ -130,7 +131,7 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Valid Filter Execution", "[Si
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
-  unit_test::CompareArrays<uint8>(dataStructure, EbsdPath.createChildPath("VectorColor"), EbsdPath.createChildPath(k_VecColorsNX));
+  unit_test::CompareArrays<uint8>(dataStructure, ebsdPath.createChildPath("VectorColor"), ebsdPath.createChildPath(k_VecColorsNX));
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }

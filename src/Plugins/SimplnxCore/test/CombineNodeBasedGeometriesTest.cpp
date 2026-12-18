@@ -43,11 +43,11 @@ enum class DataInitOption : uint8
   ElementsAndData
 };
 
-static std::vector<std::string> KDataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
+const std::vector<std::string> k_DataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
 
 static std::string GetDataInitOptionString(const DataInitOption& initOption)
 {
-  return KDataInitOptionStrings[to_underlying(initOption)];
+  return k_DataInitOptionStrings[to_underlying(initOption)];
 }
 
 const std::vector<DataInitOption> k_DataInitOptions = {DataInitOption::None, DataInitOption::ElementsOnly, DataInitOption::ElementsAndNoData, DataInitOption::ElementsAndData};

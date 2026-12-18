@@ -62,6 +62,7 @@ struct LateWitness
   }
 };
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The witness must be destroyed after every object that main() creates.
 LateWitness SLateWitness;
 } // namespace
 
