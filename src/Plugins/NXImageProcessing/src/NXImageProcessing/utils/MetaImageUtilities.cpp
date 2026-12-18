@@ -74,6 +74,11 @@ std::optional<std::pair<DataType, usize>> MetTypeToSimplnx(const std::string& me
 
 namespace
 {
+constexpr int32 k_InvalidNDims = -35806;
+constexpr int32 k_InvalidDimSize = -35815;
+constexpr int32 k_InvalidChannelCount = -35816;
+constexpr int32 k_DimensionCountMismatch = -35817;
+
 std::string StripCR(std::string s)
 {
   if(!s.empty() && s.back() == '\r')
@@ -297,7 +302,7 @@ Result<MetaImageMetadata> ReadMetaImageHeader(const std::filesystem::path& fileP
       const auto v = ToUSize(value);
       if(!v.has_value())
       {
-        return MakeErrorResult<MetaImageMetadata>(-35806, fmt::format("MetaImage '{}' has non-numeric NDims '{}'.", pathStr, value));
+        return MakeErrorResult<MetaImageMetadata>(k_InvalidNDims, fmt::format("MetaImage '{}' has non-numeric NDims '{}'.", pathStr, value));
       }
       nDims = v.value();
       haveNDims = true;
@@ -309,7 +314,7 @@ Result<MetaImageMetadata> ReadMetaImageHeader(const std::filesystem::path& fileP
         const auto v = ToUSize(tok);
         if(!v.has_value())
         {
-          return MakeErrorResult<MetaImageMetadata>(-35806, fmt::format("MetaImage '{}' has non-numeric DimSize token '{}'.", pathStr, tok));
+          return MakeErrorResult<MetaImageMetadata>(k_InvalidDimSize, fmt::format("MetaImage '{}' has non-numeric DimSize token '{}'.", pathStr, tok));
         }
         dimSize.push_back(v.value());
       }
@@ -323,7 +328,7 @@ Result<MetaImageMetadata> ReadMetaImageHeader(const std::filesystem::path& fileP
       const auto v = ToUSize(value);
       if(!v.has_value() || v.value() == 0)
       {
-        return MakeErrorResult<MetaImageMetadata>(-35806, fmt::format("MetaImage '{}' has invalid ElementNumberOfChannels '{}'.", pathStr, value));
+        return MakeErrorResult<MetaImageMetadata>(k_InvalidChannelCount, fmt::format("MetaImage '{}' has invalid ElementNumberOfChannels '{}'.", pathStr, value));
       }
       md.component_count = v.value();
     }
@@ -474,7 +479,7 @@ Result<MetaImageMetadata> ReadMetaImageHeader(const std::filesystem::path& fileP
   }
   if(dimSize.size() != nDims)
   {
-    return MakeErrorResult<MetaImageMetadata>(-35806, fmt::format("MetaImage '{}': DimSize count ({}) does not match NDims ({}).", pathStr, dimSize.size(), nDims));
+    return MakeErrorResult<MetaImageMetadata>(k_DimensionCountMismatch, fmt::format("MetaImage '{}': DimSize count ({}) does not match NDims ({}).", pathStr, dimSize.size(), nDims));
   }
   for(usize d : dimSize)
   {
