@@ -20,7 +20,7 @@ The input array must be single-component (scalar) and one of the scalar numeric 
 
 ## Algorithm
 
-The filter reduces each input pencil along the selected X, Y, or Z axis and writes one value to the corresponding slot in the collapsed image. A pencil emits the foreground value when any input equals the configured foreground; otherwise it emits the background value. The filter processes in-memory input directly when the output is also in memory. For other storage, it stages data in slabs aligned with the projection axis. For a true two-dimensional image with an out-of-core endpoint, fixed-budget row blocks or X tiles and bulk datastore transfers keep resident cell data at or below 64 MiB.
+The filter reduces each input pencil along the selected X, Y, or Z axis and writes one value to the corresponding slot in the collapsed image. A pencil emits the foreground value when any input equals the configured foreground; otherwise it emits the background value. The filter processes in-memory input directly when the output is also in memory. Otherwise, it stages three-dimensional input in slabs aligned with the projection axis. For a true two-dimensional image with an out-of-core endpoint, fixed-budget row blocks or X tiles and bulk datastore transfers keep resident cell data at or below 64 MiB.
 
 % Auto generated parameter table will be inserted here
 
