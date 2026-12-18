@@ -136,12 +136,12 @@ constexpr uint64 k_MergeTileRecords = 2048;       // Bounds point records held f
  */
 struct DBSCANGridState
 {
-  uint64 grid[3] = {0, 0, 0}; // Grid coordinates in X/Y/Z order.
-  uint64 first_member = 0;    // First point-record index in sorted membership.
-  uint64 member_count = 0;    // Number of point records in the grid.
-  uint64 parent = 0;          // Parent grid identifier in the external forest.
-  int32 cluster_id = 0;       // Feature identifier for a root grid.
-  uint8 is_core = 0;          // Nonzero when MemberCount meets MinPoints.
+  std::array<uint64, 3> grid = {0, 0, 0}; // Grid coordinates in X/Y/Z order.
+  uint64 first_member = 0;                // First point-record index in sorted membership.
+  uint64 member_count = 0;                // Number of point records in the grid.
+  uint64 parent = 0;                      // Parent grid identifier in the external forest.
+  int32 cluster_id = 0;                   // Feature identifier for a root grid.
+  uint8 is_core = 0;                      // Nonzero when MemberCount meets MinPoints.
 };
 
 /**
@@ -180,9 +180,9 @@ struct DBSCANLabelRecord
 template <typename T>
 struct DBSCANPointRecord
 {
-  uint64 grid[3] = {0, 0, 0}; // Grid coordinates in X/Y/Z order.
-  uint64 tuple_id = 0;        // Original tuple identifier.
-  T coordinates[3] = {};      // Point coordinate values.
+  std::array<uint64, 3> grid = {0, 0, 0}; // Grid coordinates in X/Y/Z order.
+  uint64 tuple_id = 0;                    // Original tuple identifier.
+  T coordinates[3] = {};                  // Point coordinate values.
 };
 
 static_assert(std::is_trivially_copyable_v<DBSCANGridState>);
@@ -1065,7 +1065,7 @@ private:
    * @param right Second grid coordinate.
    * @return Negative, zero, or positive lexical comparison result.
    */
-  static int32 CompareGridCoordinates(const uint64* left, const uint64* right)
+  static int32 CompareGridCoordinates(const std::array<uint64, 3>& left, const std::array<uint64, 3>& right)
   {
     for(usize dimension = 3; dimension-- > 0;)
     {
@@ -1082,7 +1082,7 @@ private:
    * @param coordinates Grid coordinate to find.
    * @return Record index, an empty optional when unoccupied, or an I/O failure.
    */
-  Result<std::optional<uint64>> findGrid(const uint64* coordinates)
+  Result<std::optional<uint64>> findGrid(const std::array<uint64, 3>& coordinates)
   {
     if(m_ShouldCancel)
     {
@@ -1256,7 +1256,7 @@ private:
     }
 
     GridNeighborhood neighborhood;
-    uint64 coordinates[3] = {};
+    std::array<uint64, 3> coordinates = {};
     for(usize zIndex = 0; zIndex < axes[2].count; ++zIndex)
     {
       coordinates[2] = axes[2].coordinates[zIndex];

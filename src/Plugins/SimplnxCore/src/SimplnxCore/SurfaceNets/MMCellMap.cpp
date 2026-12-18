@@ -5,9 +5,11 @@
 // Sarah Frisken, Brigham and Women's Hospital, Boston MA USA
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <iterator>
 
 #include "MMCellMap.h"
 #include "MMSurfaceNet.h"
@@ -145,10 +147,10 @@ Result<> MMCellMap::setCellVertices()
       for(int i = 0; i < m_ArraySize[0] - 1; i++)
       {
         Cell* pCellPtr = getCell(i, j, k);
-        int32_t cellLabels[8];
-        const int cornerCellIndex[3] = {i, j, k};
-        getCornerLabels(cornerCellIndex, cellLabels);
-        pCellPtr->flag.set(cellLabels);
+        std::array<int32_t, 8> cellLabels{};
+        const std::array<int, 3> cornerCellIndex = {i, j, k};
+        getCornerLabels(cornerCellIndex.data(), cellLabels.data());
+        pCellPtr->flag.set(cellLabels.data());
         if(pCellPtr->flag.vertexType() != MMCellFlag::VertexType::NoVertex)
         {
           numVertices++;
@@ -227,9 +229,9 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
   {
     for(size_t idxVtx = 0; idxVtx < numVertices; idxVtx++)
     {
-      int cellIdx[3];
-      getVertexCellIndex(idxVtx, cellIdx);
-      Cell* pCellPtr = getCell(cellIdx);
+      std::array<int, 3> cellIdx{};
+      getVertexCellIndex(idxVtx, cellIdx.data());
+      Cell* pCellPtr = getCell(cellIdx.data());
 
       int numNeighbors = 0;
       float avgP[3] = {0.0f, 0.0f, 0.0f};
@@ -239,8 +241,8 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
         {
           if(pCellPtr->flag.faceCrossingType(face) != MMCellFlag::FaceCrossingType::NoFaceCrossing)
           {
-            int nbrIdx[3];
-            Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx, face, nbrIdx);
+            std::array<int, 3> nbrIdx{};
+            Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx.data(), face, nbrIdx.data());
             float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3);
             avgP[0] += avgpX + static_cast<float>(nbrIdx[0] - cellIdx[0]);
 
@@ -260,8 +262,8 @@ void MMCellMap::relax(const MMSurfaceNet::RelaxAttrs& relaxAttrs) const
         {
           if(pCellPtr->flag.faceCrossingType(face) == MMCellFlag::FaceCrossingType::JunctionFaceCrossing)
           {
-            int nbrIdx[3];
-            Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx, face, nbrIdx);
+            std::array<int, 3> nbrIdx{};
+            Cell* nbrCellPtr = getFaceNeighborCellAndIndex(cellIdx.data(), face, nbrIdx.data());
 
             float avgpX = nbrCellPtr->vertex_index == std::numeric_limits<size_t>::max() ? 0.5f : m_VerticesStoreRef.getValue(nbrCellPtr->vertex_index * 3);
             avgP[0] += avgpX + static_cast<float>(nbrIdx[0] - cellIdx[0]);
@@ -355,9 +357,9 @@ size_t MMCellMap::numEdgeCrossings() const
 
 MMCellFlag::VertexType MMCellMap::vertexType(size_t vertexIndex) const
 {
-  int cellIndex[3];
-  getVertexCellIndex(vertexIndex, cellIndex);
-  return (cellVertexType(cellArrayIndex(cellIndex)));
+  std::array<int, 3> cellIndex{};
+  getVertexCellIndex(vertexIndex, cellIndex.data());
+  return (cellVertexType(cellArrayIndex(cellIndex.data())));
 }
 
 // Returns true if there is an edge crossing and false otherwise. If there is an edge
@@ -368,17 +370,17 @@ MMCellFlag::VertexType MMCellMap::vertexType(size_t vertexIndex) const
 // crossing, quadCorners and quadLabels will not be set.
 bool MMCellMap::getEdgeQuad(size_t vertexIndex, MMCellFlag::Edge edge, float quadCorners[12], int32_t quadLabels[2], usize quadNxArrayIndices[2])
 {
-  int cellIndex[3];
-  getVertexCellIndex(vertexIndex, cellIndex);
-  if(!isEdgeCrossing(cellArrayIndex(cellIndex), edge))
+  std::array<int, 3> cellIndex{};
+  getVertexCellIndex(vertexIndex, cellIndex.data());
+  if(!isEdgeCrossing(cellArrayIndex(cellIndex.data()), edge))
   {
     return false;
   }
 
   // Because there is an edge crossing, cell map access in the following will be
   // in-bounds by construction of the cell map.
-  getEdgeLabels(cellIndex, edge, quadLabels, quadNxArrayIndices);
-  getEdgeQuadPositions(cellIndex, edge, quadCorners);
+  getEdgeLabels(cellIndex.data(), edge, quadLabels, quadNxArrayIndices);
+  getEdgeQuadPositions(cellIndex.data(), edge, quadCorners);
   return true;
 }
 
@@ -390,24 +392,24 @@ bool MMCellMap::getEdgeQuad(size_t vertexIndex, MMCellFlag::Edge edge, float qua
 // will not be set.
 bool MMCellMap::getEdgeQuad(size_t vertexIndex, MMCellFlag::Edge edge, size_t quadVtxIndices[4], int32_t quadLabels[2], usize quadNxArrayIndices[2]) const
 {
-  int cellIndex[3];
-  getVertexCellIndex(vertexIndex, cellIndex);
-  if(!isEdgeCrossing(cellArrayIndex(cellIndex), edge))
+  std::array<int, 3> cellIndex{};
+  getVertexCellIndex(vertexIndex, cellIndex.data());
+  if(!isEdgeCrossing(cellArrayIndex(cellIndex.data()), edge))
   {
     return false;
   }
 
   // Because there is an edge crossing, cell map access in the following will be
   // in-bounds by construction of the cell map.
-  getEdgeLabels(cellIndex, edge, quadLabels, quadNxArrayIndices);
-  getEdgeQuadVtxIndices(cellIndex, edge, quadVtxIndices);
+  getEdgeLabels(cellIndex.data(), edge, quadLabels, quadNxArrayIndices);
+  getEdgeQuadVtxIndices(cellIndex.data(), edge, quadVtxIndices);
   return true;
 }
 
 void MMCellMap::getVertexPosition(size_t vertexIndex, float position[3]) const
 {
   const Vertex& vertex = m_VertexArray[vertexIndex];
-  const int32_t* cellIndexPtr = vertex.cell_index;
+  const int32_t* cellIndexPtr = std::data(vertex.cell_index);
   getVertexPosition(cellIndexPtr, position);
 }
 
@@ -512,13 +514,13 @@ usize MMCellMap::getNxCellArrayIndex(size_t vertexIndex) const
 // edges oriented left-to-right, back-to-front and bottom-to-top.
 void MMCellMap::getEdgeQuadPositions(int cellIndex[3], MMCellFlag::Edge edge, float quadCorners[12]) const
 {
-  size_t vtxIndices[4] = {0, 0, 0, 0};
-  getEdgeQuadVtxIndices(cellIndex, edge, vtxIndices);
+  std::array<size_t, 4> vtxIndices = {0, 0, 0, 0};
+  getEdgeQuadVtxIndices(cellIndex, edge, vtxIndices.data());
   for(int i = 0; i < 4; i++)
   {
-    int cellIndexTemp[3];
-    getVertexCellIndex(vtxIndices[i], cellIndexTemp);
-    getVertexPosition(cellIndexTemp, &(quadCorners[static_cast<std::ptrdiff_t>(i) * 3]));
+    std::array<int, 3> cellIndexTemp{};
+    getVertexCellIndex(vtxIndices[i], cellIndexTemp.data());
+    getVertexPosition(cellIndexTemp.data(), &(quadCorners[static_cast<std::ptrdiff_t>(i) * 3]));
   }
 }
 
@@ -638,45 +640,45 @@ void MMCellMap::getCornerLabels(const int cellIndex[3], int32_t labels[8]) const
   const int j = cellIndex[1];
   const int k = cellIndex[2];
 
-  int32 corner[3] = {i, j, k};
-  labels[0] = label(corner);
+  std::array<int32, 3> corner = {i, j, k};
+  labels[0] = label(corner.data());
 
   corner[0] = i + 1;
-  labels[1] = label(corner);
+  labels[1] = label(corner.data());
 
   corner[0] = i + 1;
   corner[1] = j + 1;
-  labels[2] = label(corner);
+  labels[2] = label(corner.data());
 
   corner[0] = i;
   corner[1] = j + 1;
-  labels[3] = label(corner);
+  labels[3] = label(corner.data());
 
   corner[0] = i;
   corner[1] = j;
   corner[2] = k + 1;
-  labels[4] = label(corner);
+  labels[4] = label(corner.data());
 
   corner[0] = i + 1;
   corner[1] = j;
   corner[2] = k + 1;
-  labels[5] = label(corner);
+  labels[5] = label(corner.data());
 
   corner[0] = i + 1;
   corner[1] = j + 1;
   corner[2] = k + 1;
-  labels[6] = label(corner);
+  labels[6] = label(corner.data());
 
   corner[0] = i;
   corner[1] = j + 1;
   corner[2] = k + 1;
-  labels[7] = label(corner);
+  labels[7] = label(corner.data());
 }
 
 int8_t MMCellMap::nodeType(const int cellIndex[3]) const
 {
-  int32_t labels[8];
-  getCornerLabels(cellIndex, labels);
+  std::array<int32_t, 8> labels{};
+  getCornerLabels(cellIndex, labels.data());
 
   // Distinct-label count with Padding counted as one member, exactly as QuickSurfaceMesh
   // counts -1 as a member of its owner list.
@@ -762,7 +764,7 @@ void MMCellMap::getVertexPosition(int i, int j, int k, float position[3]) const
 usize MMCellMap::vertexFaceNeighborVertexIndex(size_t vertexIndex, MMCellFlag::Face face) const
 {
   const Vertex& vertex = m_VertexArray[vertexIndex];
-  const int32_t* cellIndexPtr = vertex.cell_index;
+  const int32_t* cellIndexPtr = std::data(vertex.cell_index);
 
   size_t cellMapIndex = cellArrayIndex(cellIndexPtr);
   switch(face)

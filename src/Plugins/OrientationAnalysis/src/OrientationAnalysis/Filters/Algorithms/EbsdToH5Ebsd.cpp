@@ -14,6 +14,7 @@
 #include <EbsdLib/IO/TSL/H5AngImporter.h>
 
 #include <algorithm>
+#include <array>
 
 #include "H5Support/H5Lite.h"
 #include "H5Support/H5ScopedSentinel.h"
@@ -120,8 +121,8 @@ Result<> EbsdToH5Ebsd::operator()()
     }
 
     int32_t rank = 1;
-    hsize_t dims[3] = {3, 0, 0};
-    err = H5Support::H5Lite::writePointerDataset<float>(fileId, ebsdlib::H5Ebsd::SampleTransformationAxis, rank, dims, sampleTransformation.data());
+    std::array<hsize_t, 3> dims = {3, 0, 0};
+    err = H5Support::H5Lite::writePointerDataset<float>(fileId, ebsdlib::H5Ebsd::SampleTransformationAxis, rank, dims.data(), sampleTransformation.data());
     if(err < 0)
     {
       std::string ss = fmt::format("Could not write the Sample Transformation Axis to the HDF5 File");
@@ -135,7 +136,7 @@ Result<> EbsdToH5Ebsd::operator()()
       return MakeErrorResult(-99507, ss);
     }
 
-    err = H5Support::H5Lite::writePointerDataset<float>(fileId, ebsdlib::H5Ebsd::EulerTransformationAxis, rank, dims, eulerTransformation.data());
+    err = H5Support::H5Lite::writePointerDataset<float>(fileId, ebsdlib::H5Ebsd::EulerTransformationAxis, rank, dims.data(), eulerTransformation.data());
     if(err < 0)
     {
       std::string ss = fmt::format("Could not write the Euler Transformation Axis to the HDF5 File");

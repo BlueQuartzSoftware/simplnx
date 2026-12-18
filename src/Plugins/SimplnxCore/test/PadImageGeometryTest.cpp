@@ -506,7 +506,7 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Padding signs regression", "[SimplnxCo
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors()[0].code == -86019 - row);
-  constexpr std::array<const char*, 3> k_Axes = {"X", "Y", "Z"};
+  constexpr std::array<char, 3> k_Axes = {'X', 'Y', 'Z'};
   CHECK(result.output_actions.errors()[0].message.find(k_Axes[row / 2]) != std::string::npos);
   CHECK(result.output_actions.errors()[0].message.find(row % 2 == 0 ? "Min" : "Max") != std::string::npos);
 }

@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -631,22 +632,22 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapEngine: mixed storage selects
 
   SECTION("resident input and resident output preserve the input format")
   {
-    const auto selectedFormat =
-        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore");
-    REQUIRE(selectedFormat == DataStore<float32>::k_DataStore);
+    const auto selectedFormat = nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore),
+                                                                                                      IDataStore::StoreType::InMemory, "Alternate-DataStore");
+    REQUIRE(selectedFormat == std::data(DataStore<float32>::k_DataStore));
   }
 
   SECTION("resident input and OOC output select the output format")
   {
-    const auto selectedFormat =
-        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
+    const auto selectedFormat = nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore),
+                                                                                                      IDataStore::StoreType::OutOfCore, k_OutputOocFormat);
     REQUIRE(selectedFormat == k_OutputOocFormat);
   }
 
   SECTION("OOC input and resident output select the input format")
   {
-    const auto selectedFormat =
-        nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore);
+    const auto selectedFormat = nx::core::image_processing::detail::SelectDanielssonWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory,
+                                                                                                      std::data(DataStore<float32>::k_DataStore));
     REQUIRE(selectedFormat == k_InputOocFormat);
   }
 

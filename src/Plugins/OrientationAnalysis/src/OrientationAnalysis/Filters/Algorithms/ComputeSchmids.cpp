@@ -6,6 +6,8 @@
 
 #include <EbsdLib/LaueOps/LaueOps.h>
 
+#include <array>
+
 using namespace nx::core;
 
 // -----------------------------------------------------------------------------
@@ -105,7 +107,7 @@ Result<> ComputeSchmids::operator()()
     // 3.1.1 as well; keeping the locals loop-scoped means this filter is correct against
     // any EbsdLib.
     double schmid = 0.0;
-    double angleComponents[2] = {0.0, 0.0};
+    std::array<double, 2> angleComponents = {0.0, 0.0};
     int32_t slipSystem = 0;
 
     const auto orientationMatrix =
@@ -114,11 +116,11 @@ Result<> ComputeSchmids::operator()()
 
     if(!m_InputValues->override_system)
     {
-      orientationOps[laueClass]->getSchmidFactorAndSS(crystalLoading.data(), schmid, angleComponents, slipSystem);
+      orientationOps[laueClass]->getSchmidFactorAndSS(crystalLoading.data(), schmid, angleComponents.data(), slipSystem);
     }
     else
     {
-      orientationOps[laueClass]->getSchmidFactorAndSS(crystalLoading.data(), plane.data(), direction.data(), schmid, angleComponents, slipSystem);
+      orientationOps[laueClass]->getSchmidFactorAndSS(crystalLoading.data(), plane.data(), direction.data(), schmid, angleComponents.data(), slipSystem);
     }
 
     schmidsRef[featureIdx] = static_cast<float>(schmid);

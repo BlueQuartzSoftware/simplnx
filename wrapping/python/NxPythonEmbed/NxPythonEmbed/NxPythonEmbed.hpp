@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <set>
 #include <string>
 #include <string_view>
@@ -181,7 +182,7 @@ inline void SetupPythonEnvironmentVars(OutputCallback outputCallback = {})
   constexpr const char k_CONDA_PREFIX[] = "CONDA_PREFIX";
 
   std::string condaPrefix;
-  char* condaPrefixPtr = std::getenv(k_CONDA_PREFIX);
+  char* condaPrefixPtr = std::getenv(std::data(k_CONDA_PREFIX));
   if(condaPrefixPtr != nullptr)
   {
     condaPrefix = condaPrefixPtr;
@@ -192,7 +193,7 @@ inline void SetupPythonEnvironmentVars(OutputCallback outputCallback = {})
   }
 
   std::string pythonHome;
-  char* pythonHomePtr = std::getenv(k_PYTHONHOME);
+  char* pythonHomePtr = std::getenv(std::data(k_PYTHONHOME));
   if(pythonHomePtr != nullptr)
   {
     pythonHome = pythonHomePtr;

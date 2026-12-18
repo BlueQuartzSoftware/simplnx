@@ -965,8 +965,8 @@ public:
     ThrottledMessageHandler progressThrottle(m_MessageHandler);
     m_MessageHandler.sendInfoMessage("Danielsson: Initializing Vectors");
     // Prepare the vector map and feature mask before the serial reflective propagation.
-    int32 maxV[3];
-    detail::DanielssonInitMaxValue(nX, ny, nz, maxV);
+    std::array<int32, 3> maxV{};
+    detail::DanielssonInitMaxValue(nX, ny, nz, maxV.data());
     auto vec = std::make_unique_for_overwrite<int32[]>(vol * 3);
     auto feature = std::make_unique_for_overwrite<uint8[]>(vol);
     const auto prepareData = [vectorValuesPtr = vec.get(), featureValuesPtr = feature.get(), maxX = maxV[0], maxY = maxV[1], maxZ = maxV[2]](const T* inputValuesPtr, usize valueOffset, usize count) {
@@ -1008,7 +1008,7 @@ public:
     }
 
     // Propagate vectors with the serial reflective odometer in Z, Y, and X order.
-    const float64 sp[3] = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
+    const std::array<float64, 3> sp = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
     const std::vector<detail::AxisVisit> xVisits = detail::BuildAxisVisits(nX);
     const std::vector<detail::AxisVisit> yVisits = detail::BuildAxisVisits(ny);
     const std::vector<detail::AxisVisit> zVisits = detail::BuildAxisVisits(nz);
@@ -1026,7 +1026,7 @@ public:
       int32* planeVecPtr = vec.get() + zBase * 3;
       const int32* neighVecPtr = (zv.pull != 0) ? (vec.get() + (static_cast<usize>(zv.coord + zv.pull) * slice) * 3) : nullptr;
       const uint8* featurePlanePtr = feature.get() + zBase;
-      detail::DanielssonPlanePass<true>(planeVecPtr, neighVecPtr, featurePlanePtr, xVisits, yVisits, zv.pull, nX, m_UseSpacing, sp, nz == 1 ? &progressThrottle : nullptr);
+      detail::DanielssonPlanePass<true>(planeVecPtr, neighVecPtr, featurePlanePtr, xVisits, yVisits, zv.pull, nX, m_UseSpacing, sp.data(), nz == 1 ? &progressThrottle : nullptr);
       if(nz != 1)
       {
         progressThrottle.updateCount(++completedVisits);
@@ -1040,8 +1040,8 @@ public:
       const std::lock_guard<std::mutex> guard(progressMutex);
       progressThrottle.incrementPercent(completed);
     };
-    const auto computeDistances = [vectorsPtr = vec.get(), squared = m_Squared, useSpacing = m_UseSpacing, spacingPtr = sp, &sendThreadSafeProgress](float32* outputValuesPtr, usize vectorOffset,
-                                                                                                                                                     usize count) {
+    const auto computeDistances = [vectorsPtr = vec.get(), squared = m_Squared, useSpacing = m_UseSpacing, spacingPtr = sp.data(), &sendThreadSafeProgress](float32* outputValuesPtr,
+                                                                                                                                                            usize vectorOffset, usize count) {
       ParallelDataAlgorithm parallelAlgorithm;
       parallelAlgorithm.setRange(0, count);
       parallelAlgorithm.execute([=, &sendThreadSafeProgress](const Range& range) {
@@ -1713,9 +1713,9 @@ private:
       return MakeErrorResult(-8387, "Danielsson distance-map failed to create bounded 2D fixed-record vector scratch: provider returned a null store");
     }
 
-    int32 maxValue[3];
-    detail::DanielssonInitMaxValue(static_cast<int64>(nx), static_cast<int64>(ny), 1, maxValue);
-    const float64 spacing[3] = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
+    std::array<int32, 3> maxValue{};
+    detail::DanielssonInitMaxValue(static_cast<int64>(nx), static_cast<int64>(ny), 1, maxValue.data());
+    const std::array<float64, 3> spacing = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
     if(plan.core_cols == nx)
     {
       usize blockRows = plan.core_rows;
@@ -1727,9 +1727,9 @@ private:
         outputChunkRows = (*outputChunkShape)[1];
         blockRows = (blockRows / outputChunkRows) * outputChunkRows;
       }
-      return runFullWidth2D(*vecStore, nx, ny, blockRows, outputChunkRows, compactScratch, maxValue, spacing);
+      return runFullWidth2D(*vecStore, nx, ny, blockRows, outputChunkRows, compactScratch, maxValue.data(), spacing.data());
     }
-    return runTiled2D(*vecStore, nx, ny, plan.core_cols, tileCount, compactScratch, maxValue, spacing);
+    return runTiled2D(*vecStore, nx, ny, plan.core_cols, tileCount, compactScratch, maxValue.data(), spacing.data());
   }
 
   const AbstractDataStore<T>& m_In;
@@ -1868,9 +1868,9 @@ public:
       fullVectorPlanesCompressed.emplace(*fullVecStore, residentPrefix, prefixPlanes, vectorPlaneValues, m_ShouldCancel, m_TransferStats);
     }
 
-    int32 maxV[3];
-    detail::DanielssonInitMaxValue(nX, ny, nz, maxV);
-    const float64 sp[3] = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
+    std::array<int32, 3> maxV{};
+    detail::DanielssonInitMaxValue(nX, ny, nz, maxV.data());
+    const std::array<float64, 3> sp = {static_cast<float64>(m_Spacing[0]), static_cast<float64>(m_Spacing[1]), static_cast<float64>(m_Spacing[2])};
     usize axisVisitBytes = 0;
     const bool useVisitArrays = detail::DanielssonXYVisitArraysFit(static_cast<usize>(nX), static_cast<usize>(ny), m_VisitArrayLimit, axisVisitBytes);
     std::vector<detail::AxisVisit> xVisits;
@@ -1931,11 +1931,11 @@ public:
     const auto passPlane = [&](int32* current, const int32* neighbor, int32 zPull) {
       if(useVisitArrays)
       {
-        detail::DanielssonPlanePass<false>(current, neighbor, nullptr, xVisits, yVisits, zPull, nX, m_UseSpacing, sp, nz == 1 ? &progressThrottle : nullptr);
+        detail::DanielssonPlanePass<false>(current, neighbor, nullptr, xVisits, yVisits, zPull, nX, m_UseSpacing, sp.data(), nz == 1 ? &progressThrottle : nullptr);
       }
       else
       {
-        detail::DanielssonPlanePassGenerated(current, neighbor, zPull, nX, ny, m_UseSpacing, sp, nz == 1 ? &progressThrottle : nullptr);
+        detail::DanielssonPlanePassGenerated(current, neighbor, zPull, nX, ny, m_UseSpacing, sp.data(), nz == 1 ? &progressThrottle : nullptr);
       }
     };
     const auto writeDistances = [&](int64 z, nonstd::span<const int32> vectors) -> Result<> {
@@ -1943,7 +1943,7 @@ public:
       float32* const outputValuesPtr = outPlane.data();
       const bool squared = m_Squared;
       const bool useSpacing = m_UseSpacing;
-      const float64* const spacingPtr = sp;
+      const float64* const spacingPtr = sp.data();
       ParallelDataAlgorithm parallelAlgorithm;
       parallelAlgorithm.setRange(0, slice);
       parallelAlgorithm.execute([=](const Range& range) {

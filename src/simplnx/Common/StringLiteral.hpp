@@ -2,6 +2,7 @@
 
 #include "simplnx/Common/Types.hpp"
 
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -48,7 +49,7 @@ public:
    */
   template <usize Size>
   constexpr BasicStringLiteral(const T (&string)[Size])
-  : m_String(string)
+  : m_String(std::data(string))
   , m_Size(Size)
   {
     if(!detail::HasNullTerminator(string))

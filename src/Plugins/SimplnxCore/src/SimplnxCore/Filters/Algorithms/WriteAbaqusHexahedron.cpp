@@ -25,7 +25,7 @@ namespace
  * @return Abaqus node IDs in the writer's local corner order.
  * @pre pDims contains three values and all index products fit int64.
  */
-std::array<int64, 8> GetNodeIds(usize x, usize y, usize z, const usize* pDims)
+std::array<int64, 8> GetNodeIds(usize x, usize y, usize z, const std::array<usize, 3>& pDims)
 {
   std::array<int64, 8> nodeId{};
 
@@ -124,7 +124,8 @@ int32 WriteNodes(ThrottledMessageHandler& progressThrottle, const std::string& f
  *
  * C stdio return values are not inspected. Cancellation is checked per Z plane.
  */
-int32 WriteElems(ThrottledMessageHandler& progressThrottle, const std::string& fileName, const usize* cDims, usize* pDims, const std::atomic_bool& shouldCancel, bool useReducedIntegration)
+int32 WriteElems(ThrottledMessageHandler& progressThrottle, const std::string& fileName, const usize* cDims, const std::array<usize, 3>& pDims, const std::atomic_bool& shouldCancel,
+                 bool useReducedIntegration)
 {
 
   int32 err = 0;
@@ -314,7 +315,7 @@ Result<> WriteAbaqusHexahedron::operator()()
   auto& imageGeom = m_DataStructure.getDataRefAs<ImageGeom>(m_InputValues->image_geometry_path);
   auto& featureIdsRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getDataStoreRef();
   Vec3<usize> cDims = imageGeom.getDimensions();
-  usize pDims[3] = {cDims[0] + 1, cDims[1] + 1, cDims[2] + 1};
+  std::array<usize, 3> pDims = {cDims[0] + 1, cDims[1] + 1, cDims[2] + 1};
   Vec3<float32> origin = imageGeom.getOrigin();
   Vec3<float32> spacing = imageGeom.getSpacing();
   usize totalPoints = imageGeom.getNumberOfCells();

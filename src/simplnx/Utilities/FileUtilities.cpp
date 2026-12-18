@@ -66,13 +66,13 @@ int64 LinesInFile(const std::string& filepath)
   {
     return -1;
   }
-  char last[1];
-  usize bytesRead = fread(last, 1, 1, fdPtr);
+  char last = 0;
+  usize bytesRead = fread(&last, 1, 1, fdPtr);
   if(bytesRead != 1)
   {
     return -1;
   }
-  if(last[0] != '\n')
+  if(last != '\n')
   {
     lines++;
   }
@@ -81,20 +81,20 @@ int64 LinesInFile(const std::string& filepath)
     return -1;
   }
 
-  char buf[bufferSize + 1];
+  std::array<char, bufferSize + 1> buf{};
   while(true)
   {
-    memset(buf, 0, bufferSize + 1);
-    size_t chunkBytesRead = fread(buf, 1, bufferSize, fdPtr);
+    memset(buf.data(), 0, bufferSize + 1);
+    size_t chunkBytesRead = fread(buf.data(), 1, bufferSize, fdPtr);
     if(chunkBytesRead == 0)
     {
       break;
     }
 
-    char* endPtr = buf + chunkBytesRead;
+    char* endPtr = buf.data() + chunkBytesRead;
     usize buflines = 0;
 
-    for(char* pPtr = buf; pPtr < endPtr; pPtr++)
+    for(char* pPtr = buf.data(); pPtr < endPtr; pPtr++)
     {
       buflines += static_cast<usize>(*pPtr == '\n');
     }

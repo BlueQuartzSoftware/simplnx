@@ -16,6 +16,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -149,6 +150,19 @@ public:
     }
     return *this;
   }
+
+  /**
+   * @brief Writes a string literal to stdout and the open log file.
+   * @tparam N Specifies the array length, including the terminating NUL.
+   * @param value String literal to write.
+   * @return This stream.
+   */
+  template <std::size_t N>
+  CliStream& operator<<(const char (&value)[N])
+  {
+    return *this << std::data(value);
+  }
+
   /**
    * @brief Writes and flushes a line terminator to each active stream.
    * @return This stream.

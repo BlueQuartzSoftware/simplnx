@@ -49,8 +49,8 @@ DataStructure InitializeImageDataStructure()
   DataStructure dataStructure;
 
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_GeomName);
-  constexpr size_t k_DimsIn[3] = {5, 5, 1};
-  imageGeomPtr->setDimensions(k_DimsIn);
+  constexpr std::array<size_t, 3> k_DimsIn = {5, 5, 1};
+  imageGeomPtr->setDimensions(k_DimsIn.data());
   REQUIRE(imageGeomPtr->setOrigin({0, 0, 0}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1, 1, 1}).valid());
   std::vector<size_t> dims(3, 0);

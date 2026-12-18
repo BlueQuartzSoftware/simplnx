@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <catch2/catch.hpp>
+#include <iterator>
 
 #include <array>
 #include <atomic>
@@ -324,20 +325,21 @@ TEST_CASE("NXImageProcessing::RecursiveGaussianEngine: working storage selection
   // stores directly or use adaptive output placement outside those facades.
   constexpr const char* k_InputOocFormat = "Input-OOC";
   constexpr const char* k_OutputOocFormat = "Output-OOC";
-  REQUIRE_FALSE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory, "Alternate-DataStore")
-                    .use_temporary_record_store);
-  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat)
+  REQUIRE_FALSE(
+      image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore), IDataStore::StoreType::InMemory, "Alternate-DataStore")
+          .use_temporary_record_store);
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore), IDataStore::StoreType::OutOfCore, k_OutputOocFormat)
               .use_temporary_record_store);
-  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore)
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore))
               .use_temporary_record_store);
   REQUIRE(
       image_processing::detail::SelectRecursiveGaussianStoragePlan(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat).use_temporary_record_store);
-  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::InMemory,
-                                                                             "Alternate-DataStore") == DataStore<float32>::k_DataStore);
-  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
-          k_OutputOocFormat);
-  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory, DataStore<float32>::k_DataStore) ==
-          k_InputOocFormat);
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore), IDataStore::StoreType::InMemory,
+                                                                             "Alternate-DataStore") == std::data(DataStore<float32>::k_DataStore));
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::InMemory, std::data(DataStore<float32>::k_DataStore), IDataStore::StoreType::OutOfCore,
+                                                                             k_OutputOocFormat) == k_OutputOocFormat);
+  REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::InMemory,
+                                                                             std::data(DataStore<float32>::k_DataStore)) == k_InputOocFormat);
   REQUIRE(image_processing::detail::SelectRecursiveGaussianWorkingDataFormat(IDataStore::StoreType::OutOfCore, k_InputOocFormat, IDataStore::StoreType::OutOfCore, k_OutputOocFormat) ==
           k_InputOocFormat);
 }

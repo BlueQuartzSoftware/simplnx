@@ -25,6 +25,7 @@
 #include <simplnx/Plugin/PluginLoader.hpp>
 
 #include <any>
+#include <iterator>
 #include <memory>
 #include <type_traits>
 #include <unordered_map>
@@ -137,7 +138,7 @@ std::string GetFixedPythonTypeCasterName()
 {
   using namespace boost::mp11;
 
-  std::string typeName = py::detail::make_caster<T>::name.text;
+  std::string typeName = std::data(py::detail::make_caster<T>::name.text);
   using TypesType = ParamTypeListTType<T>;
   static constexpr usize k_N = mp_size<TypesType>::value;
   mp_for_each<mp_iota_c<k_N>>([&](auto I) {

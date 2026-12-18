@@ -4,6 +4,7 @@
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 
+#include <iterator>
 #include <tiffio.h>
 
 #include <fmt/format.h>
@@ -96,8 +97,8 @@ private:
       return 1;
     }
     char buf[1024];
-    vsnprintf(buf, sizeof(buf), formatStr, args);
-    *static_cast<std::string*>(user_data) = buf;
+    vsnprintf(std::data(buf), sizeof(buf), formatStr, args);
+    *static_cast<std::string*>(user_data) = std::data(buf);
     return 1;
   }
 
@@ -189,11 +190,11 @@ Result<> ReadTiledUInt8Rows(const TiffFile& tiffFile, const std::string& pathStr
                            fmt::format("Tiled uint8_t TIFF '{}' dimensions {} by {} exceed the RGBA decoder's signed offset limit of {}.", pathStr, width, height, k_MaxSignedOffset));
   }
 
-  char errorMessage[1024] = {};
+  std::array<char, 1024> errorMessage = {};
   TIFFRGBAImage image = {};
-  if(TIFFRGBAImageBegin(&image, tiffPtr, 0, errorMessage) == 0)
+  if(TIFFRGBAImageBegin(&image, tiffPtr, 0, errorMessage.data()) == 0)
   {
-    const std::string_view diagnostic = errorMessage[0] == '\0' ? tiffFile.errorMessage() : std::string_view{errorMessage};
+    const std::string_view diagnostic = errorMessage[0] == '\0' ? tiffFile.errorMessage() : std::string_view{errorMessage.data()};
     return MakeErrorResult(k_ErrorReadPixelFailed, fmt::format("Failed to initialize the tiled uint8_t TIFF decoder for '{}': {}", pathStr, diagnostic));
   }
   auto imageGuard = MakeScopeGuard([&image]() noexcept { TIFFRGBAImageEnd(&image); });
@@ -673,8 +674,8 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   // interpret it as an undefined extra channel.
   if(comp == 4)
   {
-    const uint16_t extraSamples[1] = {EXTRASAMPLE_UNASSALPHA};
-    TIFFSetField(tiffPtr, TIFFTAG_EXTRASAMPLES, 1, extraSamples);
+    const std::array<uint16_t, 1> extraSamples = {EXTRASAMPLE_UNASSALPHA};
+    TIFFSetField(tiffPtr, TIFFTAG_EXTRASAMPLES, 1, extraSamples.data());
   }
 
   // Position tags are optional. A tag failure does not invalidate pixel output.

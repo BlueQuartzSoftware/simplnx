@@ -5,6 +5,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <utility>
 
@@ -198,10 +199,10 @@ std::string ObjectIO::getAttributeNameByIndex(int64 idx) const
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t attrId = H5Aopen_idx(selfId, idx);
-    H5Aget_name(attrId, size, buffer);
+    H5Aget_name(attrId, size, std::data(buffer));
     H5Aclose(attrId);
   }
-  return GetNameFromBuffer(buffer);
+  return GetNameFromBuffer(std::data(buffer));
 }
 
 void ObjectIO::deleteAttribute(const std::string& name) const

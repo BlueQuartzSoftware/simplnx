@@ -8,6 +8,8 @@
 #include <EbsdLib/LaueOps/LaueOps.h>
 #include <EbsdLib/Orientation/Quaternion.hpp>
 
+#include <array>
+
 using namespace nx::core;
 
 // -----------------------------------------------------------------------------
@@ -47,7 +49,7 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
   std::vector<std::vector<float32>> f7Lists(totalFeatures);
   std::vector<std::vector<float32>> mPrimeLists(totalFeatures);
 
-  float64 ld[3] = {0.0, 0.0, 1.0};
+  std::array<float64, 3> ld = {0.0, 0.0, 1.0};
 
   bool emitLaueClassWarning = false;
 
@@ -109,10 +111,10 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
         }
         if(currentLaueIndex == ebsdlib::CrystalStructure::Cubic_High && neighborLaueIndex == ebsdlib::CrystalStructure::Cubic_High)
         {
-          mPrime = static_cast<float32>(orientationOps[currentLaueIndex]->getmPrime(q1, q2, ld));
-          f1 = static_cast<float32>(orientationOps[currentLaueIndex]->getF1(q1, q2, ld, true));
-          f1sPt = static_cast<float32>(orientationOps[currentLaueIndex]->getF1spt(q1, q2, ld, true));
-          f7 = static_cast<float32>(orientationOps[currentLaueIndex]->getF7(q1, q2, ld, true));
+          mPrime = static_cast<float32>(orientationOps[currentLaueIndex]->getmPrime(q1, q2, ld.data()));
+          f1 = static_cast<float32>(orientationOps[currentLaueIndex]->getF1(q1, q2, ld.data(), true));
+          f1sPt = static_cast<float32>(orientationOps[currentLaueIndex]->getF1spt(q1, q2, ld.data(), true));
+          f7 = static_cast<float32>(orientationOps[currentLaueIndex]->getF7(q1, q2, ld.data(), true));
         }
         else
         {

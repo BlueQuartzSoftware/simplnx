@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -51,7 +52,7 @@ public:
   explicit DelimiterType(char delimiter, size_t refs = 0)
   : std::ctype<char>(&m_MyTable[0], false, refs)
   {
-    std::copy_n(std::ctype<char>::classic_table(), table_size, m_MyTable);
+    std::copy_n(std::ctype<char>::classic_table(), table_size, std::data(m_MyTable));
     m_MyTable[static_cast<unsigned char>(delimiter)] = (std::ctype<char>::mask)space;
   }
 };

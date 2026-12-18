@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <optional>
 
 using namespace nx::core;
@@ -197,7 +198,7 @@ std::vector<uint8> RenderScaleBarBandRgb(usize imageWidthPixels, usize imageHeig
 
     const std::string label = FormatLengthLabel(niceLength, unit);
     std::vector<unsigned char> fontData;
-    fonts::Base64Decode(fonts::k_LatoRegularBase64, fontData);
+    fonts::Base64Decode(std::data(fonts::k_LatoRegularBase64), fontData);
     if(context.set_font(fontData.data(), static_cast<int>(fontData.size()), fontSize))
     {
       // Baseline places the glyph block (cap height ~0.7 * font size) vertically centered on the bar line.

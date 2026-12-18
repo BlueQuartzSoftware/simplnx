@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <limits>
 
 namespace nx::core::nifti
@@ -147,14 +148,14 @@ Result<NiftiMetadata> ReadNiftiHeader(const std::filesystem::path& filePath, boo
     }
   }
 
-  if(std::memcmp(hdr.magic, k_SingleFileMagic.data(), 4) != 0)
+  if(std::memcmp(std::data(hdr.magic), k_SingleFileMagic.data(), 4) != 0)
   {
-    if(std::memcmp(hdr.magic, k_PairFileMagic.data(), 4) == 0)
+    if(std::memcmp(std::data(hdr.magic), k_PairFileMagic.data(), 4) == 0)
     {
       return MakeErrorResult<NiftiMetadata>(
           -34703, fmt::format("NIfTI file '{}' uses the .hdr/.img pair format (magic='ni1'). This filter only supports the single-file format (.nii / .nii.gz, magic='n+1').", pathStr));
     }
-    const std::string magicDisplay(hdr.magic, hdr.magic + 4);
+    const std::string magicDisplay(std::data(hdr.magic), 4);
     return MakeErrorResult<NiftiMetadata>(-34704, fmt::format("NIfTI file '{}' has unrecognized magic value '{}'. Expected 'n+1' for a single-file NIfTI-1.", pathStr, magicDisplay));
   }
 
@@ -186,7 +187,7 @@ Result<NiftiMetadata> ReadNiftiHeader(const std::filesystem::path& filePath, boo
   NiftiMetadata md;
   md.spatial_units = XYZT_TO_SPACE(hdr.xyzt_units);
   md.file_path = pathStr;
-  md.magic = std::string(hdr.magic, hdr.magic + 3);
+  md.magic = std::string(std::data(hdr.magic), 3);
   for(int i = 0; i < 8; i++)
   {
     md.dim[i] = hdr.dim[i];
@@ -280,8 +281,8 @@ Result<NiftiMetadata> ReadNiftiHeader(const std::filesystem::path& filePath, boo
     }
     return std::string(src, len);
   };
-  md.intent_name = fixedCharsToString(hdr.intent_name, sizeof(hdr.intent_name));
-  md.descrip = fixedCharsToString(hdr.descrip, sizeof(hdr.descrip));
+  md.intent_name = fixedCharsToString(std::data(hdr.intent_name), sizeof(hdr.intent_name));
+  md.descrip = fixedCharsToString(std::data(hdr.descrip), sizeof(hdr.descrip));
 
   return {md};
 }
