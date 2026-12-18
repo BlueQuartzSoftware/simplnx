@@ -1,9 +1,11 @@
+#include "SimplnxCore/Filters/Algorithms/M3CSurfaceMeshing.hpp"
 #include "SimplnxCore/Filters/M3CSurfaceMeshingFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "SurfaceMeshingTestUtils.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/DataStructure/EmptyDataStore.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry0D.hpp"
 #include "simplnx/DataStructure/Geometry/INodeGeometry2D.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -410,7 +412,7 @@ void RunM3COnToy(usize xDim, usize yDim, usize zDim, const LabelFuncT& labeler, 
   // Unit spacing and zero origin put vertices inside the padded range [-1, dimension].
   // A one-cell coordinate offset would exceed the upper limit.
   auto& vertStore = triangleGeom.getVertices()->getDataStoreRef();
-  const float dimF[3] = {static_cast<float>(xDim), static_cast<float>(yDim), static_cast<float>(zDim)};
+  const float32 dimF[3] = {static_cast<float32>(xDim), static_cast<float32>(yDim), static_cast<float32>(zDim)};
   for(usize i = 0; i < numVertices; i++)
   {
     for(usize c = 0; c < 3; c++)
@@ -437,6 +439,15 @@ int32 TripleLineFeatureId(usize x, usize y, usize split)
   return y < split ? 2 : 3;
 }
 } // namespace
+
+// Issue #1874. Candidate node IDs can exceed INT32_MAX even for a cube with only four edges.
+TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large node IDs", "[SimplnxCore][M3CSurfaceMeshingFilter]")
+{
+  const int64 last = GENERATE(2147483647LL, 2147483648LL, 4294967296LL);
+  const auto carried = m3c_detail::TriangulateForTesting({last - 3, last - 2, last - 1, last});
+  CAPTURE(last);
+  CHECK(carried == std::array<int64, 4>{last, last, last, last});
+}
 
 // Every checkerboard square has alternating corners and square index 15.
 // This fixture runs treat_anomaly() on each effective square and detects a null-neighbor failure.
@@ -712,7 +723,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Preflight Error Paths", "[Simpl
     rectGridPtr->setDimensions({2, 2, 2});
     const char* axes[3] = {"xBounds", "yBounds", "zBounds"};
     Float32ArrayType* bounds[3];
-    for(int a = 0; a < 3; a++)
+    for(int32 a = 0; a < 3; a++)
     {
       bounds[a] = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, axes[a], std::vector<usize>{3}, std::vector<usize>{1}, rectGridPtr->getId());
       bounds[a]->setValue(0, 0.0f);
@@ -1118,7 +1129,7 @@ const DataPath k_SharpEdgesNodeTypesPath = k_SharpEdgesTriGeomPath.createChildPa
 
 // Builds an in-memory ImageGeom + FeatureIds volume from a labeling functor. Unlike RunM3COnToy this takes
 // an arbitrary spacing and origin, so that a half-cell snap along one axis cannot be confused with one along
-// another, and so that the float arithmetic is exercised away from round numbers.
+// another, and so that the floating-point arithmetic is exercised away from round numbers.
 template <typename LabelFuncT>
 DataStructure BuildToyVolume(const SizeVec3Type& dims, const FloatVec3Type& spacing, const FloatVec3Type& origin, const LabelFuncT& labeler)
 {
@@ -1252,7 +1263,7 @@ void RequireBoxCornersPresent(const DataStructure& dataStructure, const DataPath
   const VolumeBounds bounds = GetVolumeBounds(dataStructure, imageGeomPath);
   const auto& tri = dataStructure.getDataRefAs<TriangleGeom>(triGeomPath);
   const auto& vertStore = tri.getVertices()->getDataStoreRef();
-  for(int cornerBits = 0; cornerBits < 8; cornerBits++)
+  for(int32 cornerBits = 0; cornerBits < 8; cornerBits++)
   {
     const std::array<float32, 3> corner = {((cornerBits & 1) != 0) ? bounds.hi[0] : bounds.lo[0], ((cornerBits & 2) != 0) ? bounds.hi[1] : bounds.lo[1],
                                            ((cornerBits & 4) != 0) ? bounds.hi[2] : bounds.lo[2]};
@@ -1423,7 +1434,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Sharp bounding box edges on a o
   const auto& tri = dataStructure.getDataRefAs<TriangleGeom>(k_SharpEdgesTriGeomPath);
   const auto& vertStore = tri.getVertices()->getDataStoreRef();
   const float32 zMid = origin[2] + 0.5f * spacing[2];
-  for(int cornerBits = 0; cornerBits < 4; cornerBits++)
+  for(int32 cornerBits = 0; cornerBits < 4; cornerBits++)
   {
     const float32 cx = ((cornerBits & 1) != 0) ? bounds.hi[0] : bounds.lo[0];
     const float32 cy = ((cornerBits & 2) != 0) ? bounds.hi[1] : bounds.lo[1];
@@ -1540,6 +1551,51 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Saddle tie does not add handles
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Large padded grid", "[SimplnxCore][M3CSurfaceMeshingFilter]")
+{
+  using FilterType = M3CSurfaceMeshingFilter;
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+
+  // Issue #1874. A 1024-cubed image needs both square and node IDs above INT32_MAX.
+  // An empty store supplies the tuple count for preflight without allocating the voxels.
+  const auto [x, y, z, expectedError, expectedLimit] = GENERATE(table<usize, usize, usize, int32, std::string>({
+      {1024, 1024, 1024, 0, ""},
+      {1, 1, std::numeric_limits<usize>::max(), -90562, "18446744073709551613 cells per axis"},
+      {1, 1, 1ULL << 61, -90549, "18446744073709551615 padded cells"},
+      {2147483646, 1, 1, -90550, "2147483647 cells per padded row"},
+      {1, 1, 1ULL << 60, -90563, "9223372036854775807 padded sites"},
+      {1200000, 1200000, 1200000, -90551, "9223372036854775807 candidate nodes"},
+  }));
+  CAPTURE(x, y, z);
+  imagePtr->setDimensions({x, y, z});
+  // An extent that overflows during padding cannot have a matching int32 store, even as a placeholder.
+  const usize storeZ = z == std::numeric_limits<usize>::max() ? 1 : z;
+  auto store = EmptyDataStore<int32>::Create({storeZ, y, x}, {1}, "");
+  SIMPLNX_RESULT_REQUIRE_VALID(store);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Ids", std::shared_ptr<AbstractDataStore<int32>>(std::move(store.value()))) != nullptr);
+  Arguments args;
+  args.insertOrAssign(FilterType::k_GridGeometryDataPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"Ids"})));
+
+  FilterType filter;
+  const auto result = filter.preflight(dataStructure, args);
+  if(expectedError == 0)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    REQUIRE(error.code == expectedError);
+    CHECK(error.message.find("'Image'") != std::string::npos);
+    CHECK(error.message.find(fmt::format("Z={}, Y={}, X={}", z, y, x)) != std::string::npos);
+    CHECK(error.message.find(expectedLimit) != std::string::npos);
+  }
+}
+
 TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[SimplnxCore][M3CSurfaceMeshingFilter][TupleCount]")
 {
   using FilterType = M3CSurfaceMeshingFilter;
@@ -1548,7 +1604,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[S
   unit_test::SetGridDimensionsAndCellData(imageGeomPtr, {2, 3, 2}, {12});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
 
-  // A matching array is valid outside Cell Data; short and long arrays must fail preflight.
+  // A matching array is valid outside Cell Data; arrays with too few or too many tuples must fail preflight.
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
   CAPTURE(tuples);
   const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);

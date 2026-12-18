@@ -3,6 +3,7 @@
 #include "SimplnxCore/Filters/Algorithms/M3CSurfaceMeshing.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
@@ -17,11 +18,24 @@
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/Meshing/TriangleUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
+
+#include <fmt/format.h>
+#include <limits>
 
 using namespace nx::core;
 
 namespace nx::core
 {
+namespace
+{
+constexpr int32 k_PaddedExtentOverflow = -90562;
+constexpr int32 k_PaddedCellCountOverflow = -90549;
+constexpr int32 k_PaddedRowTooWide = -90550;
+constexpr int32 k_SiteCountOverflow = -90563;
+constexpr int32 k_CandidateNodeCountOverflow = -90551;
+} // namespace
+
 //------------------------------------------------------------------------------
 std::string M3CSurfaceMeshingFilter::name() const
 {
@@ -145,6 +159,42 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
   auto pFaceLabelsName = filterArgs.value<std::string>(k_FaceLabelsArrayName_Key);
   auto pGridGeometryPath = filterArgs.value<DataPath>(k_GridGeometryDataPath_Key);
 
+  // All sweeps add one ghost cell on each face and assign seven candidate nodes per padded site.
+  const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pGridGeometryPath);
+  const auto dims = imageGeom.getDimensions();
+  const auto gridError = [&](int32 code, const std::string& reason) {
+    return MakePreflightErrorResult(
+        code, fmt::format("Image Geometry '{}' has dimensions {}. {} Reduce the image dimensions.", pGridGeometryPath.toString(), string_utilities::FormatDimensions3D(dims), reason));
+  };
+  constexpr usize k_MaxExtent = std::numeric_limits<usize>::max() - 2;
+  if(dims[0] > k_MaxExtent || dims[1] > k_MaxExtent || dims[2] > k_MaxExtent)
+  {
+    return gridError(k_PaddedExtentOverflow, fmt::format("To leave room for padding, M3C accepts at most {} cells per axis.", k_MaxExtent));
+  }
+  const usize x = dims[0] + 2;
+  const usize y = dims[1] + 2;
+  const usize z = dims[2] + 2;
+  constexpr usize k_MaxCells = std::numeric_limits<usize>::max();
+  if(x > k_MaxCells / y || x * y > k_MaxCells / z)
+  {
+    return gridError(k_PaddedCellCountOverflow, fmt::format("The grid exceeds the limit of {} padded cells.", k_MaxCells));
+  }
+  constexpr usize k_MaxRowWidth = std::numeric_limits<int32>::max();
+  if(x > k_MaxRowWidth)
+  {
+    return gridError(k_PaddedRowTooWide, fmt::format("The padded X dimension is {} cells. M3C supports at most {} cells per padded row.", x, k_MaxRowWidth));
+  }
+  const usize numSites = x * y * z;
+  constexpr usize k_MaxIndex = std::numeric_limits<int64>::max();
+  if(numSites > k_MaxIndex)
+  {
+    return gridError(k_SiteCountOverflow, fmt::format("The grid has {} padded sites. M3C supports at most {} padded sites.", numSites, k_MaxIndex));
+  }
+  if(numSites > k_MaxIndex / 7)
+  {
+    return gridError(k_CandidateNodeCountOverflow, fmt::format("With seven nodes per site, {} padded sites exceed the limit of {} candidate nodes.", numSites, k_MaxIndex));
+  }
+
   std::vector<DataPath> cellArrayPaths = {pFeatureIdsArrayPath};
   for(const auto& path : pSelectedDataArrayPaths)
   {
@@ -166,9 +216,8 @@ IFilter::PreflightResult M3CSurfaceMeshingFilter::preflightImpl(const DataStruct
 
   // Create the Triangle Geometry
   {
-    auto createTriangleGeometryAction =
-        std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, k_NumElements, pVertexGroupDataName, pFaceGroupDataName, TriangleGeom::k_SharedVertexListName,
-                                                           TriangleGeom::k_SharedFacesListName, dataStructure.getDataRefAs<IGeometry>(pGridGeometryPath).getUnits());
+    auto createTriangleGeometryAction = std::make_unique<CreateTriangleGeometryActionType>(pTriangleGeometryPath, k_NumElements, k_NumElements, pVertexGroupDataName, pFaceGroupDataName,
+                                                                                           TriangleGeom::k_SharedVertexListName, TriangleGeom::k_SharedFacesListName, imageGeom.getUnits());
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
   }
   // NodeTypes (int8, 1 component) on the vertex AttributeMatrix

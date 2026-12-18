@@ -10,10 +10,22 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 
+#include <array>
 #include <vector>
 
 namespace nx::core
 {
+#if SIMPLNX_BUILD_TESTS
+namespace m3c_detail
+{
+/**
+ * @brief Exercises the four M3C edge traversals without allocating the full grid.
+ * @param nodes Four candidate node IDs in traversal order.
+ * @return The node ID carried into the second triangle for each traversal, or -1 if it did not produce two triangles.
+ */
+SIMPLNXCORE_EXPORT std::array<int64, 4> TriangulateForTesting(const std::array<int64, 4>& nodes);
+} // namespace m3c_detail
+#endif
 
 /**
  * @struct M3CSurfaceMeshingInputValues
@@ -79,6 +91,8 @@ public:
   /**
    * @brief Selects resident or external-scratch meshing.
    * @return Error from selected meshing, or success after cancellation.
+   * @pre Each Image Geometry dimension plus 2 fits in usize, and the padded X dimension fits in int32.
+   * @pre Seven times the padded cell count fits in int64.
    */
   Result<> operator()();
 
