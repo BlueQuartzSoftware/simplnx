@@ -8,8 +8,10 @@
 #include <fmt/format.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <set>
 #include <string>
 #include <string_view>
@@ -204,11 +206,15 @@ inline void SetupPythonEnvironmentVars(OutputCallback outputCallback = {})
 
   if(pythonHome.empty() && !condaPrefix.empty())
   {
-    std::string envVar = fmt::format("{}={}", k_PYTHONHOME, condaPrefix);
-    putenv(envVar.data());
-    if(outputCallback)
+    // The environment must own the value when Python starts after this function returns.
+#if defined(_WIN32)
+    const int result = _putenv_s(std::data(k_PYTHONHOME), condaPrefix.c_str());
+#else
+    const int result = ::setenv(std::data(k_PYTHONHOME), condaPrefix.c_str(), 1);
+#endif
+    if(result == 0 && outputCallback)
     {
-      outputCallback(envVar);
+      outputCallback(fmt::format("{}={}", k_PYTHONHOME, condaPrefix));
     }
   }
 }
