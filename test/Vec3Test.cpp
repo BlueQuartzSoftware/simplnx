@@ -3,6 +3,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <numbers>
@@ -62,8 +63,8 @@ TEST_CASE("Vec3 Constructors")
 
   SECTION("Pointer constructor")
   {
-    float32 data[] = {10.0f, 11.0f, 12.0f};
-    Vec3<float32> v(data);
+    std::array<float32, 3> data = {10.0f, 11.0f, 12.0f};
+    Vec3<float32> v(data.data());
     REQUIRE(v[0] == 10.0f);
     REQUIRE(v[1] == 11.0f);
     REQUIRE(v[2] == 12.0f);
@@ -493,8 +494,8 @@ TEST_CASE("Vec3 copyInto")
   SECTION("copyInto same type")
   {
     Vec3<float32> v(1.0f, 2.0f, 3.0f);
-    float32 dest[3] = {0.0f, 0.0f, 0.0f};
-    v.copyInto(dest);
+    std::array<float32, 3> dest = {0.0f, 0.0f, 0.0f};
+    v.copyInto(dest.data());
     REQUIRE(dest[0] == 1.0f);
     REQUIRE(dest[1] == 2.0f);
     REQUIRE(dest[2] == 3.0f);
@@ -503,8 +504,8 @@ TEST_CASE("Vec3 copyInto")
   SECTION("copyInto with type conversion")
   {
     Vec3<float32> v(1.5f, 2.7f, 3.9f);
-    int32 dest[3] = {0, 0, 0};
-    v.copyInto(dest);
+    std::array<int32, 3> dest = {0, 0, 0};
+    v.copyInto(dest.data());
     REQUIRE(dest[0] == 1);
     REQUIRE(dest[1] == 2);
     REQUIRE(dest[2] == 3);
@@ -513,8 +514,8 @@ TEST_CASE("Vec3 copyInto")
   SECTION("copyInto float64")
   {
     Vec3<float32> v(1.0f, 2.0f, 3.0f);
-    float64 dest[3] = {0.0, 0.0, 0.0};
-    v.copyInto(dest);
+    std::array<float64, 3> dest = {0.0, 0.0, 0.0};
+    v.copyInto(dest.data());
     REQUIRE(dest[0] == Approx(1.0));
     REQUIRE(dest[1] == Approx(2.0));
     REQUIRE(dest[2] == Approx(3.0));

@@ -9,6 +9,7 @@
 #include <H5Gpublic.h>
 #include <H5Opublic.h>
 #include <H5public.h>
+#include <iterator>
 
 #include <fmt/format.h>
 
@@ -199,9 +200,9 @@ std::string GroupIO::getChildNameByIdx(hsize_t idx) const
   char buffer[size];
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    H5Gget_objname_by_idx(selfId, idx, buffer, size);
+    H5Gget_objname_by_idx(selfId, idx, std::data(buffer), size);
   }
-  return GetNameFromBuffer(buffer);
+  return GetNameFromBuffer(std::data(buffer));
 }
 
 std::vector<std::string> GroupIO::getChildNames() const

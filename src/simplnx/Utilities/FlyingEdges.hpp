@@ -53,6 +53,7 @@ Supporting Paper: https://www.researchgate.net/publication/308703724_Flying_edge
 #include <nonstd/span.hpp>
 
 #include <array>
+#include <iterator>
 #include <type_traits>
 #include <vector>
 
@@ -748,7 +749,7 @@ public:
 
           curTriCounter += util::k_NumTris[caseId];
 
-          const uint8* isCutPtr = util::k_IsCut[caseId]; // size 12
+          const uint8* isCutPtr = std::data(util::k_IsCut[caseId]); // size 12
 
           ge0.x_start += isCutPtr[0];
           ge0.y_start += isCutPtr[3];
@@ -942,7 +943,7 @@ public:
             continue;
           }
 
-          const uint8* isCutPtr = util::k_IsCut[caseId]; // has 12 elements
+          const uint8* isCutPtr = std::data(util::k_IsCut[caseId]); // has 12 elements
 
           CubeType pointCube = getPosCube(i, j, k);
           TCubeType isoValCube = getValCube(i, j, k);
@@ -1081,7 +1082,7 @@ public:
           }
 
           // Write triangle connectivity from the case-table edge indexes.
-          const char* caseTriPtr = util::k_CaseTriangles[caseId]; // size 16
+          const char* caseTriPtr = std::data(util::k_CaseTriangles[caseId]); // size 16
           for(int idx = 0; caseTriPtr[idx] != -1; idx += 3)
           {
             m_TrisStore[triIdx * 3] = globalIdxs[caseTriPtr[idx]];

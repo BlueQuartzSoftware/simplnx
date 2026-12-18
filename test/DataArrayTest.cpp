@@ -712,8 +712,8 @@ TEST_CASE("DataStore Test")
     REQUIRE(dataStore[i] == 5);
   }
 
-  int32 newArrayValues[] = {6, 7, 8};
-  dataStore.setTuple(0, newArrayValues);
+  std::array<int32, 3> newArrayValues = {6, 7, 8};
+  dataStore.setTuple(0, newArrayValues.data());
   for(uint64 i = 0; i < 3; i++)
   {
     REQUIRE(dataStore[i] == newArrayValues[i]);

@@ -126,7 +126,7 @@ ComputeMomentInvariants2D::DoubleMatrixType GetBigX(usize maxOrder, usize dim)
  * @return Central-moment matrix through the selected order.
  * @pre inputDims contains equal nonzero dimensions.
  */
-ComputeMomentInvariants2D::DoubleMatrixType ComputeMomentInvariants(const ComputeMomentInvariants2D::DoubleMatrixType& input, const usize* inputDims, usize maxOrder)
+ComputeMomentInvariants2D::DoubleMatrixType ComputeMomentInvariants(const ComputeMomentInvariants2D::DoubleMatrixType& input, const std::array<usize, 2>& inputDims, usize maxOrder)
 {
   assert(inputDims[0] == inputDims[1]);
   const usize dim = inputDims[0];
@@ -325,7 +325,7 @@ public:
         }
       }
 
-      const usize inputDims[2] = {dim, dim};
+      const std::array<usize, 2> inputDims = {dim, dim};
       ComputeMomentInvariants2D::DoubleMatrixType m2D = ::ComputeMomentInvariants(input2D, inputDims, k_MaxOrder);
       // compute the second order moment invariants
       double omega1 = 2.0 * (m2D(0, 0) * m2D(0, 0)) / (m2D(0, 2) + m2D(2, 0));
@@ -416,7 +416,7 @@ public:
         }
       }
 
-      const usize inputDims[2] = {dim, dim};
+      const std::array<usize, 2> inputDims = {dim, dim};
       ComputeMomentInvariants2D::DoubleMatrixType m2D = ::ComputeMomentInvariants(input2D, inputDims, k_MaxOrder);
       // compute the second order moment invariants
       double omega1 = 2.0 * (m2D(0, 0) * m2D(0, 0)) / (m2D(0, 2) + m2D(2, 0));

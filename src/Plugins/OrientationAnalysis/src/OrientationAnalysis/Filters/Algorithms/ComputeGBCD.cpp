@@ -11,6 +11,7 @@
 #include <EbsdLib/Orientation/OrientationFwd.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using LaueOpsShPtrType = std::shared_ptr<ebsdlib::LaueOps>;
@@ -69,8 +70,8 @@ public:
     int32 feature1 = 0;
     int32 feature2 = 0;
     int32 inversion = 1;
-    float32 g1ea[3] = {0.0f, 0.0f, 0.0f};
-    float32 g2ea[3] = {0.0f, 0.0f, 0.0f};
+    std::array<float32, 3> g1ea = {0.0f, 0.0f, 0.0f};
+    std::array<float32, 3> g2ea = {0.0f, 0.0f, 0.0f};
     // float32 g1[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}, g2[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
     //  float32 g1s[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}, g2s[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
     //  float32 sym1[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}, sym2[3][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
@@ -78,8 +79,8 @@ public:
     std::array<float32, 3> eulerMis = {0.0f, 0.0f, 0.0f};
     ebsdlib::Matrix3X1<float32> normal;     // = {0.0f, 0.0f, 0.0f};
     ebsdlib::Matrix3X1<float32> xstl1Norm1; // {0.0f, 0.0f, 0.0f};
-    float32 sqCoord[2] = {0.0f, 0.0f};
-    float32 sqCoordInv[2] = {0.0f, 0.0f};
+    std::array<float32, 2> sqCoord = {0.0f, 0.0f};
+    std::array<float32, 2> sqCoordInv = {0.0f, 0.0f};
 
     for(usize triangleIndex = start; triangleIndex < end; triangleIndex++)
     {
@@ -118,8 +119,8 @@ public:
             g2ea[m] = m_EulersCache[3 * feature2 + m];
           }
 
-          ebsdlib::Matrix3X3<float32> g1 = ebsdlib::EulerFType(g1ea).toOrientationMatrix().toGMatrix();
-          ebsdlib::Matrix3X3<float32> g2 = ebsdlib::EulerFType(g2ea).toOrientationMatrix().toGMatrix();
+          ebsdlib::Matrix3X3<float32> g1 = ebsdlib::EulerFType(g1ea.data()).toOrientationMatrix().toGMatrix();
+          ebsdlib::Matrix3X3<float32> g2 = ebsdlib::EulerFType(g2ea.data()).toOrientationMatrix().toGMatrix();
 
           int32 nSym = m_OrientationOps[laueClass1]->getNumSymOps();
           for(int32 j = 0; j < nSym; j++)
@@ -186,7 +187,7 @@ public:
     generate(range.min(), range.max());
   }
 
-  static int32 GBCDIndex(const std::vector<float32>& gbcdDelta, const std::vector<int32>& gbcdSz, const std::vector<float32>& gbcdLimits, const float32* eulerN, const float32* sqCoord)
+  static int32 GBCDIndex(const std::vector<float32>& gbcdDelta, const std::vector<int32>& gbcdSz, const std::vector<float32>& gbcdLimits, const float32* eulerN, const std::array<float32, 2>& sqCoord)
   {
     constexpr usize k_GBCDParamCount = 5;
     int32 gbcdIndex = 0;
@@ -237,7 +238,7 @@ public:
    * @return True if the coordinate is in the northern hemisphere.
    */
   template <typename T>
-  bool getSquareCoord(T* crystalNormal, T* sqCoord) const
+  bool getSquareCoord(T* crystalNormal, std::array<T, 2>& sqCoord) const
   {
     bool nhCheck = false;
     T adjust = 1.0;

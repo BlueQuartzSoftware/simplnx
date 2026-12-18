@@ -1,6 +1,7 @@
 #include "ApproximatePointCloudHull.hpp"
 
 #include <algorithm>
+#include <array>
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
@@ -22,7 +23,7 @@ constexpr nx::core::int32 k_GridCellCountOverflow = -86238;
 constexpr nx::core::int32 k_GridContainerTooLarge = -86239;
 constexpr nx::core::int32 k_VertexVoxelOutOfRange = -86248;
 
-bool ValidNeighbor(const SizeVec3Type& dims, const int64 neighborhood[78], usize index, int64 x, int64 y, int64 z)
+bool ValidNeighbor(const SizeVec3Type& dims, const std::array<int64, 78>& neighborhood, usize index, int64 x, int64 y, int64 z)
 {
   int64 modX = x + neighborhood[3 * index + 0];
   int64 modY = y + neighborhood[3 * index + 1];
@@ -147,8 +148,8 @@ Result<> ApproximatePointCloudHull::operator()()
   progressThrottle.updatePercent(numVerts);
 
   std::vector<float> tmpVerts;
-  int64 neighborhood[78] = {1,  0, 0,  -1, 0, 0, 0, 1, 0,  0, -1, 0, 0, 0,  1,  0, 0, -1, 1, 1, 0,  -1, 1,  0, 1, -1, 0,  -1, -1, 0, 1,  0, 1,  1,  0,  -1, -1, 0,  1,
-                            -1, 0, -1, 0,  1, 1, 0, 1, -1, 0, -1, 1, 0, -1, -1, 1, 1, 1,  1, 1, -1, 1,  -1, 1, 1, -1, -1, -1, 1,  1, -1, 1, -1, -1, -1, 1,  -1, -1, -1};
+  std::array<int64, 78> neighborhood = {1,  0, 0,  -1, 0, 0, 0, 1, 0,  0, -1, 0, 0, 0,  1,  0, 0, -1, 1, 1, 0,  -1, 1,  0, 1, -1, 0,  -1, -1, 0, 1,  0, 1,  1,  0,  -1, -1, 0,  1,
+                                        -1, 0, -1, 0,  1, 1, 0, 1, -1, 0, -1, 1, 0, -1, -1, 1, 1, 1,  1, 1, -1, 1,  -1, 1, 1, -1, -1, -1, 1,  1, -1, 1, -1, -1, -1, 1,  -1, -1, -1};
 
   progressThrottle.reset(dims[2], "Trimming Interior Voxels");
   int64 vertCounter = 0;

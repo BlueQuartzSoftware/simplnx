@@ -19,6 +19,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <numeric>
 #include <vector>
@@ -92,7 +93,7 @@ nifti_1_header MakeHeader(const SyntheticNiftiParams& p)
     }
   }
 
-  std::memcpy(hdr.magic, "n+1\0", 4);
+  std::memcpy(std::data(hdr.magic), "n+1\0", 4);
   return hdr;
 }
 
@@ -851,7 +852,7 @@ TEST_CASE("NXImageProcessing::ReadNIfTIFileFilter: rejects 4D volumes and .hdr/.
     hdr.dim[1] = 2;
     hdr.dim[2] = 2;
     hdr.dim[3] = 2;
-    std::memcpy(hdr.magic, "ni1\0", 4);
+    std::memcpy(std::data(hdr.magic), "ni1\0", 4);
     std::vector<uint8_t> voxels(8, 0);
     const fs::path filePath = outDir / "pair.nii";
     WriteNiftiFile(filePath, hdr, voxels, false);

@@ -522,7 +522,7 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
 
   if(typeID >= 0)
   {
-    hsize_t dims[1] = {0};
+    std::array<hsize_t, 1> dims = {0};
     /*
      * Get dataspace and allocate memory for read buffer.
      */
@@ -540,7 +540,7 @@ std::vector<std::string> DatasetIO::readAsVectorOfStrings() const
       }
       H5Tclose(typeID);
     };
-    int nDims = H5Sget_simple_extent_dims(dataspaceID, dims, nullptr);
+    int nDims = H5Sget_simple_extent_dims(dataspaceID, dims.data(), nullptr);
     if(nDims != 1)
     {
       closeHandles();
@@ -1808,17 +1808,17 @@ nx::core::Result<> DatasetIO::writeVectorOfStrings(const std::vector<std::string
         if(datasetId >= 0)
         {
           // Select the "memory" to be written out - just 1 record.
-          hsize_t datasetOffset[] = {0};
-          hsize_t datasetCount[] = {1};
-          H5Sselect_hyperslab(memSpace, H5S_SELECT_SET, datasetOffset, nullptr, datasetCount, nullptr);
+          std::array<hsize_t, 1> datasetOffset = {0};
+          std::array<hsize_t, 1> datasetCount = {1};
+          H5Sselect_hyperslab(memSpace, H5S_SELECT_SET, datasetOffset.data(), nullptr, datasetCount.data(), nullptr);
           hsize_t pos = 0;
           for(const auto& element : text)
           {
             // Select the file position, 1 record at position 'pos'
-            hsize_t elementCount[] = {1};
-            hsize_t elementOffset[] = {pos};
+            std::array<hsize_t, 1> elementCount = {1};
+            std::array<hsize_t, 1> elementOffset = {pos};
             pos++;
-            H5Sselect_hyperslab(dataspaceID, H5S_SELECT_SET, elementOffset, nullptr, elementCount, nullptr);
+            H5Sselect_hyperslab(dataspaceID, H5S_SELECT_SET, elementOffset.data(), nullptr, elementCount.data(), nullptr);
             const char* strPtr = element.c_str();
             error = H5Dwrite(datasetId, datatype, memSpace, dataspaceID, H5P_DEFAULT, static_cast<const void*>(&strPtr));
             if(error < 0)
@@ -1859,11 +1859,11 @@ std::string DatasetIO::getFilterName() const
       unsigned int flags = 0;
       unsigned int filterConfig = 0;
       size_t cdNElements = 0;
-      char name[1024];
+      std::array<char, 1024> name{};
       // The first call reads only the number of client data values.
-      H5Pget_filter2(cpListId, j, &flags, &cdNElements, nullptr, std::size(name) / sizeof(*name), name, &filterConfig);
+      H5Pget_filter2(cpListId, j, &flags, &cdNElements, nullptr, name.size(), name.data(), &filterConfig);
       std::vector<unsigned int> cdValues(cdNElements);
-      const H5Z_filter_t filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, cdValues.data(), std::size(name) / sizeof(*name), name, &filterConfig);
+      const H5Z_filter_t filter = H5Pget_filter2(cpListId, j, &flags, &cdNElements, cdValues.data(), name.size(), name.data(), &filterConfig);
       if(j != 0)
       {
         filterNames += ", ";

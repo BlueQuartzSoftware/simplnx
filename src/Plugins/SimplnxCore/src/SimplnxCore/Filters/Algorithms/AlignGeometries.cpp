@@ -393,8 +393,8 @@ Result<> AlignGeometries::operator()()
       return {};
     }
 
-    float translation[3] = {targetOrigin[0] - movingOrigin[0], targetOrigin[1] - movingOrigin[1], targetOrigin[2] - movingOrigin[2]};
-    return TranslateGeometry(moving, translation);
+    std::array<float, 3> translation = {targetOrigin[0] - movingOrigin[0], targetOrigin[1] - movingOrigin[1], targetOrigin[2] - movingOrigin[2]};
+    return TranslateGeometry(moving, translation.data());
   }
   if(alignmentType == 1)
   {
@@ -409,8 +409,8 @@ Result<> AlignGeometries::operator()()
       return {};
     }
 
-    float translation[3] = {targetCentroid[0] - movingCentroid[0], targetCentroid[1] - movingCentroid[1], targetCentroid[2] - movingCentroid[2]};
-    return TranslateGeometry(moving, translation);
+    std::array<float, 3> translation = {targetCentroid[0] - movingCentroid[0], targetCentroid[1] - movingCentroid[1], targetCentroid[2] - movingCentroid[2]};
+    return TranslateGeometry(moving, translation.data());
   }
   return MakeErrorResult(-13423, "Invalid selection for alignment type");
 }

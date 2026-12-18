@@ -46,6 +46,8 @@
 #include <cmath>
 #include <limits>
 
+#include <array>
+
 namespace nx::core
 {
 namespace
@@ -137,7 +139,7 @@ CalculateTriangleGroupCurvatures::CalculateTriangleGroupCurvatures(FeatureFaceCu
 CalculateTriangleGroupCurvatures::~CalculateTriangleGroupCurvatures() = default;
 
 // -----------------------------------------------------------------------------
-static void SubtractVector3d(Float64AbstractDataStoreType& data, double* v)
+static void SubtractVector3d(Float64AbstractDataStoreType& data, const std::array<double, 3>& v)
 {
   size_t count = data.getNumberOfTuples();
   for(size_t i = 0; i < count; ++i)
@@ -261,7 +263,7 @@ void CalculateTriangleGroupCurvatures::operator()() const
     }
 
     // Translate the patch to the 0,0,0 origin
-    double sub[3] = {patchCentroids->getComponentValue(0, 0), patchCentroids->getComponentValue(0, 1), patchCentroids->getComponentValue(0, 2)};
+    std::array<double, 3> sub = {patchCentroids->getComponentValue(0, 0), patchCentroids->getComponentValue(0, 1), patchCentroids->getComponentValue(0, 2)};
     SubtractVector3d(*patchCentroids, sub);
 
     nx::core::Matrix3X1dType np = {patchNormals->getComponentValue(0, 0), patchNormals->getComponentValue(0, 1), patchNormals->getComponentValue(0, 2)};

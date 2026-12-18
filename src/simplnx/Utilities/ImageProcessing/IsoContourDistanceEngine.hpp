@@ -18,6 +18,7 @@
 #include <nonstd/span.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <limits>
@@ -401,7 +402,7 @@ public:
     // ITK stores spacing as double for every input type.
     // Double spacing preserves ITK promotion rules in the gradient denominator and distance calculation.
     // Float32 input can differ from ITK by one ULP because ITK resolves equal candidates through concurrent writes.
-    const double sp[3] = {static_cast<double>(m_Spacing[0]), static_cast<double>(m_Spacing[1]), static_cast<double>(m_Spacing[2])};
+    const std::array<double, 3> sp = {static_cast<double>(m_Spacing[0]), static_cast<double>(m_Spacing[1]), static_cast<double>(m_Spacing[2])};
     const float32 negFar = -m_FarValue;
 
     const auto* inMemoryInputStorePtr = dynamic_cast<const DataStore<T>*>(&m_In);
@@ -412,15 +413,15 @@ public:
     RecordAlgorithmPathExecution(direct ? AlgorithmPath::InCore : AlgorithmPath::OutOfCore, usesOutOfCoreStore);
     if(direct)
     {
-      return runResident(inMemoryInputStorePtr->createSpan(), inMemoryOutputStorePtr->createSpan(), nX, ny, nz, slice, sp, negFar);
+      return runResident(inMemoryInputStorePtr->createSpan(), inMemoryOutputStorePtr->createSpan(), nX, ny, nz, slice, sp.data(), negFar);
     }
 
     if(nz == 1)
     {
-      return runBounded2D(static_cast<usize>(nX), static_cast<usize>(ny), sp, negFar);
+      return runBounded2D(static_cast<usize>(nX), static_cast<usize>(ny), sp.data(), negFar);
     }
 
-    return runSlabs(nX, ny, nz, slice, sp, negFar);
+    return runSlabs(nX, ny, nz, slice, sp.data(), negFar);
   }
 
 private:

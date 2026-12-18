@@ -126,8 +126,8 @@ public:
   {
     const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
 
-    double refDir[3] = {0.0, 0.0, 0.0};
-    double dEuler[3] = {0.0, 0.0, 0.0};
+    std::array<double, 3> refDir = {0.0, 0.0, 0.0};
+    std::array<double, 3> dEuler = {0.0, 0.0, 0.0};
     RgbaType argb = 0x00000000;
 
     int32 firstFeatureIdx = 0;
@@ -168,7 +168,7 @@ public:
           refDir[1] = m_FaceNormals[(3 * faceIdx) + 1];
           refDir[2] = m_FaceNormals[(3 * faceIdx) + 2];
 
-          argb = orientationOps[currentLaueIndex]->generateIPFColor(dEuler, refDir, false, m_ColorKey);
+          argb = orientationOps[currentLaueIndex]->generateIPFColor(dEuler.data(), refDir.data(), false, m_ColorKey);
           m_FirstColors[3 * faceIdx] = rgb_color::DRed(argb);
           m_FirstColors[(3 * faceIdx) + 1] = rgb_color::DGreen(argb);
           m_FirstColors[(3 * faceIdx) + 2] = rgb_color::DBlue(argb);
@@ -194,7 +194,7 @@ public:
           refDir[1] = -m_FaceNormals[(3 * faceIdx) + 1];
           refDir[2] = -m_FaceNormals[(3 * faceIdx) + 2];
 
-          argb = orientationOps[currentLaueIndex]->generateIPFColor(dEuler, refDir, false, m_ColorKey);
+          argb = orientationOps[currentLaueIndex]->generateIPFColor(dEuler.data(), refDir.data(), false, m_ColorKey);
           m_SecondColors[3 * faceIdx] = rgb_color::DRed(argb);
           m_SecondColors[(3 * faceIdx) + 1] = rgb_color::DGreen(argb);
           m_SecondColors[(3 * faceIdx) + 2] = rgb_color::DBlue(argb);
