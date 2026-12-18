@@ -169,6 +169,38 @@ TEST_CASE("SimplnxCore::RequireMinimumSizeFeatures: Small IN100 Pipeline", "[Sim
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("SimplnxCore::RequireMinimumSizeFeatures: negative size and unavailable phase have distinct codes", "[SimplnxCore][RequireMinimumSizeFeatures]")
+{
+  namespace Fixture = feature_removal_test::strict_feature_ids;
+  DataStructure dataStructure;
+  Fixture::BuildInput<int32>(dataStructure);
+  RequireMinimumSizeFeaturesFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_ImageGeomPath_Key, Fixture::k_GeometryPath);
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeatureIdsPath_Key, Fixture::k_CellPath.createChildPath("Ids"));
+  args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeatureNumCellsPath_Key, Fixture::k_FeatureValuesPath);
+
+  SECTION("Negative minimum feature size")
+  {
+    args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_MinAllowedFeaturesSize_Key, int64{-1});
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -86201);
+  }
+  SECTION("Unavailable phase")
+  {
+    auto* phasesPtr = dataStructure.getDataAs<Int32ArrayType>(Fixture::k_OtherValuesPath);
+    REQUIRE(phasesPtr != nullptr);
+    phasesPtr->fill(1);
+    args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_ApplySinglePhase_Key, true);
+    args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_FeaturePhasesPath_Key, Fixture::k_OtherValuesPath);
+    args.insertOrAssign(RequireMinimumSizeFeaturesFilter::k_SinglePhaseNumber_Key, int32{42});
+    const auto result = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+    REQUIRE(result.result.errors().front().code == -5564);
+  }
+}
+
 TEST_CASE("SimplnxCore::RequireMinimumSizeFeatures: Strict Feature Ids", "[SimplnxCore][RequireMinimumSizeFeatures][StrictFeatureIds]")
 {
   unit_test::LoadPlugins();
