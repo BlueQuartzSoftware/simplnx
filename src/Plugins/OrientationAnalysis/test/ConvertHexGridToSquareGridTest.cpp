@@ -10,6 +10,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
+#include <EbsdLib/IO/TSL/AngReader.h>
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -234,12 +235,13 @@ TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGridFilter: Cancellation b
 
 namespace
 {
+const std::string k_HexHeader = "# TEM_PIXperUM 1\n# x-star 0.5\n# y-star 0.5\n# z-star 0.5\n# WorkingDistance 15\n"
+                                "# Phase 1\n# MaterialName Nickel\n# Formula Ni\n# Symmetry 43\n# LatticeConstants 3.52 3.52 3.52 90 90 90\n"
+                                "# NumberFamilies 0\n# Categories 0 0 0 0 0\n# GRID: HexGrid\n";
+
 std::string SyntheticAng(float32 step = 1.0F, const std::string& comment = "#\n")
 {
-  return "# TEM_PIXperUM 1\n# x-star 0.5\n# y-star 0.5\n# z-star 0.5\n# WorkingDistance 15\n"
-         "# Phase 1\n# MaterialName Nickel\n# Formula Ni\n# Symmetry 43\n# LatticeConstants 3.52 3.52 3.52 90 90 90\n"
-         "# NumberFamilies 0\n# Categories 0 0 0 0 0\n# GRID: HexGrid\n# XSTEP: " +
-         std::to_string(step) + "\n# YSTEP: 1\n# NCOLS_ODD: 2\n# NCOLS_EVEN: 1\n# NROWS: 2\n" + comment +
+  return k_HexHeader + "# XSTEP: " + std::to_string(step) + "\n# YSTEP: 1\n# NCOLS_ODD: 2\n# NCOLS_EVEN: 1\n# NROWS: 2\n" + comment +
          "0.1 0.2 0.3 0 0 10 0.5 1 100 1\n0.4 0.5 0.6 1 0 20 0.5 1 100 1\n0.7 0.8 0.9 0.5 1 30 0.5 1 100 1\n";
 }
 void WriteSyntheticAng(const fs::path& path, float32 step = 1.0F, const std::string& comment = "#\n")
@@ -259,6 +261,70 @@ Arguments HexArguments(const fs::path& path)
   return args;
 }
 } // namespace
+
+TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGridFilter: Preserve coincident source node", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
+{
+  const fs::path input = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "hex_nodes.ang";
+  const fs::path output = input.parent_path() / "square_hex_nodes.ang";
+  const auto cleanup = MakeScopeGuard([&]() noexcept {
+    std::error_code ec;
+    fs::remove(input, ec);
+    fs::remove(output, ec);
+  });
+
+  // Issue #1816. Image quality identifies each of the 33 source points.
+  std::ofstream file(input);
+  REQUIRE(file.is_open());
+  file << k_HexHeader << "# XSTEP: 0.3\n# YSTEP: 0.259808\n# NCOLS_ODD: 17\n# NCOLS_EVEN: 16\n# NROWS: 2\n#\n";
+  for(int32 row = 0; row < 2; ++row)
+  {
+    for(int32 col = 0; col < 17 - row; ++col)
+    {
+      file << fmt::format("0.1 0.2 0.3 {} {} {} 1 1 1000 0.1\n", (2 * col + row) * 0.15, row * 0.259808, 100 + row * 17 + col);
+    }
+  }
+  file.close();
+  REQUIRE_FALSE(file.fail());
+
+  const bool fineGrid = GENERATE(false, true);
+  auto args = HexArguments(input);
+  args.insertOrAssign(ConvertHexGridToSquareGridFilter::k_Spacing_Key, fineGrid ? std::vector<float32>{0.075F, 0.129904F} : std::vector<float32>{0.3F, 0.3F});
+  ConvertHexGridToSquareGridFilter filter;
+  DataStructure dataStructure;
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.warnings().empty());
+  const auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+  REQUIRE(execution.result.warnings().empty());
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+
+  ebsdlib::AngReader reader;
+  reader.setFileName(output.string());
+  REQUIRE(reader.readFile() == 0);
+  REQUIRE(reader.getGrid().starts_with("SqrGrid"));
+  const auto* qualityPtr = reader.getImageQualityPointer();
+  if(!fineGrid)
+  {
+    REQUIRE(reader.getNumberOfElements() == 17);
+    CHECK(reader.getXPositionPointer()[15] == 4.5F);
+    CHECK(reader.getYPositionPointer()[15] == 0.0F);
+    CHECK(qualityPtr[15] == 115.0F);
+  }
+  else
+  {
+    REQUIRE(reader.getNumOddCols() == 68);
+    REQUIRE(reader.getNumRows() == 4);
+    CHECK(qualityPtr[2] == 100.0F);           // At X = 0.15 the left point wins the tie.
+    CHECK(qualityPtr[3] == 101.0F);           // X = 0.225 is closer to 0.3 than to 0.
+    CHECK(qualityPtr[68 + 2] == 117.0F);      // Halfway between rows, directly above the first offset point.
+    CHECK(qualityPtr[2 * 68 + 5] == 118.0F);  // X = 0.375 is closer to 0.45 than to 0.15.
+    CHECK(qualityPtr[2 * 68 + 62] == 132.0F); // Last offset point at X = 4.65.
+    CHECK(qualityPtr[2 * 68 + 67] == 116.0F); // At X = 5.025 the longer first row is closer.
+    CHECK(qualityPtr[3 * 68 + 67] == 132.0F); // Beyond both edges, the last offset point is closer.
+  }
+}
+
 TEST_CASE("OrientationAnalysis::ConvertHexGridToSquareGrid: EBSD regression suffix", "[OrientationAnalysis][ConvertHexGridToSquareGridFilter]")
 {
   const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ebsd_suffix.ANG";
