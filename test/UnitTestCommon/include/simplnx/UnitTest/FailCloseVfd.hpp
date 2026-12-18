@@ -79,7 +79,15 @@ inline void Seek(std::FILE* fp, haddr_t addr)
  */
 inline H5FD_t* Open(const char* name, unsigned flags, hid_t /*fapl*/, haddr_t /*maxaddr*/)
 {
-  const char* modePtr = (flags & H5F_ACC_TRUNC) != 0 ? "w+b" : ((flags & H5F_ACC_RDWR) != 0 ? "r+b" : "rb");
+  const char* modePtr = "rb";
+  if((flags & H5F_ACC_TRUNC) != 0)
+  {
+    modePtr = "w+b";
+  }
+  else if((flags & H5F_ACC_RDWR) != 0)
+  {
+    modePtr = "r+b";
+  }
   std::FILE* streamPtr = std::fopen(name, modePtr);
   if(streamPtr == nullptr)
   {

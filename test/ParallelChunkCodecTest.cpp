@@ -3126,7 +3126,7 @@ TEST_CASE("ParallelChunkCodec reads the external dataset through lazy writers", 
     ParallelChunkCodec codec(container, "External", {k_Count}, {k_Count}, {}, sizeof(int32), id, type);
     REQUIRE(codec.isEligible());
     std::vector<std::byte> bytes(k_Count * sizeof(int32));
-    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0}, {k_Count - 1}), bytes, 1024 * 1024);
+    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0}, {k_Count - 1}), bytes, 1024ULL * 1024);
     SIMPLNX_RESULT_REQUIRE_VALID(bounded);
     REQUIRE(bounded.value());
     CHECK(std::memcmp(bytes.data(), native.data(), bytes.size()) == 0);
