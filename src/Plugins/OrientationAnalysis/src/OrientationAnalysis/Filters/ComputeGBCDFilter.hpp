@@ -10,8 +10,7 @@ namespace nx::core
 /**
  * @class ComputeGBCDFilter
  * @brief Computes a grain boundary character distribution for each phase.
- * Preflight checks that the spacing produces positive dimensions and that
- * the bin count across both hemispheres fits in a signed 32-bit integer per phase.
+ * The angular spacing ranges from 2 to 180 degrees, inclusive.
  */
 class ORIENTATIONANALYSIS_EXPORT ComputeGBCDFilter : public IFilter
 {

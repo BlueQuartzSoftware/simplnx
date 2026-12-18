@@ -263,28 +263,57 @@ public:
   }
 };
 
-SizeGBCD::SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes, const ShapeType& componentShape)
+SizeGBCD::SizeGBCD(usize faceChunkSize, usize numMisoReps, float32 gbcdRes)
 : m_gbcd_deltas(std::vector<float32>(5, 0))
 , m_gbcd_limits(std::vector<float32>(10, 0))
-, m_gbcd_sizes(5)
+, m_gbcd_sizes(std::vector<int32>(5, 0))
 , m_gbcd_hemi_check(std::vector<bool>(faceChunkSize * numMisoReps, false))
 , m_face_chunk_size(faceChunkSize)
 , m_num_miso_reps(numMisoReps)
 {
   initializeBinsWithValue(0);
-  for(usize i = 0; i < m_gbcd_sizes.size(); i++)
-  {
-    m_gbcd_sizes[i] = static_cast<int32>(componentShape[i]);
-  }
 
-  m_gbcd_limits[5] = constants::k_PiOver2F;
-  m_gbcd_limits[6] = 1.0F;
-  m_gbcd_limits[7] = constants::k_PiOver2F;
-  m_gbcd_deltas[0] = static_cast<float32>(gbcdRes * constants::k_PiOver180D);
-  m_gbcd_deltas[1] = static_cast<float32>(m_gbcd_deltas[0] * (2.0 / constants::k_PiD));
-  m_gbcd_deltas[2] = m_gbcd_deltas[0];
+  // Original Ranges from Dave R.
+  // m_GBCDlimits[0] = 0.0f;
+  // m_GBCDlimits[1] = cosf(1.0f*m_pi);
+  // m_GBCDlimits[2] = 0.0f;
+  // m_GBCDlimits[3] = 0.0f;
+  // m_GBCDlimits[4] = cosf(1.0f*m_pi);
+  // m_GBCDlimits[5] = 2.0f*m_pi;
+  // m_GBCDlimits[6] = cosf(0.0f);
+  // m_GBCDlimits[7] = 2.0f*m_pi;
+  // m_GBCDlimits[8] = 2.0f*m_pi;
+  // m_GBCDlimits[9] = cosf(0.0f);
+
+  m_gbcd_limits[0] = 0.0f;
+  m_gbcd_limits[1] = 0.0f;
+  m_gbcd_limits[2] = 0.0f;
+  m_gbcd_limits[3] = 0.0f;
+  m_gbcd_limits[4] = 0.0f;
+  m_gbcd_limits[5] = constants::k_PiOver2D;
+  m_gbcd_limits[6] = 1.0f;
+  m_gbcd_limits[7] = constants::k_PiOver2D;
+  m_gbcd_limits[8] = 1.0f;
+  m_gbcd_limits[9] = constants::k_2PiD;
+
+  float32 binSize = gbcdRes * constants::k_PiOver180D;
+  float32 binSize2 = binSize * (2.0 / constants::k_PiD);
+  m_gbcd_deltas[0] = binSize;
+  m_gbcd_deltas[1] = binSize2;
+  m_gbcd_deltas[2] = binSize;
+  m_gbcd_deltas[3] = binSize2;
+  m_gbcd_deltas[4] = binSize;
+
+  m_gbcd_sizes[0] = static_cast<int32>(std::lround((m_gbcd_limits[5] - m_gbcd_limits[0]) / m_gbcd_deltas[0]));
+  m_gbcd_sizes[1] = static_cast<int32>(std::lround((m_gbcd_limits[6] - m_gbcd_limits[1]) / m_gbcd_deltas[1]));
+  m_gbcd_sizes[2] = static_cast<int32>(std::lround((m_gbcd_limits[7] - m_gbcd_limits[2]) / m_gbcd_deltas[2]));
+  m_gbcd_sizes[3] = static_cast<int32>(std::lround((m_gbcd_limits[8] - m_gbcd_limits[3]) / m_gbcd_deltas[3]));
+  m_gbcd_sizes[4] = static_cast<int32>(std::lround((m_gbcd_limits[9] - m_gbcd_limits[4]) / m_gbcd_deltas[4]));
 
   // The square projection defines the last two GBCD dimensions.
+  float32 totalNormalBins = m_gbcd_sizes[3] * m_gbcd_sizes[4];
+  m_gbcd_sizes[3] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
+  m_gbcd_sizes[4] = static_cast<int32>(std::lround(std::sqrt(totalNormalBins)));
   m_gbcd_limits[3] = -sqrtf(constants::k_PiOver2D);
   m_gbcd_limits[4] = -sqrtf(constants::k_PiOver2D);
   m_gbcd_limits[8] = sqrtf(constants::k_PiOver2D);
@@ -348,8 +377,8 @@ Result<> ComputeGBCD::operator()()
   usize triangleChunkSize = 50000;
 
   triangleChunkSize = std::min(totalFaces, triangleChunkSize);
-  SizeGBCD sizeGbcd(triangleChunkSize, k_NumMisoReps, m_InputValues->gbcd_res, gbcd.getComponentShape());
-  const usize binsPerPhase = gbcd.getNumberOfComponents();
+  SizeGBCD sizeGbcd(triangleChunkSize, k_NumMisoReps, m_InputValues->gbcd_res);
+  int32 totalGBCDBins = sizeGbcd.m_gbcd_sizes[0] * sizeGbcd.m_gbcd_sizes[1] * sizeGbcd.m_gbcd_sizes[2] * sizeGbcd.m_gbcd_sizes[3] * sizeGbcd.m_gbcd_sizes[4] * 2;
 
   const IFilter::MessageHandler& messageHandler = m_MessageHandler;
 
@@ -446,16 +475,21 @@ Result<> ComputeGBCD::operator()()
       {
         continue;
       }
+      int32 phase = phasesCache[feature];
       for(usize k = 0; k < k_NumMisoReps; k++)
       {
         usize gbcdBinIdx = (j * k_NumMisoReps) + k;
 
         if(sizeGbcd.m_gbcd_bins[gbcdBinIdx] >= 0)
         {
-          const usize phase = static_cast<usize>(phasesCache[feature]);
-          const usize phaseOffset = SizeGBCD::PhaseOffset(phase, binsPerPhase);
-          const usize hemisphere = sizeGbcd.m_gbcd_hemi_check[gbcdBinIdx] ? 0 : 1;
-          const usize gbcdIdx = phaseOffset + 2 * static_cast<usize>(sizeGbcd.m_gbcd_bins[gbcdBinIdx]) + hemisphere;
+          int32 hemisphere = 0;
+          if(!sizeGbcd.m_gbcd_hemi_check[gbcdBinIdx])
+          {
+            hemisphere = 1;
+          }
+          // At 2 degrees, the phase 2 offset exceeds int32 even though each phase fits.
+          const usize phaseOffset = static_cast<usize>(phase) * static_cast<usize>(totalGBCDBins);
+          const usize gbcdIdx = phaseOffset + (2 * sizeGbcd.m_gbcd_bins[gbcdBinIdx] + hemisphere);
           gbcdBuf[gbcdIdx] += area;
           totalFaceArea[phase] += area;
         }
@@ -470,15 +504,15 @@ Result<> ComputeGBCD::operator()()
   // in the local buffer, then bulk-write the final result to the DataStore.
   for(usize i = 0; i < totalPhases; i++)
   {
-    const usize phaseOffset = SizeGBCD::PhaseOffset(i, binsPerPhase);
-    const float64 kMrdFactor = static_cast<float64>(binsPerPhase) / totalFaceArea[i];
-    for(usize j = 0; j < binsPerPhase; j++)
+    const usize kPhaseShift = i * static_cast<usize>(totalGBCDBins);
+    const float64 kMrdFactor = static_cast<float64>(totalGBCDBins) / totalFaceArea[i];
+    for(usize j = 0; j < static_cast<usize>(totalGBCDBins); j++)
     {
-      gbcdBuf[phaseOffset + j] *= kMrdFactor;
+      gbcdBuf[kPhaseShift + j] *= kMrdFactor;
     }
     if(i + 1 < totalPhases)
     {
-      progressThrottle.updatePercent(phaseOffset + binsPerPhase);
+      progressThrottle.updatePercent((i + 1) * static_cast<usize>(totalGBCDBins));
     }
   }
   // Single bulk-write of the normalized GBCD histogram to the output DataStore
