@@ -62,16 +62,8 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
                                                                                path().toString(), string_utilities::FormatDimensions(m_Dims), totalTuples, capacity));
   }
 
-  StringArray* arrayPtr = nullptr;
-  if(mode == Mode::Preflight)
-  {
-    arrayPtr = StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(m_Dims), std::nullopt, dataObjectId);
-  }
-  else
-  {
-    const std::vector<std::string> values(totalTuples, m_InitializeValue);
-    arrayPtr = StringArray::CreateWithValues(dataStructure, name, m_Dims, values, dataObjectId);
-  }
+  const auto* arrayPtr = mode == Mode::Preflight ? StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(m_Dims), std::nullopt, dataObjectId) :
+                                                   StringArray::CreateWithValues(dataStructure, name, m_Dims, std::vector<std::string>(totalTuples, m_InitializeValue), dataObjectId);
   if(arrayPtr == nullptr)
   {
     if(parentObjectPtr != nullptr && parentObjectPtr->getDataObjectType() == DataObject::Type::AttributeMatrix)
