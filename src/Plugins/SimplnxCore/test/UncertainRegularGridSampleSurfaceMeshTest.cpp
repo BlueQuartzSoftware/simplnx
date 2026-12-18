@@ -363,3 +363,42 @@ TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Sampling bo
     }
   }
 }
+
+TEST_CASE("SimplnxCore::UncertainRegularGridSampleSurfaceMeshFilter: Face label larger than the face count", "[SimplnxCore][UncertainRegularGridSampleSurfaceMeshFilter]")
+{
+  // The tetrahedron has four faces, and its one Feature has a label far larger than that. A Face Label does not
+  // have to be smaller than the number of faces. The label is large so that an index sized by the face count
+  // lands outside the process memory instead of silently corrupting the heap.
+  constexpr int32 k_LargeLabel = 2000000;
+  DataStructure ds;
+  CreateSamplingTetrahedron(ds);
+  auto& labels = ds.getDataRefAs<Int32ArrayType>(DataPath({"Mesh", "Face Data", "Labels"}));
+  for(usize i = 0; i < 4; ++i)
+  {
+    labels[2 * i] = k_LargeLabel;
+  }
+
+  UncertainRegularGridSampleSurfaceMeshFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_TriangleGeometryPath_Key, DataPath({"Mesh"}));
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, DataPath({"Mesh", "Face Data", "Labels"}));
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_ImageGeomPath_Key, DataPath({"Grid"}));
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Dimensions_Key, std::vector<uint64>{2, 1, 1});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Origin_Key, std::vector<float32>{0, 0, 0});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Spacing_Key, std::vector<float32>{4, 1, 1});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_UseSeed_Key, true);
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_SeedValue_Key, uint64{5489});
+  args.insertOrAssign(UncertainRegularGridSampleSurfaceMeshFilter::k_Uncertainty_Key, std::vector<float32>{0, 0, 0});
+
+  auto preflightResult = filter.preflight(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
+
+  // The tetrahedron is x, y, z >= 0 and x + y + z <= 4. The cell centers are (2, 0.5, 0.5), inside it, and (6, 0.5, 0.5), outside it.
+  REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"})));
+  const auto& ids = ds.getDataRefAs<Int32ArrayType>(DataPath({"Grid", "Cell Data", "Feature Ids"}));
+  REQUIRE(ids.getNumberOfTuples() == 2);
+  CHECK(ids[0] == k_LargeLabel);
+  CHECK(ids[1] == 0);
+}
