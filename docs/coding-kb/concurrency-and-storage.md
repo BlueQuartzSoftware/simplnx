@@ -111,6 +111,21 @@ before an allocation or a member change.
 
 **Pattern to use:** `EmptyDataStore::CheckedPlaceholderProduct()`; the checked `DataStore::resizeTuples()`.
 
+## Read raw chunks from the open dataset’s file
+
+**Rule:** Use the file that owns the open dataset for positional reads. Keep the container path for diagnostics.
+
+**Example of the broken rule:** In PR #2116, both lazy dataset writers kept the container filename. For an external
+link, the ordinary and bounded readers in `ParallelChunkCodec` could read the container at an offset in the target file.
+
+**Why:** Two files can have valid compressed chunks at the same offset. Decompression can succeed with the wrong values.
+
+**What to look for:** A positional read that combines a file opened by name with offsets queried from a dataset id.
+
+**Pattern to use:** On POSIX, `ParallelChunkCodec::duplicateDatasetDescriptor()` checks the file driver and duplicates
+the descriptor obtained through the dataset id. If that fails, use a native HDF5 read where the memory contract
+permits it. Otherwise report the failure.
+
 ## Own every HDF5 id with an H5IdHandle
 
 **Rule:** hold every HDF5 id that you open, create or copy in a handle from
@@ -161,8 +176,7 @@ path silences HDF5 errors for the whole application.
 **What to look for:**
 
 - `H5Dclose(`, `H5Sclose(`, `H5Tclose(`, `H5Gclose(`, `H5Aclose(`, `H5Fclose(`, `H5Pclose(` outside
-  `H5IdHandle.hpp`, including raw closes in scope guards. The `#if 0` blocks in `H5DatasetIO.cpp` and `H5DatasetIO.hpp`
-  still contain raw closes, but those blocks are not compiled.
+  `H5IdHandle.hpp`, including raw closes in scope guards.
 - `H5Eset_auto` outside `H5ErrorPrintingGuard.hpp`, except in tests that install a counting error handler to check
   that HDF5 error output stays silent or that a failed close holds the HDF5 lock.
 - A `hid_t` local variable that receives the result of an HDF5 open, create or copy call without handing it to a

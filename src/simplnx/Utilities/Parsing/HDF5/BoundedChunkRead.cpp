@@ -908,8 +908,7 @@ bounded_read::Status ParallelChunkCodec::readExtentIntoBufferBoundedImpl(const E
     return Status::Failed;
   }
 #ifndef _WIN32
-  // Borrow the POSIX native string; opening this independent descriptor allocates no C++ path carrier.
-  auto readHandle = metadata.maximum_stored == 0 ? detail::InvalidFileHandle() : detail::OpenFileForRead(m_FilePath.native());
+  auto readHandle = metadata.maximum_stored == 0 ? detail::InvalidFileHandle() : duplicateDatasetDescriptor();
   auto closeReadHandle = MakeScopeGuard([&readHandle]() noexcept {
     if(detail::IsValidFileHandle(readHandle))
     {

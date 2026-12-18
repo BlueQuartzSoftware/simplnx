@@ -116,6 +116,7 @@ Read when the code uses threads or mutexes, writes a data store, allocates from 
 - [Write out-of-core stores from one thread](concurrency-and-storage.md#write-out-of-core-stores-from-one-thread)
 - [Prepare the destination before reserving write buffers](concurrency-and-storage.md#prepare-the-destination-before-reserving-write-buffers)
 - [Check shape products before you allocate](concurrency-and-storage.md#check-shape-products-before-you-allocate)
+- [Read raw chunks from the open dataset’s file](concurrency-and-storage.md#read-raw-chunks-from-the-open-datasets-file)
 - [Own every HDF5 id with an H5IdHandle](concurrency-and-storage.md#own-every-hdf5-id-with-an-h5idhandle)
 
 ### [Error codes and messages](error-codes-and-messages.md)

@@ -248,7 +248,8 @@ public:
    *
    * @return Warnings or a failure preparing stores for reading. The default succeeds without changing any stores.
    *
-   * Managers must tolerate retries after a partial failure, including stores already finalized.
+   * A retry can revisit stores that already succeeded. Preserve those results and report any
+   * unrecoverable write failure on every attempt.
    */
   [[nodiscard]] virtual Result<> onFinalizeStores([[maybe_unused]] DataStructure& dataStructure)
   {

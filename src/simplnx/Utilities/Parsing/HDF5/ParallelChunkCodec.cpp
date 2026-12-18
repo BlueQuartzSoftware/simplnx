@@ -12,7 +12,10 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkLoop.hpp"
 #ifndef _WIN32
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/PositionalFileIO.hpp"
+#include <H5FDsec2.h>
+#include <fcntl.h>
 #endif
 
 #include <H5Dpublic.h>
@@ -495,10 +498,40 @@ ParallelChunkCodec::~ParallelChunkCodec()
 }
 
 #ifndef _WIN32
+detail::FileHandleType ParallelChunkCodec::duplicateDatasetDescriptor() const
+{
+  // The chunk offsets belong to the dataset's file, even when the link or its parent lives elsewhere.
+  const std::lock_guard lock(support::ApiLock());
+  FileIdHandle file{H5Iget_file_id(m_DatasetId)};
+  if(!file.isValid())
+  {
+    return detail::InvalidFileHandle();
+  }
+  PropertyListIdHandle access{H5Fget_access_plist(file.get())};
+  void* handlePtr = nullptr;
+  if(!access.isValid() || H5Pget_driver(access.get()) != H5FD_SEC2 || H5Fget_vfd_handle(file.get(), H5P_DEFAULT, &handlePtr) < 0 || handlePtr == nullptr)
+  {
+    return detail::InvalidFileHandle();
+  }
+  // pread leaves HDF5's shared file position unchanged. Never close the borrowed descriptor.
+  const auto descriptor = ::fcntl(*static_cast<int*>(handlePtr), F_DUPFD_CLOEXEC, 0);
+  const auto accessStatus = access.close();
+  const auto fileStatus = file.close();
+  if(accessStatus < 0 || fileStatus < 0)
+  {
+    if(detail::IsValidFileHandle(descriptor))
+    {
+      detail::CloseFileHandle(descriptor);
+    }
+    return detail::InvalidFileHandle();
+  }
+  return descriptor;
+}
+
 detail::FileHandleType ParallelChunkCodec::getPositionalReadHandle() const
 {
   std::call_once(m_ReadHandleOpenOnce, [this]() {
-    m_ReadFileHandle = detail::OpenFileForRead(m_FilePath.string());
+    m_ReadFileHandle = duplicateDatasetDescriptor();
     if(!detail::IsValidFileHandle(m_ReadFileHandle))
     {
       throw std::runtime_error(fmt::format("ParallelChunkCodec: failed to open '{}'", m_FilePath.string()));

@@ -265,8 +265,9 @@ public:
    *
    * @return The first failure and all warnings up to that point, or success with any warnings.
    *
-   * Managers run in map order. Previous changes are not rolled back on failure.
-   * Retry with the same structure before displaying its results.
+   * Managers run in map order and stop at the first failure. Earlier changes remain in effect.
+   * Display results only after success. Retry a recoverable failure with the same data structure.
+   * If a manager reports a lost write, regenerate the results.
    */
   [[nodiscard]] Result<> finalizeStores(DataStructure& dataStructure);
 
