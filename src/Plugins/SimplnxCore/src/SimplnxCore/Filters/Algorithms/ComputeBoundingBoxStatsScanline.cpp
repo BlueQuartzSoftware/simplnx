@@ -770,7 +770,7 @@ Result<> StreamStdDeviation(const ImageGeom& imageGeom, const AbstractDataStore<
 
     const auto& stats = statsVector[targetBoundsIndex];
     const float64 mean = stats.mean();
-    if(stats.hasZeroDeviation(mean))
+    if(stats.canSkipDeviationPass(mean))
     {
       stdDevStore.setValue(targetBoundsIndex, 0.0F);
       reportCompleted();

@@ -89,12 +89,12 @@ public:
    * @brief Computes the selected statistics for each bounding box.
    * @return Success, or an input, storage, or temporary-file error.
    *
-   * The direct path does not inspect the cancellation flag. The scanline path
-   * returns success after cancellation. Mode entries or standard deviations
-   * written before scanline cancellation remain in their outputs.
+   * Both paths check for cancellation and return success when cancelled.
+   * Cancellation does not undo results already written to the output arrays.
    *
-   * Sums accumulate in the input value type. Integral sums can overflow before
-   * conversion to the Float32 output.
+   * Both paths compute the sum, mean and population standard deviation in
+   * Float64. Each requested result is converted independently to Float32
+   * for storage.
    */
   Result<> operator()();
 
