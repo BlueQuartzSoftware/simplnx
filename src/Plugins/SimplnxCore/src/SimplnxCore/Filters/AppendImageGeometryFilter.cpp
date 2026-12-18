@@ -25,6 +25,12 @@ using namespace nx::core;
 
 namespace nx::core
 {
+namespace
+{
+constexpr int32 k_YDimensionMismatch = -8201;
+constexpr int32 k_ZDimensionMismatch = -8212;
+} // namespace
+
 //------------------------------------------------------------------------------
 std::string AppendImageGeometryFilter::name() const
 {
@@ -130,11 +136,11 @@ IFilter::PreflightResult AppendImageGeometryFilter::preflightImpl(const DataStru
     }
     if((pDirection == copy_from_array::Direction::X || pDirection == copy_from_array::Direction::Z) && destGeomDims[1] != inputGeomDims[1])
     {
-      return MakePreflightErrorResult(-8201, fmt::format("Input Y Dim ({}) not equal to Destination Y Dim ({})", inputGeomDims[1], destGeomDims[1]));
+      return MakePreflightErrorResult(k_YDimensionMismatch, fmt::format("Input Y Dim ({}) not equal to Destination Y Dim ({})", inputGeomDims[1], destGeomDims[1]));
     }
     if((pDirection == copy_from_array::Direction::X || pDirection == copy_from_array::Direction::Y) && destGeomDims[2] != inputGeomDims[2])
     {
-      return MakePreflightErrorResult(-8201, fmt::format("Input Z Dim ({}) not equal to Destination Z Dim ({})", inputGeomDims[2], destGeomDims[2]));
+      return MakePreflightErrorResult(k_ZDimensionMismatch, fmt::format("Input Z Dim ({}) not equal to Destination Z Dim ({})", inputGeomDims[2], destGeomDims[2]));
     }
     if(pCheckResolutionValue)
     {
