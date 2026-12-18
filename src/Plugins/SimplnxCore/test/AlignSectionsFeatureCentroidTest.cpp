@@ -294,10 +294,22 @@ TEST_CASE("SimplnxCore::AlignSectionsFeatureCentroidFilter: Empty slices", "[Sim
   // Empty top with reference 1: offsets [0,0,-1,0]. Empty reference: all offsets 0.
   // Empty middle (index 2), consecutive: relative [0,-1,0,0], cumulative [0,-1,-1,-1].
   // Both axes have the same values. A zero relative shift preserves the previous cumulative shift.
-  std::array<int64, 4> expectedShifts = emptyCase == 0 ? std::array<int64, 4>{0, 0, -1, 0} : emptyCase == 1 ? std::array<int64, 4>{0, -1, -1, -1} : std::array<int64, 4>{0, 0, 0, 0};
+  std::array<int64, 4> expectedShifts{};
   // Relative shifts are slice-to-slice differences of the cumulative shifts: [0,0,-1,1] for an empty top.
-  std::array<int64, 4> expectedRelative = emptyCase == 0 ? std::array<int64, 4>{0, 0, -1, 1} : emptyCase == 1 ? std::array<int64, 4>{0, -1, 0, 0} : std::array<int64, 4>{0, 0, 0, 0};
-  const usize emptyZ = emptyCase == 0 ? 3 : emptyCase == 1 ? 1 : 2;
+  std::array<int64, 4> expectedRelative{};
+  usize emptyZ = 2;
+  if(emptyCase == 0)
+  {
+    expectedShifts = {0, 0, -1, 0};
+    expectedRelative = {0, 0, -1, 1};
+    emptyZ = 3;
+  }
+  else if(emptyCase == 1)
+  {
+    expectedShifts = {0, -1, -1, -1};
+    expectedRelative = {0, -1, 0, 0};
+    emptyZ = 1;
+  }
   const std::array<usize, 4> markXY = {4, 0, 4, 8};
   for(usize z = 0; z < 4; z++)
   {

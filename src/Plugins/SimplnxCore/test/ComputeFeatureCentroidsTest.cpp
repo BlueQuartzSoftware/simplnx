@@ -36,6 +36,18 @@ namespace fs = std::filesystem;
 using namespace nx::core;
 using namespace nx::core::unit_test;
 
+namespace
+{
+usize ExpectedOccupancyScans(uint64 headroom, uint64 usefulBytes)
+{
+  if(headroom >= usefulBytes)
+  {
+    return 1;
+  }
+  return headroom >= 64 * 1024ULL ? 2 : 9;
+}
+} // namespace
+
 // =============================================================================
 // V&V Class 1 (Analytical) + Class 4 (Invariant) oracle support — added 2026-07-07.
 //
@@ -488,7 +500,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 wrapped weighte
         REQUIRE(timedActual[index] == Approx(expected[index]).margin(2.0e-4F));
       }
       REQUIRE(manager.reservedWorkingMemoryBytes() == pressureBytes);
-      const usize plannedOccupancyScans = headroom >= k_UsefulBytes ? 1 : (headroom >= 64 * 1024ULL ? 2 : 9);
+      const usize plannedOccupancyScans = ExpectedOccupancyScans(headroom, k_UsefulBytes);
       std::cout << "CENTROID_HDF5_TIMING headroom=" << headroom << " useful=" << k_UsefulBytes << " planned_occupancy_scans=" << plannedOccupancyScans << " elapsed_ms=" << elapsedMs << '\n';
     }
     budget.requireNoReservationLeak();
@@ -927,7 +939,7 @@ TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: bounded periodic scans an
         const auto elapsedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         const uint64 granted = observed->maxWorkingReserved() - pressureReservation.sizeBytes();
         const usize occupancyScans = (observed->readCount() - 14 - 8 - 8) / 8;
-        const usize expectedScans = headroom >= k_UsefulBytes ? 1 : (headroom >= 64 * 1024ULL ? 2 : 9);
+        const usize expectedScans = ExpectedOccupancyScans(headroom, k_UsefulBytes);
         REQUIRE(granted == std::min(k_UsefulBytes, headroom));
         REQUIRE(occupancyScans == expectedScans);
         REQUIRE(observed->readCount() == 14 + (occupancyScans + 2) * 8);

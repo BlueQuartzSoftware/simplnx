@@ -102,7 +102,7 @@ template <class T>
 std::vector<uint8> ZeroCrossing2DOracle(const std::vector<T>& field, usize dimX, usize dimY, uint8 foreground, uint8 background)
 {
   std::vector<uint8> output(field.size(), background);
-  const auto clamp = [](int64 value, int64 upper) { return value < 0 ? int64{0} : (value > upper ? upper : value); };
+  const auto clamp = [](int64 value, int64 upper) { return std::clamp(value, int64{0}, upper); };
   const auto absolute = [](T value) -> T { return value < T{} ? static_cast<T>(-value) : value; };
   const int64 maxX = static_cast<int64>(dimX) - 1;
   const int64 maxY = static_cast<int64>(dimY) - 1;
@@ -136,7 +136,7 @@ template <class T>
 std::vector<uint8> ZeroCrossing3DOracle(const std::vector<T>& field, usize dimX, usize dimY, usize dimZ, uint8 foreground, uint8 background)
 {
   std::vector<uint8> output(field.size(), background);
-  const auto clamp = [](int64 value, int64 upper) { return value < 0 ? int64{0} : (value > upper ? upper : value); };
+  const auto clamp = [](int64 value, int64 upper) { return std::clamp(value, int64{0}, upper); };
   // ITK stores the absolute value in the pixel type. Types narrower than int wrap the minimum to a negative value.
   // Wider integer types compare the exact magnitude, which the unsigned domain carries without undefined behavior.
   const auto absolute = [](T value) {

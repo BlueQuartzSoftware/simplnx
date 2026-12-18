@@ -479,9 +479,8 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryResample(const DataStru
   if(layoutResult.invalid())
   {
     const auto& error = layoutResult.errors().front();
-    const int32 warningCode = error.code == k_DerivedSpacingRepresentation ? k_ProvisionalSpacingWarning :
-                              error.code == k_DimensionRepresentation      ? k_ProvisionalDimensionWarning :
-                                                                             k_ProvisionalProductWarning;
+    const int32 layoutWarning = error.code == k_DimensionRepresentation ? k_ProvisionalDimensionWarning : k_ProvisionalProductWarning;
+    const int32 warningCode = error.code == k_DerivedSpacingRepresentation ? k_ProvisionalSpacingWarning : layoutWarning;
     resultOutputActions.warnings().push_back({warningCode, fmt::format("{} The preview uses one cell per axis. The filter calculates the final dimensions and spacing when it runs.", error.message)});
   }
   else

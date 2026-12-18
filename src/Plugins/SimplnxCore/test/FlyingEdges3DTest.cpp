@@ -324,7 +324,11 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D fractional edge interpolation", "
   std::array<bool, 3> seen = {};
   for(usize vertex = 0; vertex < 3; ++vertex)
   {
-    const usize axis = vertices[3 * vertex] > 2.0F ? 0 : (vertices[3 * vertex + 1] > 4.0F ? 1 : 2);
+    usize axis = 0;
+    if(!(vertices[3 * vertex] > 2.0F))
+    {
+      axis = vertices[3 * vertex + 1] > 4.0F ? 1 : 2;
+    }
     REQUIRE_FALSE(seen[axis]);
     seen[axis] = true;
     for(usize component = 0; component < 3; ++component)
@@ -441,7 +445,11 @@ TEMPLATE_TEST_CASE("SimplnxCore::FlyingEdges3D 64-bit integer edge interpolation
       REQUIRE(std::isfinite(normals[3 * vertex + component]));
     }
     // The nearest wrong answer (a snapped vertex) is 0.5 away; NaN already failed above.
-    const usize axis = x > 2.0F ? 0 : (y > 4.0F ? 1 : 2);
+    usize axis = 0;
+    if(!(x > 2.0F))
+    {
+      axis = y > 4.0F ? 1 : 2;
+    }
     REQUIRE_FALSE(seen[axis]);
     seen[axis] = true;
     CHECK(x == Approx(edgeCase.vertices[axis][0]).epsilon(0.0).margin(1.0e-5));

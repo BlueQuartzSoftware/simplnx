@@ -308,6 +308,21 @@ IImageIO::SampleFormat ToPageSampleFormat(uint16_t tiffSampleFormat)
     return IImageIO::SampleFormat::Unknown;
   }
 }
+
+/**
+ * @brief Converts a TIFF resolution to a pixel spacing.
+ * @param tagPresent False when the file has no resolution tag.
+ * @param pixelsPerUnit Resolution read from the tag.
+ * @return 1 without a tag, 0 for a stored zero so that validation can reject it, and the reciprocal otherwise.
+ */
+float32 ResolutionToSpacing(bool tagPresent, float32 pixelsPerUnit)
+{
+  if(!tagPresent)
+  {
+    return 1.0F;
+  }
+  return pixelsPerUnit == 0.0F ? 0.0F : 1.0F / pixelsPerUnit;
+}
 } // namespace
 
 Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& filePath) const
@@ -376,9 +391,8 @@ Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& fil
   const bool hasYResolution = TIFFGetField(tiffPtr, TIFFTAG_YRESOLUTION, &yRes) != 0;
   if(hasXResolution || hasYResolution)
   {
-    // A missing resolution uses unit spacing. Preserve a stored zero for validation.
-    const float32 xSpacing = hasXResolution ? (xRes == 0.0F ? 0.0F : 1.0F / xRes) : 1.0F;
-    const float32 ySpacing = hasYResolution ? (yRes == 0.0F ? 0.0F : 1.0F / yRes) : 1.0F;
+    const float32 xSpacing = ResolutionToSpacing(hasXResolution, xRes);
+    const float32 ySpacing = ResolutionToSpacing(hasYResolution, yRes);
     metadata.spacing = FloatVec3Type(xSpacing, ySpacing, 1.0F);
   }
 

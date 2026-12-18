@@ -154,6 +154,25 @@ inline IsoContourSlabPlan PlanIsoContourSlab(const SizeVec3Type& dims, uint64 gr
 inline constexpr usize k_IsoContourDirectGroupValues = usize{16} << 20;
 
 /**
+ * @brief Gives the distance of a voxel before any iso-contour crossing is evaluated.
+ * @tparam Real Real type used for the comparison.
+ * @param centerValue Input value of the voxel.
+ * @param levelSet Iso-contour value.
+ * @param farValue Distance for a voxel above the contour.
+ * @param negativeFar Distance for a voxel below the contour.
+ * @return farValue, negativeFar, or 0 when the voxel is on the contour or is NaN.
+ */
+template <class Real>
+float32 IsoContourInitialDistance(Real centerValue, Real levelSet, float32 farValue, float32 negativeFar)
+{
+  if(centerValue > levelSet)
+  {
+    return farValue;
+  }
+  return centerValue < levelSet ? negativeFar : 0.0f;
+}
+
+/**
  * @brief Classifies one row and evaluates only voxels adjacent to an iso-contour crossing.
  * @tparam T Specifies the input value type.
  * @tparam Gather Specifies the callable that evaluates the complete 3-D kernel.
@@ -194,7 +213,7 @@ inline void IsoContourRow(const T* previousPlaneRow, const T* previousRow, const
     classDifference |= centerClass ^ classify(nextPlaneRow[x]);
     if(classDifference == 0)
     {
-      output[x] = centerValue > levelSet ? farValue : (centerValue < levelSet ? negativeFar : 0.0f);
+      output[x] = IsoContourInitialDistance(centerValue, levelSet, farValue, negativeFar);
     }
     else
     {
@@ -584,7 +603,7 @@ private:
    */
   Result<> runResident(nonstd::span<const T> input, nonstd::span<float32> output, int64 nX, int64 ny, int64 nz, usize slice, const double spacing[3], float32 negativeFar)
   {
-    auto clampCoordinate = [](int64 value, int64 high) { return value < 0 ? int64{0} : (value > high ? high : value); };
+    auto clampCoordinate = [](int64 value, int64 high) { return std::clamp(value, int64{0}, high); };
     auto sampleReal = [&](int64 x, int64 y, int64 z) -> RealTType {
       const usize index = static_cast<usize>((clampCoordinate(z, nz - 1) * ny + clampCoordinate(y, ny - 1)) * nX + clampCoordinate(x, nX - 1));
       return static_cast<RealTType>(input[index]);
@@ -673,7 +692,7 @@ private:
   float32 evaluate2DGather(const SampleReal& sampleReal, const SampleFloat& sampleFloat, int64 x, int64 y, int64 nx, int64 ny, const double spacing[3], float32 negativeFar) const
   {
     const RealTType centerValue = sampleReal(0, 0);
-    float32 best = centerValue > m_LevelSet ? m_FarValue : (centerValue < m_LevelSet ? negativeFar : 0.0f);
+    float32 best = detail::IsoContourInitialDistance(centerValue, m_LevelSet, m_FarValue, negativeFar);
     auto evaluateEdge = [&](int64 edgeX, int64 edgeY, int32 axis, bool targetIsFirst) {
       const int64 neighborX = edgeX + (axis == 0 ? 1 : 0);
       const int64 neighborY = edgeY + (axis == 1 ? 1 : 0);
@@ -770,7 +789,7 @@ private:
   float32 evaluate3DGather(const SampleReal& sampleReal, const SampleFloat& sampleFloat, int64 x, int64 y, int64 z, int64 nx, int64 ny, int64 nz, const double spacing[3], float32 negativeFar) const
   {
     const RealTType centerValue = sampleReal(0, 0, 0);
-    float32 best = centerValue > m_LevelSet ? m_FarValue : (centerValue < m_LevelSet ? negativeFar : 0.0f);
+    float32 best = detail::IsoContourInitialDistance(centerValue, m_LevelSet, m_FarValue, negativeFar);
 
     auto evaluateEdge = [&](int64 edgeX, int64 edgeY, int64 edgeZ, int32 axis, bool targetIsFirst) {
       const int64 neighborX = edgeX + (axis == 0 ? 1 : 0);

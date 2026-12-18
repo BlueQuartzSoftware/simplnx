@@ -654,8 +654,16 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension RED tokens", "[SimplnxCore][R
   ReadHDF5DatasetParameter::DatasetImportInfo info;
   // Query the established fixture name instead of depending on the HDF5 spelling for int32.
   info.data_set_path = "/Pointer/Pointer1DArrayDataset<" + hdf5::support::HdfTypeForPrimitiveAsStr<int32>() + ">";
-  info.component_dimensions = components ? (negative ? "-1" : "72abc") : "72";
-  info.tuple_dimensions = components ? "40" : (negative ? "-1" : "40x");
+  if(components)
+  {
+    info.component_dimensions = negative ? "-1" : "72abc";
+    info.tuple_dimensions = "40";
+  }
+  else
+  {
+    info.component_dimensions = "72";
+    info.tuple_dimensions = negative ? "-1" : "40x";
+  }
   ReadHDF5DatasetParameter::ValueType value = {.parent = std::nullopt, .input_file = MFilePath, .datasets = {info}};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key, std::make_any<ReadHDF5DatasetParameter::ValueType>(value));
   auto result = filter.preflight(dataStructure, args);
@@ -693,7 +701,14 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
                                       std::string("1e3"), std::string("18446744073709551616"));
     CAPTURE(components, text);
     (components ? info.component_dimensions : info.tuple_dimensions) = text;
-    expectedCode = text.empty() ? (components ? -20009 : -20011) : (components ? -20010 : -20012);
+    if(text.empty())
+    {
+      expectedCode = components ? -20009 : -20011;
+    }
+    else
+    {
+      expectedCode = components ? -20010 : -20012;
+    }
     phrase = text.empty() ? "empty" : "token '";
   }
   SECTION("Component zero")

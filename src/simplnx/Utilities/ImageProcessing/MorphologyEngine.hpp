@@ -178,7 +178,11 @@ inline std::array<usize, 3> MorphologySafeBorderPadRadius(const StructuringEleme
 
 inline usize MorphologyCompositePipelineRadiusZ(const StructuringElement& se, const SizeVec3Type& dims)
 {
-  return dims[2] == 1 ? usize{0} : (se.radius[2] > 0 ? static_cast<usize>(se.radius[2]) : usize{0});
+  if(dims[2] == 1)
+  {
+    return 0;
+  }
+  return se.radius[2] > 0 ? static_cast<usize>(se.radius[2]) : usize{0};
 }
 
 struct MorphologyResidentMemoryAllocation
@@ -564,7 +568,8 @@ struct BinaryMorphology2DBlockBody
         const usize inputIndex = (static_cast<usize>(neighborY) - input_y_begin) * input_width + (static_cast<usize>(neighborX) - input_x_begin);
         foregroundCount += input[inputIndex] == foreground ? 1 : 0;
       }
-      output[tuple] = dilate ? (foregroundCount > 0 ? foreground : background) : (foregroundCount == planeOffsets ? foreground : background);
+      const bool useForeground = dilate ? foregroundCount > 0 : foregroundCount == planeOffsets;
+      output[tuple] = useForeground ? foreground : background;
     }
   }
 };
@@ -703,9 +708,9 @@ Result<> ExecuteBoundedMorphology2D(const AbstractDataStore<T>& inputStore, Abst
       const usize outputColumns = std::min(coreColumns, dimX - outputXBegin);
       const usize outputXEnd = outputXBegin + outputColumns;
       const usize outputYEnd = outputYBegin + outputRows;
-      const usize inputXBegin = useFixedInput ? 0 : (outputXBegin > radiusX ? outputXBegin - radiusX : 0);
+      const usize inputXBegin = !useFixedInput && outputXBegin > radiusX ? outputXBegin - radiusX : 0;
       const usize inputXEnd = useFixedInput ? dimX : outputXEnd + std::min(radiusX, dimX - outputXEnd);
-      const usize inputYBegin = useFixedInput ? 0 : (outputYBegin > radiusY ? outputYBegin - radiusY : 0);
+      const usize inputYBegin = !useFixedInput && outputYBegin > radiusY ? outputYBegin - radiusY : 0;
       const usize inputYEnd = useFixedInput ? dimY : outputYEnd + std::min(radiusY, dimY - outputYEnd);
       const usize inputWidth = inputXEnd - inputXBegin;
       T* inputPtr = useFixedInput ? fixedInput.get() : inputBuffer.get();

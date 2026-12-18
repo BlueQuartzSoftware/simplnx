@@ -172,8 +172,15 @@ TEST_CASE("SimplnxCore::SetImageGeomOriginScalingFilter: Signed Central Origin",
 
   const std::vector<float32> requestedCenter = mixedSigns ? std::vector<float32>{-5.0f, 3.0f, -1.0f} : std::vector<float32>{-5.0f, -3.0f, -1.0f};
   // Two cells give half-extents (1,1,1), or (2,3,4) with the new spacing.
-  const FloatVec3Type expectedOrigin =
-      changeSpacing ? (mixedSigns ? FloatVec3Type{-7.0f, 0.0f, -5.0f} : FloatVec3Type{-7.0f, -6.0f, -5.0f}) : (mixedSigns ? FloatVec3Type{-6.0f, 2.0f, -2.0f} : FloatVec3Type{-6.0f, -4.0f, -2.0f});
+  FloatVec3Type expectedOrigin;
+  if(changeSpacing)
+  {
+    expectedOrigin = mixedSigns ? FloatVec3Type{-7.0f, 0.0f, -5.0f} : FloatVec3Type{-7.0f, -6.0f, -5.0f};
+  }
+  else
+  {
+    expectedOrigin = mixedSigns ? FloatVec3Type{-6.0f, 2.0f, -2.0f} : FloatVec3Type{-6.0f, -4.0f, -2.0f};
+  }
   Arguments args;
   args.insert(SetImageGeomOriginScalingFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(geometryPath));
   args.insert(SetImageGeomOriginScalingFilter::k_ChangeOrigin_Key, std::make_any<bool>(true));
@@ -273,12 +280,24 @@ TEST_CASE("SimplnxCore::SetImageGeomOriginScaling: Inactive and retained metadat
   args.insertOrAssign(SetImageGeomOriginScalingFilter::k_ChangeOrigin_Key, row == 0);
   args.insertOrAssign(SetImageGeomOriginScalingFilter::k_ChangeSpacing_Key, row == 1);
   args.insertOrAssign(SetImageGeomOriginScalingFilter::k_CenterOrigin_Key, true);
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Origin_Key, row == 0 ? VectorFloat32ParameterType::ValueType{1, 2, 3} :
-                                                                     row == 1 ? VectorFloat32ParameterType::ValueType{nan, 0, 0} :
-                                                                                VectorFloat32ParameterType::ValueType{});
-  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Spacing_Key, row == 1 ? VectorFloat32ParameterType::ValueType{1, 1, 1} :
-                                                                      row == 2 ? VectorFloat32ParameterType::ValueType{} :
-                                                                                 VectorFloat32ParameterType::ValueType{0, 0, 0});
+  VectorFloat32ParameterType::ValueType origin;
+  VectorFloat32ParameterType::ValueType spacing;
+  if(row == 0)
+  {
+    origin = {1, 2, 3};
+    spacing = {0, 0, 0};
+  }
+  else if(row == 1)
+  {
+    origin = {nan, 0, 0};
+    spacing = {1, 1, 1};
+  }
+  else if(row != 2)
+  {
+    spacing = {0, 0, 0};
+  }
+  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Origin_Key, std::move(origin));
+  args.insertOrAssign(SetImageGeomOriginScalingFilter::k_Spacing_Key, std::move(spacing));
   auto pre = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(pre.output_actions);
   auto result = filter.execute(dataStructure, args);

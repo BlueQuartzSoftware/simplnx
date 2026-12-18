@@ -152,7 +152,8 @@ struct TransferMarkedSlice
       const usize sourceTuple = static_cast<usize>(sourceIndex);
       const usize sourceZ = sourceTuple / sliceSize;
       const usize sourceInSlice = sourceTuple % sliceSize;
-      const usize sourceSlot = sourceZ < destinationZ ? 0 : (sourceZ > destinationZ ? 2 : 1);
+      const usize currentOrNextSlot = sourceZ > destinationZ ? 2 : 1;
+      const usize sourceSlot = sourceZ < destinationZ ? 0 : currentOrNextSlot;
       auto sourceResult = loadSource(sourceSlot, sourceZ);
       if(sourceResult.invalid())
       {

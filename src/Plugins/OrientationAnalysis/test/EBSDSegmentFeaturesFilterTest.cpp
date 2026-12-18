@@ -1043,7 +1043,15 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Cross Slice 
   CHECK(featureIds[source] == featureIds[target]);
   for(usize i = 0; i < featureIds.size(); i++)
   {
-    const int32 expected = static_cast<int32>(i == target ? source + 1 : (i < target ? i + 1 : i));
+    int32 expected = 0;
+    if(i == target)
+    {
+      expected = static_cast<int32>(source + 1);
+    }
+    else
+    {
+      expected = static_cast<int32>(i < target ? i + 1 : i);
+    }
     CHECK(featureIds[i] == expected);
   }
   CHECK(*std::ranges::max_element(featureIds) == 35);

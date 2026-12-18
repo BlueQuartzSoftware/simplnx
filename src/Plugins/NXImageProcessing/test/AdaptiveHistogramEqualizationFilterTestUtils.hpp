@@ -125,13 +125,19 @@ inline std::vector<T> AdaptiveHistogramEqualizationOracle(const std::vector<T>& 
                 const int64 d = static_cast<int64>(in[cIdx]) - static_cast<int64>(in[nIdx]); // exact integer diff
                 const double t = static_cast<double>(d) / iscale;
                 const float tf = static_cast<float>(t);
-                s = (tf != 0.0f) ? ((tf > 0.0f) ? 1 : -1) : 0;
+                if(tf != 0.0f)
+                {
+                  s = tf > 0.0f ? 1 : -1;
+                }
                 ad = static_cast<float>(std::fabs(2.0 * t));
               }
               else
               {
                 const float v = static_cast<float>((static_cast<float64>(in[nIdx]) - minValue) / iscale - 0.5);
-                s = (u - v != 0.0f) ? ((u - v > 0.0f) ? 1 : -1) : 0;
+                if(u - v != 0.0f)
+                {
+                  s = u - v > 0.0f ? 1 : -1;
+                }
                 ad = static_cast<float>(std::fabs(2.0 * static_cast<double>(u - v)));
               }
               const float cf = 0.5f * static_cast<float>(s) * std::pow(ad, alpha) - beta * 0.5f * static_cast<float>(s) * ad + beta * u;

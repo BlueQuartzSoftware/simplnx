@@ -9,6 +9,24 @@
 
 using namespace nx::core;
 
+namespace
+{
+/**
+ * @brief Finds the buffer slot that holds a slice.
+ * @param bufferedSliceZ Z index of the slice in each slot.
+ * @param z Z index of the slice to find.
+ * @return The slot index, or -1 when no slot holds the slice.
+ */
+int FindBufferedSlice(const std::array<int64, 2>& bufferedSliceZ, int64 z)
+{
+  if(bufferedSliceZ[0] == z)
+  {
+    return 0;
+  }
+  return bufferedSliceZ[1] == z ? 1 : -1;
+}
+} // namespace
+
 EBSDSegmentFeatures::EBSDSegmentFeatures(DataStructure& dataStructure, const IFilter::MessageHandler& mesgHandler, const std::atomic_bool& shouldCancel, EBSDSegmentFeaturesInputValues* inputValues)
 : SegmentFeatures(dataStructure, shouldCancel, mesgHandler)
 , m_InputValues(inputValues)
@@ -154,7 +172,7 @@ bool EBSDSegmentFeatures::isValidVoxel(int64 point) const
   if(m_UseSliceBuffers)
   {
     const int64 iz = point / m_BufSliceSize;
-    const int slot = m_BufferedSliceZ[0] == iz ? 0 : (m_BufferedSliceZ[1] == iz ? 1 : -1);
+    const int slot = FindBufferedSlice(m_BufferedSliceZ, iz);
     if(slot >= 0)
     {
       const usize sliceSize = static_cast<usize>(m_BufSliceSize);
@@ -185,9 +203,9 @@ bool EBSDSegmentFeatures::areNeighborsSimilar(int64 point1, int64 point2) const
   if(m_UseSliceBuffers)
   {
     const int64 iz1 = point1 / m_BufSliceSize;
-    const int slot1 = m_BufferedSliceZ[0] == iz1 ? 0 : (m_BufferedSliceZ[1] == iz1 ? 1 : -1);
+    const int slot1 = FindBufferedSlice(m_BufferedSliceZ, iz1);
     const int64 iz2 = point2 / m_BufSliceSize;
-    const int slot2 = m_BufferedSliceZ[0] == iz2 ? 0 : (m_BufferedSliceZ[1] == iz2 ? 1 : -1);
+    const int slot2 = FindBufferedSlice(m_BufferedSliceZ, iz2);
 
     if(slot1 >= 0 && slot2 >= 0)
     {
@@ -325,7 +343,7 @@ Result<> EBSDSegmentFeatures::prepareForSlice(int64 iz, int64 /*dimX*/, int64 /*
     return {};
   }
 
-  int slot = m_BufferedSliceZ[0] == iz ? 0 : (m_BufferedSliceZ[1] == iz ? 1 : -1);
+  int slot = FindBufferedSlice(m_BufferedSliceZ, iz);
   if(slot >= 0)
   {
     m_BufferUseSequence[static_cast<usize>(slot)] = m_NextBufferUseSequence++;

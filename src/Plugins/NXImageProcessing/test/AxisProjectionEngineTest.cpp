@@ -58,7 +58,8 @@ usize OutputSlot(usize x, usize y, usize z, usize projDim)
 
 usize NumSlots(usize projDim)
 {
-  const usize collapsed = (projDim == 0) ? k_X : (projDim == 1) ? k_Y : k_Z;
+  const usize yzExtent = projDim == 1 ? k_Y : k_Z;
+  const usize collapsed = projDim == 0 ? k_X : yzExtent;
   return k_Volume / collapsed;
 }
 
@@ -518,7 +519,15 @@ void RequireBoundedMedianMatchesResident(const SizeVec3Type& dims, usize projDim
       for(usize x = 0; x < dims[0]; ++x)
       {
         const usize inputIndex = z * dims[1] * dims[0] + y * dims[0] + x;
-        const usize outputSlot = projDim == 0 ? z * dims[1] + y : (projDim == 1 ? z * dims[0] + x : y * dims[0] + x);
+        usize outputSlot = 0;
+        if(projDim == 0)
+        {
+          outputSlot = z * dims[1] + y;
+        }
+        else
+        {
+          outputSlot = projDim == 1 ? z * dims[0] + x : y * dims[0] + x;
+        }
         pencils[outputSlot].push_back(input[inputIndex]);
       }
     }

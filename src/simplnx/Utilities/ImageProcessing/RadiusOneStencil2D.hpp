@@ -347,9 +347,9 @@ Result<> ExecuteRadiusOneStencil2D(const AbstractDataStore<InputT>& inputStore, 
       const usize outputColumns = std::min(xStep, dimX - outputXBegin);
       const usize outputXEnd = outputXBegin + outputColumns;
       const usize outputYEnd = outputYBegin + outputRows;
-      const usize inputXBegin = plan.fixed_input ? 0 : (outputXBegin > 0 ? outputXBegin - 1 : 0);
+      const usize inputXBegin = !plan.fixed_input && outputXBegin > 0 ? outputXBegin - 1 : 0;
       const usize inputXEnd = plan.fixed_input ? dimX : outputXEnd + (outputXEnd < dimX ? 1 : 0);
-      const usize inputYBegin = plan.fixed_input ? 0 : (outputYBegin > 0 ? outputYBegin - 1 : 0);
+      const usize inputYBegin = !plan.fixed_input && outputYBegin > 0 ? outputYBegin - 1 : 0;
       const usize inputYEnd = plan.fixed_input ? dimY : outputYEnd + (outputYEnd < dimY ? 1 : 0);
       const usize inputWidth = inputXEnd - inputXBegin;
       if(!plan.fixed_input)

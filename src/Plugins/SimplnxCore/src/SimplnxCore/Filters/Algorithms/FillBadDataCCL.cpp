@@ -216,7 +216,8 @@ struct SliceBufferedCopyFunctor
           return MakeErrorResult(-87026, "FillBadData candidate source is not face-adjacent to its destination slice.");
         }
         const usize sourceInSlice = static_cast<usize>(pair.source - sourceZ * sliceStride);
-        const usize sourceSlot = sourceZ == currentZ - 1 ? 0 : sourceZ == currentZ ? 1 : 2;
+        const usize currentOrNextSlot = sourceZ == currentZ ? 1 : 2;
+        const usize sourceSlot = sourceZ == currentZ - 1 ? 0 : currentOrNextSlot;
         for(usize component = 0; component < numComps; component++)
         {
           values[sliceValues + destinationInSlice * numComps + component] = values[sourceSlot * sliceValues + sourceInSlice * numComps + component];

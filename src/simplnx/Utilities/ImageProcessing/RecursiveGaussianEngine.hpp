@@ -1686,7 +1686,8 @@ Result<> RecursiveGaussianAxisPass(const SrcStoreT& src, DstStoreT& dst, const S
 
   const detail::RecursiveGaussianCoefficients coeffs = detail::ComputeRecursiveGaussianCoefficients(sigma, spacing, order, normalizeAcrossScale);
 
-  const int64 ln = (axis == 0) ? nX : ((axis == 1) ? ny : nz);
+  const int64 nonXLength = axis == 1 ? ny : nz;
+  const int64 ln = axis == 0 ? nX : nonXLength;
   assert(ln >= 4); // the >= 4 contract is enforced by preflight ValidateSeparableImageDims; assert guards the engine boundary
 
   ThrottledMessageHandler progressThrottle(messageHandler);

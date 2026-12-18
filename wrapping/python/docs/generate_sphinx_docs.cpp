@@ -422,9 +422,19 @@ std::string MarkdownInlineToRst(const std::string& markDown, bool plainText = fa
       {
         const std::string content = markDown.substr(index + delimiterSize, end - index - delimiterSize);
         // RST cannot nest inline markup. Keep the outer style and flatten inner spans.
-        const std::string rstDelimiter = value == '`' ? "``" : (delimiterSize >= 2 ? "**" : "*");
-        const std::string rstContent = value == '`' ? (plainText ? EscapeRst(content) : content) : MarkdownInlineToRst(content, true);
-        converted = plainText ? rstContent : fmt::format("{}{}{}", rstDelimiter, rstContent, rstDelimiter);
+        const char* rstDelimiterPtr = nullptr;
+        std::string rstContent;
+        if(value == '`')
+        {
+          rstDelimiterPtr = "``";
+          rstContent = plainText ? EscapeRst(content) : content;
+        }
+        else
+        {
+          rstDelimiterPtr = delimiterSize >= 2 ? "**" : "*";
+          rstContent = MarkdownInlineToRst(content, true);
+        }
+        converted = plainText ? rstContent : fmt::format("{}{}{}", rstDelimiterPtr, rstContent, rstDelimiterPtr);
         spanEnd = end + delimiterSize;
       }
       else

@@ -1251,7 +1251,8 @@ TEST_CASE("SimplnxCore::RemoveFlaggedFeatures: fill direct and scanline parity",
     for(usize tupleIdx = 0; tupleIdx < expectedIds.size(); ++tupleIdx)
     {
       CAPTURE(tupleIdx);
-      const usize sourceIdx = tupleIdx == 13 ? 12 : (tupleIdx == 14 ? 15 : tupleIdx);
+      const usize nextSourceIdx = tupleIdx == 14 ? 15 : tupleIdx;
+      const usize sourceIdx = tupleIdx == 13 ? 12 : nextSourceIdx;
       CHECK(ids[tupleIdx] == expectedIds[tupleIdx]);
       CHECK(vectors[2 * tupleIdx] == static_cast<int32>(sourceIdx));
       CHECK(vectors[2 * tupleIdx + 1] == -static_cast<int32>(sourceIdx));

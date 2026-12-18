@@ -420,7 +420,8 @@ TEST_CASE("NXImageProcessing::FastChamferDistanceEngine: signed plane band", "[N
   {
     for(usize x = 0; x < k_Dx; ++x)
     {
-      field[FlatIndex(x, y, 0, k_Dx, k_Dy)] = (x < k_C) ? -(k_Max + 1.0f) : (x > k_C) ? (k_Max + 1.0f) : 0.0f;
+      const float32 nonnegativeValue = x > k_C ? k_Max + 1.0f : 0.0f;
+      field[FlatIndex(x, y, 0, k_Dx, k_Dy)] = x < k_C ? -(k_Max + 1.0f) : nonnegativeValue;
     }
   }
   const std::vector<float32> out = RunChamfer(field, k_Dx, k_Dy, k_Dz, k_Max);

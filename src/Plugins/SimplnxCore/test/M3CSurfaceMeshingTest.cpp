@@ -427,6 +427,15 @@ void RunM3COnToy(usize xDim, usize yDim, usize zDim, const LabelFuncT& labeler, 
   WriteTestDataStructure(dataStructure, fs::path(fmt::format("{}/{}", unit_test::k_BinaryTestOutputDir, outputName)));
 #endif
 }
+
+int32 TripleLineFeatureId(usize x, usize y, usize split)
+{
+  if(x < split)
+  {
+    return 1;
+  }
+  return y < split ? 2 : 3;
+}
 } // namespace
 
 // Every checkerboard square has alternating corners and square index 15.
@@ -447,7 +456,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Toy Octant Quad Points", "[Simp
 // The fixture produces triple-line square indices 7, 11, 13, and 14.
 TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Toy Triple Line", "[SimplnxCore][M3CSurfaceMeshingFilter]")
 {
-  RunM3COnToy(8, 8, 8, [](usize x, usize y, usize /*z*/) -> int32 { return (x < 4) ? 1 : ((y < 4) ? 2 : 3); }, "M3CSurfaceMeshingFilterTest_TripleLine.dream3d");
+  RunM3COnToy(8, 8, 8, [](usize x, usize y, usize /*z*/) -> int32 { return TripleLineFeatureId(x, y, 4); }, "M3CSurfaceMeshingFilterTest_TripleLine.dream3d");
 }
 
 // One isolated interior voxel produces each single-corner binary rotation.
@@ -461,7 +470,16 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Toy Single Voxel Inclusion", "[
 // Exactly one diagonal matches, which produces square indices 17 and 18.
 TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Toy Interleaved Diagonal", "[SimplnxCore][M3CSurfaceMeshingFilter]")
 {
-  RunM3COnToy(8, 8, 8, [](usize x, usize y, usize /*z*/) -> int32 { return (y % 2 == 0) ? ((x % 2 == 0) ? 1 : 2) : ((x % 2 == 0) ? 3 : 1); }, "M3CSurfaceMeshingFilterTest_Interleaved.dream3d");
+  RunM3COnToy(
+      8, 8, 8,
+      [](usize x, usize y, usize /*z*/) -> int32 {
+        if(y % 2 == 0)
+        {
+          return x % 2 == 0 ? 1 : 2;
+        }
+        return x % 2 == 0 ? 3 : 1;
+      },
+      "M3CSurfaceMeshingFilterTest_Interleaved.dream3d");
 }
 
 #if SIMPLNX_TEST_ALGORITHM_PATH == 1
@@ -532,7 +550,7 @@ DataStructure CreateM3CParityData(bool useConfiguredCellStores)
     {
       for(usize x = 0; x < k_Dim; x++)
       {
-        featureIdValues[index] = (x < 4) ? 1 : ((y < 4) ? 2 : 3);
+        featureIdValues[index] = TripleLineFeatureId(x, y, 4);
         cellVectorValues[index * 2] = static_cast<int32>(index);
         cellVectorValues[index * 2 + 1] = static_cast<int32>(1000 + index);
         index++;
@@ -1294,7 +1312,7 @@ int32 SingleFeatureLabeler(usize /*x*/, usize /*y*/, usize /*z*/)
 // vertices sit in the same outermost wall row as the chamfer vertices.
 int32 TripleLineLabeler(usize x, usize y, usize /*z*/)
 {
-  return (x < 2) ? 1 : ((y < 2) ? 2 : 3);
+  return TripleLineFeatureId(x, y, 2);
 }
 
 // Every cell its own Feature: interfaces along all three axes, and internal boundaries meet every edge cell.

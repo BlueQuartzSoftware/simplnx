@@ -39,7 +39,11 @@ namespace detail
 // beta*u term of the cumulative function, exactly as ITK does).
 inline int AdaptiveEqualizationSgn(float value)
 {
-  return (value != 0.0f) ? ((value > 0.0f) ? 1 : -1) : 0;
+  if(value != 0.0f)
+  {
+    return value > 0.0f ? 1 : -1;
+  }
+  return 0;
 }
 
 /**

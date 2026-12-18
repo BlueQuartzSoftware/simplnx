@@ -415,7 +415,8 @@ inline std::vector<T> BinaryMorphologyFgOracle(const std::vector<T>& input, usiz
             ++fgCount;
           }
         }
-        output[FlatIndex(x, y, z, dimX, dimY)] = dilate ? ((fgCount > 0) ? fg : bg) : ((fgCount == numOffsets) ? fg : bg);
+        const bool isForeground = dilate ? fgCount > 0 : fgCount == numOffsets;
+        output[FlatIndex(x, y, z, dimX, dimY)] = isForeground ? fg : bg;
       }
     }
   }

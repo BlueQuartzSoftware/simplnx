@@ -288,7 +288,12 @@ TEST_CASE("ImageRotationUtilities: Ordinary angle compatibility", "[simplnx][Ima
   {
     for(usize col = 0; col < 3; ++col)
     {
-      previous(row, col) = unit * unit * (1 - cosine) + (row == col ? cosine : ((row + 1) % 3 == col ? -unit * sine : unit * sine));
+      float32 rotationTerm = cosine;
+      if(row != col)
+      {
+        rotationTerm = (row + 1) % 3 == col ? -unit * sine : unit * sine;
+      }
+      previous(row, col) = unit * unit * (1 - cosine) + rotationTerm;
     }
   }
   CHECK((matrix - previous).cwiseAbs().maxCoeff() < 2e-6f);

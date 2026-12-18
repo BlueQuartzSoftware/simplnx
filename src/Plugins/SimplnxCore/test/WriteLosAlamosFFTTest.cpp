@@ -241,8 +241,18 @@ TEST_CASE("SimplnxCore::WriteLosAlamosFFTFilter: Geometry cell tuple count", "[S
     REQUIRE(result.output_actions.errors().size() == 1);
     const auto& errorRef = result.output_actions.errors()[0];
     REQUIRE(errorRef.code == -73461);
-    const DataPath expectedPath = counts[0] != 12 ? inputPath : (counts[1] != 12 ? eulerPath : phasePath);
-    const usize expectedTuples = counts[0] != 12 ? counts[0] : (counts[1] != 12 ? counts[1] : counts[2]);
+    usize index = 2;
+    if(counts[0] != 12)
+    {
+      index = 0;
+    }
+    else if(counts[1] != 12)
+    {
+      index = 1;
+    }
+    const std::array paths = {&inputPath, &eulerPath, &phasePath};
+    const DataPath expectedPath = *paths[index];
+    const usize expectedTuples = counts[index];
     REQUIRE(errorRef.message.find(expectedPath.toString()) != std::string::npos);
     REQUIRE(errorRef.message.find(fmt::format("has {} tuples", expectedTuples)) != std::string::npos);
     REQUIRE(errorRef.message.find("'Image' has 12 cells") != std::string::npos);

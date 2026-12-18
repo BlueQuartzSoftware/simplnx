@@ -988,7 +988,8 @@ TEST_CASE("SimplnxCore::ComputeCoordinateThresholdFilter: Sphere and inactive co
   args.insertOrAssign(ComputeCoordinateThresholdFilter::k_InvertContainer_Key, false);
   const auto row = GENERATE(0, 1, 3, 4);
   CAPTURE(row);
-  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{0, 0, 0, row == 0 ? 0.0F : row == 1 ? -1.0F : 1.0F});
+  constexpr std::array<float32, 5> k_Radii = {0.0F, -1.0F, 1.0F, 1.0F, 1.0F};
+  args.insertOrAssign(ComputeCoordinateThresholdFilter::k_SphereInfo_Key, std::vector<float32>{0, 0, 0, k_Radii[row]});
   if(row == 3)
   {
     args.insertOrAssign(ComputeCoordinateThresholdFilter::k_ContainerShapeType_Key, uint64{0});

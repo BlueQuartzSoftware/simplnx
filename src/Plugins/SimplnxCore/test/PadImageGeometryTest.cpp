@@ -500,15 +500,14 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Padding signs regression", "[SimplnxCo
   args.insertOrAssign(PadImageGeometryFilter::k_PadXDim_Key, row / 2 == 0);
   args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, row / 2 == 1);
   args.insertOrAssign(PadImageGeometryFilter::k_PadZDim_Key, row / 2 == 2);
-  args.insertOrAssign(row / 2 == 0 ? PadImageGeometryFilter::k_XMinMax_Key :
-                      row / 2 == 1 ? PadImageGeometryFilter::k_YMinMax_Key :
-                                     PadImageGeometryFilter::k_ZMinMax_Key,
-                      row % 2 == 0 ? VectorInt32ParameterType::ValueType{-1, 0} : VectorInt32ParameterType::ValueType{0, -1});
+  constexpr std::array k_Keys = {PadImageGeometryFilter::k_XMinMax_Key, PadImageGeometryFilter::k_YMinMax_Key, PadImageGeometryFilter::k_ZMinMax_Key};
+  args.insertOrAssign(k_Keys[row / 2], row % 2 == 0 ? VectorInt32ParameterType::ValueType{-1, 0} : VectorInt32ParameterType::ValueType{0, -1});
   PadImageGeometryFilter filter;
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors()[0].code == -86019 - row);
-  CHECK(result.output_actions.errors()[0].message.find(row / 2 == 0 ? "X" : row / 2 == 1 ? "Y" : "Z") != std::string::npos);
+  constexpr std::array<const char*, 3> k_Axes = {"X", "Y", "Z"};
+  CHECK(result.output_actions.errors()[0].message.find(k_Axes[row / 2]) != std::string::npos);
   CHECK(result.output_actions.errors()[0].message.find(row % 2 == 0 ? "Min" : "Max") != std::string::npos);
 }
 TEST_CASE("SimplnxCore::PadImageGeometry: Origin result regression", "[SimplnxCore][PadImageGeometry][NumericDomainRed]")
@@ -647,9 +646,16 @@ TEST_CASE("SimplnxCore::PadImageGeometry: Execute active vector validation", "[S
   auto* destPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Padded", "Cells", "Marker"}));
   REQUIRE(destPtr != nullptr);
   destPtr->fill(99);
-  args.insertOrAssign(PadImageGeometryFilter::k_XMinMax_Key, row == 0 ? VectorInt32ParameterType::ValueType{-1, 0} :
-                                                             row == 1 ? VectorInt32ParameterType::ValueType{1} :
-                                                                        VectorInt32ParameterType::ValueType{1, 1});
+  VectorInt32ParameterType::ValueType xPadding;
+  if(row == 0)
+  {
+    xPadding = {-1, 0};
+  }
+  else
+  {
+    xPadding = row == 1 ? VectorInt32ParameterType::ValueType{1} : VectorInt32ParameterType::ValueType{1, 1};
+  }
+  args.insertOrAssign(PadImageGeometryFilter::k_XMinMax_Key, std::move(xPadding));
   if(row >= 3)
   {
     args.insertOrAssign(PadImageGeometryFilter::k_PadYDim_Key, row == 3);

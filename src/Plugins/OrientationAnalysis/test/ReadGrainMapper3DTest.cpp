@@ -928,14 +928,19 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: Large finite headers can canc
       {
         REQUIRE(H5Ldelete(gid, key, H5P_DEFAULT) >= 0);
       }
+      const bool isLabDct = group == "LabDCT";
       float64 value = 1;
-      if(group == "LabDCT")
+      if(isLabDct && std::string(key) == "Extent")
       {
-        value = std::string(key) == "Extent" ? 1e40 : std::string(key) == "Center" ? 5e39 : std::string(key) == "VirtualShift" ? 0 : 1;
+        value = 1e40;
       }
-      else
+      else if(std::string(key) == "Center")
       {
-        value = std::string(key) == "Center" ? 1e40 : std::string(key) == "VirtualShift" ? -1e40 : 1;
+        value = isLabDct ? 5e39 : 1e40;
+      }
+      else if(std::string(key) == "VirtualShift")
+      {
+        value = isLabDct ? 0 : -1e40;
       }
       WriteVector<float64>(gid, key, {3}, {value, value, value});
     }

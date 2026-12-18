@@ -2922,7 +2922,8 @@ namespace
 {
 void WriteMalformedRectGridFile(const fs::path& file, bool legacy, int32 errorCode, bool nested = false)
 {
-  const usize tupleCount = errorCode == -4006 ? 1 : errorCode == RectGridGeom::k_NonscalarBounds ? 2 : 4;
+  const usize boundsTupleCount = errorCode == RectGridGeom::k_NonscalarBounds ? 2 : 4;
+  const usize tupleCount = errorCode == -4006 ? 1 : boundsTupleCount;
   const ShapeType tupleShape{tupleCount};
   const ShapeType componentShape{4 / tupleShape.front()};
   const std::array<float32, 4> validBounds{0.0F, 1.0F, 2.0F, 3.0F};

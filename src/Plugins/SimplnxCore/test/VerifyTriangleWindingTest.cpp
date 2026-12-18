@@ -1151,8 +1151,10 @@ void CheckFailureCleanup(bool incidence, bool neighbors, usize failingRead, bool
   const auto storePtr = ArmFaceTransferFailure(dataStructure, failingRead, rejectWrite);
   const auto result = RunVerifyTriangleWinding(dataStructure);
   const bool producerFailure = failingRead > 0 && failingRead <= 3;
-  const int32 code = producerFailure ? -56321 : (rejectWrite ? k_InjectedFaceWriteError : k_InjectedFaceReadError);
-  const std::string message = producerFailure ? "Unable to generate the connectivity list for SupportMesh geometry." : (rejectWrite ? "Injected face write failure" : "Injected face read failure");
+  const int32 transferCode = rejectWrite ? k_InjectedFaceWriteError : k_InjectedFaceReadError;
+  const char* transferMessagePtr = rejectWrite ? "Injected face write failure" : "Injected face read failure";
+  const int32 code = producerFailure ? -56321 : transferCode;
+  const std::string message = producerFailure ? "Unable to generate the connectivity list for SupportMesh geometry." : transferMessagePtr;
   RequireError(result, code, message);
   RequireError(baselineResult, code, message);
   // Recalculation invalidates both IDs on incidence failure, and only the neighbor ID on neighbor failure.

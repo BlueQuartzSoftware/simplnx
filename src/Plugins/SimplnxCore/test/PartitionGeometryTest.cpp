@@ -1578,7 +1578,15 @@ TEST_CASE("SimplnxCore::PartitionGeometryFilter: Final prepared grid representat
   const auto row = GENERATE(0, 1, 2);
   CAPTURE(row);
   constexpr auto k_MaxFeatureId = std::numeric_limits<int32>::max();
-  const auto dimensions = row == 0 ? SizeVec3Type{usize{1} << 32, usize{1} << 32, 1} : row == 2 ? SizeVec3Type{static_cast<usize>(k_MaxFeatureId) + 2, 1, 1} : SizeVec3Type{2, 1, 1};
+  SizeVec3Type dimensions;
+  if(row == 0)
+  {
+    dimensions = {usize{1} << 32, usize{1} << 32, 1};
+  }
+  else
+  {
+    dimensions = row == 2 ? SizeVec3Type{static_cast<usize>(k_MaxFeatureId) + 2, 1, 1} : SizeVec3Type{2, 1, 1};
+  }
   CreateExistingCountGrid(ds, dimensions);
   auto args = ExistingCountPartitionArguments();
   if(row == 1)
