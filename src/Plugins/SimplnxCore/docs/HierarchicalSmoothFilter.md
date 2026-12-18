@@ -51,24 +51,15 @@ where `I` is the identity matrix, `L` is the reduced graph Laplacian, `y_origina
 - When `epsilon = 0`: vertices stay at their original positions (no smoothing).
 - When `epsilon = 1`: vertices are fully smoothed to minimize curvature (maximum smoothing).
 
-The algorithm uses **interval bisection** to find the optimal `epsilon`:
+**Max Bisection Iterations** limits each search independently. The same limit applies to closed boundary curves, triple lines between quad points, and boundary surfaces. The minimum is **1**. The default of **53** matches the number of significant binary digits in a double-precision value.
 
+1. The first iteration estimates the slope of the objective function at `epsilon = 0.5`. It uses two solves, at `epsilon` and `epsilon + 0.001`.
+2. If another iteration is needed, the search increases or decreases `epsilon` by 0.25 according to the slope. Each subsequent step is half the size of the previous step.
+3. The search stops when the slope magnitude is at most 0.001, when the next step cannot change `epsilon` in double precision, or when it reaches the iteration limit.
 
-1. Start at `epsilon = 0.5`, with a step size of `epsilon / 2`.
-2. Compute a numerical derivative (slope) of the objective function (the total Laplacian residual energy) at the current `epsilon`.
-3. If the slope's magnitude is still significant, step `epsilon` up or down (in the direction that reduces the slope) by the current step size, then halve the step size.
-4. Repeat until the slope's magnitude falls below the convergence threshold (a flat region — the optimal `epsilon` has been found) or the iteration limit is reached.
+A limit of **1** uses only the initial slope estimate. A limit of **2** allows one more estimate at `epsilon = 0.25` or `0.75`. The filter uses the coordinates from the second solve of the last iteration before it checks for excessive displacement.
 
-The **Max Bisection Iterations** parameter controls how many halvings are attempted. The default value of **53** comes from `log2(10^16) ~ 53`, which is the number of bisection steps needed to resolve a double-precision floating point value to machine epsilon. In practice, the search often converges in far fewer iterations because it stops as soon as the slope flattens out below the convergence threshold, well before the iteration limit is reached.
-
-**Practical guidance:**
-
-| Value | Effect |
-|-------|--------|
-| 10-20 | Faster execution per boundary. May find a slightly sub-optimal smoothing parameter, but the difference is usually negligible for well-behaved meshes. |
-| 53 (default) | Machine-precision search. Guarantees the best possible smoothing parameter for each boundary. |
-| >53 | No additional benefit beyond the default since double-precision arithmetic cannot distinguish values at this resolution. |
-
+Smaller limits can reduce runtime and change the final vertex positions. Increasing the limit has no effect on a search that already converged.
 
 ![](Images/HierarchicalSmooth_max_bisection_iterations.png)
 

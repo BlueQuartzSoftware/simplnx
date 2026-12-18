@@ -496,8 +496,9 @@ double GetObjFn(SmootherType& smth, double feps, const SpMatType& fSmallEye, con
   return (yDeltaD * yDeltaD).sum();
 }
 
-MeshnodeType Smooth(const MeshnodeType& nodesIn, const MatindexType& nFixed, SpMatType& gl, double fThresh = 0.001, int nIter = 53)
+MeshnodeType Smooth(const MeshnodeType& nodesIn, const MatindexType& nFixed, SpMatType& gl, int32 maxIterations)
 {
+  constexpr float64 k_SlopeTolerance = 0.001;
   MatindexType nMobile = Getcomplement(nFixed, static_cast<int>(gl.cols()));
   if(nMobile.size() == 0)
   {
@@ -521,41 +522,34 @@ MeshnodeType Smooth(const MeshnodeType& nodesIn, const MatindexType& nFixed, SpM
 
   SmootherType smth;
 
-  double fEps = 0.5;
-  double fStep = fEps / 2.0;
-  int nCount = 1;
-
-  double fobj1 = GetObjFn(smth, fEps, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
-  double fobj2 = GetObjFn(smth, fEps + fThresh, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
-  double fslope = (fobj2 - fobj1) / fThresh;
-
-  // Adaptive bisection over the smoothing parameter fEps, matching the reference
-  // MATLAB/Python implementation (Smooth.m / HierarchicalSmooth.py):
-  //   - iterate while the objective slope is still steep (|fslope| > fThresh)
-  //   - step fEps in the direction given by the sign of the slope
-  //   - halve the step each iteration (true bisection)
-  while(std::fabs(fslope) > fThresh && nCount < nIter)
+  // Each bisection iteration includes both solves. As in the reference implementation,
+  // the second solve supplies the coordinates returned when the search stops.
+  float64 epsilon = 0.5;
+  float64 step = 0.25;
+  for(int32 iteration = 0; iteration < maxIterations; iteration++)
   {
-    if(fslope > 0.0)
+    const float64 objective = GetObjFn(smth, epsilon, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
+    const float64 probe = GetObjFn(smth, epsilon + k_SlopeTolerance, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
+    const float64 slope = (probe - objective) / k_SlopeTolerance;
+    if(!(std::abs(slope) > k_SlopeTolerance))
     {
-      fEps -= fStep;
-    }
-    else
-    {
-      fEps += fStep;
+      break;
     }
 
-    fStep /= 2.0;
-    fobj1 = GetObjFn(smth, fEps, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
-    fobj2 = GetObjFn(smth, fEps + fThresh, fSmallEye, ltl, ltk, nMobile, yMobile, d, ayIn, yOut);
-    fslope = (fobj2 - fobj1) / fThresh;
-    nCount++;
+    const float64 nextEpsilon = slope > 0.0 ? epsilon - step : epsilon + step;
+    if(nextEpsilon == epsilon)
+    {
+      // Further halvings cannot change the probe, even if the requested limit is large.
+      break;
+    }
+    epsilon = nextEpsilon;
+    step /= 2.0;
   }
 
   return yOut.transpose(); // Nx3 -> 3xN
 }
 
-MeshnodeType SmoothWithType(const MeshnodeType& nodesIn, const std::string& type = "serial", double fThresh = 0.001, int nIter = 53)
+MeshnodeType SmoothWithType(const MeshnodeType& nodesIn, const std::string& type, int32 maxIterations)
 {
   SpMatType lap = Laplacian2D(static_cast<int>(nodesIn.cols()), type);
   std::vector<int> vidx;
@@ -564,7 +558,7 @@ MeshnodeType SmoothWithType(const MeshnodeType& nodesIn, const std::string& type
     vidx = std::vector<int>{0, static_cast<int>(lap.cols() - 1)};
   }
   MatindexType nFixed = Getindex(vidx);
-  return Smooth(nodesIn, nFixed, lap, fThresh, nIter);
+  return Smooth(nodesIn, nFixed, lap, maxIterations);
 }
 
 // ============================================================================
@@ -730,7 +724,7 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
         }
         MatindexType thisFreeBoundaryIdx = Getindex(vtemp);
         MeshnodeType thisFreeBoundary = SliceMeshnodeCols(vs.node_smooth, thisFreeBoundaryIdx);
-        MeshnodeType thisFreeBoundarySmooth = SmoothWithType(thisFreeBoundary, "cyclic");
+        MeshnodeType thisFreeBoundarySmooth = SmoothWithType(thisFreeBoundary, "cyclic", vs.max_iterations);
         Merge(thisFreeBoundarySmooth, vs.node_smooth, thisFreeBoundaryIdx);
         MarkSectionAsComplete(vs, thisFreeBoundaryIdx);
       }
@@ -751,7 +745,7 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
             if(!thisStatus.all())
             {
               MeshnodeType thisTripleLine = SliceMeshnodeCols(vs.node_smooth, thisTripleLineIndex);
-              MeshnodeType thisTripleLineSmoothed = SmoothWithType(thisTripleLine);
+              MeshnodeType thisTripleLineSmoothed = SmoothWithType(thisTripleLine, "serial", vs.max_iterations);
               Merge(thisTripleLineSmoothed, vs.node_smooth, thisTripleLineIndex);
               MarkSectionAsComplete(vs, thisTripleLineIndex);
             }
@@ -783,7 +777,7 @@ Result<> RunHierarchicalSmooth(VolumeSolverData& vs, const std::atomic_bool& sho
         fixed.push_back(i);
       }
     }
-    MeshnodeType boundaryNodeSmooth = Smooth(boundaryNode, Getindex(fixed), gl);
+    MeshnodeType boundaryNodeSmooth = Smooth(boundaryNode, Getindex(fixed), gl, vs.max_iterations);
     Merge(boundaryNodeSmooth, vs.node_smooth, nUniq);
     MarkSectionAsComplete(vs, nUniq);
     boundaryCount++;
