@@ -29,6 +29,19 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidFeatureFlags = -563502;
+constexpr int32 k_InvalidLength = -563503;
+constexpr int32 k_InvalidMinimum = -563504;
+constexpr int32 k_InvalidMaximum = -563505;
+constexpr int32 k_InvalidMean = -563506;
+constexpr int32 k_InvalidStdDeviation = -563509;
+constexpr int32 k_InvalidSummation = -563510;
+constexpr int32 k_InvalidMask = -57315;
+constexpr int32 k_MissingOutput = -57305;
+constexpr int32 k_OutputShapeMismatch = -57306;
+constexpr int32 k_InvalidModeList = -57321;
+constexpr int32 k_InvalidStandardizedOutput = -57322;
+
 #ifdef SIMPLNX_ENABLE_MULTICORE
 /**
  * @brief Checks whether supplied arrays avoid out-of-core storage.
@@ -823,7 +836,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
     auto* array0Ptr = dynamic_cast<DataArray<uint64>*>(arrays[0]);
     if(array0Ptr == nullptr)
     {
-      return MakeErrorResult(-563501, fmt::format("Could not cast 'Length' array at path '{}' to UInt64Array.", inputValues->length_array_name.toString()));
+      return MakeErrorResult(k_InvalidLength, fmt::format("Could not cast 'Length' array at path '{}' to UInt64Array.", inputValues->length_array_name.toString()));
     }
     const auto val = static_cast<uint64>(data.size());
     array0Ptr->initializeTuple(0, val);
@@ -838,7 +851,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
       auto* array1Ptr = dynamic_cast<DataArray<T>*>(arrays[1]);
       if(array1Ptr == nullptr)
       {
-        return MakeErrorResult(-563501, fmt::format("Could not cast 'Minimum' array at path '{}' to the expected type.", inputValues->minimum_array_name.toString()));
+        return MakeErrorResult(k_InvalidMinimum, fmt::format("Could not cast 'Minimum' array at path '{}' to the expected type.", inputValues->minimum_array_name.toString()));
       }
       array1Ptr->initializeTuple(0, minMaxValues.first);
     }
@@ -847,7 +860,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
       auto* array2Ptr = dynamic_cast<DataArray<T>*>(arrays[2]);
       if(array2Ptr == nullptr)
       {
-        return MakeErrorResult(-563501, fmt::format("Could not cast 'Maximum' array at path '{}' to the expected type.", inputValues->maximum_array_name.toString()));
+        return MakeErrorResult(k_InvalidMaximum, fmt::format("Could not cast 'Maximum' array at path '{}' to the expected type.", inputValues->maximum_array_name.toString()));
       }
       array2Ptr->initializeTuple(0, minMaxValues.second);
     }
@@ -862,7 +875,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
       auto* array6Ptr = dynamic_cast<Float32ArrayType*>(arrays[7]);
       if(array6Ptr == nullptr)
       {
-        return MakeErrorResult(-563501, fmt::format("Could not cast 'Summation' array at path '{}' to Float32Array.", inputValues->summation_array_name.toString()));
+        return MakeErrorResult(k_InvalidSummation, fmt::format("Could not cast 'Summation' array at path '{}' to Float32Array.", inputValues->summation_array_name.toString()));
       }
       array6Ptr->initializeTuple(0, sumMeanValues.first);
     }
@@ -871,7 +884,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
       auto* array3Ptr = dynamic_cast<Float32ArrayType*>(arrays[3]);
       if(array3Ptr == nullptr)
       {
-        return MakeErrorResult(-563501, fmt::format("Could not cast 'Mean' array at path '{}' to Float32Array.", inputValues->mean_array_name.toString()));
+        return MakeErrorResult(k_InvalidMean, fmt::format("Could not cast 'Mean' array at path '{}' to Float32Array.", inputValues->mean_array_name.toString()));
       }
       array3Ptr->initializeTuple(0, sumMeanValues.second);
     }
@@ -880,7 +893,7 @@ Result<> FindStatisticsImpl(const ContainerType& data, std::vector<IArray*>& arr
       auto* array5Ptr = dynamic_cast<Float32ArrayType*>(arrays[6]);
       if(array5Ptr == nullptr)
       {
-        return MakeErrorResult(-563501, fmt::format("Could not cast 'Standard Deviation' array at path '{}' to Float32Array.", inputValues->std_deviation_array_name.toString()));
+        return MakeErrorResult(k_InvalidStdDeviation, fmt::format("Could not cast 'Standard Deviation' array at path '{}' to Float32Array.", inputValues->std_deviation_array_name.toString()));
       }
       const float32 val = statistics_calculations::FindStdDeviation(data, sumMeanValues);
       array5Ptr->initializeTuple(0, val);
@@ -945,7 +958,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<BoolArrayType>(inputValues->feature_has_data_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563502, fmt::format("Could not find or cast 'Feature Has Data' array at path '{}' to BoolArray.", inputValues->feature_has_data_array_name.toString()));
+      return MakeErrorResult(k_InvalidFeatureFlags, fmt::format("Could not find or cast 'Feature Has Data' array at path '{}' to BoolArray.", inputValues->feature_has_data_array_name.toString()));
     }
     arrayPtr->fill(false);
   }
@@ -954,7 +967,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<UInt64ArrayType>(inputValues->length_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563503, fmt::format("Could not find or cast 'Length' array at path '{}' to UInt64Array.", inputValues->length_array_name.toString()));
+      return MakeErrorResult(k_InvalidLength, fmt::format("Could not find or cast 'Length' array at path '{}' to UInt64Array.", inputValues->length_array_name.toString()));
     }
     arrayPtr->fill(0ULL);
   }
@@ -963,7 +976,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<InputDataArrayType>(inputValues->minimum_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563504, fmt::format("Could not find or cast 'Minimum' array at path '{}' to the expected type.", inputValues->minimum_array_name.toString()));
+      return MakeErrorResult(k_InvalidMinimum, fmt::format("Could not find or cast 'Minimum' array at path '{}' to the expected type.", inputValues->minimum_array_name.toString()));
     }
     arrayPtr->fill(static_cast<T>(std::numeric_limits<T>::max()));
   }
@@ -972,7 +985,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<InputDataArrayType>(inputValues->maximum_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563505, fmt::format("Could not find or cast 'Maximum' array at path '{}' to the expected type.", inputValues->maximum_array_name.toString()));
+      return MakeErrorResult(k_InvalidMaximum, fmt::format("Could not find or cast 'Maximum' array at path '{}' to the expected type.", inputValues->maximum_array_name.toString()));
     }
     arrayPtr->fill(static_cast<T>(std::numeric_limits<T>::min()));
   }
@@ -981,7 +994,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<Float32ArrayType>(inputValues->mean_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563506, fmt::format("Could not find or cast 'Mean' array at path '{}' to Float32Array.", inputValues->mean_array_name.toString()));
+      return MakeErrorResult(k_InvalidMean, fmt::format("Could not find or cast 'Mean' array at path '{}' to Float32Array.", inputValues->mean_array_name.toString()));
     }
     arrayPtr->fill(0.0F);
   }
@@ -999,7 +1012,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<Float32ArrayType>(inputValues->std_deviation_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563509, fmt::format("Could not find or cast 'Standard Deviation' array at path '{}' to Float32Array.", inputValues->std_deviation_array_name.toString()));
+      return MakeErrorResult(k_InvalidStdDeviation, fmt::format("Could not find or cast 'Standard Deviation' array at path '{}' to Float32Array.", inputValues->std_deviation_array_name.toString()));
     }
     arrayPtr->fill(0.0F);
   }
@@ -1008,7 +1021,7 @@ Result<> InitializeArrays(DataStructure& dataStructure, const ComputeArrayStatis
     auto* arrayPtr = dataStructure.getDataAs<Float32ArrayType>(inputValues->summation_array_name);
     if(arrayPtr == nullptr)
     {
-      return MakeErrorResult(-563510, fmt::format("Could not find or cast 'Summation' array at path '{}' to Float32Array.", inputValues->summation_array_name.toString()));
+      return MakeErrorResult(k_InvalidSummation, fmt::format("Could not find or cast 'Summation' array at path '{}' to Float32Array.", inputValues->summation_array_name.toString()));
     }
     arrayPtr->fill(0.0F);
   }
@@ -1052,7 +1065,7 @@ struct ComputeArrayStatisticsFunctor
       {
         // Direct callers can bypass preflight, so the runtime check returns a usable error.
         const std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues->mask_array_path.toString());
-        return MakeErrorResult(-563501, message);
+        return MakeErrorResult(k_InvalidMask, message);
       }
     }
 
@@ -1149,7 +1162,7 @@ struct ComputeArrayStatisticsByFeatureFunctor
       {
         // Direct callers can bypass preflight, so the runtime check returns a usable error.
         const std::string message = fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues->mask_array_path.toString());
-        return MakeErrorResult(-563508, message);
+        return MakeErrorResult(k_InvalidMask, message);
       }
     }
 
@@ -1276,7 +1289,7 @@ struct ComputeArrayStatisticsByFeatureFunctor
         maskCompare = mask_compare_utilities::InstantiateMaskCompare(dataStructure, inputValues->mask_array_path);
       } catch(const std::out_of_range&)
       {
-        return MakeErrorResult(-563508, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues->mask_array_path.toString()));
+        return MakeErrorResult(k_InvalidMask, fmt::format("Mask Array DataPath does not exist or is not of the correct type (Bool | UInt8) {}", inputValues->mask_array_path.toString()));
       }
     }
 
@@ -1784,12 +1797,12 @@ Result<> WriteStatisticsOutput(DataArray<T>* outputArray, const T* values, usize
 {
   if(outputArray == nullptr)
   {
-    return MakeErrorResult(-57305, fmt::format("ComputeArrayStatistics: required output array '{}' is missing or has the wrong type.", path.toString()));
+    return MakeErrorResult(k_MissingOutput, fmt::format("ComputeArrayStatistics: required output array '{}' is missing or has the wrong type.", path.toString()));
   }
   if(outputArray->getNumberOfTuples() != count || outputArray->getNumberOfComponents() != 1)
   {
-    return MakeErrorResult(-57306, fmt::format("ComputeArrayStatistics: output array '{}' has {} tuples and {} components; expected {} scalar tuples.", path.toString(),
-                                               outputArray->getNumberOfTuples(), outputArray->getNumberOfComponents(), count));
+    return MakeErrorResult(k_OutputShapeMismatch, fmt::format("ComputeArrayStatistics: output array '{}' has {} tuples and {} components; expected {} scalar tuples.", path.toString(),
+                                                              outputArray->getNumberOfTuples(), outputArray->getNumberOfComponents(), count));
   }
   return outputArray->getDataStoreRef().copyFromBuffer(0, nonstd::span<const T>(values, count));
 }
@@ -1843,23 +1856,25 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   auto* standardizedArrayPtr = inputValues.standardize_data ? dataStructure.getDataAs<Float32ArrayType>(inputValues.standardized_array_name) : nullptr;
   if(inputValues.compute_by_index && featureHasDataArrayPtr == nullptr)
   {
-    return MakeErrorResult(-57305, fmt::format("ComputeArrayStatistics: required FeatureHasData output '{}' is missing or has the wrong type.", inputValues.feature_has_data_array_name.toString()));
+    return MakeErrorResult(k_InvalidFeatureFlags,
+                           fmt::format("ComputeArrayStatistics: required FeatureHasData output '{}' is missing or has the wrong type.", inputValues.feature_has_data_array_name.toString()));
   }
   if(inputValues.find_mode)
   {
     if constexpr(std::is_same_v<T, bool>)
     {
-      return MakeErrorResult(-57305, "ComputeArrayStatistics: Boolean input does not support Mode output.");
+      return MakeErrorResult(ComputeArrayStatistics::k_ModeRequiresInteger, "ComputeArrayStatistics: Boolean input does not support Mode output.");
     }
     else if(dataStructure.getDataAs<NeighborList<T>>(inputValues.mode_array_name) == nullptr)
     {
-      return MakeErrorResult(-57305, fmt::format("ComputeArrayStatistics: required Mode output '{}' is missing or has the wrong NeighborList type.", inputValues.mode_array_name.toString()));
+      return MakeErrorResult(k_InvalidModeList,
+                             fmt::format("ComputeArrayStatistics: required Mode output '{}' is missing or has the wrong NeighborList type.", inputValues.mode_array_name.toString()));
     }
   }
   if(inputValues.standardize_data && (standardizedArrayPtr == nullptr || standardizedArrayPtr->getNumberOfTuples() != tupleCount))
   {
-    return MakeErrorResult(-57306, fmt::format("ComputeArrayStatistics: standardized output '{}' is missing, has the wrong type, or does not contain {} tuples.",
-                                               inputValues.standardized_array_name.toString(), tupleCount));
+    return MakeErrorResult(k_InvalidStandardizedOutput, fmt::format("ComputeArrayStatistics: standardized output '{}' is missing, has the wrong type, or does not contain {} tuples.",
+                                                                    inputValues.standardized_array_name.toString(), tupleCount));
   }
 
   std::vector<uint64> lengths(groupCount, 0);
@@ -2624,7 +2639,7 @@ struct StatisticsScanlineFunctor
     {
       return GenerateScanlineStatistics<T, uint8>(dataStructure, inputArray, featureIdsArray, maskArray, layout, inputValues, shouldCancel);
     }
-    return MakeErrorResult(-57315, fmt::format("ComputeArrayStatistics: mask '{}' must have Boolean or UInt8 values.", maskArray->getName()));
+    return MakeErrorResult(k_InvalidMask, fmt::format("ComputeArrayStatistics: mask '{}' must have Boolean or UInt8 values.", maskArray->getName()));
   }
 };
 
@@ -2751,7 +2766,7 @@ Result<> ComputeArrayStatistics::operator()()
   const auto* maskArrayPtr = m_InputValues->use_mask ? m_DataStructure.getDataAs<IDataArray>(m_InputValues->mask_array_path) : nullptr;
   if(m_InputValues->use_mask && (maskArrayPtr == nullptr || (maskArrayPtr->getDataType() != DataType::boolean && maskArrayPtr->getDataType() != DataType::uint8)))
   {
-    return MakeErrorResult(-57315, fmt::format("ComputeArrayStatistics: mask '{}' does not exist or is not Boolean/UInt8.", m_InputValues->mask_array_path.toString()));
+    return MakeErrorResult(k_InvalidMask, fmt::format("ComputeArrayStatistics: mask '{}' does not exist or is not Boolean/UInt8.", m_InputValues->mask_array_path.toString()));
   }
 
   // Discover FeatureId bounds before destination resizing so entry cancellation preserves outputs.

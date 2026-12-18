@@ -2799,3 +2799,66 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Boolean counts remain exac
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: scanline output diagnostics", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  const auto scenario = SelectScanlineInMemoryScenario();
+  if(!scenario.has_value())
+  {
+    return;
+  }
+  // The filter creates the outputs. Exercise the algorithm with a missing or malformed destination after allocation.
+  DataStructure dataStructure;
+  auto* destinationPtr = AttributeMatrix::Create(dataStructure, "Statistics", {1});
+  REQUIRE(destinationPtr != nullptr);
+  auto values = CreateMinimalStatisticsInputValues(DataPath({"Values"}), DataPath({"Statistics"}));
+  auto* inputPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", {2}, {1});
+  REQUIRE(inputPtr != nullptr);
+  inputPtr->fill(1);
+  int32 expected = 0;
+  SECTION("Missing numeric output")
+  {
+    values.find_length = true;
+    expected = -57305;
+  }
+  SECTION("Numeric output with two components")
+  {
+    values.find_length = true;
+    REQUIRE(unit_test::CreateTestDataArray<uint64>(dataStructure, "Length", {1}, {2}, destinationPtr->getId()) != nullptr);
+    expected = -57306;
+  }
+  SECTION("Missing feature flags")
+  {
+    values.find_length = true;
+    values.compute_by_index = true;
+    values.feature_ids_array_path = values.selected_array_path;
+    expected = -563502;
+  }
+  SECTION("Missing mode list")
+  {
+    values.find_mode = true;
+    expected = -57321;
+  }
+  SECTION("Missing standardized values")
+  {
+    values.find_mean = true;
+    values.find_std_deviation = true;
+    values.standardize_data = true;
+    expected = -57322;
+  }
+  const std::atomic_bool shouldCancel = false;
+  unit_test::AlgorithmTestScope scope(*scenario);
+  const auto result = scope.execute([&] { return ComputeArrayStatistics(dataStructure, {}, shouldCancel, &values)(); });
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == expected);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: mode requires integer input", "[SimplnxCore][ComputeArrayStatisticsFilter]")
+{
+  DataStructure dataStructure;
+  REQUIRE(unit_test::CreateTestDataArray<bool>(dataStructure, "Values", {2}, {1}) != nullptr);
+  const auto args = CreateAllStatisticsArguments(DataPath({"Values"}), DataPath({"Statistics"}));
+  const auto result = ComputeArrayStatisticsFilter().preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -57211);
+}
