@@ -14,6 +14,8 @@ This **Filter** generates a **Triangle Geometry** surface mesh from a grid **Geo
 
 **Cell Feature Ids** must have one tuple per cell of the selected Image or Rectilinear Grid Geometry. When **Attempt to Fix Problem Voxels** is on, **Cell Feature Ids** must also be in that geometry's Cell Attribute Matrix because the filter modifies this array in place. When this option is off, **Cell Feature Ids** may be in any Attribute Matrix.
 
+With the same starting **Cell Feature Ids**, settings, and software build, each run makes the same voxel corrections, even when another run processes separate data at the same time.
+
 The resulting mesh is "blocky" because each triangle aligns with a voxel face. To smooth it, apply [Laplacian Smoothing](LaplacianSmoothingFilter.md) afterward -- or, preferably, use [Surface Nets](SurfaceNetsFilter.md), which combines meshing and smoothing in one step.
 
 ![Example Quick Mesh Output](Images/QuickSurface_Output.png)
