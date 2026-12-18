@@ -29,12 +29,16 @@ public:
   CreateStringArrayAction& operator=(CreateStringArrayAction&&) noexcept = delete;
 
   /**
-   * @brief Creates a placeholder with the requested tuple shape during preflight.
-   * Execution initializes every tuple with the supplied string.
-   * On error, the DataStructure is not guaranteed to be consistent.
-   * @param dataStructure The DataStructure to modify
-   * @param mode The mode (Preflight or Execute)
-   * @return Result<> Result with any errors or warnings
+   * @brief Creates the StringArray at the configured path.
+   *
+   * Preflight preserves the tuple shape in an EmptyStringStore. Reading or writing
+   * a string in this placeholder throws. Execution initializes every tuple with
+   * the supplied string.
+   *
+   * @param dataStructure Destination data structure.
+   * @param mode Preflight or execute action mode.
+   * @return An error if the parent is missing, the shape is invalid or insertion fails.
+   * @warning On failure, the data structure may be inconsistent.
    */
   Result<> apply(DataStructure& dataStructure, Mode mode) const override;
 
@@ -45,14 +49,12 @@ public:
   UniquePointerType clone() const override;
 
   /**
-   * @brief Returns the tuple dimensions of the StringArray to be created.
-   * @return const std::vector<usize>&
+   * @return The requested tuple shape.
    */
   const std::vector<usize>& dims() const;
 
   /**
-   * @brief Returns the path of the StringArray to be created.
-   * @return const DataPath&
+   * @return The path of the StringArray to create.
    */
   DataPath path() const;
 
