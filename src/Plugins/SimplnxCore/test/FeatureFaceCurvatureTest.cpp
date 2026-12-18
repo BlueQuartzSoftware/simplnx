@@ -1204,3 +1204,22 @@ TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: multi-feature planes with re
   const bool optionalOutputs = GENERATE(false, true);
   CheckMultiFeatureCurvature(true, optionalOutputs);
 }
+
+TEST_CASE("SimplnxCore::FeatureFaceCurvatureFilter: Negative Feature Face Id", "[SimplnxCore][FeatureFaceCurvatureFilter]")
+{
+  REQUIRE(Application::GetOrCreateInstance() != nullptr);
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceInCore, 1);
+  DataStructure dataStructure;
+  const Arguments args = CreateCurvatureFixture(dataStructure, false, false);
+  // Feature Face Ids index the per-group triangle counts, so -1 has no entry.
+  dataStructure.getDataRefAs<Int32ArrayType>(k_MeshFacePath.createChildPath("Ids"))[4] = -1;
+
+  FeatureFaceCurvatureFilter filter;
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors().front().code == -86300);
+  // The check runs before the filter adds its temporary vertex incidence to the geometry.
+  CHECK(dataStructure.getData(k_MeshGeomPath.createChildPath(TriangleGeom::k_EltsContainingVert)) == nullptr);
+}
