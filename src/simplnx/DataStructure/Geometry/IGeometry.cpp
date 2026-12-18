@@ -223,7 +223,7 @@ std::string IGeometry::LengthUnitToString(LengthUnit unit)
   return "Unknown";
 }
 
-std::optional<IGeometry::IdType> IGeometry::deepCopyOwnedChild(const DataPath& copyPath, DataObject* child)
+std::optional<IGeometry::IdType> IGeometry::deepCopyOwnedChild(const DataPath& copyPath, DataObject* child, CopyMode mode)
 {
   if(child == nullptr)
   {
@@ -234,7 +234,7 @@ std::optional<IGeometry::IdType> IGeometry::deepCopyOwnedChild(const DataPath& c
   // The data map copy reproduces children this geometry parents; anything else is copied here.
   if(!isParentOf(child))
   {
-    const auto dataObjCopy = child->deepCopy(copiedDataPath);
+    child->deepCopy(copiedDataPath, mode);
   }
   return getDataStructureRef().getId(copiedDataPath);
 }

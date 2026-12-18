@@ -1,7 +1,7 @@
 #include "CopyDataObjectAction.hpp"
 
-#include "simplnx/DataStructure/BaseGroup.hpp"
-#include "simplnx/Utilities/DataGroupUtilities.hpp"
+#include "simplnx/Common/StringLiteralFormatting.hpp"
+#include "simplnx/DataStructure/DataStructure.hpp"
 
 #include <fmt/core.h>
 
@@ -21,18 +21,12 @@ CopyDataObjectAction::CopyDataObjectAction(DataPath path, const DataPath& newPat
 
 CopyDataObjectAction::~CopyDataObjectAction() noexcept = default;
 
-std::shared_ptr<DataObject> CopyDataObjectAction::CopyData(DataStructure& dataStructure, const DataPath& sourcePath, const DataPath& destPath)
-{
-  auto* dataPtr = dataStructure.getData(sourcePath);
-  std::shared_ptr<DataObject> copy = dataPtr->deepCopy(destPath);
-  return copy;
-}
-
-Result<> CopyDataObjectAction::apply(DataStructure& dataStructure, Mode /*mode*/) const
+Result<> CopyDataObjectAction::apply(DataStructure& dataStructure, Mode mode) const
 {
   static constexpr StringLiteralType k_Prefix = "CopyDataObjectAction: ";
 
-  if(dataStructure.getData(path()) == nullptr)
+  auto* sourcePtr = dataStructure.getData(path());
+  if(sourcePtr == nullptr)
   {
     return MakeErrorResult(-5100, fmt::format("{}Cannot find data object at path '{}'", k_Prefix, path().toString()));
   }
@@ -41,7 +35,7 @@ Result<> CopyDataObjectAction::apply(DataStructure& dataStructure, Mode /*mode*/
     return MakeErrorResult(-5101, fmt::format("{}Data already exists at path '{}'", k_Prefix, newPath().toString()));
   }
 
-  if(CopyData(dataStructure, path(), newPath()) == nullptr)
+  if(CopyDataObject(*sourcePtr, newPath(), mode) == nullptr)
   {
     return MakeErrorResult(-5102, fmt::format("{}Failed to copy data from '{}' to '{}'", k_Prefix, path().toString(), newPath().toString()));
   }

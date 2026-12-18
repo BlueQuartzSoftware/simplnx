@@ -87,9 +87,10 @@ public:
   /**
    * @brief Creates a deep copy of the AttributeMatrix at a new path.
    * @param copyPath Path for the copy.
+   * @param mode How to copy array values in this object and its descendants.
    * @return Shared pointer to the copy, or null when insertion fails.
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override;
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode mode) override;
 
   /**
    * @brief Creates a shallow copy of the AttributeMatrix.

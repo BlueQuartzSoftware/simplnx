@@ -133,11 +133,11 @@ Result<> IGridGeometry::validate() const
   return result;
 }
 
-void IGridGeometry::copyMembersInto(IGridGeometry& copy, const DataPath& copyPath)
+void IGridGeometry::copyMembersInto(IGridGeometry& copy, const DataPath& copyPath, CopyMode mode)
 {
   IGeometry::copyMembersInto(copy, copyPath);
 
-  copy.m_CellDataId = deepCopyOwnedChild(copyPath, getCellData());
+  copy.m_CellDataId = deepCopyOwnedChild(copyPath, getCellData(), mode);
 }
 
 } // namespace nx::core

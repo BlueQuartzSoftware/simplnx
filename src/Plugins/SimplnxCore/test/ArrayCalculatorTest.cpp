@@ -110,8 +110,8 @@ DataStructure CreateDataStructure()
     num++;
   }
 
-  auto numberArray = mcArray2Ptr->deepCopy(k_NumberArrayPath);
-  auto signArray = mcArray1Ptr->deepCopy(k_SignArrayPath);
+  auto numberArray = mcArray2Ptr->deepCopy(k_NumberArrayPath, DataObject::CopyMode::Full);
+  auto signArray = mcArray1Ptr->deepCopy(k_SignArrayPath, DataObject::CopyMode::Full);
 
   return dataStructure;
 }

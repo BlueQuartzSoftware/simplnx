@@ -103,6 +103,18 @@ protected:
    */
   IDataCreationAction() = default;
 
+  /**
+   * @brief Copies a data object and its descendants for the current action.
+   * @param source Object to copy.
+   * @param destination Path for the new object.
+   * @param mode Preflight creates placeholders. Execute copies the available values.
+   * @return The inserted copy, or nullptr if the object could not be copied.
+   */
+  static std::shared_ptr<DataObject> CopyDataObject(DataObject& source, const DataPath& destination, Mode mode)
+  {
+    return source.deepCopy(destination, mode == Mode::Preflight ? DataObject::CopyMode::MetadataOnly : DataObject::CopyMode::Full);
+  }
+
 private:
   DataPath m_CreatedPath;
 };

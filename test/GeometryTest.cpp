@@ -639,6 +639,10 @@ TEST_CASE("CreateVertexGeometryAction: units and cloning", "[simplnx][CreateVert
   REQUIRE(vertexGeomPtr != nullptr);
   CHECK(vertexGeomPtr->getUnits() == units);
   CHECK(vertexGeomPtr->getNumberOfVertices() == k_NumVertices);
+  if(handling == ArrayHandlingType::Copy)
+  {
+    CHECK(vertexGeomPtr->getVerticesRef().getStoreType() == (mode == IDataAction::Mode::Preflight ? IDataStore::StoreType::Empty : IDataStore::StoreType::InMemory));
+  }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -668,6 +672,30 @@ TEMPLATE_TEST_CASE("Mesh geometry actions preserve length units through cloning"
   CHECK(meshPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
   CHECK(referencedPtr->getUnits() == IGeometry::LengthUnit::Micrometer);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEMPLATE_TEST_CASE("Mesh geometry copy actions use placeholders only in preflight", "[simplnx][GeometryActionCopy]", CreateEdgeGeometryActionType, CreateTriangleGeometryActionType,
+                   CreateTetrahedralGeometryActionType)
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  DataStructure dataStructure;
+  const DataPath source({"Source"});
+  const DataPath copy({"Copy"});
+  const TestType create(source, 1, 4, "Vertex Data", "Element Data", "Vertices", "Elements", IGeometry::LengthUnit::Millimeter);
+  auto created = create.apply(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  const TestType action(copy, source.createChildPath("Vertices"), source.createChildPath("Elements"), "Vertex Data", "Element Data", ArrayHandlingType::Copy, IGeometry::LengthUnit::Millimeter);
+  auto result = action.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  for(const auto* namePtr : {"Vertices", "Elements"})
+  {
+    CAPTURE(namePtr);
+    const auto& original = dataStructure.getDataRefAs<IDataArray>(source.createChildPath(namePtr));
+    const auto& copied = dataStructure.getDataRefAs<IDataArray>(copy.createChildPath(namePtr));
+    CHECK(copied.getTupleShape() == original.getTupleShape());
+    CHECK(copied.getComponentShape() == original.getComponentShape());
+    CHECK(copied.getStoreType() == (mode == IDataAction::Mode::Preflight ? IDataStore::StoreType::Empty : original.getStoreType()));
+  }
 }
 
 TEST_CASE("simplnx::Geometry length unit choice indices", "[simplnx][IGeometry]")
@@ -967,6 +995,39 @@ TEST_CASE("RectGridGeom::setBounds rejects nonfinite bounds", "[simplnx][RectGri
   CHECK(geomPtr->getXBounds() == nullptr);
   CHECK(geomPtr->getYBounds() == nullptr);
   CHECK(geomPtr->getZBounds() == nullptr);
+}
+
+TEST_CASE("CreateRectGridGeometryAction copies bounds values only during execution", "[simplnx][CreateRectGridGeometryAction]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  DataStructure dataStructure;
+  auto* sourcePtr = RectGridGeom::Create(dataStructure, "Source");
+  REQUIRE(sourcePtr != nullptr);
+  sourcePtr->setUnits(IGeometry::LengthUnit::Millimeter);
+  MakeBoundsAxis(dataStructure, sourcePtr, "X", {0.0F, 2.0F});
+  MakeBoundsAxis(dataStructure, sourcePtr, "Y", {0.0F, 3.0F, 4.0F});
+  MakeBoundsAxis(dataStructure, sourcePtr, "Z", {0.0F, 5.0F, 6.0F, 7.0F});
+  const DataPath path({"Copy"});
+  const CreateRectGridGeometryAction action(path, DataPath({"Source", "X"}), DataPath({"Source", "Y"}), DataPath({"Source", "Z"}), "Cell Data", ArrayHandlingType::Copy);
+  auto result = action.apply(dataStructure, mode);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& copy = dataStructure.getDataRefAs<RectGridGeom>(path);
+  CHECK(copy.getDimensions() == SizeVec3Type{1, 2, 3});
+  REQUIRE(copy.getXBounds() != nullptr);
+  REQUIRE(copy.getYBounds() != nullptr);
+  REQUIRE(copy.getZBounds() != nullptr);
+  if(mode == IDataAction::Mode::Preflight)
+  {
+    CHECK(copy.getXBounds()->getStoreType() == IDataStore::StoreType::Empty);
+    CHECK(copy.getYBounds()->getStoreType() == IDataStore::StoreType::Empty);
+    CHECK(copy.getZBounds()->getStoreType() == IDataStore::StoreType::Empty);
+  }
+  else
+  {
+    CHECK(copy.getXBounds()->getValue(1) == 2.0F);
+    CHECK(copy.getYBounds()->getValue(1) == 3.0F);
+    CHECK(copy.getZBounds()->getValue(1) == 5.0F);
+  }
 }
 
 TEST_CASE("CreateRectGridGeometryAction reports invalid input bounds before moving arrays", "[simplnx][CreateRectGridGeometryAction]")

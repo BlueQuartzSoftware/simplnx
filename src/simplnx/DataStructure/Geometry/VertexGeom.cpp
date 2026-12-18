@@ -72,16 +72,16 @@ DataObject* VertexGeom::shallowCopy()
   return new VertexGeom(*this);
 }
 
-std::shared_ptr<DataObject> VertexGeom::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> VertexGeom::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // Don't construct with identifier since it will get created when inserting into data structure
   auto copy = std::shared_ptr<VertexGeom>(new VertexGeom(dataStruct, copyPath.getTargetName()));
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
 
-    INodeGeometry0D::copyMembersInto(*copy, copyPath);
+    INodeGeometry0D::copyMembersInto(*copy, copyPath, mode);
 
     return copy;
   }

@@ -188,9 +188,10 @@ public:
   /**
    * @brief Returns a deep copy of the ScalarData at the specified path.
    * @param copyPath The DataPath where the deep copy will be placed
+   * @param mode Scalars retain their value in both modes.
    * @return Shared pointer to the deep copy
    */
-  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath) override
+  std::shared_ptr<DataObject> deepCopy(const DataPath& copyPath, CopyMode /*mode*/) override
   {
     auto& dataStruct = *getDataStructure();
     if(dataStruct.containsData(copyPath))

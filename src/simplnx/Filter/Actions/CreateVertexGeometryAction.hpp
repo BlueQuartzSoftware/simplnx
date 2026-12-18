@@ -75,7 +75,7 @@ public:
   /**
    * @brief Creates and configures the VertexGeom.
    * @param dataStructure Destination data structure.
-   * @param mode Preflight or execute action mode.
+   * @param mode Preflight creates placeholders for new and copied arrays. Execute materializes their values.
    * @return Validation, allocation, or reparenting errors.
    *
    * Copy, Move, and Reference preserve the supplied vertex-array storage.
@@ -131,7 +131,7 @@ public:
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
     {
-      std::shared_ptr<DataObject> copy = verticesPtr->deepCopy(getCreatedPath().createChildPath(m_SharedVertexListName));
+      std::shared_ptr<DataObject> copy = CopyDataObject(*verticesPtr, getCreatedPath().createChildPath(m_SharedVertexListName), mode);
       const auto vertexArray = std::dynamic_pointer_cast<Float32ArrayType>(copy);
 
       vertexGeomPtr->setVertices(*vertexArray);

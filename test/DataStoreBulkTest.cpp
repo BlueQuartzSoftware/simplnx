@@ -555,7 +555,7 @@ TEST_CASE("DataArray deepCopy does not insert a destination after a source bulk-
   REQUIRE(sourceArrayPtr != nullptr);
 
   const DataPath copyPath({"Copy"});
-  REQUIRE(sourceArrayPtr->deepCopy(copyPath) == nullptr);
+  REQUIRE(sourceArrayPtr->deepCopy(copyPath, DataObject::CopyMode::Full) == nullptr);
   REQUIRE_FALSE(dataStructure.containsData(copyPath));
   REQUIRE(dataStructure.getDataAs<DataArray<int32>>(copyPath) == nullptr);
   REQUIRE(sourceStore->m_bulk_read_calls == 1);

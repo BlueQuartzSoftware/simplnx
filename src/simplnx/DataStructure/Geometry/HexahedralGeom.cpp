@@ -68,17 +68,17 @@ DataObject* HexahedralGeom::shallowCopy()
   return new HexahedralGeom(*this);
 }
 
-std::shared_ptr<DataObject> HexahedralGeom::deepCopy(const DataPath& copyPath)
+std::shared_ptr<DataObject> HexahedralGeom::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
   auto& dataStruct = getDataStructureRef();
   // Construct without an identifier because insertion creates it.
   auto copy = std::shared_ptr<HexahedralGeom>(new HexahedralGeom(dataStruct, copyPath.getTargetName()));
   if(!dataStruct.containsData(copyPath) && dataStruct.insert(copy, copyPath.getParent()))
   {
-    auto dataMapCopy = getDataMap().deepCopy(copyPath);
+    getDataMap().deepCopy(copyPath, mode);
 
-    INodeGeometry3D::copyMembersInto(*copy, copyPath);
-    copy->setPolyhedronListId(deepCopyOwnedChild(copyPath, getPolyhedra()));
+    INodeGeometry3D::copyMembersInto(*copy, copyPath, mode);
+    copy->setPolyhedronListId(deepCopyOwnedChild(copyPath, getPolyhedra(), mode));
     copy->setElementContainingVertId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltsContainingVert));
     copy->setElementNeighborsId(adoptCopiedChild<ElementDynamicListType>(copyPath, k_EltNeighbors));
     copy->setElementCentroidsId(adoptCopiedChild<Float32ArrayType>(copyPath, k_EltCentroids));
