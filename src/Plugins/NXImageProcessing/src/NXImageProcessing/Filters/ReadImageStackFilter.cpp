@@ -143,7 +143,8 @@ Parameters ReadImageStackFilter::parameters() const
   params.insertLinkableParameter(
       std::make_unique<BoolParameter>(k_ConvertToGrayScale_Key, "Convert To GrayScale", "The filter will show an error if the images are already in grayscale format", false));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_ColorWeights_Key, "Color Weighting", "RGB weights for the grayscale conversion using the luminosity algorithm.",
-                                                             std::vector<float32>{0.2125f, 0.7154f, 0.0721f}, std::vector<std::string>({"Red", "Green", "Blue"})));
+                                                             std::vector<float32>{0.2125f, 0.7154f, 0.0721f}, std::vector<std::string>({"Red", "Green", "Blue"}),
+                                                             VectorFloat32ParameterType::BoundsType::NonNegative()));
   params.insertLinkableParameter(
       std::make_unique<ChoicesParameter>(k_ImageTransformChoice_Key, "Flip Slice", "Operation that is performed on each slice. 0=None, 1=Flip about X, 2=Flip about Y", 0, k_SliceOperationChoices));
 
@@ -401,6 +402,13 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
     grayscaleInputValues.color_channel = 0;
     grayscaleInputValues.input_data_array_paths = {imageDataPath};
     grayscaleInputValues.output_array_prefix = "grayscale_";
+    auto weightsResult = PreflightLuminosityWeights(colorWeights);
+    if(weightsResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(weightsResult))};
+    }
+    auto& weightValues = weightsResult.value();
+    preflightUpdatedValues.insert(preflightUpdatedValues.end(), weightValues.begin(), weightValues.end());
     PreflightResult grayscaleImageResult = PreflightColorToGrayScale(tmpDs, grayscaleInputValues);
     if(grayscaleImageResult.output_actions.invalid())
     {

@@ -52,6 +52,11 @@ independent geometries positioned at their montage coordinates.
   Single-component tiles skip grayscale conversion.
   RGB and RGBA tiles with other data types are imported without grayscale
   conversion, and the filter reports a warning.
+  Each weight must be finite and nonnegative. When at least one tile uses
+  grayscale conversion, at least one weight must be greater than zero. The
+  filter divides the weights by their sum. When the sum is within about 0.000000119
+  of 1.0, it uses the entered weights unchanged. Otherwise, preflight
+  shows the normalized weights and the entered sum.
 - **Set Image Data Type**: casts every imported tile array to `uint8`,
   `uint16`, or `uint32`.
 

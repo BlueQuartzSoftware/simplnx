@@ -9,35 +9,71 @@
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageIntegerConversion.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 
 #include <fmt/format.h>
 #include <nonstd/span.hpp>
 
 #include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <utility>
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_ZeroLuminosityWeights = -10715;
+
+float64 SumLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights)
+{
+  // Float64 holds the sum of any three finite Float32 weights without overflow.
+  return static_cast<float64>(weights[0]) + static_cast<float64>(weights[1]) + static_cast<float64>(weights[2]);
+}
+
+bool NeedsLuminosityNormalization(float64 sum)
+{
+  return std::abs(sum - 1.0) > static_cast<float64>(std::numeric_limits<float32>::epsilon());
+}
+
+FloatVec3Type NormalizeLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights, float64 sum)
+{
+  if(!NeedsLuminosityNormalization(sum))
+  {
+    return {weights};
+  }
+  return {static_cast<float32>(weights[0] / sum), static_cast<float32>(weights[1] / sum), static_cast<float32>(weights[2] / sum)};
+}
+
+uint8 ConvertWeightedGray(float32 value)
+{
+  return image_processing::detail::SaturateCastFromDouble<uint8>(static_cast<float64>(roundf(value)));
+}
+} // namespace
+
+Result<std::vector<IFilter::PreflightValue>> nx::core::PreflightLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights)
+{
+  const float64 sum = SumLuminosityWeights(weights);
+  if(sum == 0.0)
+  {
+    return MakeErrorResult<std::vector<IFilter::PreflightValue>>(k_ZeroLuminosityWeights, "At least one Color Weighting value must be greater than zero.");
+  }
+  std::vector<IFilter::PreflightValue> values;
+  if(NeedsLuminosityNormalization(sum))
+  {
+    const auto normalized = NormalizeLuminosityWeights(weights, sum);
+    values.push_back({.name = "Normalized Color Weighting", .value = fmt::format("R={}, G={}, B={} (the entered weights sum to {})", normalized[0], normalized[1], normalized[2], sum)});
+  }
+  return {std::move(values)};
+}
+
 IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues)
 {
   Result<OutputActions> resultOutputActions;
   std::vector<IFilter::PreflightValue> preflightUpdatedValues;
-
-  if(inputValues.conversion_algorithm == to_underlying(ConvertColorToGrayScale::ConversionType::Luminosity))
-  {
-    if(inputValues.color_weights[0] < 0.0F || inputValues.color_weights[1] < 0.0F || inputValues.color_weights[2] < 0.0F)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-10704, "One or more of the Color Weight values is negative. All weights must be zero or positive.")};
-    }
-
-    const float colorWeightSum = inputValues.color_weights[0] + inputValues.color_weights[1] + inputValues.color_weights[2];
-    if(colorWeightSum < .9800 || colorWeightSum > 1.02)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-10704, fmt::format("Color Weight values should sum up to 1.0. Current sum is {}", colorWeightSum))};
-    }
-  }
 
   if(inputValues.input_data_array_paths.empty())
   {
@@ -77,7 +113,6 @@ IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};
 }
-
 namespace
 {
 // RGB input and grayscale output buffers stay fixed at 65,536 tuples.
@@ -108,23 +143,20 @@ public:
   LuminosityImpl& operator=(LuminosityImpl&&) = delete;
   ~LuminosityImpl() = default;
 
-  // Convert through int32 before uint8. C 6.3.1.4 defines the floating-point
-  // conversion step.
   void convert(size_t start, size_t end) const
   {
     for(size_t i = start; i < end; i++)
     {
       if constexpr(BoundsCheckV)
       {
-        auto temp = static_cast<int32>(roundf((m_ImageData.at(m_NumComp * i) * m_ColorWeights.getX()) + (m_ImageData.at(m_NumComp * i + 1) * m_ColorWeights.getY()) +
-                                              (m_ImageData.at(m_NumComp * i + 2) * m_ColorWeights.getZ())));
-        m_FlatImageData.setValue(i, static_cast<uint8>(temp));
+        const auto value =
+            (m_ImageData.at(m_NumComp * i) * m_ColorWeights.getX()) + (m_ImageData.at(m_NumComp * i + 1) * m_ColorWeights.getY()) + (m_ImageData.at(m_NumComp * i + 2) * m_ColorWeights.getZ());
+        m_FlatImageData.setValue(i, ConvertWeightedGray(value));
       }
       else
       {
-        auto temp = static_cast<int32>(
-            roundf((m_ImageData[m_NumComp * i] * m_ColorWeights.getX()) + (m_ImageData[m_NumComp * i + 1] * m_ColorWeights.getY()) + (m_ImageData[m_NumComp * i + 2] * m_ColorWeights.getZ())));
-        m_FlatImageData.setValue(i, static_cast<uint8>(temp));
+        const auto value = (m_ImageData[m_NumComp * i] * m_ColorWeights.getX()) + (m_ImageData[m_NumComp * i + 1] * m_ColorWeights.getY()) + (m_ImageData[m_NumComp * i + 2] * m_ColorWeights.getZ());
+        m_FlatImageData.setValue(i, ConvertWeightedGray(value));
       }
     }
   }
@@ -263,9 +295,9 @@ public:
       const usize componentOffset = tupleIndex * m_NumComponents;
       if constexpr(ConversionV == ConvertColorToGrayScale::ConversionType::Luminosity || ConversionV == ConvertColorToGrayScale::ConversionType::Average)
       {
-        const auto value = static_cast<int32>(
-            roundf((m_InputData[componentOffset] * m_ColorWeights.getX()) + (m_InputData[componentOffset + 1] * m_ColorWeights.getY()) + (m_InputData[componentOffset + 2] * m_ColorWeights.getZ())));
-        m_OutputData[tupleIndex] = static_cast<uint8>(value);
+        const auto value =
+            (m_InputData[componentOffset] * m_ColorWeights.getX()) + (m_InputData[componentOffset + 1] * m_ColorWeights.getY()) + (m_InputData[componentOffset + 2] * m_ColorWeights.getZ());
+        m_OutputData[tupleIndex] = ConvertWeightedGray(value);
       }
       else if constexpr(ConversionV == ConvertColorToGrayScale::ConversionType::Lightness)
       {
@@ -570,9 +602,8 @@ private:
     for(usize tupleIndex = 0; tupleIndex < tupleCount; tupleIndex++)
     {
       const usize componentOffset = tupleIndex * numComponents;
-      const auto value = static_cast<int32>(
-          roundf((inputBuffer[componentOffset] * colorWeights.getX()) + (inputBuffer[componentOffset + 1] * colorWeights.getY()) + (inputBuffer[componentOffset + 2] * colorWeights.getZ())));
-      outputBuffer[tupleIndex] = static_cast<uint8>(value);
+      const auto value = (inputBuffer[componentOffset] * colorWeights.getX()) + (inputBuffer[componentOffset + 1] * colorWeights.getY()) + (inputBuffer[componentOffset + 2] * colorWeights.getZ());
+      outputBuffer[tupleIndex] = ConvertWeightedGray(value);
     }
   }
 
@@ -600,32 +631,35 @@ const std::atomic_bool& ConvertColorToGrayScale::getCancel()
   return m_ShouldCancel;
 }
 
-Result<> ConvertColorToGrayScale::operator()()
+namespace
 {
-  if(m_InputValues->output_data_array_paths.size() != m_InputValues->input_data_array_paths.size())
+Result<> ExecuteGrayScaleConversion(DataStructure& dataStructure, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
+                                    const ConvertColorToGrayScaleInputValues& inputValues)
+{
+  if(inputValues.output_data_array_paths.size() != inputValues.input_data_array_paths.size())
   {
-    return MakeErrorResult(-10706, fmt::format("Grayscale conversion needs one output path for each input path. Input paths: {}. Output paths: {}.", m_InputValues->input_data_array_paths.size(),
-                                               m_InputValues->output_data_array_paths.size()));
+    return MakeErrorResult(-10706, fmt::format("Grayscale conversion needs one output path for each input path. Input paths: {}. Output paths: {}.", inputValues.input_data_array_paths.size(),
+                                               inputValues.output_data_array_paths.size()));
   }
 
-  auto outputPathIter = m_InputValues->output_data_array_paths.begin();
-  for(const auto& arrayPath : m_InputValues->input_data_array_paths)
+  const auto conversionType = static_cast<ConvertColorToGrayScale::ConversionType>(inputValues.conversion_algorithm);
+  const FloatVec3Type colorWeights =
+      conversionType == ConvertColorToGrayScale::ConversionType::Luminosity ? NormalizeLuminosityWeights(inputValues.color_weights, SumLuminosityWeights(inputValues.color_weights)) : FloatVec3Type{};
+  auto outputPathIter = inputValues.output_data_array_paths.begin();
+  for(const auto& arrayPath : inputValues.input_data_array_paths)
   {
-    m_MessageHandler.sendInfoMessage(fmt::format("Converting data '{}'", arrayPath.toString()));
+    messageHandler.sendInfoMessage(fmt::format("Converting data '{}'", arrayPath.toString()));
 
-    if(getCancel())
+    if(shouldCancel)
     {
       break;
     }
-    const auto& inputColorArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(arrayPath);
-    auto& outputGrayArray = m_DataStructure.getDataRefAs<UInt8ArrayType>(*outputPathIter);
+    const auto& inputColorArray = dataStructure.getDataRefAs<UInt8ArrayType>(arrayPath);
+    auto& outputGrayArray = dataStructure.getDataRefAs<UInt8ArrayType>(*outputPathIter);
     const auto& inputColorData = inputColorArray.getDataStoreRef();
     auto& outputGrayData = outputGrayArray.getDataStoreRef();
-    const auto conversionType = static_cast<ConversionType>(m_InputValues->conversion_algorithm);
-    const FloatVec3Type colorWeights = m_InputValues->color_weights;
-
     Result<> result = DispatchAlgorithm<ConvertColorToGrayScaleDirect, ConvertColorToGrayScaleScanline>({&inputColorArray, &outputGrayArray}, inputColorData, outputGrayData, conversionType,
-                                                                                                        colorWeights, m_InputValues->color_channel, m_ShouldCancel);
+                                                                                                        colorWeights, inputValues.color_channel, shouldCancel);
     if(result.invalid())
     {
       return result;
@@ -634,6 +668,12 @@ Result<> ConvertColorToGrayScale::operator()()
   }
 
   return {};
+}
+} // namespace
+
+Result<> ConvertColorToGrayScale::operator()()
+{
+  return ExecuteGrayScaleConversion(m_DataStructure, m_MessageHandler, m_ShouldCancel, *m_InputValues);
 }
 
 Result<> nx::core::ConvertColorToGrayScaleArrays(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,

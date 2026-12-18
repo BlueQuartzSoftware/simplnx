@@ -76,7 +76,7 @@ public:
 
   /**
    * @brief Converts selected RGB arrays to grayscale arrays.
-   * @return Error for unequal input/output path counts or from the selected conversion, or success after cancellation.
+   * @return Error for unequal path counts or a conversion failure.
    *
    * The Direct path does not test cancellation within an array. The Scanline path checks before each chunk.
    */
@@ -95,18 +95,28 @@ private:
  * @brief Plans grayscale output arrays without a plugin dependency.
  * @param dataStructure Contains the selected input arrays.
  * @param inputValues Contains conversion settings and output naming settings.
+ * @pre Luminosity weights contain exactly three finite, nonnegative values with a positive sum.
  * @return Output actions or a validation error.
  * RGB modes require at least 3 components. Single-channel mode requires a valid component index.
  */
 SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues);
 
 /**
+ * @brief Validates the combined luminosity weights and describes any normalization.
+ * @param weights Contains the red, green, and blue weights.
+ * @pre The weights contain exactly three finite, nonnegative values.
+ * @return A preflight value when normalization is needed, or an error when all weights are zero.
+ */
+SIMPLNX_EXPORT Result<std::vector<IFilter::PreflightValue>> PreflightLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights);
+
+/**
  * @brief Converts selected arrays without a plugin dependency.
  * @param dataStructure Contains the input and output arrays.
- * @param inputValues Contains conversion settings and array paths.
+ * @param inputValues Contains validated conversion settings and array paths.
  * @param messageHandler Receives algorithm messages.
  * @param shouldCancel Stops conversion when the value is true.
- * @return An error if explicit input/output path counts differ or a bulk datastore operation fails.
+ * @pre Luminosity weights contain three finite, nonnegative values with a positive sum.
+ * @return An error for unequal path counts or a data-store failure.
  */
 SIMPLNX_EXPORT Result<> ConvertColorToGrayScaleArrays(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
                                                       const std::atomic_bool& shouldCancel);
