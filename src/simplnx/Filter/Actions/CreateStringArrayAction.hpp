@@ -6,7 +6,7 @@
 namespace nx::core
 {
 /**
- * @brief Action for creating DataArrays in a DataStructure
+ * @brief Creates a StringArray in a DataStructure.
  */
 class SIMPLNX_EXPORT CreateStringArrayAction : public IDataCreationAction
 {
@@ -29,8 +29,9 @@ public:
   CreateStringArrayAction& operator=(CreateStringArrayAction&&) noexcept = delete;
 
   /**
-   * @brief Applies this action's change to the given DataStructure in the given mode.
-   * Returns any warnings/errors. On error, DataStructure is not guaranteed to be consistent.
+   * @brief Creates a placeholder with the requested tuple shape during preflight.
+   * Execution initializes every tuple with the supplied string.
+   * On error, the DataStructure is not guaranteed to be consistent.
    * @param dataStructure The DataStructure to modify
    * @param mode The mode (Preflight or Execute)
    * @return Result<> Result with any errors or warnings
@@ -44,13 +45,13 @@ public:
   UniquePointerType clone() const override;
 
   /**
-   * @brief Returns the dimensions of the DataArray to be created.
+   * @brief Returns the tuple dimensions of the StringArray to be created.
    * @return const std::vector<usize>&
    */
   const std::vector<usize>& dims() const;
 
   /**
-   * @brief Returns the path of the DataArray to be created.
+   * @brief Returns the path of the StringArray to be created.
    * @return const DataPath&
    */
   DataPath path() const;
