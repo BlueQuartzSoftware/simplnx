@@ -20,6 +20,12 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_NegativeColorWeight = -10704;
+constexpr int32 k_InvalidColorWeightSum = -10714;
+} // namespace
+
 IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues)
 {
   Result<OutputActions> resultOutputActions;
@@ -29,13 +35,13 @@ IFilter::PreflightResult nx::core::PreflightColorToGrayScale(const DataStructure
   {
     if(inputValues.color_weights[0] < 0.0F || inputValues.color_weights[1] < 0.0F || inputValues.color_weights[2] < 0.0F)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-10704, "One or more of the Color Weight values is negative. All weights must be zero or positive.")};
+      return {.output_actions = MakeErrorResult<OutputActions>(k_NegativeColorWeight, "One or more of the Color Weight values is negative. All weights must be zero or positive.")};
     }
 
     const float colorWeightSum = inputValues.color_weights[0] + inputValues.color_weights[1] + inputValues.color_weights[2];
     if(colorWeightSum < .9800 || colorWeightSum > 1.02)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-10704, fmt::format("Color Weight values should sum up to 1.0. Current sum is {}", colorWeightSum))};
+      return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidColorWeightSum, fmt::format("Color Weight values should sum up to 1.0. Current sum is {}", colorWeightSum))};
     }
   }
 

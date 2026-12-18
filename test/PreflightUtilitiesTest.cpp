@@ -173,3 +173,17 @@ TEST_CASE("simplnx::PreflightColorToGrayScale: rejects arrays with no components
   REQUIRE(message.find("Select an array with at least one component.") != std::string::npos);
   REQUIRE(message.find("from 0 to") == std::string::npos);
 }
+
+TEST_CASE("simplnx::PreflightColorToGrayScale: distinguish negative weights from an invalid sum", "[simplnx][PreflightColorToGrayScale]")
+{
+  const bool negative = GENERATE(false, true);
+  DataStructure dataStructure;
+  REQUIRE(UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "RGB", {1}, {3}) != nullptr);
+  ConvertColorToGrayScaleInputValues values{};
+  values.conversion_algorithm = to_underlying(ConvertColorToGrayScale::ConversionType::Luminosity);
+  values.input_data_array_paths = {DataPath({"RGB"})};
+  values.color_weights = {negative ? -0.25F : 0.25F, 0.5F, 0.75F};
+  const auto result = PreflightColorToGrayScale(dataStructure, values);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == (negative ? -10704 : -10714));
+}
