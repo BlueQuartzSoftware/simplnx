@@ -4,6 +4,8 @@
 #include "ImageMetadataImport.hpp"
 
 #include "simplnx/Common/Aliases.hpp"
+#include "simplnx/Common/AtomicFile.hpp"
+#include "simplnx/Common/FileReplacement.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Core/Application.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
@@ -2934,31 +2936,90 @@ Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline
   return WriteDataStructure(fileWriter, dataStructure, options);
 }
 
+namespace
+{
+constexpr int32 k_WriteCancelledError = -1;
+constexpr int32 k_XdmfReplacementError = -78500;
+
+/**
+ * @brief Creates an HDF5 file at path, writes the DREAM3D content into it and closes it.
+ *
+ * HDF5 truncates an existing file at path when it creates the new one. A caller that must keep the existing file
+ * until the write succeeds passes a staged path.
+ */
+Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, const hdf5::DataStructureWriter::WriteOptions& options)
+{
+  auto fileWriter = hdf5::H5FileIO::WriteFile(path);
+  if(!fileWriter.isValid())
+  {
+    return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path '{}'", path));
+  }
+
+  auto result = dream3d::WriteFile(fileWriter, pipeline, dataStructure, options);
+  return MergeResults(std::move(result), fileWriter.close());
+}
+} // namespace
+
 Result<> dream3d::WriteFile(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf)
 {
   return WriteFile(path, dataStructure, pipeline, writeXdmf, nx::core::hdf5::DataStructureWriter::WriteOptions{});
 }
 
 Result<> dream3d::WriteFile(const std::filesystem::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, bool writeXdmf,
-                            const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+                            const nx::core::hdf5::DataStructureWriter::WriteOptions& options, const std::atomic_bool* shouldCancel)
 {
-  auto fileWriter = nx::core::hdf5::H5FileIO::WriteFile(path);
-  if(!fileWriter.isValid())
+  // Write both files beside the destination first. The existing files change only after every write succeeded.
+  auto atomicFileResult = AtomicFile::Create(path);
+  if(atomicFileResult.invalid())
   {
-    return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path '{}'", path));
+    return ConvertResult(std::move(atomicFileResult));
   }
+  AtomicFile atomicFile = std::move(atomicFileResult.value());
+  const fs::path stagedPath = atomicFile.tempFilePath();
 
-  auto result = WriteFile(fileWriter, pipeline, dataStructure, options);
-  result = MergeResults(std::move(result), fileWriter.close());
+  auto result = WriteDream3dFileInPlace(stagedPath, dataStructure, pipeline, options);
   if(result.invalid())
   {
     return result;
   }
 
+  // The staged file has the destination's file name, so the XDMF references stay valid after the commit.
+  const fs::path stagedSidecar = fs::path(stagedPath).replace_extension(".xdmf");
   if(writeXdmf)
   {
-    fs::path xdmfFilePath = fs::path(path).replace_extension(".xdmf");
-    return MergeResults(std::move(result), WriteXdmf(xdmfFilePath, dataStructure, fmt::format("{}", path.filename())));
+    result = MergeResults(std::move(result), WriteXdmf(stagedSidecar, dataStructure, fmt::format("{}", path.filename())));
+    if(result.invalid())
+    {
+      return result;
+    }
+  }
+
+  if(shouldCancel != nullptr && *shouldCancel)
+  {
+    return MakeErrorResult(k_WriteCancelledError, "Filter cancelled");
+  }
+
+  auto commitResult = atomicFile.commit();
+  if(commitResult.invalid())
+  {
+    return MergeResults(std::move(result), std::move(commitResult));
+  }
+
+  if(writeXdmf)
+  {
+    const fs::path sidecar = fs::path(path).replace_extension(".xdmf");
+    const auto outcome = InstallReplacementFile(stagedSidecar, sidecar);
+    if(outcome.error)
+    {
+      const std::string_view recoveryAdvice = outcome.retries_exhausted ? "The .xdmf file may be open in another program, or you may not have permission to replace it. "
+                                                                          "Close programs that use the .xdmf file and save again." :
+                                                                          "The .xdmf file or the output folder may be read-only, or you may not have permission to replace the file. "
+                                                                          "Fix any read-only settings or permissions and save again.";
+      const auto message = fmt::format("The .dream3d file '{}' was saved. Its .xdmf file '{}' could not be saved. "
+                                       "An existing .xdmf file at that path may not match the new .dream3d file. {} {}",
+                                       path, sidecar, recoveryAdvice, DescribeFileReplacementSystemError(outcome));
+      return MergeResults(std::move(result), MakeErrorResult(k_XdmfReplacementError, message));
+    }
   }
 
   return result;
@@ -2987,8 +3048,8 @@ Result<> dream3d::WriteRecoveryFile(const fs::path& path, const DataStructure& d
   }
 
   // Full recovery delegates OOC placeholder metadata to registered recovery writers.
-  // Without one, WriteFile serializes in-core arrays normally.
-  return WriteFile(path, dataStructure, pipeline, false);
+  // Without one, the writer serializes in-core arrays normally. The caller stages the recovery file.
+  return WriteDream3dFileInPlace(path, dataStructure, pipeline, {});
 }
 
 Result<std::optional<fs::path>> dream3d::ReadUserDataFilePathAttribute(const fs::path& recoveryFilePath)

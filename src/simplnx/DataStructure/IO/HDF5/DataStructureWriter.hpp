@@ -86,7 +86,8 @@ public:
    * @param dataStructure Source data structure.
    * @param filepath Destination file path.
    * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
-   * @post Replaces an existing file at filepath before creation.
+   * @post An existing file at filepath is truncated when the new file is created. dream3d::WriteFile() with a path
+   * keeps the existing file until the write succeeded.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath);
 
@@ -96,7 +97,8 @@ public:
    * @param filepath Destination file path.
    * @param options Dataset encoding options.
    * @return File-creation, write or close errors. -20620 or -20623 means the file did not close.
-   * @post Replaces an existing file at filepath before creation.
+   * @post An existing file at filepath is truncated when the new file is created. dream3d::WriteFile() with a path
+   * keeps the existing file until the write succeeded.
    */
   static Result<> WriteFile(const DataStructure& dataStructure, const std::filesystem::path& filepath, const WriteOptions& options);
 

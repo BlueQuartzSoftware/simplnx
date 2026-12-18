@@ -107,19 +107,6 @@ void H5FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
 H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 {
   const std::string pathText = filepath.string();
-  // Filesystem calls do not use HDF5. Keep them outside the HDF5 critical section.
-  if(std::filesystem::exists(filepath))
-  {
-    try
-    {
-      std::filesystem::remove(filepath);
-    } catch(const std::exception& e)
-    {
-      std::string msg = fmt::format("Failed to remove file at path '{}'. Error: '{}'", filepath, e.what());
-      std::cout << msg << '\n';
-    }
-  }
-
   H5FileIO file;
   file.setFilePath(filepath);
   {

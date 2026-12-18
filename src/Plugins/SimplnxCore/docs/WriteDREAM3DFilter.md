@@ -51,6 +51,8 @@ Enabling XDMF costs almost nothing (the file is small and fast to write) and is 
 
 The filter checks that any requested XDMF file opens, writes and closes.
 
+The filter writes the new files in a temporary folder beside the output file. It replaces an existing `.dream3d` file only after the new `.dream3d` file, and any requested `.xdmf` file, were written completely. If the filter fails or is canceled before that, the existing files are not changed. The output folder needs room for the new files while the old ones still exist.
+
 If the filter reports error `-78500`, it saved the `.dream3d` file and could not save its `.xdmf` file.
 An existing `.xdmf` file at that path may not match the new `.dream3d` file.
 

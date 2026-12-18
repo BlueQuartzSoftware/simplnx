@@ -41,11 +41,14 @@ public:
   static H5FileIO ReadFile(const std::filesystem::path& filepath);
 
   /**
-   * @brief Replaces an existing path and creates a new HDF5 file.
-   * @param filepath Identifies the file to replace or create.
+   * @brief Creates a new HDF5 file, replacing any file at the path.
+   * @param filepath Identifies the file to create or replace.
    * @return Valid wrapper on success, or an invalid wrapper on failure.
    *
-   * Filesystem removal occurs before HDF5 creation and is not recoverable through this API.
+   * The existing file is not removed first. HDF5 truncates it when it creates the new file, so an existing file
+   * survives a failure to open the path for writing, but not a failure after that. To keep the existing file until
+   * the new one is complete, write to the temporary path of an AtomicFile and commit it, as the path overloads of
+   * dream3d::WriteFile() do.
    */
   static H5FileIO WriteFile(const std::filesystem::path& filepath);
 

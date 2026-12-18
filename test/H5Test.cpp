@@ -29,8 +29,8 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIOInternal.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
@@ -41,6 +41,7 @@
 #include "simplnx/UnitTest/HDF5DatasetProbe.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 
+#include "DelayVfd.hpp"
 #include "GeometryTestUtilities.hpp"
 
 #include <algorithm>
@@ -53,12 +54,14 @@
 
 #include <hdf5.h>
 
+#include <atomic>
 #include <fstream>
 #include <iterator>
 #include <mutex>
 #include <numeric>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -2250,7 +2253,7 @@ TEST_CASE("DataStructureWriter: an object written after a NeighborList keeps its
   CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/A_Lists/" + counts, "/DataStructure/Z_Copy/" + counts));
 }
 
-TEST_CASE("DREAM3D::WriteFile reports XDMF open, write and close failures", "[simplnx][DREAM3D][Xdmf]")
+TEST_CASE("DREAM3D::WriteXdmf reports open, write and close failures", "[simplnx][DREAM3D][Xdmf]")
 {
   Application::GetOrCreateInstance();
   const auto directory = GetDataDir() / Uuid::GenerateV4().str();
@@ -2259,7 +2262,6 @@ TEST_CASE("DREAM3D::WriteFile reports XDMF open, write and close failures", "[si
     std::error_code error;
     fs::remove_all(directory, error);
   });
-  const auto path = directory / "output.dream3d";
   const auto sidecar = directory / "output.xdmf";
   int32 expected = 0;
   SECTION("open")
@@ -2278,12 +2280,141 @@ TEST_CASE("DREAM3D::WriteFile reports XDMF open, write and close failures", "[si
     expected = -6064;
   }
 
-  const auto result = dream3d::WriteFile(path, DataStructure{}, Pipeline{}, true);
+  const auto result = dream3d::WriteXdmf(sidecar, DataStructure{}, "output.dream3d");
   SIMPLNX_RESULT_REQUIRE_INVALID(result);
   REQUIRE(result.errors().size() == 1);
   CHECK(result.errors().front().code == expected);
   CHECK_THAT(result.errors().front().message, Catch::Matchers::Contains("output.xdmf"));
-  CHECK(hdf5::H5FileIO::ReadFile(path).isValid());
+}
+
+namespace
+{
+std::string ReadFileText(const fs::path& path)
+{
+  std::ifstream input(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+void WriteFileText(const fs::path& path, std::string_view text)
+{
+  std::ofstream output(path, std::ios::binary | std::ios::trunc);
+  REQUIRE(output.is_open());
+  output << text;
+}
+
+usize CountDirectoryEntries(const fs::path& directory)
+{
+  return static_cast<usize>(std::distance(fs::directory_iterator(directory), fs::directory_iterator()));
+}
+} // namespace
+
+TEST_CASE("DREAM3D::WriteFile keeps the existing files when a save fails or is cancelled", "[simplnx][DREAM3D][Xdmf]")
+{
+  Application::GetOrCreateInstance();
+  const auto directory = GetDataDir() / Uuid::GenerateV4().str();
+  REQUIRE(fs::create_directories(directory));
+  const auto cleanup = MakeScopeGuard([&directory]() noexcept {
+    std::error_code error;
+    fs::remove_all(directory, error);
+  });
+  const auto path = directory / "output.dream3d";
+  const auto sidecar = directory / "output.xdmf";
+  constexpr std::string_view k_OldFile = "existing .dream3d content";
+  constexpr std::string_view k_OldSidecar = "existing .xdmf content";
+  WriteFileText(path, k_OldFile);
+  WriteFileText(sidecar, k_OldSidecar);
+
+  DataStructure data;
+  std::atomic_bool shouldCancel = false;
+  int32 expected = 0;
+  SECTION("the .dream3d write fails")
+  {
+    // The HDF5 writer has no factory for GridMontage, so writing it fails with -5.
+    REQUIRE(GridMontage::Create(data, "Montage") != nullptr);
+    expected = -5;
+  }
+  SECTION("the .xdmf write fails")
+  {
+    dream3d::SetXdmfFailureForTesting(dream3d::XdmfFailure::Write);
+    expected = -6063;
+  }
+  SECTION("the .xdmf close fails")
+  {
+    dream3d::SetXdmfFailureForTesting(dream3d::XdmfFailure::Close);
+    expected = -6064;
+  }
+  SECTION("the save is cancelled")
+  {
+    shouldCancel = true;
+    expected = -1;
+  }
+
+  const auto result = dream3d::WriteFile(path, data, Pipeline{}, true, {}, &shouldCancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  CHECK(result.errors().front().code == expected);
+  CHECK(ReadFileText(path) == k_OldFile);
+  CHECK(ReadFileText(sidecar) == k_OldSidecar);
+  // The temporary folder is gone.
+  CHECK(CountDirectoryEntries(directory) == 2);
+}
+
+TEST_CASE("DREAM3D::WriteFile replaces existing files and creates missing folders", "[simplnx][DREAM3D][Xdmf]")
+{
+  Application::GetOrCreateInstance();
+  const auto directory = GetDataDir() / Uuid::GenerateV4().str();
+  REQUIRE(fs::create_directories(directory));
+  const auto cleanup = MakeScopeGuard([&directory]() noexcept {
+    std::error_code error;
+    fs::remove_all(directory, error);
+  });
+  DataStructure data;
+  REQUIRE(DataGroup::Create(data, "Group") != nullptr);
+
+  fs::path outputDirectory = directory;
+  SECTION("over existing files")
+  {
+    WriteFileText(directory / "output.dream3d", "existing .dream3d content");
+    WriteFileText(directory / "output.xdmf", "existing .xdmf content");
+  }
+  SECTION("in a folder that does not exist")
+  {
+    outputDirectory = directory / "new" / "folder";
+  }
+
+  const auto path = outputDirectory / "output.dream3d";
+  const auto result = dream3d::WriteFile(path, data, Pipeline{}, true);
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  auto file = hdf5::H5FileIO::ReadFile(path);
+  REQUIRE(file.isValid());
+  CHECK(file.openGroup("DataStructure").isGroup("Group"));
+  CHECK_THAT(ReadFileText(outputDirectory / "output.xdmf"), Catch::Matchers::Contains("<Xdmf"));
+  CHECK(CountDirectoryEntries(outputDirectory) == 2);
+}
+
+TEST_CASE("HDF5 H5FileIO::WriteFile keeps the existing file when HDF5 creation fails", "[simplnx][HDF5][FileIO]")
+{
+  const auto path = GetDataDir() / fmt::format("write_file_create_failure_{}.dream3d", Uuid::GenerateV4().str());
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    hdf5::H5FileIO::SetFaplConfigurator({});
+    std::error_code error;
+    fs::remove(path, error);
+  });
+  constexpr std::string_view k_OldFile = "existing file content";
+  WriteFileText(path, k_OldFile);
+
+  // The test driver opens files read-only, so creating a file through it fails.
+  const hid_t driverId = delay_vfd::Register();
+  REQUIRE(driverId != H5I_INVALID_HID);
+  hdf5::H5FileIO::SetFaplConfigurator([driverId](hid_t faplId) { H5Pset_driver(faplId, driverId, nullptr); });
+  bool writerValid = true;
+  {
+    auto fileWriter = hdf5::H5FileIO::WriteFile(path);
+    writerValid = fileWriter.isValid();
+  }
+  hdf5::H5FileIO::SetFaplConfigurator({});
+  REQUIRE_FALSE(writerValid);
+  CHECK(ReadFileText(path) == k_OldFile);
 }
 
 TEST_CASE("DREAM3D::WriteFile refers to the HDF5 file by its UTF-8 name in XDMF", "[simplnx][DREAM3D][Xdmf]")
