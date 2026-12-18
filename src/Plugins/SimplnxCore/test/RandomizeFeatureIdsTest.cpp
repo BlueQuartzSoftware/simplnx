@@ -319,3 +319,29 @@ TEST_CASE("SimplnxCore::RandomizeFeatureIdsFilter: 4 Feature Test", "[SimplnxCor
 
   ValidateOutput(dataStructure);
 }
+
+TEST_CASE("SimplnxCore::RandomizeFeatureIdsFilter: Negative Feature Id", "[SimplnxCore][RandomizeFeatureIdsFilter]")
+{
+  DataStructure dataStructure;
+  Int32ArrayType* featureIdsArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureIdsArrayName, std::vector<usize>{4}, std::vector<usize>{1});
+  const std::array<int32, 4> featureIds = {-1, 0, 1, 2};
+  for(usize i = 0; i < featureIds.size(); i++)
+  {
+    (*featureIdsArrayPtr)[i] = featureIds[i];
+  }
+  AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, std::vector<usize>{3});
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape(), std::vector<usize>{1}, featureAmPtr->getId()) != nullptr);
+
+  RandomizeFeatureIdsFilter filter;
+  Arguments args;
+  args.insertOrAssign(RandomizeFeatureIdsFilter::k_FeatureIdsPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  args.insertOrAssign(RandomizeFeatureIdsFilter::k_FeatureAMPath_Key, std::make_any<DataPath>(k_FeatureAMPath));
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors().front().code == -82641);
+  // The Feature Ids are checked before any of them is replaced.
+  CHECK(std::equal(featureIds.begin(), featureIds.end(), featureIdsArrayPtr->begin()));
+}
