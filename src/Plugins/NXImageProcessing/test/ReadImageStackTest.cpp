@@ -1941,6 +1941,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_Clamped", "[
   auto crop = CreateCropOptions(CropGeometryParameter::CropValues::TypeEnum::PhysicalSubvolume, false, false, true);
   usize firstSlice = 0;
   usize expectedSlices = 3;
+  nx::core::int32 expectedWarning = -50503;
   SECTION("Minimum below origin")
   {
     crop.z_bound_physical = {-1.0f, 2.5f};
@@ -1948,6 +1949,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_Clamped", "[
   SECTION("Maximum above upper bound")
   {
     crop.z_bound_physical = {1.0f, 5.0f};
+    expectedWarning = -50565;
     firstSlice = 1;
   }
   args.insertOrAssign(ReadImageStackFilter::k_CroppingOptions_Key, std::make_any<CropGeometryParameter::ValueType>(crop));
@@ -1955,7 +1957,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_Clamped", "[
   auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
   const auto& warnings = preflightResult.output_actions.warnings();
-  REQUIRE(std::ranges::any_of(warnings, [](const Warning& warning) { return warning.code == -50503; }));
+  REQUIRE(std::ranges::any_of(warnings, [expectedWarning](const Warning& warning) { return warning.code == expectedWarning; }));
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   VerifyGeometryDimensions(dataStructure, k_ImageGeomPath, 3, 2, expectedSlices);

@@ -21,6 +21,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidCropBounds = -50566;
+constexpr int32 k_CropStoreShapeMismatch = -953;
 const std::string k_TempGeometryName = ".cropped_image_geometry";
 constexpr usize k_CropScratchBytes = 1024ULL * 1024;
 constexpr usize k_ZSliceBatch = 32;
@@ -104,7 +106,8 @@ protected:
 
     if(xMin >= xMax || xMax > srcDimX || yMin >= yMax || yMax > srcDimY || zMin >= zMax || zMax > srcDimZ)
     {
-      m_TaskResult.store(MakeErrorResult(-953, fmt::format("Cannot crop source array '{}' with XYZ dimensions [{}, {}, {}]. The internal half-open XYZ bounds are [{}, {}), [{}, {}), and [{}, {}). "
+      m_TaskResult.store(
+          MakeErrorResult(k_InvalidCropBounds, fmt::format("Cannot crop source array '{}' with XYZ dimensions [{}, {}, {}]. The internal half-open XYZ bounds are [{}, {}), [{}, {}), and [{}, {}). "
                                                            "Select bounds inside the source geometry.",
                                                            m_SourceArrayName, srcDimX, srcDimY, srcDimZ, xMin, xMax, yMin, yMax, zMin, zMax)));
       return;
@@ -131,7 +134,7 @@ protected:
     if(!sourceValues.has_value() || !destinationValues.has_value() || *sourceValues != m_OldCellStore.getSize() || *destinationValues != m_NewCellStore.getSize() || destinationNumComps != numComps)
     {
       m_TaskResult.store(MakeErrorResult(
-          -953,
+          k_CropStoreShapeMismatch,
           fmt::format("Cannot crop source array '{}' with XYZ dimensions [{}, {}, {}] to destination array '{}' with XYZ dimensions [{}, {}, {}]. The source store has {} components and {} "
                       "values. The destination store has {} components and {} values. Make each array shape match its image geometry before cropping.",
                       m_SourceArrayName, srcDimX, srcDimY, srcDimZ, m_DestinationArrayName, cropX, cropY, cropZ, numComps, m_OldCellStore.getSize(), destinationNumComps, m_NewCellStore.getSize())));
