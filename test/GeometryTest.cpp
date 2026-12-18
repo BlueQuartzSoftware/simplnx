@@ -52,6 +52,12 @@ void TestAbstractGeometry(IGeometry* geom)
   }
 }
 
+/**
+ * @brief Checks that a created, an imported and a deep-copied geometry of type GeometryT all
+ * report the given unit dimensionality and a spatial dimensionality of 3.
+ * @tparam GeometryT Geometry type under test.
+ * @param unitDimension Expected unit dimensionality.
+ */
 template <class GeometryT>
 static void CheckGeometryDimensions(uint32 unitDimension)
 {
