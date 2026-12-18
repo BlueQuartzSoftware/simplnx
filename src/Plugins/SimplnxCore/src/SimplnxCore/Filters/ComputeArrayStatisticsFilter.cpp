@@ -423,7 +423,8 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
 
   if(pFindModeValue && !ExecuteDataFunction(IsIntegerType{}, inputArray.getDataType()))
   {
-    return MakePreflightErrorResult(-57211, "Finding the mode requires selecting an input array with an integer data type (int8, uint8, int16, uint16, int32, uint32, int64, uint64).");
+    return MakePreflightErrorResult(ComputeArrayStatistics::k_ModeRequiresInteger,
+                                    "Finding the mode requires selecting an input array with an integer data type (int8, uint8, int16, uint16, int32, uint32, int64, uint64).");
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(inputDataArrayPaths);
