@@ -161,6 +161,43 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   }
 
+  const auto numFeatures = static_cast<int32>(featurePhasesArrayRef.getNumberOfTuples());
+
+  SECTION("Cell Feature Id outside the Feature tuples returns an error")
+  {
+    const bool negative = GENERATE(false, true);
+    CAPTURE(negative);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath));
+    dataStructure.getDataRefAs<Int32ArrayType>(featureIdsPath).getDataStoreRef()[0] = negative ? -1 : numFeatures;
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == (negative ? -5355 : -5351));
+  }
+
+  SECTION("Contiguous Neighbor List entry outside the Feature tuples returns an error")
+  {
+    const bool negative = GENERATE(false, true);
+    CAPTURE(negative);
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32NeighborListType>(contiguousNeighborPath));
+    dataStructure.getDataRefAs<Int32NeighborListType>(contiguousNeighborPath).setList(1, std::vector<int32>{negative ? -1 : numFeatures});
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == (negative ? -5356 : -5357));
+  }
+
+  SECTION("Contiguous Neighbor List with a different tuple count fails preflight")
+  {
+    REQUIRE(Int32NeighborListType::Create(dataStructure, "Short NeighborList", ShapeType{static_cast<usize>(numFeatures) - 1}) != nullptr);
+    args.insertOrAssign(MergeTwinsFilter::k_ContiguousNeighborListArrayPath_Key, std::make_any<DataPath>(DataPath({"Short NeighborList"})));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -2071);
+  }
+
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
