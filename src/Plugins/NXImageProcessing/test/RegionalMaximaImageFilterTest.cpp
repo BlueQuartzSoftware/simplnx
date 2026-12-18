@@ -162,6 +162,13 @@ TEST_CASE("NXImageProcessing::RegionalMaximaImageFilter: preflight fg/bg range g
 
   RegionalMaximaImageFilter filter;
 
+  SECTION("Nonfinite foreground is rejected during parameter validation")
+  {
+    const auto result = filter.preflight(dataStructure, makeArgs(std::numeric_limits<float64>::infinity()));
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -86200);
+  }
+
   SECTION("valid fg preflights cleanly")
   {
     auto result = filter.preflight(dataStructure, makeArgs(1.0));

@@ -19,9 +19,6 @@ using namespace nx::core;
 
 namespace
 {
-// fg/bg range-guard error codes (the Float64 foreground/background are cast to the input element type; for an
-// integer type the guard makes that narrowing well-defined). -8573..-8575 verified free.
-constexpr int32 k_NonFiniteValue = -8573;
 constexpr int32 k_ValueOutOfRange = -8574;
 constexpr int32 k_ValueTruncated = -8575;
 } // namespace
@@ -106,12 +103,12 @@ IFilter::PreflightResult RegionalMaximaImageFilter::preflightImpl(const DataStru
 
   // The Float64 foreground/background are written into the uint32 output; that narrowing is UNDEFINED for a
   // non-finite or out-of-uint32-range value, so validate them against the uint32 output type.
-  Result<> fgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, foregroundValue, "Foreground Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  Result<> fgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, foregroundValue, "Foreground Value", k_NumberNotFinite, k_ValueOutOfRange, k_ValueTruncated);
   if(fgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(fgGuard), OutputActions{})};
   }
-  Result<> bgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, backgroundValue, "Background Value", k_NonFiniteValue, k_ValueOutOfRange, k_ValueTruncated);
+  Result<> bgGuard = image_processing::ValidateScalarValueForType(DataType::uint32, backgroundValue, "Background Value", k_NumberNotFinite, k_ValueOutOfRange, k_ValueTruncated);
   if(bgGuard.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(bgGuard), OutputActions{})};
