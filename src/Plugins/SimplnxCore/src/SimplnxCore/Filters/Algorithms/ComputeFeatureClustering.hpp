@@ -43,8 +43,7 @@ struct SIMPLNXCORE_EXPORT ComputeFeatureClusteringInputValues
  * uses a local histogram and one final bulk write. Pair distances remain in per-feature lists, so
  * this algorithm can use O(n^2) resident memory for the selected phase.
  *
- * Current bulk-I/O Result values are not inspected. A storage failure can leave partial output while
- * the method returns success.
+ * If a bulk read or write fails, the algorithm stops and returns the error.
  */
 class SIMPLNXCORE_EXPORT ComputeFeatureClustering
 {

@@ -18,7 +18,7 @@ Unlike the misorientation-based and mutual-information-based alignment methods, 
 
 1. For each section (Z-slice), compute the centroid of all **Cells** where the boolean mask is *true*
 2. Compute the X and Y shifts needed to align each section's centroid with the previous section's centroid
-3. Round the shifts to the nearest multiple of the **Cell** resolution (sections are shifted by whole-cell increments)
+3. Truncate each shift toward zero to get a whole number of cells. For example, a shift of +1.75 cells becomes +1 cell, and a shift of -1.75 cells becomes -1 cell.
 
 ### Reference Slice Option
 
@@ -35,7 +35,7 @@ An empty mask section has no finite centroid. If either centroid used for a shif
 The algorithm proceeds in two phases:
 
 1. **Centroid Computation**: For each Z-slice (processed from top to bottom), the centroid of all "good" cells (as defined by the mask array) is computed by averaging the X and Y positions of all masked-in voxels.
-2. **Shift Derivation**: Per-slice X/Y shifts are derived either progressively (each slice aligned to its predecessor) or relative to a single reference slice. Shifts are rounded to integer voxel increments.
+2. **Shift Derivation**: Per-slice X/Y shifts are derived either progressively (each slice aligned to its predecessor) or relative to a single reference slice. The filter divides each centroid difference by the cell spacing along that axis and truncates the result toward zero.
 
 The base class then applies the computed shifts by physically reordering voxel data within each Z-slice for all cell-level data arrays.
 

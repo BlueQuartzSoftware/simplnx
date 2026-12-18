@@ -28,7 +28,7 @@ To generate a new Python plugin:
 To add filters to an existing Python plugin:
 1. Set `Use Existing Plugin` to `On`.
 2. Provide the `Existing Plugin Location` where the existing plugin is located.
-3. Provide the `Name of Plugin`, `Human Name of Plugin`, and the list of `Filter Names` you wish to add.
+3. Enter the `Filter Names` to add, separated by commas.
 4. Execute the filter. It will update the existing plugin with the new filters.
 
 #### Manual Plugin Creation

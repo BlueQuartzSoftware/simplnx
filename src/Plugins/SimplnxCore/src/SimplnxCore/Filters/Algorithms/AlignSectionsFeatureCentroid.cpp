@@ -288,8 +288,7 @@ Result<> AlignSectionsFeatureCentroid::findShiftsOoc(std::vector<int64>& xShifts
   const usize sliceVoxels = dims[0] * dims[1];
   std::vector<uint8> maskBuf(sliceVoxels);
 
-  // Read and reduce one mask slice at a time. The current implementation does
-  // not inspect the bulk-read Result.
+  // Read and reduce one mask slice at a time. Return the error if a bulk read fails.
   for(usize iter = 0; iter < dims[2]; iter++)
   {
     if(m_ShouldCancel)

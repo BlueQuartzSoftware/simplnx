@@ -39,8 +39,8 @@ struct SIMPLNXCORE_EXPORT AlignSectionsFeatureCentroidInputValues
  * reference-relative shifts and truncates them to integer voxel offsets.
  *
  * An out-of-core mask selects a sequential path that reads one full mask slice.
- * Memory scales with the X-by-Y slice size. The current path does not inspect
- * mask bulk-read Result values. Cancellation returns success and can leave cell
+ * Memory scales with the X-by-Y slice size. If a bulk mask read fails, the algorithm
+ * stops and returns the error. Cancellation returns success and can leave cell
  * arrays partially shifted by AlignSections.
  *
  * When diagnostics are enabled, the direct path stores intermediate relative

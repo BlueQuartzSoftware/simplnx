@@ -6,11 +6,11 @@ Processing (Image)
 
 ## Description
 
-This **Filter** converts one or more color image arrays (3-component RGB or 4-component RGBA, uint8) into single-component grayscale image arrays using one of four standard flattening algorithms. Use this filter as a preprocessing step before any image-processing filter that expects single-channel intensity data.
+This **Filter** converts one or more three-component uint8 RGB arrays into single-component grayscale arrays. Use this filter as a preprocessing step before any image-processing filter that expects single-channel intensity data.
 
 ### Conversion Algorithm
 
-The *Conversion Algorithm* parameter selects how the three (or four) color channels are combined into a single value:
+The *Conversion Algorithm* parameter selects how the three color channels are combined into a single value:
 
 - **Luminosity [0]**: weighted average accounting for human perception (more sensitive to green). Default weights are the BT.709 standard: R=0.2125, G=0.7154, B=0.0721. The user may supply custom weights.
 - **Average [1]**: simple arithmetic mean of the three channels: (R + G + B) / 3.
@@ -26,14 +26,14 @@ Other widely-used weighting schemes (not built-in, but easy to supply as custom 
 
 ### Input/Output Format
 
-- **Input arrays** must be uint8 with 3 components (RGB) or 4 components (RGBA). With RGBA input, the alpha channel is ignored.
+- **Input arrays** must be uint8 with 3 components (RGB).
 - **Output arrays** are single-component uint8.
 
-Multiple input arrays can be processed in one filter pass; each produces its own output array. If *Output to New Attribute Matrix* is enabled, the new arrays are placed in a separate Attribute Matrix to keep them organized; otherwise they live alongside the originals.
+The filter creates a grayscale array alongside each input array. It adds the *Output Data Array Prefix* to the input name.
 
 ### Required Input Sources
 
-- **Input Image Arrays** -- 3- or 4-component uint8 arrays, typically produced by [Read Image Stack](../NXImageProcessing/ReadImageStackFilter.md) or another color-image reader.
+- **Input Data Arrays** -- 3-component uint8 arrays, typically produced by [Read Image Stack](../NXImageProcessing/ReadImageStackFilter.md) or another color-image reader.
 
 % Auto generated parameter table will be inserted here
 
