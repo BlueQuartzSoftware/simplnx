@@ -185,9 +185,8 @@ nx::core::float32 MedianFromMiddleValues(T lower, T upper)
 {
   using nx::core::float32;
   using nx::core::float64;
-  using nx::core::int64;
-  using nx::core::uint64;
-  if constexpr(std::is_same_v<T, int64> || std::is_same_v<T, uint64>)
+  // A 64-bit integer can be a different C++ type from the platform's int64 or uint64 alias.
+  if constexpr(std::is_integral_v<T> && sizeof(T) == sizeof(nx::core::int64))
   {
     if(lower == upper)
     {
@@ -206,7 +205,9 @@ nx::core::float32 MedianFromMiddleValues(T lower, T upper)
     const T half = (lower ^ upper) & T{1};
     return static_cast<float32>(whole | half);
   }
-  const float64 midpoint = std::midpoint(static_cast<float64>(lower), static_cast<float64>(upper));
+  // Keep any extra precision in the input through the midpoint and the final conversion.
+  using WorkingType = std::common_type_t<T, float64>;
+  const auto midpoint = std::midpoint(static_cast<WorkingType>(lower), static_cast<WorkingType>(upper));
   return nx::core::image_processing::NarrowFloatingImageValue<float32>(midpoint);
 }
 
