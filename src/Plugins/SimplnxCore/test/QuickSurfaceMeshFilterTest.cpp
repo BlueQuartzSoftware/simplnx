@@ -1,4 +1,7 @@
 #include "SimplnxCore/Filters/QuickSurfaceMeshFilter.hpp"
+#include "SimplnxCore/Filters/Algorithms/QuickSurfaceMesh.hpp"
+#include "SimplnxCore/Filters/Algorithms/QuickSurfaceMeshDirect.hpp"
+#include "SimplnxCore/Filters/Algorithms/QuickSurfaceMeshScanline.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "SurfaceMeshingTestUtils.hpp"
 
@@ -25,6 +28,7 @@
 #include <algorithm>
 #include <any>
 #include <array>
+#include <atomic>
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
@@ -908,4 +912,60 @@ TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Problem voxel correction handles
   // One minority voxel leaves 24 outer faces plus 3 internal faces, each split into two triangles.
   CHECK(dataStructure.getDataRefAs<TriangleGeom>(DataPath({"Mesh"})).getNumberOfFaces() == 54);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Independent runs make identical problem voxel corrections", "[SimplnxCore][QuickSurfaceMeshFilter]", QuickSurfaceMeshDirect,
+                   QuickSurfaceMeshScanline)
+{
+  QuickSurfaceMeshInputValues inputs;
+  inputs.fix_problem_voxels = true;
+  inputs.bounding_box_skin_mode = bounding_box_skin_mode::k_Off;
+  inputs.grid_geom_data_path = surface_meshing_test::k_ImageGeomPath;
+  inputs.feature_ids_array_path = surface_meshing_test::k_FeatureIdsPath;
+  inputs.triangle_geometry_path = DataPath({"Mesh"});
+  inputs.vertex_group_data_path = inputs.triangle_geometry_path.createChildPath("Vertex Data");
+  inputs.node_types_data_path = inputs.vertex_group_data_path.createChildPath("NodeTypes");
+  inputs.face_group_data_path = inputs.triangle_geometry_path.createChildPath("Face Data");
+  inputs.face_labels_data_path = inputs.face_group_data_path.createChildPath("FaceLabels");
+
+  const auto filterArgs = surface_meshing_test::BuildMesherArgs<QuickSurfaceMeshFilter>(inputs.triangle_geometry_path, inputs.bounding_box_skin_mode, [&](Arguments& args) {
+    args.insertOrAssign(QuickSurfaceMeshFilter::k_FixProblemVoxels_Key, std::make_any<bool>(inputs.fix_problem_voxels));
+  });
+  auto makeInput = [&] {
+    auto data = surface_meshing_test::CreateAllBackground();
+    auto& ids = data.getDataRefAs<Int32ArrayType>(inputs.feature_ids_array_path);
+    // Place 16 isolated body diagonals in the first two slices. A single pair can pick the same corner twice by chance.
+    constexpr usize k_Width = surface_meshing_test::k_BoxDim;
+    for(usize y = 0; y + 1 < k_Width; y += 3)
+    {
+      for(usize x = 0; x + 1 < k_Width; x += 3)
+      {
+        ids[y * k_Width + x] = 1;
+        ids[k_Width * k_Width + (y + 1) * k_Width + x + 1] = 2;
+      }
+    }
+    auto preflight = QuickSurfaceMeshFilter{}.preflight(data, filterArgs);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+    auto applied = preflight.output_actions.value().applyRegular(data, IDataAction::Mode::Execute);
+    SIMPLNX_RESULT_REQUIRE_VALID(applied);
+    return data;
+  };
+
+  DataStructure first = makeInput();
+  DataStructure second = makeInput();
+  const IFilter::MessageHandler handler;
+  const std::atomic_bool shouldCancel = false;
+  // Preflight checked the cell IDs and its actions created the mesh outputs. The filter constructs each algorithm
+  // just before running it, which would reseed the old shared generator and hide the interference.
+  TestType firstMesh(first, handler, shouldCancel, &inputs);
+  TestType secondMesh(second, handler, shouldCancel, &inputs);
+  auto firstResult = firstMesh();
+  SIMPLNX_RESULT_REQUIRE_VALID(firstResult);
+  auto secondResult = secondMesh();
+  SIMPLNX_RESULT_REQUIRE_VALID(secondResult);
+
+  const auto& firstIds = first.getDataRefAs<Int32ArrayType>(inputs.feature_ids_array_path);
+  const auto& secondIds = second.getDataRefAs<Int32ArrayType>(inputs.feature_ids_array_path);
+  CHECK(std::count_if(firstIds.cbegin(), firstIds.cend(), [](int32 id) { return id != 0; }) == 16);
+  unit_test::CompareDataArrays<int32>(firstIds, secondIds);
 }
