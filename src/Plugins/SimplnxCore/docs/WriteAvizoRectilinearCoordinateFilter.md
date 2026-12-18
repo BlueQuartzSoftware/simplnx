@@ -6,26 +6,29 @@ IO (Output)
 
 ## Description
 
-This filter writes an **Image Geometry** and its **Cell** *FeatureIds* array to a file that can be read by **Avizo**. Avizo is a commercial 3D visualization and analysis package. Its native data format is **AmiraMesh**, a header-plus-data file (commonly given an `.am` extension).
+This filter writes the cell labels of an **Image Geometry** to an **AmiraMesh** file (`.am`) for use in Avizo. Each label identifies the feature, such as a grain, that contains the cell.
 
-The filter requires two inputs: an **Image Geometry**, and an Int32 *FeatureIds* **Cell** **Data Array** that labels which **Feature** (for example, which grain) each cell belongs to. The *FeatureIds* values are produced earlier in the pipeline by a segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md); this filter does not compute them. If no valid *FeatureIds* array is supplied, the filter will not execute.
+The file stores one coordinate per cell along each axis. The first coordinate is half a cell spacing from the origin, even on an axis with only one cell. For example, an X origin of 10 microns and an X spacing of 2 microns give the first three cell centers at 11, 13 and 15 microns.
 
-The data is written in the **rectilinear-coordinate** form: the file stores explicit per-axis coordinate arrays (the X, Y, and Z positions of the grid lines). This is the counterpart to the [Write Avizo Uniform Coordinate](WriteAvizoUniformCoordinateFilter.md) filter, which instead records a single uniform spacing and bounding box. Use the rectilinear variant when the per-axis coordinate values must be written out explicitly.
+Use [Write Avizo Uniform Coordinate](WriteAvizoUniformCoordinateFilter.md) if you want to store only the bounding box of the sample centers.
 
-The *Write Binary File* parameter selects the on-disk encoding: *false* (the default) writes the data section as ASCII text, while *true* writes it in little-endian binary, producing smaller files.
+### Encoding and units
 
-**Units caveat:** the AmiraMesh header always records the coordinate units as `microns`, regardless of the actual units stored on the input **Image Geometry**. If the geometry uses different units, adjust them in Avizo after import.
+**Write Binary File** is off by default. ASCII output lists each axis on a separate line. Binary output uses the byte order shown in the header. The coordinate block (`@2`) contains consecutive 32-bit floating-point values in X, Y, Z order with no separators between axes. The feature IDs (`@1`) vary fastest along X in both encodings.
+
+Set **Units** to the length unit of the image origin and spacing. The filter writes this label (default `microns`) without scaling the coordinates.
 
 ### Example AmiraMesh Header
 
     # AmiraMesh BINARY-LITTLE-ENDIAN 2.1
     # Dimensions in x-, y-, and z-direction
-    define Lattice
-    define Coordinates
+    define Lattice 3 2 1
+    define Coordinates 6
     Parameters {
         DREAM3DParams {
-            Author "DREAM3D",
+            Author "DREAM3D-NX SimplnxCore Version 7.0.0",
             DateTime "Mon Jun 1 10:01:14 2015"
+            FeatureIds Path "Image/Cells/Labels"
         }
         Units {
             Coordinates "microns"
@@ -38,14 +41,13 @@ The *Write Binary File* parameter selects the on-disk encoding: *false* (the def
 
 ### Required Input Sources
 
-- **Image Geometry** -- the geometry whose dimensions and coordinates are written.
-- **Cell Feature Ids** -- an Int32 per-cell label array, produced by a segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md).
-
-**Cell Feature Ids** must have one tuple per cell of the selected geometry. It can be in any Attribute Matrix.
+**Cell Feature Ids** must contain one scalar Int32 label per cell of the selected **Image Geometry**. A segmentation filter such as [Segment Features (Scalar)](ScalarSegmentFeaturesFilter.md) creates these labels. The array can be in any Attribute Matrix.
 
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
+
++ AvizoWriters.d3dpipeline
 
 ## License & Copyright
 
