@@ -655,6 +655,21 @@ SIMPLNX_EXPORT Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const
                                                                            bool ignoreNegativeValues, const IFilter::MessageHandler& messageHandler, const std::atomic_bool* shouldCancel);
 
 /**
+ * @brief Validates the entries of a NeighborList of feature identifiers against a source array.
+ * @param dataStructure Data structure that owns the source.
+ * @param sourceDataPath AttributeMatrix or array indexed by the entries of neighborList.
+ * @param neighborList NeighborList whose entries are feature identifiers.
+ * @param messageHandler Receives validation progress.
+ * @param shouldCancel Optional cancellation flag.
+ * @return Error for a negative entry or for an entry that is not a tuple of the source.
+ *
+ * The routine checks cancellation between lists and does not modify output.
+ * Cancellation returns a valid result without completing validation.
+ */
+SIMPLNX_EXPORT Result<> ValidateNeighborListToFeatureAttributeMatrixIndexing(const DataStructure& dataStructure, const DataPath& sourceDataPath, const Int32NeighborListType& neighborList,
+                                                                             const IFilter::MessageHandler& messageHandler, const std::atomic_bool* shouldCancel);
+
+/**
  * @brief Ensures NeighborList storage reaches its declared tuple count.
  * @param dataStructure Data structure that owns the list.
  * @param neighborListPath NeighborList path.
