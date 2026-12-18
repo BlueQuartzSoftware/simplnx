@@ -5,6 +5,7 @@
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
@@ -52,6 +53,18 @@ Result<> ComputeBoundaryStrengths::operator()()
   const auto& featurePhasesArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path);
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+
+  // Nonnegative Face Labels index the Feature-level arrays, which preflight requires to have equal tuple counts.
+  Result<> validateResult =
+      ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_phases_array_path, surfaceMeshFaceLabelsArrayRef, true, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
 
   auto& mPrimes = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->surface_meshm_primes_array_name);
   auto& f1s = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->surface_mesh_f1s_array_name);

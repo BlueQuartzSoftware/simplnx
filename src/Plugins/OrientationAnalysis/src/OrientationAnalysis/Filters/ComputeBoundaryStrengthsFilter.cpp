@@ -14,6 +14,11 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_FeatureTupleCountMismatch = -94745;
+} // namespace
+
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -99,6 +104,13 @@ IFilter::UniquePointerType ComputeBoundaryStrengthsFilter::clone() const
 IFilter::PreflightResult ComputeBoundaryStrengthsFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                        const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
+  // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
+  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
+     !tupleCountResult)
+  {
+    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+  }
+
   auto pSurfaceMeshFaceLabelsArrayPathValue = filterArgs.value<DataPath>(k_SurfaceMeshFaceLabelsArrayPath_Key);
   auto pSurfaceMeshF1sArrayNameValue = filterArgs.value<std::string>(k_SurfaceMeshF1sArrayName_Key);
   auto pSurfaceMeshF1sptsArrayNameValue = filterArgs.value<std::string>(k_SurfaceMeshF1sptsArrayName_Key);
