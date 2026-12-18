@@ -19,9 +19,6 @@ using namespace nx::core;
 
 namespace
 {
-// fg/bg range-guard error codes (the Float64 foreground/background are cast to the input element type; for an
-// integer type the guard makes that narrowing well-defined). -8576..-8578: RegionalMinima's own block (RegionalMaxima
-// owns -8573..-8575), keeping one unique error-code block per filter.
 constexpr int32 k_NonFiniteValue = -8576;
 constexpr int32 k_ValueOutOfRange = -8577;
 constexpr int32 k_ValueTruncated = -8578;

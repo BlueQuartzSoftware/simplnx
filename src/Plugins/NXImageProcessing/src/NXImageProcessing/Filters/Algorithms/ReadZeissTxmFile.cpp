@@ -11,6 +11,12 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_InvalidCropStart = -33520;
+constexpr int32 k_UnsupportedTxmType = -33522;
+} // namespace
+
 namespace read_zeiss_txm
 {
 
@@ -44,6 +50,12 @@ Result<ZeissTxmHeaderMetadata> ReadHeaderMetaData(const std::string& inputFilePa
   // fmt::print("Image Width: {}\n Image Height: {}\n PixelSize:{}\n DataType: {}\n NumImages: {}\n", imageWidth, imageHeight, pixelSize, to_underlying(dataType), numImages);
   storage->close();
 
+  if(dataType != ZeissTxmDataType::FLOAT_TYPE && dataType != ZeissTxmDataType::INT16_TYPE && dataType != ZeissTxmDataType::UCHAR_TYPE)
+  {
+    return MakeErrorResult<ZeissTxmHeaderMetadata>(k_UnsupportedTxmType,
+                                                   fmt::format("TXM file '{}' has unsupported data type {}. Select a UInt8, UInt16 or Float32 volume.", inputFilePath, to_underlying(dataType)));
+  }
+
   ZeissTxmHeaderMetadata metadata;
   metadata.dimensions = {imageWidth, imageHeight, numImages};
   metadata.spacing = {pixelSize, pixelSize, pixelSize};
@@ -58,20 +70,6 @@ using namespace read_zeiss_txm;
 
 namespace
 {
-
-size_t ConvertDataTypeToByteCount(ZeissTxmDataType txmDataType)
-{
-  switch(txmDataType)
-  {
-  case ZeissTxmDataType::FLOAT_TYPE:
-    return 4;
-  case ZeissTxmDataType::INT16_TYPE:
-    return 2;
-  case ZeissTxmDataType::UCHAR_TYPE:
-    return 1;
-  }
-  return 0;
-}
 
 template <typename T>
 Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructure& dataStructure, const ZeissTxmHeaderMetadata& metadata, const IFilter::MessageHandler& m_MessageHandler,
@@ -144,7 +142,7 @@ Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructur
     if(!result.has_value())
     {
       storage->close();
-      return MakeErrorResult(-33520,
+      return MakeErrorResult(k_InvalidCropStart,
                              fmt::format("Could not calculate the image geometry cell index that corresponds to the cropped geometry's starting physical bounds ({}, {}, {}).  This index is needed to "
                                          "determine which block of image geometry cells to crop.",
                                          xBoundPhysical[0], yBoundPhysical[0], zBoundPhysical[0]));
@@ -169,7 +167,7 @@ Result<> ReadImages(const ReadZeissTxmFileInputValues* inputValues, DataStructur
   }
 
   size_t totalPixels = metadata.dimensions[0] * metadata.dimensions[1];
-  size_t totalBytes = totalPixels * ConvertDataTypeToByteCount(metadata.data_type);
+  size_t totalBytes = totalPixels * sizeof(T);
   size_t readBytes = 0;
   std::vector<T> buffer(totalPixels);
 
@@ -265,7 +263,7 @@ Result<> ReadZeissTxmFile::operator()() const
     return ReadImages<uint16>(m_InputValues, m_DataStructure, metaData, m_MessageHandler, m_ShouldCancel);
   case ZeissTxmDataType::UCHAR_TYPE:
     return ReadImages<uint8>(m_InputValues, m_DataStructure, metaData, m_MessageHandler, m_ShouldCancel);
-  default:;
+  default:
+    return MakeErrorResult(k_UnsupportedTxmType, fmt::format("Unsupported TXM data type {} in '{}'.", to_underlying(metaData.data_type), m_InputValues->txm_data_file.string()));
   }
-  return MakeErrorResult(-33520, fmt::format("Unsupported data type: {}", to_underlying(metaData.data_type)));
 }

@@ -1220,3 +1220,18 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D:ReadSelections", "[Orientation
     }
   }
 }
+
+TEST_CASE("OrientationAnalysis::ReadGrainMapper3D: file disappears after preflight", "[OrientationAnalysis][ReadGrainMapper3D]")
+{
+  const auto path = WriteGrainMapperFixture("ReadGrainMapper3D_Vanished.h5", GrainMapperFixtureSpec{.dimensions = {2, 1, 1}});
+  DataStructure dataStructure;
+  const DataPath geometryPath({"GrainMapper"});
+  ApplyGrainMapperRegularActions(dataStructure, path, geometryPath);
+  // Run only the read phase to model a file disappearing after the output actions were applied.
+  auto values = GrainMapperInputValues(path, geometryPath);
+  values.input_file += ".missing";
+  const std::atomic_bool shouldCancel = false;
+  const auto result = ReadGrainMapper3D(dataStructure, {}, shouldCancel, &values)();
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -89351);
+}

@@ -1,5 +1,7 @@
 #include "simplnx/Filter/Actions/RenameDataAction.hpp"
 
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
+
 #include <catch2/catch.hpp>
 
 using namespace nx::core;
@@ -16,4 +18,13 @@ TEST_CASE("simplnx::RenameDataAction: clone keeps every setting", "[simplnx][Ren
   CHECK(typedClonePtr->path() == sourcePath);
   CHECK(typedClonePtr->newName() == "Renamed");
   CHECK(typedClonePtr->overwrite() == overwrite);
+}
+
+TEST_CASE("simplnx::RenameDataAction: missing source", "[simplnx][RenameDataAction]")
+{
+  DataStructure dataStructure;
+  const RenameDataAction action(DataPath({"Missing"}), "New", true);
+  const auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -6609);
 }

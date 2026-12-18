@@ -19,6 +19,7 @@ namespace
 {
 constexpr int32 k_ComponentCountMismatchError = -90003;
 constexpr int32 k_InvalidNumTuples = -90004;
+constexpr int32 k_UInt8UnderflowWarning = -90008;
 
 IFilter::PreflightResult ValidateArrayTypes(const DataStructure& dataStructure, const std::vector<DataPath>& dataPaths)
 {
@@ -47,7 +48,7 @@ WarningCollectionType WarnOnUnsignedTypes(const DataStructure& dataStructure, co
     if(dataStructure.getDataAs<UInt8ArrayType>(dataPath) != nullptr)
     {
       std::string ss = fmt::format("Selected Attribute Arrays are of type uint8_t. Using unsigned integer types may result in underflow leading to extremely large values!");
-      results.push_back(Warning{.code = -90004, .message = ss});
+      results.push_back(Warning{.code = k_UInt8UnderflowWarning, .message = ss});
     }
     if(dataStructure.getDataAs<UInt16ArrayType>(dataPath) != nullptr)
     {

@@ -113,3 +113,29 @@ TEST_CASE("SimplnxCore::ComputeDifferencesMapFilter: SIMPL Backwards Compatibili
   CHECK(args.value<DataPath>(ComputeDifferencesMapFilter::k_SecondInputArrayPath_Key) == DataPath({"Scan", "Cells", "After"}));
   CHECK(args.value<DataPath>(ComputeDifferencesMapFilter::k_DifferenceMapArrayPath_Key) == DataPath({"Scan", "Cells", "Changes"}));
 }
+
+TEST_CASE("SimplnxCore::ComputeDifferencesMapFilter: unsigned warning and tuple error have distinct codes", "[SimplnxCore][ComputeDifferencesMapFilter]")
+{
+  const bool mismatch = GENERATE(false, true);
+  DataStructure dataStructure;
+  REQUIRE(unit_test::CreateTestDataArray<uint8>(dataStructure, "First", {2}, {1}) != nullptr);
+  const usize count = mismatch ? 3 : 2;
+  REQUIRE(unit_test::CreateTestDataArray<uint8>(dataStructure, "Second", {count}, {1}) != nullptr);
+  Arguments args;
+  args.insert(ComputeDifferencesMapFilter::k_FirstInputArrayPath_Key, std::make_any<DataPath>(DataPath({"First"})));
+  args.insert(ComputeDifferencesMapFilter::k_SecondInputArrayPath_Key, std::make_any<DataPath>(DataPath({"Second"})));
+  args.insert(ComputeDifferencesMapFilter::k_DifferenceMapArrayPath_Key, std::make_any<DataPath>(DataPath({"Difference"})));
+
+  const auto result = ComputeDifferencesMapFilter().preflight(dataStructure, args);
+  if(mismatch)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -90004);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+    REQUIRE_FALSE(result.output_actions.warnings().empty());
+    REQUIRE(result.output_actions.warnings().front().code == -90008);
+  }
+}

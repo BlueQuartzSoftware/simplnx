@@ -27,6 +27,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_CropBelowMinimum = -50560;
+constexpr int32 k_CropAboveMaximum = -50562;
 const std::string k_TempGeometryName = ".cropped_image_geometry";
 
 FloatVec3Type GetCurrentVolumeDataContainerResolutions(const DataStructure& dataStructure, const DataPath& imageGeomPath)
@@ -164,8 +166,8 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
       {
         const std::string errMsg = fmt::format(
             "Both the Minimum and Maximum {} crop values are less than the minimum {} bounds ({}). Please ensure at least part of the crop is within the bounding box of min=[{}] and max=[{}]",
-            errLabels[i], errLabels[i], maxPoint[i], fmt::join(minPoint.begin(), minPoint.end(), ","), fmt::join(maxPoint.begin(), maxPoint.end(), ","));
-        return {.output_actions = MakeErrorResult<OutputActions>(-50560, errMsg), .output_values = preflightUpdatedValues};
+            errLabels[i], errLabels[i], minPoint[i], fmt::join(minPoint.begin(), minPoint.end(), ","), fmt::join(maxPoint.begin(), maxPoint.end(), ","));
+        return {.output_actions = MakeErrorResult<OutputActions>(k_CropBelowMinimum, errMsg), .output_values = preflightUpdatedValues};
       }
 
       if(dimEnabled[i] && maxCropCoord[i] > maxPoint[i] && minCropCoord[i] > maxPoint[i])
@@ -173,20 +175,20 @@ IFilter::PreflightResult nx::core::PreflightImageGeometryCrop(const DataStructur
         const std::string errMsg = fmt::format(
             "Both the Minimum and Maximum {} crop values are greater than the maximum {} bounds ({}). Please ensure at least part of the crop is within the bounding box of min=[{}] and max=[{}]",
             errLabels[i], errLabels[i], maxPoint[i], fmt::join(minPoint.begin(), minPoint.end(), ","), fmt::join(maxPoint.begin(), maxPoint.end(), ","));
-        return {.output_actions = MakeErrorResult<OutputActions>(-50560, errMsg), .output_values = preflightUpdatedValues};
+        return {.output_actions = MakeErrorResult<OutputActions>(k_CropAboveMaximum, errMsg), .output_values = preflightUpdatedValues};
       }
 
       if(dimEnabled[i] && minCropCoord[i] < minPoint[i])
       {
         resultOutputActions.m_warnings.push_back(
-            Warning({.code = -50503,
+            Warning({.code = k_CropMinimumClamped,
                      .message = fmt::format("The {} minimum crop value {} is less than the {} minimum bounds value of {}. The filter will use the minimum bounds value instead.", errLabels[i],
                                             minCropCoord[i], errLabels[i], minPoint[i])}));
       }
       if(dimEnabled[i] && maxCropCoord[i] > maxPoint[i])
       {
         resultOutputActions.m_warnings.push_back(
-            Warning({.code = -50503,
+            Warning({.code = k_CropMaximumClamped,
                      .message = fmt::format("The {} maximum crop value {} is greater than the {} maximum bounds value of {}. The filter will use the maximum bounds value instead.", errLabels[i],
                                             maxCropCoord[i], errLabels[i], maxPoint[i])}));
       }

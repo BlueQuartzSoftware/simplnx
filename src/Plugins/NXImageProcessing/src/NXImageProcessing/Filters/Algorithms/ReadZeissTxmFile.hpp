@@ -98,9 +98,9 @@ T ReadValue(const StoragePtrType& storage, const std::string& path)
 }
 
 /**
- * @brief Reads selected meta-data from the .txm or .txrm file
- * @param inputFilePath The file path to the input file
- * @return
+ * @brief Reads volume metadata from a TXM or TXRM file.
+ * @param inputFilePath Path to the source file.
+ * @return Volume metadata or an error if the file cannot be opened or the voxel type is unsupported.
  */
 Result<ZeissTxmHeaderMetadata> ReadHeaderMetaData(const std::string& inputFilePath);
 

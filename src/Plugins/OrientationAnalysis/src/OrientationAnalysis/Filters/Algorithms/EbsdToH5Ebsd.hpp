@@ -15,6 +15,8 @@ namespace nx::core
 {
 namespace ebsd_to_h5_ebsd_input_constants
 {
+inline constexpr int32 k_EmptyFileList = -60801;
+
 const ChoicesParameter::ChoicesType k_StackingChoices = {"Low to High", "High To Low"};
 const ChoicesParameter::ValueType k_LowToHigh = static_cast<ChoicesParameter::ValueType>(nx::core::file_path_generator::Ordering::LowToHigh);
 const ChoicesParameter::ValueType k_HighToLow = static_cast<ChoicesParameter::ValueType>(nx::core::file_path_generator::Ordering::HighToLow);

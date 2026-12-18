@@ -2,6 +2,7 @@
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Filter/Actions/CreateImageGeometryAction.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/Geometry/GeometryTransformation.hpp"
 #include <catch2/catch.hpp>
 #include <limits>
 using namespace nx::core;
@@ -108,4 +109,21 @@ TEST_CASE("GeometryUtilities: Internal geometry and byte-count contracts", "[sim
     CHECK(result.errors()[0].code == -270);
     CHECK(result.errors()[0].message.find("byte") != std::string::npos);
   }
+}
+
+TEST_CASE("simplnx::GeometryTransformation: matrix columns and interpolation have distinct codes", "[simplnx][GeometryTransformation]")
+{
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({2, 3, 4});
+  ApplyTransformationToGeometryInputValues values;
+  values.selected_geometry_path = DataPath({"Image"});
+  values.transformation_selection = nx::core::detail::k_ManualTransformationMatrixIdx;
+  const bool badColumns = GENERATE(false, true);
+  values.manual_matrix_table_data.resize(4, std::vector<float64>(badColumns ? 3 : 4, 0.0));
+  values.cell_attribute_matrix_path = DataPath({"Image", "Missing"});
+  const auto result = PreflightGeometryTransformation(dataStructure, values);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == (badColumns ? -82006 : -82007));
 }

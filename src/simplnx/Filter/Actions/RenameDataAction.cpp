@@ -13,6 +13,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_MissingSource = -6609;
+constexpr int32 k_OverwriteParent = -6601;
 constexpr int32 k_OtherParentNameClash = -6605;
 constexpr int32 k_RenameFailed = -6606;
 constexpr int32 k_DetachTargetFailed = -6607;
@@ -81,7 +83,7 @@ Result<> RenameDataAction::apply(DataStructure& dataStructure, Mode mode) const
   if(dataObjectPtr == nullptr)
   {
     std::string ss = fmt::format("{}Source DataPath '{}' does not exist to rename to {}", k_Prefix, m_Path.toString(), m_NewName);
-    return MakeErrorResult(-6601, ss);
+    return MakeErrorResult(k_MissingSource, ss);
   }
 
   Result<> result = {};
@@ -99,7 +101,7 @@ Result<> RenameDataAction::apply(DataStructure& dataStructure, Mode mode) const
       if(name == m_NewName)
       {
         std::string ss = fmt::format("{}The object that would be overwritten is a parent container to {} cannot rename to {}", k_Prefix, m_Path.getTargetName(), m_NewName);
-        return MakeErrorResult(-6601, ss);
+        return MakeErrorResult(k_OverwriteParent, ss);
       }
     }
 

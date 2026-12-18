@@ -731,6 +731,12 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension grammar, products and inherit
     expectedCode = -79004;
     phrase = "8589934592 times component count 4294967296";
   }
+  SECTION("Output already exists")
+  {
+    REQUIRE(DataGroup::Create(dataStructure, "Values") != nullptr);
+    expectedCode = -20014;
+    phrase = "already exists";
+  }
   SECTION("Unsigned decimal above INT_MAX reaches dataset count comparison")
   {
     info.component_dimensions = "3000000000";

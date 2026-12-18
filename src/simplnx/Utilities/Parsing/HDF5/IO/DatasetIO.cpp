@@ -31,6 +31,10 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_DatasetOpenFailed = -20017;
+constexpr int32 k_UnknownDatasetType = -20018;
+constexpr int32 k_UnsupportedDatasetType = -20019;
+
 std::string GetNameFromFilterType(H5Z_filter_t id)
 {
   switch(id)
@@ -368,7 +372,7 @@ Result<nx::core::DataType> DatasetIO::getDataType() const
   auto datasetId = open();
   if(datasetId < 0)
   {
-    return MakeErrorResult<nx::core::DataType>(-20013, fmt::format("The selected data set '{}' could not be opened.", getNamePath()));
+    return MakeErrorResult<nx::core::DataType>(k_DatasetOpenFailed, fmt::format("The selected data set '{}' could not be opened.", getNamePath()));
   }
 
   hid_t typeId = -1;
@@ -389,7 +393,7 @@ Result<nx::core::DataType> DatasetIO::getDataType() const
   }
   if(type == Type::unknown)
   {
-    return MakeErrorResult<nx::core::DataType>(-20014, fmt::format("The selected data set '{}' typeid is unknown.", getNamePath()));
+    return MakeErrorResult<nx::core::DataType>(k_UnknownDatasetType, fmt::format("The selected data set '{}' typeid is unknown.", getNamePath()));
   }
 
   Result<DataType> result;
@@ -426,10 +430,7 @@ Result<nx::core::DataType> DatasetIO::getDataType() const
     result = {DataType::uint64};
     break;
   default:
-    result = {nonstd::make_unexpected(std::vector<Error>{Error{.code = -20012,
-                                                               .message = "The selected datat set is not a supported type for "
-                                                                          "importing. Please select a different data set"}})};
-    break;
+    return MakeErrorResult<nx::core::DataType>(k_UnsupportedDatasetType, fmt::format("Dataset '{}' has an unsupported type. Select a numeric dataset.", getNamePath()));
   }
   return result;
 }

@@ -33,6 +33,8 @@ namespace gm_3d_dataset_constants = grain_mapper_3d_utilities::constants;
 
 namespace
 {
+constexpr int32 k_AbsorptionGroupOpenFailed = -89350;
+constexpr int32 k_InputFileOpenFailed = -89351;
 constexpr uint32 k_UnknownCrystalStructure = 999; // Sentinel for an invalid ensemble entry.
 constexpr usize k_MaximumTransferValues = 65536;
 
@@ -503,7 +505,7 @@ Result<> ReadGrainMapper3D::copyAbsorptionData(GrainMapperReader& /*reader*/, hi
   hid_t gid = H5Gopen(fileId, gm_3d_dataset_constants::k_AbsorptionCTName.c_str(), H5P_DEFAULT);
   if(gid < 0)
   {
-    return MakeErrorResult(-89350, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_AbsorptionCTName));
+    return MakeErrorResult(k_AbsorptionGroupOpenFailed, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_AbsorptionCTName));
   }
   auto groupSentinel = H5Support::H5ScopedGroupSentinel(gid, true);
 
@@ -522,7 +524,7 @@ Result<> ReadGrainMapper3D::operator()()
   hid_t fileId = H5Support::H5Utilities::openFile(m_InputValues->input_file.string(), true);
   if(fileId < 0)
   {
-    return MakeErrorResult(-89350, fmt::format("Grain Mapper 3D File '{}' could not be opened.", m_InputValues->input_file.string()));
+    return MakeErrorResult(k_InputFileOpenFailed, fmt::format("Grain Mapper 3D File '{}' could not be opened.", m_InputValues->input_file.string()));
   }
   auto sentinel = H5Support::H5ScopedFileSentinel(fileId, false);
 

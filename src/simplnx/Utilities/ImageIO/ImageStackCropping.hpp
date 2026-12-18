@@ -4,6 +4,7 @@
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Parameters/CropGeometryParameter.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOEnums.hpp"
+#include "simplnx/Utilities/ImageProcessing/ImageGeometryCrop.hpp"
 
 #include <fmt/format.h>
 
@@ -112,12 +113,13 @@ Result<usize> ComputeCroppedZDimension(const CropGeometryParameter::CropValues& 
     if(zMinPhys < originZ)
     {
       result.warnings().push_back(
-          {-50503, fmt::format("The Z minimum crop value {} is less than the Z minimum bounds value of {}. The filter will use the minimum bounds value instead.", zMinPhys, originZ)});
+          {k_CropMinimumClamped, fmt::format("The Z minimum crop value {} is less than the Z minimum bounds value of {}. The filter will use the minimum bounds value instead.", zMinPhys, originZ)});
     }
     if(zMaxPhys > upperBoundZ)
     {
       result.warnings().push_back(
-          {-50503, fmt::format("The Z maximum crop value {} is greater than the Z maximum bounds value of {}. The filter will use the maximum bounds value instead.", zMaxPhys, upperBoundZ)});
+          {k_CropMaximumClamped,
+           fmt::format("The Z maximum crop value {} is greater than the Z maximum bounds value of {}. The filter will use the maximum bounds value instead.", zMaxPhys, upperBoundZ)});
     }
     return result;
   }

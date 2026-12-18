@@ -11,6 +11,9 @@
 
 namespace nx::core
 {
+inline constexpr int32 k_CropMinimumClamped = -50503;
+inline constexpr int32 k_CropMaximumClamped = -50565;
+
 /**
  * @struct ImageGeometryCropBounds
  * @brief Stores inclusive voxel bounds calculated during crop preflight.
