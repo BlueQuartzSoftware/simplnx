@@ -154,6 +154,7 @@ public:
    * @brief Returns the topological dimension of the geometry's primary element.
    * The geometry type fixes this value at construction. Vertices are 0D, edges are 1D,
    * faces are 2D, and cells are 3D. Image and rectilinear grids use cells even for a single slice.
+   * @return 0 for vertices, 1 for edges, 2 for faces, 3 for cells.
    */
   uint32 getUnitDimensionality() const;
 
