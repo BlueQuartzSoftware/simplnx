@@ -3,6 +3,7 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
 #include <H5Ppublic.h>
 
@@ -74,13 +75,15 @@ namespace nx::core::hdf5
 H5FileIO H5FileIO::ReadFile(const std::filesystem::path& filepath)
 {
   SReadOpenCount++;
+  // Convert before allocating a property list. Name conversion can throw on Windows.
+  const std::string pathText = filepath.string();
   // Keep the property-list lifecycle and file open in one HDF5 critical section.
   H5FileIO file;
   file.setFilePath(filepath);
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const auto fapl = MakeFaplLocked();
-    file.m_FileId = FileIdHandle{H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
+    file.m_FileId = FileIdHandle{H5Fopen(pathText.c_str(), H5F_ACC_RDONLY, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
   }
   return file;
 }
@@ -103,6 +106,7 @@ void H5FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
 
 H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 {
+  const std::string pathText = filepath.string();
   // Filesystem calls do not use HDF5. Keep them outside the HDF5 critical section.
   if(std::filesystem::exists(filepath))
   {
@@ -111,7 +115,7 @@ H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
       std::filesystem::remove(filepath);
     } catch(const std::exception& e)
     {
-      std::string msg = fmt::format("Failed to remove file at path '{}'. Error: '{}'", filepath.string(), e.what());
+      std::string msg = fmt::format("Failed to remove file at path '{}'. Error: '{}'", filepath, e.what());
       std::cout << msg << '\n';
     }
   }
@@ -121,7 +125,7 @@ H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
   {
     const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const auto fapl = MakeFaplLocked();
-    file.m_FileId = FileIdHandle{H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
+    file.m_FileId = FileIdHandle{H5Fcreate(pathText.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
   }
   return file;
 }
@@ -129,12 +133,13 @@ H5FileIO H5FileIO::WriteFile(const std::filesystem::path& filepath)
 H5FileIO H5FileIO::AppendFile(const std::filesystem::path& filepath)
 {
   // Prepare the path before HDF5 acquires the file id.
+  const std::string pathText = filepath.string();
   H5FileIO file;
   file.setFilePath(filepath);
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     const auto fapl = MakeFaplLocked();
-    file.m_FileId = FileIdHandle{H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
+    file.m_FileId = FileIdHandle{H5Fopen(pathText.c_str(), H5F_ACC_RDWR, SFaplConfigurator ? fapl.get() : H5P_DEFAULT)};
   }
   return file;
 }
@@ -206,11 +211,11 @@ Result<> H5FileIO::close()
   }
   if(!holderCause.empty())
   {
-    return MakeErrorResult(-20623, fmt::format("The HDF5 file '{}' was not closed because {}. Close every group, dataset and attribute in the file first.", getFilePath().string(), holderCause));
+    return MakeErrorResult(-20623, fmt::format("The HDF5 file '{}' was not closed because {}. Close every group, dataset and attribute in the file first.", getFilePath(), holderCause));
   }
   if(status < 0)
   {
-    return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'. Its contents on disk may be incomplete. Check the free disk space and write the file again.", getFilePath().string()));
+    return MakeErrorResult(-20620, fmt::format("Cannot close HDF5 file '{}'. Its contents on disk may be incomplete. Check the free disk space and write the file again.", getFilePath()));
   }
   return {};
 }
