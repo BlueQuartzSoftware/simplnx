@@ -366,3 +366,41 @@ TEST_CASE("OrientationAnalysis::WriteGBCDTriangleDataFilter: SIMPL Backwards Com
   CHECK(args.value<DataPath>(WriteGBCDTriangleDataFilter::k_SurfaceMeshFaceAreasArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
   CHECK(args.value<DataPath>(WriteGBCDTriangleDataFilter::k_FeatureEulerAnglesArrayPath_Key) == DataPath({"DataContainer", "CellData", "TestArray"}));
 }
+
+TEST_CASE("OrientationAnalysis::WriteGBCDTriangleDataFilter: Face Label range", "[OrientationAnalysis][WriteGBCDTriangleDataFilter]")
+{
+  unit_test::LoadPlugins();
+
+  const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "6_6_Small_IN100_GBCD.tar.gz", "6_6_Small_IN100_GBCD");
+  DataStructure dataStructure = unit_test::LoadDataStructure(fs::path(fmt::format("{}/6_6_Small_IN100_GBCD/6_6_Small_IN100_GBCD.dream3d", unit_test::k_TestFilesDir)));
+
+  const DataPath avgEulerAnglesPath = DataPath({constants::k_SmallIN100}).createChildPath(constants::k_GrainDataWithSpaces).createChildPath(constants::k_AvgEulerAngles);
+  const DataPath faceDataPath = DataPath({constants::k_TriangleDataContainerName}).createChildPath(constants::k_FaceData);
+  const DataPath faceLabelsPath = faceDataPath.createChildPath(constants::k_FaceLabels);
+
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(avgEulerAnglesPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(faceLabelsPath));
+  // The first index past the Feature Euler Angles array.
+  dataStructure.getDataRefAs<Int32ArrayType>(faceLabelsPath).getDataStoreRef()[1] = static_cast<int32>(dataStructure.getDataRefAs<Float32ArrayType>(avgEulerAnglesPath).getNumberOfTuples());
+
+  const fs::path outputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbcd_triangle_data_face_label_range.ph";
+  std::error_code errorCode;
+  fs::remove(outputFile, errorCode);
+
+  WriteGBCDTriangleDataFilter filter;
+  Arguments args;
+  args.insertOrAssign(WriteGBCDTriangleDataFilter::k_OutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(outputFile));
+  args.insertOrAssign(WriteGBCDTriangleDataFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(faceLabelsPath));
+  args.insertOrAssign(WriteGBCDTriangleDataFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(faceDataPath.createChildPath(constants::k_FaceNormals)));
+  args.insertOrAssign(WriteGBCDTriangleDataFilter::k_SurfaceMeshFaceAreasArrayPath_Key, std::make_any<DataPath>(faceDataPath.createChildPath(constants::k_FaceAreas)));
+  args.insertOrAssign(WriteGBCDTriangleDataFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(avgEulerAnglesPath));
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == -5351);
+  REQUIRE_FALSE(fs::exists(outputFile));
+
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}

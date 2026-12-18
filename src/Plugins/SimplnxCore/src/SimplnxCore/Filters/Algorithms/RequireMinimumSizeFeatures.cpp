@@ -4,6 +4,7 @@
 
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
 
 #include <nonstd/span.hpp>
@@ -31,7 +32,19 @@ RequireMinimumSizeFeatures::RequireMinimumSizeFeatures(DataStructure& dataStruct
 
 Result<> RequireMinimumSizeFeatures::operator()()
 {
-  auto& featureIdsStoreRef = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_path)->getDataStoreRef();
+  auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_path);
+  // Nonnegative Feature Ids index the per-feature state. Negative Feature Ids are skipped and stay unassigned.
+  Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_num_cells_path, featureIds, true, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
+
+  auto& featureIdsStoreRef = featureIds.getDataStoreRef();
   auto& featureNumCellsStoreRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_num_cells_path).getDataStoreRef();
 
   // Fail early when the selected phase has no feature. The feature scan occurs
@@ -192,7 +205,7 @@ Result<std::vector<bool>> RequireMinimumSizeFeatures::removeSmallFeatures(Int32A
     for(usize i = 0; i < count; i++)
     {
       const int32 oldId = featureIdBuf[i];
-      // This path assumes each nonnegative ID indexes activeObjects. It does not validate that contract.
+      // operator()() validated that each nonnegative ID indexes activeObjects.
       const int32 newId = (oldId >= 0 && activeObjects[oldId]) ? static_cast<int32>(newNames[oldId]) : -1;
       if(newId != oldId)
       {

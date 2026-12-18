@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -99,13 +100,25 @@ IFilter::PreflightResult ComputeVolumeFractionsFilter::preflightImpl(const DataS
 }
 
 //------------------------------------------------------------------------------
-Result<> ComputeVolumeFractionsFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
+Result<> ComputeVolumeFractionsFilter::executeImpl(DataStructure& dataStructure, const Arguments& filterArgs, const PipelineFilter* /*pipelineNode*/, const MessageHandler& messageHandler,
                                                    const std::atomic_bool& shouldCancel, const ExecutionContext& /*executionContext*/) const
 {
   auto pCellEnsembleAttributeMatrixPathValue = filterArgs.value<DataPath>(k_CellEnsembleAttributeMatrixPath_Key);
   auto pVolFractionsArrayNameValue = filterArgs.value<std::string>(k_VolFractionsArrayName_Key);
 
-  const auto& cellPhases = dataStructure.getDataAs<Int32ArrayType>(filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key))->getDataStoreRef();
+  const auto& cellPhasesArray = dataStructure.getDataRefAs<Int32ArrayType>(filterArgs.value<DataPath>(k_CellPhasesArrayPath_Key));
+  // Every Cell Phase indexes the per-ensemble counts, so each one must be a tuple of the Ensemble Attribute Matrix.
+  Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(dataStructure, pCellEnsembleAttributeMatrixPathValue, cellPhasesArray, false, messageHandler, &shouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(shouldCancel)
+  {
+    return {};
+  }
+
+  const auto& cellPhases = cellPhasesArray.getDataStoreRef();
   auto& volFractions = dataStructure.getDataAs<Float32ArrayType>(pCellEnsembleAttributeMatrixPathValue.createChildPath(pVolFractionsArrayNameValue))->getDataStoreRef();
 
   const bool usesOutOfCoreStore = cellPhases.getStoreType() == IDataStore::StoreType::OutOfCore || volFractions.getStoreType() == IDataStore::StoreType::OutOfCore;

@@ -979,3 +979,35 @@ TEST_CASE("OrientationAnalysis::ReadChannel5Data: Empty phase list", "[Orientati
     REQUIRE(executeResult.errors()[0].code == k_CprNoPhasesError);
   }
 }
+
+TEST_CASE("OrientationAnalysis::ReadChannel5Data: Cell Phase past the phase list", "[OrientationAnalysis][ReadChannel5Data]")
+{
+  unit_test::LoadPlugins();
+  const fs::path cprPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadChannel5Data_CellPhaseRange.cpr";
+  const fs::path crcPath = cprPath.parent_path() / "ReadChannel5Data_CellPhaseRange.crc";
+  const auto fileGuard = MakeScopeGuard([&cprPath, &crcPath]() noexcept {
+    std::error_code errorCode;
+    fs::remove(cprPath, errorCode);
+    fs::remove(crcPath, errorCode);
+  });
+  REQUIRE(WriteSyntheticChannel5Files(cprPath, crcPath, 2, 2));
+  {
+    // The .cpr file lists two phases, so the Ensemble arrays have three tuples and the valid cell Phases are 0, 1 and 2.
+    // Phase is the first byte of each .crc record.
+    std::fstream crcFile(crcPath, std::ios::binary | std::ios::in | std::ios::out);
+    REQUIRE(crcFile.is_open());
+    crcFile.put(static_cast<char>(3));
+    REQUIRE(crcFile.good());
+  }
+
+  const bool compatibleArrays = GENERATE(false, true);
+  CAPTURE(compatibleArrays);
+  ReadChannel5DataFilter filter;
+  const Arguments args = SyntheticChannel5Arguments(cprPath, compatibleArrays);
+  DataStructure dataStructure;
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == -66502);
+}

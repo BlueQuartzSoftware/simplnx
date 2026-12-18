@@ -185,10 +185,6 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(twin_boundaries_constants::k_CrystalStructuresPath));
   const auto& crystalStructuresArrayRef = dataStructure.getDataRefAs<UInt32ArrayType>(twin_boundaries_constants::k_CrystalStructuresPath);
   auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-  for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
-  {
-    featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
-  }
 
   ComputeTwinBoundariesFilter filter;
   Arguments args = filter.getDefaultArguments();
@@ -204,9 +200,36 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
   args.insertOrAssign(ComputeTwinBoundariesFilter::k_TwinBoundariesName_Key, std::make_any<std::string>("Bounds Twin Boundaries"));
   args.insertOrAssign(ComputeTwinBoundariesFilter::k_TwinBoundariesIncoherenceName_Key, std::make_any<std::string>("Bounds Incoherence"));
 
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors()[0].code == -93215);
+  SECTION("Participating Phase returns an error")
+  {
+    for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+    {
+      featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+    }
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == -93215);
+  }
+
+  SECTION("Face Label equal to the Feature tuple count returns an error")
+  {
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(twin_boundaries_constants::k_FaceLabelsPath));
+    dataStructure.getDataRefAs<Int32ArrayType>(twin_boundaries_constants::k_FaceLabelsPath).getDataStoreRef()[1] = static_cast<int32>(featurePhasesStoreRef.getNumberOfTuples());
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == -5351);
+  }
+
+  SECTION("Feature-level arrays with different tuple counts fail preflight")
+  {
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortAvgQuats", {featurePhasesStoreRef.getNumberOfTuples() - 1}, {4}) != nullptr);
+    args.insertOrAssign(ComputeTwinBoundariesFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortAvgQuats"})));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -93216);
+  }
 }
 
 TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: NaN Warning Check", "[SimplnxCore][ComputeTwinBoundariesFilter]")

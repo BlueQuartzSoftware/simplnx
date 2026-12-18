@@ -5,6 +5,7 @@
 #include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -362,6 +363,22 @@ Result<> ComputeGBCDMetricBased::ValidateMisorientationRotation(const std::vecto
 
 Result<> ComputeGBCDMetricBased::operator()()
 {
+  // Nonnegative Face Labels and Feature Face Labels index the Feature-level arrays, which preflight requires to have
+  // equal tuple counts. Check them before any output file is created.
+  for(const DataPath& labelsPath : {m_InputValues->surface_mesh_face_labels_array_path, m_InputValues->surface_mesh_feature_face_labels_array_path})
+  {
+    Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_phases_array_path, m_DataStructure.getDataRefAs<Int32ArrayType>(labelsPath),
+                                                                                 true, m_MessageHandler, &m_ShouldCancel);
+    if(validateResult.invalid())
+    {
+      return validateResult;
+    }
+    if(m_ShouldCancel)
+    {
+      return {};
+    }
+  }
+
   // GMT scripts require the _1 filename suffix.
   fs::path distributionOutput = m_InputValues->dist_output_file;
   std::string distFName = m_InputValues->dist_output_file.stem().string();

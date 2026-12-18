@@ -477,6 +477,47 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
   return {};
 }
 
+Result<> ValidateNeighborListToFeatureAttributeMatrixIndexing(const DataStructure& dataStructure, const DataPath& sourceDataPath, const Int32NeighborListType& neighborList,
+                                                              const IFilter::MessageHandler& messageHandler, const std::atomic_bool* shouldCancel)
+{
+  messageHandler.sendMessage(
+      IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Validating range of values within input NeighborList '{}'...", neighborList.getName())});
+
+  // The source can be an AttributeMatrix or one feature-level array.
+  usize numFeatures = 0;
+  if(const auto* attributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath); attributeMatrixPtr != nullptr)
+  {
+    numFeatures = attributeMatrixPtr->getNumberOfTuples();
+  }
+  if(const auto* featureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath); featureArrayPtr != nullptr)
+  {
+    numFeatures = featureArrayPtr->getNumberOfTuples();
+  }
+
+  const usize numLists = neighborList.getNumberOfTuples();
+  for(usize listIndex = 0; listIndex < numLists; listIndex++)
+  {
+    if(shouldCancel != nullptr && *shouldCancel)
+    {
+      return {};
+    }
+    for(const int32 neighbor : neighborList.at(listIndex))
+    {
+      if(neighbor < 0)
+      {
+        return MakeErrorResult(-5356,
+                               fmt::format("NeighborList '{}' has the negative value {} in the list of tuple {}. Every value must be zero or greater.", neighborList.getName(), neighbor, listIndex));
+      }
+      if(std::cmp_greater_equal(neighbor, numFeatures))
+      {
+        return MakeErrorResult(-5357, fmt::format("NeighborList '{}' has the value {} in the list of tuple {} that would exceed the number of tuples {} in the selected Data Path: '{}'",
+                                                  neighborList.getName(), neighbor, listIndex, numFeatures, sourceDataPath.toString()));
+      }
+    }
+  }
+  return {};
+}
+
 void InitializeNeighborList(DataStructure& dataStructure, const DataPath& neighborListPath)
 {
   auto* neighborListPtr = dataStructure.getDataAs<INeighborList>(neighborListPath);

@@ -1,6 +1,7 @@
 #include "ComputeBoundaryElementFractions.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include <nonstd/span.hpp>
 
@@ -30,6 +31,18 @@ Result<> ComputeBoundaryElementFractions::operator()()
   auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   auto& boundaryCells = m_DataStructure.getDataRefAs<Int8ArrayType>(m_InputValues->boundary_cells_array_path);
   auto& boundaryCellFractions = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->feature_data_attribute_matrix_path.createChildPath(m_InputValues->boundary_cell_fractions_array_name));
+
+  // Every Feature Id indexes the per-feature counts, so each one must be a tuple of the Feature Attribute Matrix.
+  Result<> validateResult =
+      ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_data_attribute_matrix_path, featureIds, false, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
 
   const auto& featureIdsStore = featureIds.getDataStoreRef();
   const auto& boundaryCellsStore = boundaryCells.getDataStoreRef();

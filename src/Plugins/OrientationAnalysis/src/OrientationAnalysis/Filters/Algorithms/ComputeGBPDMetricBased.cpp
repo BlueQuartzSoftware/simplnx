@@ -5,6 +5,7 @@
 #include "simplnx/Common/Constants.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -327,6 +328,22 @@ const std::atomic_bool& ComputeGBPDMetricBased::getCancel()
 
 Result<> ComputeGBPDMetricBased::operator()()
 {
+  // Nonnegative Face Labels and Feature Face Labels index the Feature-level arrays, which preflight requires to have
+  // equal tuple counts. Check them before any output file is created.
+  for(const DataPath& labelsPath : {m_InputValues->surface_mesh_face_labels_array_path, m_InputValues->surface_mesh_feature_face_labels_array_path})
+  {
+    Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_phases_array_path, m_DataStructure.getDataRefAs<Int32ArrayType>(labelsPath),
+                                                                                 true, m_MessageHandler, &m_ShouldCancel);
+    if(validateResult.invalid())
+    {
+      return validateResult;
+    }
+    if(m_ShouldCancel)
+    {
+      return {};
+    }
+  }
+
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   auto& eulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->feature_euler_angles_array_path);
   auto& phases = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path);

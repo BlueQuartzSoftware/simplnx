@@ -123,6 +123,36 @@ TEST_CASE("DataArrayUtilities::ValidateFeatureIds accepts empty arrays", "[simpl
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+TEST_CASE("DataArrayUtilities::ValidateNeighborListToFeatureAttributeMatrixIndexing", "[simplnx][DataArrayUtilities][FeatureIdsValidation]")
+{
+  const int32 lastEntry = GENERATE(-1, 0, 1, 2);
+  const bool useFeatureArray = GENERATE(false, true);
+  CAPTURE(lastEntry, useFeatureArray);
+
+  DataStructure dataStructure;
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Features", ShapeType{2});
+  REQUIRE(featureAmPtr != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Values", {2}, {1}, featureAmPtr->getId()) != nullptr);
+  auto* neighborListPtr = Int32NeighborListType::Create(dataStructure, "NeighborList", ShapeType{2}, featureAmPtr->getId());
+  REQUIRE(neighborListPtr != nullptr);
+  neighborListPtr->setList(0, std::vector<int32>{});
+  neighborListPtr->setList(1, std::vector<int32>{0, lastEntry});
+
+  // Two feature tuples have the valid indices 0 and 1.
+  const auto sourcePath = useFeatureArray ? DataPath({"Features", "Values"}) : DataPath({"Features"});
+  const auto result = ValidateNeighborListToFeatureAttributeMatrixIndexing(dataStructure, sourcePath, *neighborListPtr, {}, nullptr);
+  if(lastEntry == -1 || lastEntry == 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors()[0].code == (lastEntry == -1 ? -5356 : -5357));
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+}
+
 TEST_CASE("DataArrayUtilities::ValidateCellTupleCount", "[simplnx][DataArrayUtilities]")
 {
   const bool useRectGrid = GENERATE(false, true);

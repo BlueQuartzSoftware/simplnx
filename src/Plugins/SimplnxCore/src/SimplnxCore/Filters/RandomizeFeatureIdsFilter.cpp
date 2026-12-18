@@ -9,6 +9,7 @@
 #include "simplnx/Utilities/DataGroupUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -18,7 +19,8 @@ using namespace nx::core;
 namespace
 {
 constexpr int32 k_EmptyParameterError = -123;
-}
+constexpr int32 k_NegativeFeatureIdError = -82641;
+} // namespace
 
 namespace nx::core
 {
@@ -114,6 +116,7 @@ Result<> RandomizeFeatureIdsFilter::executeImpl(DataStructure& dataStructure, co
   const usize totalElements = featureIdsStore.getSize();
   const usize bufferElements = std::max<usize>(1, std::min(totalElements, k_TargetBufferBytes / sizeof(int32)));
   auto buffer = std::make_unique<int32[]>(bufferElements);
+  int32 minFeatureId = std::numeric_limits<int32>::max();
   int32 maxFeatureId = std::numeric_limits<int32>::lowest();
   for(usize offset = 0; offset < totalElements; offset += bufferElements)
   {
@@ -127,7 +130,15 @@ Result<> RandomizeFeatureIdsFilter::executeImpl(DataStructure& dataStructure, co
     {
       return readResult;
     }
-    maxFeatureId = std::max(maxFeatureId, *std::max_element(buffer.get(), buffer.get() + count));
+    const auto [chunkMin, chunkMax] = std::minmax_element(buffer.get(), buffer.get() + count);
+    minFeatureId = std::min(minFeatureId, *chunkMin);
+    maxFeatureId = std::max(maxFeatureId, *chunkMax);
+  }
+  // Every Feature Id indexes the permutation, so a negative value has no entry.
+  if(minFeatureId < 0)
+  {
+    return MakeErrorResult(k_NegativeFeatureIdError,
+                           fmt::format("Feature Ids array '{}' has the negative value {}. Every Feature Id must be zero or greater.", featureIdsPath.toString(), minFeatureId));
   }
   const usize totalFeatures = static_cast<usize>(maxFeatureId) + 1;
 

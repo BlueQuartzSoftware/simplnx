@@ -216,6 +216,26 @@ Result<> MergeTwins::operator()()
 {
   Result result = {};
 
+  // Cell Feature Ids and Contiguous Neighbor List entries index the Feature-level arrays, which preflight requires to
+  // have equal tuple counts. Check them before any output is written.
+  Result<> validateResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(
+      m_DataStructure, m_InputValues->feature_phases_array_path, m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path), false, m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  validateResult =
+      ValidateNeighborListToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->feature_phases_array_path,
+                                                           m_DataStructure.getDataRefAs<Int32NeighborListType>(m_InputValues->contiguous_neighbor_list_array_path), m_MessageHandler, &m_ShouldCancel);
+  if(validateResult.invalid())
+  {
+    return validateResult;
+  }
+  if(m_ShouldCancel)
+  {
+    return {};
+  }
+
   m_Generator = std::mt19937_64(std::mt19937::default_seed);
   m_Distribution = std::uniform_real_distribution<float32>(0.0f, 1.0f);
 

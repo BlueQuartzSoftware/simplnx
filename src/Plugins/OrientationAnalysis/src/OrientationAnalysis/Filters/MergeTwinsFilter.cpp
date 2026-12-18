@@ -160,6 +160,7 @@ IFilter::PreflightResult MergeTwinsFilter::preflightImpl(const DataStructure& da
   resultOutputActions.value().appendAction(std::move(featureParentIdsAction));
 
   dataArrayPaths.push_back(pAvgQuatsArrayPathValue);
+  dataArrayPaths.push_back(pContiguousNeighborListArrayPathValue);
 
   // New Feature Data
   auto activeAction = std::make_unique<CreateArrayAction>(DataType::boolean, tDims, cDims, pActiveArrayNameValue);

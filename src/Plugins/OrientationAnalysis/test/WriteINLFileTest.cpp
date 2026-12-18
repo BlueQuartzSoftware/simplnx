@@ -532,3 +532,44 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Geometry cell tuple counts",
     }
   }
 }
+
+TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Cell Phase range", "[OrientationAnalysis][WriteINLFileFilter]")
+{
+  unit_test::LoadPlugins();
+
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "INL_writer.tar.gz", "INL_writer");
+  DataStructure dataStructure = unit_test::LoadDataStructure(fs::path(fmt::format("{}/INL_writer/6_6_INL_writer.dream3d", unit_test::k_TestFilesDir)));
+
+  const DataPath cellPhasesPath({constants::k_SmallIN100, constants::k_EbsdScanData, constants::k_Phases});
+  const DataPath crystalStructuresPath({constants::k_SmallIN100, constants::k_PhaseData, constants::k_CrystalStructures});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath));
+  // The first index past the Ensemble arrays.
+  dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesPath).getDataStoreRef()[1] = static_cast<int32>(dataStructure.getDataRefAs<UInt32ArrayType>(crystalStructuresPath).getNumberOfTuples());
+
+  const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "inl_writer_cell_phase_range.inl";
+  std::error_code errorCode;
+  fs::remove(outputPath, errorCode);
+
+  WriteINLFileFilter filter;
+  Arguments args;
+  args.insertOrAssign(WriteINLFileFilter::k_OutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(outputPath));
+  args.insertOrAssign(WriteINLFileFilter::k_ImageGeomPath_Key, std::make_any<DataPath>(DataPath({constants::k_SmallIN100})));
+  args.insertOrAssign(WriteINLFileFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({constants::k_SmallIN100, constants::k_EbsdScanData, constants::k_FeatureIds})));
+  args.insertOrAssign(WriteINLFileFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(cellPhasesPath));
+  args.insertOrAssign(WriteINLFileFilter::k_CellEulerAnglesArrayPath_Key, std::make_any<DataPath>(DataPath({constants::k_SmallIN100, constants::k_EbsdScanData, constants::k_EulerAngles})));
+  args.insertOrAssign(WriteINLFileFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(crystalStructuresPath));
+  args.insertOrAssign(WriteINLFileFilter::k_MaterialNameArrayPath_Key, std::make_any<DataPath>(DataPath({constants::k_SmallIN100, constants::k_PhaseData, ::k_MaterialName})));
+  args.insertOrAssign(WriteINLFileFilter::k_NumFeaturesArrayPath_Key, std::make_any<DataPath>(DataPath({constants::k_SmallIN100, constants::k_PhaseData, ::k_NumFeatures})));
+
+  auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  auto executeResult = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+  REQUIRE(executeResult.result.errors()[0].code == -5351);
+  REQUIRE_FALSE(fs::exists(outputPath));
+}
