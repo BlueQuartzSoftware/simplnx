@@ -594,3 +594,27 @@ TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Hatches stay inside separate an
   std::ranges::sort(computedHatches);
   REQUIRE(computedHatches == expectedHatches);
 }
+
+TEST_CASE("SimplnxCore::CreateAMScanPathsFilter: Negative Slice Id or Region Id", "[SimplnxCore][CreateAMScanPathsFilter]")
+{
+  DataStructure ds;
+  CreateSamplingEdges(ds, true);
+  CreateAMScanPathsFilter filter;
+  const auto args = MakeSamplingArgs(filter);
+
+  // Slice Ids and Region Ids index the edge buckets, so -1 has no bucket.
+  int32 expectedCode = 0;
+  SECTION("Negative Slice Id")
+  {
+    ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", "Layers"}))[5] = -1;
+    expectedCode = -86252;
+  }
+  SECTION("Negative Region Id")
+  {
+    ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", "Regions"}))[5] = -1;
+    expectedCode = -86253;
+  }
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().front().code == expectedCode);
+}

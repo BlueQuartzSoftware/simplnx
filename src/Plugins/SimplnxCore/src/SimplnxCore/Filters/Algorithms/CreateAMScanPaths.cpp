@@ -25,6 +25,8 @@ constexpr int32 k_HatchSpacingTooSmall = -86227;
 constexpr int32 k_HatchLineLimitExceeded = -86210;
 constexpr int32 k_HatchStartOutOfRange = -86249;
 constexpr int32 k_HatchPositionOutOfRange = -86250;
+constexpr int32 k_NegativeSliceId = -86252;
+constexpr int32 k_NegativeRegionId = -86253;
 // Each line scans every edge in the region and can add segments to the in-memory slice.
 constexpr usize k_MaxHatchLinesPerRegionSlice = 1'000'000;
 
@@ -441,6 +443,30 @@ Result<> CreateAMScanPaths::operator()()
   auto& cadRegionIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cad_region_ids_array_path)->getDataStoreRef();
   usize numCADLayerEdges = cadLayers.getNumberOfEdges();
 
+  // Slice Ids and Region Ids index the edge buckets below, so a negative value has no bucket.
+  int32 maxSliceId = 0;
+  int32 maxRegionId = 0;
+  for(usize i = 0; i < numCADLayerEdges; i++)
+  {
+    const int32 layer = cadSliceIds[i];
+    const int32 region = cadRegionIds[i];
+    if(layer < 0)
+    {
+      return MakeErrorResult(k_NegativeSliceId, fmt::format("Slice Ids array '{}' has the negative value {} at edge {}. Every Slice Id must be zero or greater.",
+                                                            m_InputValues->cad_slice_ids_array_path.toString(), layer, i));
+    }
+    if(region < 0)
+    {
+      return MakeErrorResult(k_NegativeRegionId, fmt::format("Region Ids array '{}' has the negative value {} at edge {}. Every Region Id must be zero or greater.",
+                                                             m_InputValues->cad_region_ids_array_path.toString(), region, i));
+    }
+    maxSliceId = std::max(maxSliceId, layer);
+    maxRegionId = std::max(maxRegionId, region);
+  }
+  // Count in usize: adding 1 to the largest int32 identifier must not overflow.
+  const usize numCADLayers = static_cast<usize>(maxSliceId) + 1;
+  const usize numCADRegions = static_cast<usize>(maxRegionId) + 1;
+
   auto& hatchesEdgeGeom = m_DataStructure.getDataRefAs<EdgeGeom>(m_InputValues->hatch_data_container_name);
   Result<> resizeResult = hatchesEdgeGeom.resizeEdgeList(0ULL);
   if(resizeResult.invalid())
@@ -460,18 +486,6 @@ Result<> CreateAMScanPaths::operator()()
   auto& hatchSliceIdsDataStore = m_DataStructure.getDataAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->cad_slice_ids_array_path.getTargetName()))->getDataStoreRef();
   auto& hatchRegionIdsDataStore = m_DataStructure.getDataAs<Int32ArrayType>(hatchAttributeMatrixPath.createChildPath(m_InputValues->region_ids_array_name))->getDataStoreRef();
 
-  int32 numCADLayers = 0;
-  int32 numCADRegions = 0;
-  for(usize i = 0; i < numCADLayerEdges; i++)
-  {
-    int32 layer = cadSliceIds[i];
-    int32 region = cadRegionIds[i];
-    numCADLayers = std::max(numCADLayers, layer);
-    numCADRegions = std::max(numCADRegions, region);
-  }
-  numCADLayers += 1;
-  numCADRegions += 1;
-
   // Bucket each CAD edge once by region and slice. Ascending insertion preserves
   // its edge order and prevents each region-slice pair from rescanning all edges.
   std::vector<std::vector<std::vector<usize>>> edgeBucketsByRegionThenSlice(numCADRegions, std::vector<std::vector<usize>>(numCADLayers));
@@ -483,14 +497,14 @@ Result<> CreateAMScanPaths::operator()()
   using LineSegmentsType = std::vector<LineSegment>;
 
   // StripeWidth is currently not read by hatch generation.
-  for(int32 regionId = 0; regionId < numCADRegions; regionId++)
+  for(usize regionId = 0; regionId < numCADRegions; regionId++)
   {
     float angle = 0;
 
     std::vector<LineSegmentsType> regionHatches(numCADLayers);
     const std::vector<std::vector<usize>>& sliceBucketsForRegion = edgeBucketsByRegionThenSlice[regionId];
 
-    for(int32 sliceId = 0; sliceId < numCADLayers; sliceId++)
+    for(usize sliceId = 0; sliceId < numCADLayers; sliceId++)
     {
       std::vector<float> outVertices;
       std::vector<usize> outEdges;
@@ -550,7 +564,7 @@ Result<> CreateAMScanPaths::operator()()
     {
       for(const auto& lineSegment : lineSegmentVector)
       {
-        hatchRegionIdsDataStore[edgeStartOffset] = regionId;
+        hatchRegionIdsDataStore[edgeStartOffset] = static_cast<int32>(regionId);
         hatchSliceIdsDataStore[edgeStartOffset] = currentSliceId;
 
         hatchVertsDataStore[vertStartOffset * 3] = lineSegment.start[0];
