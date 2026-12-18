@@ -89,8 +89,7 @@ Result<> ExecuteResample(DataStructure& dataStructure, const ResampleImageGeomIn
   return MergeResults(MergeResults(std::move(regularResult), std::move(executeResult)), std::move(deferredResult));
 }
 
-Result<> ExecuteGrayscale(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel,
-                          usize& clippedCount)
+Result<> ExecuteGrayscale(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
 {
   IFilter::PreflightResult preflightResult = PreflightColorToGrayScale(dataStructure, inputValues);
   if(preflightResult.output_actions.invalid())
@@ -105,7 +104,7 @@ Result<> ExecuteGrayscale(DataStructure& dataStructure, const ConvertColorToGray
     return regularResult;
   }
 
-  Result<> executeResult = ConvertColorToGrayScaleArraysWithCount(dataStructure, inputValues, messageHandler, shouldCancel, clippedCount);
+  Result<> executeResult = ConvertColorToGrayScaleArrays(dataStructure, inputValues, messageHandler, shouldCancel);
   if(executeResult.invalid())
   {
     return MergeResults(std::move(regularResult), std::move(executeResult));
@@ -251,27 +250,17 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
   DataPath destImageGeomPath = imageGeomPath;
 
   Result<> outputResult;
-  usize clippedCount = 0;
-  auto finish = [&](Result<> result, bool partial) {
-    result = MergeResults(std::move(outputResult), std::move(result));
-    if(shouldCancel && result.valid())
-    {
-      result = MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
-    }
-    return ReportGrayScaleClipping(std::move(result), clippedCount, partial || shouldCancel);
-  };
 
   auto zRangeResult = ComputeCroppedZRange(croppingOptions, files.size(), origin, spacing, shouldChangeOrigin, shouldChangeSpacing, originSpacingProcessing);
   if(zRangeResult.invalid())
   {
-    return finish(ConvertResult(std::move(zRangeResult)), true);
+    return ConvertResult(std::move(zRangeResult));
   }
   const auto& zRange = zRangeResult.value();
 
   usize slice = 0;
   for(usize i = zRange.z_min; i <= zRange.z_max; i++)
   {
-    usize sliceClippedCount = 0;
     const std::string& filePath = files[i];
     messageHandler.sendInfoMessage(fmt::format("Importing: {}", filePath));
 
@@ -300,7 +289,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
       IFilter::ExecuteResult executeResult = imageReader.execute(importedDataStructure, BuildReadImageFilterArgs(subConfig));
       if(executeResult.result.invalid())
       {
-        return finish(std::move(executeResult.result), true);
+        return executeResult.result;
       }
       // Carry any per-file read warnings (e.g. the multi-page-file diagnostic) up into the stack result.
       for(auto& warning : executeResult.result.warnings())
@@ -313,8 +302,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
     const DataType sliceType = importedDataStructure.getDataRefAs<IDataArray>(srcImageDataPath).getDataType();
     if(sliceType != GetDataType<T>())
     {
-      return finish(MakeErrorResult(-23534, fmt::format("Slice {} ('{}') has data type {}, but the stack requires {}.", i, filePath, DataTypeToString(sliceType), DataTypeToString(GetDataType<T>()))),
-                    true);
+      return MakeErrorResult(-23534, fmt::format("Slice {} ('{}') has data type {}, but the stack requires {}.", i, filePath, DataTypeToString(sliceType), DataTypeToString(GetDataType<T>())));
     }
 
     if(resample != k_NoResampleModeIndex)
@@ -333,7 +321,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
           Result<> result = ExecuteResample(importedDataStructure, resampleInputValues, messageHandler, shouldCancel);
           if(result.invalid())
           {
-            return finish(std::move(result), true);
+            return result;
           }
         }
       }
@@ -348,7 +336,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
         Result<> result = ExecuteResample(importedDataStructure, resampleInputValues, messageHandler, shouldCancel);
         if(result.invalid())
         {
-          return finish(std::move(result), true);
+          return result;
         }
       }
 
@@ -366,10 +354,10 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
       grayscaleInputValues.color_channel = 0;
       grayscaleInputValues.input_data_array_paths = {srcImageDataPath};
       grayscaleInputValues.output_array_prefix = "gray";
-      Result<> result = ExecuteGrayscale(importedDataStructure, grayscaleInputValues, messageHandler, shouldCancel, sliceClippedCount);
+      Result<> result = ExecuteGrayscale(importedDataStructure, grayscaleInputValues, messageHandler, shouldCancel);
       if(result.invalid())
       {
-        return finish(std::move(result), true);
+        return result;
       }
 
       DataObject::IdType id = importedDataStructure.getDataRefAs<IDataArray>(srcImageDataPath).getId();
@@ -379,7 +367,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
         auto& gray = importedDataStructure.getDataRefAs<IDataArray>(srcImageDataPath.replaceName("gray" + srcImageDataPath.getTargetName()));
         if(!gray.canRename(srcImageDataPath.getTargetName()))
         {
-          return finish(MakeErrorResult(-64543, fmt::format("Unable to rename the internal grayscale array to {}", srcImageDataPath.getTargetName())), true);
+          return MakeErrorResult(-64543, fmt::format("Unable to rename the internal grayscale array to {}", srcImageDataPath.getTargetName()));
         }
         gray.rename(srcImageDataPath.getTargetName());
       }
@@ -400,9 +388,8 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
     SizeVec3Type importedDims = importedImageGeom.getDimensions();
     if(destDims[0] != importedDims[0] || destDims[1] != importedDims[1])
     {
-      return finish(MakeErrorResult(-64510, fmt::format("Slice {} image dimensions are different than expected dimensions.\n  Expected Slice Dims are:  {} x {}\n  Received Slice Dims are: {} x {}\n",
-                                                        slice, destDims[0], destDims[1], importedDims[0], importedDims[1])),
-                    true);
+      return MakeErrorResult(-64510, fmt::format("Slice {} image dimensions are different than expected dimensions.\n  Expected Slice Dims are:  {} x {}\n  Received Slice Dims are: {} x {}\n", slice,
+                                                 destDims[0], destDims[1], importedDims[0], importedDims[1]));
     }
 
     const usize destTupleIndex = (slice * destDims[0] * destDims[1]);
@@ -415,7 +402,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
       Result<> flipResult = FlipAboutYAxis<T>(srcData, destDims);
       if(flipResult.invalid())
       {
-        return finish(std::move(flipResult), true);
+        return flipResult;
       }
     }
     else if(transformType == ImageFlipTransform::FlipAboutXAxis)
@@ -423,7 +410,7 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
       Result<> flipResult = FlipAboutXAxis<T>(srcData, destDims);
       if(flipResult.invalid())
       {
-        return finish(std::move(flipResult), true);
+        return flipResult;
       }
     }
 
@@ -436,19 +423,18 @@ Result<> ReadImageStackImpl(DataStructure& dataStructure, const ReadImageStackIn
     Result<> result = outputDataStore.copyFrom(destTupleIndex, srcDataStore, 0, destTuplesPerSlice);
     if(result.invalid())
     {
-      return finish(std::move(result), true);
+      return result;
     }
 
-    clippedCount += sliceClippedCount;
     slice++;
 
     if(shouldCancel)
     {
-      return finish({}, true);
+      return {};
     }
   }
 
-  return finish({}, false);
+  return outputResult;
 }
 
 /**

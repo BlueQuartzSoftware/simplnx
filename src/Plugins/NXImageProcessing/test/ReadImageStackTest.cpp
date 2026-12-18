@@ -921,9 +921,8 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Grayscale_Conversion", "[NXI
   unit_test::CompareDataArrays<uint8_t>(exemplarArray, generatedArray);
 }
 
-TEST_CASE("NXImageProcessing::ReadImageStackFilter: reports clipped grayscale values", "[NXImageProcessing][ReadImageStackFilter][Grayscale]")
+TEST_CASE("NXImageProcessing::ReadImageStackFilter: normalizes grayscale weights", "[NXImageProcessing][ReadImageStackFilter][Grayscale]")
 {
-  unit_test::LoadPlugins();
   const bool cancelAfterFirstImage = GENERATE(false, true);
   const fs::path dir = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "GrayClippingStack";
   fs::create_directories(dir);
@@ -937,7 +936,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: reports clipped grayscale va
     metadata.height = 2;
     metadata.num_components = 3;
     metadata.data_type = DataType::uint8;
-    const std::vector<uint8_t> pixels(18, 255);
+    const std::vector<uint8_t> pixels = {200, 100, 0, 200, 100, 0, 200, 100, 0, 200, 100, 0, 200, 100, 0, 200, 100, 0};
     auto writeResult = io.value()->writePixelData(path, pixels, metadata);
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }
@@ -960,39 +959,66 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter: reports clipped grayscale va
   args.insertOrAssign(ReadImageStackFilter::k_CellDataName_Key, std::string("Cells"));
   args.insertOrAssign(ReadImageStackFilter::k_ImageDataArrayPath_Key, std::string("Image"));
   args.insertOrAssign(ReadImageStackFilter::k_ConvertToGrayScale_Key, true);
-  args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{0.4F, 0.4F, 0.21F});
+  args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{2.0F, 7.0F, 1.0F});
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  std::atomic_bool cancel = false;
-  usize arraysStarted = 0;
-  IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
-    if(cancelAfterFirstImage && message.message.starts_with("Converting data") && ++arraysStarted == 2)
-    {
-      cancel = true;
-    }
-  }};
-  auto execution = filter.execute(dataStructure, args, nullptr, handler, cancel);
-  if(cancelAfterFirstImage)
+  CHECK(std::ranges::any_of(preflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+
+  SECTION("All-zero weights fail when conversion is enabled")
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
-    REQUIRE(execution.result.errors().size() == 1);
-    CHECK(execution.result.errors()[0].code == -1);
-    REQUIRE(execution.result.warnings().size() == 1);
-    CHECK(execution.result.warnings()[0].message.find("clipped 6 value") != std::string::npos);
-    CHECK(execution.result.warnings()[0].message.find("completed output only") != std::string::npos);
+    args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{0.0F, 0.0F, 0.0F});
+    auto zeroPreflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(zeroPreflight.output_actions);
+    CHECK(zeroPreflight.output_actions.errors().front().code == -10715);
     return;
   }
-  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
-  REQUIRE(execution.result.warnings().size() == 1);
-  CHECK(execution.result.warnings()[0].message.find("clipped 12 value") != std::string::npos);
-
-  const DataPath outputPath({"Stack", "Cells", "Image"});
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
-  const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
-  REQUIRE(gray.getNumberOfTuples() == 12);
-  for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+  SECTION("All-zero weights are ignored when conversion is disabled")
   {
-    CHECK(gray[index] == 255);
+    args.insertOrAssign(ReadImageStackFilter::k_ConvertToGrayScale_Key, false);
+    args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{0.0F, 0.0F, 0.0F});
+    auto disabledPreflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(disabledPreflight.output_actions);
+    CHECK(std::ranges::none_of(disabledPreflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+    return;
+  }
+  SECTION("Default weights do not add a normalization value")
+  {
+    args.insertOrAssign(ReadImageStackFilter::k_ColorWeights_Key, std::vector<float32>{0.2125F, 0.7154F, 0.0721F});
+    auto defaultPreflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(defaultPreflight.output_actions);
+    CHECK(std::ranges::none_of(defaultPreflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+    return;
+  }
+  SECTION("Conversion uses the normalized values")
+  {
+    std::atomic_bool cancel = false;
+    usize arraysStarted = 0;
+    IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+      if(cancelAfterFirstImage && message.message.starts_with("Converting data") && ++arraysStarted == 2)
+      {
+        cancel = true;
+      }
+    }};
+    auto execution = filter.execute(dataStructure, args, nullptr, handler, cancel);
+    if(cancelAfterFirstImage)
+    {
+      SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+      REQUIRE(execution.result.errors().size() == 1);
+      CHECK(execution.result.errors()[0].code == -1);
+      CHECK(execution.result.warnings().empty());
+      return;
+    }
+    SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+    CHECK(execution.result.warnings().empty());
+
+    const DataPath outputPath({"Stack", "Cells", "Image"});
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
+    const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
+    REQUIRE(gray.getNumberOfTuples() == 12);
+    for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+    {
+      CHECK(gray[index] == 110);
+    }
   }
 }
 

@@ -15,6 +15,36 @@
 
 using namespace nx::core;
 
+TEST_CASE("simplnx::PreflightLuminosityWeights: validates and describes normalization", "[simplnx][PreflightLuminosityWeights]")
+{
+  SECTION("A positive non-unit sum shows the effective weights")
+  {
+    auto result = PreflightLuminosityWeights({2.0F, 7.0F, 1.0F});
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    REQUIRE(result.value().size() == 1);
+    CHECK(result.value().front().name == "Normalized Color Weighting");
+    CHECK(result.value().front().value.find("R=0.2") != std::string::npos);
+    CHECK(result.value().front().value.find("G=0.7") != std::string::npos);
+    CHECK(result.value().front().value.find("B=0.1") != std::string::npos);
+    CHECK(result.value().front().value.find("sum to 10") != std::string::npos);
+  }
+  SECTION("Unit weights need no preflight value")
+  {
+    auto result = PreflightLuminosityWeights({0.25F, 0.5F, 0.25F});
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+    CHECK(result.value().empty());
+    auto defaults = PreflightLuminosityWeights({0.2125F, 0.7154F, 0.0721F});
+    SIMPLNX_RESULT_REQUIRE_VALID(defaults);
+    CHECK(defaults.value().empty());
+  }
+  SECTION("All-zero weights produce a preflight error")
+  {
+    auto result = PreflightLuminosityWeights({0.0F, 0.0F, 0.0F});
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    CHECK(result.errors().front().code == -10715);
+  }
+}
+
 TEST_CASE("simplnx::AppendUnchangedAttributeMatricesWarning: reports source paths and excludes aliases by ID", "[simplnx][FilterUtilities]")
 {
   DataStructure dataStructure;
