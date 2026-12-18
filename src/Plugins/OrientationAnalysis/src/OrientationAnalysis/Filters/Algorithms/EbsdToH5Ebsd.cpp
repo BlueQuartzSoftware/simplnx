@@ -146,7 +146,8 @@ Result<> EbsdToH5Ebsd::operator()()
     std::vector<std::string> fileList = m_InputValues->input_file_list_info.generate();
     if(fileList.empty())
     {
-      return MakeErrorResult(-99509, fmt::format("Generated File List was empty. Parent path to files is '{}'", m_InputValues->input_file_list_info.input_path));
+      return MakeErrorResult(ebsd_to_h5_ebsd_input_constants::k_EmptyFileList,
+                             fmt::format("Generated File List was empty. Parent path to files is '{}'", m_InputValues->input_file_list_info.input_path));
     }
     ebsdlib::EbsdImporter::Pointer fileImporter;
 
@@ -161,9 +162,8 @@ Result<> EbsdToH5Ebsd::operator()()
       err = H5Support::H5Lite::writeStringDataset(fileId, ebsdlib::H5Ebsd::Manufacturer, ebsdlib::Ang::Manufacturer);
       if(err < 0)
       {
-
-        std::string ss = fmt::format("Could not write the Manufacturer Data to the HDF5 File");
-        return MakeErrorResult(-99509, ss);
+        constexpr int32 k_AngManufacturerWriteFailed = -99509;
+        return MakeErrorResult(k_AngManufacturerWriteFailed, fmt::format("Could not write the ANG manufacturer to '{}'.", absPath.string()));
       }
       fileImporter = ebsdlib::H5AngImporter::New();
     }
