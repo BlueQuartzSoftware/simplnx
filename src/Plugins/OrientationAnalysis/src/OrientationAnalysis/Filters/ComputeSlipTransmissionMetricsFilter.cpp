@@ -14,6 +14,11 @@
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_FeatureTupleCountMismatch = -94746;
+} // namespace
+
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -92,6 +97,14 @@ IFilter::UniquePointerType ComputeSlipTransmissionMetricsFilter::clone() const
 IFilter::PreflightResult ComputeSlipTransmissionMetricsFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                              const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
+  // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
+  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples(
+         {filterArgs.value<DataPath>(k_NeighborListArrayPath_Key), filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
+     !tupleCountResult)
+  {
+    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+  }
+
   auto pNeighborListPathValue = filterArgs.value<DataPath>(k_NeighborListArrayPath_Key);
   auto pFeaturePhasesPathValue = filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key);
   auto pF1ListNameValue = filterArgs.value<std::string>(k_F1ListArrayName_Key);
