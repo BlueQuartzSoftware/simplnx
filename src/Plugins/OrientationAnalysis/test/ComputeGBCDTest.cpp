@@ -137,11 +137,11 @@ GbcdBoundaryFixture CreateGbcdBoundaryFixture(const usize faceCount, const std::
   return fixture;
 }
 
-void ExecuteGbcd(GbcdBoundaryFixture& fixture)
+Arguments CreateGbcdArguments(const GbcdBoundaryFixture& fixture, float32 spacing)
 {
   ComputeGBCDFilter filter;
   Arguments args = filter.getDefaultArguments();
-  args.insertOrAssign(ComputeGBCDFilter::k_GBCDRes_Key, std::make_any<float32>(9.0F));
+  args.insertOrAssign(ComputeGBCDFilter::k_GBCDRes_Key, std::make_any<float32>(spacing));
   args.insertOrAssign(ComputeGBCDFilter::k_SelectedTriangleGeometryPath_Key, std::make_any<DataPath>(fixture.triangle_geometry_path));
   args.insertOrAssign(ComputeGBCDFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(fixture.face_labels_path));
   args.insertOrAssign(ComputeGBCDFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(fixture.face_normals_path));
@@ -151,9 +151,13 @@ void ExecuteGbcd(GbcdBoundaryFixture& fixture)
   args.insertOrAssign(ComputeGBCDFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(fixture.crystal_structures_path));
   args.insertOrAssign(ComputeGBCDFilter::k_FaceEnsembleAttributeMatrixName_Key, std::make_any<std::string>("GBCD Face Ensemble Data"));
   args.insertOrAssign(ComputeGBCDFilter::k_GBCDArrayName_Key, std::make_any<std::string>(constants::k_GbcdName));
+  return args;
+}
 
-  const auto preflightResult = filter.preflight(fixture.data_structure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+void ExecuteGbcd(GbcdBoundaryFixture& fixture)
+{
+  ComputeGBCDFilter filter;
+  const auto args = CreateGbcdArguments(fixture, 9.0F);
   const auto executeResult = filter.execute(fixture.data_structure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   unit_test::CheckArraysInheritTupleDims(fixture.data_structure);
@@ -274,6 +278,43 @@ TEST_CASE("OrientationAnalysis::ComputeGBCD", "[OrientationAnalysis][ComputeGBCD
 #endif
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin spacing limits", "[OrientationAnalysis][ComputeGBCDFilter]")
+{
+  const auto [spacing, expectedCode] = GENERATE(table<float32, int32>({
+      {std::nextafter(2.0F, 0.0F), k_NumberBelowLowerBound},
+      {std::nextafter(180.0F, 181.0F), k_NumberAboveUpperBound},
+  }));
+  CAPTURE(spacing);
+  auto fixture = CreateGbcdBoundaryFixture(1, {}, {});
+  ComputeGBCDFilter filter;
+  const auto result = filter.preflight(fixture.data_structure, CreateGbcdArguments(fixture, spacing));
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == expectedCode);
+}
+
+// Issue #1874. Check the shape at both supported endpoints without allocating the full histogram.
+TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin dimensions at spacing limits", "[OrientationAnalysis][ComputeGBCDFilter]")
+{
+  const float32 spacing = GENERATE(2.0F, 180.0F);
+  CAPTURE(spacing);
+  auto fixture = CreateGbcdBoundaryFixture(1, {}, {});
+  ComputeGBCDFilter filter;
+  const auto result = filter.preflight(fixture.data_structure, CreateGbcdArguments(fixture, spacing));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  const auto actionsResult = result.output_actions.value().applyAll(fixture.data_structure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(actionsResult);
+  REQUIRE_NOTHROW(fixture.data_structure.getDataRefAs<Float64ArrayType>(fixture.output_path));
+  const auto& gbcd = fixture.data_structure.getDataRefAs<Float64ArrayType>(fixture.output_path);
+  if(spacing == 180.0F)
+  {
+    REQUIRE(gbcd.getComponentShape() == ShapeType{1, 1, 1, 1, 1, 2});
+  }
+  else
+  {
+    REQUIRE(gbcd.getComponentShape() == ShapeType{45, 45, 45, 90, 90, 2});
+  }
 }
 
 TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Chunk Boundaries", "[OrientationAnalysis][ComputeGBCDFilter]")

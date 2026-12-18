@@ -1,4 +1,5 @@
 #include "ComputeGBCDFilter.hpp"
+
 #include "OrientationAnalysis/Filters/Algorithms/ComputeGBCD.hpp"
 
 #include "simplnx/DataStructure/DataPath.hpp"
@@ -8,10 +9,8 @@
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
-
-#include "simplnx/Utilities/SIMPLConversion.hpp"
-
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
 
@@ -53,7 +52,8 @@ Parameters ComputeGBCDFilter::parameters() const
   Parameters params;
   // Create the parameter descriptors that are needed for this filter
   params.insertSeparator(Parameters::Separator{"Input Parameter(s)"});
-  params.insert(std::make_unique<Float32ParameterType>(k_GBCDRes_Key, "GBCD Spacing (Degrees)", "The resolution in degrees for the GBCD calculation", 9.0f));
+  params.insert(std::make_unique<Float32ParameterType>(k_GBCDRes_Key, "GBCD Spacing (Degrees)", "Angular spacing from 2 to 180 degrees. Smaller values increase memory use and processing time.", 9.0F,
+                                                       Float32ParameterType::BoundsType::AtLeast(2.0F).andAtMost(180.0F)));
 
   params.insertSeparator(Parameters::Separator{"Input Triangle Geometry"});
   params.insert(std::make_unique<GeometrySelectionParameter>(k_SelectedTriangleGeometryPath_Key, "Triangle Geometry", "Path to the triangle geometry for which to calculate the GBCD", DataPath{},
