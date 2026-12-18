@@ -614,7 +614,7 @@ private:
  * @brief Computes base, frequency, and mode statistics for each bounding box.
  * @tparam T Input value type. Boolean input is not supported.
  * @tparam InputAccessorT Input accessor type.
- * @tparam CollectBaseStatsV Enables extrema and sum collection.
+ * @tparam CollectBaseStatsV Collects extrema when true. The sum is collected only if collectSum is also true.
  * @pre Cache and mode vectors have one entry for each bounds tuple.
  *
  * Parallel workers write disjoint cache and mode-vector entries. A box with
@@ -742,7 +742,7 @@ private:
  * @brief Computes base and frequency statistics without mode output.
  * @tparam T Input value type. Boolean input is not supported.
  * @tparam InputAccessorT Input accessor type.
- * @tparam CollectBaseStatsV Enables extrema and sum collection.
+ * @tparam CollectBaseStatsV Collects extrema when true. The sum is collected only if collectSum is also true.
  * @pre The cache vector has one entry for each bounds tuple.
  */
 template <typename T, class InputAccessorT, bool CollectBaseStatsV>
@@ -907,7 +907,7 @@ public:
 
       const auto& stats = m_StatsVector[targetBoundsIndex];
       const float64 mean = stats.mean();
-      if(stats.hasZeroDeviation(mean))
+      if(stats.canSkipDeviationPass(mean))
       {
         m_StdDevValues[targetBoundsIndex] = 0.0F;
         m_ReportCompleted();
