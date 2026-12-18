@@ -89,6 +89,51 @@ struct StatsCache
   }
 };
 
+/**
+ * @brief Collects first-pass statistics locally for one box.
+ * @tparam CollectBaseStatsV When false, frequency-only scans compile out extrema and summation.
+ */
+template <typename T, bool CollectBaseStatsV = true>
+class BoxAccumulator
+{
+public:
+  void add(T value, bool collectSum)
+  {
+    m_Count++;
+    if constexpr(CollectBaseStatsV)
+    {
+      m_Min = std::min(m_Min, value);
+      m_Max = std::max(m_Max, value);
+      if(collectSum)
+      {
+        m_Sum.add(value);
+      }
+    }
+  }
+
+  /// @brief Publishes the completed count and any collected statistics.
+  /// @pre The cache entry is default-initialized so empty boxes retain their default values.
+  void store(StatsCache<T>& stats) const
+  {
+    stats.count = m_Count;
+    if constexpr(CollectBaseStatsV)
+    {
+      if(m_Count > 0)
+      {
+        stats.min_value = m_Min;
+        stats.max_value = m_Max;
+        stats.summation_value = m_Sum.value();
+      }
+    }
+  }
+
+private:
+  usize m_Count = 0;
+  T m_Min = std::numeric_limits<T>::max();
+  T m_Max = std::numeric_limits<T>::lowest();
+  BoxSum<T> m_Sum;
+};
+
 /** @brief Adds the frequency statistics when requested. */
 template <typename T>
 struct CompleteStatsCache : StatsCache<T>
