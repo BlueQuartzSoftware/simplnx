@@ -15,12 +15,14 @@
 
 #include "SimplnxCore/Filters/Algorithms/WriteVtkRectilinearGrid.hpp"
 #include "SimplnxCore/Filters/WriteVtkRectilinearGridFilter.hpp"
+#include "SimplnxCore/utils/VtkUtilities.hpp"
 
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <istream>
@@ -788,3 +790,19 @@ TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: Header describes large re
   CHECK(header.find("\n" + shapeRecord + "\n") != std::string::npos);
   CHECK(header.ends_with("\n" + cellRecord + "\n"));
 }
+
+#ifdef __linux__
+TEMPLATE_TEST_CASE("SimplnxCore::WriteVtkRectilinearGridFilter: a short binary write has its own code", "[SimplnxCore][WriteVtkRectilinearGridFilter]", bool, int32)
+{
+  DataStructure dataStructure;
+  REQUIRE(unit_test::CreateTestDataArray<TestType>(dataStructure, "Values", {2}, {1}) != nullptr);
+  // The unbuffered device fails on the write itself, before the stream is closed.
+  const auto closeStream = [](FILE* file) { std::ignore = std::fclose(file); };
+  const std::unique_ptr<FILE, decltype(closeStream)> stream(std::fopen("/dev/full", "wb"), closeStream);
+  REQUIRE(stream != nullptr);
+  REQUIRE(std::setvbuf(stream.get(), nullptr, _IONBF, 0) == 0);
+  const auto result = WriteVtkDataArrayFunctor{}.operator()<TestType>(stream.get(), true, dataStructure, DataPath({"Values"}), {});
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -12078);
+}
+#endif
