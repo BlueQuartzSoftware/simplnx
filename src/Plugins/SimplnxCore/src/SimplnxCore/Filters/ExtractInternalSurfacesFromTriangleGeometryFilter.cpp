@@ -15,6 +15,9 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_NodeTypesTupleMismatch = -2078;
+constexpr int32 k_VertexCopyTupleMismatch = -2079;
+constexpr int32 k_TriangleCopyTupleMismatch = -2080;
 constexpr int32 k_MissingTriangleVerticesArray = -351;
 constexpr int32 k_MissingTriangleFacesArray = -352;
 
@@ -156,7 +159,7 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     auto tupleValidityCheck = dataStructure.validateNumberOfTuples(vertexArrays);
     if(!tupleValidityCheck)
     {
-      return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+      return MakePreflightErrorResult(k_NodeTypesTupleMismatch, fmt::format("Node Types must have one tuple per vertex.\n{}", tupleValidityCheck.error()));
     }
   }
   else
@@ -205,7 +208,7 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
   if(!tupleValidityCheck)
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(k_VertexCopyTupleMismatch, fmt::format("Copy Vertex Arrays must have one tuple per vertex.\n{}", tupleValidityCheck.error()));
   }
 
   copiedArrays.clear();
@@ -225,7 +228,7 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
   if(!tupleValidityCheck)
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return MakePreflightErrorResult(k_TriangleCopyTupleMismatch, fmt::format("Copy Face Arrays must have one tuple per face.\n{}", tupleValidityCheck.error()));
   }
 
   return {.output_actions = {std::move(actions)}};
