@@ -1,6 +1,7 @@
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/UnitTest/HDF5DatasetProbe.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
@@ -1016,4 +1017,30 @@ TEST_CASE("Attribute operations take the HDF5 lock", "[simplnx][HDF5][concurrenc
   };
   checkAttributes(group);
   checkAttributes(dataset);
+}
+
+TEST_CASE("simplnx::H5DatasetIO: distinguish a missing dataset from a nonnumeric type", "[simplnx][HDF5][H5DatasetIO]")
+{
+  const auto path = std::filesystem::temp_directory_path() / ("dataset_type_" + Uuid::GenerateV4().str() + ".h5");
+  auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+  });
+  auto file = hdf5::H5FileIO::WriteFile(path);
+  REQUIRE(file.isValid());
+  SECTION("Missing dataset")
+  {
+    const auto result = file.openDataset("Missing").getDataType();
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -20017);
+  }
+  SECTION("String dataset")
+  {
+    auto dataset = file.createDataset("Text");
+    const auto written = dataset.writeString("sample");
+    SIMPLNX_RESULT_REQUIRE_VALID(written);
+    const auto result = dataset.getDataType();
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -20018);
+  }
 }

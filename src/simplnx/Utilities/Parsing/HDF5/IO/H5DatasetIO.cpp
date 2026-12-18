@@ -32,6 +32,10 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_DatasetOpenFailed = -20017;
+constexpr int32 k_UnknownDatasetType = -20018;
+constexpr int32 k_UnsupportedDatasetType = -20019;
+
 /**
  * @brief Reads a file or object name for diagnostics while the caller holds support::ApiLock().
  * @param id Open dataset id.
@@ -412,7 +416,7 @@ Result<nx::core::DataType> H5DatasetIO::getDataType() const
   auto datasetId = open();
   if(datasetId < 0)
   {
-    return MakeErrorResult<nx::core::DataType>(-20013, fmt::format("The selected data set '{}' could not be opened.", getNamePath()));
+    return MakeErrorResult<nx::core::DataType>(k_DatasetOpenFailed, fmt::format("The selected data set '{}' could not be opened.", getNamePath()));
   }
 
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
@@ -424,7 +428,7 @@ Result<nx::core::DataType> H5DatasetIO::getDataType() const
   const Type type = support::GetTypeFromIdLocked(datatype.get());
   if(type == Type::unknown)
   {
-    return MakeErrorResult<nx::core::DataType>(-20014, fmt::format("The selected data set '{}' typeid is unknown.", getNamePath()));
+    return MakeErrorResult<nx::core::DataType>(k_UnknownDatasetType, fmt::format("The selected data set '{}' typeid is unknown.", getNamePath()));
   }
 
   Result<DataType> result;
@@ -461,10 +465,7 @@ Result<nx::core::DataType> H5DatasetIO::getDataType() const
     result = {DataType::uint64};
     break;
   default:
-    result = {nonstd::make_unexpected(std::vector<Error>{Error{.code = -20012,
-                                                               .message = "The selected datat set is not a supported type for "
-                                                                          "importing. Please select a different data set"}})};
-    break;
+    return MakeErrorResult<nx::core::DataType>(k_UnsupportedDatasetType, fmt::format("Dataset '{}' has an unsupported type. Select a numeric dataset.", getNamePath()));
   }
   return result;
 }
