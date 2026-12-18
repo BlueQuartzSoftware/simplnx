@@ -127,17 +127,6 @@ public:
   std::string getObjectPath() const override;
 
   /**
-   * @brief Creates or opens an HDF5 dataset with the given name, dimensions, and datatype.
-   *
-   * This method should only be called by simplnx HDF5 IO wrapper classes.
-   * @param name
-   * @param dims
-   * @param dataType
-   * @return HighFive::DataSet
-   */
-  // hid_t createOrOpenH5Dataset(const std::string& name, const DimsType& dims, DataType dataType) override;
-
-  /**
    * @brief Closes the file id this wrapper owns. An empty wrapper returns success.
    *
    * The file id must have one reference. Every other file id and every group, dataset, named datatype and attribute
@@ -167,6 +156,7 @@ protected:
    */
   H5FileIO(const std::filesystem::path& filepath, hid_t fileId);
 
+  /** @brief Returns the stored id. Only a file factory can open a file. */
   hid_t open() const override;
   /** @copydoc H5ObjectIO::storedId() */
   hid_t storedId() const override;

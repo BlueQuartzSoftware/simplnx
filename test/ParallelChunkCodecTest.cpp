@@ -3071,3 +3071,108 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
     }
   }
 }
+
+#ifndef _WIN32
+TEST_CASE("ParallelChunkCodec reads the external dataset through lazy writers", "[simplnx][HDF5][ParallelChunkCodec]")
+{
+  const bool shared = GENERATE(false, true);
+  const bool rewrite = GENERATE(false, true);
+  CAPTURE(shared, rewrite);
+  constexpr usize k_Count = 4096;
+  const auto container = TestFilePath("codec_container.h5");
+  const auto target = TestFilePath("codec_target.h5");
+  const auto type = CodecMemoryType<int32>();
+  // Identical layouts put valid compressed data at the same offset in both files.
+  const auto create = [type](const fs::path& path, int32 value) {
+    const std::vector<int32> values(k_Count, value);
+    std::vector<std::byte> bytes(k_Count * sizeof(int32));
+    std::memcpy(bytes.data(), values.data(), bytes.size());
+    CreateChunkedDeflateDataset(path, {k_Count}, {}, {k_Count}, type, bytes);
+  };
+  create(container, 3);
+  create(target, rewrite ? 5 : 7);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    FileIdHandle file{H5Fopen(container.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(file.isValid());
+    REQUIRE(H5Lcreate_external(target.filename().string().c_str(), "/data", file.get(), "External", H5P_DEFAULT, H5P_DEFAULT) >= 0);
+    REQUIRE(file.close() >= 0);
+  }
+  auto file = H5FileIO::AppendFile(container);
+  REQUIRE(file.isValid());
+  const auto check = [&](H5DatasetIO& dataset) {
+    CHECK(dataset.getFilePath() == container);
+    const auto id = dataset.getId();
+    REQUIRE(id >= 0);
+    const std::vector<int32> expected(k_Count, 7);
+    if(rewrite)
+    {
+      const auto written = dataset.writeSpan<int32>({k_Count}, {expected.data(), expected.size()});
+      SIMPLNX_RESULT_REQUIRE_VALID(written);
+      const std::lock_guard lock(support::ApiLock());
+      REQUIRE(H5Dflush(id) >= 0);
+    }
+    std::vector<int32> native(k_Count);
+    {
+      const std::lock_guard lock(support::ApiLock());
+      REQUIRE(H5Dread(id, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, native.data()) >= 0);
+    }
+    REQUIRE(native == expected);
+    std::vector<int32> actual(k_Count);
+    const auto read = dataset.readIntoSpan<int32>({actual.data(), actual.size()});
+    SIMPLNX_RESULT_REQUIRE_VALID(read);
+    CHECK((actual == native));
+
+    ParallelChunkCodec codec(container, "External", {k_Count}, {k_Count}, {}, sizeof(int32), id, type);
+    REQUIRE(codec.isEligible());
+    std::vector<std::byte> bytes(k_Count * sizeof(int32));
+    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0}, {k_Count - 1}), bytes, 1024 * 1024);
+    SIMPLNX_RESULT_REQUIRE_VALID(bounded);
+    REQUIRE(bounded.value());
+    CHECK(std::memcmp(bytes.data(), native.data(), bytes.size()) == 0);
+  };
+  if(shared)
+  {
+    auto dataset = file.createDatasetPtr("External");
+    REQUIRE(dataset != nullptr);
+    check(*dataset);
+  }
+  else
+  {
+    auto dataset = file.createDataset("External");
+    check(dataset);
+  }
+}
+
+TEST_CASE("ParallelChunkCodec falls back to H5Dread for a memory-only update", "[simplnx][HDF5][ParallelChunkCodec]")
+{
+  constexpr usize k_Count = 4096;
+  const auto path = TestFilePath("codec_core_driver.h5");
+  const auto type = CodecMemoryType<int32>();
+  CreateChunkedDeflateDataset(path, {k_Count}, {}, {k_Count}, type, std::vector<std::byte>(k_Count * sizeof(int32)));
+  FileIdHandle file;
+  const auto cleanup = MakeH5CloseGuard(file);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    PropertyListIdHandle access{H5Pcreate(H5P_FILE_ACCESS)};
+    REQUIRE(access.isValid());
+    REQUIRE(H5Pset_fapl_core(access.get(), 65536, false) >= 0);
+    file = FileIdHandle{H5Fopen(path.string().c_str(), H5F_ACC_RDWR, access.get())};
+    REQUIRE(file.isValid());
+  }
+  H5DatasetIO dataset(file.get(), k_DatasetName);
+  const auto id = dataset.getId();
+  REQUIRE(id >= 0);
+  const std::vector<int32> expected(k_Count, 42);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    REQUIRE(H5Dwrite(id, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, expected.data()) >= 0);
+    REQUIRE(H5Dflush(id) >= 0);
+  }
+  // The file on disk still contains zeros. Only the HDF5 driver sees the update.
+  std::vector<int32> actual(k_Count);
+  const auto read = dataset.readIntoSpan<int32>({actual.data(), actual.size()});
+  SIMPLNX_RESULT_REQUIRE_VALID(read);
+  CHECK((actual == expected));
+}
+#endif

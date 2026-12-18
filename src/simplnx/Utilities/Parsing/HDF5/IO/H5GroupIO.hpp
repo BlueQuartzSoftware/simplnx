@@ -14,7 +14,7 @@ namespace nx::core::hdf5
 {
 #if SIMPLNX_BUILD_TESTS
 /**
- * @brief Fails the next matching group construction on the calling thread before identifier adoption.
+ * @brief Fails the next matching group construction on the calling thread before id adoption.
  * @param groupName Selects the exact child name whose construction throws std::bad_alloc.
  */
 SIMPLNX_EXPORT void FailNextGroupConstructionForTesting(const std::string& groupName);
@@ -27,7 +27,7 @@ SIMPLNX_EXPORT void ResetGroupConstructionFailureForTesting() noexcept;
 
 /**
  * @class H5GroupIO
- * @brief Owns or lazily opens one move-only HDF5 group identifier.
+ * @brief Owns or lazily opens one move-only HDF5 group id.
  *
  * Methods serialize HDF5 calls with the process-wide support::ApiLock(). The
  * lock is non-recursive, so methods resolve operations that can acquire the
@@ -73,16 +73,16 @@ public:
 
 protected:
   /**
-   * @brief Prepares wrapper metadata and adopts the supplied group identifier.
+   * @brief Prepares wrapper metadata and adopts the supplied group id.
    * @param parentId Identifies the parent object. It must outlive this wrapper.
    * @param groupName Stores the child name relative to the parent.
-   * @param groupId Supplies the identifier to close, or H5I_INVALID_HID to prepare an unopened wrapper.
+   * @param groupId Supplies the id to close, or H5I_INVALID_HID to prepare an unopened wrapper.
    */
   H5GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId);
 
   /**
    * @brief Opens this group when it is not open.
-   * @return Open group identifier, or a negative HDF5 identifier on failure.
+   * @return Open group id, or a negative HDF5 id on failure.
    */
   hid_t open() const override;
 

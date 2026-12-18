@@ -114,6 +114,8 @@ public:
    * The handle is left empty when the close succeeds, and also when it fails but HDF5 has released the id anyway.
    * When the close fails and the id is still valid (for example H5Fclose() with H5F_CLOSE_SEMI while an object in
    * the file is open), the handle keeps the id, so a later close() or the destructor can still release it.
+   * After a write, check the close status before publishing the data. If a failed close leaves this handle
+   * empty, calling close() again cannot recover the write.
    * @pre The caller holds support::ApiLock() when the handle owns an id.
    * @return The HDF5 close status, which is negative on failure, or zero if the handle was already empty.
    */

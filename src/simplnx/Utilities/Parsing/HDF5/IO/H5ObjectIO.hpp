@@ -112,8 +112,8 @@ public:
   virtual std::string getName() const;
 
   /**
-   * @brief Returns the HDF5 path from the parent ID.
-   * @return Path, or empty string for an invalid object.
+   * @brief Returns the stored HDF5 name without opening the object.
+   * @return The name supplied to the wrapper, or an empty string for the file root.
    */
   virtual std::string getNamePath() const;
 
@@ -382,8 +382,8 @@ public:
   }
 
   /**
-   * @brief Returns the HDF5 file path.
-   * @return File path, or empty path when unavailable.
+   * @brief Returns the file path stored for diagnostics.
+   * @return The stored path, or an empty path if none was supplied. An external link can point to a different file.
    */
   std::filesystem::path getFilePath() const;
 
@@ -394,15 +394,9 @@ public:
   virtual H5FileIO* parentFile() const;
 
   /**
-   * @brief Returns a pointer to the parent H5GroupIO. Returns null if there is no known parent.
-   * @return H5GroupIO*
-   */
-  // H5GroupIO* parentGroup() const;
-
-  /**
-   * @brief Returns the stored id. Groups and datasets may open lazily. Files never reopen here.
-   * @return Object ID, or a negative HDF5 error value.
-   * @note Use only from HDF5 wrapper classes.
+   * @brief Borrows the object id. Groups and datasets can open lazily. Files never reopen here.
+   * @return Object id, or a negative HDF5 error value.
+   * @pre Call before taking support::ApiLock(). The wrapper retains ownership of the id.
    */
   hid_t getId() const;
 
@@ -422,6 +416,7 @@ public:
    */
   virtual Result<> close() = 0;
 
+  /** @brief Returns the borrowed parent id without opening the object. */
   hid_t getParentId() const;
 
 protected:
@@ -453,7 +448,7 @@ protected:
   /**
    * @brief Maps a C++ scalar type to its native HDF5 type.
    * @tparam T Specifies the scalar type.
-   * @return Native HDF5 type ID.
+   * @return Native HDF5 type id.
    * @throws std::runtime_error If T is unsupported.
    */
   template <typename T>
@@ -524,7 +519,7 @@ protected:
    */
   H5ObjectIO(std::filesystem::path filepath, std::string objectPath);
   /**
-   * @brief Creates a wrapper from a parent ID and child name.
+   * @brief Creates a wrapper from a parent id and child name.
    * @param parentId Specifies the parent HDF5 object.
    * @param objectName Specifies the child object name.
    */
@@ -549,21 +544,21 @@ protected:
   virtual hid_t storedId() const = 0;
 
   /**
-   * @brief Sets the parent HDF5 object ID.
-   * @param parentId Specifies the parent ID.
+   * @brief Sets the parent HDF5 object id.
+   * @param parentId Specifies the parent id.
    */
   void setParentId(hid_t parentId);
 
   /**
-   * @brief Reads a string attribute by HDF5 attribute ID.
-   * @param id Specifies the attribute ID.
+   * @brief Reads a string attribute by HDF5 attribute id.
+   * @param id Specifies the attribute id.
    * @return String value, or empty string after a read failure.
    */
   std::string readStringAttribute(int64 id) const;
 
   /**
    * @brief Creates or replaces a string attribute on one HDF5 object.
-   * @param objectId Specifies the object ID.
+   * @param objectId Specifies the object id.
    * @param attributeName Specifies the attribute.
    * @param str Specifies the value.
    * @return HDF5 create/write error, or success.
@@ -577,7 +572,7 @@ protected:
   bool isOpen() const;
   /**
    * @brief Opens the target HDF5 object.
-   * @return Object ID, or a negative HDF5 error value.
+   * @return Object id, or a negative HDF5 error value.
    */
   virtual hid_t open() const = 0;
 

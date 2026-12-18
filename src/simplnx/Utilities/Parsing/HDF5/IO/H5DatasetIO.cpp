@@ -32,6 +32,28 @@ using namespace nx::core;
 
 namespace
 {
+/**
+ * @brief Reads a file or object name for diagnostics while the caller holds support::ApiLock().
+ * @param id Open dataset id.
+ * @param getName H5Fget_name for the file or H5Iget_name for the object.
+ * @param[in,out] name Keeps its previous value if the name is unavailable, for example after unlinking a dataset.
+ */
+void ReadDiagnosticNameLocked(hid_t id, decltype(&H5Fget_name) getName, std::string& name)
+{
+  const ssize_t length = getName(id, nullptr, 0);
+  if(length <= 0 || !std::cmp_less(length, std::numeric_limits<usize>::max()))
+  {
+    return;
+  }
+  std::string buffer(static_cast<usize>(length) + 1, '\0');
+  const ssize_t copied = getName(id, buffer.data(), buffer.size());
+  if(copied > 0 && copied <= length)
+  {
+    buffer.resize(static_cast<usize>(copied));
+    name = std::move(buffer);
+  }
+}
+
 std::string GetNameFromFilterType(H5Z_filter_t id)
 {
   switch(id)
@@ -329,31 +351,24 @@ H5DatasetIO& H5DatasetIO::operator=(H5DatasetIO&& rhs) noexcept
   return *this;
 }
 
-// DataType H5DatasetIO::getType() const
-//{
-//   auto dataset = open();
-//   return dataset.getDataType();
-// }
-
 DatatypeIdHandle H5DatasetIO::getTypeId() const
 {
-  // getId() self-locks (it may lazily open the dataset); resolve it before the leaf-locked
-  // bare H5Dget_type.
-  auto identifier = getId();
+  // getId() can take the HDF5 lock to open the dataset.
+  const hid_t datasetId = getId();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  return DatatypeIdHandle{H5Dget_type(identifier)};
+  return DatatypeIdHandle{H5Dget_type(datasetId)};
 }
 
 hid_t H5DatasetIO::getClassType() const
 {
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
-  const hid_t identifier = getId();
-  if(identifier <= 0)
+  const hid_t datasetId = getId();
+  if(datasetId <= 0)
   {
     return H5T_NO_CLASS;
   }
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  const DatatypeIdHandle type{H5Dget_type(identifier)};
+  const DatatypeIdHandle type{H5Dget_type(datasetId)};
   if(!type.isValid())
   {
     return H5T_NO_CLASS;
@@ -382,9 +397,9 @@ std::string H5DatasetIO::getTypeDescription() const
 size_t H5DatasetIO::getTypeSize() const
 {
   // getId() can open the dataset. Resolve it before the non-recursive HDF5 API lock.
-  const hid_t identifier = getId();
+  const hid_t datasetId = getId();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  const DatatypeIdHandle type{H5Dget_type(identifier)};
+  const DatatypeIdHandle type{H5Dget_type(datasetId)};
   if(!type.isValid())
   {
     return 0;
@@ -676,22 +691,13 @@ nx::core::Result<> H5DatasetIO::readIntoSpan(nonstd::span<T> data) const
     std::vector<uint64> tupleShape(usizeDims.begin(), usizeDims.end());
     std::vector<uint64> chunkShape(usizeChunkDims.begin(), usizeChunkDims.end());
 
-    // A dataset wrapper made by H5ContainerIO can lack a file path.
-    // Resolve the path from the dataset id for positional chunk reads. Failure keeps the codec ineligible.
-    std::filesystem::path codecFilePath = getFilePath();
+    auto codecFilePath = getFilePath();
     if(codecFilePath.empty())
     {
-      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      const ssize_t nameLen = H5Fget_name(datasetId, nullptr, 0);
-      if(nameLen > 0)
-      {
-        std::string nameBuffer(static_cast<usize>(nameLen) + 1, '\0');
-        if(H5Fget_name(datasetId, nameBuffer.data(), nameBuffer.size()) > 0)
-        {
-          nameBuffer.resize(static_cast<usize>(nameLen));
-          codecFilePath = nameBuffer;
-        }
-      }
+      std::string fileName;
+      const std::lock_guard lock(support::ApiLock());
+      ReadDiagnosticNameLocked(datasetId, H5Fget_name, fileName);
+      codecFilePath = fileName;
     }
     hdf5::ParallelChunkCodec codec(codecFilePath, getNamePath(), tupleShape, chunkShape, /*componentShape=*/{}, sizeof(T), datasetId, dataType);
     if(codec.isEligible())
@@ -906,23 +912,6 @@ Result<> H5DatasetIO::readIntoSpan<bool>(nonstd::span<bool> data, const std::opt
   return result;
 }
 
-// template <>
-// Result<> H5DatasetIO::readChunkIntoSpan<bool>(nonstd::span<bool> data, nonstd::span<const usize> chunkOffset, nonstd::span<const usize> chunkDims) const
-//{
-//   if(!isValid())
-//   {
-//     return MakeErrorResult(-505, fmt::format("Cannot open HDF5 data at {} called {}", getFilePath().string(), getNamePath()));
-//   }
-//
-//   // DataSet does not support bool data.
-//   std::vector<uint8> data2(data.size());
-//   auto dataset = openH5Dataset();
-//   dataset.select({chunkOffset.data(), chunkDims.data()}).read(data2);
-//   // Copy data back into span<bool>
-//   std::copy(data2.begin(), data2.end(), data.begin());
-//   return {};
-// }
-
 std::vector<nx::core::usize> H5DatasetIO::getChunkDimensions() const
 {
   // Resolve self-locking accessors before one property-list leaf critical section.
@@ -1122,42 +1111,15 @@ Result<> H5DatasetIO::writeSpanHyperslab(nonstd::span<const T> values, const std
   // open() can take support::ApiLock(), so call it before locking. The HDF5 lock then covers the name queries and the write.
   const hid_t datasetId = open();
   const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-  // An open dataset can have no links. Keep its stored name when the native name is unavailable.
-  {
-    const ssize_t nameLength = H5Iget_name(datasetId, nullptr, 0);
-    if(nameLength > 0 && std::cmp_less(nameLength, std::numeric_limits<usize>::max()))
-    {
-      std::string nameBuffer(static_cast<usize>(nameLength) + 1, '\0');
-      const ssize_t copiedLength = H5Iget_name(datasetId, nameBuffer.data(), nameBuffer.size());
-      if(copiedLength > 0 && copiedLength <= nameLength)
-      {
-        nameBuffer.resize(static_cast<usize>(copiedLength));
-        datasetPath = std::move(nameBuffer);
-      }
-    }
-  }
+  ReadDiagnosticNameLocked(datasetId, H5Iget_name, datasetPath);
   if(datasetPath.empty())
   {
     datasetPath = "<unavailable>";
   }
-  // A dataset wrapper made by H5ContainerIO can lack a file path.
-  if(filePathString.empty())
-  {
-    const ssize_t nameLength = H5Fget_name(datasetId, nullptr, 0);
-    if(nameLength > 0 && std::cmp_less(nameLength, std::numeric_limits<usize>::max()))
-    {
-      std::string nameBuffer(static_cast<usize>(nameLength) + 1, '\0');
-      const ssize_t copiedLength = H5Fget_name(datasetId, nameBuffer.data(), nameBuffer.size());
-      if(copiedLength > 0 && copiedLength <= nameLength)
-      {
-        nameBuffer.resize(static_cast<usize>(copiedLength));
-        filePathString = std::move(nameBuffer);
-      }
-    }
-  }
   if(filePathString.empty())
   {
     filePathString = "<unavailable>";
+    ReadDiagnosticNameLocked(datasetId, H5Fget_name, filePathString);
   }
 
   enum class Failure
@@ -1724,9 +1686,6 @@ template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO:
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>() const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>() const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>() const;
-#ifdef __APPLE__
-// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>() const;
-#endif
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>() const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>() const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>() const;
@@ -1739,9 +1698,6 @@ template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO:
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>(const ShapeType&, const ShapeType&) const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>(const ShapeType&, const ShapeType&) const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>(const ShapeType&, const ShapeType&) const;
-#ifdef __APPLE__
-// template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>(const ShapeType&, const ShapeType&) const;
-#endif
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>(const ShapeType&, const ShapeType&) const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>(const ShapeType&, const ShapeType&) const;
 template SIMPLNX_EXPORT std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>(const ShapeType&, const ShapeType&) const;

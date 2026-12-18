@@ -123,11 +123,13 @@ public:
    */
   DatatypeIdHandle getTypeId() const;
 
+  /** @brief Returns the HDF5 datatype class, or H5T_NO_CLASS on failure. Takes support::ApiLock(). */
   hid_t getClassType() const;
 
   /** @brief Returns the HDF5 class name, including the base type for variable-length arrays, or OTHER on failure. Takes support::ApiLock(). */
   std::string getTypeDescription() const;
 
+  /** @brief Returns the size in bytes reported by H5Tget_size(), or zero on failure. Takes support::ApiLock(). */
   size_t getTypeSize() const;
 
   /**
@@ -163,10 +165,13 @@ public:
   std::vector<T> readAsVector() const;
 
   /**
-   * @brief Reads the complete dataset into a caller span.
+   * @brief Reads the entire dataset into a caller-provided buffer in row-major order.
    * @tparam T Specifies the destination scalar type.
    * @param data Receives exactly the dataset element count.
-   * @return Shape, codec, or HDF5 read error, or success.
+   * @return Success or an error if the buffer size, type or HDF5 read is invalid.
+   *
+   * Eligible compressed reads use the open dataset to locate the chunks, including through external links.
+   * If the codec cannot read them, the method retries with H5Dread().
    */
   template <class T>
   nx::core::Result<> readIntoSpan(nonstd::span<T> data) const;
@@ -253,10 +258,10 @@ public:
   int32 getCompressionLevel() const noexcept;
 
   /**
-   * @brief Creates or replaces the dataset with typed values.
+   * @brief Writes all values to an existing dataset or creates a missing dataset.
    * @tparam T Specifies the scalar type.
    * @param dims Specifies N-dimensional dataset shape.
-   * @param values Provides exactly the shape's element count.
+   * @param values Supplies one value per element. For an existing dataset, the shape must match its current extent.
    * @return Shape, codec, or HDF5 create/write error, or success.
    *
    * Compressed eligible datasets use parallel chunk compression outside the HDF5 lock.
@@ -265,7 +270,7 @@ public:
   nx::core::Result<> writeSpan(const DimsType& dims, nonstd::span<const T> values);
 
   /**
-   * @brief Creates a typed dataset without writing values.
+   * @brief Opens an existing dataset or creates a typed dataset without writing values.
    * @tparam T Specifies the scalar type.
    * @param dims Specifies N-dimensional dataset shape.
    * @return Shape or HDF5 creation error, or success.
@@ -282,7 +287,7 @@ public:
    * @param start Specifies one start offset per dataset axis, at or within its extent.
    * @param count Specifies one extent per axis, within the dimension after its start offset.
    * @return Success, or a selection, buffer, dataspace, or native HDF5 error.
-   * @pre This wrapper already has an open dataset identifier.
+   * @pre This wrapper already has an open dataset id.
    *
    * Both vectors must match the dataset rank. All axes are validated before an empty simple selection succeeds without a transfer.
    * A start offset can equal its dimension only when that axis has zero count.
@@ -352,6 +357,7 @@ public:
    */
   bool exists() const;
 
+  /** @brief Lists the filters in pipeline order, separated by commas. Returns NONE when no filters are reported. */
   std::string getFilterName() const;
 
   /**
@@ -367,7 +373,7 @@ public:
 protected:
   /**
    * @brief Opens the target HDF5 dataset.
-   * @return Dataset ID, or a negative HDF5 error value.
+   * @return Dataset id, or a negative HDF5 error value.
    */
   hid_t open() const override;
 
@@ -419,9 +425,6 @@ extern template std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO::readAsD
 extern template std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>() const;
 extern template std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>() const;
 extern template std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>() const;
-#ifdef __APPLE__
-// extern template std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>() const;
-#endif
 extern template std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>() const;
 extern template std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>() const;
 extern template std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>() const;
@@ -434,9 +437,6 @@ extern template std::shared_ptr<AbstractDataStore<uint8_t>> H5DatasetIO::readAsD
 extern template std::shared_ptr<AbstractDataStore<uint16_t>> H5DatasetIO::readAsDataStore<uint16_t>(const ShapeType&, const ShapeType&) const;
 extern template std::shared_ptr<AbstractDataStore<uint32_t>> H5DatasetIO::readAsDataStore<uint32_t>(const ShapeType&, const ShapeType&) const;
 extern template std::shared_ptr<AbstractDataStore<uint64_t>> H5DatasetIO::readAsDataStore<uint64_t>(const ShapeType&, const ShapeType&) const;
-#ifdef __APPLE__
-// extern template std::shared_ptr<AbstractDataStore<size_t>> H5DatasetIO::readAsDataStore<size_t>(const ShapeType&, const ShapeType&) const;
-#endif
 extern template std::shared_ptr<AbstractDataStore<float>> H5DatasetIO::readAsDataStore<float>(const ShapeType&, const ShapeType&) const;
 extern template std::shared_ptr<AbstractDataStore<double>> H5DatasetIO::readAsDataStore<double>(const ShapeType&, const ShapeType&) const;
 extern template std::shared_ptr<AbstractDataStore<bool>> H5DatasetIO::readAsDataStore<bool>(const ShapeType&, const ShapeType&) const;
