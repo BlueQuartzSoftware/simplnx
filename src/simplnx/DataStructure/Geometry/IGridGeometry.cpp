@@ -5,12 +5,12 @@
 namespace nx::core
 {
 IGridGeometry::IGridGeometry(DataStructure& dataStructure, std::string name)
-: IGeometry(dataStructure, std::move(name))
+: IGeometry(dataStructure, std::move(name), UnitDimension::Cell)
 {
 }
 
 IGridGeometry::IGridGeometry(DataStructure& dataStructure, std::string name, IdType importId)
-: IGeometry(dataStructure, std::move(name), importId)
+: IGeometry(dataStructure, std::move(name), importId, UnitDimension::Cell)
 {
 }
 
