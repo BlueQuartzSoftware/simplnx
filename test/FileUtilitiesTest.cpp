@@ -263,3 +263,30 @@ TEST_CASE("FileUtilities returns a Windows status error for a Unicode path", "[s
   }
 }
 #endif
+
+TEST_CASE("simplnx::FileUtilities: CSV directory and open failure have distinct codes", "[simplnx][FileUtilities]")
+{
+  const PathFixture fixture;
+  SECTION("Directory")
+  {
+    const auto result = file_utilities::ValidateCSVFile(fixture.path().string());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -305);
+  }
+#ifndef _WIN32
+  SECTION("Unreadable file")
+  {
+    const auto path = fixture.path() / "unreadable.csv";
+    std::ofstream(path) << "1,2";
+    fs::permissions(path, fs::perms::none);
+    if(std::ifstream(path).is_open())
+    {
+      WARN("This account can read files without read permission.");
+      return;
+    }
+    const auto result = file_utilities::ValidateCSVFile(path.string());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == -301);
+  }
+#endif
+}
