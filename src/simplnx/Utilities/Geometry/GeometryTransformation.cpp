@@ -40,6 +40,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_InvalidMatrixColumns = -82006;
+constexpr int32 k_InvalidImageInterpolation = -82007;
 constexpr int32 k_TranslationLength = -86000;
 constexpr int32 k_ScaleLength = -86001;
 constexpr int32 k_TranslationFinite = -86002;
@@ -382,7 +384,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       }
       if(numTableCols != 4)
       {
-        return {.output_actions = MakeErrorResult<OutputActions>(-82006, "Manually entered transformation matrix must have exactly 4 columns")};
+        return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidMatrixColumns, "Manually entered transformation matrix must have exactly 4 columns")};
       }
       transformationMatrix = image_rotation_utilities::GenerateManualTransformationMatrix(tableData);
       if(pTranslateGeometryToGlobalOrigin)
@@ -450,7 +452,7 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
     }
     if(imageGeomInterpolationError)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-82006, errorMessage.str())};
+      return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidImageInterpolation, errorMessage.str())};
     }
 
     std::vector<std::string> selectedCellArrayNames = srcCellAttrMatrixPtr->getDataMap().getNames();
