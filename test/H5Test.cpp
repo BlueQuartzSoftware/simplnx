@@ -15,6 +15,7 @@
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/DataStructure/Geometry/VertexGeom.hpp"
 #include "simplnx/DataStructure/IO/Generic/IOConstants.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataArrayIO.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureReader.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/IO/HDF5/StringArrayIO.hpp"
@@ -2155,4 +2156,161 @@ TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute
   auto metadata = dream3d::LoadDataStructureMetadata(filePath);
   REQUIRE(metadata.invalid());
   REQUIRE(reportsAttribute(metadata));
+}
+
+namespace
+{
+/**
+ * @brief Reports whether two paths in an open HDF5 file name the same object, as hard links to one object do.
+ * @param fileId Open HDF5 file identifier.
+ * @param firstPath Absolute path of the first link.
+ * @param secondPath Absolute path of the second link.
+ * @return True when both links resolve to the same object token; false when they differ or either lookup fails.
+ */
+bool LinksNameSameObject(hid_t fileId, const std::string& firstPath, const std::string& secondPath)
+{
+  std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  H5O_info2_t firstInfo{};
+  H5O_info2_t secondInfo{};
+  if(H5Oget_info_by_name3(fileId, firstPath.c_str(), &firstInfo, H5O_INFO_BASIC, H5P_DEFAULT) < 0)
+  {
+    return false;
+  }
+  if(H5Oget_info_by_name3(fileId, secondPath.c_str(), &secondInfo, H5O_INFO_BASIC, H5P_DEFAULT) < 0)
+  {
+    return false;
+  }
+  int tokenOrder = 1;
+  if(H5Otoken_cmp(fileId, &firstInfo.token, &secondInfo.token, &tokenOrder) < 0)
+  {
+    return false;
+  }
+  return tokenOrder == 0;
+}
+} // namespace
+
+TEST_CASE("DataStructureWriter: an object written after a NeighborList keeps its own dataset", "[simplnx][DataStructureWriter][NeighborList]")
+{
+  Application::GetOrCreateInstance();
+  constexpr usize k_TupleCount = 5;
+  const std::vector<int32> sharedValues = {1001, 1002, 1003, 1004, 1005};
+
+  DataStructure dataStructure;
+  // Created first, so it has object id 1: the same id that NeighborListIO gives its temporary counts array.
+  auto* sharedArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "Shared", ShapeType{k_TupleCount}, ShapeType{1});
+  REQUIRE(sharedArrayPtr != nullptr);
+  REQUIRE(sharedArrayPtr->getId() == 1);
+  for(usize index = 0; index < k_TupleCount; ++index)
+  {
+    sharedArrayPtr->getDataStoreRef()[index] = sharedValues[index];
+  }
+
+  auto* listGroupPtr = DataGroup::Create(dataStructure, "A_Lists");
+  REQUIRE(listGroupPtr != nullptr);
+  auto* neighborListPtr = NeighborList<int32>::Create(dataStructure, "NeighborList", ShapeType{k_TupleCount}, listGroupPtr->getId());
+  REQUIRE(neighborListPtr != nullptr);
+  neighborListPtr->setLists({{1}, {2, 2}, {3}, {4, 4, 4}, {5}});
+
+  // The writer reaches "Shared" a second time after the NeighborList and writes it as a hard link.
+  auto* copyGroupPtr = DataGroup::Create(dataStructure, "Z_Copy");
+  REQUIRE(copyGroupPtr != nullptr);
+  REQUIRE(dataStructure.setAdditionalParent(sharedArrayPtr->getId(), copyGroupPtr->getId()));
+
+  REQUIRE(dataStructure.setAdditionalParent(neighborListPtr->getId(), copyGroupPtr->getId()));
+
+  const fs::path filePath = GetDataDir() / "WriterIdMapNeighborList.dream3d";
+  fs::create_directories(filePath.parent_path());
+  {
+    auto writeResult = dream3d::WriteFile(filePath, dataStructure);
+    SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+  }
+
+  // Read the dataset at the second path directly, as any HDF5 reader of the file does.
+  auto fileReader = hdf5::H5FileIO::ReadFile(filePath);
+  REQUIRE(fileReader.isValid());
+  auto dataStructureGroup = fileReader.openGroup("DataStructure");
+  REQUIRE(dataStructureGroup.isValid());
+  auto copyGroupReader = dataStructureGroup.openGroup("Z_Copy");
+  REQUIRE(copyGroupReader.isValid());
+  auto linkedDataset = copyGroupReader.openDataset("Shared");
+  // Opening a dataset is lazy until getId() resolves it.
+  REQUIRE(linkedDataset.getId() >= 0);
+  const std::vector<int32> linkedValues = linkedDataset.readAsVector<int32>();
+  CHECK(linkedValues == sharedValues);
+
+  // Both parents must link to the same list and the same counts dataset.
+  CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/Shared", "/DataStructure/Z_Copy/Shared"));
+  CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/A_Lists/NeighborList", "/DataStructure/Z_Copy/NeighborList"));
+  const auto counts = neighborListPtr->getNumNeighborsArrayName();
+  CHECK(LinksNameSameObject(fileReader.getId(), "/DataStructure/A_Lists/" + counts, "/DataStructure/Z_Copy/" + counts));
+}
+
+TEST_CASE("DataStructureWriter: a NeighborList saves beside an array that has its counts name", "[simplnx][DataStructureWriter][NeighborList]")
+{
+  Application::GetOrCreateInstance();
+  // DREAM3D 6 files store the counts of each list as an ordinary array named "<list>_NumNeighbors" beside the list, and
+  // the legacy reader imports both. The list is created first here, so the writer reaches it before the array.
+  const std::vector<std::vector<int32>> lists = {{1}, {2, 2}, {3}, {4, 4, 4}, {5}};
+  const std::vector<int32> counts = {1, 2, 1, 3, 1};
+  DataStructure dataStructure;
+  auto* groupPtr = DataGroup::Create(dataStructure, "Features");
+  REQUIRE(groupPtr != nullptr);
+  auto* listPtr = NeighborList<int32>::Create(dataStructure, "List", ShapeType{lists.size()}, groupPtr->getId());
+  REQUIRE(listPtr != nullptr);
+  listPtr->setLists(lists);
+  REQUIRE(listPtr->getNumNeighborsArrayName() == "List_NumNeighbors");
+  const DataPath listPath({"Features", "List"});
+  const DataPath countsPath({"Features", "List_NumNeighbors"});
+  CreateConnectivityFixtureArray<int32>(dataStructure, countsPath, counts.size(), 1, counts);
+
+  const fs::path filePath = GetDataDir() / "NeighborListBesideCountsArray.dream3d";
+  fs::create_directories(filePath.parent_path());
+  const auto writeResult = dream3d::WriteFile(filePath, dataStructure);
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
+
+  auto readResult = hdf5::DataStructureReader::ReadFile(filePath);
+  SIMPLNX_RESULT_REQUIRE_VALID(readResult);
+  const DataStructure savedDataStructure = std::move(readResult.value());
+  const auto* savedListPtr = savedDataStructure.getDataAs<NeighborList<int32>>(listPath);
+  REQUIRE(savedListPtr != nullptr);
+  CHECK(savedListPtr->getVectors() == lists);
+  const auto* savedCountsPtr = savedDataStructure.getDataAs<DataArray<int32>>(countsPath);
+  REQUIRE(savedCountsPtr != nullptr);
+  REQUIRE(savedCountsPtr->getSize() == counts.size());
+  for(usize index = 0; index < counts.size(); ++index)
+  {
+    CHECK((*savedCountsPtr)[index] == counts[index]);
+  }
+}
+
+TEST_CASE("DataStructureWriter: standalone writes of one structure keep their hard links", "[simplnx][DataStructureWriter]")
+{
+  Application::GetOrCreateInstance();
+  DataStructure dataStructure;
+  auto& other = CreateConnectivityFixtureArray<int32>(dataStructure, DataPath({"A"}), 1, 1, {11});
+  auto& shared = CreateConnectivityFixtureArray<int32>(dataStructure, DataPath({"B"}), 1, 1, {22});
+  auto file = hdf5::H5FileIO::WriteFile(GetDataDir() / "StandaloneHardLinks.h5");
+  REQUIRE(file.isValid());
+  auto first = file.createGroup("First");
+  auto second = file.createGroup("Second");
+  hdf5::DataStructureWriter writer;
+
+  SECTION("after the first written object is removed")
+  {
+    const auto otherWrite = writer.writeDataObject(&other, first);
+    SIMPLNX_RESULT_REQUIRE_VALID(otherWrite);
+    const auto sharedWrite = writer.writeDataObject(&shared, first);
+    SIMPLNX_RESULT_REQUIRE_VALID(sharedWrite);
+    REQUIRE(dataStructure.removeData(other.getId()));
+  }
+  SECTION("after a direct DataArrayIO write")
+  {
+    const auto sharedWrite = hdf5::DataArrayIO<int32>::WriteData(writer, shared, first, true);
+    SIMPLNX_RESULT_REQUIRE_VALID(sharedWrite);
+  }
+
+  const auto linkWrite = writer.writeDataObject(&shared, second);
+  SIMPLNX_RESULT_REQUIRE_VALID(linkWrite);
+  CHECK(second.openDataset("B").readAsVector<int32>() == std::vector<int32>{22});
+  CHECK(LinksNameSameObject(file.getId(), "/First/B", "/Second/B"));
 }

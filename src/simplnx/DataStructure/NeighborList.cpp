@@ -157,6 +157,7 @@ std::shared_ptr<DataObject> NeighborList<T>::deepCopy(const DataPath& copyPath)
   auto copiedStore = m_Store->deepCopy(format);
   // Insertion assigns the identifier for the copy.
   auto copy = std::shared_ptr<NeighborList<T>>(new NeighborList<T>(dataStruct, copyPath.getTargetName(), std::shared_ptr<StoreType>(std::move(copiedStore))));
+  // A sibling copy shares the counts dataset name. Saving both after their row lengths diverge stores wrong counts (simplnx#2122).
   copy->setNumNeighborsArrayName(getNumNeighborsArrayName());
   if(dataStruct.insert(copy, copyPath.getParent()))
   {
