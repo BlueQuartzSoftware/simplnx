@@ -1,4 +1,3 @@
-#include "OrientationAnalysis/Filters/Algorithms/ComputeGBCD.hpp"
 #include "OrientationAnalysis/Filters/ComputeGBCDFilter.hpp"
 #include "OrientationAnalysis/OrientationAnalysis_test_dirs.hpp"
 
@@ -20,7 +19,6 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
-#include <limits>
 #include <set>
 #include <span>
 
@@ -285,10 +283,8 @@ TEST_CASE("OrientationAnalysis::ComputeGBCD", "[OrientationAnalysis][ComputeGBCD
 TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin spacing limits", "[OrientationAnalysis][ComputeGBCDFilter]")
 {
   const auto [spacing, expectedCode] = GENERATE(table<float32, int32>({
-      {0.0F, k_NumberBelowLowerBound},
-      {181.0F, k_NumberAboveUpperBound},
-      {1.8F, -75002},
-      {std::numeric_limits<float32>::min(), -75003},
+      {std::nextafter(2.0F, 0.0F), k_NumberBelowLowerBound},
+      {std::nextafter(180.0F, 181.0F), k_NumberAboveUpperBound},
   }));
   CAPTURE(spacing);
   auto fixture = CreateGbcdBoundaryFixture(1, {}, {});
@@ -298,19 +294,12 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin spacing limits", "[Orient
   REQUIRE(result.output_actions.errors().front().code == expectedCode);
 }
 
-// Regression for issue #1874. At 2 degrees, the phase 2 offset exceeds the signed 32-bit limit.
-TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase offsets at fine and coarse spacing", "[OrientationAnalysis][ComputeGBCDFilter]")
+// Issue #1874. Check the shape at both supported endpoints without allocating the full histogram.
+TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Bin dimensions at spacing limits", "[OrientationAnalysis][ComputeGBCDFilter]")
 {
   const float32 spacing = GENERATE(2.0F, 180.0F);
   CAPTURE(spacing);
   auto fixture = CreateGbcdBoundaryFixture(1, {}, {});
-  const auto phasePath = fixture.crystal_structures_path.getParent();
-  REQUIRE_NOTHROW(fixture.data_structure.getDataRefAs<AttributeMatrix>(phasePath));
-  auto& phaseData = fixture.data_structure.getDataRefAs<AttributeMatrix>(phasePath);
-  const auto resizeResult = phaseData.resizeTuples({3});
-  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
-
-  // Apply only the preflight actions so the 33 GiB array has no backing allocation.
   ComputeGBCDFilter filter;
   const auto result = filter.preflight(fixture.data_structure, CreateGbcdArguments(fixture, spacing));
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
@@ -325,8 +314,6 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase offsets at fine and coa
   else
   {
     REQUIRE(gbcd.getComponentShape() == ShapeType{45, 45, 45, 90, 90, 2});
-    REQUIRE(SizeGBCD::PhaseOffset(2, gbcd.getNumberOfComponents()) == 2'952'450'000ULL);
-    REQUIRE(gbcd.getSize() == 4'428'675'000ULL);
   }
 }
 

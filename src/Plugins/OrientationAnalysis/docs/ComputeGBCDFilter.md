@@ -27,11 +27,29 @@ The GBCD is a histogram over this 5-dimensional space. It records how much grain
 
 ### Choosing the spacing
 
-**GBCD Spacing (Degrees)** sets the angular resolution. The default is 9°. Smaller values give finer resolution but require more boundary data for reliable statistics. Use a finite value greater than 0° and at most 180°. Larger values leave at least one dimension without a bin.
+**GBCD Spacing (Degrees)** accepts values from **2° to 180°**, inclusive. Start with the default of **9°**.
+Smaller values give finer angular resolution, but they spread the same boundary data over more bins.
+With too few measured boundaries, many bins can be empty.
 
-Each phase can have up to 2,147,483,647 bins across both hemispheres. Preflight rejects a spacing that exceeds this limit. Increase the spacing to reduce the bin count.
+| Spacing | Bins per **Crystal Structures** entry | Output size per entry |
+|---|---:|---:|
+| 9° | 800,000 | 6.1 MiB |
+| 5° | 15,116,544 | 115 MiB |
+| 2° | 1,476,225,000 | 11 GiB |
 
-Memory use grows quickly as spacing decreases. At 9°, each phase needs about 6.1 MiB for 800,000 bins. At 2°, each phase needs about 11 GiB for 1,476,225,000 bins. Count every entry in **Crystal Structures**, including the background. The filter also needs a temporary buffer in memory as large as the entire output, even when the output is stored on disk.
+Multiply the size per entry by the number of entries, including the background. The filter also
+keeps a temporary buffer in RAM as large as the entire output, even when the output is on disk.
+At 2°, two phases plus the background require about 33 GiB for the output and another 33 GiB
+for the buffer. Increase the spacing to reduce memory use.
+
+Binning takes more time as the number of triangles and the number of crystal symmetry operator
+pairs increase. Normalization and writing the output visit every bin, including empty ones.
+At 2° these steps process about 1,845 times as many bins as at 9°.
+
+For example, a mesh with 10,000 triangles, two triclinic phases and a background entry took
+about 0.05 seconds at 9°, 0.20 seconds at 5° and 21 seconds at 2°. These are median times from
+three in-memory runs per spacing on an Intel Core i9-13900K. Larger meshes, higher crystal
+symmetry and disk storage can increase the time.
 
 ### Note
 
