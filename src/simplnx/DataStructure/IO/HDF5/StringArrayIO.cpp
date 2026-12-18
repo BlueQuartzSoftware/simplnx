@@ -3,12 +3,13 @@
 #include "DataStructureReader.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
+#include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5GroupIO.hpp"
 
 #include <fmt/format.h>
 #include <hdf5.h>
@@ -74,11 +75,10 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
     hssize_t npoints = -1;
     {
       const std::lock_guard<std::mutex> hdf5Lock(nx::core::hdf5::support::ApiLock());
-      const hid_t dataspaceId = H5Dget_space(datasetId);
-      if(dataspaceId >= 0)
+      const DataspaceIdHandle dataspace{H5Dget_space(datasetId)};
+      if(dataspace.isValid())
       {
-        npoints = H5Sget_simple_extent_npoints(dataspaceId);
-        H5Sclose(dataspaceId);
+        npoints = H5Sget_simple_extent_npoints(dataspace.get());
       }
     }
     if(npoints < 0)
@@ -113,24 +113,17 @@ Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, cons
 {
   auto datasetWriter = parentGroup.createDataset(stringArray.getName());
 
-  // writeVectorOfStrings can modify its argument, so write a copy of the values.
-  DataObjectType::CollectionType strings = stringArray.values();
-  auto result = datasetWriter.writeVectorOfStrings(strings);
-  if(result.invalid())
+  auto result = datasetWriter.writeVectorOfStrings(stringArray.values());
+  if(result.valid())
   {
-    return result;
+    AppendWriteResult(result, datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape()));
   }
-
-  // Tuple dimensions let metadata-only import create a placeholder without values.
+  if(result.valid())
   {
-    result = datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape());
-    if(result.invalid())
-    {
-      return result;
-    }
+    AppendWriteResult(result, dataStructureWriter.writeObjectAttributes(stringArray, datasetWriter, importable));
   }
-
-  return WriteObjectAttributes(dataStructureWriter, stringArray, datasetWriter, importable);
+  AppendWriteResult(result, datasetWriter.close());
+  return result;
 }
 
 Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const DataPath& dataPath, const GroupReaderType& parentGroupReader) const

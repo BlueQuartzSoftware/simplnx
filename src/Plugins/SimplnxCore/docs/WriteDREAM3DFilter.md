@@ -15,6 +15,8 @@ The copy keeps filter arguments, comments and disabled state. Disabled filters r
 load the pipeline with [Extract DREAM3D-NX Pipeline To File](ExtractPipelineToFileFilter.md).
 For example, a disabled reader stays disabled during replay even when its input file is missing.
 
+If writing required HDF5 metadata or closing the output file fails, the filter reports an error and preserves the previous `.dream3d` file. A successful save replaces the destination only after these steps complete.
+
 ### HDF5 Compression
 
 DataArray datasets can be written with gzip (deflate) compression, dramatically reducing `.dream3d` file size at a modest CPU cost. gzip was chosen because it is non-proprietary and built into every standard HDF5 install — any tool that reads HDF5 (DREAM3D 6.x, DREAM3D-NX, HDFView, h5py, ParaView, Avizo, MATLAB) reads compressed `.dream3d` files transparently, with no special build or plugin required.

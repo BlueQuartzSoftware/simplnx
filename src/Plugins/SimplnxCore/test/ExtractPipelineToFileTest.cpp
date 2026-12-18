@@ -127,7 +127,7 @@ TEST_CASE("SimplnxCore::ExtractPipelineToFileFilter : Invalid Execution - invali
   auto testInvalidInputFile = fs::path(fmt::format("{}/TestDataStructureNoPipeline.dream3d", unit_test::k_BinaryTestOutputDir));
   {
     DataStructure testDataStructure = unit_test::CreateDataStructure();
-    nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(testInvalidInputFile);
+    nx::core::hdf5::H5FileIO fileWriter = nx::core::hdf5::H5FileIO::WriteFile(testInvalidInputFile);
     auto writeResult = hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter);
     REQUIRE(writeResult.valid());
   }

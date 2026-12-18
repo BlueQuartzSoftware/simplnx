@@ -89,7 +89,7 @@ enum class BoundedFaultPointForTesting
   DecoderQuotaAfterPayload,
   SelectedAllocation,
   DecoderCleanup,
-  MetadataCleanup,
+  MetadataCleanup, ///< Fail the codec's creation property list close after the last chunk, before publication.
   NativeGuardCleanup,
   CandidateCleanup,
   SuccessResultConstruction,
@@ -500,9 +500,9 @@ public:
  * order. Ineligible datasets use serial H5Dread fallback paths outside this class.
  * Direct raw reads bypass HDF5 conversion and filter handling.
  *
- * HDF5 metadata and raw-HDF5 calls hold support::ApiLock(). POSIX raw reads use
- * shared positional I/O outside that lock. Windows uses H5Dread_chunk because
- * its HDF5 VFD holds the file range lock. zlib work remains outside the lock.
+ * On POSIX, the codec duplicates the SEC2 file descriptor for the open dataset under support::ApiLock().
+ * It reads chunks with pread() outside the lock. Windows uses H5Dread_chunk() under the lock.
+ * Both platforms compress and decompress outside the lock.
  *
  * Chunk tasks use the process-wide oneTBB scheduler when multicore support is
  * available. A serial loop preserves order when it is not. Operations wait for
@@ -539,13 +539,13 @@ public:
 
   /**
    * @brief Binds a codec to an open chunked dataset.
-   * @param filePath Backing HDF5 file path for positional reads.
+   * @param filePath File path for diagnostics and observations. External links can target a different file.
    * @param datasetPath HDF5 dataset path for diagnostics.
    * @param tupleShape Row-major tuple dimensions.
    * @param chunkShape Tuple-space chunk dimensions.
    * @param componentShape Trailing component dimensions that chunks do not split.
    * @param elementSize Bytes in one caller-buffer scalar element.
-   * @param datasetId Open HDF5 dataset identifier that must outlive this codec.
+   * @param datasetId Borrowed HDF5 dataset id. Keep it open until the codec is destroyed.
    * @param memoryTypeId Exact caller-buffer datatype, borrowed only while the constructor probes eligibility.
    * @pre tupleShape and chunkShape have equal nonzero rank. All tuple and chunk
    * dimensions are nonzero.
@@ -581,7 +581,7 @@ public:
   /**
    * @brief Reads checked metadata for one full-rank physical chunk origin.
    * @param fullRankChunkOffset Supplies tuple and component coordinates.
-   * @return A sparse/allocated record, or an invalid query/validation result.
+   * @return A sparse or allocated record, or an invalid result if validation, the query or metadata cleanup fails.
    */
   Result<ChunkInfo> getChunkInfoChecked(nonstd::span<const uint64> fullRankChunkOffset) const;
 
@@ -591,7 +591,8 @@ public:
    * @param destination Receives the exact selected scalar byte count.
    * @param scratchBudgetBytes Limits simultaneous input, decoded, selected-output, and decoder workspace bytes.
    * @return True when complete; false before payload transfer; invalid on a real failure.
-   * @note Every non-success return leaves the entire destination unchanged. Control objects and diagnostic text are outside the grant.
+   * @note A failed metadata close reports bounded_read::MetadataFailure. Every non-success return leaves the entire destination unchanged.
+   * Control objects and diagnostic text are outside the grant.
    */
   Result<bool> readExtentIntoBufferBounded(const Extent& fullValueExtent, nonstd::span<std::byte> destination, uint64 scratchBudgetBytes) const;
 
@@ -847,10 +848,13 @@ private:
   bool writeCompressedChunkImpl(uint64 flatChunkIndex, nonstd::span<const std::byte> storedBytes, uint32 filterMask, std::string* firstErrorOut, std::mutex& errorMutex) const;
 
 #ifndef _WIN32
+  /** @brief Duplicates the open dataset's SEC2 descriptor, or returns an invalid handle if its identity cannot be established. */
+  detail::FileHandleType duplicateDatasetDescriptor() const;
+
   /**
-   * @brief Returns the lazy POSIX descriptor for positional reads.
+   * @brief Obtains the descriptor on first use and shares it across chunk reads.
    * @return Shared descriptor for positional reads.
-   * @throws std::runtime_error if the backing file cannot open.
+   * @throws std::runtime_error if the dataset has no usable SEC2 descriptor.
    *
    * pread does not change a shared file position, so workers reuse one descriptor.
    */
@@ -863,7 +867,7 @@ private:
   std::vector<uint64> m_ChunkShape;     // Tuple-space chunk dimensions.
   std::vector<uint64> m_ComponentShape; // Unsplittable trailing component dimensions.
   usize m_ElementSize = 1;
-  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed HDF5 identifier; caller owns its lifetime.
+  hid_t m_DatasetId = H5I_INVALID_HID; // Borrowed dataset id. The caller keeps the dataset open while the codec uses it.
 
   usize m_NumComponents = 1;        // Product of component dimensions.
   usize m_NominalChunkElements = 1; // Full padded tuple and component count.

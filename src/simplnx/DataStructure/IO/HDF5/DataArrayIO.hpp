@@ -1,6 +1,5 @@
 #pragma once
 
-#include "DataStructureWriter.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/IO/Generic/IOConstants.hpp"
@@ -48,7 +47,7 @@ public:
    * a recovery placeholder after preserving its warnings.
    */
   template <typename K>
-  static Result<> ImportDataArray(DataStructure& dataStructure, const nx::core::hdf5::DatasetIO& datasetReader, const std::string& dataArrayName, DataObject::IdType importId,
+  static Result<> ImportDataArray(DataStructure& dataStructure, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::string& dataArrayName, DataObject::IdType importId,
                                   const std::optional<DataObject::IdType>& parentId, bool preflight)
   {
     if(preflight)
@@ -104,7 +103,7 @@ public:
    * select the read type.
    */
   template <typename K>
-  static Result<> ImportDataStore(DataObjectType* dataArray, const DataPath& dataPath, const nx::core::hdf5::DatasetIO& datasetReader)
+  static Result<> ImportDataStore(DataObjectType* dataArray, const DataPath& dataPath, const nx::core::hdf5::H5DatasetIO& datasetReader)
   {
     auto storeResult = data_store_io::ReadDataStoreIntoMemory<T>(datasetReader);
     if(storeResult.invalid())
@@ -298,7 +297,7 @@ public:
    * @param dataArray Source array.
    * @param parentGroup Destination HDF5 group.
    * @param importable Stored importable state.
-   * @return Write warnings or errors.
+   * @return Write warnings or errors, including -20622 if the written dataset fails to close.
    */
   static Result<> WriteData(DataStructureWriter& dataStructureWriter, const nx::core::DataArray<T>& dataArray, GroupWriterType& parentGroup, bool importable)
   {
@@ -311,10 +310,9 @@ public:
       return storeResult;
     }
 
-    auto storeWarnings = std::move(storeResult.warnings());
-    auto attributeResult = WriteObjectAttributes(dataStructureWriter, dataArray, datasetWriter, importable);
-    attributeResult.warnings().insert(attributeResult.warnings().begin(), std::make_move_iterator(storeWarnings.begin()), std::make_move_iterator(storeWarnings.end()));
-    return attributeResult;
+    AppendWriteResult(storeResult, dataStructureWriter.writeObjectAttributes(dataArray, datasetWriter, importable));
+    AppendWriteResult(storeResult, datasetWriter.close());
+    return storeResult;
   }
 
   DataObject::Type getDataType() const override

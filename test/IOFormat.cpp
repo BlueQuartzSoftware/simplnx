@@ -322,3 +322,79 @@ TEST_CASE("Data Format: external-sort capability is optional and storage neutral
   REQUIRE(reportedProgress == 3);
   REQUIRE(output.front() == std::byte{0x5A});
 }
+
+TEST_CASE("DataIOCollection: store finalization preserves diagnostics and stops at the first failure", "[simplnx][IOTest][DataIOCollection]")
+{
+  class Finalizer : public IDataIOManager
+  {
+  public:
+    explicit Finalizer(std::string name)
+    : m_Name(std::move(name))
+    {
+    }
+
+    ~Finalizer() noexcept override = default;
+    Finalizer(const Finalizer&) = delete;
+    Finalizer(Finalizer&&) = delete;
+    Finalizer& operator=(const Finalizer&) = delete;
+    Finalizer& operator=(Finalizer&&) = delete;
+
+    std::string formatName() const override
+    {
+      return m_Name;
+    }
+
+    Result<> onFinalizeStores([[maybe_unused]] DataStructure& dataStructure) override
+    {
+      ++m_Calls;
+      return m_Outcome;
+    }
+
+    usize calls() const
+    {
+      return m_Calls;
+    }
+
+    void setOutcome(Result<> outcome)
+    {
+      m_Outcome = std::move(outcome);
+    }
+
+  private:
+    std::string m_Name;
+    usize m_Calls = 0;
+    Result<> m_Outcome;
+  };
+
+  DataIOCollection collection;
+  DataStructure data;
+  auto first = std::make_shared<Finalizer>("A");
+  auto second = std::make_shared<Finalizer>("B");
+  auto last = std::make_shared<Finalizer>("C");
+  for(const auto& manager : {first, second, last})
+  {
+    const auto added = collection.addIOManager(manager);
+    SIMPLNX_RESULT_REQUIRE_VALID(added);
+  }
+
+  first->setOutcome(MakeWarningVoidResult(1, "first"));
+  second->setOutcome(MergeResults(MakeWarningVoidResult(2, "second"), MakeErrorResult(-3, "close failed")));
+  const auto failed = collection.finalizeStores(data);
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed);
+  REQUIRE(failed.errors().size() == 1);
+  CHECK(failed.errors().front().code == -3);
+  CHECK(failed.errors().front().message == "close failed");
+  REQUIRE(failed.warnings().size() == 2);
+  CHECK(failed.warnings()[0].code == 1);
+  CHECK(failed.warnings()[1].code == 2);
+  CHECK(last->calls() == 0);
+
+  second->setOutcome({});
+  const auto retried = collection.finalizeStores(data);
+  SIMPLNX_RESULT_REQUIRE_VALID(retried);
+  REQUIRE(retried.warnings().size() == 1);
+  CHECK(retried.warnings().front().code == 1);
+  CHECK(first->calls() == 2);
+  CHECK(second->calls() == 2);
+  CHECK(last->calls() == 1);
+}

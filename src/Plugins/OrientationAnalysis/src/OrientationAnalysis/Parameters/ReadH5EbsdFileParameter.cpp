@@ -3,6 +3,7 @@
 #include "simplnx/Common/Any.hpp"
 #include "simplnx/Common/StringLiteral.hpp"
 #include "simplnx/Common/StringLiteralFormatting.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <EbsdLib/IO/H5EbsdVolumeInfo.h>
 #include <EbsdLib/IO/HKL/CtfFields.h>
@@ -13,6 +14,7 @@
 #include <nlohmann/json.hpp>
 
 #include <filesystem>
+#include <mutex>
 #include <utility>
 
 namespace fs = std::filesystem;
@@ -231,7 +233,8 @@ Result<> ReadH5EbsdFileParameter::validate(const std::any& valueRef) const
 
   ebsdlib::H5EbsdVolumeInfo::Pointer reader = ebsdlib::H5EbsdVolumeInfo::New();
   reader->setFileName(value.input_file_path);
-  int32_t err = reader->readVolumeInfo();
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  const int32 err = reader->readVolumeInfo();
   if(err < 0)
   {
     errors.push_back({-2003, fmt::format("H5Ebsd file '{}' could not be opened. Reported error code from the H5EbsdVolumeInfo class is '{}'", value.input_file_path, err)});

@@ -7,11 +7,14 @@
 
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Filter/IFilter.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <EbsdLib/IO/BrukerNano/H5EspritReader.h>
+#include <EbsdLib/IO/EbsdReader.h>
 #include <EbsdLib/IO/HKL/CprReader.h>
 #include <EbsdLib/IO/HKL/CtfReader.h>
 #include <EbsdLib/IO/HKL/H5CtfVolumeReader.h>
@@ -29,6 +32,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -36,6 +40,36 @@ using namespace nx::core;
 
 namespace ebsd_reader_utilities
 {
+/**
+ * @brief Serializes an EbsdLib read, including any HDF5 calls made by lazy metadata getters.
+ * @pre The operation only calls EbsdLib or H5Support. Keep simplnx HDF5 wrappers, store access and messages outside the lock.
+ */
+template <typename ReadT>
+auto ReadWithH5Lock(ReadT read)
+{
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  return read();
+}
+
+/**
+ * @brief Reads an OEM scan header and restores HDF5 printing before unlocking.
+ * H5EspritReader can return with printing disabled when a requested pattern dataset is missing.
+ */
+inline int32 ReadOemHeader(ebsdlib::EbsdReader& reader)
+{
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  const hdf5::H5ErrorPrintingGuard printingGuard;
+  return reader.readHeaderOnly();
+}
+
+/** @brief A full OEM scan read also reads the header and needs the same error handler protection. */
+inline int32 ReadOemFile(ebsdlib::EbsdReader& reader)
+{
+  const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+  const hdf5::H5ErrorPrintingGuard printingGuard;
+  return reader.readFile();
+}
+
 /**
  * @brief Return the lowercase file suffix for EBSD dispatch.
  * @param path Input file path.
@@ -689,9 +723,9 @@ Result<> ValidateOemPatternDataset(ReaderType& reader)
   const std::string path = reader.getHDF5Path() + "/EBSD/Data/" + name;
   const auto context = fmt::format("File '{}' scan '{}' dataset '{}'", reader.getFileName(), reader.getHDF5Path(), path);
 
-  const hdf5::FileIO file = hdf5::FileIO::ReadFile(reader.getFileName());
-  // DatasetIO opens lazily; a file that did not open gives a dataset that does not exist.
-  const hdf5::DatasetIO dataset = file.isValid() ? hdf5::DatasetIO(file.getId(), path) : hdf5::DatasetIO();
+  const hdf5::H5FileIO file = hdf5::H5FileIO::ReadFile(reader.getFileName());
+  // H5DatasetIO opens lazily; a file that did not open gives a dataset that does not exist.
+  const hdf5::H5DatasetIO dataset = file.isValid() ? hdf5::H5DatasetIO(file.getId(), path) : hdf5::H5DatasetIO();
   if(!dataset.exists())
   {
     return MakeErrorResult(k_PatternDatasetMissing, fmt::format("{} cannot be opened. Supply pattern data for every selected scan or turn off Import Pattern Data.", context));

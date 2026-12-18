@@ -1,5 +1,7 @@
 #include "ReadGrainMapper3D.hpp"
 
+#include "OrientationAnalysis/utilities/EbsdLibFileIdHandle.hpp"
+#include "OrientationAnalysis/utilities/EbsdReaderUtilities.hpp"
 #include "OrientationAnalysis/utilities/GrainMapper3DUtilities.hpp"
 
 #include "simplnx/DataStructure/DataArray.hpp"
@@ -9,15 +11,14 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5DataStore.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
 #include "simplnx/Utilities/ThrottledMessageHandler.hpp"
-
-#include "H5Support/H5ScopedSentinel.h"
-#include "H5Support/H5Utilities.h"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/LaueOps/LaueOps.h>
+#include <H5Support/H5Utilities.h>
 
 #include <fmt/format.h>
 
@@ -25,6 +26,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <mutex>
 #include <vector>
 
 using namespace nx::core;
@@ -54,7 +56,7 @@ constexpr usize k_MaximumTransferValues = 65536;
  * materializing a complete volume dataset.
  */
 template <typename T, typename Callback>
-Result<> ReadDatasetInBatches(const nx::core::hdf5::DatasetIO& datasetReader, const std::string& datasetName, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
+Result<> ReadDatasetInBatches(const nx::core::hdf5::H5DatasetIO& datasetReader, const std::string& datasetName, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler,
                               usize maximumValues, const Callback& callback, const std::function<Result<>(Result<>)>& transformReadError = {})
 {
   const auto dimensions = datasetReader.getDimensions();
@@ -184,7 +186,7 @@ Result<> ReadDatasetInBatches(const nx::core::hdf5::DatasetIO& datasetReader, co
  * report a percentage would add a second full copy of the volume and remove that codec.
  */
 template <typename T>
-Result<> FillDataArrayAnnounced(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::DatasetIO& datasetReader, const std::atomic_bool& shouldCancel,
+Result<> FillDataArrayAnnounced(DataStructure& dataStructure, const DataPath& dataArrayPath, const nx::core::hdf5::H5DatasetIO& datasetReader, const std::atomic_bool& shouldCancel,
                                 const IFilter::MessageHandler& messageHandler)
 {
   messageHandler.sendInfoMessage(fmt::format("Importing Dataset {}", dataArrayPath.getTargetName()));
@@ -264,19 +266,24 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     return {};
   }
 
-  hid_t labDctGid = H5Gopen(fileId, gm_3d_dataset_constants::k_LabDCTGroupName.c_str(), H5P_DEFAULT);
-  if(labDctGid < 0)
+  // Only the data group has to stay open across the self-locking dataset reads.
+  hdf5::GroupIdHandle dataGroup;
+  const auto closeDataGroup = hdf5::MakeH5CloseGuard(dataGroup);
   {
-    return MakeErrorResult(-89300, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_LabDCTGroupName));
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::H5ErrorPrintingGuard printingGuard;
+    const hdf5::GroupIdHandle labDctGroup{H5Gopen(fileId, gm_3d_dataset_constants::k_LabDCTGroupName.c_str(), H5P_DEFAULT)};
+    if(!labDctGroup.isValid())
+    {
+      return MakeErrorResult(-89300, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_LabDCTGroupName));
+    }
+    dataGroup = hdf5::GroupIdHandle{H5Gopen(labDctGroup.get(), gm_3d_dataset_constants::k_DataGroupName.c_str(), H5P_DEFAULT)};
+    if(!dataGroup.isValid())
+    {
+      return MakeErrorResult(-89301, fmt::format("ReadGrainMapper3D: Error opening '/LabDCT/{}' group.", gm_3d_dataset_constants::k_DataGroupName));
+    }
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(labDctGid, true);
-
-  hid_t dataGid = H5Gopen(labDctGid, gm_3d_dataset_constants::k_DataGroupName.c_str(), H5P_DEFAULT);
-  if(dataGid < 0)
-  {
-    return MakeErrorResult(-89301, fmt::format("ReadGrainMapper3D: Error opening '/LabDCT/{}' group.", gm_3d_dataset_constants::k_DataGroupName));
-  }
-  groupSentinel.addGroupId(dataGid);
+  const hid_t dataGid = dataGroup.get();
 
   auto dctDataSets = reader.getDctDatasetNames();
 
@@ -309,7 +316,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     uint8DataSets.erase(gm_3d_dataset_constants::k_PhaseIdName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_PhaseIdName);
     auto& phaseI32 = m_DataStructure.getDataRefAs<Int32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_PhaseIdName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_PhaseIdName);
     auto conversionResult = ReadDatasetInBatches<uint8>(datasetReader, gm_3d_dataset_constants::k_PhaseIdName, m_ShouldCancel, m_MessageHandler, k_MaximumTransferValues,
                                                         [&phaseI32, &dataArrayPath](nonstd::span<const uint8> source, usize offset) -> Result<> {
                                                           if(offset > phaseI32.getSize() || source.size() > phaseI32.getSize() - offset)
@@ -332,7 +339,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     floatDataSets.erase(gm_3d_dataset_constants::k_RodriguesName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_RodriguesName);
     auto& rodData = m_DataStructure.getDataRefAs<Float32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_RodriguesName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_RodriguesName);
     constexpr usize k_RodriguesSourceBatchValues = (k_MaximumTransferValues / 4) * 3;
     auto conversionResult = ReadDatasetInBatches<float32>(
         datasetReader, gm_3d_dataset_constants::k_RodriguesName, m_ShouldCancel, m_MessageHandler, k_RodriguesSourceBatchValues,
@@ -381,7 +388,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
       floatDataSets.erase(dataSetName);
       DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(dataSetName);
       auto& ipfUint8 = m_DataStructure.getDataRefAs<UInt8ArrayType>(dataArrayPath).getDataStoreRef();
-      nx::core::hdf5::DatasetIO datasetReader(dataGid, dataSetName);
+      nx::core::hdf5::H5DatasetIO datasetReader(dataGid, dataSetName);
       constexpr usize k_IpfSourceBatchValues = (k_MaximumTransferValues / 3) * 3;
       auto conversionResult = ReadDatasetInBatches<float32>(
           datasetReader, dataSetName, m_ShouldCancel, m_MessageHandler, k_IpfSourceBatchValues, [&ipfUint8, &dataArrayPath](nonstd::span<const float32> source, usize offset) -> Result<> {
@@ -411,7 +418,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
     floatDataSets.erase(gm_3d_dataset_constants::k_QuaternionName);
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(gm_3d_dataset_constants::k_QuaternionName);
     auto& quatData = m_DataStructure.getDataRefAs<Float32ArrayType>(dataArrayPath).getDataStoreRef();
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_QuaternionName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, gm_3d_dataset_constants::k_QuaternionName);
     auto conversionResult = ReadDatasetInBatches<float32>(datasetReader, gm_3d_dataset_constants::k_QuaternionName, m_ShouldCancel, m_MessageHandler, k_MaximumTransferValues,
                                                           [&quatData, &dataArrayPath](nonstd::span<const float32> source, usize offset) -> Result<> {
                                                             if(source.size() % 4 != 0 || offset > quatData.getSize() || source.size() > quatData.getSize() - offset)
@@ -440,7 +447,7 @@ Result<> ReadGrainMapper3D::copyDctData(GrainMapperReader& reader, hid_t fileId)
   {
     DataPath dataArrayPath = m_InputValues->dct_image_geometry_path.createChildPath(m_InputValues->dct_cell_attribute_matrix_name).createChildPath(dataSetName);
 
-    nx::core::hdf5::DatasetIO datasetReader(dataGid, dataSetName);
+    nx::core::hdf5::H5DatasetIO datasetReader(dataGid, dataSetName);
 
     if(floatDataSets.contains(dataSetName))
     {
@@ -500,17 +507,22 @@ Result<> ReadGrainMapper3D::copyAbsorptionData(GrainMapperReader& /*reader*/, hi
   {
     return {};
   }
-  hid_t gid = H5Gopen(fileId, gm_3d_dataset_constants::k_AbsorptionCTName.c_str(), H5P_DEFAULT);
-  if(gid < 0)
+  hdf5::GroupIdHandle group;
+  const auto closeGroup = hdf5::MakeH5CloseGuard(group);
   {
-    return MakeErrorResult(-89350, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_AbsorptionCTName));
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    const hdf5::H5ErrorPrintingGuard printingGuard;
+    group = hdf5::GroupIdHandle{H5Gopen(fileId, gm_3d_dataset_constants::k_AbsorptionCTName.c_str(), H5P_DEFAULT)};
+    if(!group.isValid())
+    {
+      return MakeErrorResult(-89350, fmt::format("ReadGrainMapper3D: Error opening '{}' group.", gm_3d_dataset_constants::k_AbsorptionCTName));
+    }
   }
-  auto groupSentinel = H5Support::H5ScopedGroupSentinel(gid, true);
 
   DataPath dataArrayPath =
       m_InputValues->absorption_image_geometry_path.createChildPath(m_InputValues->absorption_cell_attribute_matrix_name).createChildPath(grain_mapper_3d_utilities::constants::k_DataGroupName);
 
-  nx::core::hdf5::DatasetIO datasetReader(gid, gm_3d_dataset_constants::k_DataGroupName);
+  nx::core::hdf5::H5DatasetIO datasetReader(group.get(), gm_3d_dataset_constants::k_DataGroupName);
 
   return FillDataArrayAnnounced<uint16>(m_DataStructure, dataArrayPath, datasetReader, m_ShouldCancel, m_MessageHandler);
 }
@@ -519,12 +531,13 @@ Result<> ReadGrainMapper3D::operator()()
 {
   GrainMapperReader reader(m_InputValues->input_file.string(), m_InputValues->read_dct_data, m_InputValues->read_absorption_data);
 
-  hid_t fileId = H5Support::H5Utilities::openFile(m_InputValues->input_file.string(), true);
-  if(fileId < 0)
+  auto file = ebsd_reader_utilities::ReadWithH5Lock([&] { return hdf5::EbsdLibFileIdHandle{H5Support::H5Utilities::openFile(m_InputValues->input_file.string(), true)}; });
+  const auto closeFile = hdf5::MakeH5CloseGuard(file);
+  if(!file.isValid())
   {
     return MakeErrorResult(-89350, fmt::format("Grain Mapper 3D File '{}' could not be opened.", m_InputValues->input_file.string()));
   }
-  auto sentinel = H5Support::H5ScopedFileSentinel(fileId, false);
+  const hid_t fileId = file.get();
 
   Result<> result = reader.readLabDCTHeader(fileId);
   if(result.invalid())

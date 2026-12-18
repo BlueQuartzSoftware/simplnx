@@ -354,7 +354,7 @@ nlohmann::json ReadDREAM3DFilter::toJson(const Arguments& args) const
   // auto importData = filterArgs.value<Dream3dImportParameter::ImportData>(k_ImportFileData);
   // if(!importData.FilePath.empty())
   // {
-  //   auto d3dReader = nx::core::HDF5::FileIO::ReadFile(importData.FilePath);
+  //   auto d3dReader = nx::core::HDF5::H5FileIO::ReadFile(importData.FilePath);
   //   if(d3dReader.isValid())
   //   {
   //     std::string fileVersion = DREAM3D::GetFileVersion(d3dReader);

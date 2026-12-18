@@ -1,143 +1,31 @@
-#include "GroupIO.hpp"
-#include "ObjectIO.hpp"
+#include "H5ContainerIO.hpp"
 
+#include "H5DatasetIO.hpp"
+#include "H5GroupIO.hpp"
+
+#include "simplnx/Utilities/Parsing/HDF5/H5ErrorPrintingGuard.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 
-#include <H5Apublic.h>
-#include <H5Dpublic.h>
-#include <H5Gpublic.h>
 #include <H5Opublic.h>
-#include <H5public.h>
 #include <iterator>
 
-#include <fmt/format.h>
-
 #include <iostream>
-#include <mutex>
-#include <string>
-
-#if SIMPLNX_BUILD_TESTS
-#include <new>
-#include <optional>
-
-namespace
-{
-thread_local std::optional<std::string> SGroupConstructionFailureName;
-
-/**
- * @brief Injects an allocation failure immediately before the base wrapper copies its name.
- * @param groupName Supplies the constructor's borrowed child name.
- * @return The unchanged name for the base constructor.
- * @throws std::bad_alloc When the calling thread selects this group name.
- */
-std::string CheckGroupConstructionForTesting(const std::string& groupName)
-{
-  if(SGroupConstructionFailureName.has_value() && SGroupConstructionFailureName.value() == groupName)
-  {
-    SGroupConstructionFailureName.reset();
-    throw std::bad_alloc{};
-  }
-  return groupName;
-}
-} // namespace
-#endif
+#include <utility>
 
 namespace nx::core::hdf5
 {
-#if SIMPLNX_BUILD_TESTS
-void FailNextGroupConstructionForTesting(const std::string& groupName)
-{
-  SGroupConstructionFailureName = groupName;
-}
-
-void ResetGroupConstructionFailureForTesting() noexcept
-{
-  SGroupConstructionFailureName.reset();
-}
-#endif
-
 namespace
 {
 constexpr int32 k_AttributeExistenceError = -18801;
 constexpr int32 k_AttributeRemovalError = -18802;
 } // namespace
 
-/**
- * @brief Opens an existing group or creates a missing group.
- * @param parentId Identifies the parent object. It must remain valid.
- * @param groupName Identifies the child group.
- * @return Open group identifier, or a negative HDF5 identifier on failure.
- * @pre The caller does not hold support::ApiLock().
- */
-static IdType GetGroupId(IdType parentId, const std::string& groupName)
+H5ContainerIO::H5ContainerIO(hid_t parentId, std::string name)
+: H5ObjectIO(parentId, std::move(name))
 {
-  // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
-  std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-
-  HDF_ERROR_HANDLER_OFF
-  auto status = H5Gget_objinfo(parentId, groupName.c_str(), false, nullptr);
-  HDF_ERROR_HANDLER_ON
-
-  if(status == 0)
-  {
-    return H5Gopen(parentId, groupName.c_str(), H5P_DEFAULT);
-  }
-
-  return H5Gcreate(parentId, groupName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
 }
 
-GroupIO::GroupIO() = default;
-
-GroupIO::GroupIO(hid_t parentId, const std::string& groupName, hid_t groupId)
-#if SIMPLNX_BUILD_TESTS
-: ObjectIO(parentId, CheckGroupConstructionForTesting(groupName))
-#else
-: ObjectIO(parentId, groupName)
-#endif
-{
-  setId(groupId);
-}
-
-GroupIO::~GroupIO() noexcept
-{
-  GroupIO::close();
-}
-
-hid_t GroupIO::open() const
-{
-  if(isOpen())
-  {
-    return getId();
-  }
-  // Resolve wrapper state before the non-recursive HDF5 lock.
-  const hid_t parentId = getParentId();
-  const std::string namePath = getNamePath();
-  hid_t id = H5I_INVALID_HID;
-  {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    id = H5Gopen(parentId, namePath.c_str(), H5P_DEFAULT);
-  }
-  setId(id);
-  return id;
-}
-
-void GroupIO::close()
-{
-  // Resolve the identifier before the non-recursive lock. This also serializes
-  // destruction with other HDF5 calls.
-  if(isOpen())
-  {
-    const hid_t selfId = getId();
-    {
-      std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-      H5Gclose(selfId);
-    }
-    setId(0);
-  }
-}
-
-GroupIO GroupIO::openGroup(const std::string& name) const
+H5GroupIO H5ContainerIO::openGroup(const std::string& name) const
 {
   // Type checks and lazy opens acquire the lock. Complete them before the leaf call.
   if(!isGroup(name))
@@ -148,11 +36,11 @@ GroupIO GroupIO::openGroup(const std::string& name) const
   }
   const hid_t selfId = getId();
   // Prepare metadata before acquisition so allocation failure cannot leave an unowned group identifier.
-  GroupIO group(selfId, name, H5I_INVALID_HID);
+  H5GroupIO group(selfId, name, H5I_INVALID_HID);
   group.setFilePath(getFilePath());
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    group.setId(H5Gopen(selfId, name.c_str(), H5P_DEFAULT));
+    group.m_GroupId = GroupIdHandle{H5Gopen(selfId, name.c_str(), H5P_DEFAULT)};
   }
   if(!group.isValid())
   {
@@ -163,9 +51,9 @@ GroupIO GroupIO::openGroup(const std::string& name) const
   return group;
 }
 
-DatasetIO GroupIO::openDataset(const std::string& name) const
+H5DatasetIO H5ContainerIO::openDataset(const std::string& name) const
 {
-  // The type check can acquire the lock. The returned DatasetIO opens lazily.
+  // The type check can acquire the lock. The returned H5DatasetIO opens lazily.
   if(!isDataset(name))
   {
     std::string ss = fmt::format("Could not open Dataset '{}'. Child object does not exist or object is not a Dataset", name);
@@ -175,7 +63,7 @@ DatasetIO GroupIO::openDataset(const std::string& name) const
   return {getId(), name};
 }
 
-usize GroupIO::getNumChildren() const
+usize H5ContainerIO::getNumChildren() const
 {
   if(!isValid())
   {
@@ -192,7 +80,7 @@ usize GroupIO::getNumChildren() const
   return numChildren;
 }
 
-std::string GroupIO::getChildNameByIdx(hsize_t idx) const
+std::string H5ContainerIO::getChildNameByIdx(hsize_t idx) const
 {
   // A lazy open can acquire the lock. Resolve it before the leaf call.
   const hid_t selfId = getId();
@@ -205,7 +93,7 @@ std::string GroupIO::getChildNameByIdx(hsize_t idx) const
   return GetNameFromBuffer(std::data(buffer));
 }
 
-std::vector<std::string> GroupIO::getChildNames() const
+std::vector<std::string> H5ContainerIO::getChildNames() const
 {
   if(!isValid())
   {
@@ -221,22 +109,22 @@ std::vector<std::string> GroupIO::getChildNames() const
   return names;
 }
 
-bool GroupIO::isGroup(const std::string& childName) const
+bool H5ContainerIO::isGroup(const std::string& childName) const
 {
   return getObjectType(childName) == ObjectType::Group;
 }
 
-bool GroupIO::isDataset(const std::string& childName) const
+bool H5ContainerIO::isDataset(const std::string& childName) const
 {
   return getObjectType(childName) == ObjectType::Dataset;
 }
 
-bool GroupIO::exists(const std::string& childName) const
+bool H5ContainerIO::exists(const std::string& childName) const
 {
   return getObjectType(childName) != ObjectType::Unknown;
 }
 
-ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
+H5ObjectIO::ObjectType H5ContainerIO::getObjectType(const std::string& childName) const
 {
   // A lazy open acquires the non-recursive lock. Complete it before the query.
   open();
@@ -250,9 +138,8 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   H5O_info2_t objectInfo{};
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    HDF_ERROR_HANDLER_OFF
+    const H5ErrorPrintingGuard printingGuard;
     error = H5Oget_info_by_name3(selfId, childName.c_str(), &objectInfo, H5O_INFO_BASIC, H5P_DEFAULT);
-    HDF_ERROR_HANDLER_ON
   }
   if(error < 0)
   {
@@ -275,7 +162,7 @@ ObjectIO::ObjectType GroupIO::getObjectType(const std::string& childName) const
   return ObjectType::Unknown;
 }
 
-GroupIO GroupIO::createGroup(const std::string& childName)
+H5GroupIO H5ContainerIO::createGroup(const std::string& childName)
 {
   if(!isValid())
   {
@@ -288,17 +175,17 @@ GroupIO GroupIO::createGroup(const std::string& childName)
   const bool childExists = childIsGroup || exists(childName);
   const hid_t selfId = getId();
   // Prepare metadata before acquisition so construction cannot fail after HDF5 creates the link.
-  GroupIO group(selfId, childName, H5I_INVALID_HID);
+  H5GroupIO group(selfId, childName, H5I_INVALID_HID);
   group.setFilePath(getFilePath());
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     if(childIsGroup)
     {
-      group.setId(H5Gopen(selfId, childName.c_str(), H5P_DEFAULT));
+      group.m_GroupId = GroupIdHandle{H5Gopen(selfId, childName.c_str(), H5P_DEFAULT)};
     }
     else if(!childExists)
     {
-      group.setId(H5Gcreate(selfId, childName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT));
+      group.m_GroupId = GroupIdHandle{H5Gcreate(selfId, childName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
     }
   }
   if(group.isValid())
@@ -311,7 +198,7 @@ GroupIO GroupIO::createGroup(const std::string& childName)
   return {};
 }
 
-DatasetIO GroupIO::openDataset(const std::string& childName)
+H5DatasetIO H5ContainerIO::openDataset(const std::string& childName)
 {
   if(!isValid())
   {
@@ -330,7 +217,7 @@ DatasetIO GroupIO::openDataset(const std::string& childName)
   return {};
 }
 
-std::shared_ptr<DatasetIO> GroupIO::openDatasetPtr(const std::string& childName) const
+std::shared_ptr<H5DatasetIO> H5ContainerIO::openDatasetPtr(const std::string& childName) const
 {
   if(!isValid())
   {
@@ -341,34 +228,20 @@ std::shared_ptr<DatasetIO> GroupIO::openDatasetPtr(const std::string& childName)
     return nullptr;
   }
 
-  return std::make_shared<DatasetIO>(getId(), childName);
+  return std::make_shared<H5DatasetIO>(getId(), childName);
 }
 
-std::shared_ptr<GroupIO> GroupIO::openGroupPtr(const std::string& name) const
+std::shared_ptr<H5GroupIO> H5ContainerIO::openGroupPtr(const std::string& name) const
 {
-  // The type check and lazy open can acquire the lock. Complete them first.
-  if(!isGroup(name))
+  auto group = openGroup(name);
+  if(!group.isValid())
   {
-    std::string ss = fmt::format("Could not open Group '{}'. Child object does not exist or object is not a Group", name);
-    std::cout << ss << '\n';
     return nullptr;
   }
-  const hid_t selfId = getId();
-  hid_t groupId = H5I_INVALID_HID;
-  {
-    std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    groupId = H5Gopen(selfId, name.c_str(), H5P_DEFAULT);
-  }
-  if(groupId <= 0)
-  {
-    std::string ss = fmt::format("Failed to open Group '{}'.", name);
-    std::cout << ss << '\n';
-    return nullptr;
-  }
-  return std::shared_ptr<GroupIO>(new GroupIO(selfId, name, groupId));
+  return std::make_shared<H5GroupIO>(std::move(group));
 }
 
-DatasetIO GroupIO::createDataset(const std::string& childName)
+H5DatasetIO H5ContainerIO::createDataset(const std::string& childName)
 {
   if(!isValid())
   {
@@ -377,20 +250,22 @@ DatasetIO GroupIO::createDataset(const std::string& childName)
     return {};
   }
 
-  return {getId(), childName};
+  H5DatasetIO dataset(getId(), childName);
+  dataset.setFilePath(getFilePath());
+  return dataset;
 }
 
-std::shared_ptr<DatasetIO> GroupIO::createDatasetPtr(const std::string& childName)
+std::shared_ptr<H5DatasetIO> H5ContainerIO::createDatasetPtr(const std::string& childName)
 {
   if(!isValid())
   {
     return nullptr;
   }
 
-  return std::make_shared<DatasetIO>(getId(), childName);
+  return std::make_shared<H5DatasetIO>(createDataset(childName));
 }
 
-Result<> GroupIO::createLink(const std::string& objectPath)
+Result<> H5ContainerIO::createLink(const std::string& objectPath)
 {
   if(objectPath.empty())
   {
@@ -419,7 +294,7 @@ Result<> GroupIO::createLink(const std::string& objectPath)
   return {};
 }
 
-Result<> GroupIO::removeAttribute(const std::string& name)
+Result<> H5ContainerIO::removeAttribute(const std::string& name)
 {
   // getId() and getObjectPath() can lock lazily. Resolve them before the leaf calls.
   const hid_t selfId = getId();

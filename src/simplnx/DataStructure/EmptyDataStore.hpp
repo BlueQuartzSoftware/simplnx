@@ -125,10 +125,13 @@ public:
   }
   // NOLINTEND(bugprone-use-after-move)
 
+  EmptyDataStore& operator=(const EmptyDataStore&) = delete;
+  EmptyDataStore& operator=(EmptyDataStore&&) = delete;
+
   /**
    * @brief Destroys the metadata store.
    */
-  ~EmptyDataStore() override = default;
+  ~EmptyDataStore() noexcept override = default;
 
   usize getNumberOfTuples() const override
   {
@@ -486,7 +489,7 @@ public:
    * @param dataset HDF5 dataset to read.
    * @return Error because this store has no values.
    */
-  Result<> readHdf5(const hdf5::DatasetIO& /*dataset*/) override
+  Result<> readHdf5(const hdf5::H5DatasetIO& /*dataset*/) override
   {
     return MakeErrorResult(-42350, "Cannot read data into an EmptyDataStore");
   }
@@ -496,7 +499,7 @@ public:
    * @param dataset HDF5 dataset to write.
    * @return Error because this store has no values.
    */
-  Result<> writeHdf5(hdf5::DatasetIO& /*dataset*/) const override
+  Result<> writeHdf5(hdf5::H5DatasetIO& /*dataset*/) const override
   {
     return MakeErrorResult(-42350, "Cannot write data from an EmptyDataStore");
   }

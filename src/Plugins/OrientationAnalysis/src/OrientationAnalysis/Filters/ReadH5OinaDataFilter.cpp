@@ -154,7 +154,7 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
   // leaves a bad later name to fail part way through execute, with the scans that
   // were already imported left in the output arrays.
   std::list<std::string> availableScanNames;
-  if(const int err = reader.readScanNames(availableScanNames); err < 0)
+  if(const int err = ebsd_reader_utilities::ReadWithH5Lock([&] { return reader.readScanNames(availableScanNames); }); err < 0)
   {
     return MakePreflightErrorResult(-9582, fmt::format("An error occurred while listing the scans in '{}'.\n  Error Code: {}\n  Message: {}", inputFilePath, err, reader.getErrorMessage()));
   }
@@ -174,7 +174,7 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
 
   const std::string& firstScanName = pSelectedScanNamesValue.scan_names.front();
   reader.setHDF5Path(firstScanName);
-  if(const int err = reader.readHeaderOnly(); err < 0)
+  if(const int err = ebsd_reader_utilities::ReadOemHeader(reader); err < 0)
   {
     return MakePreflightErrorResult(
         -9582, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", firstScanName, inputFilePath, err, reader.getErrorMessage()));
@@ -293,7 +293,7 @@ IFilter::PreflightResult ReadH5OinaDataFilter::preflightImpl(const DataStructure
         continue;
       }
       scanCheckReader.setHDF5Path(scanName);
-      if(const int err = scanCheckReader.readHeaderOnly(); err < 0)
+      if(const int err = ebsd_reader_utilities::ReadOemHeader(scanCheckReader); err < 0)
       {
         return MakePreflightErrorResult(
             -9582, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", scanName, inputFilePath, err, scanCheckReader.getErrorMessage()));

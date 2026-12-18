@@ -132,7 +132,7 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
   reader->setFileName(pSelectedScanNamesValue.input_file_path.string());
   reader->setReadPatternData(pReadPatternDataValue);
   reader->setHDF5Path(pSelectedScanNamesValue.scan_names.front());
-  if(const int err = reader->readHeaderOnly(); err < 0)
+  if(const int err = ebsd_reader_utilities::ReadOemHeader(*reader); err < 0)
   {
     return MakePreflightErrorResult(-9682, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", pSelectedScanNamesValue.scan_names.front(),
                                                        pSelectedScanNamesValue.input_file_path.string(), err, reader->getErrorMessage()));
@@ -154,7 +154,7 @@ IFilter::PreflightResult ReadH5EspritDataFilter::preflightImpl(const DataStructu
     scanReader->setFileName(pSelectedScanNamesValue.input_file_path.string());
     scanReader->setHDF5Path(scanName);
     scanReader->setReadPatternData(pReadPatternDataValue);
-    if(const int err = scanReader->readHeaderOnly(); err < 0)
+    if(const int err = ebsd_reader_utilities::ReadOemHeader(*scanReader); err < 0)
     {
       return MakePreflightErrorResult(-9682, fmt::format("An error occurred while reading the header of scan '{}' in '{}'.\n  Error Code: {}\n  Message: {}", scanName,
                                                          pSelectedScanNamesValue.input_file_path.string(), err, scanReader->getErrorMessage()));

@@ -3,6 +3,78 @@
 #include <cstring>
 #include <iostream>
 
+#if SIMPLNX_BUILD_TESTS
+namespace
+{
+thread_local H5I_type_t SFailCloseType = H5I_BADID;
+}
+
+void nx::core::hdf5::FailNextIdCloseForTesting(H5I_type_t type) noexcept
+{
+  SFailCloseType = type;
+}
+
+bool nx::core::hdf5::ConsumeIdCloseFailureForTesting(hid_t id) noexcept
+{
+  if(SFailCloseType == H5I_BADID || H5Iget_type(id) != SFailCloseType)
+  {
+    return false;
+  }
+  SFailCloseType = H5I_BADID;
+  return true;
+}
+#endif
+
+nx::core::hdf5::Type nx::core::hdf5::support::GetTypeFromIdLocked(hid_t typeId)
+{
+  if(typeId < 0)
+  {
+    return Type::unknown;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT8) > 0)
+  {
+    return Type::int8;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT16) > 0)
+  {
+    return Type::int16;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT32) > 0)
+  {
+    return Type::int32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_INT64) > 0)
+  {
+    return Type::int64;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT8) > 0)
+  {
+    return Type::uint8;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT16) > 0)
+  {
+    return Type::uint16;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT32) > 0)
+  {
+    return Type::uint32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_UINT64) > 0)
+  {
+    return Type::uint64;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_FLOAT) > 0)
+  {
+    return Type::float32;
+  }
+  if(H5Tequal(typeId, H5T_NATIVE_DOUBLE) > 0)
+  {
+    return Type::float64;
+  }
+
+  return Type::unknown;
+}
+
 bool nx::core::hdf5::support::IsGroup(hid_t nodeId, const std::string& objectName)
 {
   SIMPLNX_H5SUPPORT_MUTEX_LOCK()
@@ -37,23 +109,19 @@ std::string nx::core::hdf5::support::GetObjectPath(hid_t locationId)
 
 hid_t nx::core::hdf5::support::GetDatasetType(hid_t locationId, const std::string& datasetName)
 {
-  SIMPLNX_H5SUPPORT_MUTEX_LOCK()
-
-  /* Open the dataset. */
-  const hid_t datasetId = H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT);
-  if(datasetId < 0)
+  const std::lock_guard<std::mutex> hdf5Lock(ApiLock());
+  DatasetIdHandle dataset{H5Dopen(locationId, datasetName.c_str(), H5P_DEFAULT)};
+  if(!dataset.isValid())
   {
     return -1;
   }
-  /* Get an identifier for the datatype. */
-  hid_t typeId = H5Dget_type(datasetId);
-  const herr_t closeError = H5Dclose(datasetId);
-  if(closeError < 0)
+  DatatypeIdHandle datatype{H5Dget_type(dataset.get())};
+  const herr_t status = dataset.close();
+  if(status < 0)
   {
-    std::cout << "File: " << __FILE__ << "(" << __LINE__ << "): Error Closing Dataset: " << datasetName << " datasetId=" << datasetId << " retError=" << closeError << '\n';
-    return static_cast<hid_t>(closeError);
+    return status;
   }
-  return typeId;
+  return datatype.release();
 }
 
 herr_t nx::core::hdf5::support::FindAttr(hid_t /*locationID*/, const char* name, const H5A_info_t* /*info*/, void* opData)
@@ -135,8 +203,12 @@ std::string nx::core::hdf5::support::HdfClassTypeAsStr(hid_t classType)
 
 std::string nx::core::hdf5::support::StringForHDFType(hid_t dataTypeIdentifier)
 {
-  SIMPLNX_H5SUPPORT_MUTEX_LOCK()
+  const std::lock_guard<std::mutex> hdf5Lock(ApiLock());
+  return StringForHDFTypeLocked(dataTypeIdentifier);
+}
 
+std::string nx::core::hdf5::support::StringForHDFTypeLocked(hid_t dataTypeIdentifier)
+{
   if(dataTypeIdentifier == H5T_STRING)
   {
     return "H5T_STRING";

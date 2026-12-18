@@ -591,7 +591,7 @@ Result<> ImportH5ObjectPathsAction::apply(DataStructure& dataStructure, Mode mod
   }
   if(mode == Mode::Execute && !importedLeafPaths.empty())
   {
-    auto fileReader = hdf5::FileIO::ReadFile(m_H5FilePath);
+    auto fileReader = hdf5::H5FileIO::ReadFile(m_H5FilePath);
     if(!fileReader.isValid())
     {
       return MergeResults(std::move(importResult), MakeErrorResult(-6206, fmt::format("Cannot open '{}' to materialize the selected import.", m_H5FilePath.string())));

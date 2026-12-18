@@ -347,8 +347,8 @@ public:
   }
 
   ~RecordManager() override = default;
-  RecordManager(const RecordManager&) = default;
-  RecordManager(RecordManager&&) = default;
+  RecordManager(const RecordManager&) = delete;
+  RecordManager(RecordManager&&) = delete;
   RecordManager& operator=(const RecordManager&) = delete;
   RecordManager& operator=(RecordManager&&) = delete;
 

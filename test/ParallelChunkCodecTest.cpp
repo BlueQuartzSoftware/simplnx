@@ -1,12 +1,14 @@
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkCodec.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/UnitTest/CodecOwnershipCountersForTesting.hpp"
+#include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ChunkIndex.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ChunkShapePolicy.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/DeflateEligibility.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5IdHandle.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/ParallelChunkLoop.hpp"
 
 #include "simplnx/unit_test/simplnx_test_dirs.hpp"
@@ -47,6 +49,47 @@ using namespace nx::core::hdf5;
 namespace
 {
 const std::string k_DatasetName = "data";
+
+/** @brief Keeps a test file and dataset open across codec calls. close() and the destructor close both under support::ApiLock(). */
+struct CodecDataset
+{
+  FileIdHandle file;
+  DatasetIdHandle dataset;
+
+  void openReadOnly(const fs::path& filePath)
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    file = FileIdHandle{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+    REQUIRE(file.isValid());
+    dataset = DatasetIdHandle{H5Dopen(file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
+    REQUIRE(dataset.isValid());
+  }
+
+  void close()
+  {
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    dataset.close();
+    file.close();
+  }
+
+  CodecDataset() = default;
+  CodecDataset(const CodecDataset&) = delete;
+  CodecDataset& operator=(const CodecDataset&) = delete;
+  CodecDataset(CodecDataset&&) = delete;
+  CodecDataset& operator=(CodecDataset&&) = delete;
+
+  /** @brief Attempts one locked close per owned id and gives up any id HDF5 leaves open. */
+  ~CodecDataset() noexcept
+  {
+    if(!dataset.isValid() && !file.isValid())
+    {
+      return;
+    }
+    const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+    dataset.closeAndRelease();
+    file.closeAndRelease();
+  }
+};
 
 /**
  * @brief Resolves a borrowed native memory type before a self-locking codec constructor.
@@ -102,21 +145,18 @@ void CreateChunkedDeflateDataset(const fs::path& filePath, const std::vector<uin
     chunkDims[tupleRank + d] = static_cast<hsize_t>(componentShape[d]);
   }
 
-  const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t space = H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr);
-  REQUIRE(space >= 0);
-  const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-  REQUIRE(dcpl >= 0);
-  REQUIRE(H5Pset_chunk(dcpl, static_cast<int>(fullRank), chunkDims.data()) >= 0);
-  REQUIRE(H5Pset_deflate(dcpl, static_cast<unsigned int>(deflateLevel)) >= 0);
-  const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), h5Type, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  REQUIRE(H5Dwrite(dataset, h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
-  H5Dclose(dataset);
-  H5Pclose(dcpl);
-  H5Sclose(space);
-  H5Fclose(fileId);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
+  DataspaceIdHandle space{H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr)};
+  REQUIRE(space.isValid());
+  PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+  REQUIRE(dcpl.isValid());
+  REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(fullRank), chunkDims.data()) >= 0);
+  REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(deflateLevel)) >= 0);
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
+  REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 
 /**
@@ -129,13 +169,12 @@ void CreateChunkedDeflateDataset(const fs::path& filePath, const std::vector<uin
 std::vector<std::byte> SerialReadWhole(const fs::path& filePath, usize totalBytes, hid_t h5Type)
 {
   std::vector<std::byte> out(totalBytes);
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  REQUIRE(H5Dread(dataset, h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, out.data()) >= 0);
-  H5Dclose(dataset);
-  H5Fclose(fileId);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
+  DatasetIdHandle dataset{H5Dopen(file.get(), k_DatasetName.c_str(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
+  REQUIRE(H5Dread(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, out.data()) >= 0);
   return out;
 }
 
@@ -146,14 +185,11 @@ std::vector<std::byte> SerialReadWhole(const fs::path& filePath, usize totalByte
  * @param componentShape Dataset component dimensions.
  * @param chunkShape Tuple-space chunk dimensions.
  * @param h5Type HDF5 element type.
- * @param fileIdOut Receives an open HDF5 file identifier.
- * @param datasetIdOut Receives an open HDF5 dataset identifier.
+ * @param codecDataset Receives the new file and dataset, and closes both under support::ApiLock().
  * @param deflateLevel Deflate level from 0 through 9.
- *
- * The caller owns and closes the returned identifiers.
  */
 void CreateEmptyChunkedDeflateDataset(const fs::path& filePath, const std::vector<uint64>& tupleShape, const std::vector<uint64>& componentShape, const std::vector<uint64>& chunkShape, hid_t h5Type,
-                                      hid_t& fileIdOut, hid_t& datasetIdOut, int deflateLevel = 5)
+                                      CodecDataset& codecDataset, int deflateLevel = 5)
 {
   const usize tupleRank = tupleShape.size();
   const usize fullRank = tupleRank + componentShape.size();
@@ -171,18 +207,17 @@ void CreateEmptyChunkedDeflateDataset(const fs::path& filePath, const std::vecto
     chunkDims[tupleRank + d] = static_cast<hsize_t>(componentShape[d]);
   }
 
-  fileIdOut = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(fileIdOut >= 0);
-  const hid_t space = H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr);
-  REQUIRE(space >= 0);
-  const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-  REQUIRE(dcpl >= 0);
-  REQUIRE(H5Pset_chunk(dcpl, static_cast<int>(fullRank), chunkDims.data()) >= 0);
-  REQUIRE(H5Pset_deflate(dcpl, static_cast<unsigned int>(deflateLevel)) >= 0);
-  datasetIdOut = H5Dcreate(fileIdOut, k_DatasetName.c_str(), h5Type, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-  REQUIRE(datasetIdOut >= 0);
-  H5Pclose(dcpl);
-  H5Sclose(space);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  codecDataset.file = FileIdHandle{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(codecDataset.file.isValid());
+  DataspaceIdHandle space{H5Screate_simple(static_cast<int>(fullRank), dims.data(), nullptr)};
+  REQUIRE(space.get() >= 0);
+  PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+  REQUIRE(dcpl.get() >= 0);
+  REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(fullRank), chunkDims.data()) >= 0);
+  REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(deflateLevel)) >= 0);
+  codecDataset.dataset = DatasetIdHandle{H5Dcreate(codecDataset.file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(codecDataset.dataset.isValid());
 }
 
 /**
@@ -219,12 +254,11 @@ std::vector<std::byte> SerialReadChunkRegion(hid_t dataset, const Extent& bounds
 
   const usize clampedTuples = Product(clampedTupleDims);
   std::vector<std::byte> out(clampedTuples * numComponents * elementSize);
-  const hid_t fileSpace = H5Dget_space(dataset);
-  const hid_t memSpace = H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr);
-  REQUIRE(H5Sselect_hyperslab(fileSpace, H5S_SELECT_SET, start.data(), nullptr, count.data(), nullptr) >= 0);
-  REQUIRE(H5Dread(dataset, h5Type, memSpace, fileSpace, H5P_DEFAULT, out.data()) >= 0);
-  H5Sclose(memSpace);
-  H5Sclose(fileSpace);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  DataspaceIdHandle fileSpace{H5Dget_space(dataset)};
+  DataspaceIdHandle memSpace{H5Screate_simple(static_cast<int>(fullRank), memDims.data(), nullptr)};
+  REQUIRE(H5Sselect_hyperslab(fileSpace.get(), H5S_SELECT_SET, start.data(), nullptr, count.data(), nullptr) >= 0);
+  REQUIRE(H5Dread(dataset, h5Type, memSpace.get(), fileSpace.get(), H5P_DEFAULT, out.data()) >= 0);
   return out;
 }
 
@@ -245,21 +279,19 @@ fs::path TestFilePath(const std::string& name)
  * @param h5Type HDF5 element type.
  * @param bytes Raw element bytes to write.
  *
- * DatasetIO must use its serial fallback for this dataset.
+ * H5DatasetIO must use its serial fallback for this dataset.
  */
 void CreateContiguousDataset(const fs::path& filePath, const std::vector<uint64>& dims, hid_t h5Type, const std::vector<std::byte>& bytes)
 {
   std::vector<hsize_t> hDims(dims.begin(), dims.end());
-  const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t space = H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr);
-  REQUIRE(space >= 0);
-  const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), h5Type, space, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  REQUIRE(H5Dwrite(dataset, h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
-  H5Dclose(dataset);
-  H5Sclose(space);
-  H5Fclose(fileId);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
+  DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+  REQUIRE(space.isValid());
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
+  REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 
 /**
@@ -276,22 +308,19 @@ void CreateShuffleDeflateDataset(const fs::path& filePath, const std::vector<uin
 {
   std::vector<hsize_t> hDims(dims.begin(), dims.end());
   std::vector<hsize_t> hChunk(chunkShape.begin(), chunkShape.end());
-  const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t space = H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr);
-  REQUIRE(space >= 0);
-  const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-  REQUIRE(dcpl >= 0);
-  REQUIRE(H5Pset_chunk(dcpl, static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
-  REQUIRE(H5Pset_shuffle(dcpl) >= 0);
-  REQUIRE(H5Pset_deflate(dcpl, 5) >= 0);
-  const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), h5Type, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  REQUIRE(H5Dwrite(dataset, h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
-  H5Dclose(dataset);
-  H5Pclose(dcpl);
-  H5Sclose(space);
-  H5Fclose(fileId);
+  const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+  FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.isValid());
+  DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+  REQUIRE(space.isValid());
+  PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+  REQUIRE(dcpl.isValid());
+  REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
+  REQUIRE(H5Pset_shuffle(dcpl.get()) >= 0);
+  REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
+  DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), h5Type, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+  REQUIRE(dataset.isValid());
+  REQUIRE(H5Dwrite(dataset.get(), h5Type, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
 }
 } // namespace
 
@@ -319,9 +348,9 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     const std::vector<std::byte> bufferA = SerialReadWhole(filePath, bytes.size(), H5T_NATIVE_UINT16);
 
-    const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    CodecDataset native;
+    native.openReadOnly(filePath);
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -330,8 +359,7 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     std::vector<std::byte> bufferB(bytes.size());
     codec.inflateChunksIntoSpan(bufferB, allChunks);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     REQUIRE(bufferA == bufferB);
   }
@@ -355,9 +383,9 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     const std::vector<std::byte> bufferA = SerialReadWhole(filePath, bytes.size(), H5T_NATIVE_UINT8);
 
-    const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint8>());
+    CodecDataset native;
+    native.openReadOnly(filePath);
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint8>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -366,8 +394,7 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     std::vector<std::byte> bufferB(bytes.size());
     codec.inflateChunksIntoSpan(bufferB, allChunks);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     REQUIRE(bufferA == bufferB);
   }
@@ -393,9 +420,9 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     const std::vector<std::byte> bufferA = SerialReadWhole(filePath, bytes.size(), H5T_NATIVE_FLOAT);
 
-    const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<float32>());
+    CodecDataset native;
+    native.openReadOnly(filePath);
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<float32>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -404,8 +431,7 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     std::vector<std::byte> bufferB(bytes.size());
     codec.inflateChunksIntoSpan(bufferB, allChunks);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     REQUIRE(bufferA == bufferB);
   }
@@ -430,19 +456,18 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
     const fs::path filePath = TestFilePath("ParallelChunkCodec_edge.h5");
     CreateChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, bytes);
 
-    const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    CodecDataset native;
+    native.openReadOnly(filePath);
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
 
     // Last chunk is the bottom-right edge chunk: rows 8-9 (clamped from 8-11), cols 4-6 (clamped from 4-7).
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
     const uint64 edgeChunk = numChunks - 1;
     const Extent bounds = GetChunkBounds(edgeChunk, tupleShape, chunkShape);
 
-    const std::vector<std::byte> expected = SerialReadChunkRegion(dataset, bounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
+    const std::vector<std::byte> expected = SerialReadChunkRegion(native.dataset.get(), bounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
     const std::vector<std::byte> actual = codec.inflateChunk(edgeChunk);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     REQUIRE(actual == expected);
   }
@@ -460,12 +485,11 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
     {
       const fs::path filePath = TestFilePath("ParallelChunkCodec_eligible.h5");
       CreateChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, bytes);
-      const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-      const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+      CodecDataset native;
+      native.openReadOnly(filePath);
+      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
       REQUIRE(codec.isEligible());
-      H5Dclose(dataset);
-      H5Fclose(fileId);
+      native.close();
     }
 
     // Ineligible: shuffle + deflate (multi-filter pipeline).
@@ -473,25 +497,24 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
       const fs::path filePath = TestFilePath("ParallelChunkCodec_shuffle.h5");
       std::vector<hsize_t> dims = {8, 8};
       std::vector<hsize_t> chunkDims = {4, 4};
-      const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-      const hid_t space = H5Screate_simple(2, dims.data(), nullptr);
-      const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-      REQUIRE(H5Pset_chunk(dcpl, 2, chunkDims.data()) >= 0);
-      REQUIRE(H5Pset_shuffle(dcpl) >= 0);
-      REQUIRE(H5Pset_deflate(dcpl, 5) >= 0);
-      const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), H5T_NATIVE_UINT16, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-      REQUIRE(H5Dwrite(dataset, H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
-      H5Dclose(dataset);
-      H5Pclose(dcpl);
-      H5Sclose(space);
-      H5Fclose(fileId);
+      {
+        const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+        FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+        REQUIRE(file.isValid());
+        DataspaceIdHandle space{H5Screate_simple(2, dims.data(), nullptr)};
+        PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+        REQUIRE(H5Pset_chunk(dcpl.get(), 2, chunkDims.data()) >= 0);
+        REQUIRE(H5Pset_shuffle(dcpl.get()) >= 0);
+        REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
+        DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+        REQUIRE(H5Dwrite(dataset.get(), H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, bytes.data()) >= 0);
+      }
 
-      const hid_t rFileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-      const hid_t rDataset = H5Dopen(rFileId, k_DatasetName.c_str(), H5P_DEFAULT);
-      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, rDataset, CodecMemoryType<uint16>());
+      CodecDataset native;
+      native.openReadOnly(filePath);
+      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
       REQUIRE_FALSE(codec.isEligible());
-      H5Dclose(rDataset);
-      H5Fclose(rFileId);
+      native.close();
     }
   }
 
@@ -515,71 +538,70 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
     std::vector<hsize_t> chunkDims = {4, 4};
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_fill.h5");
-    const hid_t fileId = H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(fileId >= 0);
-    const hid_t space = H5Screate_simple(2, dims.data(), nullptr);
-    REQUIRE(space >= 0);
-    const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(dcpl >= 0);
-    REQUIRE(H5Pset_chunk(dcpl, 2, chunkDims.data()) >= 0);
-    REQUIRE(H5Pset_deflate(dcpl, 5) >= 0);
-    // Incremental allocation: a chunk's space is allocated only when that chunk is written.
-    REQUIRE(H5Pset_alloc_time(dcpl, H5D_ALLOC_TIME_INCR) >= 0);
-    REQUIRE(H5Pset_fill_value(dcpl, H5T_NATIVE_UINT16, &fillValue) >= 0);
-    const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), H5T_NATIVE_UINT16, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-    REQUIRE(dataset >= 0);
-
-    // Write only chunks 0 and 3 with deflate-compressed bytes.
-    // The dataset filter therefore receives already-filtered chunk data.
     const std::vector<uint64> writtenChunks = {0, 3};
-    for(const uint64 flatChunk : writtenChunks)
     {
-      const Extent bounds = GetChunkBounds(flatChunk, tupleShape, chunkShape);
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      FileIdHandle file{H5Fcreate(filePath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+      REQUIRE(file.isValid());
+      DataspaceIdHandle space{H5Screate_simple(2, dims.data(), nullptr)};
+      REQUIRE(space.isValid());
+      PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+      REQUIRE(dcpl.isValid());
+      REQUIRE(H5Pset_chunk(dcpl.get(), 2, chunkDims.data()) >= 0);
+      REQUIRE(H5Pset_deflate(dcpl.get(), 5) >= 0);
+      // Incremental allocation: a chunk's space is allocated only when that chunk is written.
+      REQUIRE(H5Pset_alloc_time(dcpl.get(), H5D_ALLOC_TIME_INCR) >= 0);
+      REQUIRE(H5Pset_fill_value(dcpl.get(), H5T_NATIVE_UINT16, &fillValue) >= 0);
+      DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+      REQUIRE(dataset.isValid());
 
-      // Build the chunk's nominal (4x4) element bytes from a deterministic pattern.
-      std::vector<uint16> chunkValues(chunkElements);
-      for(usize i = 0; i < chunkElements; ++i)
+      // Write only chunks 0 and 3 with deflate-compressed bytes.
+      // The dataset filter therefore receives already-filtered chunk data.
+      for(const uint64 flatChunk : writtenChunks)
       {
-        chunkValues[i] = static_cast<uint16>((flatChunk * 1000 + i * 7 + 1) & 0xFFFF);
+        const Extent bounds = GetChunkBounds(flatChunk, tupleShape, chunkShape);
+
+        // Build the chunk's nominal (4x4) element bytes from a deterministic pattern.
+        std::vector<uint16> chunkValues(chunkElements);
+        for(usize i = 0; i < chunkElements; ++i)
+        {
+          chunkValues[i] = static_cast<uint16>((flatChunk * 1000 + i * 7 + 1) & 0xFFFF);
+        }
+        std::vector<std::byte> nominalBytes(chunkBytes);
+        std::memcpy(nominalBytes.data(), chunkValues.data(), chunkBytes);
+
+        // Deflate the nominal bytes with zlib (the same codec HDF5's deflate filter uses).
+        uLongf compressedLen = compressBound(static_cast<uLong>(chunkBytes));
+        std::vector<std::byte> compressed(static_cast<usize>(compressedLen));
+        const int zret = compress(reinterpret_cast<Bytef*>(compressed.data()), &compressedLen, reinterpret_cast<const Bytef*>(nominalBytes.data()), static_cast<uLong>(chunkBytes));
+        REQUIRE(zret == Z_OK);
+        compressed.resize(static_cast<usize>(compressedLen));
+
+        std::vector<hsize_t> chunkOffset = {static_cast<hsize_t>(bounds.min[0]), static_cast<hsize_t>(bounds.min[1])};
+        REQUIRE(H5Dwrite_chunk(dataset.get(), H5P_DEFAULT, 0u, chunkOffset.data(), static_cast<size_t>(compressed.size()), compressed.data()) >= 0);
       }
-      std::vector<std::byte> nominalBytes(chunkBytes);
-      std::memcpy(nominalBytes.data(), chunkValues.data(), chunkBytes);
-
-      // Deflate the nominal bytes with zlib (the same codec HDF5's deflate filter uses).
-      uLongf compressedLen = compressBound(static_cast<uLong>(chunkBytes));
-      std::vector<std::byte> compressed(static_cast<usize>(compressedLen));
-      const int zret = compress(reinterpret_cast<Bytef*>(compressed.data()), &compressedLen, reinterpret_cast<const Bytef*>(nominalBytes.data()), static_cast<uLong>(chunkBytes));
-      REQUIRE(zret == Z_OK);
-      compressed.resize(static_cast<usize>(compressedLen));
-
-      std::vector<hsize_t> chunkOffset = {static_cast<hsize_t>(bounds.min[0]), static_cast<hsize_t>(bounds.min[1])};
-      REQUIRE(H5Dwrite_chunk(dataset, H5P_DEFAULT, 0u, chunkOffset.data(), static_cast<size_t>(compressed.size()), compressed.data()) >= 0);
     }
-    H5Dclose(dataset);
-    H5Pclose(dcpl);
-    H5Sclose(space);
-    H5Fclose(fileId);
 
     // Independent reference: a serial whole-dataset H5Dread (HDF5 supplies the fill value
     // for the unallocated chunks itself).
     const usize totalBytes = Product(tupleShape) * numComponents * elementSize;
     const std::vector<std::byte> bufferA = SerialReadWhole(filePath, totalBytes, H5T_NATIVE_UINT16);
 
-    const hid_t rFileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-    const hid_t rDataset = H5Dopen(rFileId, k_DatasetName.c_str(), H5P_DEFAULT);
+    CodecDataset native;
+    native.openReadOnly(filePath);
 
     // Confirm that only the written subset is allocated.
     // The untouched chunks must use the serial fill-value fallback.
     {
-      const hid_t allocSpace = H5Dget_space(rDataset);
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      DataspaceIdHandle allocSpace{H5Dget_space(native.dataset.get())};
       hsize_t allocatedChunks = 0;
-      REQUIRE(H5Dget_num_chunks(rDataset, allocSpace, &allocatedChunks) >= 0);
-      H5Sclose(allocSpace);
+      REQUIRE(H5Dget_num_chunks(native.dataset.get(), allocSpace.get(), &allocatedChunks) >= 0);
       REQUIRE(allocatedChunks == writtenChunks.size());
       REQUIRE(allocatedChunks < GetNumberOfChunks(tupleShape, chunkShape));
     }
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, rDataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -588,8 +610,7 @@ TEST_CASE("ParallelChunkCodec inflate matches serial H5Dread", "[ParallelChunkCo
 
     std::vector<std::byte> bufferB(totalBytes);
     codec.inflateChunksIntoSpan(bufferB, allChunks);
-    H5Dclose(rDataset);
-    H5Fclose(rFileId);
+    native.close();
 
     // The fill-value regions (chunks 1 and 2) come from the codec's serialFillRead fallback;
     // byte-equality with HDF5's own fill behavior confirms that path ran and is correct.
@@ -616,11 +637,9 @@ TEST_CASE("ParallelChunkCodec batch-locates chunks for parallel inflate", "[Para
   const fs::path filePath = TestFilePath("ParallelChunkCodec_metadata_batch.h5");
   CreateChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, source, /*deflateLevel=*/1);
 
-  const hid_t fileId = H5Fopen(filePath.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(fileId >= 0);
-  const hid_t dataset = H5Dopen(fileId, k_DatasetName.c_str(), H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), dataset, CodecMemoryType<uint8>());
+  CodecDataset native;
+  native.openReadOnly(filePath);
+  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
 
   const std::vector<uint64> chunkIndices = {0, 1, 2, 3};
@@ -635,8 +654,7 @@ TEST_CASE("ParallelChunkCodec batch-locates chunks for parallel inflate", "[Para
     REQUIRE(std::equal(inflated.begin(), inflated.end(), source.begin() + static_cast<std::ptrdiff_t>(localIndex * chunkShape[1])));
   }
 
-  H5Dclose(dataset);
-  H5Fclose(fileId);
+  native.close();
 }
 
 TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelChunkCodec]")
@@ -660,11 +678,10 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::memcpy(source.data(), values.data(), source.size());
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_deflate_uint16.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -674,8 +691,7 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::string errorOut;
     REQUIRE(codec.deflateSpanIntoChunks(source, allChunks, 0, &errorOut));
     REQUIRE(errorOut.empty());
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     const std::vector<std::byte> readBack = SerialReadWhole(filePath, source.size(), H5T_NATIVE_UINT16);
     REQUIRE(readBack == source);
@@ -709,11 +725,10 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     {
       INFO("band-write iteration " << iteration);
       const fs::path filePath = TestFilePath("ParallelChunkCodec_deflate_band.h5");
-      hid_t fileId = H5I_INVALID_HID;
-      hid_t dataset = H5I_INVALID_HID;
-      CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+      CodecDataset native;
+      CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+      ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
       REQUIRE(codec.isEligible());
 
       std::string errorOut;
@@ -722,9 +737,8 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
 
       // Oracle: serial hyperslab read of the band region [rows 4..11, all cols].
       const Extent bandBounds{{4, 0}, {11, 7}};
-      const std::vector<std::byte> readBack = SerialReadChunkRegion(dataset, bandBounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
-      H5Dclose(dataset);
-      H5Fclose(fileId);
+      const std::vector<std::byte> readBack = SerialReadChunkRegion(native.dataset.get(), bandBounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
+      native.close();
 
       REQUIRE(readBack == bandSource);
     }
@@ -747,11 +761,10 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::memcpy(source.data(), values.data(), source.size());
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_deflate_vec3.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_FLOAT, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_FLOAT, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<float32>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<float32>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -761,8 +774,7 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::string errorOut;
     REQUIRE(codec.deflateSpanIntoChunks(source, allChunks, 0, &errorOut));
     REQUIRE(errorOut.empty());
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     const std::vector<std::byte> readBack = SerialReadWhole(filePath, source.size(), H5T_NATIVE_FLOAT);
     REQUIRE(readBack == source);
@@ -787,11 +799,10 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::memcpy(source.data(), values.data(), source.size());
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_deflate_cross.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -802,8 +813,7 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
 
     std::vector<std::byte> readBack(source.size());
     codec.inflateChunksIntoSpan(readBack, allChunks);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     REQUIRE(readBack == source);
   }
@@ -819,11 +829,10 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
     std::vector<std::byte> source(numElements * elementSize, std::byte{0});
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_deflate_fail.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     const uint64 numChunks = GetNumberOfChunks(tupleShape, chunkShape);
@@ -847,8 +856,7 @@ TEST_CASE("ParallelChunkCodec deflate round-trips byte-identically", "[ParallelC
       REQUIRE_FALSE(errorOut.empty());
     }
 
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
   }
 }
 
@@ -868,28 +876,27 @@ TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[P
   }
 
   const fs::path filePath = TestFilePath("ParallelChunkCodec_adaptive_deflate.h5");
-  hid_t fileId = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
-  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, fileId, dataset, /*deflateLevel=*/1);
+  CodecDataset native;
+  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, native, /*deflateLevel=*/1);
 
-  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), dataset, CodecMemoryType<uint8>());
+  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
 
   const std::vector<uint64> allChunks = {0, 1};
   REQUIRE(codec.deflateSpanIntoChunks(source, allChunks));
-  REQUIRE(H5Fflush(fileId, H5F_SCOPE_LOCAL) >= 0);
+  REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
 
   unsigned int randomFilterMask = 0;
   haddr_t randomAddress = HADDR_UNDEF;
   hsize_t randomStoredSize = 0;
   const std::vector<hsize_t> randomOffset = {0, 0, 0};
-  REQUIRE(H5Dget_chunk_info_by_coord(dataset, randomOffset.data(), &randomFilterMask, &randomAddress, &randomStoredSize) >= 0);
+  REQUIRE(H5Dget_chunk_info_by_coord(native.dataset.get(), randomOffset.data(), &randomFilterMask, &randomAddress, &randomStoredSize) >= 0);
 
   unsigned int compressibleFilterMask = 0;
   haddr_t compressibleAddress = HADDR_UNDEF;
   hsize_t compressibleStoredSize = 0;
   const std::vector<hsize_t> compressibleOffset = {1, 0, 0};
-  REQUIRE(H5Dget_chunk_info_by_coord(dataset, compressibleOffset.data(), &compressibleFilterMask, &compressibleAddress, &compressibleStoredSize) >= 0);
+  REQUIRE(H5Dget_chunk_info_by_coord(native.dataset.get(), compressibleOffset.data(), &compressibleFilterMask, &compressibleAddress, &compressibleStoredSize) >= 0);
 
   // A raw chunk is legal in a deflate dataset when filter-mask bit zero records that the
   // filter was skipped. The compressible neighbor must still run deflate and remain smaller.
@@ -899,7 +906,7 @@ TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[P
   REQUIRE(compressibleStoredSize < k_ChunkBytes);
 
   std::vector<std::byte> readBack(source.size());
-  REQUIRE(H5Dread(dataset, H5T_NATIVE_UINT8, H5S_ALL, H5S_ALL, H5P_DEFAULT, readBack.data()) >= 0);
+  REQUIRE(H5Dread(native.dataset.get(), H5T_NATIVE_UINT8, H5S_ALL, H5S_ALL, H5P_DEFAULT, readBack.data()) >= 0);
   REQUIRE(readBack == source);
   std::vector<std::byte> boundedReadBack(source.size());
   // The public read stages the selected output beside raw, decoded, and decoder workspace payload.
@@ -909,8 +916,7 @@ TEST_CASE("ParallelChunkCodec skips deflate only for incompressible chunks", "[P
   REQUIRE(bounded.value());
   REQUIRE(boundedReadBack == source);
 
-  H5Dclose(dataset);
-  H5Fclose(fileId);
+  native.close();
 }
 
 TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for live writable datasets", "[ParallelChunkCodec]")
@@ -929,14 +935,11 @@ TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for l
   }
 
   const fs::path filePath = TestFilePath("ParallelChunkCodec_live_skipped_deflate.h5");
-  hid_t fileId = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
-  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, fileId, dataset, /*deflateLevel=*/1);
-  auto fileGuard = MakeScopeGuard([&fileId]() noexcept { H5Fclose(fileId); });
-  auto datasetGuard = MakeScopeGuard([&dataset]() noexcept { H5Dclose(dataset); });
+  CodecDataset native;
+  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT8, native, /*deflateLevel=*/1);
 
   {
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), dataset, CodecMemoryType<uint8>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
     REQUIRE(codec.isEligible());
     const std::vector<uint64> chunkIndices = {0};
     const std::vector<std::byte> initial(k_ChunkBytes, std::byte{0});
@@ -946,7 +949,7 @@ TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for l
     haddr_t initialStoredAddress = HADDR_UNDEF;
     hsize_t initialStoredSize = 0;
     const std::vector<hsize_t> offset = {0, 0, 0};
-    REQUIRE(H5Dget_chunk_info_by_coord(dataset, offset.data(), &initialFilterMask, &initialStoredAddress, &initialStoredSize) >= 0);
+    REQUIRE(H5Dget_chunk_info_by_coord(native.dataset.get(), offset.data(), &initialFilterMask, &initialStoredAddress, &initialStoredSize) >= 0);
     REQUIRE(initialStoredAddress != HADDR_UNDEF);
     REQUIRE((initialFilterMask & 0x1U) == 0U);
     REQUIRE(initialStoredSize < k_ChunkBytes);
@@ -955,7 +958,7 @@ TEST_CASE("ParallelChunkCodec preserves rewritten skipped-deflate metadata for l
     unsigned int filterMask = 0;
     haddr_t storedAddress = HADDR_UNDEF;
     hsize_t storedSize = 0;
-    REQUIRE(H5Dget_chunk_info_by_coord(dataset, offset.data(), &filterMask, &storedAddress, &storedSize) >= 0);
+    REQUIRE(H5Dget_chunk_info_by_coord(native.dataset.get(), offset.data(), &filterMask, &storedAddress, &storedSize) >= 0);
     REQUIRE(storedAddress != HADDR_UNDEF);
     REQUIRE((filterMask & 0x1U) != 0U);
     REQUIRE(storedSize == k_ChunkBytes);
@@ -995,11 +998,10 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
     std::memcpy(nominalBytes.data(), nominalValues.data(), nominalBytes.size());
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_primitives.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     // Chunk 1 is interior, so its nominal and clamped layouts are identical.
@@ -1013,9 +1015,8 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
     REQUIRE(errorOut.empty());
 
     const Extent bounds = GetChunkBounds(targetChunk, tupleShape, chunkShape);
-    const std::vector<std::byte> readBack = SerialReadChunkRegion(dataset, bounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    const std::vector<std::byte> readBack = SerialReadChunkRegion(native.dataset.get(), bounds, componentShape, elementSize, numComponents, H5T_NATIVE_UINT16);
+    native.close();
 
     REQUIRE(readBack == nominalBytes);
   }
@@ -1032,11 +1033,10 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
     std::vector<std::byte> nominalBytes(nominalElements * elementSize, std::byte{0});
 
     const fs::path filePath = TestFilePath("ParallelChunkCodec_primitives_fail.h5");
-    hid_t fileId = H5I_INVALID_HID;
-    hid_t dataset = H5I_INVALID_HID;
-    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, fileId, dataset);
+    CodecDataset native;
+    CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, chunkShape, H5T_NATIVE_UINT16, native);
 
-    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, chunkShape, componentShape, elementSize, native.dataset.get(), CodecMemoryType<uint16>());
     REQUIRE(codec.isEligible());
 
     std::string compressError;
@@ -1045,8 +1045,7 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
     REQUIRE(compressError.empty());
 
     // Invalidate the handle the codec captured, so the leaf H5Dwrite_chunk fails.
-    H5Dclose(dataset);
-    H5Fclose(fileId);
+    native.close();
 
     std::string writeError;
     REQUIRE_FALSE(codec.writeCompressedChunk(0, compressed, &writeError));
@@ -1054,11 +1053,11 @@ TEST_CASE("ParallelChunkCodec per-chunk compress + write primitives", "[Parallel
   }
 }
 
-TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the parallel codec", "[DatasetIO][ParallelChunkCodec]")
+TEST_CASE("H5DatasetIO::readIntoSpan routes compressed chunked reads through the parallel codec", "[H5DatasetIO][ParallelChunkCodec]")
 {
   using namespace nx::core::hdf5;
 
-  SECTION("eligible: DatasetIO write path (compression level > 0) round-trips through the codec branch")
+  SECTION("eligible: H5DatasetIO write path (compression level > 0) round-trips through the codec branch")
   {
     // This dataset exceeds the small-array threshold and uses the compressed chunk path.
     // Its dimensions produce multiple chunks and an edge chunk under the writer policy.
@@ -1071,19 +1070,19 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
       source[i] = static_cast<uint32>(i * 2654435761u + 1013904223u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // Confirm the write produced a real chunked dataset (otherwise the read would not exercise the
     // codec branch at all and this test would prove nothing).
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
@@ -1107,19 +1106,19 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
       source[i] = ((i * 7 + 1) % 3 == 0);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_bool.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_bool.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<bool>(dims, nonstd::span<const bool>(source.get(), numElements));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
 
     auto readBack = std::make_unique<bool[]>(numElements);
@@ -1150,12 +1149,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_codec_edge_uint16.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_codec_edge_uint16.h5");
     CreateChunkedDeflateDataset(filePath, dims, {1}, chunkShape, H5T_NATIVE_UINT16, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
 
     std::vector<uint16> readBack(numElements, 0u);
@@ -1179,12 +1178,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_serial_shuffle.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_serial_shuffle.h5");
     CreateShuffleDeflateDataset(filePath, dims, chunkShape, H5T_NATIVE_UINT16, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // The dataset IS chunked, but the multi-filter pipeline makes the codec ineligible, so the read
     // must take the serial fallback and still be correct.
     REQUIRE_FALSE(dataset.getChunkDimensions().empty());
@@ -1209,12 +1208,12 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
     std::vector<std::byte> bytes(numElements * elementSize);
     std::memcpy(bytes.data(), source.data(), bytes.size());
 
-    const fs::path filePath = TestFilePath("DatasetIO_serial_contiguous.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_serial_contiguous.h5");
     CreateContiguousDataset(filePath, dims, H5T_NATIVE_FLOAT, bytes);
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // No chunk dimensions -> the codec branch is skipped entirely; the serial path must be correct.
     REQUIRE(dataset.getChunkDimensions().empty());
 
@@ -1225,7 +1224,7 @@ TEST_CASE("DatasetIO::readIntoSpan routes compressed chunked reads through the p
   }
 }
 
-TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the parallel codec", "[DatasetIO][ParallelChunkCodec]")
+TEST_CASE("H5DatasetIO::writeSpan routes compressed chunked writes through the parallel codec", "[H5DatasetIO][ParallelChunkCodec]")
 {
   using namespace nx::core::hdf5;
 
@@ -1246,19 +1245,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i * 2654435761u + 1013904223u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     // The on-disk chunk shape must match the shared writer policy.
     // This proves that the write used chunked deflate rather than contiguous fallback.
@@ -1288,19 +1287,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_multichunk_uint32.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_multichunk_uint32.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
     REQUIRE_FALSE(onDiskChunk.empty());
@@ -1337,19 +1336,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<float32>(i) * 0.125f - 7.0f;
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_multicomp_float.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_multicomp_float.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<float32>(dims, nonstd::span<const float32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
     REQUIRE_FALSE(onDiskChunk.empty());
@@ -1380,19 +1379,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = ((i * 7 + 1) % 3 == 0);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_codec_bool.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_codec_bool.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<bool>(dims, nonstd::span<const bool>(source.get(), numElements));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
 
     // bool is stored as H5_BOOL_TYPE on disk; the policy shape uses that element size.
     const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
@@ -1411,7 +1410,7 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
     REQUIRE(allMatch);
   }
 
-  // DatasetIO writeSpan creates either eligible compressed chunks or contiguous data.
+  // H5DatasetIO writeSpan creates either eligible compressed chunks or contiguous data.
   // The sections below verify the contiguous serial fallback.
   SECTION("ineligible: uncompressed write (level 0 -> contiguous) round-trips via the serial path")
   {
@@ -1424,20 +1423,20 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<uint32>(i * 40503u + 7u);
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_serial_uncompressed.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_serial_uncompressed.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       // Compression level 0 -> the DCPL falls through to contiguous, so writeSpan takes the
       // serial H5Dwrite backstop (the codec branch is skipped because there are no chunks).
       const Result<> writeResult = dataset.writeSpan<uint32>(dims, nonstd::span<const uint32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     // No compression requested -> contiguous layout -> no chunk dimensions.
     REQUIRE(dataset.getChunkDimensions().empty());
 
@@ -1460,19 +1459,19 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
       source[i] = static_cast<float32>(i) * 0.5f - 2.0f;
     }
 
-    const fs::path filePath = TestFilePath("DatasetIO_write_serial_small.h5");
+    const fs::path filePath = TestFilePath("H5DatasetIO_write_serial_small.h5");
     {
-      auto fileWriter = FileIO::WriteFile(filePath);
+      auto fileWriter = H5FileIO::WriteFile(filePath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(5);
       const Result<> writeResult = dataset.writeSpan<float32>(dims, nonstd::span<const float32>(source.data(), source.size()));
       REQUIRE(writeResult.valid());
     }
 
-    auto fileReader = FileIO::ReadFile(filePath);
+    auto fileReader = H5FileIO::ReadFile(filePath);
     REQUIRE(fileReader.isValid());
-    DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+    H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
     REQUIRE(dataset.getChunkDimensions().empty());
 
     std::vector<float32> readBack(numElements, 0.0f);
@@ -1482,11 +1481,11 @@ TEST_CASE("DatasetIO::writeSpan routes compressed chunked writes through the par
   }
 }
 
-// This hidden benchmark compares end-to-end DatasetIO::writeSpan with a serial HDF5 write.
+// This hidden benchmark compares end-to-end H5DatasetIO::writeSpan with a serial HDF5 write.
 // Both paths use the same chunk shape and deflate level.
-// The codec-written file must read back byte-identically through DatasetIO.
+// The codec-written file must read back byte-identically through H5DatasetIO.
 // The leading-dot tag excludes the benchmark from normal CTest runs.
-TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][benchmark]")
+TEST_CASE("H5DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][benchmark]")
 {
   using namespace nx::core::hdf5;
   using ClockType = std::chrono::steady_clock;
@@ -1548,33 +1547,29 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     {
       std::vector<hsize_t> hDims(dimsU64.begin(), dimsU64.end());
       std::vector<hsize_t> hChunk(chunkU64.begin(), chunkU64.end());
-      const hid_t fileId = H5Fcreate(serialPath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-      REQUIRE(fileId >= 0);
-      const hid_t space = H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr);
-      const hid_t dcpl = H5Pcreate(H5P_DATASET_CREATE);
-      REQUIRE(H5Pset_chunk(dcpl, static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
-      REQUIRE(H5Pset_deflate(dcpl, static_cast<unsigned int>(kDeflateLevel)) >= 0);
-      const hid_t dataset = H5Dcreate(fileId, k_DatasetName.c_str(), H5T_NATIVE_FLOAT, space, H5P_DEFAULT, dcpl, H5P_DEFAULT);
-      REQUIRE(dataset >= 0);
+      const std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
+      FileIdHandle file{H5Fcreate(serialPath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+      REQUIRE(file.isValid());
+      DataspaceIdHandle space{H5Screate_simple(static_cast<int>(hDims.size()), hDims.data(), nullptr)};
+      PropertyListIdHandle dcpl{H5Pcreate(H5P_DATASET_CREATE)};
+      REQUIRE(H5Pset_chunk(dcpl.get(), static_cast<int>(hChunk.size()), hChunk.data()) >= 0);
+      REQUIRE(H5Pset_deflate(dcpl.get(), static_cast<unsigned int>(kDeflateLevel)) >= 0);
+      DatasetIdHandle dataset{H5Dcreate(file.get(), k_DatasetName.c_str(), H5T_NATIVE_FLOAT, space.get(), H5P_DEFAULT, dcpl.get(), H5P_DEFAULT)};
+      REQUIRE(dataset.isValid());
 
       const auto t0 = ClockType::now();
-      REQUIRE(H5Dwrite(dataset, H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, source.data()) >= 0);
+      REQUIRE(H5Dwrite(dataset.get(), H5T_NATIVE_FLOAT, H5S_ALL, H5S_ALL, H5P_DEFAULT, source.data()) >= 0);
       const auto t1 = ClockType::now();
       serialMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
-
-      H5Dclose(dataset);
-      H5Pclose(dcpl);
-      H5Sclose(space);
-      H5Fclose(fileId);
     }
 
-    // -------- Codec path: DatasetIO::writeSpan at level 5 (production routes through the codec) ----
+    // -------- Codec path: H5DatasetIO::writeSpan at level 5 (production routes through the codec) ----
     const fs::path codecPath = TestFilePath("bench_write_codec.h5");
     double codecMs = 0.0;
     {
-      auto fileWriter = FileIO::WriteFile(codecPath);
+      auto fileWriter = H5FileIO::WriteFile(codecPath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(kDeflateLevel);
 
       const auto t0 = ClockType::now();
@@ -1590,9 +1585,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     // the serial backstop, which would make the A/B compare two serial writes).
     double codecReadMs = 0.0;
     {
-      auto fileReader = FileIO::ReadFile(codecPath);
+      auto fileReader = H5FileIO::ReadFile(codecPath);
       REQUIRE(fileReader.isValid());
-      DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+      H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
       const std::vector<usize> onDiskChunk = dataset.getChunkDimensions();
       REQUIRE_FALSE(onDiskChunk.empty());
       REQUIRE(ShapeType(onDiskChunk.begin(), onDiskChunk.end()) == chunkShape);
@@ -1611,9 +1606,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
     const fs::path contiguousPath = TestFilePath("bench_write_contiguous.h5");
     double contiguousWriteMs = 0.0;
     {
-      auto fileWriter = FileIO::WriteFile(contiguousPath);
+      auto fileWriter = H5FileIO::WriteFile(contiguousPath);
       REQUIRE(fileWriter.isValid());
-      DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
+      H5DatasetIO dataset = fileWriter.createDataset(k_DatasetName);
       dataset.setCompressionLevel(0);
 
       const auto t0 = ClockType::now();
@@ -1625,9 +1620,9 @@ TEST_CASE("DatasetIO::writeSpan in-core write benchmark: codec vs serial", "[.][
 
     double contiguousReadMs = 0.0;
     {
-      auto fileReader = FileIO::ReadFile(contiguousPath);
+      auto fileReader = H5FileIO::ReadFile(contiguousPath);
       REQUIRE(fileReader.isValid());
-      DatasetIO dataset = fileReader.openDataset(k_DatasetName);
+      H5DatasetIO dataset = fileReader.openDataset(k_DatasetName);
       REQUIRE(dataset.getChunkDimensions().empty());
 
       std::vector<float32> readBack(numElements, 0.0f);
@@ -1742,27 +1737,6 @@ TEST_CASE("ParallelChunkCodec: ParallelLoadChunks rethrows a non-skip error", "[
 
 namespace
 {
-/**
- * @struct H8NativeHandle
- * @brief Closes owned fixture identifiers under the shared native API lock.
- *
- * Declare owners before native guards so exception cleanup never locks recursively.
- */
-struct H8NativeHandle
-{
-  hid_t id = H5I_INVALID_HID;
-  herr_t (*close)(hid_t){};
-
-  /** @brief Closes a valid owned ID after all enclosing native guards have ended. */
-  ~H8NativeHandle()
-  {
-    if(id >= 0)
-    {
-      std::lock_guard lock(support::ApiLock());
-      close(id);
-    }
-  }
-};
 
 /**
  * @brief Supplies exact finite values whose integer and float representations differ.
@@ -1791,35 +1765,30 @@ template <typename FileT>
 void H8CreateDataset(const fs::path& path, bool oppositeOrder)
 {
   const auto values = H8Values<FileT>();
-  H8NativeHandle file{.id = H5I_INVALID_HID, .close = H5Fclose};
-  H8NativeHandle type{.id = H5I_INVALID_HID, .close = H5Tclose};
-  H8NativeHandle space{.id = H5I_INVALID_HID, .close = H5Sclose};
-  H8NativeHandle property{.id = H5I_INVALID_HID, .close = H5Pclose};
-  H8NativeHandle dataset{.id = H5I_INVALID_HID, .close = H5Dclose};
   std::lock_guard lock(support::ApiLock());
   const hid_t nativeType = support::HdfTypeForPrimitive<FileT>();
-  type.id = H5Tcopy(nativeType);
-  REQUIRE(type.id >= 0);
+  DatatypeIdHandle type{H5Tcopy(nativeType)};
+  REQUIRE(type.get() >= 0);
   if(oppositeOrder)
   {
     const auto order = H5Tget_order(nativeType);
     REQUIRE((order == H5T_ORDER_LE || order == H5T_ORDER_BE));
-    REQUIRE(H5Tset_order(type.id, order == H5T_ORDER_LE ? H5T_ORDER_BE : H5T_ORDER_LE) >= 0);
+    REQUIRE(H5Tset_order(type.get(), order == H5T_ORDER_LE ? H5T_ORDER_BE : H5T_ORDER_LE) >= 0);
   }
-  file.id = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  REQUIRE(file.id >= 0);
+  FileIdHandle file{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+  REQUIRE(file.get() >= 0);
   const std::array<hsize_t, 2> dimensions = {7, 5};
   const std::array<hsize_t, 2> chunks = {3, 2};
-  space.id = H5Screate_simple(2, dimensions.data(), nullptr);
-  property.id = H5Pcreate(H5P_DATASET_CREATE);
-  REQUIRE(space.id >= 0);
-  REQUIRE(property.id >= 0);
-  REQUIRE(H5Pset_chunk(property.id, 2, chunks.data()) >= 0);
-  REQUIRE(H5Pset_deflate(property.id, 5) >= 0);
-  dataset.id = H5Dcreate2(file.id, "data", type.id, space.id, H5P_DEFAULT, property.id, H5P_DEFAULT);
-  REQUIRE(dataset.id >= 0);
-  REQUIRE(H5Dwrite(dataset.id, nativeType, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
-  REQUIRE(H5Fflush(file.id, H5F_SCOPE_LOCAL) >= 0);
+  DataspaceIdHandle space{H5Screate_simple(2, dimensions.data(), nullptr)};
+  PropertyListIdHandle property{H5Pcreate(H5P_DATASET_CREATE)};
+  REQUIRE(space.get() >= 0);
+  REQUIRE(property.get() >= 0);
+  REQUIRE(H5Pset_chunk(property.get(), 2, chunks.data()) >= 0);
+  REQUIRE(H5Pset_deflate(property.get(), 5) >= 0);
+  DatasetIdHandle dataset{H5Dcreate2(file.get(), "data", type.get(), space.get(), H5P_DEFAULT, property.get(), H5P_DEFAULT)};
+  REQUIRE(dataset.get() >= 0);
+  REQUIRE(H5Dwrite(dataset.get(), nativeType, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+  REQUIRE(H5Fflush(file.get(), H5F_SCOPE_LOCAL) >= 0);
 }
 
 /**
@@ -1833,37 +1802,32 @@ void H8CreateDataset(const fs::path& path, bool oppositeOrder)
 template <typename MemoryT, typename FileT>
 std::vector<MemoryT> H8ReadNative(const fs::path& path, bool oppositeOrder)
 {
-  H8NativeHandle file{.id = H5I_INVALID_HID, .close = H5Fclose};
-  H8NativeHandle dataset{.id = H5I_INVALID_HID, .close = H5Dclose};
-  H8NativeHandle type{.id = H5I_INVALID_HID, .close = H5Tclose};
-  H8NativeHandle expectedType{.id = H5I_INVALID_HID, .close = H5Tclose};
-  H8NativeHandle space{.id = H5I_INVALID_HID, .close = H5Sclose};
   std::lock_guard lock(support::ApiLock());
-  file.id = H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(file.id >= 0);
-  dataset.id = H5Dopen2(file.id, "data", H5P_DEFAULT);
-  REQUIRE(dataset.id >= 0);
-  type.id = H5Dget_type(dataset.id);
-  expectedType.id = H5Tcopy(support::HdfTypeForPrimitive<FileT>());
-  space.id = H5Dget_space(dataset.id);
-  REQUIRE(type.id >= 0);
-  REQUIRE(expectedType.id >= 0);
-  REQUIRE(space.id >= 0);
+  FileIdHandle file{H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT)};
+  REQUIRE(file.get() >= 0);
+  DatasetIdHandle dataset{H5Dopen2(file.get(), "data", H5P_DEFAULT)};
+  REQUIRE(dataset.get() >= 0);
+  DatatypeIdHandle type{H5Dget_type(dataset.get())};
+  DatatypeIdHandle expectedType{H5Tcopy(support::HdfTypeForPrimitive<FileT>())};
+  DataspaceIdHandle space{H5Dget_space(dataset.get())};
+  REQUIRE(type.get() >= 0);
+  REQUIRE(expectedType.get() >= 0);
+  REQUIRE(space.get() >= 0);
   if(oppositeOrder)
   {
-    const auto order = H5Tget_order(expectedType.id);
-    REQUIRE(H5Tset_order(expectedType.id, order == H5T_ORDER_LE ? H5T_ORDER_BE : H5T_ORDER_LE) >= 0);
+    const auto order = H5Tget_order(expectedType.get());
+    REQUIRE(H5Tset_order(expectedType.get(), order == H5T_ORDER_LE ? H5T_ORDER_BE : H5T_ORDER_LE) >= 0);
   }
-  CHECK(H5Tequal(type.id, expectedType.id) > 0);
-  REQUIRE(H5Sget_simple_extent_ndims(space.id) == 2);
-  REQUIRE(H5Sget_simple_extent_npoints(space.id) == 35);
+  CHECK(H5Tequal(type.get(), expectedType.get()) > 0);
+  REQUIRE(H5Sget_simple_extent_ndims(space.get()) == 2);
+  REQUIRE(H5Sget_simple_extent_npoints(space.get()) == 35);
   std::vector<MemoryT> values(35);
-  REQUIRE(H5Dread(dataset.id, support::HdfTypeForPrimitive<MemoryT>(), H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+  REQUIRE(H5Dread(dataset.get(), support::HdfTypeForPrimitive<MemoryT>(), H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
   return values;
 }
 } // namespace
 
-TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO full-span reads convert scalar values", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   using FileTType = TestType;
   using MemoryTType = std::conditional_t<std::is_same_v<FileTType, int32>, float32, int32>;
@@ -1871,7 +1835,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][D
   H8CreateDataset<FileTType>(path, false);
   const auto expected = H8Values<MemoryTType>();
   CHECK((H8ReadNative<MemoryTType, FileTType>(path, false) == expected));
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   REQUIRE(dataset.getChunkDimensions() == std::vector<usize>{3, 2});
@@ -1884,7 +1848,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span reads convert scalar values", "[H8][D
   CHECK(full == hyperslab);
 }
 
-TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file type", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO full-span writes convert into the existing file type", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   using FileTType = TestType;
   using MemoryTType = std::conditional_t<std::is_same_v<FileTType, int32>, float32, int32>;
@@ -1896,7 +1860,7 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file
     value += MemoryTType{2};
   }
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     REQUIRE(dataset.getChunkDimensions() == std::vector<usize>{3, 2});
@@ -1905,13 +1869,13 @@ TEMPLATE_TEST_CASE("H8 DatasetIO full-span writes convert into the existing file
   CHECK((H8ReadNative<MemoryTType, FileTType>(path, false) == values));
 }
 
-TEMPLATE_TEST_CASE("H8 DatasetIO opposite-endian full spans preserve numeric values", "[H8][DatasetIO][ParallelChunkCodec]", int32, float32)
+TEMPLATE_TEST_CASE("H8 H5DatasetIO opposite-endian full spans preserve numeric values", "[H8][H5DatasetIO][ParallelChunkCodec]", int32, float32)
 {
   const auto path = TestFilePath("H8_opposite_endian.h5");
   H8CreateDataset<TestType>(path, true);
   auto expected = H8Values<TestType>();
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     const hid_t id = dataset.getId();
@@ -1935,7 +1899,7 @@ TEMPLATE_TEST_CASE("H8 exact native codecs preserve raw scalar bytes", "[H8][Par
   H8CreateDataset<TestType>(path, false);
   auto expected = H8Values<TestType>();
   {
-    auto file = FileIO::AppendFile(path);
+    auto file = H5FileIO::AppendFile(path);
     REQUIRE(file.isValid());
     auto dataset = file.openDataset("data");
     const hid_t id = dataset.getId();
@@ -1970,7 +1934,7 @@ void H8RequireRejectedRepresentation()
 {
   const auto path = TestFilePath("H8_rejected_representation.h5");
   H8CreateDataset<FileT>(path, false);
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   const hid_t datasetId = dataset.getId();
@@ -2024,7 +1988,7 @@ TEST_CASE("H8 codecs reject inconsistent memory size and invalid memory IDs", "[
   const usize elementSize = GENERATE(usize{1}, usize{2}, usize{8});
   const auto path = TestFilePath("H8_memory_size.h5");
   H8CreateDataset<int32>(path, false);
-  auto file = FileIO::ReadFile(path);
+  auto file = H5FileIO::ReadFile(path);
   REQUIRE(file.isValid());
   auto dataset = file.openDataset("data");
   const hid_t datasetId = dataset.getId();
@@ -2047,49 +2011,46 @@ TEST_CASE("H8 codecs reject reduced precision and same-size structured file type
   const int kind = GENERATE(0, 1, 2);
   INFO("file representation kind=" << kind);
   const auto path = TestFilePath("H8_structured_type.h5");
-  H8NativeHandle file{.id = H5I_INVALID_HID, .close = H5Fclose};
-  H8NativeHandle fileType{.id = H5I_INVALID_HID, .close = H5Tclose};
-  H8NativeHandle space{.id = H5I_INVALID_HID, .close = H5Sclose};
-  H8NativeHandle property{.id = H5I_INVALID_HID, .close = H5Pclose};
-  H8NativeHandle dataset{.id = H5I_INVALID_HID, .close = H5Dclose};
+  CodecDataset native;
   hid_t memoryType = H5I_INVALID_HID;
   {
     std::lock_guard lock(support::ApiLock());
+    DatatypeIdHandle fileType;
     memoryType = support::HdfTypeForPrimitive<int32>();
     if(kind == 0)
     {
-      fileType.id = H5Tcopy(memoryType);
-      REQUIRE(fileType.id >= 0);
-      REQUIRE(H5Tset_precision(fileType.id, 24) >= 0);
+      fileType = DatatypeIdHandle{H5Tcopy(memoryType)};
+      REQUIRE(fileType.get() >= 0);
+      REQUIRE(H5Tset_precision(fileType.get(), 24) >= 0);
     }
     else if(kind == 1)
     {
       const hsize_t one = 1;
-      fileType.id = H5Tarray_create2(memoryType, 1, &one);
+      fileType = DatatypeIdHandle{H5Tarray_create2(memoryType, 1, &one)};
     }
     else
     {
-      fileType.id = H5Tcreate(H5T_COMPOUND, sizeof(int32));
-      REQUIRE(fileType.id >= 0);
-      REQUIRE(H5Tinsert(fileType.id, "value", 0, memoryType) >= 0);
+      fileType = DatatypeIdHandle{H5Tcreate(H5T_COMPOUND, sizeof(int32))};
+      REQUIRE(fileType.get() >= 0);
+      REQUIRE(H5Tinsert(fileType.get(), "value", 0, memoryType) >= 0);
     }
-    REQUIRE(fileType.id >= 0);
-    REQUIRE(H5Tget_size(fileType.id) == sizeof(int32));
-    REQUIRE(H5Tequal(fileType.id, memoryType) == 0);
-    file.id = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(file.id >= 0);
+    REQUIRE(fileType.get() >= 0);
+    REQUIRE(H5Tget_size(fileType.get()) == sizeof(int32));
+    REQUIRE(H5Tequal(fileType.get(), memoryType) == 0);
+    native.file = FileIdHandle{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(native.file.get() >= 0);
     const hsize_t count = 8;
     const hsize_t chunk = 4;
-    space.id = H5Screate_simple(1, &count, nullptr);
-    property.id = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(space.id >= 0);
-    REQUIRE(property.id >= 0);
-    REQUIRE(H5Pset_chunk(property.id, 1, &chunk) >= 0);
-    REQUIRE(H5Pset_deflate(property.id, 5) >= 0);
-    dataset.id = H5Dcreate2(file.id, "data", fileType.id, space.id, H5P_DEFAULT, property.id, H5P_DEFAULT);
-    REQUIRE(dataset.id >= 0);
+    DataspaceIdHandle space{H5Screate_simple(1, &count, nullptr)};
+    PropertyListIdHandle property{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(space.get() >= 0);
+    REQUIRE(property.get() >= 0);
+    REQUIRE(H5Pset_chunk(property.get(), 1, &chunk) >= 0);
+    REQUIRE(H5Pset_deflate(property.get(), 5) >= 0);
+    native.dataset = DatasetIdHandle{H5Dcreate2(native.file.get(), "data", fileType.get(), space.get(), H5P_DEFAULT, property.get(), H5P_DEFAULT)};
+    REQUIRE(native.dataset.get() >= 0);
   }
-  ParallelChunkCodec codec(path, "/data", {8}, {4}, {}, sizeof(int32), dataset.id, memoryType);
+  ParallelChunkCodec codec(path, "/data", {8}, {4}, {}, sizeof(int32), native.dataset.get(), memoryType);
   CHECK_FALSE(codec.isEligible());
   // These cases test raw identity only. No scalar conversion from structured values is attempted.
 }
@@ -2115,11 +2076,8 @@ TEST_CASE("ParallelChunkCodec preserves legacy stream acceptance", "[ParallelChu
   const std::vector<uint64> componentShape{1};
   const std::vector<std::byte> expected(64, std::byte{37});
   const auto filePath = TestFilePath("ParallelChunkCodec_legacy_stream_acceptance.h5");
-  hid_t fileId = H5I_INVALID_HID;
-  hid_t datasetId = H5I_INVALID_HID;
-  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, tupleShape, H5T_NATIVE_UINT8, fileId, datasetId, 1);
-  auto fileGuard = MakeScopeGuard([&]() noexcept { H5Fclose(fileId); });
-  auto datasetGuard = MakeScopeGuard([&]() noexcept { H5Dclose(datasetId); });
+  CodecDataset native;
+  CreateEmptyChunkedDeflateDataset(filePath, tupleShape, componentShape, tupleShape, H5T_NATIVE_UINT8, native, 1);
 
   const uLong sourceBytes = streamCase == StreamCase::ShortOutput ? 63 : 64;
   uLongf storedBytes = compressBound(sourceBytes);
@@ -2139,10 +2097,10 @@ TEST_CASE("ParallelChunkCodec preserves legacy stream acceptance", "[ParallelChu
     payload.pop_back();
   }
   const std::array<hsize_t, 2> offset{0, 0};
-  REQUIRE(H5Dwrite_chunk(datasetId, H5P_DEFAULT, 0, offset.data(), payload.size(), payload.data()) >= 0);
-  REQUIRE(H5Fflush(fileId, H5F_SCOPE_LOCAL) >= 0);
+  REQUIRE(H5Dwrite_chunk(native.dataset.get(), H5P_DEFAULT, 0, offset.data(), payload.size(), payload.data()) >= 0);
+  REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
 
-  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, tupleShape, componentShape, sizeof(uint8), datasetId, CodecMemoryType<uint8>());
+  ParallelChunkCodec codec(filePath, k_DatasetName, tupleShape, tupleShape, componentShape, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
   std::vector<std::byte> boundedOutput(expected.size(), std::byte{0});
   const auto bounded = codec.readExtentIntoBufferBounded(Extent({0, 0}, {63, 0}), boundedOutput, 256ULL * 1024);
@@ -2180,13 +2138,9 @@ TEST_CASE("ParallelChunkCodec observes nominal edge and returned payload lifetim
   }
   const auto path = TestFilePath("ParallelChunkCodec_ownership.h5");
   CreateChunkedDeflateDataset(path, tuples, components, chunks, H5T_NATIVE_UINT8, expected);
-  const hid_t file = H5Fopen(path.string().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT);
-  REQUIRE(file >= 0);
-  auto fileGuard = MakeScopeGuard([&]() noexcept { H5Fclose(file); });
-  const hid_t dataset = H5Dopen2(file, k_DatasetName.c_str(), H5P_DEFAULT);
-  REQUIRE(dataset >= 0);
-  auto datasetGuard = MakeScopeGuard([&]() noexcept { H5Dclose(dataset); });
-  ParallelChunkCodec codec(path, k_DatasetName, tuples, chunks, components, 1, dataset, CodecMemoryType<uint8>());
+  CodecDataset native;
+  native.openReadOnly(path);
+  ParallelChunkCodec codec(path, k_DatasetName, tuples, chunks, components, 1, native.dataset.get(), CodecMemoryType<uint8>());
   REQUIRE(codec.isEligible());
   CodecOwnershipCountersForTesting counters;
   const auto before = GetCodecOwnershipStateForTesting();
@@ -2487,40 +2441,33 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   const std::array<hsize_t, 3> physicalChunks{2, 4, 2};
   std::vector<uint16> values(45);
   std::iota(values.begin(), values.end(), uint16{0});
-  hid_t file = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
-  hid_t copiedType = H5I_INVALID_HID;
+  CodecDataset native;
+  DatatypeIdHandle copiedType;
+  const auto closeType = MakeH5CloseGuard(copiedType);
   {
     std::lock_guard lock(support::ApiLock());
-    file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(file >= 0);
-    const hid_t space = H5Screate_simple(3, shape.data(), nullptr);
-    const hid_t properties = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(space >= 0);
-    REQUIRE(properties >= 0);
-    REQUIRE(H5Pset_chunk(properties, 3, physicalChunks.data()) >= 0);
+    native.file = FileIdHandle{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(native.file.get() >= 0);
+    DataspaceIdHandle space{H5Screate_simple(3, shape.data(), nullptr)};
+    PropertyListIdHandle properties{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(space.get() >= 0);
+    REQUIRE(properties.get() >= 0);
+    REQUIRE(H5Pset_chunk(properties.get(), 3, physicalChunks.data()) >= 0);
     if(filter != 0)
     {
-      REQUIRE(H5Pset_deflate(properties, 1) >= 0);
+      REQUIRE(H5Pset_deflate(properties.get(), 1) >= 0);
     }
-    dataset = H5Dcreate2(file, "data", H5T_NATIVE_UINT16, space, H5P_DEFAULT, properties, H5P_DEFAULT);
-    REQUIRE(dataset >= 0);
-    REQUIRE(H5Dwrite(dataset, H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
-    REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
-    copiedType = H5Tcopy(H5T_NATIVE_UINT16);
-    REQUIRE(copiedType >= 0);
-    H5Pclose(properties);
-    H5Sclose(space);
+    native.dataset = DatasetIdHandle{H5Dcreate2(native.file.get(), "data", H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, properties.get(), H5P_DEFAULT)};
+    REQUIRE(native.dataset.get() >= 0);
+    REQUIRE(H5Dwrite(native.dataset.get(), H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+    REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
+    copiedType = DatatypeIdHandle{H5Tcopy(H5T_NATIVE_UINT16)};
+    REQUIRE(copiedType.get() >= 0);
   }
-  auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(support::ApiLock());
-    H5Dclose(dataset);
-    H5Fclose(file);
-  });
-  ParallelChunkCodec codec(path, "data", {3, 5}, {2, 4}, {3}, sizeof(uint16), dataset, copiedType);
+  ParallelChunkCodec codec(path, "data", {3, 5}, {2, 4}, {3}, sizeof(uint16), native.dataset.get(), copiedType.get());
   {
     std::lock_guard lock(support::ApiLock());
-    H5Tclose(copiedType);
+    copiedType.close();
   }
   // The bounded path uses the actual three-dimensional physical chunk shape.
   const Extent extent({0, 1, 0}, {2, 4, 2}, {2, 2, 1});
@@ -2565,7 +2512,7 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   }
   SECTION("native tag independently rejects the wrong element size")
   {
-    ParallelChunkCodec wrongSize(path, "data", {3, 5}, {2, 4}, {3}, 1, dataset, CodecMemoryType<uint16>());
+    ParallelChunkCodec wrongSize(path, "data", {3, 5}, {2, 4}, {3}, 1, native.dataset.get(), CodecMemoryType<uint16>());
     auto result = wrongSize.readExtentIntoBufferBounded(extent, destination, 1024ULL * 1024);
     REQUIRE(result.invalid());
     REQUIRE(result.errors().front().code == bounded_read::InvalidExtent);
@@ -2630,49 +2577,107 @@ TEST_CASE("Bounded codec reads strided physical component-split chunks within ac
   REQUIRE(observation.acquired == observation.released);
 }
 
-TEST_CASE("Bounded codec payload grants and late failure preserve all caller bytes", "[ParallelChunkCodec][bounded][payload-contract]")
+TEST_CASE("ParallelChunkCodec reports metadata close failures for checked queries and sparse reads", "[simplnx][ParallelChunkCodec][bounded]")
+{
+  const auto path = TestFilePath("bounded_metadata_close.h5");
+  CodecDataset native;
+  const hid_t memoryType = CodecMemoryType<uint8>();
+  CreateEmptyChunkedDeflateDataset(path, {4}, {1}, {2}, memoryType, native);
+  ParallelChunkCodec codec(path, k_DatasetName, {4}, {2}, {1}, sizeof(uint8), native.dataset.get(), memoryType);
+  const auto disarm = MakeScopeGuard([]() noexcept { FailNextIdCloseForTesting(H5I_BADID); });
+
+  SECTION("a failed close invalidates an otherwise valid chunk record")
+  {
+    const auto type = GENERATE(H5I_DATASPACE, H5I_GENPROP_LST);
+    CAPTURE(type);
+    const std::array<uint64, 2> origin{0, 0};
+    FailNextIdCloseForTesting(type);
+    const auto result = codec.getChunkInfoChecked(origin);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors().front().code == bounded_read::MetadataFailure);
+    REQUIRE(result.errors().front().message.find(bounded_read::FormatSourceContext(path, k_DatasetName)) != std::string::npos);
+
+    const auto retry = codec.getChunkInfoChecked(origin);
+    SIMPLNX_RESULT_REQUIRE_VALID(retry);
+    REQUIRE_FALSE(retry.value().allocated);
+  }
+
+  SECTION("a failed close preserves the original validation error")
+  {
+    const std::array<uint64, 2> unaligned{1, 0};
+    FailNextIdCloseForTesting(H5I_GENPROP_LST);
+    const auto result = codec.getChunkInfoChecked(unaligned);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors().front().code == bounded_read::InvalidExtent);
+
+    const std::array<uint64, 2> origin{0, 0};
+    const auto retry = codec.getChunkInfoChecked(origin);
+    SIMPLNX_RESULT_REQUIRE_VALID(retry);
+  }
+
+  SECTION("a failed close leaves the selected bytes and tail unchanged")
+  {
+    const auto type = GENERATE(H5I_DATATYPE, H5I_DATASPACE, H5I_GENPROP_LST);
+    CAPTURE(type);
+    const Extent extent({0, 0}, {3, 0});
+    std::array<std::byte, 5> output{};
+    output.fill(std::byte{0xCA});
+    const auto sentinel = output;
+    const nonstd::span<std::byte> destination(output.data(), 4);
+    FailNextIdCloseForTesting(type);
+    const auto result = codec.readExtentIntoBufferBounded(extent, destination, destination.size());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors().front().code == bounded_read::MetadataFailure);
+    REQUIRE(result.errors().front().message.find(bounded_read::FormatSourceContext(path, k_DatasetName)) != std::string::npos);
+    REQUIRE(output == sentinel);
+
+    const auto retry = codec.readExtentIntoBufferBounded(extent, destination, destination.size());
+    SIMPLNX_RESULT_REQUIRE_VALID(retry);
+    REQUIRE(retry.value());
+    REQUIRE((output == std::array<std::byte, 5>{std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0xCA}}));
+  }
+}
+
+TEST_CASE("Bounded codec payload grants and late failure preserve all caller bytes", "[simplnx][ParallelChunkCodec][bounded][payload-contract]")
 {
   const bool compressed = GENERATE(false, true);
   const auto path = TestFilePath(compressed ? "bounded_payload_deflate.h5" : "bounded_payload_raw.h5");
   const std::array<uint8, 12> source{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
-  hid_t file = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
+  CodecDataset native;
   uint64 maximumStored = 0;
   {
     std::lock_guard lock(support::ApiLock());
-    file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(file >= 0);
+    native.file = FileIdHandle{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(native.file.get() >= 0);
     const hsize_t dimension = 12;
     const hsize_t chunk = 4;
-    const hid_t space = H5Screate_simple(1, &dimension, nullptr);
-    const hid_t properties = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(space >= 0);
-    REQUIRE(properties >= 0);
-    REQUIRE(H5Pset_chunk(properties, 1, &chunk) >= 0);
+    DataspaceIdHandle space{H5Screate_simple(1, &dimension, nullptr)};
+    PropertyListIdHandle properties{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(space.get() >= 0);
+    REQUIRE(properties.get() >= 0);
+    REQUIRE(H5Pset_chunk(properties.get(), 1, &chunk) >= 0);
     if(compressed)
     {
-      REQUIRE(H5Pset_deflate(properties, 1) >= 0);
+      REQUIRE(H5Pset_deflate(properties.get(), 1) >= 0);
     }
-    dataset = H5Dcreate2(file, "data", H5T_NATIVE_UINT8, space, H5P_DEFAULT, properties, H5P_DEFAULT);
-    REQUIRE(dataset >= 0);
-    REQUIRE(H5Dwrite(dataset, H5T_NATIVE_UINT8, H5S_ALL, H5S_ALL, H5P_DEFAULT, source.data()) >= 0);
-    REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
+    native.dataset = DatasetIdHandle{H5Dcreate2(native.file.get(), "data", H5T_NATIVE_UINT8, space.get(), H5P_DEFAULT, properties.get(), H5P_DEFAULT)};
+    REQUIRE(native.dataset.get() >= 0);
+    REQUIRE(H5Dwrite(native.dataset.get(), H5T_NATIVE_UINT8, H5S_ALL, H5S_ALL, H5P_DEFAULT, source.data()) >= 0);
+    REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
     for(const hsize_t origin : {hsize_t{0}, hsize_t{4}})
     {
       hsize_t stored = 0;
-      REQUIRE(H5Dget_chunk_storage_size(dataset, &origin, &stored) >= 0);
+      REQUIRE(H5Dget_chunk_storage_size(native.dataset.get(), &origin, &stored) >= 0);
       maximumStored = std::max(maximumStored, static_cast<uint64>(stored));
     }
-    REQUIRE(H5Pclose(properties) >= 0);
-    REQUIRE(H5Sclose(space) >= 0);
+    REQUIRE(properties.close() >= 0);
+    REQUIRE(space.close() >= 0);
   }
-  auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(support::ApiLock());
-    H5Dclose(dataset);
-    H5Fclose(file);
-  });
   REQUIRE(fs::exists(path));
-  ParallelChunkCodec codec(path, "data", {12}, {4}, {}, 1, dataset, CodecMemoryType<uint8>());
+  ParallelChunkCodec codec(path, "data", {12}, {4}, {}, 1, native.dataset.get(), CodecMemoryType<uint8>());
   const Extent extent({0}, {7});
   std::array<std::byte, 11> output{};
   output.fill(std::byte{0xCA});
@@ -2728,11 +2733,30 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
   {
     observation.inject = true;
     observation.fault = BoundedFaultPointForTesting::MetadataCleanup;
+    observation.fault_after_reads = 2;
     const auto result = codec.readExtentIntoBufferBounded(extent, nonstd::span<std::byte>(output.data(), 8), required);
-    REQUIRE(result.invalid());
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
     REQUIRE(result.errors().front().code == bounded_read::MetadataFailure);
+    REQUIRE(result.errors().front().message.find("Bounded chunk metadata cleanup failed.") != std::string::npos);
     REQUIRE(observation.raw_reads == 2);
+    REQUIRE(observation.metadata_cleanups == 1);
+    REQUIRE(observation.success_constructions == 0);
     REQUIRE(output == sentinel);
+  }
+  SECTION("private state reports a failed property list close after both reads")
+  {
+    Result<> diagnostic;
+    const auto disarm = MakeScopeGuard([]() noexcept { FailNextIdCloseForTesting(H5I_BADID); });
+    FailNextIdCloseForTesting(H5I_GENPROP_LST);
+    const auto status = codec.readExtentIntoBufferBoundedState(extent, nonstd::span<std::byte>(output.data(), 8), required - 8, diagnostic);
+    REQUIRE(status == bounded_read::Status::Failed);
+    SIMPLNX_RESULT_REQUIRE_INVALID(diagnostic);
+    REQUIRE(diagnostic.errors().size() == 1);
+    REQUIRE(diagnostic.errors().front().code == bounded_read::MetadataFailure);
+    REQUIRE(observation.raw_reads == 2);
+    REQUIRE(observation.metadata_cleanups == 1);
+    REQUIRE(observation.peak <= required - 8);
   }
   SECTION("decoder cleanup failure leaves all successfully decoded chunks unpublished")
   {
@@ -2779,13 +2803,13 @@ TEST_CASE("Bounded codec payload grants and late failure preserve all caller byt
       std::lock_guard lock(support::ApiLock());
       const hsize_t origin = 4;
       hsize_t stored = 0;
-      REQUIRE(H5Dget_chunk_storage_size(dataset, &origin, &stored) >= 0);
+      REQUIRE(H5Dget_chunk_storage_size(native.dataset.get(), &origin, &stored) >= 0);
       std::vector<std::byte> bytes(static_cast<usize>(stored));
       unsigned mask = 0;
-      REQUIRE(H5Dread_chunk(dataset, H5P_DEFAULT, &origin, &mask, bytes.data()) >= 0);
+      REQUIRE(H5Dread_chunk(native.dataset.get(), H5P_DEFAULT, &origin, &mask, bytes.data()) >= 0);
       bytes.back() ^= std::byte{1};
-      REQUIRE(H5Dwrite_chunk(dataset, H5P_DEFAULT, mask, &origin, bytes.size(), bytes.data()) >= 0);
-      REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
+      REQUIRE(H5Dwrite_chunk(native.dataset.get(), H5P_DEFAULT, mask, &origin, bytes.size(), bytes.data()) >= 0);
+      REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
     }
     if(compressed)
     {
@@ -2823,35 +2847,27 @@ TEST_CASE("Bounded codec distinguishes sparse fill from metadata failure", "[Par
   const int fillChoice = GENERATE(0, 1, 2);
   const uint16 fillValue = 123;
   const fs::path path = TestFilePath("bounded_sparse_fill.h5");
-  hid_t file = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
+  CodecDataset native;
   {
     std::lock_guard lock(support::ApiLock());
-    file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-    REQUIRE(file >= 0);
+    native.file = FileIdHandle{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+    REQUIRE(native.file.get() >= 0);
     const std::array<hsize_t, 3> dimensions{2, 3, 1};
     const std::array<hsize_t, 3> chunks{1, 2, 1};
-    const hid_t space = H5Screate_simple(3, dimensions.data(), nullptr);
-    const hid_t properties = H5Pcreate(H5P_DATASET_CREATE);
-    REQUIRE(space >= 0);
-    REQUIRE(properties >= 0);
-    REQUIRE(H5Pset_chunk(properties, 3, chunks.data()) >= 0);
-    REQUIRE(H5Pset_deflate(properties, 1) >= 0);
+    DataspaceIdHandle space{H5Screate_simple(3, dimensions.data(), nullptr)};
+    PropertyListIdHandle properties{H5Pcreate(H5P_DATASET_CREATE)};
+    REQUIRE(space.get() >= 0);
+    REQUIRE(properties.get() >= 0);
+    REQUIRE(H5Pset_chunk(properties.get(), 3, chunks.data()) >= 0);
+    REQUIRE(H5Pset_deflate(properties.get(), 1) >= 0);
     if(fillChoice != 0)
     {
-      REQUIRE(H5Pset_fill_value(properties, H5T_NATIVE_UINT16, fillChoice == 1 ? &fillValue : nullptr) >= 0);
+      REQUIRE(H5Pset_fill_value(properties.get(), H5T_NATIVE_UINT16, fillChoice == 1 ? &fillValue : nullptr) >= 0);
     }
-    dataset = H5Dcreate2(file, "data", H5T_NATIVE_UINT16, space, H5P_DEFAULT, properties, H5P_DEFAULT);
-    REQUIRE(dataset >= 0);
-    H5Pclose(properties);
-    H5Sclose(space);
+    native.dataset = DatasetIdHandle{H5Dcreate2(native.file.get(), "data", H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, properties.get(), H5P_DEFAULT)};
+    REQUIRE(native.dataset.get() >= 0);
   }
-  auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(support::ApiLock());
-    H5Dclose(dataset);
-    H5Fclose(file);
-  });
-  ParallelChunkCodec codec(path, "data", {2, 3}, {1, 2}, {1}, sizeof(uint16), dataset, CodecMemoryType<uint16>());
+  ParallelChunkCodec codec(path, "data", {2, 3}, {1, 2}, {1}, sizeof(uint16), native.dataset.get(), CodecMemoryType<uint16>());
   std::vector<uint16> output(6, 77);
   BoundedCodecObservation observation;
   const auto previous = SetCodecIoObserverForTesting({.context = &observation, .callback = &BoundedCodecObservation::Observe, .bounded_fault = &BoundedCodecObservation::Fault});
@@ -2883,22 +2899,16 @@ TEST_CASE("Bounded codec distinguishes sparse fill from metadata failure", "[Par
 TEST_CASE("Bounded codec rejects a second-pass request for an unprepared decoder", "[ParallelChunkCodec][bounded]")
 {
   const fs::path path = TestFilePath("bounded_unprepared_decoder.h5");
-  hid_t file = H5I_INVALID_HID;
-  hid_t dataset = H5I_INVALID_HID;
+  CodecDataset native;
   std::array<std::byte, 64> raw{};
+  CreateEmptyChunkedDeflateDataset(path, {64}, {1}, {64}, H5T_NATIVE_UINT8, native, 1);
   {
     std::lock_guard lock(support::ApiLock());
-    CreateEmptyChunkedDeflateDataset(path, {64}, {1}, {64}, H5T_NATIVE_UINT8, file, dataset, 1);
     const std::array<hsize_t, 2> origin{0, 0};
-    REQUIRE(H5Dwrite_chunk(dataset, H5P_DEFAULT, 1, origin.data(), raw.size(), raw.data()) >= 0);
-    REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
+    REQUIRE(H5Dwrite_chunk(native.dataset.get(), H5P_DEFAULT, 1, origin.data(), raw.size(), raw.data()) >= 0);
+    REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
   }
-  auto cleanup = MakeScopeGuard([&]() noexcept {
-    std::lock_guard lock(support::ApiLock());
-    H5Dclose(dataset);
-    H5Fclose(file);
-  });
-  ParallelChunkCodec codec(path, "data", {64}, {64}, {1}, sizeof(uint8), dataset, CodecMemoryType<uint8>());
+  ParallelChunkCodec codec(path, "data", {64}, {64}, {1}, sizeof(uint8), native.dataset.get(), CodecMemoryType<uint8>());
   BoundedCodecObservation observation;
   observation.inject = true;
   observation.fault = BoundedFaultPointForTesting::SecondPassUnpreparedDecoder;
@@ -3000,53 +3010,31 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
       std::vector<uint16> values(Product(fixture.tuple_shape) * Product(fixture.component_shape));
       std::iota(values.begin(), values.end(), uint16{101});
       const uint16 fillValue = fixture.sparse ? uint16{513} : uint16{0x4F4F};
-      hid_t file = H5I_INVALID_HID;
-      hid_t dataset = H5I_INVALID_HID;
-      hid_t space = H5I_INVALID_HID;
-      hid_t properties = H5I_INVALID_HID;
-      auto cleanup = MakeScopeGuard([&]() noexcept {
-        std::lock_guard lock(support::ApiLock());
-        if(dataset >= 0)
-        {
-          H5Dclose(dataset);
-        }
-        if(properties >= 0)
-        {
-          H5Pclose(properties);
-        }
-        if(space >= 0)
-        {
-          H5Sclose(space);
-        }
-        if(file >= 0)
-        {
-          H5Fclose(file);
-        }
-      });
+      CodecDataset native;
       {
         std::lock_guard lock(support::ApiLock());
-        file = H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-        REQUIRE(file >= 0);
-        space = H5Screate_simple(static_cast<int>(shape.size()), shape.data(), nullptr);
-        REQUIRE(space >= 0);
-        properties = H5Pcreate(H5P_DATASET_CREATE);
-        REQUIRE(properties >= 0);
-        REQUIRE(H5Pset_chunk(properties, static_cast<int>(shape.size()), fixture.physical_chunks.data()) >= 0);
-        REQUIRE(H5Pset_fill_value(properties, H5T_NATIVE_UINT16, &fillValue) >= 0);
+        native.file = FileIdHandle{H5Fcreate(path.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT)};
+        REQUIRE(native.file.get() >= 0);
+        DataspaceIdHandle space{H5Screate_simple(static_cast<int>(shape.size()), shape.data(), nullptr)};
+        REQUIRE(space.get() >= 0);
+        PropertyListIdHandle properties{H5Pcreate(H5P_DATASET_CREATE)};
+        REQUIRE(properties.get() >= 0);
+        REQUIRE(H5Pset_chunk(properties.get(), static_cast<int>(shape.size()), fixture.physical_chunks.data()) >= 0);
+        REQUIRE(H5Pset_fill_value(properties.get(), H5T_NATIVE_UINT16, &fillValue) >= 0);
         if(filter != 0)
         {
-          REQUIRE(H5Pset_deflate(properties, 5) >= 0);
+          REQUIRE(H5Pset_deflate(properties.get(), 5) >= 0);
         }
-        dataset = H5Dcreate2(file, "data", H5T_NATIVE_UINT16, space, H5P_DEFAULT, properties, H5P_DEFAULT);
-        REQUIRE(dataset >= 0);
+        native.dataset = DatasetIdHandle{H5Dcreate2(native.file.get(), "data", H5T_NATIVE_UINT16, space.get(), H5P_DEFAULT, properties.get(), H5P_DEFAULT)};
+        REQUIRE(native.dataset.get() >= 0);
         if(!fixture.sparse)
         {
-          REQUIRE(H5Dwrite(dataset, H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
+          REQUIRE(H5Dwrite(native.dataset.get(), H5T_NATIVE_UINT16, H5S_ALL, H5S_ALL, H5P_DEFAULT, values.data()) >= 0);
         }
-        REQUIRE(H5Fflush(file, H5F_SCOPE_LOCAL) >= 0);
+        REQUIRE(H5Fflush(native.file.get(), H5F_SCOPE_LOCAL) >= 0);
       }
       const std::vector<uint64> tupleChunks(fixture.physical_chunks.begin(), fixture.physical_chunks.begin() + static_cast<std::ptrdiff_t>(fixture.tuple_shape.size()));
-      ParallelChunkCodec codec(path, "data", fixture.tuple_shape, tupleChunks, fixture.component_shape, sizeof(uint16), dataset, CodecMemoryType<uint16>());
+      ParallelChunkCodec codec(path, "data", fixture.tuple_shape, tupleChunks, fixture.component_shape, sizeof(uint16), native.dataset.get(), CodecMemoryType<uint16>());
       constexpr usize k_GuardValues = 16;
       constexpr uint16 k_LeadingGuard = 0xD1D1;
       constexpr uint16 k_TrailingGuard = 0xE2E2;
@@ -3083,3 +3071,108 @@ TEST_CASE("Bounded codec scatter preserves selected values across contiguous run
     }
   }
 }
+
+#ifndef _WIN32
+TEST_CASE("ParallelChunkCodec reads the external dataset through lazy writers", "[simplnx][HDF5][ParallelChunkCodec]")
+{
+  const bool shared = GENERATE(false, true);
+  const bool rewrite = GENERATE(false, true);
+  CAPTURE(shared, rewrite);
+  constexpr usize k_Count = 4096;
+  const auto container = TestFilePath("codec_container.h5");
+  const auto target = TestFilePath("codec_target.h5");
+  const auto type = CodecMemoryType<int32>();
+  // Identical layouts put valid compressed data at the same offset in both files.
+  const auto create = [type](const fs::path& path, int32 value) {
+    const std::vector<int32> values(k_Count, value);
+    std::vector<std::byte> bytes(k_Count * sizeof(int32));
+    std::memcpy(bytes.data(), values.data(), bytes.size());
+    CreateChunkedDeflateDataset(path, {k_Count}, {}, {k_Count}, type, bytes);
+  };
+  create(container, 3);
+  create(target, rewrite ? 5 : 7);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    FileIdHandle file{H5Fopen(container.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT)};
+    REQUIRE(file.isValid());
+    REQUIRE(H5Lcreate_external(target.filename().string().c_str(), "/data", file.get(), "External", H5P_DEFAULT, H5P_DEFAULT) >= 0);
+    REQUIRE(file.close() >= 0);
+  }
+  auto file = H5FileIO::AppendFile(container);
+  REQUIRE(file.isValid());
+  const auto check = [&](H5DatasetIO& dataset) {
+    CHECK(dataset.getFilePath() == container);
+    const auto id = dataset.getId();
+    REQUIRE(id >= 0);
+    const std::vector<int32> expected(k_Count, 7);
+    if(rewrite)
+    {
+      const auto written = dataset.writeSpan<int32>({k_Count}, {expected.data(), expected.size()});
+      SIMPLNX_RESULT_REQUIRE_VALID(written);
+      const std::lock_guard lock(support::ApiLock());
+      REQUIRE(H5Dflush(id) >= 0);
+    }
+    std::vector<int32> native(k_Count);
+    {
+      const std::lock_guard lock(support::ApiLock());
+      REQUIRE(H5Dread(id, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, native.data()) >= 0);
+    }
+    REQUIRE(native == expected);
+    std::vector<int32> actual(k_Count);
+    const auto read = dataset.readIntoSpan<int32>({actual.data(), actual.size()});
+    SIMPLNX_RESULT_REQUIRE_VALID(read);
+    CHECK((actual == native));
+
+    ParallelChunkCodec codec(container, "External", {k_Count}, {k_Count}, {}, sizeof(int32), id, type);
+    REQUIRE(codec.isEligible());
+    std::vector<std::byte> bytes(k_Count * sizeof(int32));
+    const auto bounded = codec.readExtentIntoBufferBounded(Extent({0}, {k_Count - 1}), bytes, 1024ULL * 1024);
+    SIMPLNX_RESULT_REQUIRE_VALID(bounded);
+    REQUIRE(bounded.value());
+    CHECK(std::memcmp(bytes.data(), native.data(), bytes.size()) == 0);
+  };
+  if(shared)
+  {
+    auto dataset = file.createDatasetPtr("External");
+    REQUIRE(dataset != nullptr);
+    check(*dataset);
+  }
+  else
+  {
+    auto dataset = file.createDataset("External");
+    check(dataset);
+  }
+}
+
+TEST_CASE("ParallelChunkCodec falls back to H5Dread for a memory-only update", "[simplnx][HDF5][ParallelChunkCodec]")
+{
+  constexpr usize k_Count = 4096;
+  const auto path = TestFilePath("codec_core_driver.h5");
+  const auto type = CodecMemoryType<int32>();
+  CreateChunkedDeflateDataset(path, {k_Count}, {}, {k_Count}, type, std::vector<std::byte>(k_Count * sizeof(int32)));
+  FileIdHandle file;
+  const auto cleanup = MakeH5CloseGuard(file);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    PropertyListIdHandle access{H5Pcreate(H5P_FILE_ACCESS)};
+    REQUIRE(access.isValid());
+    REQUIRE(H5Pset_fapl_core(access.get(), 65536, false) >= 0);
+    file = FileIdHandle{H5Fopen(path.string().c_str(), H5F_ACC_RDWR, access.get())};
+    REQUIRE(file.isValid());
+  }
+  H5DatasetIO dataset(file.get(), k_DatasetName);
+  const auto id = dataset.getId();
+  REQUIRE(id >= 0);
+  const std::vector<int32> expected(k_Count, 42);
+  {
+    const std::lock_guard lock(support::ApiLock());
+    REQUIRE(H5Dwrite(id, type, H5S_ALL, H5S_ALL, H5P_DEFAULT, expected.data()) >= 0);
+    REQUIRE(H5Dflush(id) >= 0);
+  }
+  // The file on disk still contains zeros. Only the HDF5 driver sees the update.
+  std::vector<int32> actual(k_Count);
+  const auto read = dataset.readIntoSpan<int32>({actual.data(), actual.size()});
+  SIMPLNX_RESULT_REQUIRE_VALID(read);
+  CHECK((actual == expected));
+}
+#endif

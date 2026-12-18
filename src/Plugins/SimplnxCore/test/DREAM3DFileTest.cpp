@@ -53,8 +53,8 @@
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dIO.hpp"
 #include "simplnx/Utilities/Parsing/DREAM3D/Dream3dPreflightCache.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
-#include "simplnx/Utilities/Parsing/HDF5/IO/FileIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5DatasetIO.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/IO/H5FileIO.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
@@ -66,6 +66,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -1148,7 +1149,7 @@ TEST_CASE("SimplnxCore::WriteDREAM3DFilter: real HDF5 chunk-tail raw-read oracle
   auto result = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE(fs::exists(outputFile));
-  auto file = hdf5::FileIO::ReadFile(outputFile);
+  auto file = hdf5::H5FileIO::ReadFile(outputFile);
   REQUIRE(file.isValid());
   auto group = file.openGroup("DataStructure");
   REQUIRE(group.isValid());
@@ -1190,7 +1191,7 @@ TEST_CASE("WriteDREAM3DFilter:Valid Parameters", "[ReadDREAM3DFilter][WriteDREAM
 
   // Check that the file can be read back in and that the imported DataStructure matches expected values.
   {
-    auto fileReader = hdf5::FileIO::ReadFile(exportFilePath);
+    auto fileReader = hdf5::H5FileIO::ReadFile(exportFilePath);
     auto fileResult = dream3d::ReadFile(fileReader);
     SIMPLNX_RESULT_REQUIRE_VALID(fileResult);
 
@@ -1226,6 +1227,48 @@ static void CheckXdmfFile(const fs::path& dream3dPath)
     REQUIRE(line.compare(start, expectedPrefix.size(), expectedPrefix) == 0);
   }
   REQUIRE(referenceCount > 0);
+}
+
+TEST_CASE("SimplnxCore::WriteDREAM3DFilter: failed TupleDims write preserves the destination", "[SimplnxCore][WriteDREAM3DFilter][HDF5]")
+{
+  Application::GetOrCreateInstance();
+  const auto path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / ("tuple_dims_" + Uuid::GenerateV4().str() + ".dream3d");
+  const auto cleanup = MakeScopeGuard([&path]() noexcept {
+    std::error_code error;
+    fs::remove(path, error);
+  });
+  const auto readBytes = [&path] {
+    std::ifstream input(path, std::ios::binary);
+    REQUIRE(input.good());
+    return std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  };
+
+  Arguments args;
+  args.insertOrAssign(WriteDREAM3DFilter::k_ExportFilePath, path);
+  args.insertOrAssign(WriteDREAM3DFilter::k_WriteXdmf, false);
+  const WriteDREAM3DFilter filter;
+  DataStructure original;
+  REQUIRE(AttributeMatrix::Create(original, "AM", {1, 1, 1}) != nullptr);
+  const auto saved = filter.execute(original, args).result;
+  SIMPLNX_RESULT_REQUIRE_VALID(saved);
+  const auto before = readBytes();
+  const auto initial = dream3d::ReadFile(path);
+  SIMPLNX_RESULT_REQUIRE_VALID(initial);
+
+  // One tuple, but the shape alone exceeds the compact HDF5 attribute size limit.
+  DataStructure replacement;
+  REQUIRE(AttributeMatrix::Create(replacement, "AM", ShapeType(16384, 1)) != nullptr);
+  const auto failed = filter.execute(replacement, args).result;
+  SIMPLNX_RESULT_REQUIRE_INVALID(failed);
+  REQUIRE_FALSE(failed.errors().empty());
+  CHECK(failed.errors().front().code == -20634);
+  CHECK_THAT(failed.errors().front().message, Catch::Matchers::Contains("TupleDims"));
+  CHECK((readBytes() == before));
+  const auto reopened = dream3d::ReadFile(path);
+  SIMPLNX_RESULT_REQUIRE_VALID(reopened);
+  const auto* matrixPtr = reopened.value().second.getDataAs<AttributeMatrix>(DataPath({"AM"}));
+  REQUIRE(matrixPtr != nullptr);
+  CHECK(matrixPtr->getShape() == ShapeType{1, 1, 1});
 }
 
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement", "[SimplnxCore][WriteDREAM3DFilter]")
@@ -1287,13 +1330,13 @@ TEST_CASE("WriteDREAM3D:FileData Overload", "[ReadDREAM3DFilter][WriteDREAM3DFil
 
   // Write through the exported FileData overload so its pipeline/DataStructure ordering stays covered.
   {
-    auto fileWriter = hdf5::FileIO::WriteFile(exportFilePath);
+    auto fileWriter = hdf5::H5FileIO::WriteFile(exportFilePath);
     REQUIRE(fileWriter.isValid());
     auto writeResult = dream3d::WriteFile(fileWriter, CreateFileData());
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }
 
-  auto fileReader = hdf5::FileIO::ReadFile(exportFilePath);
+  auto fileReader = hdf5::H5FileIO::ReadFile(exportFilePath);
   auto fileResult = dream3d::ReadFile(fileReader);
   SIMPLNX_RESULT_REQUIRE_VALID(fileResult);
 
@@ -1385,7 +1428,7 @@ TEST_CASE("DREAM3DFileTest:DREAM3D File IO Test", "[WriteDREAM3DFilter]")
 
   // Read the same file and validate both stored sections.
   {
-    auto fileReader = hdf5::FileIO::ReadFile(GetIODataPath());
+    auto fileReader = hdf5::H5FileIO::ReadFile(GetIODataPath());
     auto pipelineResult = dream3d::ImportPipelineFromFile(fileReader);
     SIMPLNX_RESULT_REQUIRE_VALID(pipelineResult);
     auto pipeline = std::move(pipelineResult.value());
@@ -1537,7 +1580,7 @@ TEST_CASE("DREAM3DFileTest: Preflight imports geometry connectivity as metadata-
     }
   }
 
-  // The path overload must preserve useEmptyDataStores when it delegates to FileIO.
+  // The path overload must preserve useEmptyDataStores when it delegates to H5FileIO.
   // Thus, connectivity from this overload must also remain metadata-only.
   {
     auto readResult = hdf5::DataStructureReader::ReadFile(inputFilePath, /*useEmptyDataStores=*/true);
@@ -1872,7 +1915,7 @@ TEST_CASE("SimplnxCore::ReadDREAM3DFilter: reads native import parameter version
 namespace
 {
 template <typename T>
-void WriteSelectionArray(hdf5::GroupIO& parent, const std::string& name, usize tuples, usize components, const std::vector<T>& values)
+void WriteSelectionArray(hdf5::H5GroupIO& parent, const std::string& name, usize tuples, usize components, const std::vector<T>& values)
 {
   auto dataset = parent.createDataset(name);
   const auto payload = dataset.writeSpan<T>({tuples, components}, nonstd::span<const T>(values.data(), values.size()));
@@ -1887,7 +1930,7 @@ void WriteSelectionArray(hdf5::GroupIO& parent, const std::string& name, usize t
   SIMPLNX_RESULT_REQUIRE_VALID(componentShape);
 }
 
-hdf5::GroupIO CreateSelectionMatrix(hdf5::GroupIO& container, const std::string& name, uint32 matrixType = 13)
+hdf5::H5GroupIO CreateSelectionMatrix(hdf5::H5GroupIO& container, const std::string& name, uint32 matrixType = 13)
 {
   auto matrix = container.createGroup(name);
   const auto type = matrix.writeScalarAttribute<uint32>("AttributeMatrixType", matrixType);
@@ -1897,7 +1940,7 @@ hdf5::GroupIO CreateSelectionMatrix(hdf5::GroupIO& container, const std::string&
   return matrix;
 }
 
-hdf5::GroupIO CreateSelectionGeometry(hdf5::GroupIO& container, const std::string& geometryName, uint32 geometryType, std::optional<uint32> unitDimension = {})
+hdf5::H5GroupIO CreateSelectionGeometry(hdf5::H5GroupIO& container, const std::string& geometryName, uint32 geometryType, std::optional<uint32> unitDimension = {})
 {
   auto geometry = container.createGroup("_SIMPL_GEOMETRY");
   const auto name = geometry.writeStringAttribute("GeometryTypeName", geometryName);
@@ -1918,7 +1961,7 @@ hdf5::GroupIO CreateSelectionGeometry(hdf5::GroupIO& container, const std::strin
 
 void WriteLegacySelectionFile(const fs::path& path)
 {
-  auto file = hdf5::FileIO::WriteFile(path);
+  auto file = hdf5::H5FileIO::WriteFile(path);
   REQUIRE(file.isValid());
   const auto version = file.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str());
   SIMPLNX_RESULT_REQUIRE_VALID(version);
@@ -2351,7 +2394,7 @@ TEST_CASE("DREAM3DFileTest: PreflightCache avoids re-reading unchanged files", "
   auto& cache = dream3d::Dream3dPreflightCache::Instance();
   cache.clear();
   cache.resetStats();
-  hdf5::FileIO::ResetReadOpenCount();
+  hdf5::H5FileIO::ResetReadOpenCount();
 
   // A one-filter pipeline matches the GUI and nxrunner preflight path.
   Pipeline pipeline;
@@ -2369,12 +2412,12 @@ TEST_CASE("DREAM3DFileTest: PreflightCache avoids re-reading unchanged files", "
 
   // The second preflight represents an edit-triggered repeat.
   // The cache serves its metadata without another miss or traversal.
-  hdf5::FileIO::ResetReadOpenCount();
+  hdf5::H5FileIO::ResetReadOpenCount();
   REQUIRE(pipeline.preflight());
   REQUIRE(cache.missCount() == 1);
   // A fully cached preflight does not open the HDF5 file.
   // Parameter validation only reads file status, and the filter gets metadata from memory.
-  REQUIRE(hdf5::FileIO::GetReadOpenCount() == 0);
+  REQUIRE(hdf5::H5FileIO::GetReadOpenCount() == 0);
 
   // Execution must still read the complete array values from disk.
   REQUIRE(pipeline.execute());
@@ -2469,7 +2512,7 @@ void WriteC8FilterSelectionFile(const fs::path& path)
 void WriteC8FilterLegacyWarningFile(const fs::path& path)
 {
   {
-    auto file = hdf5::FileIO::WriteFile(path);
+    auto file = hdf5::H5FileIO::WriteFile(path);
     REQUIRE(file.isValid());
     REQUIRE(file.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str()).valid());
     auto containers = file.createGroup("DataContainers");
@@ -2806,7 +2849,7 @@ TEST_CASE("ReadDREAM3DFilter: uses default values for invalid current-format com
     REQUIRE(ImageGeom::Create(original, "Image", groupPtr->getId()) != nullptr);
     const auto writeResult = dream3d::WriteFile(file, original);
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-    auto hdf = hdf5::FileIO::AppendFile(file);
+    auto hdf = hdf5::H5FileIO::AppendFile(file);
     auto image = hdf.openGroup("DataStructure").openGroup("Image Group").openGroup("Image");
     REQUIRE(image.isValid());
     const auto removeSpacing = image.removeAttribute(io_constants::k_H5Spacing);
@@ -2852,7 +2895,7 @@ TEST_CASE("ReadDREAM3DFilter: only validates selected image geometries and share
     goodImagePtr->setCellData(*cellDataPtr);
     const auto writeResult = dream3d::WriteFile(file, original);
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
-    auto hdf = hdf5::FileIO::AppendFile(file);
+    auto hdf = hdf5::H5FileIO::AppendFile(file);
     auto image = hdf.openGroup("DataStructure").openGroup(badGeometry.getTargetName());
     const auto removeSpacing = image.removeAttribute(io_constants::k_H5Spacing);
     SIMPLNX_RESULT_REQUIRE_VALID(removeSpacing);
@@ -2938,7 +2981,7 @@ void WriteMalformedRectGridFile(const fs::path& file, bool legacy, int32 errorCo
   }
   if(legacy)
   {
-    auto hdf = hdf5::FileIO::WriteFile(file);
+    auto hdf = hdf5::H5FileIO::WriteFile(file);
     REQUIRE(hdf.writeStringAttribute("FileVersion", dream3d::k_LegacyFileVersion.str()).valid());
     auto containers = hdf.createGroup("DataContainers");
     REQUIRE(containers.createGroup("Selected").isValid());
@@ -2976,7 +3019,7 @@ void WriteMalformedRectGridFile(const fs::path& file, bool legacy, int32 errorCo
   const auto write = dream3d::WriteFile(file, source);
   SIMPLNX_RESULT_REQUIRE_VALID(write);
 
-  auto hdf = hdf5::FileIO::AppendFile(file);
+  auto hdf = hdf5::H5FileIO::AppendFile(file);
   auto rootGroup = hdf.openGroup("DataStructure");
   auto gridGroup = nested ? rootGroup.openGroup("Parent").openGroup("Malformed Grid") : rootGroup.openGroup("Malformed Grid");
   auto dataset = gridGroup.openDataset("Stored X Bounds");

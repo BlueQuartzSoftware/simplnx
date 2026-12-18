@@ -13,6 +13,7 @@
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/Core/EbsdMacros.h>
@@ -21,6 +22,8 @@
 #include <EbsdLib/IO/HKL/H5CtfVolumeReader.h>
 #include <EbsdLib/IO/TSL/AngFields.h>
 #include <EbsdLib/IO/TSL/H5AngVolumeReader.h>
+
+#include <mutex>
 
 using namespace nx::core;
 
@@ -66,7 +69,7 @@ nx::core::Result<> LoadInfo(const nx::core::ReadH5EbsdInputValues* mInputValues,
   reader->setSliceStart(mInputValues->start_slice);
   reader->setSliceEnd(mInputValues->end_slice);
 
-  std::vector<typename EbsdPhase::Pointer> phases = reader->getPhases();
+  const std::vector<typename EbsdPhase::Pointer> phases = ebsd_reader_utilities::ReadWithH5Lock([&] { return reader->getPhases(); });
   if(phases.empty())
   {
     if(reader->getErrorCode() < 0)
@@ -201,7 +204,6 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
                                 const nx::core::IFilter::MessageHandler& mMessageHandler, std::set<std::string> selectedArrayNames, const std::array<usize, 3>& dcDims,
                                 const std::vector<std::string>& floatArrayNames, const std::vector<std::string>& intArrayNames)
 {
-  int32 err = 0;
   std::shared_ptr<H5EbsdReaderType> ebsdReader = std::dynamic_pointer_cast<H5EbsdReaderType>(H5EbsdReaderType::New());
   if(nullptr == ebsdReader)
   {
@@ -214,7 +216,7 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
     return result;
   }
 
-  std::string manufacturer = ebsdReader->getManufacturer();
+  const auto manufacturer = ebsd_reader_utilities::ReadWithH5Lock([&] { return ebsdReader->getManufacturer(); });
 
   if(selectedArrayNames.find(ebsdlib::CellData::EulerAngles) != selectedArrayNames.end())
   {
@@ -228,7 +230,6 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
   }
 
   mMessageHandler.sendMessage(nx::core::IFilter::Message{.type = nx::core::IFilter::Message::Type::Info, .message = fmt::format("Reading EBSD Data from file {}", mInputValues->input_file_path)});
-  uint32 mRefFrameZDir = ebsdReader->getStackingOrder();
 
   ebsdReader->setSliceStart(mInputValues->start_slice);
   ebsdReader->setSliceEnd(mInputValues->end_slice);
@@ -240,7 +241,7 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
     arraysToRead.insert(eulerNames[3]);
   }
   ebsdReader->setArraysToRead(arraysToRead);
-  err = ebsdReader->loadData(dcDims[0], dcDims[1], dcDims[2], mRefFrameZDir);
+  const int32 err = ebsd_reader_utilities::ReadWithH5Lock([&] { return ebsdReader->loadData(dcDims[0], dcDims[1], dcDims[2], ebsdReader->getStackingOrder()); });
   if(err < 0)
   {
     return {nx::core::MakeErrorResult(-50003, fmt::format("Error loading data from H5Ebsd file '{}'. Error from EbsdLib is {}", mInputValues->input_file_path, err))};
@@ -346,33 +347,32 @@ ReadH5Ebsd::ReadH5Ebsd(DataStructure& dataStructure, const IFilter::MessageHandl
 
 Result<> ReadH5Ebsd::operator()()
 {
-  // Read volume metadata before EbsdLib allocates selected array buffers.
-  ebsdlib::H5EbsdVolumeInfo::Pointer volumeInfoReader = ebsdlib::H5EbsdVolumeInfo::New();
-  volumeInfoReader->setFileName(m_InputValues->input_file_path);
-  int err = volumeInfoReader->readVolumeInfo();
-  if(err < 0)
+  std::array<int64, 3> dims{};
+  std::string manufacturer;
+  std::array<float32, 3> sampleTransAxis{};
+  float32 sampleTransAngle = 0;
+  std::array<float32, 3> eulerTransAxis{};
+  float32 eulerTransAngle = 0;
   {
-    return MakeErrorResult(-50000, fmt::format("Could not read H5EbsdVolumeInfo from file '{}", m_InputValues->input_file_path));
+    // EbsdLib may reopen the file from its metadata getters.
+    const std::lock_guard<std::mutex> hdf5Lock(hdf5::support::ApiLock());
+    auto volumeInfoReader = ebsdlib::H5EbsdVolumeInfo::New();
+    volumeInfoReader->setFileName(m_InputValues->input_file_path);
+    if(volumeInfoReader->readVolumeInfo() < 0)
+    {
+      return MakeErrorResult(-50000, fmt::format("Could not read H5EbsdVolumeInfo from file '{}", m_InputValues->input_file_path));
+    }
+    volumeInfoReader->getDims(dims[0], dims[1], dims[2]);
+    manufacturer = volumeInfoReader->getManufacturer();
+    sampleTransAxis = volumeInfoReader->getSampleTransformationAxis();
+    sampleTransAngle = volumeInfoReader->getSampleTransformationAngle();
+    eulerTransAxis = volumeInfoReader->getEulerTransformationAxis();
+    eulerTransAngle = volumeInfoReader->getEulerTransformationAngle();
   }
-  std::array<int64, 3> dims = {0, 0, 0};
-  std::array<float32, 3> res = {0.0f, 0.0f, 0.0f};
-  volumeInfoReader->getDimsAndResolution(dims[0], dims[1], dims[2], res[0], res[1], res[2]);
-
-  std::array<usize, 3> dcDims = {static_cast<usize>(dims[0]), static_cast<usize>(dims[1]), static_cast<usize>(dims[2])};
 
   // Restrict Z to the inclusive slice range selected by the caller.
-  dcDims[2] = static_cast<usize>(static_cast<int64>(m_InputValues->end_slice) - static_cast<int64>(m_InputValues->start_slice) + 1);
-
-  std::string manufacturer = volumeInfoReader->getManufacturer();
-
-  std::array<float32, 3> sampleTransAxis = volumeInfoReader->getSampleTransformationAxis();
-  float32 sampleTransAngle = volumeInfoReader->getSampleTransformationAngle();
-
-  std::array<float32, 3> eulerTransAxis = volumeInfoReader->getEulerTransformationAxis();
-  float32 eulerTransAngle = volumeInfoReader->getEulerTransformationAngle();
-
-  // Release the metadata reader before volume data allocation.
-  volumeInfoReader = ebsdlib::H5EbsdVolumeInfo::NullPointer();
+  const std::array<usize, 3> dcDims = {static_cast<usize>(dims[0]), static_cast<usize>(dims[1]),
+                                       static_cast<usize>(static_cast<int64>(m_InputValues->end_slice) - static_cast<int64>(m_InputValues->start_slice) + 1)};
 
   std::set<std::string> mSelectedArrayNames;
   for(const auto& selectedArrayName : m_InputValues->hdf5_data_paths)
