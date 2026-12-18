@@ -556,33 +556,15 @@ template <typename T>
 Result<> StreamBaseStats(const ImageGeom& imageGeom, const AbstractDataStore<T>& inputStore, const std::array<usize, 6>& voxelIndices, T* inputBuffer, const std::atomic_bool& shouldCancel,
                          StatsCache<T>& stats, bool collectSum, const ScanProgressType& reportProgress)
 {
-  T minValue = std::numeric_limits<T>::max();
-  T maxValue = std::numeric_limits<T>::lowest();
-  BoxSum<T> sum;
-  usize count = 0;
-  Result<> result = ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Computing Bounding Box Statistics", [&](T value) {
-    count++;
-    minValue = std::min(minValue, value);
-    maxValue = std::max(maxValue, value);
-    if(collectSum)
-    {
-      sum.add(value);
-    }
-  });
+  BoxAccumulator<T> accumulator;
+  Result<> result =
+      ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Computing Bounding Box Statistics", [&](T value) { accumulator.add(value, collectSum); });
   if(result.invalid() || shouldCancel)
   {
     return result;
   }
 
-  if(count == 0)
-  {
-    minValue = std::numeric_limits<T>::quiet_NaN();
-    maxValue = std::numeric_limits<T>::quiet_NaN();
-  }
-  stats.count = count;
-  stats.min_value = minValue;
-  stats.max_value = maxValue;
-  stats.summation_value = sum.value();
+  accumulator.store(stats);
   return {};
 }
 
@@ -616,20 +598,11 @@ Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeo
     return MakeErrorResult<std::filesystem::path>(-69324, fmt::format("ComputeBoundingBoxStats: Failed to create temporary sort file '{}'.", sourcePath.string()));
   }
 
-  T minValue = std::numeric_limits<T>::max();
-  T maxValue = std::numeric_limits<T>::lowest();
-  BoxSum<T> sum;
-  usize count = 0;
+  BoxAccumulator<T> accumulator;
   usize runCount = 0;
   bool writeFailed = false;
   Result<> result = ForEachBoxValue(imageGeom, inputStore, voxelIndices, inputBuffer, shouldCancel, reportProgress, "Sorting Bounding Box Values: Creating Runs", [&](T value) {
-    count++;
-    minValue = std::min(minValue, value);
-    maxValue = std::max(maxValue, value);
-    if(collectSum)
-    {
-      sum.add(value);
-    }
+    accumulator.add(value, collectSum);
     runBuffer[runCount++] = value;
     if(runCount == k_ChunkSize)
     {
@@ -658,20 +631,12 @@ Result<std::filesystem::path> StreamStatsAndSortedRuns(const ImageGeom& imageGeo
     return MakeErrorResult<std::filesystem::path>(-69325, fmt::format("ComputeBoundingBoxStats: Failed while writing temporary sort file '{}'.", sourcePath.string()));
   }
 
-  if(count == 0)
-  {
-    minValue = std::numeric_limits<T>::quiet_NaN();
-    maxValue = std::numeric_limits<T>::quiet_NaN();
-  }
-  stats.count = count;
-  stats.min_value = minValue;
-  stats.max_value = maxValue;
-  stats.summation_value = sum.value();
-  if(count == 0)
+  accumulator.store(stats);
+  if(stats.count == 0)
   {
     return {sourcePath};
   }
-  return MergeSortedRuns<T>(sourcePath, destinationPath, count, shouldCancel, reportProgress);
+  return MergeSortedRuns<T>(sourcePath, destinationPath, stats.count, shouldCancel, reportProgress);
 }
 
 /**

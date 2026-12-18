@@ -554,36 +554,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      T minValue = std::numeric_limits<T>::max();
-      T maxValue = std::numeric_limits<T>::lowest();
-      BoxSum<T> sum;
-
-      if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           minValue = std::min(minValue, value);
-           maxValue = std::max(maxValue, value);
-           if(m_CollectSum)
-           {
-             sum.add(value);
-           }
-         }))
+      BoxAccumulator<T> accumulator;
+      if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) { accumulator.add(value, m_CollectSum); }))
       {
         return;
       }
 
-      if(count == 0)
-      {
-        minValue = std::numeric_limits<T>::quiet_NaN();
-        maxValue = std::numeric_limits<T>::quiet_NaN();
-      }
-
-      // Publish one complete cache entry after the bound traversal.
-      m_StatsVector[targetBoundsIndex].count = count;
-      m_StatsVector[targetBoundsIndex].min_value = minValue;
-      m_StatsVector[targetBoundsIndex].max_value = maxValue;
-      m_StatsVector[targetBoundsIndex].summation_value = sum.value();
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
       if(m_ShouldCancel)
       {
         return;
@@ -652,26 +629,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      [[maybe_unused]] T minValue = std::numeric_limits<T>::max();
-      [[maybe_unused]] T maxValue = std::numeric_limits<T>::lowest();
-      [[maybe_unused]] BoxSum<T> sum;
+      BoxAccumulator<T, CollectBaseStatsV> accumulator;
 
       FixedFrequencyTable<T> frequencies;
       bool frequencyOverflow = false;
 
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           if constexpr(CollectBaseStatsV)
-           {
-             minValue = std::min(minValue, value);
-             maxValue = std::max(maxValue, value);
-             if(m_CollectSum)
-             {
-               sum.add(value);
-             }
-           }
+           accumulator.add(value, m_CollectSum);
 
            if(!frequencyOverflow && !frequencies.add(value))
            {
@@ -682,22 +646,8 @@ public:
         return;
       }
 
-      if constexpr(CollectBaseStatsV)
-      {
-        if(count == 0)
-        {
-          minValue = std::numeric_limits<T>::quiet_NaN();
-          maxValue = std::numeric_limits<T>::quiet_NaN();
-        }
-
-        m_StatsVector[targetBoundsIndex].min_value = minValue;
-        m_StatsVector[targetBoundsIndex].max_value = maxValue;
-        m_StatsVector[targetBoundsIndex].summation_value = sum.value();
-      }
-
-      m_StatsVector[targetBoundsIndex].count = count;
-
-      if(count == 0)
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
+      if(m_StatsVector[targetBoundsIndex].count == 0)
       {
         m_ReportCompleted();
         continue;
@@ -774,26 +724,13 @@ public:
       }
       std::array<usize, 6> voxelIndices = GetVoxelIndices(m_UnifiedBounds, targetBoundsIndex, m_Geom);
 
-      // Local primitives reduce writes to the shared cache vector.
-      usize count = 0;
-      [[maybe_unused]] T minValue = std::numeric_limits<T>::max();
-      [[maybe_unused]] T maxValue = std::numeric_limits<T>::lowest();
-      [[maybe_unused]] BoxSum<T> sum;
+      BoxAccumulator<T, CollectBaseStatsV> accumulator;
 
       FixedFrequencyTable<T> frequencies;
       bool frequencyOverflow = false;
 
       if(!ForEachBoxValue(m_Geom, m_InputValues, voxelIndices, m_ShouldCancel, m_ReportProgress, "Computing Bounding Box Statistics", [&](T value) {
-           count++;
-           if constexpr(CollectBaseStatsV)
-           {
-             minValue = std::min(minValue, value);
-             maxValue = std::max(maxValue, value);
-             if(m_CollectSum)
-             {
-               sum.add(value);
-             }
-           }
+           accumulator.add(value, m_CollectSum);
            if(!frequencyOverflow && !frequencies.add(value))
            {
              frequencyOverflow = true;
@@ -803,22 +740,8 @@ public:
         return;
       }
 
-      if constexpr(CollectBaseStatsV)
-      {
-        if(count == 0)
-        {
-          minValue = std::numeric_limits<T>::quiet_NaN();
-          maxValue = std::numeric_limits<T>::quiet_NaN();
-        }
-
-        m_StatsVector[targetBoundsIndex].min_value = minValue;
-        m_StatsVector[targetBoundsIndex].max_value = maxValue;
-        m_StatsVector[targetBoundsIndex].summation_value = sum.value();
-      }
-
-      m_StatsVector[targetBoundsIndex].count = count;
-
-      if(count == 0)
+      accumulator.store(m_StatsVector[targetBoundsIndex]);
+      if(m_StatsVector[targetBoundsIndex].count == 0)
       {
         m_ReportCompleted();
         continue;
