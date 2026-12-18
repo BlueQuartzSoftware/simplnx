@@ -91,7 +91,7 @@ Result<> CopyRawData(const ReadH5DataInputValues* inputValues, usize count, Data
 {
   using ArrayType = DataArray<T>;
   auto& dataRef = dataStructure.getDataRefAs<ArrayType>(inputValues->cell_attribute_matrix_path.createChildPath(name));
-  const auto* rawDataPtr = reinterpret_cast<const T*>(reader.getPointerByName(name));
+  const auto* rawDataPtr = static_cast<const T*>(reader.getPointerByName(name));
   constexpr usize k_ValuesPerBatch = 65536;
   for(usize localOffset = 0; localOffset < count; localOffset += k_ValuesPerBatch)
   {
@@ -303,7 +303,7 @@ Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
   {
     const auto& crystalStructures = getDataStructure().getDataRefAs<UInt32ArrayType>(getInputValues()->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::CrystalStructures));
     const usize ensembleTupleCount = crystalStructures.getNumberOfTuples();
-    const nonstd::span<uint8> rawPhaseSpan(reinterpret_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
+    const nonstd::span<uint8> rawPhaseSpan(static_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
     for(usize tupleIdx = 0; tupleIdx < totalPoints; tupleIdx++)
     {
       if(static_cast<usize>(rawPhaseSpan[tupleIdx]) >= ensembleTupleCount)
@@ -316,7 +316,7 @@ Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
 
   if(getInputValues()->convert_phase_to_int32)
   {
-    const nonstd::span<uint8> rawDataSpan(reinterpret_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
+    const nonstd::span<uint8> rawDataSpan(static_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
     auto& dataRef = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::H5OINA::Phase));
     constexpr usize k_TuplesPerBatch = 65536;
     std::vector<int32> phaseBuffer(k_TuplesPerBatch);

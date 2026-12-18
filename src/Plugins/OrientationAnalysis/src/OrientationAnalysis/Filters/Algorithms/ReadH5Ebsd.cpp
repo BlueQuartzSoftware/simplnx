@@ -164,7 +164,7 @@ nx::core::Result<> CopyData(nx::core::DataStructure& dataStructure, H5EbsdReader
   {
     if(selectedArrayNames.find(arrayName) != selectedArrayNames.end())
     {
-      T* sourcePtr = reinterpret_cast<T*>(ebsdReader->getPointerByName(arrayName));
+      T* sourcePtr = static_cast<T*>(ebsdReader->getPointerByName(arrayName));
       nx::core::DataPath dataPath = cellAttributeMatrixPath.createChildPath(arrayName);
       auto& destination = dataStructure.getDataRefAs<DataArrayType>(dataPath);
       // Use one destination transfer because EbsdLib already owns the full source array.
@@ -256,7 +256,7 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
   nx::core::DataPath xtalDataPath = cellEnsembleMatrixPath.createChildPath(nx::core::h5_ebsd_ensemble_data::k_CrystalStructures);
   auto& xtalData = dataStructure.getDataRefAs<nx::core::UInt32ArrayType>(xtalDataPath);
 
-  auto* phasePtr = reinterpret_cast<int32*>(ebsdReader->getPointerByName(eulerNames[3]));
+  auto* phasePtr = static_cast<int32*>(ebsdReader->getPointerByName(eulerNames[3]));
   nx::core::DataPath phaseDataPath = cellAttributeMatrixPath.createChildPath(ebsdlib::H5Ebsd::Phases);
   if(selectedArrayNames.find(eulerNames[3]) != selectedArrayNames.end())
   {
@@ -269,9 +269,9 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
 
   if(selectedArrayNames.find(ebsdlib::CellData::EulerAngles) != selectedArrayNames.end())
   {
-    auto* euler0Ptr = reinterpret_cast<float32*>(ebsdReader->getPointerByName(eulerNames[0]));
-    auto* euler1Ptr = reinterpret_cast<float32*>(ebsdReader->getPointerByName(eulerNames[1]));
-    auto* euler2Ptr = reinterpret_cast<float32*>(ebsdReader->getPointerByName(eulerNames[2]));
+    auto* euler0Ptr = static_cast<float32*>(ebsdReader->getPointerByName(eulerNames[0]));
+    auto* euler1Ptr = static_cast<float32*>(ebsdReader->getPointerByName(eulerNames[1]));
+    auto* euler2Ptr = static_cast<float32*>(ebsdReader->getPointerByName(eulerNames[2]));
     nx::core::DataPath eulerDataPath = cellAttributeMatrixPath.createChildPath(ebsdlib::CellData::EulerAngles);
     auto& eulerData = dataStructure.getDataRefAs<nx::core::Float32ArrayType>(eulerDataPath);
 

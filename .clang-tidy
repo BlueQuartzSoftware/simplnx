@@ -31,12 +31,12 @@
 # nxcleanup P4 check clang-analyzer-*
 # nxcleanup P4 check cppcoreguidelines-avoid-non-const-global-variables
 # nxcleanup P4 check cppcoreguidelines-pro-bounds-array-to-pointer-decay
-# nxcleanup P4 check cppcoreguidelines-pro-type-reinterpret-cast
 # nxcleanup P4 check cppcoreguidelines-pro-type-vararg
 # nxcleanup P4 check cppcoreguidelines-special-member-functions
 # nxcleanup P4 check misc-use-anonymous-namespace
 # nxcleanup P4 check modernize-avoid-c-arrays
 # nxcleanup P4 check readability-identifier-length
+# nxcleanup disabled-by-decision cppcoreguidelines-pro-type-reinterpret-cast: Maintainer decision (2026-12-17) to keep this check off. Most casts are needed: object bytes for streams, zlib and store spans, function pointers from dlsym and GetProcAddress, operating-system interfaces and an HDF5 file driver. Hiding them behind casts through void* would add nothing.
 # nxcleanup disabled-by-decision misc-const-correctness: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Adding const to returned or moved locals can turn moves into copies.
 # nxcleanup disabled-by-decision misc-include-cleaner: Maintainer decision (2026-11-26) to keep this check off until reconsidered. Include removal can break other platforms or build configurations.
 

@@ -137,7 +137,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
       return {};
     }
     auto& targetArray = m_DataStructure.getDataRefAs<Int32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::AngFile::Phases));
-    auto* phasePtr = reinterpret_cast<int32*>(reader->getPointerByName(ebsdlib::Ang::PhaseData));
+    auto* phasePtr = static_cast<int32*>(reader->getPointerByName(ebsdlib::Ang::PhaseData));
     for(usize i = 0; i < totalCells; i++)
     {
       phasePtr[i] = std::max(phasePtr[i], 1);
@@ -156,9 +156,9 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
     {
       return {};
     }
-    const auto* fComp0Ptr = reinterpret_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi1));
-    const auto* fComp1Ptr = reinterpret_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi));
-    const auto* fComp2Ptr = reinterpret_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi2));
+    const auto* fComp0Ptr = static_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi1));
+    const auto* fComp1Ptr = static_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi));
+    const auto* fComp2Ptr = static_cast<const float*>(reader->getPointerByName(ebsdlib::Ang::Phi2));
 
     auto& cellEulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::AngFile::EulerAngles));
     auto& eulerStore = cellEulerAngles.getDataStoreRef();
@@ -193,7 +193,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   // Each copyFromBuffer() writes the entire reader buffer in one I/O operation,
   // which is optimal for both in-memory and OOC DataStore backends.
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::ImageQuality));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::ImageQuality));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::ImageQuality));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {
@@ -202,7 +202,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   }
 
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::ConfidenceIndex));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::ConfidenceIndex));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::ConfidenceIndex));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {
@@ -211,7 +211,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   }
 
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::SEMSignal));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::SEMSignal));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::SEMSignal));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {
@@ -220,7 +220,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   }
 
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::Fit));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::Fit));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::Fit));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {
@@ -229,7 +229,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   }
 
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::XPosition));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::XPosition));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::XPosition));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {
@@ -238,7 +238,7 @@ Result<> ReadAngData::copyRawEbsdData(ebsdlib::AngReader* reader) const
   }
 
   {
-    auto* srcPtr = reinterpret_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::YPosition));
+    auto* srcPtr = static_cast<float32*>(reader->getPointerByName(ebsdlib::Ang::YPosition));
     auto& targetArray = m_DataStructure.getDataRefAs<Float32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::Ang::YPosition));
     if(Result<> ioResult = targetArray.getDataStoreRef().copyFromBuffer(0, nonstd::span<const float32>(srcPtr, totalCells)); ioResult.invalid())
     {

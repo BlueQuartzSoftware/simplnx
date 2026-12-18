@@ -38,11 +38,11 @@ Result<> ReadH5OimData::copyRawEbsdData(int sliceIndex)
 
   // Map nonpositive phase IDs to phase one for downstream ensemble indexing.
   auto& phases = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::Phases));
-  auto* phasePtr = reinterpret_cast<int32*>(getReader()->getPointerByName(ebsdlib::Ang::PhaseData));
+  auto* phasePtr = static_cast<int32*>(getReader()->getPointerByName(ebsdlib::Ang::PhaseData));
 
-  const auto* phi1Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi1));
-  const auto* phiPtr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi));
-  const auto* phi2Ptr = reinterpret_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi2));
+  const auto* phi1Ptr = static_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi1));
+  const auto* phiPtr = static_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi));
+  const auto* phi2Ptr = static_cast<float32*>(getReader()->getPointerByName(ebsdlib::Ang::Phi2));
   auto& eulerAngles = getDataStructure().getDataRefAs<Float32ArrayType>(getInputValues()->cell_attribute_matrix_path.createChildPath(ebsdlib::AngFile::EulerAngles));
 
   // EbsdLib owns one resident scan. Use bounded destination pages to avoid
