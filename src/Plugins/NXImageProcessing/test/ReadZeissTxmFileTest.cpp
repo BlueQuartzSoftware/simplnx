@@ -16,6 +16,7 @@
 #include "NXImageProcessing/NXImageProcessing_test_dirs.hpp"
 
 #include <filesystem>
+#include <fstream>
 namespace fs = std::filesystem;
 
 using namespace nx::core;
@@ -199,4 +200,30 @@ TEST_CASE("NXImageProcessing::ReadZeissTxmFileFilter: replace origin and spacing
   args.insertOrAssign(ReadZeissTxmFileFilter::k_CreatedImageGeometryPath_Key, geometry);
   unit_test::SetReaderGeometryOverrides(args, {4, -3, 8}, {2, 3, 4});
   unit_test::RequireReaderGeometryExecution(ReadZeissTxmFileFilter{}, args, geometry, {4, -3, 8}, {2, 3, 4});
+}
+
+TEST_CASE("NXImageProcessing::ReadZeissTxmFileFilter: unsupported data type fails during header validation", "[NXImageProcessing][ReadZeissTxmFileFilter]")
+{
+  const unit_test::TestFileSentinel sentinel(unit_test::k_TestFilesDir, "ReadZeissTxmFileTest_v2.tar.gz", "ReadZeissTxmFileTest");
+  const auto source = fs::path(unit_test::k_TestFilesDir.view()) / "ReadZeissTxmFileTest/ReadZeissTxmFileTest.txm";
+  const auto path = source.parent_path() / "unsupported_type.txm";
+  fs::copy_file(source, path, fs::copy_options::overwrite_existing);
+  {
+    // Byte offset of the four-byte /ImageInfo/DataType stream in the v2 fixture.
+    constexpr std::streamoff k_DataTypeOffset = 37312;
+    std::fstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+    file.seekg(k_DataTypeOffset);
+    REQUIRE(file.get() == 5);
+    file.seekp(k_DataTypeOffset);
+    file.put(99);
+    file.close();
+    REQUIRE(file.good());
+  }
+  DataStructure dataStructure;
+  ReadZeissTxmFileFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ReadZeissTxmFileFilter::k_TxmInputFilePath_Key, path);
+  const auto result = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -33522);
 }
