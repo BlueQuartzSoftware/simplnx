@@ -45,6 +45,10 @@ inline constexpr int32_t k_TriangleCountParseError = -1105;
 inline constexpr int32_t k_TriangleParseError = -1106;
 inline constexpr int32_t k_AttributeParseError = -1107;
 inline constexpr int32_t k_StlFileLengthError = -1108;
+inline constexpr int32 k_MeshSizeOverflow = -1109;
+inline constexpr int32 k_HeaderSeekError = -1110;
+inline constexpr int32 k_AttributeSeekError = -1111;
+inline constexpr int32 k_FileSizeError = -1125;
 
 enum class StlFileType : int
 {
@@ -55,22 +59,21 @@ enum class StlFileType : int
 };
 
 /**
- * @brief The result of StlUtilities::SanityCheckFile().
+ * @brief The result of stl_utilities::SanityCheckFile().
  *
- * If @c error is non-zero the file could not be inspected and every other member is left
- * at its default value; @c errorMessage describes the failure. If @c error is zero then
- * the remaining members describe the file.
+ * On failure, @c error and @c error_message describe the problem. All file metadata
+ * retains its default values.
  */
 struct SIMPLNXCORE_EXPORT StlFileCheck
 {
-  /** @brief Zero on success, otherwise one of the StlConstants error codes. */
+  /** @brief Zero on success, otherwise one of the stl_constants error codes. */
   int32_t error = 0;
   /** @brief Human readable description of the failure. Empty on success. */
   std::string error_message;
   /** @brief The raw 80 byte file header. */
   std::string header;
-  /** @brief The triangle count declared by the file header. Always >= 0 on success. */
-  int32_t num_triangles = 0;
+  /** @brief The unsigned triangle count stored immediately after the 80-byte header. */
+  uint32 num_triangles = 0;
   /** @brief The size of the file on disk, in bytes. */
   uintmax_t file_size = 0;
   /**
@@ -122,31 +125,15 @@ private:
 SIMPLNXCORE_EXPORT stl_constants::StlFileType DetermineStlFileType(const fs::path& path);
 
 /**
- * @brief Returns the number of triangles in the file according to the header. This
- * may OR may NOT be correct.
- * @param path The absolute file path to the STL File
- * @return Number of triangle faces
- */
-SIMPLNXCORE_EXPORT int32_t NumFacesFromHeader(const fs::path& path);
-
-/**
- * @brief This function will return whether or not the 2 byte Triangle attribute byte count
- * value should be honored or not.
+ * @brief Reads the binary STL header and checks the file length and mesh size before allocation.
  *
- * The binary STL specification places a uint16 "attribute byte count" after each triangle that
- * states how many vendor specific bytes follow it. Many writers instead abuse that field to
- * store something else entirely: Magics Materialise packs a per-facet RGB color into it and
- * VxElements leaves garbage in it, while neither writes any payload bytes at all. Seeking
- * forward by those values would desynchronize the read stream and produce garbage geometry, so
- * the reader has to determine up front whether payload bytes are really present.
+ * The little-endian count can represent up to 4,294,967,295 triangles. The file must
+ * contain a complete record for each triangle, and the temporary vertex array must
+ * fit the platform's address range.
  *
- * That decision is made from the file size, which cannot be fooled by the contents of any
- * individual triangle:
- * - A file of exactly @c k_StlFixedHeaderBytes + numTriangles * @c k_StlTriangleBytes has no
- *   room for payload, so the attribute fields are ignored no matter what they contain.
- * - A file smaller than that is truncated and is reported as @c k_StlFileLengthError.
- * - A larger file does carry extra bytes, so the attribute fields are honored, unless the
- *   header identifies a vendor known to misuse them.
+ * Each 50-byte record ends with a two-byte attribute count. The reader skips
+ * attribute bytes only when the file has room beyond the fixed records. It ignores
+ * these counts for Magics and VXelements files, which use the field for other data.
  *
  * @param path The path to the input STL file
  * @return StlFileCheck struct. Check @c error before using any other member.

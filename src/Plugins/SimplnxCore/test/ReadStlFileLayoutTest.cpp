@@ -22,8 +22,8 @@ TEST_CASE("SimplnxCore::ReadStlFileLayout: Triangle offsets", "[SimplnxCore][Rea
     const auto faceBoundary = read_stl_file_detail::TriangleOffsets(715827882);
     CHECK(faceBoundary.face + 2 == 2147483648ULL);
 
-    const auto lastTriangle = read_stl_file_detail::TriangleOffsets(2147483646);
-    CHECK(lastTriangle.coordinate + 8 == 19327352822ULL);
-    CHECK(lastTriangle.face + 2 == 6442450940ULL);
+    const auto lastTriangle = read_stl_file_detail::TriangleOffsets(4294967294U);
+    CHECK(lastTriangle.coordinate + 8 == 38654705654ULL);
+    CHECK(lastTriangle.face + 2 == 12884901884ULL);
   }
 }

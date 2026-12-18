@@ -1,18 +1,22 @@
 #include "StlUtilities.hpp"
 
+#include "simplnx/Common/Bit.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <fmt/format.h>
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <system_error>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace nx::core;
@@ -86,48 +90,9 @@ stl_constants::StlFileType stl_utilities::DetermineStlFileType(const fs::path& p
   return stl_constants::StlFileType::Binary;
 }
 
-int32_t stl_utilities::NumFacesFromHeader(const fs::path& path)
-{
-  // Open File
-  FILE* fPtr = std::fopen(path.string().c_str(), "rb");
-  if(nullptr == fPtr)
-  {
-    return stl_constants::k_ErrorOpeningFile;
-  }
-
-  // Read the first 256 bytes of data, that should be enough but I'm sure someone will write
-  // an ASCII STL File that contains a really long name which messes this up.
-  std::string header(stl_constants::k_StlHeaderLength, 0x00);
-  if(std::fread(header.data(), 1, stl_constants::k_StlHeaderLength, fPtr) != stl_constants::k_StlHeaderLength)
-  {
-    std::ignore = std::fclose(fPtr);
-    return stl_constants::k_StlHeaderParseError;
-  }
-
-  int32_t triCount = 0;
-  // Read the number of triangles in the file.
-  if(std::fread(&triCount, sizeof(int32_t), 1, fPtr) != 1)
-  {
-    std::ignore = std::fclose(fPtr);
-    return stl_constants::k_StlHeaderParseError;
-  }
-
-  std::ignore = std::fclose(fPtr);
-  return triCount;
-}
-
 stl_constants::StlFileCheck stl_utilities::SanityCheckFile(const fs::path& path)
 {
   stl_constants::StlFileCheck stlFileCheck;
-
-  std::error_code errorCode;
-  const uintmax_t fileSize = std::filesystem::file_size(path, errorCode);
-  if(errorCode)
-  {
-    stlFileCheck.error = stl_constants::k_ErrorOpeningFile;
-    stlFileCheck.error_message = fmt::format("Could not determine the size of STL file '{}': {}", path.string(), errorCode.message());
-    return stlFileCheck;
-  }
 
   // Open File
   FILE* fPtr = std::fopen(path.string().c_str(), "rb");
@@ -139,6 +104,15 @@ stl_constants::StlFileCheck stl_utilities::SanityCheckFile(const fs::path& path)
   }
   StlFileSentinel fileSentinel(fPtr); // Ensures the file is closed on every return path below
 
+  std::error_code errorCode;
+  const uintmax_t fileSize = std::filesystem::file_size(path, errorCode);
+  if(errorCode)
+  {
+    stlFileCheck.error = stl_constants::k_FileSizeError;
+    stlFileCheck.error_message = fmt::format("Could not determine the size of STL file '{}': {}", path.string(), errorCode.message());
+    return stlFileCheck;
+  }
+
   // Read the 80 byte header.
   std::string header(stl_constants::k_StlHeaderLength, 0x00);
   if(std::fread(header.data(), 1, stl_constants::k_StlHeaderLength, fPtr) != stl_constants::k_StlHeaderLength)
@@ -148,35 +122,31 @@ stl_constants::StlFileCheck stl_utilities::SanityCheckFile(const fs::path& path)
     return stlFileCheck;
   }
 
-  int32_t triCount = 0;
-  // Read the number of triangles in the file.
-  if(std::fread(&triCount, sizeof(int32_t), 1, fPtr) != 1)
+  std::array<std::byte, sizeof(uint32)> countBytes{};
+  if(std::fread(countBytes.data(), 1, countBytes.size(), fPtr) != countBytes.size())
   {
     stlFileCheck.error = stl_constants::k_TriangleCountParseError;
     stlFileCheck.error_message = fmt::format("Error reading the triangle count from STL file '{}'. The file is only {} bytes long.", path.string(), fileSize);
     return stlFileCheck;
   }
 
-  // The spec stores the count as an unsigned 32 bit value but it is read into a signed type.
-  // A value with the high bit set is nonsense and would become an enormous allocation
-  // downstream, so reject it here rather than letting it reach resizeFaceList().
-  if(triCount < 0)
-  {
-    stlFileCheck.error = stl_constants::k_TriangleCountParseError;
-    stlFileCheck.error_message =
-        fmt::format("STL file '{}' declares an out of range triangle count of {} in its header. The file is not a valid binary STL file.", path.string(), static_cast<uint32_t>(triCount));
-    return stlFileCheck;
-  }
-
-  // The size this file would be if none of its triangles carry any attribute payload. The
-  // arithmetic is done in uintmax_t because triCount * k_StlTriangleBytes overflows int32
-  // for meshes beyond roughly 42.9 million triangles.
-  const uintmax_t sizeWithoutPayload = stl_constants::k_StlFixedHeaderBytes + (static_cast<uintmax_t>(triCount) * stl_constants::k_StlTriangleBytes);
+  const uint32 triCount = BitCastInt<uint32, endian::little>(countBytes.data());
+  const uintmax_t sizeWithoutPayload = stl_constants::k_StlFixedHeaderBytes + (triCount * stl_constants::k_StlTriangleBytes);
   if(fileSize < sizeWithoutPayload)
   {
     stlFileCheck.error = stl_constants::k_StlFileLengthError;
     stlFileCheck.error_message =
         fmt::format("STL file '{}' declares {} triangles and requires at least {} bytes, but the file is only {} bytes long.", path.string(), triCount, sizeWithoutPayload, fileSize);
+    return stlFileCheck;
+  }
+
+  // The largest array holds three XYZ vertices per triangle before duplicate nodes are merged.
+  const uint64 vertexBytes = static_cast<uint64>(triCount) * 9 * sizeof(float32);
+  if(!std::in_range<usize>(vertexBytes))
+  {
+    stlFileCheck.error = stl_constants::k_MeshSizeOverflow;
+    stlFileCheck.error_message = fmt::format("STL file '{}' declares {} triangles. The temporary vertex array requires {} bytes, which exceeds the platform limit of {} bytes.", path.string(),
+                                             triCount, vertexBytes, std::numeric_limits<usize>::max());
     return stlFileCheck;
   }
 

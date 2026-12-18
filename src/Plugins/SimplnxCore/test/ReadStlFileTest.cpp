@@ -1,3 +1,4 @@
+#include "SimplnxCore/Filters/Algorithms/ReadStlFile.hpp"
 #include "SimplnxCore/Filters/ReadStlFileFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 #include "SimplnxCore/utils/StlUtilities.hpp"
@@ -16,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -45,7 +47,7 @@ struct StlTriangleSpec
  * in the file is unique and the exact coordinates can be asserted afterwards. A misaligned read
  * produces garbage coordinates, which is what makes the attribute-byte-count tests meaningful.
  */
-void WriteBinaryStlFile(const fs::path& path, const std::string& headerText, int32_t declaredTriangleCount, const std::vector<StlTriangleSpec>& triangleSpecs)
+void WriteBinaryStlFile(const fs::path& path, const std::string& headerText, uint32 declaredTriangleCount, const std::vector<StlTriangleSpec>& triangleSpecs)
 {
   fs::create_directories(path.parent_path());
   std::ofstream outputFile(path, std::ios::binary | std::ios::trunc);
@@ -55,7 +57,7 @@ void WriteBinaryStlFile(const fs::path& path, const std::string& headerText, int
   const size_t copyLength = std::min(headerText.size(), stl_constants::k_StlHeaderLength);
   std::copy_n(headerText.begin(), copyLength, header.begin());
   outputFile.write(header.data(), static_cast<std::streamsize>(stl_constants::k_StlHeaderLength));
-  outputFile.write(reinterpret_cast<const char*>(&declaredTriangleCount), sizeof(int32_t));
+  outputFile.write(reinterpret_cast<const char*>(&declaredTriangleCount), sizeof(declaredTriangleCount));
 
   for(size_t t = 0; t < triangleSpecs.size(); t++)
   {
@@ -165,31 +167,72 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:Valid_File", "[SimplnxCore][ReadStlFil
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("SimplnxCore::ReadStlFileFilter:CorruptTriangleCount", "[SimplnxCore][ReadStlFileFilter]")
+TEST_CASE("SimplnxCore::ReadStlFileFilter:Invalid binary STL", "[SimplnxCore][ReadStlFileFilter]")
 {
-  const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "corrupt_triangle_count.stl";
-  WriteBinaryStlFile(inputFile, "Corrupt triangle count", 0x7FFFFFFF, std::vector<StlTriangleSpec>(1));
+  const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "invalid.stl";
+  // Keep just one record even for the largest counts. Truncate the header for the short-read cases.
+  const auto [fileSize, count, expectedError, minimumBytes] = GENERATE(table<usize, uint32, int32, uint64>({
+      {79, 0, -1104, 0},
+      {80, 0, -1105, 0},
+      {83, 0, -1105, 0},
+      {134, 0x7FFFFFFFU, -1108, 107374182434ULL},
+      {134, 0x80000000U, -1108, 107374182484ULL},
+      {134, 0xFFFFFFFFU, -1108, 214748364834ULL},
+  }));
+  CAPTURE(fileSize, count);
+  WriteBinaryStlFile(inputFile, "Truncated mesh", count, std::vector<StlTriangleSpec>(1));
+  fs::resize_file(inputFile, fileSize);
 
-  // Binary STL needs 80 + 4 + 50 * N bytes: 107374182434 for N = 0x7FFFFFFF.
-  // This file has only 134 bytes (one triangle). Reject it before creating output actions
-  // so execution cannot allocate arrays for the corrupt count.
-  REQUIRE(fs::file_size(inputFile) == 134);
+  const auto check = stl_utilities::SanityCheckFile(inputFile);
+  REQUIRE(check.error == expectedError);
+  REQUIRE(check.error_message.find(inputFile.string()) != std::string::npos);
+  REQUIRE(check.num_triangles == 0);
+  REQUIRE_FALSE(check.attribute_payload_present);
+  if(expectedError == stl_constants::k_StlFileLengthError)
+  {
+    REQUIRE(check.error_message.find(std::to_string(count)) != std::string::npos);
+    REQUIRE(check.error_message.find(std::to_string(minimumBytes)) != std::string::npos);
+  }
 
   DataStructure dataStructure;
   Arguments args;
   ReadStlFileFilter filter;
   args.insertOrAssign(ReadStlFileFilter::k_StlFilePath_Key, std::make_any<FileSystemPathParameter::ValueType>(inputFile));
-  args.insertOrAssign(ReadStlFileFilter::k_CreatedTriangleGeometryPath_Key, std::make_any<DataPath>(DataPath({"[Triangle Geometry]"})));
-
-  IFilter::PreflightResult preflightResult;
-  REQUIRE_NOTHROW(preflightResult = filter.preflight(dataStructure, args));
+  const auto preflightResult = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
-  REQUIRE(preflightResult.output_actions.errors().front().code == stl_constants::k_StlFileLengthError);
+  REQUIRE(preflightResult.output_actions.errors().front().code == expectedError);
 
-  IFilter::ExecuteResult executeResult;
-  REQUIRE_NOTHROW(executeResult = filter.execute(dataStructure, args));
+  const auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
-  REQUIRE(executeResult.result.errors().front().code == stl_constants::k_StlFileLengthError);
+  REQUIRE(executeResult.result.errors().front().code == expectedError);
+}
+
+TEST_CASE("SimplnxCore::ReadStlFileFilter: Triangle count increases after preflight", "[SimplnxCore][ReadStlFileFilter]")
+{
+  ReadStlFileInputValues inputs;
+  inputs.stl_file_path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "changed.stl";
+  inputs.geometry_path = DataPath({"Mesh"});
+  inputs.face_group_path = inputs.geometry_path.createChildPath("Face Data");
+  inputs.face_normals_data_path = inputs.face_group_path.createChildPath("Face Normals");
+  WriteBinaryStlFile(inputs.stl_file_path, "Original", 1, std::vector<StlTriangleSpec>(1));
+
+  DataStructure dataStructure;
+  Arguments args;
+  args.insertOrAssign(ReadStlFileFilter::k_StlFilePath_Key, std::make_any<fs::path>(inputs.stl_file_path));
+  args.insertOrAssign(ReadStlFileFilter::k_CreatedTriangleGeometryPath_Key, std::make_any<DataPath>(inputs.geometry_path));
+  const auto preflight = ReadStlFileFilter().preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto applied = preflight.output_actions.value().applyRegular(dataStructure, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+
+  // Run the algorithm on the original outputs because filter.execute() would preflight the new file again.
+  WriteBinaryStlFile(inputs.stl_file_path, "Replacement", 2, std::vector<StlTriangleSpec>(2));
+  const auto result = ReadStlFile(dataStructure, {}, false, &inputs)();
+  SIMPLNX_RESULT_REQUIRE_VALID(result);
+  const auto& normals = unit_test::GetRequiredData<Float64ArrayType>(dataStructure, inputs.face_normals_data_path);
+  REQUIRE(normals.getNumberOfTuples() == 2);
+  REQUIRE(normals[5] == 1.0);
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
 TEST_CASE("SimplnxCore::ReadStlFileFilter:STLParseError", "[SimplnxCore][ReadStlFileFilter]")
@@ -295,7 +338,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:NonConformingAttributeByteCount", "[Si
 {
   unit_test::LoadPlugins();
 
-  const size_t kTriangleCount = 8;
+  constexpr uint32 k_TriangleCount = 8;
   const DataPath triangleGeomDataPath({"[Triangle Geometry]"});
 
   // Every case below writes a file whose size is exactly 84 + 50 * numTriangles, meaning there is
@@ -303,8 +346,8 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:NonConformingAttributeByteCount", "[Si
   // of every triangle no matter what value it holds. Note that in each case triangle 0 carries a
   // count of 0, so any heuristic that samples only the first triangle concludes the file is
   // well behaved and then desynchronizes on the very first non-zero triangle.
-  std::vector<StlTriangleSpec> triangleSpecs(kTriangleCount);
-  for(size_t t = 1; t < kTriangleCount; t++)
+  std::vector<StlTriangleSpec> triangleSpecs(k_TriangleCount);
+  for(size_t t = 1; t < k_TriangleCount; t++)
   {
     triangleSpecs[t].attribute_byte_count = static_cast<uint16_t>(0x3C1F + t); // A packed color, not a length
   }
@@ -318,13 +361,13 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:NonConformingAttributeByteCount", "[Si
   DYNAMIC_SECTION("Header: '" << headerText << "'")
   {
     const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "non_conforming_attribute_byte_count.stl";
-    WriteBinaryStlFile(inputFile, headerText, static_cast<int32_t>(kTriangleCount), triangleSpecs);
-    REQUIRE(fs::file_size(inputFile) == stl_constants::k_StlFixedHeaderBytes + (kTriangleCount * stl_constants::k_StlTriangleBytes));
+    WriteBinaryStlFile(inputFile, headerText, k_TriangleCount, triangleSpecs);
+    REQUIRE(fs::file_size(inputFile) == stl_constants::k_StlFixedHeaderBytes + (k_TriangleCount * stl_constants::k_StlTriangleBytes));
 
     // The file size proves there is no payload, so no seeking may happen regardless of vendor.
     const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
     REQUIRE(stlFileCheck.error == 0);
-    REQUIRE(stlFileCheck.num_triangles == static_cast<int32_t>(kTriangleCount));
+    REQUIRE(stlFileCheck.num_triangles == k_TriangleCount);
     REQUIRE(stlFileCheck.attribute_payload_present == false);
 
     DataStructure dataStructure;
@@ -333,7 +376,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:NonConformingAttributeByteCount", "[Si
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath));
     const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath);
-    CheckSyntheticTriangleGeometry(triangleGeom, kTriangleCount);
+    CheckSyntheticTriangleGeometry(triangleGeom, k_TriangleCount);
 
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
@@ -343,13 +386,13 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
 {
   unit_test::LoadPlugins();
 
-  const size_t kTriangleCount = 8;
+  constexpr uint32 k_TriangleCount = 8;
   const uint16_t kPayloadBytes = 6;
   const DataPath triangleGeomDataPath({"[Triangle Geometry]"});
 
   // A spec-conforming file that really does carry attribute payload after every triangle. Here the
   // byte counts are genuine lengths and MUST be honored, otherwise the read desynchronizes.
-  std::vector<StlTriangleSpec> triangleSpecs(kTriangleCount);
+  std::vector<StlTriangleSpec> triangleSpecs(k_TriangleCount);
   for(StlTriangleSpec& spec : triangleSpecs)
   {
     spec.attribute_byte_count = kPayloadBytes;
@@ -358,12 +401,12 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
 
   triangleSpecs[1].normal = {0.0F, 0.0F, -1.0F};
   const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "conforming_attribute_payload.stl";
-  WriteBinaryStlFile(inputFile, "A well behaved binary STL writer", static_cast<int32_t>(kTriangleCount), triangleSpecs);
-  REQUIRE(fs::file_size(inputFile) == stl_constants::k_StlFixedHeaderBytes + (kTriangleCount * (stl_constants::k_StlTriangleBytes + kPayloadBytes)));
+  WriteBinaryStlFile(inputFile, "A well behaved binary STL writer", k_TriangleCount, triangleSpecs);
+  REQUIRE(fs::file_size(inputFile) == stl_constants::k_StlFixedHeaderBytes + (k_TriangleCount * (stl_constants::k_StlTriangleBytes + kPayloadBytes)));
 
   const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
   REQUIRE(stlFileCheck.error == 0);
-  REQUIRE(stlFileCheck.num_triangles == static_cast<int32_t>(kTriangleCount));
+  REQUIRE(stlFileCheck.num_triangles == k_TriangleCount);
   REQUIRE(stlFileCheck.attribute_payload_present == true);
 
   DataStructure dataStructure;
@@ -372,12 +415,12 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath));
   const auto& triangleGeom = dataStructure.getDataRefAs<TriangleGeom>(triangleGeomDataPath);
-  CheckSyntheticTriangleGeometry(triangleGeom, kTriangleCount);
+  CheckSyntheticTriangleGeometry(triangleGeom, k_TriangleCount);
 
   const auto& normals = unit_test::GetRequiredData<Float64ArrayType>(dataStructure, triangleGeomDataPath.createChildPath("Face Data").createChildPath("Face Normals"));
-  REQUIRE(normals.getNumberOfTuples() == kTriangleCount);
+  REQUIRE(normals.getNumberOfTuples() == k_TriangleCount);
   REQUIRE(normals.getNumberOfComponents() == 3);
-  for(usize triangle = 0; triangle < kTriangleCount; ++triangle)
+  for(usize triangle = 0; triangle < k_TriangleCount; ++triangle)
   {
     CHECK(normals[3 * triangle] == 0.0);
     CHECK(normals[3 * triangle + 1] == 0.0);
@@ -391,7 +434,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ShortFileWithAttributePayload", "[Simp
 {
   unit_test::LoadPlugins();
 
-  const int32_t kDeclaredTriangleCount = 10;
+  constexpr uint32 k_DeclaredTriangleCount = 10;
   const size_t kActualTriangleCount = 5;
   const uint16_t kPayloadBytes = 100;
   const DataPath triangleGeomDataPath({"[Triangle Geometry]"});
@@ -409,7 +452,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ShortFileWithAttributePayload", "[Simp
   }
 
   const fs::path inputFile = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "ReadStlFileTest" / "short_file_with_attribute_payload.stl";
-  WriteBinaryStlFile(inputFile, "Header over-declares the triangle count", kDeclaredTriangleCount, triangleSpecs);
+  WriteBinaryStlFile(inputFile, "Header over-declares the triangle count", k_DeclaredTriangleCount, triangleSpecs);
 
   const uintmax_t expectedFileSize = stl_constants::k_StlFixedHeaderBytes + (kActualTriangleCount * (stl_constants::k_StlTriangleBytes + kPayloadBytes));
   REQUIRE(fs::file_size(inputFile) == expectedFileSize);
@@ -481,58 +524,27 @@ TEST_CASE("SimplnxCore::StlUtilities:SanityCheckFile", "[SimplnxCore][ReadStlFil
 
     stl_constants::StlFileCheck stlFileCheck;
     REQUIRE_NOTHROW(stlFileCheck = stl_utilities::SanityCheckFile(inputFile));
-    REQUIRE(stlFileCheck.error == stl_constants::k_ErrorOpeningFile);
+    REQUIRE(stlFileCheck.error == -1103);
     // The message has to name the file the user actually chose.
     REQUIRE(stlFileCheck.error_message.find(inputFile.string()) != std::string::npos);
   }
 
-  SECTION("File too short to hold an 80 byte header")
+  SECTION("A zero count imports an empty mesh")
   {
-    const fs::path inputFile = testDir / "truncated_header.stl";
-    std::ofstream outputFile(inputFile, std::ios::binary | std::ios::trunc);
-    const std::vector<char> shortHeader(20, 'x');
-    outputFile.write(shortHeader.data(), static_cast<std::streamsize>(shortHeader.size()));
-    outputFile.close();
+    const fs::path inputFile = testDir / "empty.stl";
+    WriteBinaryStlFile(inputFile, "Empty mesh", 0, {});
+    const auto check = stl_utilities::SanityCheckFile(inputFile);
+    STATIC_REQUIRE(std::is_same_v<decltype(check.num_triangles), uint32>);
+    REQUIRE(check.error == 0);
+    REQUIRE(check.num_triangles == 0);
 
-    const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
-    REQUIRE(stlFileCheck.error == stl_constants::k_StlHeaderParseError);
-    REQUIRE(stlFileCheck.error_message.find(inputFile.string()) != std::string::npos);
-  }
-
-  SECTION("File with a header but no triangle count")
-  {
-    const fs::path inputFile = testDir / "missing_triangle_count.stl";
-    std::ofstream outputFile(inputFile, std::ios::binary | std::ios::trunc);
-    const std::vector<char> header(stl_constants::k_StlHeaderLength, 'x');
-    outputFile.write(header.data(), static_cast<std::streamsize>(header.size()));
-    outputFile.close();
-
-    const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
-    REQUIRE(stlFileCheck.error == stl_constants::k_TriangleCountParseError);
-  }
-
-  SECTION("Header declaring a triangle count with the high bit set is rejected")
-  {
-    // 0xFFFFFFFF reads back as -1 in the signed field. Left unchecked this reaches
-    // resizeFaceList() as an enormous unsigned value.
-    const fs::path inputFile = testDir / "negative_triangle_count.stl";
-    WriteBinaryStlFile(inputFile, "Corrupt triangle count", -1, std::vector<StlTriangleSpec>(1));
-
-    const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
-    REQUIRE(stlFileCheck.error == stl_constants::k_TriangleCountParseError);
-    REQUIRE(stlFileCheck.num_triangles == 0);
-  }
-
-  SECTION("Truncated triangle data is rejected before allocating mesh arrays")
-  {
-    // 100 triangles require at least 84 + 50 * 100 = 5084 bytes; four records provide only 284.
-    const fs::path inputFile = testDir / "truncated_triangle_data.stl";
-    WriteBinaryStlFile(inputFile, "Header count is too large", 100, std::vector<StlTriangleSpec>(4));
-
-    const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(inputFile);
-    REQUIRE(stlFileCheck.error == stl_constants::k_StlFileLengthError);
-    REQUIRE(stlFileCheck.num_triangles == 0);
-    REQUIRE(stlFileCheck.attribute_payload_present == false);
+    DataStructure dataStructure;
+    const DataPath geometryPath({"Empty Mesh"});
+    const auto result = RunReadStlFileFilter(dataStructure, inputFile, geometryPath);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    const auto& geometry = unit_test::GetRequiredData<TriangleGeom>(dataStructure, geometryPath);
+    REQUIRE(geometry.getNumberOfFaces() == 0);
+    REQUIRE(geometry.getNumberOfVertices() == 0);
   }
 }
 
