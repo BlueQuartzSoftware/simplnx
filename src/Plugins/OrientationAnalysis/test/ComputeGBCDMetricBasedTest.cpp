@@ -488,3 +488,63 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Equator Includes B
   const auto numAtZero = std::ranges::count_if(equatorAzimuths, [](float64 azimuth) { return std::fabs(azimuth) < k_AngleTolerance; });
   REQUIRE(numAtZero == 2);
 }
+
+TEST_CASE("OrientationAnalysis::ComputeGBCDMetricBasedFilter: Face Label range", "[OrientationAnalysis][ComputeGBCDMetricBasedFilter]")
+{
+  unit_test::LoadPlugins();
+  const unit_test::TestFileSentinel testDataSentinel(unit_test::k_TestFilesDir, "compute_gbcd_metric_based.tar.gz", "compute_gbcd_metric_based");
+
+  const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "compute_gbcd_metric_based" / "compute_gbcd_metric_based.dream3d";
+  DataStructure dataStructure = unit_test::LoadDataStructure(inputFile);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath));
+  const usize numFeatures = dataStructure.getDataRefAs<Int32ArrayType>(k_PhasesPath).getNumberOfTuples();
+
+  const fs::path distributionOutput = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbcd_metric_face_label_range_distribution.dat";
+  const fs::path errorsOutput = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "gbcd_metric_face_label_range_errors.dat";
+  std::error_code errorCode;
+  fs::remove(distributionOutput, errorCode);
+  fs::remove(errorsOutput, errorCode);
+
+  ComputeGBCDMetricBasedFilter filter;
+  Arguments args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_PhaseOfInterest_Key, std::make_any<int32>(1));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_MisorientationRotation_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{1.0F, 1.0F, 1.0F, 60.0F}));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NumSamplPts_Key, std::make_any<int32>(1));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_DistOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(distributionOutput));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_ErrOutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(errorsOutput));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_TriangleGeometryPath_Key, std::make_any<DataPath>(k_TriangleDataContainerPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_NodeTypesArrayPath_Key, std::make_any<DataPath>(k_NodeTypesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(k_FaceLabelsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceNormalsArrayPath_Key, std::make_any<DataPath>(k_FaceNormalsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFaceAreasArrayPath_Key, std::make_any<DataPath>(k_FaceAreasPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_SurfaceMeshFeatureFaceLabelsArrayPath_Key, std::make_any<DataPath>(k_FeatureFaceLabelsPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(k_AvgEulerAnglesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_PhasesPath));
+  args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
+
+  SECTION("Label equal to the Feature tuple count returns an error and writes no file")
+  {
+    const DataPath labelsPath = GENERATE_COPY(k_FaceLabelsPath, k_FeatureFaceLabelsPath);
+    CAPTURE(labelsPath.toString());
+    REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(labelsPath));
+    dataStructure.getDataRefAs<Int32ArrayType>(labelsPath).getDataStoreRef()[1] = static_cast<int32>(numFeatures);
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+    auto executeResult = filter.execute(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
+    REQUIRE(executeResult.result.errors()[0].code == -5351);
+    REQUIRE_FALSE(fs::exists(distributionOutput));
+    REQUIRE_FALSE(fs::exists(errorsOutput));
+  }
+
+  SECTION("Feature-level arrays with different tuple counts fail preflight")
+  {
+    REQUIRE(unit_test::CreateTestDataArray<float32>(dataStructure, "ShortEulerAngles", {numFeatures - 1}, {3}) != nullptr);
+    args.insertOrAssign(ComputeGBCDMetricBasedFilter::k_FeatureEulerAnglesArrayPath_Key, std::make_any<DataPath>(DataPath({"ShortEulerAngles"})));
+    auto preflightResult = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
+    REQUIRE(preflightResult.output_actions.errors()[0].code == -7239);
+  }
+
+  unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
