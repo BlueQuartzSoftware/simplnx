@@ -16,6 +16,7 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_PhaseNotAvailable = -5564;
 // One marking and renumbering transfer contains at most 65,536 Feature IDs.
 constexpr usize k_ChunkTuples = 65536;
 } // namespace
@@ -54,7 +55,7 @@ Result<> RequireMinimumSizeFeatures::operator()()
     {
       std::string ss =
           fmt::format("The phase number {} is not available in the supplied Feature phases array with path {}", m_InputValues->phase_number, m_InputValues->feature_phases_path.toString());
-      return MakeErrorResult(-5555, ss);
+      return MakeErrorResult(k_PhaseNotAvailable, ss);
     }
   }
 
