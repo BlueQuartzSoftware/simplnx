@@ -363,11 +363,24 @@ TEST_CASE("NXImageProcessing::MetaImageUtilities: rejects bad headers", "[NXImag
     WriteMhaAttached(p, {"ObjectType = Image", "NDims = 4", "DimSize = 2 2 2 2", "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"}, {});
     REQUIRE(mhd::ReadMetaImageHeader(p).invalid());
   }
-  SECTION("DimSize count != NDims")
+  SECTION("Dimension and channel diagnostics")
   {
-    const fs::path p = MhaOutputDir() / "hdr_dim_mismatch.mha";
-    WriteMhaAttached(p, {"ObjectType = Image", "NDims = 3", "DimSize = 2 2", "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"}, {});
-    REQUIRE(mhd::ReadMetaImageHeader(p).invalid());
+    struct HeaderCase
+    {
+      std::string dimensions;
+      std::string size;
+      std::string channels;
+      int32 code;
+    };
+    const auto header = GENERATE(from_range(std::vector<HeaderCase>{{"bad", "2 2", "1", -35806}, {"2", "2 bad", "1", -35815}, {"2", "2 2", "bad", -35816}, {"3", "2 2", "1", -35817}}));
+    CAPTURE(header.code);
+    const fs::path path = MhaOutputDir() / "hdr_bad_dimensions.mha";
+    WriteMhaAttached(
+        path, {"ObjectType = Image", "NDims = " + header.dimensions, "DimSize = " + header.size, "ElementNumberOfChannels = " + header.channels, "ElementType = MET_UCHAR", "ElementDataFile = LOCAL"},
+        {});
+    const auto result = mhd::ReadMetaImageHeader(path);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().front().code == header.code);
   }
   SECTION("ObjectType not Image")
   {
