@@ -276,8 +276,8 @@ struct SampleSurfaceMeshFunctor
 
     messageHandler.sendInfoMessage("Allocating triangle faces per feature ...");
 
-    // Track the next insertion position for each pre-sized face list.
-    std::vector<int32> linkLoc(numFaces, 0);
+    // Track the next insertion position for each pre-sized face list. Face labels index this vector.
+    std::vector<int32> linkLoc(numFeatures, 0);
 
     std::vector<BoundingBox3DfType> faceBBs;
     {
