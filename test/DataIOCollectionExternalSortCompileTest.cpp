@@ -2,11 +2,14 @@
 
 namespace nx::core
 {
-static void DataIOCollectionExternalSortCompileUse()
+namespace
+{
+void DataIOCollectionExternalSortCompileUse()
 {
   DataIOCollection collection;
   ExternalSortConfig config;
   auto result = collection.createExternalSort(config);
   (void)result;
 }
+} // namespace
 } // namespace nx::core

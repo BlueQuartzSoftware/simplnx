@@ -42,6 +42,8 @@ const DataPath k_GeometryPath = DataPath({k_TriangleGeometryName});
 const DataPath k_FeatureAttributeMatrixPath = k_GeometryPath.createChildPath(k_FaceFeatureName);
 const DataPath k_FaceLabelsPath = k_GeometryPath.createChildPath(k_FaceAttributeMatrixName).createChildPath(k_FaceLabelsName);
 
+namespace
+{
 /**
  * @brief Builds one disjoint triangle per label pair, runs the filter without randomization, and checks every output.
  * @param pairs Face label pair for each triangle.
@@ -49,8 +51,8 @@ const DataPath k_FaceLabelsPath = k_GeometryPath.createChildPath(k_FaceAttribute
  * @param expectedLabels Expected label pair for each boundary row, including the reserved row 0.
  * @param expectedCounts Expected triangle count for each boundary row, including the reserved row 0.
  */
-static void ExecuteAndCheckLabelPairs(const std::vector<std::pair<int32, int32>>& pairs, const std::vector<int32>& expectedIds, const std::vector<std::pair<int32, int32>>& expectedLabels,
-                                      const std::vector<int32>& expectedCounts)
+void ExecuteAndCheckLabelPairs(const std::vector<std::pair<int32, int32>>& pairs, const std::vector<int32>& expectedIds, const std::vector<std::pair<int32, int32>>& expectedLabels,
+                               const std::vector<int32>& expectedCounts)
 {
   DataStructure dataStructure;
   auto* meshGeomPtr = TriangleGeom::Create(dataStructure, "Mesh");
@@ -113,6 +115,7 @@ static void ExecuteAndCheckLabelPairs(const std::vector<std::pair<int32, int32>>
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+} // namespace
 
 } // namespace shared_feature_face_filter_test
 

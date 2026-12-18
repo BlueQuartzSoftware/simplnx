@@ -28,8 +28,10 @@ const std::string k_TestDirName = "read_vtk_structured_points_test";
 const std::string k_CompressedTestDirName = k_TestDirName + ".tar.gz";
 const fs::path k_InputDirPath = fs::path(unit_test::k_TestFilesDir.view()) / k_TestDirName;
 
+namespace
+{
 template <typename T>
-static void ValidateReadVtkStructuredPointsFilter(const DataStructure& dataStructure, const DataPath& cellDataArrayPath, T cellDataValue, const DataPath& pointDataArrayPath, T pointDataValue)
+void ValidateReadVtkStructuredPointsFilter(const DataStructure& dataStructure, const DataPath& cellDataArrayPath, T cellDataValue, const DataPath& pointDataArrayPath, T pointDataValue)
 {
   auto& cellDataArray = dataStructure.getDataRefAs<DataArray<T>>(cellDataArrayPath);
   REQUIRE(std::all_of(cellDataArray.begin(), cellDataArray.end(), [&cellDataValue](const auto& value) { return value == cellDataValue; }));
@@ -38,7 +40,7 @@ static void ValidateReadVtkStructuredPointsFilter(const DataStructure& dataStruc
   REQUIRE(std::all_of(pointDataArray.begin(), pointDataArray.end(), [&pointDataValue](const auto& value) { return value == pointDataValue; }));
 }
 
-static Arguments CreateArgs(const fs::path& filePath)
+Arguments CreateArgs(const fs::path& filePath)
 {
   Arguments args;
 
@@ -58,7 +60,7 @@ static Arguments CreateArgs(const fs::path& filePath)
   return args;
 }
 
-static void TestInvalidCase(const fs::path& filePath, int32 expectedErrCode)
+void TestInvalidCase(const fs::path& filePath, int32 expectedErrCode)
 {
   // Configure the filter arguments.
   ReadVtkStructuredPointsFilter filter;
@@ -71,8 +73,6 @@ static void TestInvalidCase(const fs::path& filePath, int32 expectedErrCode)
   REQUIRE(executeResult.result.errors()[0].code == expectedErrCode);
 }
 
-namespace
-{
 template <typename T>
 void WriteSectionValues(std::ostream& output, nonstd::span<const T> values, bool binary)
 {

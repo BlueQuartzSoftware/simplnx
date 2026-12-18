@@ -78,6 +78,8 @@ const DataPath k_EquivalentDiametersPath = k_FeatureAMPath.createChildPath(k_Equ
  */
 constexpr float64 k_RelativeTolerance = 1.0e-6;
 
+namespace
+{
 /**
  * @brief Gets a required object and reports access exceptions through Catch2.
  * @tparam T Specifies the required object type.
@@ -87,7 +89,7 @@ constexpr float64 k_RelativeTolerance = 1.0e-6;
  * @return Reference to the required object.
  */
 template <typename T>
-static T& GetRequiredDataRef(DataStructure& dataStructure, const DataPath& path)
+T& GetRequiredDataRef(DataStructure& dataStructure, const DataPath& path)
 {
   T* dataPtr = nullptr;
   REQUIRE_NOTHROW(dataPtr = &dataStructure.getDataRefAs<T>(path));
@@ -104,13 +106,14 @@ static T& GetRequiredDataRef(DataStructure& dataStructure, const DataPath& path)
  * @return Const reference to the required object.
  */
 template <typename T>
-const static T& GetRequiredDataRef(const DataStructure& dataStructure, const DataPath& path)
+const T& GetRequiredDataRef(const DataStructure& dataStructure, const DataPath& path)
 {
   const T* dataPtr = nullptr;
   REQUIRE_NOTHROW(dataPtr = &dataStructure.getDataRefAs<T>(path));
   REQUIRE(dataPtr != nullptr);
   return *dataPtr;
 }
+} // namespace
 
 /**
  * @enum FeatureOutputGeometry
@@ -302,6 +305,8 @@ private:
   AlgorithmPathExecutionCounts m_OriginalCounts;
 };
 
+namespace
+{
 /**
  * @brief Creates a feature fixture for bounded output tests.
  * @param geometryKind Selects Image 2D, Image 3D, or RectGrid data.
@@ -310,7 +315,7 @@ private:
  * useConfiguredStore Store selection.
  * @return The populated DataStructure.
  */
-static DataStructure CreateFeatureOutputDataStructure(FeatureOutputGeometry geometryKind, usize numFeatures, bool useConfiguredStore)
+DataStructure CreateFeatureOutputDataStructure(FeatureOutputGeometry geometryKind, usize numFeatures, bool useConfiguredStore)
 {
   REQUIRE(numFeatures >= 7);
   DataStructure dataStructure;
@@ -397,7 +402,7 @@ static DataStructure CreateFeatureOutputDataStructure(FeatureOutputGeometry geom
  * @return
  * Shared output stores for behavior checks.
  */
-static ObservedFeatureOutputs AddObservedFeatureOutputs(DataStructure& dataStructure, bool rejectScalarWrites)
+ObservedFeatureOutputs AddObservedFeatureOutputs(DataStructure& dataStructure, bool rejectScalarWrites)
 {
   auto& featureData = GetRequiredDataRef<AttributeMatrix>(dataStructure, k_FeatureAMPath);
   const usize numFeatures = featureData.getNumberOfTuples();
@@ -419,7 +424,7 @@ static ObservedFeatureOutputs AddObservedFeatureOutputs(DataStructure& dataStruc
  * @return The scanline
  * execution result.
  */
-static Result<> RunFeatureOutputScanline(DataStructure& dataStructure, const std::atomic_bool& shouldCancel)
+Result<> RunFeatureOutputScanline(DataStructure& dataStructure, const std::atomic_bool& shouldCancel)
 {
   ComputeFeatureSizesInputValues inputValues;
   inputValues.equivalent_diameters_name = k_EquivalentDiametersName;
@@ -439,7 +444,7 @@ static Result<> RunFeatureOutputScanline(DataStructure& dataStructure, const std
  *
  * @param[in] numFeatures Feature count.
  */
-static void ValidateFeatureOutputFixture(const DataStructure& dataStructure, FeatureOutputGeometry geometryKind, usize numFeatures)
+void ValidateFeatureOutputFixture(const DataStructure& dataStructure, FeatureOutputGeometry geometryKind, usize numFeatures)
 {
   const auto& numElements = GetRequiredDataRef<Int32ArrayType>(dataStructure, k_NumElementsPath);
   const auto& volumes = GetRequiredDataRef<Float32ArrayType>(dataStructure, k_VolumesPath);
@@ -499,7 +504,7 @@ static void ValidateFeatureOutputFixture(const DataStructure& dataStructure, Fea
  * @brief Creates a two-dimensional ImageGeom feature fixture.
  * @return The populated DataStructure.
  */
-static DataStructure Create2DImageDataStructure()
+DataStructure Create2DImageDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
@@ -541,7 +546,7 @@ static DataStructure Create2DImageDataStructure()
  * @brief Compares two-dimensional feature sizes with analytical values.
  * @param dataStructure Contains the generated size arrays.
  */
-static void Validate2DImageDataStructure(const DataStructure& dataStructure)
+void Validate2DImageDataStructure(const DataStructure& dataStructure)
 {
   // The following values are the analytical outputs.
   // One cell has area 2.02.
@@ -566,7 +571,7 @@ static void Validate2DImageDataStructure(const DataStructure& dataStructure)
  * @brief Creates a three-dimensional ImageGeom feature fixture.
  * @return The populated DataStructure.
  */
-static DataStructure Create3DImageDataStructure()
+DataStructure Create3DImageDataStructure()
 {
   DataStructure dataStructure = {};
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
@@ -632,7 +637,7 @@ static DataStructure Create3DImageDataStructure()
  * @brief Compares three-dimensional ImageGeom feature sizes with analytical values.
  * @param dataStructure Contains the generated size arrays.
  */
-static void Validate3DImageDataStructure(const DataStructure& dataStructure)
+void Validate3DImageDataStructure(const DataStructure& dataStructure)
 {
   // The following values are the analytical outputs.
   // One cell has volume 2.268.
@@ -657,7 +662,7 @@ static void Validate3DImageDataStructure(const DataStructure& dataStructure)
  * @brief Creates a nonuniform RectGridGeom feature fixture.
  * @return The populated DataStructure.
  */
-static DataStructure CreateRectGridDataStructure()
+DataStructure CreateRectGridDataStructure()
 {
   DataStructure dataStructure = {};
   RectGridGeom* rectGridGeomPtr = RectGridGeom::Create(dataStructure, k_ImageGeomName);
@@ -736,7 +741,7 @@ static DataStructure CreateRectGridDataStructure()
  * @brief Compares RectGridGeom feature sizes with analytical values.
  * @param dataStructure Contains the generated size arrays.
  */
-static void ValidateRectGridDataStructure(const DataStructure& dataStructure)
+void ValidateRectGridDataStructure(const DataStructure& dataStructure)
 {
   // The following values are the analytical outputs.
   // Feature element counts are 0 39 15 10.
@@ -755,6 +760,7 @@ static void ValidateRectGridDataStructure(const DataStructure& dataStructure)
   REQUIRE(equivalentDiameters.getValue(2) == Approx(8.7640428f).epsilon(k_RelativeTolerance));
   REQUIRE(equivalentDiameters.getValue(3) == Approx(3.0668866f).epsilon(k_RelativeTolerance));
 }
+} // namespace
 } // namespace test
 
 TEST_CASE("SimplnxCore::ComputeFeatureSizesScanline: bounded output writes", "[SimplnxCore][ComputeFeatureSizes][ScanlineOutput]")

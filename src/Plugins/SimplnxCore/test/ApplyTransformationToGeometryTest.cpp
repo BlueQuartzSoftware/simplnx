@@ -288,7 +288,9 @@ const std::string k_SharedVertexListName("SharedVertexList");
 
 const int32 k_CellAttrMatrixUnusedWarning = -5555;
 
-static void CompareImageGeometries(const DataStructure& dataStructure, const ImageGeom& exemplaryGeom, const ImageGeom& calculatedGeom, const std::string& exemplaryDataName)
+namespace
+{
+void CompareImageGeometries(const DataStructure& dataStructure, const ImageGeom& exemplaryGeom, const ImageGeom& calculatedGeom, const std::string& exemplaryDataName)
 {
   unit_test::CompareImageGeometry(&exemplaryGeom, &calculatedGeom);
 
@@ -304,6 +306,7 @@ static void CompareImageGeometries(const DataStructure& dataStructure, const Ima
   const auto& calculatedData = dataStructure.getDataRefAs<IDataArray>(calculatedPath);
   unit_test::CompareDataArrays<int32>(exemplarData, calculatedData);
 }
+} // namespace
 
 } // namespace apply_transformation_to_geometry
 

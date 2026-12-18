@@ -190,9 +190,11 @@ private:
   uint64 m_PreviousReserved = 0;
 };
 
+namespace
+{
 // Build an ImageGeom + Cell Data AM (with FeatureIds) + empty Feature Data AM sized to numFeatures.
 // featureIds are supplied in row-major (z, y, x) order.
-inline static Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<float32, 3> spacing, std::array<float32, 3> origin, usize numFeatures, const std::vector<int32>& featureIdValues)
+inline Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<float32, 3> spacing, std::array<float32, 3> origin, usize numFeatures, const std::vector<int32>& featureIdValues)
 {
   Scaffold s;
   auto* imageGeomPtr = ImageGeom::Create(s.ds, k_GeomName);
@@ -220,7 +222,7 @@ inline static Scaffold Build(usize dimX, usize dimY, usize dimZ, std::array<floa
   return s;
 }
 
-inline static Arguments MakeArguments(const Scaffold& s, bool isPeriodic)
+inline Arguments MakeArguments(const Scaffold& s, bool isPeriodic)
 {
   Arguments args;
   args.insertOrAssign(ComputeFeatureCentroidsFilter::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(s.geom_path));
@@ -231,8 +233,8 @@ inline static Arguments MakeArguments(const Scaffold& s, bool isPeriodic)
   return args;
 }
 
-inline static std::shared_ptr<CentroidsObservedReadStore> ObserveIds(Scaffold& s, const std::vector<int32>& values, usize failOnRead = 0, std::atomic_bool* cancelAfterRead = nullptr,
-                                                                     usize cancelOnRead = 0, usize warnOnRead = 0)
+inline std::shared_ptr<CentroidsObservedReadStore> ObserveIds(Scaffold& s, const std::vector<int32>& values, usize failOnRead = 0, std::atomic_bool* cancelAfterRead = nullptr, usize cancelOnRead = 0,
+                                                              usize warnOnRead = 0)
 {
   auto observed = std::make_shared<CentroidsObservedReadStore>(ShapeType{values.size()}, failOnRead, cancelAfterRead, cancelOnRead, warnOnRead);
   for(usize index = 0; index < values.size(); index++)
@@ -245,10 +247,13 @@ inline static std::shared_ptr<CentroidsObservedReadStore> ObserveIds(Scaffold& s
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   return observed;
 }
+} // namespace
 
 constexpr float32 k_UnpublishedSentinel = -123.25F;
 
-inline static void PrepareSentinelOutput(Scaffold& s, usize featureCount)
+namespace
+{
+inline void PrepareSentinelOutput(Scaffold& s, usize featureCount)
 {
   REQUIRE_NOTHROW(s.ds.getDataRefAs<AttributeMatrix>(s.feature_am_path));
   const auto& featureAM = s.ds.getDataRefAs<AttributeMatrix>(s.feature_am_path);
@@ -260,7 +265,7 @@ inline static void PrepareSentinelOutput(Scaffold& s, usize featureCount)
   }
 }
 
-inline static Result<> RunDirect(Scaffold& s, const std::atomic_bool& cancel)
+inline Result<> RunDirect(Scaffold& s, const std::atomic_bool& cancel)
 {
   ComputeFeatureCentroidsInputValues inputs;
   inputs.feature_ids_array_path = s.feature_ids_path;
@@ -272,7 +277,7 @@ inline static Result<> RunDirect(Scaffold& s, const std::atomic_bool& cancel)
   return ComputeFeatureCentroids(s.ds, handler, cancel, &inputs)();
 }
 
-inline static void RequireUnpublished(const Scaffold& s)
+inline void RequireUnpublished(const Scaffold& s)
 {
   REQUIRE_NOTHROW(s.ds.getDataRefAs<Float32ArrayType>(s.centroids_path));
   const auto& output = s.ds.getDataRefAs<Float32ArrayType>(s.centroids_path);
@@ -282,7 +287,7 @@ inline static void RequireUnpublished(const Scaffold& s)
   }
 }
 
-inline static std::vector<int32> PopulationIds(const std::vector<usize>& populations, usize rows)
+inline std::vector<int32> PopulationIds(const std::vector<usize>& populations, usize rows)
 {
   std::vector<int32> ids(populations.size() * rows, 2);
   for(usize y = 0; y < rows; y++)
@@ -300,8 +305,8 @@ inline static std::vector<int32> PopulationIds(const std::vector<usize>& populat
 
 // Independent test oracle: sort occupied integer coordinates to find the seam,
 // then average every original voxel coordinate so repeated cells retain weight.
-inline static std::vector<float32> SortedCoordinateOracle(const std::array<usize, 3>& dims, const std::vector<int32>& ids, usize features, const std::array<float32, 3>& origin,
-                                                          const std::array<float32, 3>& spacing, bool periodic)
+inline std::vector<float32> SortedCoordinateOracle(const std::array<usize, 3>& dims, const std::vector<int32>& ids, usize features, const std::array<float32, 3>& origin,
+                                                   const std::array<float32, 3>& spacing, bool periodic)
 {
   std::vector<float32> expected(features * 3, 0.0F);
   for(usize feature = 0; feature < features; feature++)
@@ -368,7 +373,7 @@ inline static std::vector<float32> SortedCoordinateOracle(const std::array<usize
 }
 
 // Run the filter and return the flat [numFeatures * 3] Centroids values.
-inline static std::vector<float32> Run(Scaffold& s, bool isPeriodic)
+inline std::vector<float32> Run(Scaffold& s, bool isPeriodic)
 {
   ComputeFeatureCentroidsFilter filter;
   Arguments args = MakeArguments(s, isPeriodic);
@@ -389,12 +394,13 @@ inline static std::vector<float32> Run(Scaffold& s, bool isPeriodic)
   return out;
 }
 
-inline static void RequireCentroid(const std::vector<float32>& c, usize featureId, float32 x, float32 y, float32 z, float32 margin = 1.0e-4f)
+inline void RequireCentroid(const std::vector<float32>& c, usize featureId, float32 x, float32 y, float32 z, float32 margin = 1.0e-4f)
 {
   REQUIRE(c[featureId * 3 + 0] == Approx(x).margin(margin));
   REQUIRE(c[featureId * 3 + 1] == Approx(y).margin(margin));
   REQUIRE(c[featureId * 3 + 2] == Approx(z).margin(margin));
 }
+} // namespace
 } // namespace centroid_toy
 
 TEST_CASE("SimplnxCore::ComputeFeatureCentroidsFilter: real HDF5 65536-block tail oracle", "[SimplnxCore][ComputeFeatureCentroidsFilter][.OocStoreContract]")

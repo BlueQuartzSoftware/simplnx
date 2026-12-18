@@ -133,11 +133,10 @@ DataStructure CreateComponentShapeDataStructure()
   (*arrayBPtr)[2] = 40;
   return dataStructure;
 }
-} // namespace
 
 // -----------------------------------------------------------------------------
-static IFilter::ExecuteResult CreateAndExecuteArrayCalculatorFilter(const std::string& equation, const DataPath& calculatedPath, const CalculatorParameter::AngleUnits& units,
-                                                                    DataStructure& dataStructure, ArrayCalculatorFilter& filter, NumericType outputType = NumericType::float64)
+IFilter::ExecuteResult CreateAndExecuteArrayCalculatorFilter(const std::string& equation, const DataPath& calculatedPath, const CalculatorParameter::AngleUnits& units, DataStructure& dataStructure,
+                                                             ArrayCalculatorFilter& filter, NumericType outputType = NumericType::float64)
 {
   Arguments args;
 
@@ -151,8 +150,8 @@ static IFilter::ExecuteResult CreateAndExecuteArrayCalculatorFilter(const std::s
 }
 
 // -----------------------------------------------------------------------------
-static void RunTest(const std::string& equation, const DataPath& targetArrayPath, int32 expectedErrorCondition, CalculatorWarningCode expectedWarningCondition,
-                    const int* expectedNumberOfTuples = nullptr, const double* expectedValue = nullptr, CalculatorParameter::AngleUnits units = CalculatorParameter::AngleUnits::Radians)
+void RunTest(const std::string& equation, const DataPath& targetArrayPath, int32 expectedErrorCondition, CalculatorWarningCode expectedWarningCondition, const int* expectedNumberOfTuples = nullptr,
+             const double* expectedValue = nullptr, CalculatorParameter::AngleUnits units = CalculatorParameter::AngleUnits::Radians)
 {
   std::cout << "  Testing equation: ==>" << equation << "<==" << '\n';
 
@@ -209,7 +208,7 @@ static void RunTest(const std::string& equation, const DataPath& targetArrayPath
 }
 
 // -----------------------------------------------------------------------------
-static void MultiComponentArrayCalculatorTest()
+void MultiComponentArrayCalculatorTest()
 {
   ArrayCalculatorFilter filter;
   DataStructure dataStructure = ::CreateDataStructure();
@@ -336,7 +335,7 @@ static void MultiComponentArrayCalculatorTest()
 }
 
 // -----------------------------------------------------------------------------
-static void SingleComponentArrayCalculatorTest1()
+void SingleComponentArrayCalculatorTest1()
 {
   SECTION("Empty Tests")
   {
@@ -847,7 +846,7 @@ static void SingleComponentArrayCalculatorTest1()
 }
 
 // -----------------------------------------------------------------------------
-static void SingleComponentArrayCalculatorTest2()
+void SingleComponentArrayCalculatorTest2()
 {
   ArrayCalculatorFilter filter;
   DataStructure dataStructure = CreateDataStructure();
@@ -919,6 +918,7 @@ static void SingleComponentArrayCalculatorTest2()
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Filter Execution")
 {

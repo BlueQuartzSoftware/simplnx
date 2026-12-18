@@ -94,7 +94,6 @@ uint32 ExpectedBenchmarkSignal(usize tupleIndex)
 {
   return static_cast<uint32>((tupleIndex * 37ULL + 11ULL) % 8000000ULL);
 }
-} // namespace
 
 /**
  * @brief Writes a comma-separated test file with one header row.
@@ -102,7 +101,7 @@ uint32 ExpectedBenchmarkSignal(usize tupleIndex)
  * @param colValues Row values to repeat for each header.
  * @param headers Column names.
  */
-static void CreateTestDataFile(const fs::path& inputFilePath, nonstd::span<std::string> colValues, const std::vector<std::string>& headers)
+void CreateTestDataFile(const fs::path& inputFilePath, nonstd::span<std::string> colValues, const std::vector<std::string>& headers)
 {
   if(fs::exists(inputFilePath))
   {
@@ -157,9 +156,9 @@ static void CreateTestDataFile(const fs::path& inputFilePath, nonstd::span<std::
  * @param newGroupName Output group name.
  * @return Configured filter arguments.
  */
-static Arguments CreateArguments(const std::string& inputFilePath, usize startImportRow, ReadCSVData::HeaderMode headerMode, usize headersLine, const std::vector<char>& delimiters,
-                                 const std::vector<std::string>& customHeaders, const std::vector<CSVType>& dataTypes, const std::vector<bool>& skippedArrayMask, const ShapeType& tupleDims,
-                                 nonstd::span<std::string> /*values*/, const std::string& newGroupName)
+Arguments CreateArguments(const std::string& inputFilePath, usize startImportRow, ReadCSVData::HeaderMode headerMode, usize headersLine, const std::vector<char>& delimiters,
+                          const std::vector<std::string>& customHeaders, const std::vector<CSVType>& dataTypes, const std::vector<bool>& skippedArrayMask, const ShapeType& tupleDims,
+                          nonstd::span<std::string> /*values*/, const std::string& newGroupName)
 {
   Arguments args;
 
@@ -183,7 +182,7 @@ static Arguments CreateArguments(const std::string& inputFilePath, usize startIm
 
 // Run primitive type cases through the selected algorithm scope.
 template <typename T>
-static void TestCaseTestPrimitives(unit_test::AlgorithmTestScope& scope, nonstd::span<std::string> values)
+void TestCaseTestPrimitives(unit_test::AlgorithmTestScope& scope, nonstd::span<std::string> values)
 {
   INFO(fmt::format("T = {}", DataTypeToString(GetDataType<T>())))
   INFO(fmt::format("Values = {}", values))
@@ -226,7 +225,7 @@ static void TestCaseTestPrimitives(unit_test::AlgorithmTestScope& scope, nonstd:
 }
 
 template <typename T>
-static void TestCaseTestPrimitivesError(unit_test::AlgorithmTestScope& scope, nonstd::span<std::string> values, int32 expectedErrorCode)
+void TestCaseTestPrimitivesError(unit_test::AlgorithmTestScope& scope, nonstd::span<std::string> values, int32 expectedErrorCode)
 {
   INFO(fmt::format("T = {}", DataTypeToString(GetDataType<T>())))
   INFO(fmt::format("Values = {}", values))
@@ -255,9 +254,9 @@ static void TestCaseTestPrimitivesError(unit_test::AlgorithmTestScope& scope, no
   REQUIRE(executeResult.result.errors()[0].code == expectedErrorCode);
 }
 
-static void TestCaseTestImporterDataError(const std::string& inputFilePath, usize startImportRow, ReadCSVData::HeaderMode headerMode, usize headersLine, const std::vector<char>& delimiters,
-                                          const std::vector<std::string>& headers, const std::vector<CSVType>& dataTypes, const std::vector<bool>& skippedArrayMask, const ShapeType& tupleDims,
-                                          nonstd::span<std::string> values, int32 expectedErrorCode)
+void TestCaseTestImporterDataError(const std::string& inputFilePath, usize startImportRow, ReadCSVData::HeaderMode headerMode, usize headersLine, const std::vector<char>& delimiters,
+                                   const std::vector<std::string>& headers, const std::vector<CSVType>& dataTypes, const std::vector<bool>& skippedArrayMask, const ShapeType& tupleDims,
+                                   nonstd::span<std::string> values, int32 expectedErrorCode)
 {
   std::string newGroupName = "New Group";
   ReadCSVFileFilter filter;
@@ -276,6 +275,7 @@ static void TestCaseTestImporterDataError(const std::string& inputFilePath, usiz
     REQUIRE(executeResult.result.errors()[0].code == expectedErrorCode);
   }
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::ReadCSVFileFilter (Case 1): Valid filter execution")
 {

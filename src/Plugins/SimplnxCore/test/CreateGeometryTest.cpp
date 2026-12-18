@@ -25,7 +25,9 @@
 using namespace nx::core;
 namespace fs = std::filesystem;
 
-static void CreateVerticesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
+namespace
+{
+void CreateVerticesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
 {
   Float32ArrayType* verticesArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, name, {144}, {3}, parentId);
   (*verticesArrayPtr)[0] = -0.707107;
@@ -462,7 +464,7 @@ static void CreateVerticesArray(DataStructure& dataStructure, const std::string&
   (*verticesArrayPtr)[431] = 0;
 }
 
-static void CreateEdgesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
+void CreateEdgesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
 {
   IGeometry::MeshIndexArrayType* edgesListArrayPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, name, {264}, {2}, parentId);
   (*edgesListArrayPtr)[0] = 12;
@@ -995,7 +997,7 @@ static void CreateEdgesArray(DataStructure& dataStructure, const std::string& na
   (*edgesListArrayPtr)[527] = 142;
 }
 
-static void CreateTrianglesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
+void CreateTrianglesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
 {
   IGeometry::MeshIndexArrayType* trianglesListArrayPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, name, {242}, {3}, parentId);
   (*trianglesListArrayPtr)[0] = 0;
@@ -1726,7 +1728,7 @@ static void CreateTrianglesArray(DataStructure& dataStructure, const std::string
   (*trianglesListArrayPtr)[725] = 142;
 }
 
-static void CreateQuadsArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
+void CreateQuadsArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
 {
   IGeometry::MeshIndexArrayType* quadsListArrayPtr = unit_test::CreateTestDataArray<IGeometry::MeshIndexType>(dataStructure, name, {121}, {4}, parentId);
   (*quadsListArrayPtr)[0] = 0;
@@ -2215,7 +2217,7 @@ static void CreateQuadsArray(DataStructure& dataStructure, const std::string& na
   (*quadsListArrayPtr)[483] = 142;
 }
 
-static void CreateTetAndVerticesArrays(DataStructure& dataStructure, const std::string& verticesName, const std::string& tetsName, DataObject::IdType parentId)
+void CreateTetAndVerticesArrays(DataStructure& dataStructure, const std::string& verticesName, const std::string& tetsName, DataObject::IdType parentId)
 {
   Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, verticesName, {5}, {3}, parentId);
   (*vertListArrayPtr)[0] = -1;
@@ -2244,7 +2246,7 @@ static void CreateTetAndVerticesArrays(DataStructure& dataStructure, const std::
   (*polyListArrayPtr)[7] = 3;
 }
 
-static void CreateHexAndVerticesArrays(DataStructure& dataStructure, const std::string& verticesName, const std::string& hexsName, DataObject::IdType parentId)
+void CreateHexAndVerticesArrays(DataStructure& dataStructure, const std::string& verticesName, const std::string& hexsName, DataObject::IdType parentId)
 {
   Float32ArrayType* vertListArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, verticesName, {12}, {3}, parentId);
   (*vertListArrayPtr)[0] = -1;
@@ -2302,7 +2304,7 @@ static void CreateHexAndVerticesArrays(DataStructure& dataStructure, const std::
   (*polyListArrayPtr)[15] = 3;
 }
 
-static void CreateIncompatibleVerticesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
+void CreateIncompatibleVerticesArray(DataStructure& dataStructure, const std::string& name, DataObject::IdType parentId)
 {
   Float32ArrayType* verticesArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, name, {2}, {3}, parentId);
   (*verticesArrayPtr)[0] = -0.707107;
@@ -2312,6 +2314,7 @@ static void CreateIncompatibleVerticesArray(DataStructure& dataStructure, const 
   (*verticesArrayPtr)[4] = -0.800541;
   (*verticesArrayPtr)[5] = 0;
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::CreateGeometry: Valid Execution", "[SimplnxCore][CreateGeometry]")
 {

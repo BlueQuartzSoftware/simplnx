@@ -330,11 +330,14 @@ Matrix4fRType GenerateScaleTransformationMatrix(const VectorFloat32ParameterType
   return transformationMatrix;
 }
 
+namespace
+{
 template <class T>
-constexpr static T Square(T value) noexcept
+constexpr T Square(T value) noexcept
 {
   return value * value;
 }
+} // namespace
 
 /**
  * @brief This function will figure out which octant that the interpolation values should be copied from.

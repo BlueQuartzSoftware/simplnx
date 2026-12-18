@@ -34,7 +34,9 @@ namespace fs = std::filesystem;
 using namespace nx::core;
 using namespace nx::core::constants;
 
-static std::array<float, 6> FindMinMaxCoord(IGeometry::SharedVertexListType* vertices, usize numVerts)
+namespace
+{
+std::array<float, 6> FindMinMaxCoord(IGeometry::SharedVertexListType* vertices, usize numVerts)
 {
   std::array<float, 6> minMaxVerts = {std::numeric_limits<float>::max(), std::numeric_limits<float>::min(), std::numeric_limits<float>::max(),
                                       std::numeric_limits<float>::min(), std::numeric_limits<float>::max(), std::numeric_limits<float>::min()};
@@ -59,6 +61,7 @@ static std::array<float, 6> FindMinMaxCoord(IGeometry::SharedVertexListType* ver
 
   return minMaxVerts;
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter", "[DREAM3DReview][PointSampleTriangleGeometryFilter]")
 {

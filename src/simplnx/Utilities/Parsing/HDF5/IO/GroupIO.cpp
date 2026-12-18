@@ -61,7 +61,6 @@ namespace
 {
 constexpr int32 k_AttributeExistenceError = -18801;
 constexpr int32 k_AttributeRemovalError = -18802;
-} // namespace
 
 /**
  * @brief Opens an existing group or creates a missing group.
@@ -70,7 +69,7 @@ constexpr int32 k_AttributeRemovalError = -18802;
  * @return Open group identifier, or a negative HDF5 identifier on failure.
  * @pre The caller does not hold support::ApiLock().
  */
-static IdType GetGroupId(IdType parentId, const std::string& groupName)
+IdType GetGroupId(IdType parentId, const std::string& groupName)
 {
   // Keep the probe and its dependent open or create operation atomic to HDF5 callers.
   std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
@@ -86,6 +85,7 @@ static IdType GetGroupId(IdType parentId, const std::string& groupName)
 
   return H5Gcreate(parentId, groupName.c_str(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
 }
+} // namespace
 
 GroupIO::GroupIO() = default;
 

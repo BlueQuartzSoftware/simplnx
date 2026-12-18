@@ -28,8 +28,10 @@ const DataPath k_DataArrayPath = k_AttributeMatrixPath.createChildPath(k_DataArr
 const size_t k_TupleDim = 2;
 const size_t k_ComponentDim = 2;
 
+namespace
+{
 template <typename T>
-static void CreateDataStructure(DataStructure& dataStructure)
+void CreateDataStructure(DataStructure& dataStructure)
 {
   const std::vector<size_t> tdims = {k_TupleDim};
   AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_AttributeMatrixName, tdims);
@@ -38,7 +40,7 @@ static void CreateDataStructure(DataStructure& dataStructure)
   daPtr->fill(static_cast<T>(0.0));
 }
 
-static Arguments GetArgs(const DataPath& inputArray, DataType type, const std::string& outputArrayName)
+Arguments GetArgs(const DataPath& inputArray, DataType type, const std::string& outputArrayName)
 {
   Arguments args;
 
@@ -50,7 +52,7 @@ static Arguments GetArgs(const DataPath& inputArray, DataType type, const std::s
 }
 
 template <typename T, typename U>
-static void CheckConvertedArray(DataArray<T>* originalDataArray, DataArray<U>* convertedDataArray)
+void CheckConvertedArray(DataArray<T>* originalDataArray, DataArray<U>* convertedDataArray)
 {
   REQUIRE(nullptr != originalDataArray);
   REQUIRE(nullptr != convertedDataArray);
@@ -77,7 +79,7 @@ static void CheckConvertedArray(DataArray<T>* originalDataArray, DataArray<U>* c
 }
 
 template <typename T, typename U>
-static void TestConversion(DataStructure& dataStructure, ConvertDataFilter& filter, const std::string& /*arrayName*/, DataType newType, const std::string& newArrayName, bool checkArray = true)
+void TestConversion(DataStructure& dataStructure, ConvertDataFilter& filter, const std::string& /*arrayName*/, DataType newType, const std::string& newArrayName, bool checkArray = true)
 {
   Arguments args = GetArgs(k_DataArrayPath, newType, newArrayName);
   auto executeResults = filter.execute(dataStructure, args);
@@ -94,7 +96,7 @@ static void TestConversion(DataStructure& dataStructure, ConvertDataFilter& filt
   }
 }
 
-static void TestInt8Signed()
+void TestInt8Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -112,7 +114,7 @@ static void TestInt8Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt8Unsigned()
+void TestInt8Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -127,7 +129,7 @@ static void TestInt8Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt8Signed()
+void TestUInt8Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -145,7 +147,7 @@ static void TestUInt8Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt8Unsigned()
+void TestUInt8Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -160,7 +162,7 @@ static void TestUInt8Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt16Signed()
+void TestInt16Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -178,7 +180,7 @@ static void TestInt16Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt16Unsigned()
+void TestInt16Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -193,7 +195,7 @@ static void TestInt16Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt16Signed()
+void TestUInt16Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -211,7 +213,7 @@ static void TestUInt16Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt16Unsigned()
+void TestUInt16Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -226,7 +228,7 @@ static void TestUInt16Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt32Signed()
+void TestInt32Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -244,7 +246,7 @@ static void TestInt32Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt32Unsigned()
+void TestInt32Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -259,7 +261,7 @@ static void TestInt32Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt32Signed()
+void TestUInt32Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -277,7 +279,7 @@ static void TestUInt32Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt32Unsigned()
+void TestUInt32Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -292,7 +294,7 @@ static void TestUInt32Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt64Signed()
+void TestInt64Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -310,7 +312,7 @@ static void TestInt64Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInt64Unsigned()
+void TestInt64Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -325,7 +327,7 @@ static void TestInt64Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt64Signed()
+void TestUInt64Signed()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -343,7 +345,7 @@ static void TestUInt64Signed()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestUInt64Unsigned()
+void TestUInt64Unsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -358,7 +360,7 @@ static void TestUInt64Unsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestFloat()
+void TestFloat()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -376,7 +378,7 @@ static void TestFloat()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestDouble()
+void TestDouble()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -394,7 +396,7 @@ static void TestDouble()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestBoolSigned()
+void TestBoolSigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -411,7 +413,7 @@ static void TestBoolSigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestBoolUnsigned()
+void TestBoolUnsigned()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -425,7 +427,7 @@ static void TestBoolUnsigned()
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestInvalidDataArray()
+void TestInvalidDataArray()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -436,7 +438,7 @@ static void TestInvalidDataArray()
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResults.result);
 }
 
-static void TestOverwriteArray()
+void TestOverwriteArray()
 {
   ConvertDataFilter filter;
   DataStructure dataStructure;
@@ -446,6 +448,7 @@ static void TestOverwriteArray()
   auto executeResults = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(executeResults.result);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::ConvertData: Valid Execution", "[SimplnxCore][ConvertDataFilter]")
 {

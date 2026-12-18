@@ -667,7 +667,9 @@ const DataPath k_QuatsPath = k_CellDataPath.createChildPath("Quats");
 const DataPath k_PhasesPath = k_CellDataPath.createChildPath("Phases");
 const DataPath k_CrystalStructuresPath = k_GeomPath.createChildPath("Ensemble Data").createChildPath("CrystalStructures");
 
-static void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize dimZ, usize blockSize)
+namespace
+{
+void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize dimZ, usize blockSize)
 {
   const ShapeType cellTupleShape = {dimZ, dimY, dimX};
   const usize sliceSize = dimX * dimY;
@@ -742,6 +744,7 @@ static void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, 
   auto crystalStructuresArrayWriteResult = crystalStructuresArrayPtr->getDataStoreRef().copyFromBuffer(0, nonstd::span<const uint32>(csData.data(), 2));
   SIMPLNX_RESULT_REQUIRE_VALID(crystalStructuresArrayWriteResult);
 }
+} // namespace
 } // namespace noc_ooc_test
 
 TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Generate Test Data", "[OrientationAnalysis][NeighborOrientationCorrelationFilter][.GenerateTestData]")
