@@ -16,6 +16,11 @@ namespace fs = std::filesystem;
 
 using namespace nx::core;
 
+namespace
+{
+constexpr int32 k_FeatureTupleCountMismatch = -8328;
+} // namespace
+
 namespace nx::core
 {
 //------------------------------------------------------------------------------
@@ -116,6 +121,13 @@ IFilter::UniquePointerType ComputeGBPDMetricBasedFilter::clone() const
 IFilter::PreflightResult ComputeGBPDMetricBasedFilter::preflightImpl(const DataStructure& dataStructure, const Arguments& filterArgs, const MessageHandler& /*messageHandler*/,
                                                                      const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
+  // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
+  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
+     !tupleCountResult)
+  {
+    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+  }
+
   auto pPhaseOfInterestValue = filterArgs.value<int32>(k_PhaseOfInterest_Key);
   auto pNumSamplePtsValue = filterArgs.value<int32>(k_NumSamplPts_Key);
   auto pDistOutputFileValue = filterArgs.value<FileSystemPathParameter::ValueType>(k_DistOutputFile_Key);
