@@ -27,6 +27,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
+#include "simplnx/Filter/Actions/CreateAttributeMatrixAction.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -3502,4 +3503,14 @@ TEST_CASE("DataStructure makePath rejects groups below an Attribute Matrix", "[D
   REQUIRE_FALSE(dataStructure.containsData(path));
   REQUIRE_FALSE(dataStructure.containsData(path.getParent()));
   REQUIRE(dataStructure.getDataAs<AttributeMatrix>(DataPath({"Image", "Cell Data"})) == cellDataPtr);
+}
+
+TEST_CASE("simplnx::CreateAttributeMatrixAction: reject a nested Attribute Matrix", "[simplnx][CreateAttributeMatrixAction]")
+{
+  DataStructure dataStructure;
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {2}) != nullptr);
+  const CreateAttributeMatrixAction action(DataPath({"Parent", "Child"}), {2});
+  const auto result = action.apply(dataStructure, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().front().code == -5207);
 }
