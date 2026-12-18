@@ -56,7 +56,8 @@ Parameters ConvertColorToGrayScaleFilter::parameters() const
   params.insertLinkableParameter(std::make_unique<ChoicesParameter>(k_ConversionAlgorithm_Key, "Conversion Algorithm", "Which method to use when flattening the RGB array", 0,
                                                                     ChoicesParameter::ChoicesType{"Luminosity", "Average", "Lightness", "SingleChannel"}));
   params.insert(std::make_unique<VectorFloat32ParameterType>(k_ColorWeights_Key, "Color Weighting", "The weightings for each R|G|B component when using the luminosity conversion algorithm",
-                                                             std::vector<float32>{0.2125F, 0.7154F, 0.0721F}, std::vector<std::string>{"Red", "Green", "Blue"}));
+                                                             std::vector<float32>{0.2125F, 0.7154F, 0.0721F}, std::vector<std::string>{"Red", "Green", "Blue"},
+                                                             VectorFloat32ParameterType::BoundsType::NonNegative()));
   params.insert(std::make_unique<Int32ParameterType>(k_ColorChannel_Key, "Color Channel", "The specific R|G|B channel to use as the GrayScale values", 0));
   params.linkParameters(k_ConversionAlgorithm_Key, k_ColorWeights_Key, std::make_any<ChoicesParameter::ValueType>(0));
   params.linkParameters(k_ConversionAlgorithm_Key, k_ColorChannel_Key, std::make_any<ChoicesParameter::ValueType>(3));
@@ -93,7 +94,18 @@ IFilter::PreflightResult ConvertColorToGrayScaleFilter::preflightImpl(const Data
   inputValues.color_channel = filterArgs.value<int32>(k_ColorChannel_Key);
   inputValues.input_data_array_paths = filterArgs.value<MultiArraySelectionParameter::ValueType>(k_InputDataArrayPath_Key);
   inputValues.output_array_prefix = filterArgs.value<StringParameter::ValueType>(k_OutputArrayPrefix_Key);
-  return PreflightColorToGrayScaleFromFilter(dataStructure, inputValues);
+  if(inputValues.conversion_algorithm == static_cast<ChoicesParameter::ValueType>(ConvertColorToGrayScale::ConversionType::Luminosity))
+  {
+    auto weightsResult = PreflightLuminosityWeights(inputValues.color_weights);
+    if(weightsResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(weightsResult))};
+    }
+    auto result = PreflightColorToGrayScale(dataStructure, inputValues);
+    result.output_values = std::move(weightsResult.value());
+    return result;
+  }
+  return PreflightColorToGrayScale(dataStructure, inputValues);
 }
 
 //------------------------------------------------------------------------------
@@ -119,12 +131,7 @@ Result<> ConvertColorToGrayScaleFilter::executeImpl(DataStructure& dataStructure
     inputValues.output_data_array_paths.push_back(outputDataArrayPath);
   }
 
-  auto result = ConvertColorToGrayScaleArrays(dataStructure, inputValues, messageHandler, shouldCancel);
-  if(shouldCancel && result.valid())
-  {
-    return MergeResults(std::move(result), MakeErrorResult(-1, "Filter cancelled"));
-  }
-  return result;
+  return ConvertColorToGrayScaleArrays(dataStructure, inputValues, messageHandler, shouldCancel);
 }
 } // namespace nx::core
 

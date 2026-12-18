@@ -31,6 +31,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <any>
 #include <array>
 #include <atomic>
@@ -429,13 +430,12 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: grayscale conversion", "[
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: reports clipped grayscale values", "[NXImageProcessing][ImportFijiMontageFilter]")
+TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: normalizes grayscale weights", "[NXImageProcessing][ImportFijiMontageFilter]")
 {
-  unit_test::LoadPlugins();
   const bool cancelAfterFirstImage = GENERATE(false, true);
   const fs::path dir = FijiOutputDir();
-  WriteRgbTile(dir / "clip_a.png", 3, 2, 255, 255, 255);
-  WriteRgbTile(dir / "clip_b.png", 3, 2, 255, 255, 255);
+  WriteRgbTile(dir / "clip_a.png", 3, 2, 200, 100, 0);
+  WriteRgbTile(dir / "clip_b.png", 3, 2, 200, 100, 0);
   const fs::path cfg = dir / "TileConfiguration_clip.txt";
   WriteConfig(cfg, {"dim = 2", "# Define the image coordinates", "clip_a.png; ; (0.0, 0.0)", "clip_b.png; ; (3.0, 0.0)"});
 
@@ -443,44 +443,114 @@ TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: reports clipped grayscale
   DataStructure dataStructure;
   Arguments args = MakeFijiArgs(cfg, true, false, {0.0F, 0.0F, 0.0F});
   args.insertOrAssign(ImportFijiMontageFilter::k_ConvertToGrayScale_Key, std::make_any<bool>(true));
-  args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{0.4F, 0.4F, 0.21F}));
+  args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::make_any<VectorFloat32ParameterType::ValueType>(std::vector<float32>{2.0F, 7.0F, 1.0F}));
 
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-  std::atomic_bool cancel = false;
-  usize arraysStarted = 0;
-  IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
-    if(cancelAfterFirstImage && message.message.starts_with("Converting data") && ++arraysStarted == 2)
-    {
-      cancel = true;
-    }
-  }};
-  auto execution = filter.execute(dataStructure, args, nullptr, handler, cancel);
-  if(cancelAfterFirstImage)
+  CHECK(std::ranges::any_of(preflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+
+  SECTION("All-zero weights fail for RGB tiles")
   {
-    SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
-    REQUIRE(execution.result.errors().size() == 1);
-    CHECK(execution.result.errors()[0].code == -1);
-    REQUIRE(execution.result.warnings().size() == 1);
-    CHECK(execution.result.warnings()[0].message.find("clipped 6 value") != std::string::npos);
-    CHECK(execution.result.warnings()[0].message.find("completed output only") != std::string::npos);
+    args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::vector<float32>{0.0F, 0.0F, 0.0F});
+    auto zeroPreflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(zeroPreflight.output_actions);
+    CHECK(zeroPreflight.output_actions.errors().front().code == -10715);
     return;
   }
-  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
-  REQUIRE(execution.result.warnings().size() == 1);
-  CHECK(execution.result.warnings()[0].message.find("clipped 12 value") != std::string::npos);
-
-  for(const auto& tile : {"Mosaic-clip_a", "Mosaic-clip_b"})
+  SECTION("Default weights do not add a normalization value")
   {
-    const DataPath path({"Zen DataGroup", tile, "Tile Data", "Image"});
-    REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
-    const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(path);
-    REQUIRE(gray.getNumberOfTuples() == 6);
-    for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+    args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::vector<float32>{0.2125F, 0.7154F, 0.0721F});
+    auto defaultPreflight = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(defaultPreflight.output_actions);
+    CHECK(std::ranges::none_of(defaultPreflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+    return;
+  }
+  SECTION("Conversion uses the normalized values")
+  {
+    std::atomic_bool cancel = false;
+    usize arraysStarted = 0;
+    IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+      if(cancelAfterFirstImage && message.message.starts_with("Converting data") && ++arraysStarted == 2)
+      {
+        cancel = true;
+      }
+    }};
+    auto execution = filter.execute(dataStructure, args, nullptr, handler, cancel);
+    if(cancelAfterFirstImage)
     {
-      CHECK(gray[index] == 255);
+      SIMPLNX_RESULT_REQUIRE_INVALID(execution.result);
+      REQUIRE(execution.result.errors().size() == 1);
+      CHECK(execution.result.errors()[0].code == -1);
+      CHECK(execution.result.warnings().empty());
+      return;
+    }
+    SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+    CHECK(execution.result.warnings().empty());
+
+    for(const auto& tile : {"Mosaic-clip_a", "Mosaic-clip_b"})
+    {
+      const DataPath path({"Zen DataGroup", tile, "Tile Data", "Image"});
+      REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(path));
+      const auto& gray = dataStructure.getDataRefAs<UInt8ArrayType>(path);
+      REQUIRE(gray.getNumberOfTuples() == 6);
+      for(usize index = 0; index < gray.getNumberOfTuples(); index++)
+      {
+        CHECK(gray[index] == 110);
+      }
     }
   }
+}
+
+TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: unused zero grayscale weights are ignored", "[NXImageProcessing][ImportFijiMontageFilter]")
+{
+  const bool convertToGrayscale = GENERATE(false, true);
+  const fs::path dir = FijiOutputDir();
+  WriteGrayTile(dir / "zero_gray.png", 2, 2, 73);
+  const fs::path cfg = dir / "TileConfiguration_zero_gray.txt";
+  WriteConfig(cfg, {"dim = 2", "# Define the image coordinates", "zero_gray.png; ; (0.0, 0.0)"});
+
+  ImportFijiMontageFilter filter;
+  DataStructure dataStructure;
+  Arguments args = MakeFijiArgs(cfg, true, false, {0.0F, 0.0F, 0.0F});
+  args.insertOrAssign(ImportFijiMontageFilter::k_ConvertToGrayScale_Key, convertToGrayscale);
+  args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::vector<float32>{0.0F, 0.0F, 0.0F});
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  CHECK(std::ranges::none_of(preflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+  auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+  const DataPath outputPath({"Zen DataGroup", "Mosaic-zero_gray", "Tile Data", "Image"});
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
+  const auto& data = dataStructure.getDataRefAs<UInt8ArrayType>(outputPath);
+  REQUIRE(data.getNumberOfTuples() == 4);
+  CHECK(data[0] == 73);
+}
+
+TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: zero weights are ignored for non-uint8 RGB tiles", "[NXImageProcessing][ImportFijiMontageFilter]")
+{
+  const fs::path dir = FijiOutputDir();
+  WriteRgbTile(dir / "zero_rgb.png", 2, 2, 200, 100, 0);
+  const fs::path cfg = dir / "TileConfiguration_zero_rgb.txt";
+  WriteConfig(cfg, {"dim = 2", "# Define the image coordinates", "zero_rgb.png; ; (0.0, 0.0)"});
+
+  ImportFijiMontageFilter filter;
+  DataStructure dataStructure;
+  Arguments args = MakeFijiArgs(cfg, true, false, {0.0F, 0.0F, 0.0F});
+  args.insertOrAssign(ImportFijiMontageFilter::k_ConvertToGrayScale_Key, true);
+  args.insertOrAssign(ImportFijiMontageFilter::k_ColorWeights_Key, std::vector<float32>{0.0F, 0.0F, 0.0F});
+  args.insertOrAssign(ImportFijiMontageFilter::k_ChangeDataType_Key, true);
+  args.insertOrAssign(ImportFijiMontageFilter::k_ImageDataType_Key, ChoicesParameter::ValueType{1});
+  auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  CHECK(std::ranges::none_of(preflight.output_values, [](const auto& value) { return value.name == "Normalized Color Weighting"; }));
+  auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
+  const DataPath outputPath({"Zen DataGroup", "Mosaic-zero_rgb", "Tile Data", "Image"});
+  const auto& data = dataStructure.getDataRefAs<UInt16ArrayType>(outputPath);
+  REQUIRE(data.getNumberOfComponents() == 3);
+  CHECK(data[0] == 200 * 257);
+  CHECK(data[1] == 100 * 257);
+  CHECK(data[2] == 0);
 }
 
 TEST_CASE("NXImageProcessing::ImportFijiMontageFilter: set image data type (uint8 -> uint16)", "[NXImageProcessing][ImportFijiMontageFilter]")

@@ -76,7 +76,7 @@ public:
 
   /**
    * @brief Converts selected RGB arrays to grayscale arrays.
-   * @return Error for invalid options, unequal path counts, or a conversion failure. Reports clipped values in a warning.
+   * @return Error for unequal path counts or a conversion failure.
    *
    * The Direct path does not test cancellation within an array. The Scanline path checks before each chunk.
    */
@@ -95,50 +95,30 @@ private:
  * @brief Plans grayscale output arrays without a plugin dependency.
  * @param dataStructure Contains the selected input arrays.
  * @param inputValues Contains conversion settings and output naming settings.
+ * @pre Luminosity weights contain exactly three finite, nonnegative values with a positive sum.
  * @return Output actions or a validation error.
  * RGB modes require at least 3 components. Single-channel mode requires a valid component index.
  */
 SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScale(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues);
 
 /**
- * @brief Plans grayscale output after a filter has validated its parameters.
- * @param dataStructure Contains the selected input arrays.
- * @param inputValues Contains conversion settings and output naming settings.
- * @pre Luminosity weights have exactly three finite values, as checked by VectorParameter.
- * @return Output actions or a validation error.
+ * @brief Validates the combined luminosity weights and describes any normalization.
+ * @param weights Contains the red, green, and blue weights.
+ * @pre The weights contain exactly three finite, nonnegative values.
+ * @return A preflight value when normalization is needed, or an error when all weights are zero.
  */
-SIMPLNX_EXPORT IFilter::PreflightResult PreflightColorToGrayScaleFromFilter(const DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues);
+SIMPLNX_EXPORT Result<std::vector<IFilter::PreflightValue>> PreflightLuminosityWeights(const VectorFloat32ParameterType::ValueType& weights);
 
 /**
  * @brief Converts selected arrays without a plugin dependency.
  * @param dataStructure Contains the input and output arrays.
- * @param inputValues Contains conversion settings and array paths.
+ * @param inputValues Contains validated conversion settings and array paths.
  * @param messageHandler Receives algorithm messages.
  * @param shouldCancel Stops conversion when the value is true.
- * @return An error for invalid options, unequal path counts, or a data-store failure. Reports clipped values in a warning.
+ * @pre Luminosity weights contain three finite, nonnegative values with a positive sum.
+ * @return An error for unequal path counts or a data-store failure.
  */
 SIMPLNX_EXPORT Result<> ConvertColorToGrayScaleArrays(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
                                                       const std::atomic_bool& shouldCancel);
-
-/**
- * @brief Converts arrays and adds the number of clipped values to a caller-owned count.
- * @param dataStructure Contains the input and output arrays.
- * @param inputValues Contains validated conversion settings and array paths.
- * @param messageHandler Receives algorithm messages.
- * @param shouldCancel Stops conversion when true.
- * @param clippedCount Receives the count from completed output, added to its existing value.
- * @return A conversion or data-store error.
- */
-SIMPLNX_EXPORT Result<> ConvertColorToGrayScaleArraysWithCount(DataStructure& dataStructure, const ConvertColorToGrayScaleInputValues& inputValues, const IFilter::MessageHandler& messageHandler,
-                                                               const std::atomic_bool& shouldCancel, usize& clippedCount);
-
-/**
- * @brief Adds one clipping warning to a conversion result when needed.
- * @param result Receives the warning.
- * @param clippedCount Number of completed output values clipped to UInt8.
- * @param partial True when processing stopped before completion.
- * @return The supplied result and any clipping warning.
- */
-SIMPLNX_EXPORT Result<> ReportGrayScaleClipping(Result<> result, usize clippedCount, bool partial);
 
 } // namespace nx::core
