@@ -32,7 +32,7 @@ The filter counts cells with an integer and calculates these three statistics in
 
 **Standard Deviation** uses the population formula. The filter divides the sum of squared differences from the mean by the number of cells, then takes the square root. It uses the Float64 mean even if you do not request a Mean array. The results have the same units as the input values.
 
-The filter uses compensated summation for floating-point inputs and for squared differences. This reduces rounding error when adding values of different magnitudes. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Large integer totals can lose precision, and small differences between large values can be lost. Extreme Float64 inputs can also overflow an intermediate sum or squared difference.
+The filter uses compensated summation for Int32, Int64 and floating-point inputs and for all squared differences. This reduces rounding error when large positive and negative values cancel. Float64 cannot distinguish every integer above 2⁵³ in magnitude. Compensation cannot recover differences lost when converting individual values to Float64. Large totals can still round, and extreme Float64 inputs can overflow an intermediate sum or squared difference.
 
 Each result is stored independently as Float32. The stored value can round, underflow to zero or overflow to positive or negative infinity without a warning. For example, two values of `2e38` give an infinite Float32 sum, but the mean remains approximately `2e38` and the standard deviation is zero. NaN and infinity can propagate through the calculation. Check downstream thresholds when comparing results from different versions.
 
@@ -46,7 +46,7 @@ Each result is stored independently as Float32. The stored value can round, unde
 
 When you request **Summation**, **Mean** or **Standard Deviation**, the filter counts the cells in each box and calculates the sum, minimum and maximum in one pass.
 
-**Standard Deviation** normally requires a second pass through the cells. If the minimum, maximum and calculated mean are equal and finite, the filter writes zero without reading those cells again. This can reduce disk reads for uniform regions. The filter uses the same calculation in memory and on disk.
+**Standard Deviation** normally requires a second pass through the cells. For a nonempty box, the filter compares the minimum and maximum in the input type. If they are equal and the Float64 mean is finite, the filter writes zero without reading the cells again. This gives a uniform box zero deviation even when the mean rounds slightly. A nonfinite mean disables this shortcut. The filter uses the same calculation in memory and on disk.
 
 % Auto generated parameter table will be inserted here
 

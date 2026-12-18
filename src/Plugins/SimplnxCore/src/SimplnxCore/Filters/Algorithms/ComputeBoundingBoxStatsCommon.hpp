@@ -13,7 +13,7 @@
 namespace nx::core::bounding_box_stats
 {
 /**
- * @brief Accumulates a single box in Float64, compensating floating-point inputs and all squared deviations.
+ * @brief Accumulates a box in Float64, compensating Int32, Int64 and floating-point sums and all squared deviations.
  * @tparam T Original cell type.
  * @tparam SquaredDeviation True when adding squared differences from the mean in the second pass.
  */
@@ -31,12 +31,12 @@ public:
       // Both addends are nonnegative, so Neumaier's larger-magnitude term is simply the larger value.
       m_Correction += (std::max(m_Sum, term) - next) + std::min(m_Sum, term);
     }
-    else if constexpr(std::is_floating_point_v<T>)
+    else if constexpr(std::is_floating_point_v<T> || std::is_same_v<T, int32> || std::is_same_v<T, int64>)
     {
-      // A nonfinite sum already carries the IEEE result. Avoid inf - inf in the correction.
-      if(magnitude(next) <= std::numeric_limits<float64>::max())
+      // Large signed partial sums can lose a small term before cancellation. Only floating inputs can give a nonfinite sum.
+      if(std::is_integral_v<T> || Magnitude(next) <= std::numeric_limits<float64>::max())
       {
-        m_Correction += magnitude(m_Sum) >= magnitude(term) ? (m_Sum - next) + term : (term - next) + m_Sum;
+        m_Correction += Magnitude(m_Sum) >= Magnitude(term) ? (m_Sum - next) + term : (term - next) + m_Sum;
       }
     }
     m_Sum = next;
@@ -48,7 +48,7 @@ public:
   }
 
 private:
-  static float64 magnitude(float64 value)
+  static float64 Magnitude(float64 value)
   {
     if constexpr(SquaredDeviation)
     {
@@ -73,16 +73,19 @@ struct StatsCache
   usize count = 0;
   float64 summation_value = 0;
 
-  /// @pre The box contains at least one cell.
+  /// @brief Returns the arithmetic mean in Float64.
+  /// @pre The box contains at least one cell and its sum was collected.
   [[nodiscard]] float64 mean() const
   {
     return summation_value / static_cast<float64>(count);
   }
 
-  /// Equal extrema alone can hide NaNs. Only skip the pass if every subtraction would give zero.
-  [[nodiscard]] bool hasZeroDeviation(float64 boxMean) const
+  /// @brief Returns whether the box has a constant value and a finite mean.
+  /// Equal extrema can hide NaNs, so a nonfinite mean requires the second pass.
+  /// @pre The box is nonempty and boxMean is its Float64 mean.
+  [[nodiscard]] bool canSkipDeviationPass(float64 boxMean) const
   {
-    return min_value == max_value && std::isfinite(boxMean) && static_cast<float64>(min_value) == boxMean;
+    return min_value == max_value && std::isfinite(boxMean);
   }
 };
 
@@ -94,7 +97,7 @@ struct CompleteStatsCache : StatsCache<T>
   usize unique_val_count = 0;
 };
 
-/** @brief Second pass over cells of type T, using the unrounded mean even when Mean is not an output. */
+/** @brief Computes population standard deviation using the Float64 mean, even when Mean is not an output. */
 template <typename T>
 class PopulationDeviation
 {
