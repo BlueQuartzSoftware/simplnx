@@ -29,6 +29,8 @@ using namespace nx::core;
 
 namespace
 {
+constexpr int32 k_CellPhaseOutOfRange = -50030;
+
 // A malformed literal fails to compile: the dereference runs in a constant expression.
 constexpr Uuid k_SimplnxCorePluginId = *Uuid::FromString("05cc618b-781f-4ac0-b9ac-43f26ce1854f");
 constexpr Uuid k_RotateSampleRefFrameFilterId = *Uuid::FromString("d2451dc1-a5a1-4ac2-a64d-7991669dcffc");
@@ -194,7 +196,6 @@ nx::core::Result<> CopyData(nx::core::DataStructure& dataStructure, H5EbsdReader
  * @param intArrayNames Candidate integer arrays.
  * @return Phase, EbsdLib load, or destination store errors.
  * @pre Dimension products fit usize and destination arrays match the selected volume.
- * @pre Cell phase IDs index the crystal-structure array when Oxford correction applies.
  *
  * EbsdLib materializes selected source arrays. Destination writes stop after
  * the first store error.
@@ -258,6 +259,20 @@ nx::core::Result<> LoadEbsdData(const nx::core::ReadH5EbsdInputValues* mInputVal
   auto& xtalData = dataStructure.getDataRefAs<nx::core::UInt32ArrayType>(xtalDataPath);
 
   auto* phasePtr = static_cast<int32*>(ebsdReader->getPointerByName(eulerNames[3]));
+  if(manufacturer == ebsdlib::Ctf::Manufacturer && phasePtr != nullptr)
+  {
+    // An HKL cell Phase is an index into the Ensemble arrays, here and in later filters. Check each one before any cell data is written.
+    const usize ensembleTupleCount = xtalData.getNumberOfTuples();
+    for(usize i = 0; i < totalPoints; i++)
+    {
+      if(phasePtr[i] < 0 || static_cast<usize>(phasePtr[i]) >= ensembleTupleCount)
+      {
+        return {nx::core::MakeErrorResult(k_CellPhaseOutOfRange,
+                                          fmt::format("Scan point {} of file '{}' carries phase value {}, which is outside the valid range [0, {}] established by the file's phase definitions.", i,
+                                                      mInputValues->input_file_path, phasePtr[i], ensembleTupleCount - 1))};
+      }
+    }
+  }
   nx::core::DataPath phaseDataPath = cellAttributeMatrixPath.createChildPath(ebsdlib::H5Ebsd::Phases);
   if(selectedArrayNames.find(eulerNames[3]) != selectedArrayNames.end())
   {

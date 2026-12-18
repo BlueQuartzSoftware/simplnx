@@ -1119,3 +1119,45 @@ TEST_CASE("OrientationAnalysis::ReadH5Ebsd: Slice at the largest int32 index", "
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(constants::k_DataContainerPath);
   REQUIRE(imageGeom.getDimensions()[2] == 1);
 }
+
+TEST_CASE("OrientationAnalysis::ReadH5Ebsd: HKL cell Phase range", "[OrientationAnalysis][ReadH5Ebsd]")
+{
+  unit_test::LoadPlugins();
+  const auto inputPath = WriteHexagonalH5EbsdFixture(false, "read_h5ebsd_hkl_cell_phase_range");
+  auto inputFileGuard = MakeScopeGuard([&inputPath]() noexcept {
+    std::error_code errorCode;
+    fs::remove(inputPath, errorCode);
+  });
+  // The fixture defines two phases, so the Ensemble arrays have three tuples and the valid cell Phases are 0, 1 and 2.
+  const int32 invalidPhase = GENERATE(-1, 3);
+  const auto selection = GENERATE(std::vector<std::string>{constants::k_EulerAngles}, std::vector<std::string>{constants::k_Phases});
+  CAPTURE(invalidPhase, selection);
+  {
+    const hid_t fileId = H5Fopen(inputPath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    REQUIRE(fileId >= 0);
+    const H5Support::H5ScopedFileSentinel sentinel(fileId, true);
+    const std::string datasetPath = fmt::format("/0/Data/{}", ebsdlib::Ctf::Phase);
+    REQUIRE(H5Ldelete(fileId, datasetPath.c_str(), H5P_DEFAULT) >= 0);
+    REQUIRE(H5Support::H5Lite::writeVectorDataset<int32>(fileId, datasetPath, {3}, {1, invalidPhase, 0}) >= 0);
+  }
+
+  ReadH5EbsdFileParameter::ValueType input;
+  input.input_file_path = inputPath.string();
+  input.start_slice = 0;
+  input.end_slice = 0;
+  input.euler_representation = ebsdlib::AngleRepresentation::Degrees;
+  input.use_recommended_transform = false;
+  input.selected_array_names = selection;
+  Arguments args;
+  args.insertOrAssign(ReadH5EbsdFilter::k_ReadH5EbsdParameter_Key, std::make_any<ReadH5EbsdFileParameter::ValueType>(input));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CreatedImageGeometryPath_Key, std::make_any<DataPath>(constants::k_DataContainerPath));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellAttributeMatrixName_Key, std::make_any<std::string>(constants::k_CellData));
+  args.insertOrAssign(ReadH5EbsdFilter::k_CellEnsembleAttributeMatrixName_Key, std::make_any<std::string>(constants::k_EnsembleAttributeMatrix));
+  ReadH5EbsdFilter filter;
+  DataStructure dataStructure;
+  const auto preflightResult = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions);
+  const auto result = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors()[0].code == -50030);
+}
