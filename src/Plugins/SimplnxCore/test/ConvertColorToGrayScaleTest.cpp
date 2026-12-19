@@ -241,8 +241,10 @@ const std::vector<std::vector<uint8_t>> k_AlgorithmMap{k_CheckDefaultLuminosityC
                                                        k_CheckGChannelColors,
                                                        k_CheckBChannelColors};
 
+namespace
+{
 //------------------------------------------------------------------------------
-static void SetDataArrayTestValues(UInt8ArrayType* aa)
+void SetDataArrayTestValues(UInt8ArrayType* aa)
 {
   aa->fill(0);
   size_t index = 0;
@@ -253,7 +255,7 @@ static void SetDataArrayTestValues(UInt8ArrayType* aa)
 }
 
 //------------------------------------------------------------------------------
-static VertexGeom* CreateVertexGeometry(DataStructure& dataStructure, const std::vector<size_t>& tDims, const std::vector<size_t>& cDims)
+VertexGeom* CreateVertexGeometry(DataStructure& dataStructure, const std::vector<size_t>& tDims, const std::vector<size_t>& cDims)
 {
   VertexGeom* vertexGeoPtr = VertexGeom::Create(dataStructure, "VertexGeom");
   auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<DataStore<float32>>(dataStructure, "Vertices", tDims, cDims, vertexGeoPtr->getId());
@@ -269,7 +271,7 @@ static VertexGeom* CreateVertexGeometry(DataStructure& dataStructure, const std:
 }
 
 //------------------------------------------------------------------------------
-static void CompareResults(const uint8& algoMapIndex, const DataStructure& dataStructure)
+void CompareResults(const uint8& algoMapIndex, const DataStructure& dataStructure)
 {
   DataPath arrayName({k_MGeomName});
   arrayName = arrayName.createChildPath(k_MOutputArrayPrefix + k_MDataArrayName);
@@ -288,7 +290,7 @@ static void CompareResults(const uint8& algoMapIndex, const DataStructure& dataS
 }
 
 //------------------------------------------------------------------------------
-static void RunTest(const uint8& algoMapIndex, const ConvertColorToGrayScale::ConversionType& algorithm, const std::vector<float32>& colorWeights, const int32& colorChannel, bool shouldFail)
+void RunTest(const uint8& algoMapIndex, const ConvertColorToGrayScale::ConversionType& algorithm, const std::vector<float32>& colorWeights, const int32& colorChannel, bool shouldFail)
 {
   DataStructure dataStruct;
   const std::vector<size_t> tDims{k_NumTuples};
@@ -339,6 +341,7 @@ static void RunTest(const uint8& algoMapIndex, const ConvertColorToGrayScale::Co
 
   unit_test::CheckArraysInheritTupleDims(dataStruct);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::ConvertColorToGrayScale: Valid Execution", "[SimplnxCore][ConvertColorToGrayScaleFilter]")
 {

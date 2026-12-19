@@ -404,6 +404,8 @@ ComputeEuclideanDistMap::ComputeEuclideanDistMap(DataStructure& dataStructure, c
 {
 }
 
+namespace
+{
 /**
  * @brief Computes direct distance maps with full-volume resident buffers.
  * @tparam T Specifies int32 city-block or float32 Euclidean output.
@@ -422,8 +424,7 @@ ComputeEuclideanDistMap::ComputeEuclideanDistMap(DataStructure& dataStructure, c
  * with -1 before seed discovery. Worker tasks publish the first output error through shared state.
  */
 template <typename T>
-static Result<> FindDistanceMap(DataStructure& dataStructure, const ComputeEuclideanDistMapInputValues* inputValues, const std::atomic_bool& shouldCancel,
-                                const IFilter::MessageHandler& messageHandler)
+Result<> FindDistanceMap(DataStructure& dataStructure, const ComputeEuclideanDistMapInputValues* inputValues, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
 {
   using DataArrayType = DataArray<T>;
   using DataStoreType = AbstractDataStore<T>;
@@ -672,6 +673,7 @@ static Result<> FindDistanceMap(DataStructure& dataStructure, const ComputeEucli
   taskRunner.wait();
   return taskResult.takeResult();
 }
+} // namespace
 
 const std::atomic_bool& ComputeEuclideanDistMap::getCancel()
 {

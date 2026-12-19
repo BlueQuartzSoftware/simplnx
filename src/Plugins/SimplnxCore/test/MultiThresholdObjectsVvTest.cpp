@@ -363,7 +363,9 @@ void CheckIntTestDataMultiComponent(const DataStructure& dataStructure, ArrayThr
 namespace multi_threshold_objects_vv
 {
 
-static void CheckExemplar(const DataStructure& dataStructure, const std::array<bool, k_TupleCount>& exemplarMask)
+namespace
+{
+void CheckExemplar(const DataStructure& dataStructure, const std::array<bool, k_TupleCount>& exemplarMask)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -374,6 +376,7 @@ static void CheckExemplar(const DataStructure& dataStructure, const std::array<b
     REQUIRE(thresholdStore[i] == exemplarMask[i]);
   }
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Exemplar Single Thresholds: Int", "[SimplnxCore][MultiThresholdObjectsFilter]")
 {
@@ -509,6 +512,8 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Single Thresholds: Int 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+namespace
+{
 /**
  * @brief Creates a single threshold for the filter to use.
  * @param arrayPath Input DataArray path
@@ -518,8 +523,8 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Single Thresholds: Int 
  * componentIndex Component index of the array to threshold against.
  * unionOperator Union operator to apply on the threshold. Defaults to And
  */
-static std::shared_ptr<ArrayThreshold> CreateArrayThreshold(const DataPath& arrayPath, ArrayThreshold::ComparisonType comparisonType, double value, bool isInverted, int componentIndex,
-                                                            ArrayThreshold::UnionOperator unionOperator = ArrayThreshold::UnionOperator::And)
+std::shared_ptr<ArrayThreshold> CreateArrayThreshold(const DataPath& arrayPath, ArrayThreshold::ComparisonType comparisonType, double value, bool isInverted, int componentIndex,
+                                                     ArrayThreshold::UnionOperator unionOperator = ArrayThreshold::UnionOperator::And)
 {
   auto threshold = std::make_shared<ArrayThreshold>();
   threshold->setArrayPath(arrayPath);
@@ -532,7 +537,7 @@ static std::shared_ptr<ArrayThreshold> CreateArrayThreshold(const DataPath& arra
   return threshold;
 }
 
-static ArrayThresholdSet CreateThresholdSet1()
+ArrayThresholdSet CreateThresholdSet1()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -548,7 +553,7 @@ static ArrayThresholdSet CreateThresholdSet1()
   return thresholdSet;
 }
 
-static bool ExpectedThresholdSet1Mask(usize index, bool inverted)
+bool ExpectedThresholdSet1Mask(usize index, bool inverted)
 {
   bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, index, 2.0, false);
   bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::LessThan, index, 0.025, false);
@@ -562,7 +567,7 @@ static bool ExpectedThresholdSet1Mask(usize index, bool inverted)
   return expected;
 }
 
-static ArrayThresholdSet CreateThresholdSet2()
+ArrayThresholdSet CreateThresholdSet2()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -578,7 +583,7 @@ static ArrayThresholdSet CreateThresholdSet2()
   return thresholdSet;
 }
 
-static bool ExpectedThresholdSet2Mask(usize index, bool inverted)
+bool ExpectedThresholdSet2Mask(usize index, bool inverted)
 {
   bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::Operator_Equal, index, 1.0, false);
   bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::Operator_NotEqual, index, 5.0, false);
@@ -592,7 +597,7 @@ static bool ExpectedThresholdSet2Mask(usize index, bool inverted)
   return expected;
 }
 
-static ArrayThresholdSet CreateThresholdSet3()
+ArrayThresholdSet CreateThresholdSet3()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -604,7 +609,7 @@ static ArrayThresholdSet CreateThresholdSet3()
   return thresholdSet;
 }
 
-static ArrayThresholdSet CreateThresholdSet4()
+ArrayThresholdSet CreateThresholdSet4()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -617,7 +622,7 @@ static ArrayThresholdSet CreateThresholdSet4()
   return thresholdSet;
 }
 
-static ArrayThresholdSet CreateThresholdSet5()
+ArrayThresholdSet CreateThresholdSet5()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -638,7 +643,7 @@ static ArrayThresholdSet CreateThresholdSet5()
  * regardless of input. Every other CreateThresholdSet* helper passes either all leaves or all nested sets, so
  * this shape had no in-repo coverage.
  */
-static ArrayThresholdSet CreateThresholdSet6()
+ArrayThresholdSet CreateThresholdSet6()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -657,7 +662,7 @@ static ArrayThresholdSet CreateThresholdSet6()
  * This is the shape that triggered MultiThresholdObjectsFilter-D2, where inversion of a nested set reversed
  * the tuple order instead of flipping each tuple's value.
  */
-static ArrayThresholdSet CreateThresholdSet7()
+ArrayThresholdSet CreateThresholdSet7()
 {
   ArrayThresholdSet thresholdSet;
 
@@ -672,7 +677,7 @@ static ArrayThresholdSet CreateThresholdSet7()
   return thresholdSet;
 }
 
-static void CheckThresholdSet1(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet1(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -685,7 +690,7 @@ static void CheckThresholdSet1(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet2(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet2(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -698,7 +703,7 @@ static void CheckThresholdSet2(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet3(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet3(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -720,7 +725,7 @@ static void CheckThresholdSet3(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet4(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet4(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -742,7 +747,7 @@ static void CheckThresholdSet4(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet5(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet5(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -764,7 +769,7 @@ static void CheckThresholdSet5(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet6(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet6(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -788,7 +793,7 @@ static void CheckThresholdSet6(DataStructure& dataStructure, bool inverted)
   }
 }
 
-static void CheckThresholdSet7(DataStructure& dataStructure, bool inverted)
+void CheckThresholdSet7(DataStructure& dataStructure, bool inverted)
 {
   const auto* thresholdArrayPtr = dataStructure.getDataAs<BoolArrayType>(k_ThresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -810,6 +815,7 @@ static void CheckThresholdSet7(DataStructure& dataStructure, bool inverted)
     REQUIRE(thresholdStore[i] == expected);
   }
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Threshold Sets", "[SimplnxCore][MultiThresholdObjectsFilter]")
 {
@@ -1079,8 +1085,10 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Invalid Execution - Boolean C
 
 // DataType checks
 
+namespace
+{
 template <typename T>
-static void CheckMaskValues(const DataStructure& dataStructure, const DataPath& thresholdArrayPath)
+void CheckMaskValues(const DataStructure& dataStructure, const DataPath& thresholdArrayPath)
 {
   auto* thresholdArrayPtr = dataStructure.getDataAs<DataArray<T>>(thresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -1103,7 +1111,7 @@ static void CheckMaskValues(const DataStructure& dataStructure, const DataPath& 
 }
 
 template <typename T>
-static void RunMaskTypeFilter(MultiThresholdObjectsFilter& filter, Arguments& args, DataStructure& dataStructure)
+void RunMaskTypeFilter(MultiThresholdObjectsFilter& filter, Arguments& args, DataStructure& dataStructure)
 {
   const auto scenario = GENERATE_COPY(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -1119,6 +1127,7 @@ static void RunMaskTypeFilter(MultiThresholdObjectsFilter& filter, Arguments& ar
 
   CheckMaskValues<T>(dataStructure, k_ThresholdArrayPath);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Execution, Mask DataType", "[SimplnxCore][MultiThresholdObjectsFilter]")
 {
@@ -1216,7 +1225,9 @@ TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Execution, Mask DataTyp
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-static void TestMaskOutputForInputType(Int8AbstractDataStoreType& mask, float64 comparisonValue)
+namespace
+{
+void TestMaskOutputForInputType(Int8AbstractDataStoreType& mask, float64 comparisonValue)
 {
   usize count = mask.size();
   for(usize i = 0; i < count; i++)
@@ -1225,7 +1236,7 @@ static void TestMaskOutputForInputType(Int8AbstractDataStoreType& mask, float64 
     REQUIRE(mask[i] == targetValue);
   }
 }
-static void TestMaskOutputForBoolInputType(Int8AbstractDataStoreType& mask, float64 comparisonValue)
+void TestMaskOutputForBoolInputType(Int8AbstractDataStoreType& mask, float64 comparisonValue)
 {
   usize count = mask.size();
   for(usize i = 0; i < count; i++)
@@ -1234,6 +1245,7 @@ static void TestMaskOutputForBoolInputType(Int8AbstractDataStoreType& mask, floa
     REQUIRE(mask[i] == targetValue);
   }
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::MultiThresholdObjects V&V: Valid Execution, Input Array DataType", "[SimplnxCore][MultiThresholdObjectsFilter]")
 {

@@ -42,10 +42,9 @@ const std::string k_DataArrayName = "Array1";
 const usize k_XDim = 10;
 const usize k_YDim = 5;
 const usize k_ZDim = 1;
-} // namespace
 
 template <typename T>
-static void WriteInvalidFile(const std::string& filePath, std::vector<T> values, char delimiter)
+void WriteInvalidFile(const std::string& filePath, std::vector<T> values, char delimiter)
 {
   std::ofstream data(filePath, std::ios::out /*| std::ios::trunc*/);
   // std::ofstream data(filePath, std::ios::binary);
@@ -64,7 +63,7 @@ static void WriteInvalidFile(const std::string& filePath, std::vector<T> values,
   }
 }
 
-static void WriteFile(const std::string& filePath, char delimiter)
+void WriteFile(const std::string& filePath, char delimiter)
 {
   std::ofstream outfile(filePath.c_str(), std::ios_base::binary);
   int32 index = 0;
@@ -83,7 +82,7 @@ static void WriteFile(const std::string& filePath, char delimiter)
 }
 
 template <typename T>
-static void RunInvalidTest()
+void RunInvalidTest()
 {
   const std::string inputFilePath = fmt::format("{}/TestFile1.txt", unit_test::k_BinaryTestOutputDir);
   ShapeType tupleDims = {10};
@@ -201,7 +200,7 @@ static void RunInvalidTest()
 }
 
 template <typename T>
-static void RunTest(char sep, int delimiter)
+void RunTest(char sep, int delimiter)
 {
   const std::string inputFilePath = fmt::format("{}/TestFile1.txt", unit_test::k_BinaryTestOutputDir);
   WriteFile(inputFilePath, sep);
@@ -251,6 +250,7 @@ static void RunTest(char sep, int delimiter)
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::ReadTextDataArrayFilter: Valid filter execution", "[SimplnxCore][ReadTextDataArrayFilter]")
 {

@@ -43,15 +43,20 @@ enum class DataInitOption : uint8
   ElementsAndData
 };
 
-static std::vector<std::string> KDataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
+namespace
+{
+std::vector<std::string> KDataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
 
-static std::string GetDataInitOptionString(const DataInitOption& initOption)
+std::string GetDataInitOptionString(const DataInitOption& initOption)
 {
   return KDataInitOptionStrings[to_underlying(initOption)];
 }
+} // namespace
 
 const std::vector<DataInitOption> k_DataInitOptions = {DataInitOption::None, DataInitOption::ElementsOnly, DataInitOption::ElementsAndNoData, DataInitOption::ElementsAndData};
 
+namespace
+{
 struct GeometryInitOptions
 {
   DataInitOption vertex;
@@ -61,7 +66,7 @@ struct GeometryInitOptions
 };
 
 // Overload the stream operator for easy logging with CAPTURE or INFO.
-static std::ostream& operator<<(std::ostream& os, const GeometryInitOptions& opts)
+std::ostream& operator<<(std::ostream& os, const GeometryInitOptions& opts)
 {
   os << "Vertex: " << GetDataInitOptionString(opts.vertex) << ", Edge: " << GetDataInitOptionString(opts.edge) << ", Face: " << GetDataInitOptionString(opts.face)
      << ", Poly: " << GetDataInitOptionString(opts.poly);
@@ -69,19 +74,19 @@ static std::ostream& operator<<(std::ostream& os, const GeometryInitOptions& opt
 }
 
 template <typename T>
-static DataArray<T>* CreateDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName, const std::vector<usize>& cDims)
+DataArray<T>* CreateDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName, const std::vector<usize>& cDims)
 {
   return DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, arrayName, {attrMatrix.getNumberOfTuples()}, cDims, attrMatrix.getId());
 }
 
 template <typename T, usize CompCount>
-static DataArray<T>* CreateDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName)
+DataArray<T>* CreateDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName)
 {
   return CreateDataArray<T>(attrMatrix, dataStructure, arrayName, {CompCount});
 }
 
 template <typename T, usize CompCount>
-static void AddDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
+void AddDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 {
   DataType dataType = GetDataType<T>();
   std::string dataTypeStr = DataTypeToString(dataType);
@@ -89,12 +94,12 @@ static void AddDataArray(AttributeMatrix& attrMatrix, DataStructure& dataStructu
   std::iota(arrPtr->begin(), arrPtr->end(), static_cast<T>(0));
 }
 
-static StringArray* CreateStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName)
+StringArray* CreateStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& arrayName)
 {
   return StringArray::CreateWithValues(dataStructure, arrayName, attrMatrix.getShape(), std::vector<std::string>(attrMatrix.getNumberOfTuples()), attrMatrix.getId());
 }
 
-static void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
+void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 {
   auto* strArrayPtr = CreateStringArray(attrMatrix, dataStructure, "StringArray");
   int counter = 1;
@@ -103,13 +108,13 @@ static void AddStringArray(AttributeMatrix& attrMatrix, DataStructure& dataStruc
 }
 
 template <typename T>
-static NeighborList<T>* CreateNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& nlName)
+NeighborList<T>* CreateNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure, const std::string& nlName)
 {
   return NeighborList<T>::Create(dataStructure, nlName, attrMatrix.getShape(), attrMatrix.getId());
 }
 
 template <typename T>
-static void AddNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
+void AddNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 {
   DataType dataType = GetDataType<T>();
   std::string dataTypeStr = DataTypeToString(dataType);
@@ -123,7 +128,7 @@ static void AddNeighborList(AttributeMatrix& attrMatrix, DataStructure& dataStru
 }
 
 template <usize CompCount>
-static void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
+void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 {
   AddDataArray<int8, CompCount>(attrMatrix, dataStructure);
   AddDataArray<uint8, CompCount>(attrMatrix, dataStructure);
@@ -137,7 +142,7 @@ static void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStr
   AddDataArray<float64, CompCount>(attrMatrix, dataStructure);
 }
 
-static void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
+void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStructure)
 {
   CreateDataArrays<1>(attrMatrix, dataStructure);
   CreateDataArrays<2>(attrMatrix, dataStructure);
@@ -157,26 +162,26 @@ static void CreateDataArrays(AttributeMatrix& attrMatrix, DataStructure& dataStr
   AddNeighborList<float64>(attrMatrix, dataStructure);
 }
 
-static AttributeMatrix* CreateNodeAttributeMatrix(IGeometry& geom, DataStructure& dataStructure, const std::string& attrMatrixName, usize numElements)
+AttributeMatrix* CreateNodeAttributeMatrix(IGeometry& geom, DataStructure& dataStructure, const std::string& attrMatrixName, usize numElements)
 {
   return AttributeMatrix::Create(dataStructure, attrMatrixName, {numElements}, geom.getId());
 }
 
 template <typename TGeom, typename TSetAttrMatrix>
-static void CreateNodeAttributeMatrix(TGeom& geom, DataStructure& dataStructure, const std::string& attrMatrixName, usize numElements, TSetAttrMatrix setAttrMatrix)
+void CreateNodeAttributeMatrix(TGeom& geom, DataStructure& dataStructure, const std::string& attrMatrixName, usize numElements, TSetAttrMatrix setAttrMatrix)
 {
   auto attrMatrixPtr = CreateNodeAttributeMatrix(geom, dataStructure, attrMatrixName, numElements);
   setAttrMatrix(geom, *attrMatrixPtr);
 }
 
 template <typename TNode>
-static DataArray<TNode>* CreateNodeArray(IGeometry& geom, DataStructure& dataStructure, const std::string& sharedListName, usize numElements, usize numPerElement)
+DataArray<TNode>* CreateNodeArray(IGeometry& geom, DataStructure& dataStructure, const std::string& sharedListName, usize numElements, usize numPerElement)
 {
   return DataArray<TNode>::template CreateWithStore<DataStore<TNode>>(dataStructure, sharedListName, {numElements}, {numPerElement}, geom.getId());
 }
 
 template <typename TGeom, typename TNode, typename TGetNumPerElement, typename TSetNodeArray>
-static void CreateNodeArray(TGeom& geom, DataStructure& dataStructure, const std::string& sharedListName, usize numElements, TGetNumPerElement getNumPerElement, TSetNodeArray setNodeArray)
+void CreateNodeArray(TGeom& geom, DataStructure& dataStructure, const std::string& sharedListName, usize numElements, TGetNumPerElement getNumPerElement, TSetNodeArray setNodeArray)
 {
   auto arrPtr = CreateNodeArray<TNode>(geom, dataStructure, sharedListName, numElements, getNumPerElement(geom));
   std::iota(arrPtr->begin(), arrPtr->end(), static_cast<TNode>(0));
@@ -184,8 +189,8 @@ static void CreateNodeArray(TGeom& geom, DataStructure& dataStructure, const std
 }
 
 template <typename TGeom, typename TNode, typename TGetNumPerElement, typename TGetNodeArray, typename TSetNodeArray, typename TGetAttrMatrix, typename TSetAttrMatrix>
-static void InitializeNodeGeometry(TGeom& geom, DataStructure& dataStructure, DataInitOption initOption, const std::string& attrMatrixName, const std::string& sharedListName, usize numElements,
-                                   TGetNumPerElement getNumPerElement, TGetNodeArray getNodeArray, TSetNodeArray setNodeArray, TGetAttrMatrix getAttrMatrix, TSetAttrMatrix setAttrMatrix)
+void InitializeNodeGeometry(TGeom& geom, DataStructure& dataStructure, DataInitOption initOption, const std::string& attrMatrixName, const std::string& sharedListName, usize numElements,
+                            TGetNumPerElement getNumPerElement, TGetNodeArray getNodeArray, TSetNodeArray setNodeArray, TGetAttrMatrix getAttrMatrix, TSetAttrMatrix setAttrMatrix)
 {
   if(initOption == DataInitOption::None)
   {
@@ -212,7 +217,7 @@ static void InitializeNodeGeometry(TGeom& geom, DataStructure& dataStructure, Da
   }
 }
 
-static void InitializeNode0DGeometry(INodeGeometry0D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption)
+void InitializeNode0DGeometry(INodeGeometry0D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption)
 {
   geom.setUnits(IGeometry::LengthUnit::Micrometer);
   usize numOfVertexComps = 3;
@@ -223,7 +228,7 @@ static void InitializeNode0DGeometry(INodeGeometry0D& geom, DataStructure& dataS
       [](INodeGeometry0D& g, AttributeMatrix& m) { g.setVertexAttributeMatrix(m); });
 }
 
-static void InitializeNode1DGeometry(INodeGeometry1D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption)
+void InitializeNode1DGeometry(INodeGeometry1D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption)
 {
   InitializeNode0DGeometry(geom, dataStructure, vertexDataInitOption);
 
@@ -235,7 +240,7 @@ static void InitializeNode1DGeometry(INodeGeometry1D& geom, DataStructure& dataS
       [](INodeGeometry1D& g, AttributeMatrix& m) { g.setEdgeAttributeMatrix(m); });
 }
 
-static void InitializeNode2DGeometry(INodeGeometry2D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption, DataInitOption faceDataInitOption)
+void InitializeNode2DGeometry(INodeGeometry2D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption, DataInitOption faceDataInitOption)
 {
   InitializeNode1DGeometry(geom, dataStructure, vertexDataInitOption, edgeDataInitOption);
 
@@ -247,8 +252,8 @@ static void InitializeNode2DGeometry(INodeGeometry2D& geom, DataStructure& dataS
       [](INodeGeometry2D& g, AttributeMatrix& m) { g.setFaceAttributeMatrix(m); });
 }
 
-static void InitializeNode3DGeometry(INodeGeometry3D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption, DataInitOption faceDataInitOption,
-                                     DataInitOption polyDataInitOption)
+void InitializeNode3DGeometry(INodeGeometry3D& geom, DataStructure& dataStructure, DataInitOption vertexDataInitOption, DataInitOption edgeDataInitOption, DataInitOption faceDataInitOption,
+                              DataInitOption polyDataInitOption)
 {
   InitializeNode2DGeometry(geom, dataStructure, vertexDataInitOption, edgeDataInitOption, faceDataInitOption);
 
@@ -259,6 +264,7 @@ static void InitializeNode3DGeometry(INodeGeometry3D& geom, DataStructure& dataS
       [](INodeGeometry3D& g, const IGeometry::SharedFaceListType& da) { g.setPolyhedraList(da); }, [](INodeGeometry3D& g) { return g.getPolyhedraAttributeMatrix(); },
       [](INodeGeometry3D& g, AttributeMatrix& m) { g.setPolyhedraAttributeMatrix(m); });
 }
+} // namespace
 
 struct ValidateDataArraysImpl
 {
@@ -298,7 +304,9 @@ struct ValidateNeighborListsImpl
   }
 };
 
-static void ValidateStringArraysImpl(const DataStructure& dataStructure, const DataPath& inputArrayPath1, const DataPath& inputArrayPath2, const DataPath& combinedArrayPath)
+namespace
+{
+void ValidateStringArraysImpl(const DataStructure& dataStructure, const DataPath& inputArrayPath1, const DataPath& inputArrayPath2, const DataPath& combinedArrayPath)
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(inputArrayPath1));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(inputArrayPath2));
@@ -313,7 +321,7 @@ static void ValidateStringArraysImpl(const DataStructure& dataStructure, const D
   REQUIRE(std::equal(inputStringArray2.begin(), inputStringArray2.end(), combinedStringArray.begin() + inputStringArray1.size()));
 }
 
-static void ValidateArrays(const DataStructure& dataStructure, const DataPath& inputArrayPath1, const DataPath& inputArrayPath2, const DataPath& combinedArrayPath)
+void ValidateArrays(const DataStructure& dataStructure, const DataPath& inputArrayPath1, const DataPath& inputArrayPath2, const DataPath& combinedArrayPath)
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(inputArrayPath1));
   const auto& array1 = dataStructure.getDataRefAs<IArray>(inputArrayPath1);
@@ -364,7 +372,7 @@ static void ValidateArrays(const DataStructure& dataStructure, const DataPath& i
 }
 
 template <typename T>
-static void ValidateElementsArray(const DataArray<T>* elementsArray1Ptr, const DataArray<T>* elementsArray2Ptr, const DataArray<T>* combinedElementsArrayPtr, uint64 offset = 0)
+void ValidateElementsArray(const DataArray<T>* elementsArray1Ptr, const DataArray<T>* elementsArray2Ptr, const DataArray<T>* combinedElementsArrayPtr, uint64 offset = 0)
 {
   bool allArraysMissing = (elementsArray1Ptr == nullptr && elementsArray2Ptr == nullptr && combinedElementsArrayPtr == nullptr);
   bool allArraysExist = (elementsArray1Ptr != nullptr && elementsArray2Ptr != nullptr && combinedElementsArrayPtr != nullptr);
@@ -386,7 +394,7 @@ static void ValidateElementsArray(const DataArray<T>* elementsArray1Ptr, const D
   }
 }
 
-static void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, const AttributeMatrix* attrMatrix1, const AttributeMatrix* attrMatrix2, const AttributeMatrix* combinedAttrMatrix)
+void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, const AttributeMatrix* attrMatrix1, const AttributeMatrix* attrMatrix2, const AttributeMatrix* combinedAttrMatrix)
 {
   bool allMatricesMissing = (attrMatrix1 == nullptr && attrMatrix2 == nullptr && combinedAttrMatrix == nullptr);
   if(allMatricesMissing)
@@ -416,8 +424,8 @@ static void ValidateAttributeMatrixArrays(const DataStructure& dataStructure, co
 }
 
 template <typename NodeGeom>
-static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure,
-                                           IGeometry::LengthUnit expectedUnits = IGeometry::LengthUnit::Micrometer)
+void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const DataPath& inputGeom2Path, const DataPath& outputGeomPath, DataStructure& dataStructure,
+                                    IGeometry::LengthUnit expectedUnits = IGeometry::LengthUnit::Micrometer)
 {
   CombineNodeBasedGeometriesFilter filter;
   Arguments args;
@@ -488,7 +496,7 @@ static void CombineNodeBasedGeometriesImpl(const DataPath& inputGeom1Path, const
 }
 
 template <typename NodeGeom>
-static void InitializeNodeBasedGeometries(DataStructure& dataStructure)
+void InitializeNodeBasedGeometries(DataStructure& dataStructure)
 {
   // DO NOT test DataInitOption::None and DataInitOption::ElementsOnly for Vertex and Polyhedra because a vertex array & attr matrix will
   // be automatically created for any geometry, and a polyhedra array and attribute matrix will be automatically created for 3D geometries.
@@ -549,7 +557,7 @@ static void InitializeNodeBasedGeometries(DataStructure& dataStructure)
 }
 
 template <typename NodeGeom>
-static void LoadAndExecute0DNodeGeometriesTest(const fs::path& inputFilePath)
+void LoadAndExecute0DNodeGeometriesTest(const fs::path& inputFilePath)
 {
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFilePath);
   InitializeNodeBasedGeometries<NodeGeom>(dataStructure);
@@ -563,7 +571,7 @@ static void LoadAndExecute0DNodeGeometriesTest(const fs::path& inputFilePath)
 }
 
 template <typename NodeGeom>
-static void LoadAndExecute1DNodeGeometriesTest(const fs::path& inputFilePath)
+void LoadAndExecute1DNodeGeometriesTest(const fs::path& inputFilePath)
 {
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFilePath);
   InitializeNodeBasedGeometries<NodeGeom>(dataStructure);
@@ -588,7 +596,7 @@ static void LoadAndExecute1DNodeGeometriesTest(const fs::path& inputFilePath)
 }
 
 template <typename NodeGeom>
-static void LoadAndExecute2DNodeGeometriesTest(const fs::path& inputFilePath)
+void LoadAndExecute2DNodeGeometriesTest(const fs::path& inputFilePath)
 {
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFilePath);
   InitializeNodeBasedGeometries<NodeGeom>(dataStructure);
@@ -621,7 +629,7 @@ static void LoadAndExecute2DNodeGeometriesTest(const fs::path& inputFilePath)
 }
 
 template <typename NodeGeom>
-static void LoadAndExecute3DNodeGeometriesTest(const fs::path& inputFilePath)
+void LoadAndExecute3DNodeGeometriesTest(const fs::path& inputFilePath)
 {
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFilePath);
   InitializeNodeBasedGeometries<NodeGeom>(dataStructure);
@@ -651,6 +659,7 @@ static void LoadAndExecute3DNodeGeometriesTest(const fs::path& inputFilePath)
 
   SUCCEED("Test completed successfully.");
 }
+} // namespace
 
 TEST_CASE("Combine Node Geometries: Vertex", "[SimplnxCore][CombineNodeBasedGeometries]")
 {

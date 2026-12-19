@@ -70,16 +70,18 @@ const std::vector<FixtureData> k_Fixtures = {
     {.name = "F8 general + y45", .euler_in = {0.8F, 1.1F, 0.4F}, .axis_angle = {0.0F, 1.0F, 0.0F, 45.0F}, .expected = {0.208427151998385, 0.687549596714496, 1.288701818256954}},
 };
 
+namespace
+{
 // Creates a DataStructure holding a cell AttributeMatrix with one float32 3-component
 // Euler angles array of numTuples tuples, returning the array pointer.
-inline static Float32ArrayType* CreateEulerArray(DataStructure& dataStructure, usize numTuples)
+inline Float32ArrayType* CreateEulerArray(DataStructure& dataStructure, usize numTuples)
 {
   AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{numTuples});
   return unit_test::CreateTestDataArray<float32>(dataStructure, "EulerAngles", {numTuples}, {3}, cellDataPtr->getId());
 }
 
 // Runs RotateEulerRefFrameFilter in place on the given euler array.
-inline static void RunRotateFilter(DataStructure& dataStructure, const DataPath& eulerPath, const std::array<float32, 4>& axisAngle)
+inline void RunRotateFilter(DataStructure& dataStructure, const DataPath& eulerPath, const std::array<float32, 4>& axisAngle)
 {
   RotateEulerRefFrameFilter filter;
   Arguments args;
@@ -93,6 +95,7 @@ inline static void RunRotateFilter(DataStructure& dataStructure, const DataPath&
   auto executeResult = filter.execute(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 }
+} // namespace
 } // namespace analytical_fixtures
 
 TEST_CASE("OrientationAnalysis::RotateEulerRefFrame", "[OrientationAnalysis][RotateEulerRefFrameFilter]")

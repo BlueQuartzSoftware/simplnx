@@ -1201,7 +1201,9 @@ TEST_CASE("WriteDREAM3DFilter:Valid Parameters", "[ReadDREAM3DFilter][WriteDREAM
   }
 }
 
-static void CheckXdmfFile(const fs::path& dream3dPath)
+namespace
+{
+void CheckXdmfFile(const fs::path& dream3dPath)
 {
   auto filepath = GetXdmfPath(dream3dPath);
   REQUIRE(fs::exists(filepath));
@@ -1227,6 +1229,7 @@ static void CheckXdmfFile(const fs::path& dream3dPath)
   }
   REQUIRE(referenceCount > 0);
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::WriteDREAM3DFilter: Reports a blocked XDMF replacement", "[SimplnxCore][WriteDREAM3DFilter]")
 {

@@ -23,8 +23,10 @@ const fs::path k_VolFile = fs::path(nx::core::unit_test::k_BinaryTestOutputDir.s
 const fs::path k_VgiDestFile = fs::path(nx::core::unit_test::k_BinaryTestOutputDir.str()) / "VolumeGraphicsTest.vgi";
 const SizeVec3Type k_Dimensions = {50, 20, 80};
 
+namespace
+{
 // -----------------------------------------------------------------------------
-static void WriteVolTestFile()
+void WriteVolTestFile()
 {
   // Write out the data file
   FILE* outputFilePtr = fopen(k_VolFile.string().c_str(), "wb");
@@ -39,6 +41,7 @@ static void WriteVolTestFile()
   const auto copyOptions = fs::copy_options::skip_existing;
   REQUIRE_NOTHROW(fs::copy(k_VgiSrcFile, k_VgiDestFile, copyOptions)); // copy vgi file
 }
+} // namespace
 
 TEST_CASE("NXImageProcessing::ReadVolumeGraphicsFileFilter - Valid filter execution", "[NXImageProcessing][ReadVolumeGraphicsFileFilter]")
 {

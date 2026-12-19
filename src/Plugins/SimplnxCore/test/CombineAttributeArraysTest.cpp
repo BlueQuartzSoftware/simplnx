@@ -61,10 +61,9 @@ private:
   int32 m_ErrorCode;
   usize m_WriteCount = 0;
 };
-} // namespace
 
 template <typename T>
-static DataStructure CreateTestDataStructure()
+DataStructure CreateTestDataStructure()
 {
   using DataArrayType = DataArray<T>;
 
@@ -79,6 +78,7 @@ static DataStructure CreateTestDataStructure()
 
   return dataStructure;
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::CombineAttributeArrays: Parameter Check", "[SimplnxCore][CombineAttributeArrays]")
 {
@@ -130,8 +130,10 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Parameter Check", "[SimplnxCore]
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
+namespace
+{
 template <typename T>
-static Result<> ValidateFilterOutput(const DataStructure& dataStructure)
+Result<> ValidateFilterOutput(const DataStructure& dataStructure)
 {
   using DataArrayType = DataArray<T>;
 
@@ -160,6 +162,7 @@ static Result<> ValidateFilterOutput(const DataStructure& dataStructure)
 
   return {};
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::CombineAttributeArrays: Algorithm Validation", "[SimplnxCore][CombineAttributeArrays]")
 {

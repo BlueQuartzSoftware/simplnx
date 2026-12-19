@@ -219,6 +219,8 @@ private:
   const std::atomic_bool& m_ShouldCancel;
 };
 
+namespace
+{
 /**
  * @brief Selects direct or bulk conversion for a source and target type.
  * @tparam InputType Specifies the source scalar type.
@@ -229,7 +231,7 @@ private:
  * @return Error from the selected implementation.
  */
 template <typename InputType, typename OutputType>
-static Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInputValues* inputValues, const std::atomic_bool& shouldCancel)
+Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInputValues* inputValues, const std::atomic_bool& shouldCancel)
 {
   const auto& inputArray = dataStructure.getDataRefAs<DataArray<InputType>>(inputValues->selected_array_path);
   auto& outputArray = dataStructure.getDataRefAs<DataArray<OutputType>>(inputValues->output_array_name);
@@ -245,7 +247,7 @@ static Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInput
  * @return Error for an unsupported target type, or the selected conversion result.
  */
 template <typename InputType>
-static Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInputValues* inputValues, const std::atomic_bool& shouldCancel)
+Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInputValues* inputValues, const std::atomic_bool& shouldCancel)
 {
   const auto& inputArray = dataStructure.getDataRefAs<DataArray<InputType>>(inputValues->selected_array_path);
   switch(inputValues->scalar_type)
@@ -277,6 +279,7 @@ static Result<> ConvertData(DataStructure& dataStructure, const ConvertDataInput
         -399, fmt::format("Error Converting DataArray '{}' from type '{}' to type '{}'", inputArray.getName(), DataTypeToString(inputArray.getDataType()), DataTypeToString(inputValues->scalar_type)));
   }
 }
+} // namespace
 
 /**
  * @struct ConvertDataFunctor

@@ -87,11 +87,10 @@ const std::vector<std::vector<std::vector<float>>> k_Ref = {
      {0.207828149F, -0.720037639F, -0.227976933F},
      {0.261202067F, -0.63136822F, -0.281791151F},
      {0.115201794F, -0.399126083F, -0.126370534F}}};
-} // namespace
 
 // This section of code exists solely to generate a source code in case another
 // orientation representation is created. Leave this code here.
-static void MakeCode()
+void MakeCode()
 {
   std::vector<std::string> inRep = {"eu", "om", "qu", "ax", "ro", "ho", "cu", "st"};
   std::vector<std::string> outRep = {"eu", "om", "qu", "ax", "ro", "ho", "cu", "st"};
@@ -139,6 +138,7 @@ static void MakeCode()
     };
   }
 }
+} // namespace
 
 TEST_CASE("OrientationAnalysis::ConvertOrientations: Invalid preflight", "[OrientationAnalysis][ConvertOrientationsFilter]")
 {

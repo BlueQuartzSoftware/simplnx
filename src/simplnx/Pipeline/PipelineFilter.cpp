@@ -634,12 +634,14 @@ Result<std::unique_ptr<PipelineFilter>> PipelineFilter::FromJson(const nlohmann:
   return result;
 }
 
-static bool IsDataPath(const std::any& value)
+namespace
+{
+bool IsDataPath(const std::any& value)
 {
   return value.type() == typeid(DataPath);
 }
 
-static bool AttemptRenamePath(DataPath& path, const AbstractPipelineNode::RenamedPathsType& renamedPaths)
+bool AttemptRenamePath(DataPath& path, const AbstractPipelineNode::RenamedPathsType& renamedPaths)
 {
   bool pathChanged = false;
   for(const auto& renamedPath : renamedPaths)
@@ -652,6 +654,7 @@ static bool AttemptRenamePath(DataPath& path, const AbstractPipelineNode::Rename
 
   return pathChanged;
 }
+} // namespace
 
 void PipelineFilter::renamePathArgs(const RenamedPathsType& renamedPaths)
 {
@@ -669,7 +672,9 @@ void PipelineFilter::renamePathArgs(const RenamedPathsType& renamedPaths)
   }
 }
 
-static nx::core::WarningCollectionType ConvertErrors(const nx::core::ErrorCollectionType& errors, const std::string& filterName)
+namespace
+{
+nx::core::WarningCollectionType ConvertErrors(const nx::core::ErrorCollectionType& errors, const std::string& filterName)
 {
   if(errors.empty())
   {
@@ -684,6 +689,7 @@ static nx::core::WarningCollectionType ConvertErrors(const nx::core::ErrorCollec
   }
   return warnings;
 }
+} // namespace
 
 std::string PipelineFilter::CreateErrorComments(const nx::core::ErrorCollectionType& errors, const std::string& prefix)
 {

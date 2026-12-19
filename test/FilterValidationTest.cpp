@@ -30,9 +30,8 @@ void AddParameterTrait(const char* parameterName, const char* uuid)
     ParameterNamesByUuid[uuidResult.value()] = parameterName;
   }
 }
-} // namespace
 
-static void GenerateParameterList()
+void GenerateParameterList()
 {
   ::ParameterNamesByUuid.clear();
   AddParameterTrait("simplnx.SeparatorParameter", "e6936d18-7476-4855-9e13-e795d717c50f");
@@ -92,6 +91,7 @@ static void GenerateParameterList()
   AddParameterTrait("simplnx.VectorFloat32Parameter", "88f231a1-7956-41f5-98b7-4471705d2805");
   AddParameterTrait("simplnx.VectorFloat64Parameter", "57cbdfdf-9d1a-4de8-95d7-71d0c01c5c96");
 }
+} // namespace
 
 TEST_CASE("nx::core::FilterValidation::Filter Parameter Keys", "[simplnx][Filter]")
 {

@@ -1226,8 +1226,10 @@ TEST_CASE("Copy DataStore", "DataArray")
   }
 }
 
+namespace
+{
 template <typename T>
-static void TestDataArrayToFromString(DataStructure& datastructure, const std::string& arrayName, const std::string& minCompareStr, const std::string& maxCompareStr)
+void TestDataArrayToFromString(DataStructure& datastructure, const std::string& arrayName, const std::string& minCompareStr, const std::string& maxCompareStr)
 {
   constexpr usize k_Index1 = 5;
   constexpr usize k_Index2 = 6;
@@ -1364,7 +1366,7 @@ void TestDataArrayToFromString<float64>(DataStructure& datastructure, const std:
 }
 
 template <typename T>
-static void TestNeighborListArrayToFromString(DataStructure& datastructure, const std::string& arrayName, const std::string& minCompareStr, const std::string& maxCompareStr)
+void TestNeighborListArrayToFromString(DataStructure& datastructure, const std::string& arrayName, const std::string& minCompareStr, const std::string& maxCompareStr)
 {
   constexpr usize k_Index1 = 5;
   constexpr usize k_Index2 = 6;
@@ -1527,6 +1529,7 @@ void TestNeighborListArrayToFromString<float64>(DataStructure& datastructure, co
   REQUIRE(std::isnan(neighborListFloat64Ptr->getValue(k_Index10, 0, ok)));
   REQUIRE(ok);
 }
+} // namespace
 
 TEST_CASE("IArray ToFromString")
 {

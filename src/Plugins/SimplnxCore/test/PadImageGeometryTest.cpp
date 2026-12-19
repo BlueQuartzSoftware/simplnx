@@ -29,9 +29,11 @@ const DataPath k_AttributeMatrixPath = k_InputGeometryPath.createChildPath("Cell
 const std::string k_OutputGeometryPathStr = "Padded Image Geometry";
 } // namespace pad_image_geometry
 
+namespace
+{
 /* **************************************************************************** */
 /** @brief TEST CASE 0 */
-static Arguments Args0()
+Arguments Args0()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -51,7 +53,7 @@ static Arguments Args0()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 1 */
-static Arguments Args1()
+Arguments Args1()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -71,7 +73,7 @@ static Arguments Args1()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 2 */
-static Arguments Args2()
+Arguments Args2()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -91,7 +93,7 @@ static Arguments Args2()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 3 */
-static Arguments Args3()
+Arguments Args3()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -111,7 +113,7 @@ static Arguments Args3()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 4 */
-static Arguments Args4()
+Arguments Args4()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -131,7 +133,7 @@ static Arguments Args4()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 5 */
-static Arguments Args5()
+Arguments Args5()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -151,7 +153,7 @@ static Arguments Args5()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 6 */
-static Arguments Args6()
+Arguments Args6()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -171,7 +173,7 @@ static Arguments Args6()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 7 */
-static Arguments Args7()
+Arguments Args7()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -191,7 +193,7 @@ static Arguments Args7()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 8 */
-static Arguments Args8()
+Arguments Args8()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -211,7 +213,7 @@ static Arguments Args8()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 9 */
-static Arguments Args9()
+Arguments Args9()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -231,7 +233,7 @@ static Arguments Args9()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 10 */
-static Arguments Args10()
+Arguments Args10()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -251,7 +253,7 @@ static Arguments Args10()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 11 */
-static Arguments Args11()
+Arguments Args11()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -271,7 +273,7 @@ static Arguments Args11()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 12 */
-static Arguments Args12()
+Arguments Args12()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -291,7 +293,7 @@ static Arguments Args12()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 13 */
-static Arguments Args13()
+Arguments Args13()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -311,7 +313,7 @@ static Arguments Args13()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 14 */
-static Arguments Args14()
+Arguments Args14()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -331,7 +333,7 @@ static Arguments Args14()
 
 /* **************************************************************************** */
 /** @brief TEST CASE 15 */
-static Arguments Args15()
+Arguments Args15()
 {
   Arguments args;
   args.insertOrAssign(PadImageGeometryFilter::k_AttributeMatrixPath_Key, std::make_any<DataPath>(pad_image_geometry::k_AttributeMatrixPath));
@@ -348,6 +350,7 @@ static Arguments Args15()
   args.insertOrAssign(PadImageGeometryFilter::k_UpdateOrigin_Key, std::make_any<bool>(true));
   return args;
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::PadImageGeometryFilter: Valid Filter Execution", "[SimplnxCore][PadImageGeometryFilter]")
 {

@@ -36,11 +36,13 @@
 
 using namespace nx::core;
 
+namespace
+{
 /**
  * @brief Verifies common node geometry operations.
  * @param geom Geometry under test.
  */
-static void TestAbstractGeometry(IGeometry* geom)
+void TestAbstractGeometry(IGeometry* geom)
 {
   SECTION("abstract geometry")
   {
@@ -67,7 +69,7 @@ static void TestAbstractGeometry(IGeometry* geom)
  * @brief Verifies vertex and edge operations on a two-dimensional geometry.
  * @param geom Geometry under test.
  */
-static void TestGeom2D(INodeGeometry2D* geom)
+void TestGeom2D(INodeGeometry2D* geom)
 {
   SECTION("abstract geometry 2D")
   {
@@ -117,7 +119,7 @@ static void TestGeom2D(INodeGeometry2D* geom)
  * @brief Verifies vertex, edge, and face operations on a three-dimensional geometry.
  * @param geom Geometry under test.
  */
-static void TestGeom3D(INodeGeometry3D* geom)
+void TestGeom3D(INodeGeometry3D* geom)
 {
   SECTION("abstract geometry 3D")
   {
@@ -168,7 +170,7 @@ static void TestGeom3D(INodeGeometry3D* geom)
  * @brief Verifies dimensions and cell counts on a grid geometry.
  * @param geom Geometry under test.
  */
-static void TestGeomGrid(IGridGeometry* geom)
+void TestGeomGrid(IGridGeometry* geom)
 {
   SECTION("abstract geometry grid")
   {
@@ -195,7 +197,7 @@ static void TestGeomGrid(IGridGeometry* geom)
  * @param expectedMax Expected maximum point.
  */
 template <typename T>
-static void CheckBoundingBox(const BoundingBox3DType<T>& bbox, const Vec3<T>& expectedMin, const Vec3<T>& expectedMax)
+void CheckBoundingBox(const BoundingBox3DType<T>& bbox, const Vec3<T>& expectedMin, const Vec3<T>& expectedMax)
 {
   REQUIRE(bbox.isValid());
   REQUIRE(bbox.getMinPoint()[0] == Approx(expectedMin[0]));
@@ -211,7 +213,7 @@ static void CheckBoundingBox(const BoundingBox3DType<T>& bbox, const Vec3<T>& ex
  * @tparam GeomType Specifies the geometry type.
  */
 template <class GeomType>
-static void TestNodeGeometryBoundingBox()
+void TestNodeGeometryBoundingBox()
 {
   DataStructure dataStructure;
   auto* geomPtr = CreateGeom<GeomType>(dataStructure);
@@ -246,6 +248,7 @@ static void TestNodeGeometryBoundingBox()
     CheckBoundingBox<float32>(geomPtr->getBoundingBox(), FloatVec3Type{2.0f, 1.0f, 3.0f}, FloatVec3Type{8.0f, 4.0f, 6.0f});
   }
 }
+} // namespace
 
 // Geometry-specific cases verify each concrete geometry type.
 TEST_CASE("EdgeGeomTest")

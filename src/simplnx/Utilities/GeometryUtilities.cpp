@@ -388,9 +388,11 @@ struct PointInfo
   }
 };
 
+namespace
+{
 // ----------------------------------------------------------------------------
 // Function to compute the intersection between a triangle and a plane
-static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3Type& v1, const FloatVec3Type& v2, const Plane& plane, float zPlane)
+Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3Type& v1, const FloatVec3Type& v2, const Plane& plane, float zPlane)
 {
   PointInfo p0{plane.signedDistance(v0)};
   PointInfo p1{plane.signedDistance(v1)};
@@ -544,6 +546,7 @@ static Edge IntersectTriangleWithPlane(const FloatVec3Type& v0, const FloatVec3T
   e.zero_count = zeroCount;
   return e; // Invalid edge
 }
+} // namespace
 } // namespace slice_helper
 
 // ----------------------------------------------------------------------------
@@ -586,7 +589,9 @@ usize geometry_utilities::DetermineBoundsAndNumSlices(float32& minDim, float32& 
 using TriStoreType = AbstractDataStore<INodeGeometry2D::SharedFaceListType::value_type>;
 using VertsStoreType = AbstractDataStore<INodeGeometry0D::SharedVertexListType::value_type>;
 
-inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStoreType& verts, TriStoreType& triangleList)
+namespace
+{
+inline std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize triangleId, VertsStoreType& verts, TriStoreType& triangleList)
 {
   usize v0Idx = triangleList[triangleId * 3];
   usize v1Idx = triangleList[triangleId * 3 + 1];
@@ -594,6 +599,7 @@ inline static std::array<nx::core::FloatVec3Type, 3> GetFaceCoordinates(usize tr
   return {FloatVec3Type{verts[v0Idx * 3], verts[v0Idx * 3 + 1], verts[v0Idx * 3 + 2]}, FloatVec3Type{verts[v1Idx * 3], verts[v1Idx * 3 + 1], verts[v1Idx * 3 + 2]},
           FloatVec3Type{verts[v2Idx * 3], verts[v2Idx * 3 + 1], verts[v2Idx * 3 + 2]}};
 }
+} // namespace
 
 // ----------------------------------------------------------------------------
 //
@@ -651,7 +657,7 @@ geometry_utilities::SliceTriangleReturnType geometry_utilities::SliceTriangleGeo
       std::array<nx::core::FloatVec3Type, 3> faceVertices = GetFaceCoordinates(triIdx, triVertStore, triEdgeStore);
 
       // Compute the intersection
-      slice_helper::Edge intersectionEdge = IntersectTriangleWithPlane(faceVertices[0], faceVertices[1], faceVertices[2], plane, zValue);
+      slice_helper::Edge intersectionEdge = slice_helper::IntersectTriangleWithPlane(faceVertices[0], faceVertices[1], faceVertices[2], plane, zValue);
       if(intersectionEdge.valid)
       {
         slicedVerts.push_back(intersectionEdge.start[0]);

@@ -578,6 +578,8 @@ TEMPLATE_TEST_CASE("SimplnxCore::MultiThresholdObjects: Valid Execution - Custom
   }
 }
 
+namespace
+{
 /**
  * @brief Requires a threshold mask to select tuple indices 10 through 19.
  * @tparam T Specifies the Boolean or uint8 mask type.
@@ -585,7 +587,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::MultiThresholdObjects: Valid Execution - Custom
  * @param thresholdArrayPath Threshold mask path.
  */
 template <typename T>
-static void CheckMaskValues(const DataStructure& dataStructure, const DataPath& thresholdArrayPath)
+void CheckMaskValues(const DataStructure& dataStructure, const DataPath& thresholdArrayPath)
 {
   auto* thresholdArrayPtr = dataStructure.getDataAs<DataArray<T>>(thresholdArrayPath);
   REQUIRE(thresholdArrayPtr != nullptr);
@@ -605,6 +607,7 @@ static void CheckMaskValues(const DataStructure& dataStructure, const DataPath& 
     }
   }
 }
+} // namespace
 
 TEST_CASE("SimplnxCore::MultiThresholdObjects: Valid Execution, DataType", "[SimplnxCore][MultiThresholdObjectsFilter]")
 {
