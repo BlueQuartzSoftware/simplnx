@@ -149,6 +149,11 @@ TEST_CASE("simplnx::CreateStringArrayAction: checked counts in both modes", "[si
     if(mode == IDataAction::Mode::Execute)
     {
       CHECK(array.values() == std::vector<std::string>(tupleCount, "value"));
+
+      DataStructure clonedDataStructure;
+      const auto cloneResult = action.clone()->apply(clonedDataStructure, mode);
+      SIMPLNX_RESULT_REQUIRE_VALID(cloneResult);
+      CHECK(clonedDataStructure.getDataRefAs<StringArray>(path).values() == array.values());
     }
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }

@@ -83,7 +83,7 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
 
 IDataAction::UniquePointerType CreateStringArrayAction::clone() const
 {
-  return std::make_unique<CreateStringArrayAction>(m_Dims, getCreatedPath());
+  return std::make_unique<CreateStringArrayAction>(m_Dims, getCreatedPath(), m_InitializeValue);
 }
 
 const std::vector<usize>& CreateStringArrayAction::dims() const
