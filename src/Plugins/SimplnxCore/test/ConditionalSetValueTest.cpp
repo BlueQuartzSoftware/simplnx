@@ -223,12 +223,12 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Mask tuple counts", "[Simplnx
   DataStructure dataStructure;
   auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
   REQUIRE(cellsPtr != nullptr);
-  unit_test::CreateTestDataArray<float32>(dataStructure, "Vectors", {1, 2}, {3}, cellsPtr->getId());
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Values", {1, 2}, {3}, cellsPtr->getId());
   const auto maskPath = unit_test::CreateCellTupleCountInput<uint8>(dataStructure, {maskCount}, 1);
 
   FilterType filter;
   auto args = filter.getDefaultArguments();
-  args.insertOrAssign(FilterType::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Vectors"})));
+  args.insertOrAssign(FilterType::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Values"})));
   args.insertOrAssign(FilterType::k_UseConditional_Key, std::make_any<bool>(useMask));
   args.insertOrAssign(FilterType::k_ConditionalArrayPath_Key, std::make_any<DataPath>(maskPath));
 
@@ -238,7 +238,7 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Mask tuple counts", "[Simplnx
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -96000);
-    CHECK(error.message.find("Cells/Vectors") != std::string::npos);
+    CHECK(error.message.find("Cells/Values") != std::string::npos);
     CHECK(error.message.find(maskPath.toString()) != std::string::npos);
   }
   else
