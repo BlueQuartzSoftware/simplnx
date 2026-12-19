@@ -152,6 +152,12 @@ IFilter::PreflightResult ComputeMisorientationsFilter::preflightImpl(const DataS
     }
   }
 
+  if(const auto tupleResult = dataStructure.validateNumberOfTuples({inputPath1, filterArgs.value<DataPath>(k_PhasesArrayPath_Key)}); !tupleResult)
+  {
+    constexpr int32 k_PhaseTupleCountMismatch = -68066;
+    return MakePreflightErrorResult(k_PhaseTupleCountMismatch, fmt::format("Select Euler Angles and Phases with the same number of tuples.\n{}", tupleResult.error()));
+  }
+
   // Get the number of tuples
   const auto* eulersArrayPtr = dataStructure.getDataAs<Float32ArrayType>(inputPath1);
 

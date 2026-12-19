@@ -12,6 +12,7 @@
 
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -330,6 +331,50 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase and Laue Ind
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase tuple counts", "[OrientationAnalysis][ComputeMisorientationsFilter][TupleCount]")
+{
+  using FilterType = ComputeMisorientationsFilter;
+  const auto computationType = GENERATE(compute_misorientations_constants::k_UseArraysIndex, compute_misorientations_constants::k_UseReferenceAxesIndex);
+  const auto [phaseCount, secondEulerCount] = GENERATE(table<usize, usize>({{1, 2}, {2, 2}, {3, 2}, {2, 1}}));
+  CAPTURE(phaseCount, secondEulerCount, computationType);
+  DataStructure dataStructure;
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {2});
+  REQUIRE(cellsPtr != nullptr);
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers", {2}, {3}, cellsPtr->getId());
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Eulers2", {secondEulerCount}, {3});
+  const auto phasesPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {phaseCount}, 1);
+  unit_test::CreateTestDataArray<uint32>(dataStructure, "Structures", {3}, {1});
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_ComputationType_Key, std::make_any<ChoicesParameter::ValueType>(computationType));
+  args.insertOrAssign(FilterType::k_InputOrientationArrayPath1_Key, std::make_any<DataPath>(DataPath({"Cells", "Eulers"})));
+  args.insertOrAssign(FilterType::k_InputOrientationArrayPath2_Key, std::make_any<DataPath>(DataPath({"Eulers2"})));
+  args.insertOrAssign(FilterType::k_PhasesArrayPath_Key, std::make_any<DataPath>(phasesPath));
+  args.insertOrAssign(FilterType::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(DataPath({"Structures"})));
+
+  const auto result = filter.preflight(dataStructure, args);
+  if(phaseCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -68066);
+    CHECK(error.message.find("Cells/Eulers") != std::string::npos);
+    CHECK(error.message.find(phasesPath.toString()) != std::string::npos);
+    CHECK(error.message.find("Tuple Count: 2") != std::string::npos);
+    CHECK(error.message.find(fmt::format("Tuple Count: {}", phaseCount)) != std::string::npos);
+  }
+  else if(computationType == compute_misorientations_constants::k_UseArraysIndex && secondEulerCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    REQUIRE(result.output_actions.errors().front().code == -651);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
 }
 
 TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Invalid Reference Axis", "[OrientationAnalysis][ComputeMisorientations]")
