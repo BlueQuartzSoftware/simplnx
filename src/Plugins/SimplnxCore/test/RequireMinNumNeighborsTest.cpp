@@ -630,7 +630,7 @@ TEST_CASE("SimplnxCore::RequireMinNumNeighborsFilter: Preflight Error - tuple co
 
   // Single-phase preflight requires equal tuple counts for NumNeighbors and FeaturePhases.
   // Separate AttributeMatrix objects give these arrays different tuple counts.
-  // This mismatch reaches the validateNumberOfTuples() guard for error -252.
+  // This mismatch reaches the ValidateSameTupleCount() guard for error -252.
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({4, 1, 1});

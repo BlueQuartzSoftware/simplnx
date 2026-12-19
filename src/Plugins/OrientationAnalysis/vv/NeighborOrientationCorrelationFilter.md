@@ -106,7 +106,7 @@ verification (`Small IN100 Pipeline`, 4.44M cells, Level 2), and the OOC-only 20
 | Test case | Status | Notes |
 |-----------|--------|-------|
 | `Small IN100 Pipeline` | kept (modified) | Runs the 6-filter Small IN100 chain + this filter, then verifies the Class 4 invariants at 4.4M cells against a pre-filter snapshot of all 8 CellData arrays (high-confidence cells untouched everywhere; every modified cell was low-confidence; ≥ 1 cell modified). The in-core build uses resident stores and the OOC build verifies the same assertions with actual HDF5-OOC stores. **Modified for V&V:** the previous exemplar comparison was hollow — bisect-proven hollow from its introduction (`d199bc749`, 2022-07-24: already mapped to `Exemplar Data` with a silent `continue`; archive SHA512 unchanged from `e34baf1f2`, 2022-12-02, to retirement) — and a regenerated exemplar would be a circular oracle, so the archive dependency was removed entirely. |
-| `Preflight Error - Cell array tuple count mismatch (-580093)` | kept | Verifies the `validateNumberOfTuples` guard and error code. |
+| `Preflight Error - Cell array tuple count mismatch (-580093)` | kept | Verifies the `ValidateSameTupleCount` guard and error code. |
 | `Preflight - Level validation (-580094 error, -580095 warning)` | new-for-V&V | 3 SECTIONs: negative Level errors; Level ≥ 6 warns (zero passes); Level < 6 does not warn. |
 | `Phase and Laue Index Bounds` | new-for-OOC recertification | Uses OOC-aware stores and verifies that invalid participating phase and Laue indices return their exact execution errors, while invalid indices on skipped cells do not fail execution. |
 | `SIMPL Backwards Compatibility` | kept | 2 DYNAMIC_SECTIONs (6.5 UUID / 6.4 Filter_Name), 9 argument checks each. |

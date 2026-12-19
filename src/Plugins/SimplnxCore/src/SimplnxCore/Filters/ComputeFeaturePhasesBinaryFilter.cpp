@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -99,17 +100,13 @@ IFilter::PreflightResult ComputeFeaturePhasesBinaryFilter::preflightImpl(const D
   const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
   const auto featureIdsPath = filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key);
   const auto& featureAM = dataStructure.getDataRefAs<AttributeMatrix>(featureAMPath);
-  const auto& mask = dataStructure.getDataRefAs<IDataArray>(maskPath);
 
   // Compare resolved objects so alternate paths to the same Attribute Matrix select the same mode.
   if(dataStructure.getData(maskPath.getParent()) != &featureAM)
   {
-    const auto& featureIds = dataStructure.getDataRefAs<IDataArray>(featureIdsPath);
-    if(mask.getNumberOfTuples() != featureIds.getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", maskPath}, {"Cell Feature Ids", featureIdsPath}}, -53802); tupleResult.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -53802, fmt::format("Cell mask '{}' has {} tuples, but Feature Ids '{}' has {} tuples. Select arrays with the same tuple count, or select a mask in Feature Attribute Matrix '{}'.",
-                                      maskPath.toString(), mask.getNumberOfTuples(), featureIdsPath.toString(), featureIds.getNumberOfTuples(), featureAMPath.toString()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

@@ -161,15 +161,14 @@ IFilter::PreflightResult AlignSectionsMutualInformationFilter::preflightImpl(con
         -3541, fmt::format("The Image Geometry is not 3D and cannot be run through this filter. The dimensions are ({})", string_utilities::FormatDimensions3D(imageGeom.getDimensions())));
   }
 
-  std::vector<DataPath> dataArrayPaths = {pQuatsArrayPathValue, pCellPhasesArrayPathValue};
+  std::vector<NamedArrayPath> dataArrayPaths = {{"Cell Quaternions", pQuatsArrayPathValue}, {"Cell Phases", pCellPhasesArrayPathValue}};
   if(useMask)
   {
-    dataArrayPaths.push_back(pGoodVoxelsArrayPathValue);
+    dataArrayPaths.emplace_back("Cell Mask Array", pGoodVoxelsArrayPathValue);
   }
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -3542); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-3542, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   std::vector<DataPath> cellArrayPaths = {pQuatsArrayPathValue, pCellPhasesArrayPathValue};

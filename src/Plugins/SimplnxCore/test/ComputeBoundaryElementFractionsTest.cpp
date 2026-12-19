@@ -117,8 +117,8 @@ TEST_CASE("SimplnxCore::ComputeBoundaryElementFractionsFilter: Surface element t
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -95800);
-    CHECK(error.message.find("Cells/FeatureIds") != std::string::npos);
-    CHECK(error.message.find(surfacePath.toString()) != std::string::npos);
+    CHECK(error.message == fmt::format("**Cell Feature Ids** 'Cells/FeatureIds' has 2 tuples and **Surface Elements** '{}' has {} tuples. Select arrays with the same number of tuples.",
+                                       surfacePath.toString(), surfaceCount));
   }
   else
   {

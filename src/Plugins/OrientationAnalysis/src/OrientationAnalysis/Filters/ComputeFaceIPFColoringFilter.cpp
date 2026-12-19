@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -116,21 +117,17 @@ IFilter::PreflightResult ComputeFaceIPFColoringFilter::preflightImpl(const DataS
   std::vector<PreflightValue> preflightUpdatedValues;
 
   // make sure all the face data has same number of tuples (i.e. they should all be coming from the same Triangle Geometry)
-  std::vector<DataPath> triangleArrayPaths = {pSurfaceMeshFaceLabelsArrayPathValue, pSurfaceMeshFaceNormalsArrayPathValue};
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(triangleArrayPaths);
-  if(!tupleValidityCheck)
+  std::vector<NamedArrayPath> triangleArrayPaths = {{"Face Labels", pSurfaceMeshFaceLabelsArrayPathValue}, {"Face Normals", pSurfaceMeshFaceNormalsArrayPathValue}};
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, triangleArrayPaths, -2430); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-2430, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // make sure all the cell data has same number of tuples (i.e. they should all be coming from the same Image Geometry)
-  std::vector<DataPath> imageArrayPaths = {pFeatureEulerAnglesArrayPathValue, pFeaturePhasesArrayPathValue};
-  tupleValidityCheck = dataStructure.validateNumberOfTuples(imageArrayPaths);
-  if(!tupleValidityCheck)
+  std::vector<NamedArrayPath> imageArrayPaths = {{"Average Euler Angles", pFeatureEulerAnglesArrayPathValue}, {"Phases", pFeaturePhasesArrayPathValue}};
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, imageArrayPaths, -2432); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-2432, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   const auto& faceLabels = dataStructure.getDataRefAs<IDataArray>(pSurfaceMeshFaceLabelsArrayPathValue);

@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -116,10 +117,12 @@ IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataSt
                                                                     const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
-  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
-     !tupleCountResult)
+  if(auto tupleResult = ValidateSameTupleCount(
+         dataStructure, {{"Average Quaternions", filterArgs.value<DataPath>(k_AvgQuatsArrayPath_Key)}, {"Feature Phases", filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)}},
+         k_FeatureTupleCountMismatch);
+     tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   auto pFindCoherence = filterArgs.value<BoolParameter::ValueType>(k_FindCoherence_Key);
@@ -130,10 +133,12 @@ IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataSt
 
   if(pFindCoherence)
   {
-    if(const auto tupleResult = dataStructure.validateNumberOfTuples({pFaceLabelsArrayPath, filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}); !tupleResult)
+    constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Face Labels", pFaceLabelsArrayPath}, {"Face Normals", filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}}, k_FaceNormalTupleCountMismatch);
+    if(tupleResult.invalid())
     {
-      constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
-      return MakePreflightErrorResult(k_FaceNormalTupleCountMismatch, fmt::format("Select Face Labels and Face Normals with the same number of tuples.\n{}", tupleResult.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

@@ -238,8 +238,8 @@ TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Mask tuple counts", "[Simplnx
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -96000);
-    CHECK(error.message.find("Cells/Values") != std::string::npos);
-    CHECK(error.message.find(maskPath.toString()) != std::string::npos);
+    CHECK(error.message ==
+          fmt::format("**Attribute Array** 'Cells/Values' has 2 tuples and **Conditional Array** '{}' has {} tuples. Select arrays with the same number of tuples.", maskPath.toString(), maskCount));
   }
   else
   {

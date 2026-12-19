@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 using namespace nx::core;
 
@@ -137,11 +138,9 @@ IFilter::PreflightResult ConvertOrientationsToVertexGeometryFilter::preflightImp
 
   if(convertToFundamentalZone)
   {
-    const auto& phaseData = dataStructure.getDataRefAs<Int32ArrayType>(cellPhasesArrayPath);
-    if(phaseData.getNumberOfTuples() != inputOrientationsArray.getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Orientations", inputOrientationsArrayPath}, {"Input Phases", cellPhasesArrayPath}}, -49001); tupleResult.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -49001, fmt::format("Orientation and Phase Arrays must have the same number of tuples. '{} != {}'", inputOrientationsArray.getNumberOfTuples(), phaseData.getNumberOfTuples()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

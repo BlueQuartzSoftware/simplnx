@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
 
 #include "simplnx/Utilities/SIMPLConversion.hpp"
@@ -138,10 +139,12 @@ IFilter::PreflightResult ComputeGBCDMetricBasedFilter::preflightImpl(const DataS
                                                                      const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const
 {
   // The Feature-level inputs are read with the same Feature index, so they must have the same tuple count.
-  if(const auto tupleCountResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key), filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)});
-     !tupleCountResult)
+  if(auto tupleResult = ValidateSameTupleCount(
+         dataStructure, {{"Average Euler Angles", filterArgs.value<DataPath>(k_FeatureEulerAnglesArrayPath_Key)}, {"Phases", filterArgs.value<DataPath>(k_FeaturePhasesArrayPath_Key)}},
+         k_FeatureTupleCountMismatch);
+     tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_FeatureTupleCountMismatch, fmt::format("The Feature-level input arrays must have the same number of tuples:\n{}", tupleCountResult.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   auto pPhaseOfInterestValue = filterArgs.value<int32>(k_PhaseOfInterest_Key);

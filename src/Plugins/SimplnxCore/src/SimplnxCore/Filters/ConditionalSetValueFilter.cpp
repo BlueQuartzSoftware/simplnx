@@ -7,6 +7,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 #include "simplnx/Utilities/StringInterpretationUtilities.hpp"
@@ -94,10 +95,12 @@ IFilter::PreflightResult ConditionalSetValueFilter::preflightImpl(const DataStru
 
   if(filterArgs.value<bool>(k_UseConditional_Key))
   {
-    if(const auto tupleResult = dataStructure.validateNumberOfTuples({selectedArrayPath, filterArgs.value<DataPath>(k_ConditionalArrayPath_Key)}); !tupleResult)
+    constexpr int32 k_ConditionalTupleCountMismatch = -96000;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Attribute Array", selectedArrayPath}, {"Conditional Array", filterArgs.value<DataPath>(k_ConditionalArrayPath_Key)}}, k_ConditionalTupleCountMismatch);
+    if(tupleResult.invalid())
     {
-      constexpr int32 k_ConditionalTupleCountMismatch = -96000;
-      return MakePreflightErrorResult(k_ConditionalTupleCountMismatch, fmt::format("Select an Attribute Array and a Conditional Array with the same number of tuples.\n{}", tupleResult.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

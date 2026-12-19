@@ -155,19 +155,18 @@ IFilter::PreflightResult RequireMinNumNeighborsFilter::preflightImpl(const DataS
   std::vector<PreflightValue> preflightUpdatedValues;
   nx::core::AppendStaleFeatureArraysPreflightValue(dataStructure, numNeighborsPath.getParent(), featureIdsPath, preflightUpdatedValues);
 
-  std::vector<DataPath> dataArrayPaths;
+  std::vector<NamedArrayPath> dataArrayPaths;
 
-  dataArrayPaths.push_back(numNeighborsPath);
+  dataArrayPaths.emplace_back("Number of Neighbors", numNeighborsPath);
 
   if(applyToSinglePhase)
   {
-    dataArrayPaths.push_back(featurePhasesPath);
+    dataArrayPaths.emplace_back("Feature Phases", featurePhasesPath);
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, k_InconsistentTupleCount); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Report arrays that the filter modifies in place.

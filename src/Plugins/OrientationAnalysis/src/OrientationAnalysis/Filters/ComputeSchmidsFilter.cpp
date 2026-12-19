@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/VectorParameter.hpp"
@@ -138,11 +139,9 @@ IFilter::PreflightResult ComputeSchmidsFilter::preflightImpl(const DataStructure
   const Int32ArrayType& phasesRef = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesArrayPathValue);
   const UInt32ArrayType& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pFeaturePhasesArrayPathValue, pAvgQuatsArrayPathValue});
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Phases", pFeaturePhasesArrayPathValue}, {"Average Quaternions", pAvgQuatsArrayPathValue}}, -13503); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-13503, fmt::format("The Feature Phases array '{}' and Average Quaternions array '{}' must have equal tuple counts. {}",
-                                                                                 pFeaturePhasesArrayPathValue.toString(), pAvgQuatsArrayPathValue.toString(), tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   if(phasesRef.getNumberOfTuples() == 0)

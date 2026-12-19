@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <filesystem>
@@ -100,12 +101,11 @@ IFilter::PreflightResult WriteGBCDTriangleDataFilter::preflightImpl(const DataSt
   std::vector<PreflightValue> preflightUpdatedValues;
 
   // make sure all the face data has same number of tuples (i.e. they should all be coming from the same Triangle Geometry)
-  std::vector<DataPath> triangleArrayPaths = {pSurfaceMeshFaceLabelsArrayPathValue, pSurfaceMeshFaceNormalsArrayPathValue, pSurfaceMeshFaceAreasArrayPathValue};
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(triangleArrayPaths);
-  if(!tupleValidityCheck)
+  std::vector<NamedArrayPath> triangleArrayPaths = {
+      {"Face Labels", pSurfaceMeshFaceLabelsArrayPathValue}, {"Face Normals", pSurfaceMeshFaceNormalsArrayPathValue}, {"Face Areas", pSurfaceMeshFaceAreasArrayPathValue}};
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, triangleArrayPaths, -48320); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-48320, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

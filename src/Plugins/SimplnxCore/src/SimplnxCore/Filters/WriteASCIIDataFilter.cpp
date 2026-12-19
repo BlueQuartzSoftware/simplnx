@@ -122,9 +122,9 @@ IFilter::PreflightResult WriteASCIIDataFilter::preflightImpl(const DataStructure
   // A single output file requires the same number of tuples in each DataArray.
   if(static_cast<WriteASCIIDataFilter::OutputStyle>(pOutputStyleValue) == WriteASCIIDataFilter::OutputStyle::SingleFile)
   {
-    if(!CheckArraysHaveSameTupleCount(dataStructure, selectedDataArrayPaths))
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, "Attribute Arrays to Export", selectedDataArrayPaths, k_UnmatchingTupleCountError); tupleResult.invalid())
     {
-      return MakePreflightErrorResult(k_UnmatchingTupleCountError, "Arrays do not all have the same length, a requirement for single file.");
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
   else if(static_cast<WriteASCIIDataFilter::OutputStyle>(pOutputStyleValue) == WriteASCIIDataFilter::OutputStyle::MultipleFiles)

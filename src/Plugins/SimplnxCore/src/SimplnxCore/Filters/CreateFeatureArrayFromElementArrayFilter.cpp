@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/DataObjectUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
@@ -88,12 +89,10 @@ IFilter::PreflightResult CreateFeatureArrayFromElementArrayFilter::preflightImpl
   const auto& selectedCellArray = dataStructure.getDataRefAs<IDataArray>(pSelectedCellArrayPathValue);
   const IDataStore& selectedCellArrayStore = selectedCellArray.getIDataStoreRef();
 
-  const auto& featureIdsArray = dataStructure.getDataRefAs<IDataArray>(pFeatureIdsArrayPathValue);
-
-  if(selectedCellArrayStore.getNumberOfTuples() != featureIdsArray.getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Data to Copy to Feature Data", pSelectedCellArrayPathValue}, {"Cell Feature Ids", pFeatureIdsArrayPathValue}}, -81883);
+     tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-81883, fmt::format("Cell array '{}' has {} tuples but FeatureIds array '{}' has {} tuples; they must match.", pSelectedCellArrayPathValue.toString(),
-                                                        selectedCellArrayStore.getNumberOfTuples(), pFeatureIdsArrayPathValue.toString(), featureIdsArray.getNumberOfTuples()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   Result<OutputActions> resultOutputActions;

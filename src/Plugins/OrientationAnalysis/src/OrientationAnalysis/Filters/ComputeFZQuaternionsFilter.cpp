@@ -9,6 +9,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/MaskCompareUtilities.hpp"
 #include "simplnx/Utilities/ParallelDataAlgorithm.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
@@ -103,21 +104,17 @@ IFilter::PreflightResult ComputeFZQuaternionsFilter::preflightImpl(const DataStr
   auto pGoodVoxelsArrayPathValue = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
   auto pFZQuatsArrayPathValue = pQuatsArrayPathValue.replaceName(filterArgs.value<std::string>(k_FZQuatsArrayName_Key));
 
-  const auto& phaseData = dataStructure.getDataRefAs<Int32ArrayType>(pCellPhasesArrayPathValue);
   const auto& quatArray = dataStructure.getDataRefAs<Float32ArrayType>(pQuatsArrayPathValue);
-  if(phaseData.getNumberOfTuples() != quatArray.getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Quaternions", pQuatsArrayPathValue}, {"Input Phases", pCellPhasesArrayPathValue}}, -49001); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -49001, fmt::format("Quaternion and Phase Arrays must have the same number of tuples. '{} != {}'", quatArray.getNumberOfTuples(), phaseData.getNumberOfTuples()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   if(pUseGoodVoxelsValue)
   {
-    const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(pGoodVoxelsArrayPathValue);
-    if(maskArray.getNumberOfTuples() != quatArray.getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Quaternions", pQuatsArrayPathValue}, {"Input Element Mask", pGoodVoxelsArrayPathValue}}, -49002); tupleResult.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -49002, fmt::format("Quaternion and Mask arrays must have the same number of tuples. '{} != {}'", quatArray.getNumberOfTuples(), maskArray.getNumberOfTuples()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

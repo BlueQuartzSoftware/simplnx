@@ -11,6 +11,7 @@
 #include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/NeighborListSelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -135,25 +136,18 @@ IFilter::PreflightResult ComputeGroupingDensityFilter::preflightImpl(const DataS
   Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  // Selection parameters auto-validate existence, so use references directly
-  const auto& parentIds = dataStructure.getDataRefAs<IDataArray>(pParentIdsPath);
-  const auto& featureVolumes = dataStructure.getDataRefAs<IDataArray>(pFeatureVolumesPath);
-  const auto& contiguousNL = dataStructure.getDataRefAs<INeighborList>(pContiguousNLPath);
-
   // Make sure all these arrays and neighbor lists all come from the same attribute matrix or at least have the same number of tuples
-  if(parentIds.getNumberOfTuples() != featureVolumes.getNumberOfTuples() || parentIds.getNumberOfTuples() != contiguousNL.getNumberOfTuples())
+  if(auto tupleResult =
+         ValidateSameTupleCount(dataStructure, {{"Feature Parent Ids", pParentIdsPath}, {"Feature Volumes", pFeatureVolumesPath}, {"Contiguous Neighbor List", pContiguousNLPath}}, -15671);
+     tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-15671, fmt::format("All Input Feature level data arrays and neighbor lists MUST have the same number of tuples.\n{}: {}\n{}: {}\n{}: {}",
-                                                        pParentIdsPath.toString(), parentIds.getNumberOfTuples(), pFeatureVolumesPath.toString(), featureVolumes.getNumberOfTuples(),
-                                                        pContiguousNLPath.toString(), contiguousNL.getNumberOfTuples()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
   if(pUseNonContiguousNeighbors)
   {
-    const auto& nonContiguousNL = dataStructure.getDataRefAs<INeighborList>(pNonContiguousNLPath);
-    if(parentIds.getNumberOfTuples() != nonContiguousNL.getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Feature Parent Ids", pParentIdsPath}, {"Non-Contiguous Neighborhoods", pNonContiguousNLPath}}, -15672); tupleResult.invalid())
     {
-      return MakePreflightErrorResult(-15672, fmt::format("All Input Feature level data arrays and neighbor lists MUST have the same number of tuples.\n{}: {}\n{}: {}", pParentIdsPath.toString(),
-                                                          parentIds.getNumberOfTuples(), pNonContiguousNLPath.toString(), nonContiguousNL.getNumberOfTuples()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

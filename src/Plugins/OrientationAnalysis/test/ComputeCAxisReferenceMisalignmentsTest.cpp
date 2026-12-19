@@ -646,7 +646,7 @@ TEST_CASE("OrientationAnalysis::ComputeCAxisReferenceMisalignments: tuple mismat
   REQUIRE(result.output_actions.invalid());
   REQUIRE(result.output_actions.errors()[0].code == FilterType::k_TupleCountMismatchError);
   const auto& messageRef = result.output_actions.errors()[0].message;
-  REQUIRE(messageRef.find(mismatchMask ? "Mask array" : "Phases array") == 0);
+  REQUIRE(messageRef.find(mismatchMask ? "**Mask Array** '" : "**Phases** '") != std::string::npos);
   REQUIRE(messageRef.find("Quats") != std::string::npos);
   REQUIRE(messageRef.find("Mismatched") != std::string::npos);
   REQUIRE(messageRef.find('2') != std::string::npos);

@@ -46,8 +46,8 @@ TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Mask tuple counts", "[Simplnx
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -54701);
-    CHECK(error.message.find("Cells/Vectors") != std::string::npos);
-    CHECK(error.message.find(maskPath.toString()) != std::string::npos);
+    CHECK(error.message ==
+          fmt::format("**Vector Attribute Array** 'Cells/Vectors' has 2 tuples and **Mask Array** '{}' has {} tuples. Select arrays with the same number of tuples.", maskPath.toString(), maskCount));
   }
   else
   {

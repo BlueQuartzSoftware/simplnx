@@ -138,24 +138,23 @@ IFilter::PreflightResult ComputeMisorientationsFilter::preflightImpl(const DataS
 
   if(computationType == compute_misorientations_constants::k_UseArraysIndex)
   {
-    std::vector<DataPath> dataPaths;
+    std::vector<NamedArrayPath> dataPaths;
 
-    dataPaths.push_back(inputPath1);
+    dataPaths.emplace_back("Euler Angles 1", inputPath1);
 
-    dataPaths.push_back(inputPath2);
+    dataPaths.emplace_back("Euler Angles 2", inputPath2);
 
-    auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-    if(!tupleValidityCheck)
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, -651); tupleResult.invalid())
     {
-      return {.output_actions =
-                  MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 
-  if(const auto tupleResult = dataStructure.validateNumberOfTuples({inputPath1, filterArgs.value<DataPath>(k_PhasesArrayPath_Key)}); !tupleResult)
+  constexpr int32 k_PhaseTupleCountMismatch = -68066;
+  auto phaseTupleResult = ValidateSameTupleCount(dataStructure, {{"Euler Angles 1", inputPath1}, {"Phases", filterArgs.value<DataPath>(k_PhasesArrayPath_Key)}}, k_PhaseTupleCountMismatch);
+  if(phaseTupleResult.invalid())
   {
-    constexpr int32 k_PhaseTupleCountMismatch = -68066;
-    return MakePreflightErrorResult(k_PhaseTupleCountMismatch, fmt::format("Select Euler Angles and Phases with the same number of tuples.\n{}", tupleResult.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(phaseTupleResult), {})};
   }
 
   // Get the number of tuples
