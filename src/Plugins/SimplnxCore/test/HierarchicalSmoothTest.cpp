@@ -12,6 +12,7 @@
 
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <any>
 #include <array>
 #include <cmath>
@@ -237,7 +238,7 @@ MeshPaths BuildVoronoiMesh(DataStructure& dataStructure, const SizeVec3Type& dim
                    .vertices = triangleGeomPath.createChildPath(TriangleGeom::k_SharedVertexListName)};
 }
 
-void RunHierarchicalSmooth(DataStructure& dataStructure, const MeshPaths& paths)
+void RunHierarchicalSmooth(DataStructure& dataStructure, const MeshPaths& paths, float64 errorThreshold = k_ErrorThreshold)
 {
   HierarchicalSmoothFilter filter;
   Arguments args;
@@ -245,7 +246,7 @@ void RunHierarchicalSmooth(DataStructure& dataStructure, const MeshPaths& paths)
   args.insertOrAssign(HierarchicalSmoothFilter::k_SurfaceMeshNodeTypeArrayPath_Key, std::make_any<DataPath>(paths.node_type));
   args.insertOrAssign(HierarchicalSmoothFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(paths.face_labels));
   args.insertOrAssign(HierarchicalSmoothFilter::k_MaxIterations_Key, std::make_any<int32>(k_MaxIterations));
-  args.insertOrAssign(HierarchicalSmoothFilter::k_ErrorThreshold_Key, std::make_any<float64>(k_ErrorThreshold));
+  args.insertOrAssign(HierarchicalSmoothFilter::k_ErrorThreshold_Key, std::make_any<float64>(errorThreshold));
 
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
@@ -648,6 +649,7 @@ MeshPaths BuildInlineMesh(DataStructure& dataStructure, const std::vector<F64Vec
   const usize numFaces = connectivity.size() / 3;
   auto* geomPtr = TriangleGeom::Create(dataStructure, "Patches");
   REQUIRE(geomPtr != nullptr);
+  geomPtr->setUnits(IGeometry::LengthUnit::Unspecified);
   auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {numVertices}, geomPtr->getId());
   auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "Face Data", {numFaces}, geomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
@@ -684,6 +686,50 @@ MeshPaths BuildInlineMesh(DataStructure& dataStructure, const std::vector<F64Vec
                    .vertices = geomPath.createChildPath(TriangleGeom::k_SharedVertexListName)};
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::HierarchicalSmooth: Preserve fixed node coordinates", "[SimplnxCore][HierarchicalSmoothFilter]")
+{
+  // #1793: Vertex 2 is interior to the (1,2) fan and an endpoint on a second patch.
+  // Its index within the fan is 0. The two patches give it four incident labels.
+  const int8 fixedType = GENERATE(node_type::k_QuadPoint, node_type::k_SurfaceQuadPoint);
+  CAPTURE(fixedType);
+  const std::vector<F64Vec3Type> coords = {{0.3, 0.7, 1.1}, {0.3, 0.2, 2.1}, {0.3, 0.2, 0.1}, {-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}};
+  const std::vector<uint64> connectivity = {2, 3, 4, 2, 4, 5, 2, 5, 6, 2, 6, 3, 2, 0, 1};
+  std::vector<int8> types(coords.size(), fixedType);
+  types[0] = node_type::k_TriplePoint;
+  DataStructure dataStructure;
+  const MeshPaths paths = BuildInlineMesh(dataStructure, coords, connectivity, types);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(paths.face_labels));
+  auto& labels = dataStructure.getDataRefAs<Int32ArrayType>(paths.face_labels);
+  labels[8] = 3;
+  labels[9] = fixedType == node_type::k_QuadPoint ? 4 : -1;
+  const std::vector<int32> originalLabels(labels.begin(), labels.end());
+
+  RunHierarchicalSmooth(dataStructure, paths, 0.5);
+
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(paths.triangle_geom));
+  const auto& mesh = dataStructure.getDataRefAs<TriangleGeom>(paths.triangle_geom);
+  const auto& vertices = mesh.getVerticesRef();
+  const auto& faces = mesh.getFacesRef();
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int8ArrayType>(paths.node_type));
+  const auto& nodeTypes = dataStructure.getDataRefAs<Int8ArrayType>(paths.node_type);
+  REQUIRE(mesh.getNumberOfVertices() == coords.size());
+  CHECK(std::ranges::equal(connectivity, faces));
+  CHECK(std::ranges::equal(types, nodeTypes));
+  CHECK(std::ranges::equal(originalLabels, labels));
+
+  // The mobile point moves toward the line between the two fixed endpoints in the plane x = 0.3.
+  CHECK(vertices[0] == 0.3F);
+  CHECK(vertices[1] < 0.7F);
+  for(usize v = 1; v < coords.size(); v++)
+  {
+    for(usize axis = 0; axis < 3; axis++)
+    {
+      CAPTURE(v, axis);
+      CHECK(vertices[3 * v + axis] == static_cast<float32>(coords[v][axis]));
+    }
+  }
+}
 
 TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Later free boundary loops are smoothed", "[SimplnxCore][HierarchicalSmoothFilter][L18]")
 {
