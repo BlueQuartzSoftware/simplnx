@@ -13,7 +13,10 @@
 #include <EbsdLib/IO/TSL/AngConstants.h>
 
 #include <algorithm>
+#include <fmt/ostream.h>
 #include <fstream>
+#include <iomanip>
+#include <limits>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -185,19 +188,21 @@ Result<> WriteINLFile::operator()()
   }
 
   // Build the comment-prefixed INL header before the first output write.
+  const auto upperBound = imageGeom.getPlaneCoords(dims[0], dims[1], dims[2]);
   std::ostringstream headerBuffer;
+  headerBuffer << std::setprecision(std::numeric_limits<float64>::max_digits10);
   headerBuffer << "# File written from " << nx::core::Version::PackageComplete() << "\n";
-  headerBuffer << "# X_STEP: " << std::fixed << res[0] << "\n";
-  headerBuffer << "# Y_STEP: " << std::fixed << res[1] << "\n";
-  headerBuffer << "# Z_STEP: " << std::fixed << res[2] << "\n";
+  headerBuffer << "# X_STEP: " << res[0] << "\n";
+  headerBuffer << "# Y_STEP: " << res[1] << "\n";
+  headerBuffer << "# Z_STEP: " << res[2] << "\n";
   headerBuffer << "#\n";
-  headerBuffer << "# X_MIN: " << std::fixed << origin[0] << "\n";
-  headerBuffer << "# Y_MIN: " << std::fixed << origin[1] << "\n";
-  headerBuffer << "# Z_MIN: " << std::fixed << origin[2] << "\n";
+  headerBuffer << "# X_MIN: " << origin[0] << "\n";
+  headerBuffer << "# Y_MIN: " << origin[1] << "\n";
+  headerBuffer << "# Z_MIN: " << origin[2] << "\n";
   headerBuffer << "#\n";
-  headerBuffer << "# X_MAX: " << std::fixed << origin[0] + (static_cast<float64>(dims[0]) * res[0]) << "\n";
-  headerBuffer << "# Y_MAX: " << std::fixed << origin[1] + (static_cast<float64>(dims[1]) * res[1]) << "\n";
-  headerBuffer << "# Z_MAX: " << std::fixed << origin[2] + (static_cast<float64>(dims[2]) * res[2]) << "\n";
+  headerBuffer << "# X_MAX: " << upperBound[0] << "\n";
+  headerBuffer << "# Y_MAX: " << upperBound[1] << "\n";
+  headerBuffer << "# Z_MAX: " << upperBound[2] << "\n";
   headerBuffer << "#\n";
   headerBuffer << "# X_DIM: " << dims[0] << "\n";
   headerBuffer << "# Y_DIM: " << dims[1] << "\n";
@@ -286,36 +291,18 @@ Result<> WriteINLFile::operator()()
       textBuffer.clear();
     }
 
-    // Resolve the first tuple once, then advance coordinates in INL X-fastest order.
-    usize x = tupleOffset % dims[0];
-    const usize yzOffset = tupleOffset / dims[0];
-    usize y = yzOffset % dims[1];
-    usize z = yzOffset / dims[1];
     for(usize chunkIndex = 0; chunkIndex < tupleCount; chunkIndex++)
     {
       const usize eulerOffset = chunkIndex * k_EulerComponents;
       const float32 phi1 = eulerAnglesChunkPtr[eulerOffset];
       const float32 phi = eulerAnglesChunkPtr[eulerOffset + 1];
       const float32 phi2 = eulerAnglesChunkPtr[eulerOffset + 2];
-      const float64 xPos = origin[0] + (static_cast<float64>(x) * res[0]);
-      const float64 yPos = origin[1] + (static_cast<float64>(y) * res[1]);
-      const float64 zPos = origin[2] + (static_cast<float64>(z) * res[2]);
+      const auto center = imageGeom.getCoords(tupleOffset + chunkIndex);
       const int32 phaseId = cellPhasesChunkPtr[chunkIndex];
       const uint32 symmetry = phaseId > 0 ? MapCrystalSymmetryToTslSymmetry(crystalStructuresCache[phaseId]) : ebsdlib::Ang::PhaseSymmetry::UnknownSymmetry;
 
-      textStream << phi1 << " " << phi << " " << phi2 << " " << xPos << " " << yPos << " " << zPos << " " << featureIdsChunkPtr[chunkIndex] << " " << phaseId << " " << symmetry << "\n";
-
-      x++;
-      if(x == dims[0])
-      {
-        x = 0;
-        y++;
-        if(y == dims[1])
-        {
-          y = 0;
-          z++;
-        }
-      }
+      textStream << phi1 << " " << phi << " " << phi2 << " ";
+      fmt::print(textStream, "{} {} {} {} {} {}\n", center[0], center[1], center[2], featureIdsChunkPtr[chunkIndex], phaseId, symmetry);
     }
 
     if(!useDirectCellData)

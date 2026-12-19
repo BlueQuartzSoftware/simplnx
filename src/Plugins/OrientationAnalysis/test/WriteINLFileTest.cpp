@@ -15,6 +15,7 @@
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
+#include "simplnx/Utilities/StringUtilities.hpp"
 
 #include <EbsdLib/Core/EbsdLibConstants.h>
 #include <EbsdLib/IO/TSL/AngConstants.h>
@@ -22,6 +23,7 @@
 #include <array>
 #include <atomic>
 #include <filesystem>
+#include <fmt/ranges.h>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -46,7 +48,7 @@ const fs::path k_ExemplarFilePath = fs::path(fmt::format("{}/INL_writer/INLWrite
 const fs::path k_WrittenFilePath = fs::path(fmt::format("{}/WriteINLFile.inl", unit_test::k_BinaryTestOutputDir));
 
 /**
- * @brief Compares all INL lines after the variable metadata.
+ * @brief Compares the full export with the legacy INL file, translating its cell corners to centers.
  * @param exemplarPath Archive file with two initial metadata lines.
  * @param generatedPath Generated file with one initial metadata line.
  * @return Empty string on equality, or the first open, read, length, or content error.
@@ -90,6 +92,7 @@ std::string FindINLFileDifference(const fs::path& exemplarPath, const fs::path& 
     return fmt::format("Cannot read metadata line 1 from generated INL file '{}'.", generatedPath.string());
   }
 
+  bool readingCells = false;
   for(usize comparedLine = 1;; ++comparedLine)
   {
     const bool hasExemplarLine = readLine(exemplarFile, exemplar);
@@ -109,6 +112,29 @@ std::string FindINLFileDifference(const fs::path& exemplarPath, const fs::path& 
     if(!hasExemplarLine)
     {
       return {};
+    }
+    // The archived image has spacing (0.25, 0.25, 1). Its rows store the minimum corner of each cell.
+    if(readingCells)
+    {
+      auto fields = string_utilities::Split(exemplar, ' ');
+      if(fields.size() != 9)
+      {
+        return fmt::format("Invalid cell record at exemplar line {}.", comparedLine + 2);
+      }
+      fields[3] = fmt::format("{}", std::stod(fields[3]) + 0.125);
+      fields[4] = fmt::format("{}", std::stod(fields[4]) + 0.125);
+      fields[5] = fmt::format("{}", std::stod(fields[5]) + 0.5);
+      exemplar = fmt::format("{}", fmt::join(fields, " "));
+    }
+    else if(exemplar.starts_with("# X_") || exemplar.starts_with("# Y_") || exemplar.starts_with("# Z_"))
+    {
+      // The archived header used six decimal places for spatial values.
+      const usize valueStart = exemplar.rfind(' ') + 1;
+      exemplar = exemplar.substr(0, valueStart) + fmt::format("{}", std::stod(exemplar.substr(valueStart)));
+    }
+    else if(exemplar.starts_with("# phi1 "))
+    {
+      readingCells = true;
     }
     if(exemplar != generated)
     {
@@ -257,7 +283,7 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Valid Filter Execution", "[O
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
-TEST_CASE("OrientationAnalysis::WriteINLFileFilter: All Laue symmetry codes", "[OrientationAnalysis][WriteINLFileFilter]")
+TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Cell centers and all Laue symmetry codes", "[OrientationAnalysis][WriteINLFileFilter]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
@@ -288,8 +314,12 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: All Laue symmetry codes", "[
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({numCells, 1, 1});
-  REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
+  // Six decimal places would round the Z step to zero and the center to the lower boundary (#1779).
+  constexpr float32 k_ZStep = 1.0e-7F;
+  const auto spacingResult = imageGeomPtr->setSpacing({0.5F, 0.25F, k_ZStep});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
+  const auto originResult = imageGeomPtr->setOrigin({-392.5F, 182.0F, -1.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(originResult);
   auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, numCells}, imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
@@ -337,9 +367,19 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: All Laue symmetry codes", "[
   REQUIRE(inputStream.is_open());
   usize rowCount = 0;
   usize headerCount = 0;
+  float64 zStep = 0;
+  float64 zMax = 0;
   std::string line;
   while(std::getline(inputStream, line))
   {
+    if(line.starts_with("# Z_STEP: "))
+    {
+      zStep = std::stod(line.substr(line.rfind(' ') + 1));
+    }
+    if(line.starts_with("# Z_MAX: "))
+    {
+      zMax = std::stod(line.substr(line.rfind(' ') + 1));
+    }
     if(line.starts_with("# Symmetry_"))
     {
       ++headerCount;
@@ -364,10 +404,15 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: All Laue symmetry codes", "[
     int32 phaseId = -1;
     uint32 symmetry = 0;
     REQUIRE(static_cast<bool>(row >> phi1 >> phi >> phi2 >> x >> y >> z >> featureId >> phaseId >> symmetry));
+    CHECK(x == -392.25 + 0.5 * static_cast<float64>(rowCount));
+    CHECK(y == 182.125);
+    CHECK(z == -1.0 + 0.5 * k_ZStep);
     CHECK(phaseId == static_cast<int32>(rowCount));
     CHECK(symmetry == expectedCodes[rowCount]);
     ++rowCount;
   }
+  CHECK(zStep == static_cast<float64>(k_ZStep));
+  CHECK(zMax == -1.0 + k_ZStep);
   CHECK(headerCount == numCells - 1);
   CHECK(rowCount == numCells);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
