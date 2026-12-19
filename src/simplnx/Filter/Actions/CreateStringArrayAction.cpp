@@ -1,6 +1,6 @@
 #include "CreateStringArrayAction.hpp"
 
-#include "simplnx/DataStructure/EmptyDataStore.hpp"
+#include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -22,7 +22,7 @@ CreateStringArrayAction::CreateStringArrayAction(const std::vector<usize>& tDims
 
 CreateStringArrayAction::~CreateStringArrayAction() noexcept = default;
 
-Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode /*mode*/) const
+Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode) const
 {
   static constexpr StringLiteralType k_Prefix = "CreateStringArrayAction: ";
   auto parentPath = path().getParent();
@@ -62,8 +62,8 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode /*mod
                                                                                path().toString(), string_utilities::FormatDimensions(m_Dims), totalTuples, capacity));
   }
 
-  std::vector<std::string> values(totalTuples, m_InitializeValue);
-  StringArray* arrayPtr = StringArray::CreateWithValues(dataStructure, name, m_Dims, values, dataObjectId);
+  const auto* arrayPtr = mode == Mode::Preflight ? StringArray::CreateWithStore(dataStructure, name, std::make_shared<EmptyStringStore>(m_Dims), std::nullopt, dataObjectId) :
+                                                   StringArray::CreateWithValues(dataStructure, name, m_Dims, std::vector<std::string>(totalTuples, m_InitializeValue), dataObjectId);
   if(arrayPtr == nullptr)
   {
     if(parentObjectPtr != nullptr && parentObjectPtr->getDataObjectType() == DataObject::Type::AttributeMatrix)
@@ -83,7 +83,7 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode /*mod
 
 IDataAction::UniquePointerType CreateStringArrayAction::clone() const
 {
-  return std::make_unique<CreateStringArrayAction>(m_Dims, getCreatedPath());
+  return std::make_unique<CreateStringArrayAction>(m_Dims, getCreatedPath(), m_InitializeValue);
 }
 
 const std::vector<usize>& CreateStringArrayAction::dims() const

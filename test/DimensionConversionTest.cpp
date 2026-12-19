@@ -115,6 +115,7 @@ TEST_CASE("simplnx::DimensionConversion: unsigned string grammar", "[simplnx][Di
 TEST_CASE("simplnx::CreateStringArrayAction: checked counts in both modes", "[simplnx][CreateStringArrayAction]")
 {
   const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  const DataPath path({"Strings"});
   for(const auto& [shape, code, expectedShape] :
       std::vector<std::tuple<ShapeType, int32, std::string>>{{{usize{1} << 32, usize{1} << 32}, dimension_conversion::k_StringTupleOverflow, "dimensions [Y=4294967296, X=4294967296]"},
                                                              {{usize{1} << 63}, dimension_conversion::k_StringCapacity, "dimensions [X=9223372036854775808]"},
@@ -122,7 +123,6 @@ TEST_CASE("simplnx::CreateStringArrayAction: checked counts in both modes", "[si
   {
     CAPTURE(shape, code, mode);
     DataStructure dataStructure;
-    const DataPath path({"Strings"});
     CreateStringArrayAction action(shape, path);
     auto result = action.apply(dataStructure, mode);
     SIMPLNX_RESULT_REQUIRE_INVALID(result);
@@ -134,19 +134,26 @@ TEST_CASE("simplnx::CreateStringArrayAction: checked counts in both modes", "[si
     }
     CHECK(dataStructure.getData(path) == nullptr);
   }
-  for(const ShapeType& shape : {ShapeType{0}, ShapeType{2}})
+  // Issue #1892: preflight preserves the tuple shape without allocating string values.
+  for(const ShapeType& shape : {ShapeType{0, 3}, ShapeType{2, 3}})
   {
     DataStructure dataStructure;
-    CreateStringArrayAction action(shape, DataPath({"Strings"}), "value");
+    const CreateStringArrayAction action(shape, path, "value");
     auto result = action.apply(dataStructure, mode);
     SIMPLNX_RESULT_REQUIRE_VALID(result);
-    REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(DataPath({"Strings"})));
-    const auto& array = dataStructure.getDataRefAs<StringArray>(DataPath({"Strings"}));
+    const auto& array = dataStructure.getDataRefAs<StringArray>(path);
+    const usize tupleCount = shape[0] * shape[1];
     CHECK(array.getTupleShape() == shape);
-    CHECK(array.getNumberOfTuples() == shape[0]);
-    if(shape[0] != 0)
+    CHECK(array.getNumberOfTuples() == tupleCount);
+    CHECK(array.isPlaceholder() == (mode == IDataAction::Mode::Preflight));
+    if(mode == IDataAction::Mode::Execute)
     {
-      CHECK(array[0] == "value");
+      CHECK(array.values() == std::vector<std::string>(tupleCount, "value"));
+
+      DataStructure clonedDataStructure;
+      const auto cloneResult = action.clone()->apply(clonedDataStructure, mode);
+      SIMPLNX_RESULT_REQUIRE_VALID(cloneResult);
+      CHECK(clonedDataStructure.getDataRefAs<StringArray>(path).values() == array.values());
     }
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
