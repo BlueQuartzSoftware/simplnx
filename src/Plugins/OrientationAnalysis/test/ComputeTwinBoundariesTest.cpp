@@ -53,6 +53,46 @@ const DataPath k_GeneratedBoundariesPath = k_FaceDataPath.createChildPath(k_Gene
 const DataPath k_GeneratedIncoherencePath = k_FaceDataPath.createChildPath(k_GeneratedIncoherenceName);
 } // namespace twin_boundaries_constants
 
+TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Face normal tuple counts", "[OrientationAnalysis][ComputeTwinBoundariesFilter][TupleCount]")
+{
+  using FilterType = ComputeTwinBoundariesFilter;
+  const auto [normalCount, findCoherence] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
+  CAPTURE(normalCount, findCoherence);
+  DataStructure dataStructure;
+  auto* facesPtr = AttributeMatrix::Create(dataStructure, "Faces", {2});
+  REQUIRE(facesPtr != nullptr);
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Labels", {2}, {2}, facesPtr->getId());
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other Faces", {normalCount});
+  REQUIRE(otherPtr != nullptr);
+  unit_test::CreateTestDataArray<float64>(dataStructure, "Normals", {normalCount}, {3}, otherPtr->getId());
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {3}, {4});
+  unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {3}, {1});
+  unit_test::CreateTestDataArray<uint32>(dataStructure, "Structures", {2}, {1});
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_FindCoherence_Key, std::make_any<bool>(findCoherence));
+  args.insertOrAssign(FilterType::k_FaceLabelsArrayPath_Key, std::make_any<DataPath>(DataPath({"Faces", "Labels"})));
+  args.insertOrAssign(FilterType::k_FaceNormalsArrayPath_Key, std::make_any<DataPath>(DataPath({"Other Faces", "Normals"})));
+  args.insertOrAssign(FilterType::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Phases"})));
+  args.insertOrAssign(FilterType::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Quats"})));
+  args.insertOrAssign(FilterType::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(DataPath({"Structures"})));
+
+  const auto result = filter.preflight(dataStructure, args);
+  if(findCoherence && normalCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -93217);
+    CHECK(error.message.find("Faces/Labels") != std::string::npos);
+    CHECK(error.message.find("Other Faces/Normals") != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+}
+
 TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Baseline Incoherence", "[SimplnxCore][ComputeTwinBoundariesFilter]")
 {
   const nx::core::unit_test::TestFileSentinel testDataSentinel(nx::core::unit_test::k_TestFilesDir, "compute_twin_boundaries_test_v2.tar.gz", "compute_twin_boundaries_test");

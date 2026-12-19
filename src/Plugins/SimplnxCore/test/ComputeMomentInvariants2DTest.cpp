@@ -6,6 +6,7 @@
 #include <catch2/catch.hpp>
 #include <cmath>
 #include <filesystem>
+#include <fmt/format.h>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -213,6 +214,40 @@ Arguments CreateUnusedFeatureArguments(bool saveCentralMoments)
   return args;
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Feature rectangle tuple counts", "[SimplnxCore][ComputeMomentInvariants2DFilter][TupleCount]")
+{
+  using FilterType = ComputeMomentInvariants2DFilter;
+  const usize featureCount = GENERATE(1, 2, 3);
+  CAPTURE(featureCount);
+  auto dataStructure = CreateTestData();
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Output Features", {featureCount}) != nullptr);
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_ImageGeometryPath_Key, std::make_any<DataPath>(DataPath({k_ImageGeometry})));
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(k_FeatureIdsPath));
+  args.insertOrAssign(FilterType::k_FeatureRectArrayPath_Key, std::make_any<DataPath>(k_RectCoordsPath));
+  args.insertOrAssign(FilterType::k_FeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Output Features"})));
+
+  if(featureCount != 2)
+  {
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -95900);
+    CHECK(error.message.find(fmt::format("'{}' has 2 tuples", k_RectCoordsPath.toString())) != std::string::npos);
+    CHECK(error.message.find(fmt::format("'Output Features' has {} tuples", featureCount)) != std::string::npos);
+  }
+  else
+  {
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    CAPTURE(scenario);
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto result = scope.executeFilter(filter, dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  }
+}
 
 TEST_CASE("SimplnxCore::ComputeMomentInvariants2DFilter: Unused feature regression 1775", "[SimplnxCore][ComputeMomentInvariants2DFilter]")
 {

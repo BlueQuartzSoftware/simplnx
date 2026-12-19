@@ -14,6 +14,7 @@
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/Filter/Arguments.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -213,6 +214,42 @@ void RequireBooleanExecution(const Arguments& args, bool removeTruth, bool repla
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 } // namespace
+
+TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Mask tuple counts", "[SimplnxCore][ConditionalSetValueFilter][TupleCount]")
+{
+  using FilterType = ConditionalSetValueFilter;
+  const auto [maskCount, useMask] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
+  CAPTURE(maskCount, useMask);
+  DataStructure dataStructure;
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  REQUIRE(cellsPtr != nullptr);
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Values", {1, 2}, {3}, cellsPtr->getId());
+  const auto maskPath = unit_test::CreateCellTupleCountInput<uint8>(dataStructure, {maskCount}, 1);
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_SelectedArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Values"})));
+  args.insertOrAssign(FilterType::k_UseConditional_Key, std::make_any<bool>(useMask));
+  args.insertOrAssign(FilterType::k_ConditionalArrayPath_Key, std::make_any<DataPath>(maskPath));
+
+  if(useMask && maskCount != 2)
+  {
+    const auto result = filter.preflight(dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -96000);
+    CHECK(error.message.find("Cells/Values") != std::string::npos);
+    CHECK(error.message.find(maskPath.toString()) != std::string::npos);
+  }
+  else
+  {
+    const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+    CAPTURE(scenario);
+    unit_test::AlgorithmTestScope scope(scenario);
+    const auto result = scope.executeFilter(filter, dataStructure, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  }
+}
 
 TEST_CASE("SimplnxCore::ConditionalSetValueFilter: Missing/Empty DataPaths", "[ConditionalSetValueFilter]")
 {

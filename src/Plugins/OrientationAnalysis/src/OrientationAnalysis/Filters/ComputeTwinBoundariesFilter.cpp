@@ -116,6 +116,15 @@ IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataSt
   auto pTwinBoundariesName = filterArgs.value<DataObjectNameParameter::ValueType>(k_TwinBoundariesName_Key);
   auto pTwinBoundariesIncoherenceName = filterArgs.value<DataObjectNameParameter::ValueType>(k_TwinBoundariesIncoherenceName_Key);
 
+  if(pFindCoherence)
+  {
+    if(const auto tupleResult = dataStructure.validateNumberOfTuples({pFaceLabelsArrayPath, filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}); !tupleResult)
+    {
+      constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
+      return MakePreflightErrorResult(k_FaceNormalTupleCountMismatch, fmt::format("Select Face Labels and Face Normals with the same number of tuples.\n{}", tupleResult.error()));
+    }
+  }
+
   nx::core::Result<OutputActions> resultOutputActions;
 
   const auto* faceLabelsPtr = dataStructure.getDataAs<IDataArray>(pFaceLabelsArrayPath);
