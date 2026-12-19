@@ -35,8 +35,7 @@ struct SIMPLNXCORE_EXPORT FeatureFaceCurvatureInputValues
 };
 
 /**
- * @class FillBadData
-
+ * @brief Fits curvature for each feature face and collects diagnostics from its workers.
  */
 class SIMPLNXCORE_EXPORT FeatureFaceCurvature
 {
@@ -52,24 +51,24 @@ public:
   /**
    * @brief Executes the operation with prepared selections.
    * @pre Neighborhood Ring Count is at least 1; geometry and face-array selections are valid.
-   * @return The execution result, including output errors.
+   * @return The execution result, including a warning when triangles lack a tangent frame.
    */
   Result<> operator()();
 
   const std::atomic_bool& getCancel();
 
   /**
-   * @brief Thread-safe progress update. Safe to call from the per-feature-face workers.
-   * @param counter Items completed since the previous call
+   * @brief Records one completed feature face and updates progress under the worker mutex.
+   * @param invalidFrameCount Number of triangles on this face that could not define a tangent frame.
    */
-  void sendThreadSafeProgressMessage(usize counter);
+  void reportCompletedFace(usize invalidFrameCount);
 
   /**
    * @brief Sends an Info message under the worker progress mutex.
    * @param message Status text to send.
    *
    * The driver thread calls this while workers run, so it takes the same mutex as
-   * sendThreadSafeProgressMessage().
+   * reportCompletedFace().
    */
   void sendThreadSafeStatusMessage(const std::string& message);
 
@@ -80,6 +79,7 @@ private:
   const IFilter::MessageHandler& m_MessageHandler;
   mutable std::mutex m_ProgressMessageMutex;
   ThrottledMessageHandler m_Throttle;
+  usize m_InvalidFrameCount = 0;
 };
 
 } // namespace nx::core

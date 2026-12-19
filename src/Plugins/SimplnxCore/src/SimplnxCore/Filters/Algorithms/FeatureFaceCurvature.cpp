@@ -21,6 +21,8 @@ using SharedFeatureFacesTType = std::map<int32_t, FaceIdsTType>;
 
 namespace
 {
+constexpr int32 k_InvalidTangentFrame = -58401;
+
 // Finalize explicitly after the producer or after all workers join. Removal can throw.
 void CleanupCreatedIncidence(DataStructure& dataStructure, TriangleGeom& geometry, const DataPath& geometryPath, const std::optional<DataObject::IdType>& entryId, bool childExisted)
 {
@@ -61,10 +63,11 @@ const std::atomic_bool& FeatureFaceCurvature::getCancel()
 }
 
 // -----------------------------------------------------------------------------
-void FeatureFaceCurvature::sendThreadSafeProgressMessage(usize counter)
+void FeatureFaceCurvature::reportCompletedFace(usize invalidFrameCount)
 {
   std::lock_guard<std::mutex> guard(m_ProgressMessageMutex);
-  m_Throttle.incrementCount(counter);
+  m_InvalidFrameCount += invalidFrameCount;
+  m_Throttle.incrementCount(1);
 }
 
 // -----------------------------------------------------------------------------
@@ -156,6 +159,7 @@ Result<> FeatureFaceCurvature::operator()()
   }
 #endif
 
+  m_InvalidFrameCount = 0;
   m_Throttle.reset(nonEmptyCount, "Calculating Curvatures");
 
   for(auto& sharedFeatureFace : sharedFeatureFaces)
@@ -195,5 +199,12 @@ Result<> FeatureFaceCurvature::operator()()
   m_Throttle.flush();
 
   CleanupCreatedIncidence(m_DataStructure, *triangleGeomPtr, m_InputValues->triangle_geom_path, entryIncidenceId, incidenceChildExisted);
+  if(m_InvalidFrameCount != 0)
+  {
+    return MakeWarningVoidResult(
+        k_InvalidTangentFrame,
+        fmt::format("Curvature is NaN for {} of {} triangles in '{}' because no tangent frame could be formed. Check the face normals and centroids or increase the neighborhood ring count.",
+                    m_InvalidFrameCount, numTriangles, m_InputValues->triangle_geom_path.toString()));
+  }
   return {};
 }
