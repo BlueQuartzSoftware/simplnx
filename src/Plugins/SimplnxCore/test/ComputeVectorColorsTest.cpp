@@ -11,6 +11,7 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
+#include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
@@ -21,6 +22,38 @@ namespace
 {
 const std::string k_VecColorsNX = "Vector Colors";
 } // namespace
+
+TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Mask tuple counts", "[SimplnxCore][ComputeVectorColorsFilter][TupleCount]")
+{
+  using FilterType = ComputeVectorColorsFilter;
+  const auto [maskCount, useMask] = GENERATE(table<usize, bool>({{0, true}, {1, true}, {2, true}, {3, true}, {1, false}}));
+  CAPTURE(maskCount, useMask);
+  DataStructure dataStructure;
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {1, 2});
+  REQUIRE(cellsPtr != nullptr);
+  unit_test::CreateTestDataArray<float32>(dataStructure, "Vectors", {1, 2}, {3}, cellsPtr->getId());
+  const auto maskPath = unit_test::CreateCellTupleCountInput<uint8>(dataStructure, {maskCount}, 1);
+
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_VectorsArrayPath_Key, std::make_any<DataPath>(DataPath({"Cells", "Vectors"})));
+  args.insertOrAssign(FilterType::k_UseMask_Key, std::make_any<bool>(useMask));
+  args.insertOrAssign(FilterType::k_MaskArrayPath_Key, std::make_any<DataPath>(maskPath));
+
+  const auto result = filter.preflight(dataStructure, args);
+  if(useMask && maskCount != 2)
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    const auto& error = result.output_actions.errors().front();
+    CHECK(error.code == -54701);
+    CHECK(error.message.find("Cells/Vectors") != std::string::npos);
+    CHECK(error.message.find(maskPath.toString()) != std::string::npos);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
+  }
+}
 
 TEST_CASE("SimplnxCore::ComputeVectorColorsFilter: Rounded full-turn trend stays red", "[SimplnxCore][ComputeVectorColorsFilter]")
 {
