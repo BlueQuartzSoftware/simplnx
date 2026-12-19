@@ -30,12 +30,14 @@ inline bool FinishTestApplication() noexcept
         successful = false;
         for(const auto& saveError : saveResult.errors())
         {
+          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) Report the failure in one stdio call without allocating a formatting buffer.
           std::fprintf(stderr, "Test Application save failed: %s\n", saveError.message.c_str());
         }
       }
     }
   } catch(const std::exception& exception)
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) Report the failure in one stdio call without allocating a formatting buffer.
     std::fprintf(stderr, "Test Application save failed: %s\n", exception.what());
     successful = false;
   } catch(...)
@@ -51,6 +53,7 @@ inline bool FinishTestApplication() noexcept
     Application::DeleteInstance();
   } catch(const std::exception& exception)
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) Report the failure in one stdio call without allocating a formatting buffer.
     std::fprintf(stderr, "Test Application deletion failed: %s\n", exception.what());
     successful = false;
   } catch(...)

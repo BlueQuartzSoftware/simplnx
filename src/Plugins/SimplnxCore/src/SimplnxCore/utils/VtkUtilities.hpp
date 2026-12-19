@@ -2,6 +2,7 @@
 
 #include "simplnx/Utilities/OStreamUtilities.hpp"
 
+#include <fmt/printf.h>
 #include <memory>
 
 namespace nx::core
@@ -189,8 +190,8 @@ struct WriteVtkDataArrayFunctor
       useIntCast = true;
     }
 
-    fprintf(outputFile, "SCALARS %s %s %d\n", dName.c_str(), vtkTypeString.c_str(), numComps);
-    fprintf(outputFile, "LOOKUP_TABLE default\n");
+    fmt::fprintf(outputFile, "SCALARS %s %s %d\n", dName.c_str(), vtkTypeString.c_str(), numComps);
+    fmt::fprintf(outputFile, "LOOKUP_TABLE default\n");
     if(binary)
     {
       constexpr usize k_ChunkSize = 4096;
@@ -237,7 +238,7 @@ struct WriteVtkDataArrayFunctor
           }
         }
       }
-      fprintf(outputFile, "\n");
+      fmt::fprintf(outputFile, "\n");
     }
     else
     {
@@ -271,14 +272,14 @@ struct WriteVtkDataArrayFunctor
           }
           if(buffer.size() > (k_BufferDumpVal - 32))
           {
-            fprintf(outputFile, "%s", buffer.c_str());
+            fmt::fprintf(outputFile, "%s", buffer.c_str());
             buffer.clear();
             buffer.reserve(k_BufferDumpVal);
           }
         }
       }
       buffer.append("\n");
-      fprintf(outputFile, "%s", buffer.c_str());
+      fmt::fprintf(outputFile, "%s", buffer.c_str());
     }
     return {};
   }

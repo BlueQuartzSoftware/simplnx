@@ -7,7 +7,6 @@
 #include "simplnx/Utilities/FilterUtilities.hpp"
 
 #include <cerrno>
-#include <cstdarg>
 #include <cstdio>
 #include <exception>
 #include <fmt/format.h>
@@ -63,15 +62,6 @@ usize AvizoWriter::writeOutput(FILE* stream, const void* data, usize elementSize
   return std::fwrite(data, elementSize, count, stream);
 }
 
-int AvizoWriter::printOutputV(FILE* stream, const char* format, std::va_list args) const
-{
-  if(m_OutputOperations != nullptr && m_OutputOperations->print != nullptr)
-  {
-    return m_OutputOperations->print(m_OutputOperations->context, stream, format, args);
-  }
-  return std::vfprintf(stream, format, args);
-}
-
 int AvizoWriter::flushOutput(FILE* stream) const
 {
   if(m_OutputOperations != nullptr && m_OutputOperations->flush != nullptr)
@@ -90,15 +80,20 @@ int AvizoWriter::closeOutput(FILE* stream) const
   return std::fclose(stream);
 }
 
-Result<> AvizoWriter::printOutput(FILE* stream, const char* format, ...) const
+Result<> AvizoWriter::printText(FILE* stream, std::string_view format, std::string_view text) const
 {
-  std::va_list argsPtr;
-  va_start(argsPtr, format);
-  const auto endArgs = MakeScopeGuard([&argsPtr]() noexcept { va_end(argsPtr); });
   errno = 0;
-  const int printed = printOutputV(stream, format, argsPtr);
+  int status = 0;
+  if(m_OutputOperations != nullptr && m_OutputOperations->print != nullptr)
+  {
+    status = m_OutputOperations->print(m_OutputOperations->context, stream, format, text);
+  }
+  else if(std::fwrite(text.data(), 1, text.size(), stream) != text.size())
+  {
+    status = -1;
+  }
   const int errorNumber = errno;
-  if(printed < 0)
+  if(status < 0)
   {
     return MakeErrorResult(-5831, fmt::format("Cannot write text to Avizo output '{}'. {}.", m_InputValues->output_file.string(), SystemErrorText(errorNumber)));
   }

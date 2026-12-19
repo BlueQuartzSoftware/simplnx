@@ -8,8 +8,9 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 
-#include <cstdarg>
 #include <cstdio>
+#include <fmt/printf.h>
+#include <string_view>
 
 namespace nx::core
 {
@@ -73,7 +74,8 @@ protected:
   {
     void* context = nullptr;
     usize (*write)(void*, FILE*, const void*, usize, usize) = nullptr;
-    int (*print)(void*, FILE*, const char*, std::va_list) = nullptr;
+    /// Writes the finished text and returns zero, or a negative value on failure. Both views expire after the call.
+    int (*print)(void* context, FILE* stream, std::string_view format, std::string_view text) = nullptr;
     int (*flush)(void*, FILE*) = nullptr;
     int (*close)(void*, FILE*) = nullptr;
   };
@@ -95,13 +97,13 @@ protected:
   usize writeOutput(FILE* stream, const void* data, usize elementSize, usize count) const;
 
   /**
-   * @brief Prints one formatted record through the selected operation.
+   * @brief Writes a formatted record through the selected operation and checks the result.
    * @param stream Open output stream.
-   * @param format C format string.
-   * @param args Arguments used once during this call.
-   * @return Number of bytes printed, or a negative value on failure.
+   * @param format Original printf format string supplied to the callback.
+   * @param text Bytes to write to the stream.
+   * @return Error with the output path if the write fails.
    */
-  int printOutputV(FILE* stream, const char* format, std::va_list args) const;
+  Result<> printText(FILE* stream, std::string_view format, std::string_view text) const;
 
   /**
    * @brief Flushes the stream through the selected operation.
@@ -120,10 +122,15 @@ protected:
   /**
    * @brief Prints one formatted record and checks its result.
    * @param stream Open output stream.
-   * @param format C format string.
+   * @param format Printf format string.
+   * @param args Values substituted into the format string.
    * @return Error with the output path if printing fails.
    */
-  Result<> printOutput(FILE* stream, const char* format, ...) const;
+  template <typename... Args>
+  Result<> printOutput(FILE* stream, const char* format, const Args&... args) const
+  {
+    return printText(stream, format, fmt::sprintf(format, args...));
+  }
 
   /**
    * @brief Writes the exact element count after checking the byte count.
