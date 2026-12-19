@@ -105,20 +105,19 @@ IFilter::PreflightResult SilhouetteFilter::preflightImpl(const DataStructure& da
   nx::core::Result<OutputActions> resultOutputActions;
 
   const auto* clusterArrayPtr = dataStructure.getDataAs<IDataArray>(pSelectedArrayPathValue);
-  const auto* clusterIdsPtr = dataStructure.getDataAs<IDataArray>(pFeatureIdsArrayPathValue);
-  if(clusterArrayPtr->getNumberOfTuples() != clusterIdsPtr->getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Attribute Array to Silhouette", pSelectedArrayPathValue}, {"Cluster Ids", pFeatureIdsArrayPathValue}}, -8976); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-8976, fmt::format("The the number of tuples for {} ({}) do not match the number of tuples for {} ({})", clusterArrayPtr->getName(),
-                                                       clusterArrayPtr->getNumberOfTuples(), clusterIdsPtr->getName(), clusterIdsPtr->getNumberOfTuples()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  if(pUseMaskValue && !CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, pMaskArrayPathValue, pFeatureIdsArrayPathValue}))
+  if(pUseMaskValue)
   {
-    const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(pMaskArrayPathValue);
-    return MakePreflightErrorResult(-8977, fmt::format("Attribute Array to Silhouette DataArray '{}' ({} tuples), Mask Array DataArray '{}' ({} tuples), and Cluster Ids DataArray '{}' ({} tuples) "
-                                                       "must have the same number of tuples.",
-                                                       pSelectedArrayPathValue.toString(), clusterArrayPtr->getNumberOfTuples(), pMaskArrayPathValue.toString(), maskArray.getNumberOfTuples(),
-                                                       pFeatureIdsArrayPathValue.toString(), clusterIdsPtr->getNumberOfTuples()));
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Attribute Array to Silhouette", pSelectedArrayPathValue}, {"Mask Array", pMaskArrayPathValue}, {"Cluster Ids", pFeatureIdsArrayPathValue}}, -8977);
+    if(tupleResult.invalid())
+    {
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+    }
   }
 
   {

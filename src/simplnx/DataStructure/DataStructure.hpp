@@ -600,15 +600,6 @@ public:
 
   SignalType& getSignal();
 
-  /**
-   * @brief Validates matching tuple counts.
-   * @param dataPaths Array data paths to validate.
-   * @return An error when resolved arrays have different tuple counts or an
-   * unsupported type.
-   * @pre Every supplied path resolves.
-   */
-  nonstd::expected<void, std::string> validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const;
-
   void resetIds(DataObject::IdType startingId);
 
   /**

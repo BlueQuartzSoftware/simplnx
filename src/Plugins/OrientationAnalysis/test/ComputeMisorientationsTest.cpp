@@ -359,10 +359,8 @@ TEST_CASE("OrientationAnalysis::ComputeMisorientationsFilter: Phase tuple counts
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -68066);
-    CHECK(error.message.find("Cells/Eulers") != std::string::npos);
-    CHECK(error.message.find(phasesPath.toString()) != std::string::npos);
-    CHECK(error.message.find("Tuple Count: 2") != std::string::npos);
-    CHECK(error.message.find(fmt::format("Tuple Count: {}", phaseCount)) != std::string::npos);
+    CHECK(error.message ==
+          fmt::format("**Euler Angles 1** 'Cells/Eulers' has 2 tuples and **Phases** '{}' has {} tuples. Select arrays with the same number of tuples.", phasesPath.toString(), phaseCount));
   }
   else if(computationType == compute_misorientations_constants::k_UseArraysIndex && secondEulerCount != 2)
   {

@@ -12,6 +12,7 @@
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "SimplnxCore/Filters/Algorithms/ComputeArrayHistogramByFeature.hpp"
@@ -144,8 +145,6 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
             .output_values = {}};
   }
 
-  const auto& featureIdsArray = dataStructure.getDataRefAs<IDataArray>(pCellFeatureIdsArrayPathValue);
-
   if(pNewDataGroupValue)
   {
     auto createDataGroupAction = std::make_unique<CreateDataGroupAction>(pNewDataGroupNameValue);
@@ -170,19 +169,16 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(featureIdsArray.getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Cell Feature Ids", pCellFeatureIdsArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -57209); tupleResult.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  -57209, fmt::format("Cell Feature Ids array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
-                                      pCellFeatureIdsArrayPathValue.toString(), featureIdsArray.getNumberOfTuples(), selectedArrayPath.toString(), dataArrayPtr->getNumberOfTuples())),
-              .output_values = {}};
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
-    if((maskArrayPtr != nullptr) && maskArrayPtr->getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
+    if(maskArrayPtr != nullptr)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-57207, fmt::format("Mask array '{}' has tuple count {} and input array '{}' has tuple count {}. These tuple counts MUST match.",
-                                                                                   pMaskArrayPathValue.toString(), maskArrayPtr->getNumberOfTuples(), selectedArrayPath.toString(),
-                                                                                   dataArrayPtr->getNumberOfTuples())),
-              .output_values = {}};
+      if(auto maskTupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", pMaskArrayPathValue}, {"Input Data Arrays", selectedArrayPath}}, -57207); maskTupleResult.invalid())
+      {
+        return {.output_actions = ConvertResultTo<OutputActions>(std::move(maskTupleResult), {})};
+      }
     }
 
     auto arrayGroupPath = parentPath.createChildPath(fmt::format("\"{}\" Histogram", dataArrayPtr->getName()));

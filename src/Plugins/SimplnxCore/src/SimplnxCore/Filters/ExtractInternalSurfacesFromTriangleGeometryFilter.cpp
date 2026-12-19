@@ -7,6 +7,7 @@
 #include "simplnx/Filter/Actions/CreateGeometry2DAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <fmt/format.h>
@@ -149,27 +150,25 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   if(criterionMode == 0)
   {
     // Validate NodeTypes and SharedVertexList all have the same number of tuples
-    std::vector<DataPath> vertexArrays;
-    vertexArrays.push_back(triangleGeom.getVertices()->getDataPaths().front());
-    vertexArrays.push_back(nodeTypesArrayPath);
+    std::vector<NamedArrayPath> vertexArrays;
+    vertexArrays.emplace_back("Triangle Geometry vertex list", triangleGeom.getVertices()->getDataPaths().front());
+    vertexArrays.emplace_back("Node Types Array", nodeTypesArrayPath);
 
-    auto tupleValidityCheck = dataStructure.validateNumberOfTuples(vertexArrays);
-    if(!tupleValidityCheck)
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, vertexArrays, -2071); tupleResult.invalid())
     {
-      return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
   else
   {
     // Validate FaceLabels and SharedFaceList all have the same number of tuples
-    std::vector<DataPath> faceArrays;
-    faceArrays.push_back(triangleGeom.getFaces()->getDataPaths().front());
-    faceArrays.push_back(faceLabelsArrayPath);
+    std::vector<NamedArrayPath> faceArrays;
+    faceArrays.emplace_back("Triangle Geometry face list", triangleGeom.getFaces()->getDataPaths().front());
+    faceArrays.emplace_back("Face Labels Array", faceLabelsArrayPath);
 
-    auto tupleValidityCheck = dataStructure.validateNumberOfTuples(faceArrays);
-    if(!tupleValidityCheck)
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, faceArrays, -2072); tupleResult.invalid())
     {
-      return MakePreflightErrorResult(-2072, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 
@@ -188,11 +187,11 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
   std::list<std::string> tempDataArrayList;
 
   // Create arrays and check number of tuples match their respective face or vertex attribute matrix
-  std::vector<DataPath> copiedArrays;
-  copiedArrays.push_back(triangleGeom.getVertices()->getDataPaths().front());
+  std::vector<NamedArrayPath> copiedArrays;
+  copiedArrays.emplace_back("Triangle Geometry vertex list", triangleGeom.getVertices()->getDataPaths().front());
   for(const auto& dataArray : copyVertexPaths)
   {
-    copiedArrays.push_back(dataArray);
+    copiedArrays.emplace_back("Copy Vertex Arrays", dataArray);
     const auto& targetDataArrayPtr = dataStructure.getDataRefAs<IDataArray>(dataArray);
 
     DataType type = targetDataArrayPtr.getDataType();
@@ -202,17 +201,16 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -2071); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   copiedArrays.clear();
-  copiedArrays.push_back(triangleGeom.getFaces()->getDataPaths().front());
+  copiedArrays.emplace_back("Triangle Geometry face list", triangleGeom.getFaces()->getDataPaths().front());
   for(const auto& dataArray : copyTrianglePaths)
   {
-    copiedArrays.push_back(dataArray);
+    copiedArrays.emplace_back("Copy Face Arrays", dataArray);
     const auto& targetDataArrayPtr = dataStructure.getDataRefAs<IDataArray>(dataArray);
 
     DataType type = targetDataArrayPtr.getDataType();
@@ -222,10 +220,9 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
-  tupleValidityCheck = dataStructure.validateNumberOfTuples(copiedArrays);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, -2071); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   return {.output_actions = {std::move(actions)}};

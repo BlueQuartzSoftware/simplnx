@@ -20,6 +20,7 @@
 #include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
 #include "simplnx/Utilities/ColorTableUtilities.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOEnums.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOFactory.hpp"
 #include "simplnx/Utilities/ImageIO/ImageIOUtilities.hpp"
@@ -257,10 +258,9 @@ IFilter::PreflightResult WriteImageFilter::preflightImpl(const DataStructure& da
 
     if(useMask)
     {
-      auto tupleValidityCheck = dataStructure.validateNumberOfTuples({imageArrayPath, maskArrayPath});
-      if(!tupleValidityCheck)
+      if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Image Data Array", imageArrayPath}, {"Mask Array", maskArrayPath}}, -27013); tupleResult.invalid())
       {
-        return {.output_actions = MakeErrorResult<OutputActions>(-27013, fmt::format("The input array and mask array must have equal tuple counts.\n{}", tupleValidityCheck.error()))};
+        return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
       }
     }
   }
@@ -312,7 +312,7 @@ IFilter::PreflightResult WriteImageFilter::preflightImpl(const DataStructure& da
 
   Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
-  preflightUpdatedValues.push_back({"Example Output File", exampleFileName});
+  preflightUpdatedValues.emplace_back("Example Output File", exampleFileName);
 
   if(addScaleBar)
   {
@@ -338,7 +338,7 @@ IFilter::PreflightResult WriteImageFilter::preflightImpl(const DataStructure& da
     }
 
     const usize bandHeight = scale_bar_renderer::ComputeBandHeight(sliceH);
-    preflightUpdatedValues.push_back({"Output Image Size (with scale bar)", fmt::format("{} x {}", sliceW, sliceH + bandHeight)});
+    preflightUpdatedValues.emplace_back("Output Image Size (with scale bar)", fmt::format("{} x {}", sliceW, sliceH + bandHeight));
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

@@ -134,12 +134,9 @@ IFilter::PreflightResult ComputeKMeansFilter::preflightImpl(const DataStructure&
   if(filterArgs.value<bool>(k_UseMask_Key))
   {
     const auto maskPath = filterArgs.value<DataPath>(k_MaskArrayPath_Key);
-    if(!CheckArraysHaveSameTupleCount(dataStructure, {pSelectedArrayPathValue, maskPath}))
+    if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Attribute Array to Cluster", pSelectedArrayPathValue}, {"Cell Mask Array", maskPath}}, -7588); tupleResult.invalid())
     {
-      const auto& maskArray = dataStructure.getDataRefAs<IArray>(maskPath);
-      return MakePreflightErrorResult(
-          -7588, fmt::format("**Attribute Array to Cluster** DataArray '{}' has {} tuples, but **Cell Mask Array** DataArray '{}' has {} tuples. Select DataArrays with the same number of tuples.",
-                             pSelectedArrayPathValue.toString(), clusterArray.getNumberOfTuples(), maskPath.toString(), maskArray.getNumberOfTuples()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

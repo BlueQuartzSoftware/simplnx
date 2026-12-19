@@ -554,9 +554,9 @@ TEST_CASE("OrientationAnalysis::WriteINLFileFilter: Ensemble tuple counts", "[Or
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -78432);
-    CHECK(error.message.find(fmt::format("'Names/Materials' ({} tuples)", nameCount)) != std::string::npos);
-    CHECK(error.message.find(fmt::format("'Structures/CrystalStructures' ({} tuples)", structureCount)) != std::string::npos);
-    CHECK(error.message.find(fmt::format("'Features/NumFeatures' ({} tuples)", featureCount)) != std::string::npos);
+    CHECK(error.message == fmt::format("**Material Names** 'Names/Materials' has {} tuples, **Crystal Structures** 'Structures/CrystalStructures' has {} tuples and **Number of Features** "
+                                       "'Features/NumFeatures' has {} tuples. Select arrays with the same number of tuples.",
+                                       nameCount, structureCount, featureCount));
   }
   else
   {

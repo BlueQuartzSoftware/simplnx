@@ -297,7 +297,7 @@ TEST_CASE("OrientationAnalysis::AlignSectionsMutualInformationFilter: Geometry c
     if(testCase >= 3)
     {
       CHECK(errorRef.code == -3542);
-      CHECK(errorRef.message.find(fmt::format("DataPath: {}    | Tuple Count: 4", inputPaths[static_cast<usize>(testCase - 3)].toString())) != std::string::npos);
+      CHECK(errorRef.message.find(fmt::format("'{}' has 4 tuples", inputPaths[static_cast<usize>(testCase - 3)].toString())) != std::string::npos);
     }
     else
     {

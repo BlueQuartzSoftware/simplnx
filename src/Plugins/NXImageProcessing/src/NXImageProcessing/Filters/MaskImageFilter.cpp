@@ -9,6 +9,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingConstants.hpp"
 #include "simplnx/Utilities/ImageProcessing/ImageProcessingFilterUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
@@ -77,10 +78,9 @@ IFilter::PreflightResult MaskImageFilter::preflightImpl(const DataStructure& dat
 
   const auto& maskArray = dataStructure.getDataRefAs<IDataArray>(maskArrayPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(selectedInputArray);
-  if(maskArray.getNumberOfTuples() != inputArray.getNumberOfTuples())
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Input Cell Data", selectedInputArray}, {"Mask Cell Data", maskArrayPath}}, -8101); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -8101, fmt::format("Mask array tuple count ({}) does not match input array tuple count ({}).", maskArray.getNumberOfTuples(), inputArray.getNumberOfTuples()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // The Outside Value is a Float64 parameter cast to the input element type by the mask engine. That conversion

@@ -1355,52 +1355,6 @@ void DataStructure::applyAllDataStructure()
   m_RootGroup.setDataStructure(this);
 }
 
-nonstd::expected<void, std::string> DataStructure::validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const
-{
-  if(dataPaths.empty())
-  {
-    return {};
-  }
-
-  std::stringstream message;
-
-  usize tupleCount = std::numeric_limits<usize>::max();
-  for(const auto& dataPath : dataPaths)
-  {
-    const auto* dataObjectPtr = getData(dataPath);
-
-    const DataObject::Type dataObjectType = dataObjectPtr->getDataObjectType();
-    size_t numTuples = 0;
-    if(dataObjectType == DataObject::Type::NeighborList || dataObjectType == DataObject::Type::StringArray || dataObjectType == DataObject::Type::DataArray)
-    {
-      const auto* dataArrayPtr = getDataAs<IArray>(dataPath);
-      numTuples = dataArrayPtr->getNumberOfTuples();
-    }
-    else
-    {
-      message << "Only NeighborList, StringArray and DataArray can be validated for tuple counts\n";
-      return {nonstd::make_unexpected(message.str())};
-    }
-
-    auto parentPaths = dataObjectPtr->getDataPaths();
-    for(const auto& path : parentPaths)
-    {
-      message << "DataPath: " << path.toString() << "    | Tuple Count: " << numTuples << "\n";
-    }
-
-    // The first array establishes the tuple count for all later comparisons.
-    if(tupleCount == std::numeric_limits<usize>::max())
-    {
-      tupleCount = numTuples;
-    }
-    else if(tupleCount != numTuples)
-    {
-      return {nonstd::make_unexpected(message.str())};
-    }
-  }
-  return {};
-}
-
 void DataStructure::resetIds(DataObject::IdType startingId)
 {
   // Zero is the root identifier and cannot identify an inserted object.

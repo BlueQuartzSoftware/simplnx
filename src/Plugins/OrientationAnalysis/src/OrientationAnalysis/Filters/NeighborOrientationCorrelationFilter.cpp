@@ -133,11 +133,11 @@ IFilter::PreflightResult NeighborOrientationCorrelationFilter::preflightImpl(con
 
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(pImageGeomPathValue);
 
-  std::vector<DataPath> dataArrayPaths;
+  std::vector<NamedArrayPath> dataArrayPaths;
 
-  dataArrayPaths.push_back(pConfidenceIndexArrayPathValue);
-  dataArrayPaths.push_back(pCellPhasesArrayPathValue);
-  dataArrayPaths.push_back(pQuatsArrayPathValue);
+  dataArrayPaths.emplace_back("Confidence Index", pConfidenceIndexArrayPathValue);
+  dataArrayPaths.emplace_back("Cell Phases", pCellPhasesArrayPathValue);
+  dataArrayPaths.emplace_back("Cell Quaternions", pQuatsArrayPathValue);
 
   // Collect geometry arrays that are not ignored for the tuple-count check.
   DataPath parentPath = pConfidenceIndexArrayPathValue.getParent();
@@ -164,16 +164,14 @@ IFilter::PreflightResult NeighborOrientationCorrelationFilter::preflightImpl(con
     }
     if(!ignore)
     {
-      dataArrayPaths.push_back(childArrayPath);
+      dataArrayPaths.emplace_back("Cell Attribute Matrix array", childArrayPath);
     }
   }
 
   // validate the number of tuples
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, k_InvalidNumTuples); tupleResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(k_InvalidNumTuples,
-                                                             fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   if(auto tupleResult = ValidateCellTupleCount(dataStructure, pImageGeomPathValue, {pConfidenceIndexArrayPathValue, pCellPhasesArrayPathValue, pQuatsArrayPathValue}, -580098); tupleResult.invalid())

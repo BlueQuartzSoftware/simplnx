@@ -14,6 +14,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -182,12 +183,12 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   ShapeType tupleDims = {imageDims[2], imageDims[1], imageDims[0]};
 
   const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(vertexGeomPath);
-  std::vector<DataPath> dataArrays = {vertexGeomPath.createChildPath(vertexGeomPtr->getVertices()->getName())};
+  std::vector<NamedArrayPath> dataArrays = {{"Vertex Geometry to Interpolate vertex list", vertexGeomPath.createChildPath(vertexGeomPtr->getVertices()->getName())}};
 
   // Create flat DataArrays for interpolated arrays (output type = float64)
   for(const auto& interpolatePath : interpolatedDataPaths)
   {
-    dataArrays.push_back(interpolatePath);
+    dataArrays.emplace_back("Attribute Arrays to Interpolate", interpolatePath);
 
     const std::string destArrayName = interpolatePath.getTargetName();
 
@@ -240,7 +241,7 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   // Create flat DataArrays for copy arrays (matching source type)
   for(const auto& copyPath : copyDataPaths)
   {
-    dataArrays.push_back(copyPath);
+    dataArrays.emplace_back("Attribute Arrays to Copy", copyPath);
 
     const auto& srcDataArray = dataStructure.getDataRefAs<IDataArray>(copyPath);
     auto dataType = srcDataArray.getDataType();
@@ -252,14 +253,12 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   // Validate input arrays have matching tuples
   if(useMask)
   {
-    dataArrays.push_back(filterArgs.value<DataPath>(k_InputMaskPath_Key));
+    dataArrays.emplace_back("Mask", filterArgs.value<DataPath>(k_InputMaskPath_Key));
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrays);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrays, -11003); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-11003, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   Result<OutputActions> output;

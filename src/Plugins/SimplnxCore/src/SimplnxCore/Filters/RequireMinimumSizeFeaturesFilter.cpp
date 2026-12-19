@@ -120,7 +120,7 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
   const auto cellDataPath = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath).getCellDataPath();
   featureIdsPath = MapToGeometryCellDataPath(cellDataPath, featureIdsPath);
 
-  std::vector<DataPath> dataArrayPaths;
+  std::vector<NamedArrayPath> dataArrayPaths;
 
   if(minAllowedFeatureSize < 0)
   {
@@ -128,17 +128,16 @@ IFilter::PreflightResult RequireMinimumSizeFeaturesFilter::preflightImpl(const D
     return {.output_actions = MakeErrorResult<OutputActions>(-k_BadMinAllowedFeatureSize, ss)};
   }
 
-  dataArrayPaths.push_back(featureNumCellsPath);
+  dataArrayPaths.emplace_back("Feature Num. Cells Array", featureNumCellsPath);
 
   if(applyToSinglePhase)
   {
-    dataArrayPaths.push_back(featurePhasesPath);
+    dataArrayPaths.emplace_back("Feature Phases", featurePhasesPath);
   }
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, -2071); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(-2071, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   // Create the preflightResult object

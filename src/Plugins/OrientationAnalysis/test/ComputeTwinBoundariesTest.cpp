@@ -84,8 +84,8 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Face normal tuple c
     SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
     const auto& error = result.output_actions.errors().front();
     CHECK(error.code == -93217);
-    CHECK(error.message.find("Faces/Labels") != std::string::npos);
-    CHECK(error.message.find("Other Faces/Normals") != std::string::npos);
+    CHECK(error.message ==
+          fmt::format("**Face Labels** 'Faces/Labels' has 2 tuples and **Face Normals** 'Other Faces/Normals' has {} tuples. Select arrays with the same number of tuples.", normalCount));
   }
   else
   {

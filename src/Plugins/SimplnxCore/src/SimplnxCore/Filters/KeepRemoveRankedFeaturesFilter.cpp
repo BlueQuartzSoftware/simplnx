@@ -176,7 +176,7 @@ IFilter::PreflightResult KeepRemoveRankedFeaturesFilter::preflightImpl(const Dat
   }
   const usize numFeatures = numTuples - 1;
 
-  // validateNumberOfTuples() compares the supplied paths against one another, so passing the single
+  // ValidateSameTupleCount() compares the supplied paths against one another, so passing the single
   // ranking array path would always succeed. Compare against the parent Attribute Matrix's shape
   // instead, which is the count the removal step actually relies on.
   const ShapeType& amShape = featureAmPtr->getShape();

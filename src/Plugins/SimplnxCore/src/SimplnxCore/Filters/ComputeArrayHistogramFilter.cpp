@@ -13,6 +13,7 @@
 #include "simplnx/Parameters/MultiPathSelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/StringParameter.hpp"
@@ -193,11 +194,12 @@ IFilter::PreflightResult ComputeArrayHistogramFilter::preflightImpl(const DataSt
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
-    if(maskArrayPtr != nullptr && maskArrayPtr->getNumberOfTuples() != dataArrayPtr->getNumberOfTuples())
+    if(maskArrayPtr != nullptr)
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(
-                  k_MaskTupleCountError, fmt::format("Mask array '{}' has {} tuples, but input array '{}' has {} tuples. Select a mask with one tuple per input tuple.", maskArrayPath.toString(),
-                                                     maskArrayPtr->getNumberOfTuples(), selectedArrayPath.toString(), dataArrayPtr->getNumberOfTuples()))};
+      if(auto tupleResult = ValidateSameTupleCount(dataStructure, {{"Mask Array", maskArrayPath}, {"Input Data Arrays", selectedArrayPath}}, k_MaskTupleCountError); tupleResult.invalid())
+      {
+        return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+      }
     }
 
     auto arrayGroupPath = parentPath.createChildPath(fmt::format("\"{}\" Histogram", dataArrayPtr->getName()));

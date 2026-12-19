@@ -42,27 +42,6 @@ ComputeCAxisReferenceMisalignmentsInputValues CreateInputValues(const Arguments&
 }
 
 /**
- * @brief Checks that a sibling input has the tuple count of the quaternion array.
- * @param dataStructure Holds both arrays.
- * @param array Sibling input.
- * @param path Path of the sibling input.
- * @param label User-facing name of the sibling input, for the message.
- * @param quatsPath Path of the quaternion array.
- * @param quatsTupleCount Tuple count of the quaternion array.
- * @return An error naming both paths and both counts, or a valid result.
- */
-Result<> ValidateTupleCount(const DataStructure& dataStructure, const IDataArray& array, const DataPath& path, std::string_view label, const DataPath& quatsPath, usize quatsTupleCount)
-{
-  if(!CheckArraysHaveSameTupleCount(dataStructure, {quatsPath, path}))
-  {
-    return MakeErrorResult(ComputeCAxisReferenceMisalignmentsFilter::k_TupleCountMismatchError,
-                           fmt::format("{} array '{}' has {} tuples, but Input Quaternions array '{}' has {} tuples. Select arrays with one tuple per quaternion.", label, path.toString(),
-                                       array.getNumberOfTuples(), quatsPath.toString(), quatsTupleCount));
-  }
-  return {};
-}
-
-/**
  * @brief Checks that the reference direction is not near zero. VectorParameter guarantees three finite components.
  * @param referenceDirection Three finite sample-frame components.
  * @return k_InvalidReferenceDirectionError for a near-zero norm, or a valid result.
@@ -96,21 +75,12 @@ Result<> ValidateInputs(const DataStructure& dataStructure, const ComputeCAxisRe
     return result;
   }
 
-  const DataPath& quatsPathRef = inputValues.quats_array_path;
-  const usize quatsTupleCount = dataStructure.getDataRefAs<IDataArray>(quatsPathRef).getNumberOfTuples();
-
-  const DataPath& phasesPathRef = inputValues.phases_array_path;
-  if(auto result = ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(phasesPathRef), phasesPathRef, "Phases", quatsPathRef, quatsTupleCount); result.invalid())
-  {
-    return result;
-  }
-
+  std::vector<NamedArrayPath> arrays = {{"Input Quaternions (<x, y, z>, w)", inputValues.quats_array_path}, {"Phases", inputValues.phases_array_path}};
   if(inputValues.use_mask)
   {
-    const DataPath& maskPathRef = inputValues.mask_array_path;
-    return ValidateTupleCount(dataStructure, dataStructure.getDataRefAs<IDataArray>(maskPathRef), maskPathRef, "Mask", quatsPathRef, quatsTupleCount);
+    arrays.emplace_back("Mask Array", inputValues.mask_array_path);
   }
-  return {};
+  return ValidateSameTupleCount(dataStructure, arrays, ComputeCAxisReferenceMisalignmentsFilter::k_TupleCountMismatchError);
 }
 } // namespace
 
@@ -203,7 +173,7 @@ IFilter::PreflightResult ComputeCAxisReferenceMisalignmentsFilter::preflightImpl
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(result), {})};
   }
   std::vector<std::pair<std::string_view, DataPath>> inputPaths = {
-      {"Input Quaternions", inputValues.quats_array_path}, {"Phases", inputValues.phases_array_path}, {"Crystal Structures", inputValues.crystal_structures_array_path}};
+      {"Input Quaternions (<x, y, z>, w)", inputValues.quats_array_path}, {"Phases", inputValues.phases_array_path}, {"Crystal Structures", inputValues.crystal_structures_array_path}};
   if(inputValues.use_mask)
   {
     inputPaths.emplace_back("Mask", inputValues.mask_array_path);

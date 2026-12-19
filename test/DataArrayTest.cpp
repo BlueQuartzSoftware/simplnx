@@ -205,6 +205,102 @@ TEST_CASE("DataArrayUtilities::ValidateCellTupleCount arrays", "[simplnx][DataAr
   SIMPLNX_RESULT_REQUIRE_VALID(emptyResult);
 }
 
+TEST_CASE("DataArrayUtilities::ValidateSameTupleCount", "[simplnx][DataArrayUtilities][TupleCount]")
+{
+  // Cases: all equal, the middle array differs, the last array differs, and an empty array among non-empty ones.
+  const auto [stringCount, neighborCount] = GENERATE(table<usize, usize>({{6, 6}, {5, 6}, {6, 7}, {0, 6}}));
+  CAPTURE(stringCount, neighborCount);
+  DataStructure dataStructure;
+  // Equal counts with different tuple shapes and different parents are valid.
+  auto* matrixPtr = AttributeMatrix::Create(dataStructure, "Matrix", ShapeType{2, 3});
+  REQUIRE(matrixPtr != nullptr);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{2, 3}, ShapeType{2}, 0), matrixPtr->getId()) != nullptr);
+  auto* stringsPtr = StringArray::Create(dataStructure, "Strings");
+  REQUIRE(stringsPtr != nullptr);
+  const auto resizeResult = stringsPtr->resizeTuples({stringCount});
+  SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
+  REQUIRE(NeighborList<int32>::Create(dataStructure, "Neighbors", ShapeType{neighborCount}) != nullptr);
+
+  const auto result = ValidateSameTupleCount(dataStructure, {{"First", DataPath({"Matrix", "Values"})}, {"Second", DataPath({"Strings"})}, {"Third", DataPath({"Neighbors"})}}, -98765);
+  if(stringCount == 6 && neighborCount == 6)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors()[0].code == -98765);
+    // The message names every array, including the ones that match the first.
+    REQUIRE(result.errors()[0].message ==
+            fmt::format("**First** 'Matrix/Values' has 6 tuples, **Second** 'Strings' has {} tuples and **Third** 'Neighbors' has {} tuples. Select arrays with the same number of tuples.",
+                        stringCount, neighborCount));
+  }
+
+  const auto pairResult = ValidateSameTupleCount(dataStructure, {{"Second", DataPath({"Strings"})}, {"Third", DataPath({"Neighbors"})}}, -98765);
+  if(stringCount == neighborCount)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(pairResult);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(pairResult);
+    REQUIRE(pairResult.errors()[0].message ==
+            fmt::format("**Second** 'Strings' has {} tuples and **Third** 'Neighbors' has {} tuples. Select arrays with the same number of tuples.", stringCount, neighborCount));
+  }
+
+  const auto singleResult = ValidateSameTupleCount(dataStructure, {{"First", DataPath({"Matrix", "Values"})}}, -98765);
+  SIMPLNX_RESULT_REQUIRE_VALID(singleResult);
+  const auto emptyResult = ValidateSameTupleCount(dataStructure, {}, -98765);
+  SIMPLNX_RESULT_REQUIRE_VALID(emptyResult);
+}
+
+TEST_CASE("DataArrayUtilities::ValidateSameTupleCount one multiple-array selection", "[simplnx][DataArrayUtilities][TupleCount]")
+{
+  const usize lastCount = GENERATE(as<usize>{}, 4, 5, 0);
+  CAPTURE(lastCount);
+  DataStructure dataStructure;
+  REQUIRE(Int32ArrayType::Create(dataStructure, "A", std::make_shared<DataStore<int32>>(ShapeType{4}, ShapeType{1}, 0)) != nullptr);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "B", std::make_shared<DataStore<int32>>(ShapeType{2, 2}, ShapeType{3}, 0)) != nullptr);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "C", std::make_shared<DataStore<int32>>(ShapeType{lastCount}, ShapeType{1}, 0)) != nullptr);
+
+  const std::vector<DataPath> paths = {DataPath({"A"}), DataPath({"B"}), DataPath({"C"})};
+  const auto result = ValidateSameTupleCount(dataStructure, "Selected Arrays", paths, -98765);
+  if(lastCount == 4)
+  {
+    SIMPLNX_RESULT_REQUIRE_VALID(result);
+  }
+  else
+  {
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    REQUIRE(result.errors()[0].code == -98765);
+    // Every array carries the one parameter name, and its own path tells the arrays apart.
+    REQUIRE(
+        result.errors()[0].message ==
+        fmt::format("**Selected Arrays** 'A' has 4 tuples, **Selected Arrays** 'B' has 4 tuples and **Selected Arrays** 'C' has {} tuples. Select arrays with the same number of tuples.", lastCount));
+  }
+
+  const auto emptyResult = ValidateSameTupleCount(dataStructure, "Selected Arrays", std::vector<DataPath>{}, -98765);
+  SIMPLNX_RESULT_REQUIRE_VALID(emptyResult);
+}
+
+TEST_CASE("DataArrayUtilities::ValidateSameTupleCount path that is not an array", "[simplnx][DataArrayUtilities][TupleCount]")
+{
+  DataStructure dataStructure;
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Matrix", ShapeType{4}) != nullptr);
+  REQUIRE(Int32ArrayType::Create(dataStructure, "A", std::make_shared<DataStore<int32>>(ShapeType{4}, ShapeType{1}, 0)) != nullptr);
+
+  // An Attribute Matrix has a tuple count but is not an array; a missing path resolves to nothing.
+  const DataPath otherPath = GENERATE(DataPath({"Matrix"}), DataPath({"Missing"}));
+  CAPTURE(otherPath.toString());
+  const auto result = ValidateSameTupleCount(dataStructure, {{"First", DataPath({"A"})}, {"Second", otherPath}}, -98765);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result);
+  REQUIRE(result.errors().size() == 1);
+  REQUIRE(result.errors()[0].code == -98765);
+  REQUIRE(result.errors()[0].message == fmt::format("**Second** '{}' is not a DataArray, StringArray or NeighborList, so its tuple count cannot be compared. Select an array.", otherPath.toString()));
+}
+
 TEST_CASE("DataArrayUtilities::ValidateCellTupleCount arrays first mismatch", "[simplnx][DataArrayUtilities][TupleCount]")
 {
   DataStructure dataStructure;

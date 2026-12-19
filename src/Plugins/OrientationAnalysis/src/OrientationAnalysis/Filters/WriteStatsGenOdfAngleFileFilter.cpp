@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <filesystem>
@@ -122,16 +123,14 @@ IFilter::PreflightResult WriteStatsGenOdfAngleFileFilter::preflightImpl(const Da
     MakePreflightErrorResult(-9401, "The default 'Sigma' value should be at least 1. Undefined results will occur from this filter.");
   }
 
-  std::vector<DataPath> dataArrays = {pCellEulerAnglesArrayPathValue, pCellPhasesArrayPathValue};
+  std::vector<NamedArrayPath> dataArrays = {{"Euler Angles", pCellEulerAnglesArrayPathValue}, {"Phases", pCellPhasesArrayPathValue}};
   if(pUseGoodVoxelsValue)
   {
-    dataArrays.push_back(pGoodVoxelsArrayPathValue);
+    dataArrays.emplace_back("Mask Array", pGoodVoxelsArrayPathValue);
   }
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrays);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrays, -9402); tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-9402, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

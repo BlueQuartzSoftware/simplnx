@@ -8,6 +8,7 @@
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/BoolParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
@@ -90,10 +91,12 @@ IFilter::PreflightResult ComputeVectorColorsFilter::preflightImpl(const DataStru
 
   if(filterArgs.value<bool>(k_UseMask_Key))
   {
-    if(const auto tupleResult = dataStructure.validateNumberOfTuples({pVectorsArrayPathValue, filterArgs.value<DataPath>(k_MaskArrayPath_Key)}); !tupleResult)
+    constexpr int32 k_MaskTupleCountMismatch = -54701;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Vector Attribute Array", pVectorsArrayPathValue}, {"Mask Array", filterArgs.value<DataPath>(k_MaskArrayPath_Key)}}, k_MaskTupleCountMismatch);
+    if(tupleResult.invalid())
     {
-      constexpr int32 k_MaskTupleCountMismatch = -54701;
-      return MakePreflightErrorResult(k_MaskTupleCountMismatch, fmt::format("Select a Vector Attribute Array and a Mask Array with the same number of tuples.\n{}", tupleResult.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

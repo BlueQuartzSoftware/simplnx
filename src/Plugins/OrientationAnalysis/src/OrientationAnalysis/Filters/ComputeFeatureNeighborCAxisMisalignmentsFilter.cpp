@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/StringParameter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include "simplnx/Parameters/NeighborListSelectionParameter.hpp"
@@ -109,11 +110,11 @@ IFilter::PreflightResult ComputeFeatureNeighborCAxisMisalignmentsFilter::preflig
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples({pNeighborListArrayPathValue, pAvgQuatsArrayPathValue, pFeaturePhasesArrayPathValue});
-  if(!tupleValidityCheck)
+  if(auto tupleResult =
+         ValidateSameTupleCount(dataStructure, {{"Neighbor List", pNeighborListArrayPathValue}, {"Average Quaternions", pAvgQuatsArrayPathValue}, {"Phases", pFeaturePhasesArrayPathValue}}, -1560);
+     tupleResult.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-1560, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   const auto& featurePhases = dataStructure.getDataRefAs<Int32ArrayType>(pFeaturePhasesArrayPathValue);

@@ -10,6 +10,7 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 using namespace nx::core;
@@ -118,10 +119,12 @@ IFilter::PreflightResult ComputeTwinBoundariesFilter::preflightImpl(const DataSt
 
   if(pFindCoherence)
   {
-    if(const auto tupleResult = dataStructure.validateNumberOfTuples({pFaceLabelsArrayPath, filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}); !tupleResult)
+    constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
+    auto tupleResult =
+        ValidateSameTupleCount(dataStructure, {{"Face Labels", pFaceLabelsArrayPath}, {"Face Normals", filterArgs.value<DataPath>(k_FaceNormalsArrayPath_Key)}}, k_FaceNormalTupleCountMismatch);
+    if(tupleResult.invalid())
     {
-      constexpr int32 k_FaceNormalTupleCountMismatch = -93217;
-      return MakePreflightErrorResult(k_FaceNormalTupleCountMismatch, fmt::format("Select Face Labels and Face Normals with the same number of tuples.\n{}", tupleResult.error()));
+      return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
     }
   }
 

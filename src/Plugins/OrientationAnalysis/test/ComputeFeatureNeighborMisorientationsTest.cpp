@@ -169,7 +169,7 @@ TEST_CASE("OrientationAnalysis::ComputeFeatureNeighborMisorientationsFilter: Pre
 
   // Build a minimal synthetic DataStructure where the feature-level objects validated together
   // (AvgQuats, FeaturePhases, NeighborList) do NOT all share the same tuple count. This drives the
-  // validateNumberOfTuples() guard in preflightImpl that emits error -34501.
+  // ValidateSameTupleCount() guard in preflightImpl that emits error -34501.
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});

@@ -112,16 +112,15 @@ IFilter::PreflightResult BadDataNeighborOrientationCheckFilter::preflightImpl(co
 
   nx::core::Result<OutputActions> resultOutputActions;
 
-  std::vector<DataPath> dataArrayPaths;
-  dataArrayPaths.push_back(pMaskArrayPathValue);
-  dataArrayPaths.push_back(pCellPhasesArrayPathValue);
-  dataArrayPaths.push_back(pQuatsArrayPathValue);
+  std::vector<NamedArrayPath> dataArrayPaths;
+  dataArrayPaths.emplace_back("Cell Mask Array", pMaskArrayPathValue);
+  dataArrayPaths.emplace_back("Cell Phases", pCellPhasesArrayPathValue);
+  dataArrayPaths.emplace_back("Cell Quaternions", pQuatsArrayPathValue);
 
   // validate the number of tuples
-  auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataArrayPaths);
-  if(!tupleValidityCheck)
+  if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataArrayPaths, k_InconsistentTupleCount); tupleResult.invalid())
   {
-    return MakePreflightErrorResult(k_InconsistentTupleCount, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()));
+    return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
   if(auto tupleResult = ValidateCellTupleCount(dataStructure, imageGeometryPath, {pQuatsArrayPathValue, pCellPhasesArrayPathValue, pMaskArrayPathValue}, -6810); tupleResult.invalid())
