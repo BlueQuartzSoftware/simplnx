@@ -147,9 +147,8 @@ Result<> WriteAvizoRectilinearCoordinate::writeData(FILE* outputFile) const
 {
   Result<> result;
   const auto& geom = getDataStructure().getDataRefAs<ImageGeom>(getInputValues()->geometry_path);
-  SizeVec3Type dims = geom.getDimensions();
-  FloatVec3Type origin = geom.getOrigin();
-  FloatVec3Type res = geom.getSpacing();
+  const auto dims = geom.getDimensions();
+  const bool binary = getInputValues()->write_binary_file;
 
   if(auto outputResult = printOutput(outputFile, "@1 # FeatureIds in z, y, x with X moving fastest, then Y, then Z\n"); outputResult.invalid())
   {
@@ -163,7 +162,7 @@ Result<> WriteAvizoRectilinearCoordinate::writeData(FILE* outputFile) const
   std::vector<int32> buffer(k_ChunkSize);
   const auto& featureIdsStore = featureIds.getDataStoreRef();
 
-  if(getInputValues()->write_binary_file)
+  if(binary)
   {
     for(usize offset = 0; offset < totalPoints; offset += k_ChunkSize)
     {
@@ -242,44 +241,50 @@ Result<> WriteAvizoRectilinearCoordinate::writeData(FILE* outputFile) const
     return MergeResults(std::move(result), std::move(outputResult));
   }
 
-  if(getInputValues()->write_binary_file)
+  constexpr std::array<char, 3> k_AxisNames = {'X', 'Y', 'Z'};
+  for(usize axis = 0; axis < k_AxisNames.size(); ++axis)
   {
-    constexpr std::array<char, 3> k_AxisNames = {'X', 'Y', 'Z'};
-    for(int d = 0; d < 3; ++d)
+    std::vector<float32> coords;
+    if(binary)
     {
-      if(dims[d] > std::numeric_limits<usize>::max() / sizeof(float32))
+      if(dims[axis] > std::numeric_limits<usize>::max() / sizeof(float32))
       {
-        auto overflowError = MakeErrorResult(
-            -5833, fmt::format("Cannot write {} coordinates to Avizo output '{}': {} float values exceed the byte-count limit.", k_AxisNames[d], getInputValues()->output_file.string(), dims[d]));
+        auto overflowError = MakeErrorResult(-5833, fmt::format("Cannot write {} coordinates to Avizo output '{}': {} float values exceed the byte-count limit.", k_AxisNames[axis],
+                                                                getInputValues()->output_file.string(), dims[axis]));
         return MergeResults(std::move(result), std::move(overflowError));
       }
-      const usize axisBytes = dims[d] * sizeof(float32);
-      std::vector<float32> coords(dims[d]);
-      for(usize i = 0; i < dims[d]; ++i)
+      coords.resize(dims[axis]);
+    }
+
+    std::array<usize, 3> cell{};
+    for(usize i = 0; i < dims[axis]; ++i)
+    {
+      if(i % k_ChunkSize == 0 && getShouldCancel())
       {
-        coords[i] = origin[d] + (res[d] * i);
+        return result;
       }
-      if(auto outputResult = writeOutputChecked(outputFile, reinterpret_cast<const char*>(coords.data()), sizeof(char), axisBytes); outputResult.invalid())
+      cell[axis] = i;
+      const float32 center = geom.getCoordsf(cell.data())[axis];
+      if(binary)
       {
-        return MergeResults(std::move(result), std::move(outputResult));
+        coords[i] = center;
       }
-      if(auto outputResult = printOutput(outputFile, "\n"); outputResult.invalid())
+      else if(auto outputResult = printOutput(outputFile, "%.*g ", std::numeric_limits<float32>::max_digits10, static_cast<float64>(center)); outputResult.invalid())
       {
         return MergeResults(std::move(result), std::move(outputResult));
       }
     }
-  }
-  else
-  {
-    for(int d = 0; d < 3; ++d)
+
+    if(binary)
     {
-      for(usize i = 0; i < dims[d]; ++i)
+      if(auto outputResult = writeOutputChecked(outputFile, coords.data(), sizeof(float32), coords.size()); outputResult.invalid())
       {
-        if(auto outputResult = printOutput(outputFile, "%f ", origin[d] + (res[d] * i)); outputResult.invalid())
-        {
-          return MergeResults(std::move(result), std::move(outputResult));
-        }
+        return MergeResults(std::move(result), std::move(outputResult));
       }
+    }
+    // AmiraMesh declares a single binary array at @2. Only ASCII can separate axes.
+    if(!binary || axis + 1 == k_AxisNames.size())
+    {
       if(auto outputResult = printOutput(outputFile, "\n"); outputResult.invalid())
       {
         return MergeResults(std::move(result), std::move(outputResult));

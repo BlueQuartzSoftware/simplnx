@@ -575,23 +575,23 @@ TEST_CASE("SimplnxCore::AvizoWriter: Rectilinear coordinate failures stop later 
     CHECK(writer.counters().flush_calls == 0);
     CheckClosedOnce(writer, fixture);
   }
-  SECTION("Axis newline")
+  SECTION("Coordinate newlines")
   {
-    const usize failedAxis = GENERATE(usize{1}, usize{2}, usize{3});
     const bool writeBinary = GENERATE(false, true);
+    const usize failedNewline = writeBinary ? 1 : GENERATE(usize{1}, usize{2}, usize{3});
     AvizoFixture fixture(8, writeBinary);
     FaultAvizoWriter<WriteAvizoRectilinearCoordinate> writer(fixture.data_structure, fixture.handler, fixture.should_cancel, &fixture.values);
     writer.counters().print_format = "\n";
-    writer.counters().fail_print_at = 2 + failedAxis;
+    writer.counters().fail_print_at = 2 + failedNewline;
     const auto result = writer.execute();
     CheckOutputFailure(result, fixture);
-    CHECK(writer.counters().write_calls == (writeBinary ? 1 + failedAxis : usize{0}));
-    CHECK(writer.counters().matching_print_calls == 2 + failedAxis);
+    CHECK(writer.counters().write_calls == (writeBinary ? usize{4} : usize{0}));
+    CHECK(writer.counters().matching_print_calls == 2 + failedNewline);
     CheckClosedOnce(writer, fixture);
   }
   SECTION("ASCII coordinate")
   {
-    CheckTextFailure<WriteAvizoRectilinearCoordinate>("%f ", false, 2);
+    CheckTextFailure<WriteAvizoRectilinearCoordinate>("%.*g ", false, 2);
   }
 }
 

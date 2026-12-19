@@ -1,81 +1,115 @@
 #include "AvizoWriterFailureTestUtilities.hpp"
+#include "SimplnxCore/Filters/WriteAvizoRectilinearCoordinateFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
-#include <catch2/catch.hpp>
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
-#include "simplnx/Parameters/ArraySelectionParameter.hpp"
-#include "simplnx/Parameters/BoolParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
-#include "simplnx/Parameters/StringParameter.hpp"
 #include "simplnx/UnitTest/CellTupleCountTest.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
+#include "simplnx/Utilities/DataStoreUtilities.hpp"
 
-#include "SimplnxCore/Filters/WriteAvizoRectilinearCoordinateFilter.hpp"
+#include <catch2/catch.hpp>
 
+#include <array>
+#include <bit>
 #include <filesystem>
+#include <fmt/format.h>
 #include <fstream>
-namespace fs = std::filesystem;
+#include <string>
 
 using namespace nx::core;
-using namespace nx::core::constants;
+namespace fs = std::filesystem;
 
-TEST_CASE("SimplnxCore::WriteAvizoRectilinearCoordinateFilter: Valid Filter Execution", "[SimplnxCore][WriteAvizoRectilinearCoordinateFilter]")
+TEST_CASE("SimplnxCore::WriteAvizoRectilinearCoordinateFilter: Cell centers and label order", "[SimplnxCore][WriteAvizoRectilinearCoordinateFilter]")
 {
-  unit_test::LoadPlugins();
+  using FilterType = WriteAvizoRectilinearCoordinateFilter;
+  const bool binary = GENERATE(false, true);
+  const bool tinySpacing = GENERATE(false, true);
+  CAPTURE(binary, tinySpacing);
 
-  const std::string kDataInputArchive = "6_6_avizo_writers.tar.gz";
-  const std::string kExpectedOutputTopLevel = "6_6_avizo_writers";
-  const nx::core::unit_test::TestFileSentinel testDataSentinel1(nx::core::unit_test::k_TestFilesDir, kDataInputArchive, kExpectedOutputTopLevel);
+  // Issues #1824 and #1825. The singleton Z axis still has one sample at its cell center.
+  DataStructure dataStructure;
+  auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({3, 2, 1});
+  const auto originResult = imagePtr->setOrigin({10, -5, tinySpacing ? 0.0F : 2.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(originResult);
+  const auto spacingResult = imagePtr->setSpacing({2, 3, tinySpacing ? 1.0e-7F : 4.0F});
+  SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
 
-  // Read Exemplar DREAM3D File Filter
-  auto exemplarFilePath = fs::path(fmt::format("{}/6_6_avizo_writers/6_6_avizo_writers_input.dream3d", unit_test::k_TestFilesDir));
-  DataStructure dataStructure = unit_test::LoadDataStructure(exemplarFilePath);
+  const ShapeType shape = {1, 2, 3};
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, imagePtr->getId());
+  REQUIRE(cellsPtr != nullptr);
+  imagePtr->setCellData(*cellsPtr);
+  const DataPath labelsPath({"Image", "Cells", "Labels"});
+  auto* labelsPtr = Int32ArrayType::Create(dataStructure, "Labels", data_store_utilities::CreateDataStore<int32>(dataStructure, labelsPath, shape, {1}), cellsPtr->getId());
+  REQUIRE(labelsPtr != nullptr);
+  constexpr std::array<int32, 6> k_Labels = {101, 102, 103, 104, 105, 106};
+  const auto copyResult = labelsPtr->getDataStoreRef().copyFromBuffer(0, k_Labels);
+  SIMPLNX_RESULT_REQUIRE_VALID(copyResult);
 
-  // Instantiate the filter, a DataStructure object and an Arguments Object
-  WriteAvizoRectilinearCoordinateFilter filter;
-  DataStructure ds;
-  Arguments args;
-
-  fs::path exemplarOutputPath = fs::path(fmt::format("{}/6_6_avizo_writers/6_6_avizo_rectilinear_coordinate_writer.am", unit_test::k_TestFilesDir));
-  fs::path computedOutputPath(fmt::format("{}/NX_AvisoRectilinearOutput.am", unit_test::k_BinaryTestOutputDir));
-  fs::path exemplarBinaryOutputPath = fs::path(fmt::format("{}/6_6_avizo_writers/6_6_avizo_rectilinear_coordinate_writer_binary.am", unit_test::k_TestFilesDir));
-  fs::path computedBinaryOutputPath(fmt::format("{}/NX_AvisoRectilinearOutput_binary.am", unit_test::k_BinaryTestOutputDir));
-
-  // Create default Parameters for the filter.
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_OutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedOutputPath));
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_WriteBinaryFile_Key, std::make_any<bool>(false));
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_GeometryPath_Key, std::make_any<DataPath>(DataPath({k_SmallIN100})));
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({k_SmallIN100, k_EbsdScanData, k_FeatureIds})));
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_Units_Key, std::make_any<StringParameter::ValueType>("microns"));
-
-  // Preflight the filter and check result
-  auto preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
-
-  // Execute the filter and check the result
-  auto executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
-
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_OutputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(computedBinaryOutputPath));
-  args.insertOrAssign(WriteAvizoRectilinearCoordinateFilter::k_WriteBinaryFile_Key, std::make_any<bool>(true));
-
-  preflightResult = filter.preflight(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(preflightResult.output_actions)
-
-  executeResult = filter.execute(dataStructure, args);
-  SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
-
-  std::vector<size_t> linesToSkip{8, 9}; // skip the author & DateTime lines
-  std::ifstream computedFile(computedOutputPath);
-  std::ifstream exemplarFile(exemplarOutputPath);
-  unit_test::CompareAsciiFiles(computedFile, exemplarFile, linesToSkip);
-  std::ifstream computedBinaryFile(computedBinaryOutputPath, std::ios::binary);
-  std::ifstream exemplarBinaryFile(exemplarBinaryOutputPath, std::ios::binary);
-  unit_test::CompareAsciiFiles(computedBinaryFile, exemplarBinaryFile, linesToSkip);
-
+  const fs::path path = fs::path(unit_test::k_BinaryTestOutputDir.view()) / fmt::format("RectilinearCenters_{}_{}.am", binary, tinySpacing);
+  FilterType filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(FilterType::k_OutputFile_Key, std::make_any<fs::path>(path));
+  args.insertOrAssign(FilterType::k_WriteBinaryFile_Key, std::make_any<bool>(binary));
+  args.insertOrAssign(FilterType::k_GeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(FilterType::k_FeatureIdsArrayPath_Key, std::make_any<DataPath>(labelsPath));
+  const auto preflight = filter.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  const auto execution = filter.execute(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(execution.result);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+
+  std::ifstream file(path, std::ios::binary);
+  REQUIRE(file.is_open());
+  std::string header;
+  std::string line;
+  while(std::getline(file, line) && !line.starts_with("@1"))
+  {
+    header += line + '\n';
+  }
+  REQUIRE(line.starts_with("@1"));
+  constexpr const char* k_BinaryHeader = std::endian::native == std::endian::little ? "# AmiraMesh BINARY-LITTLE-ENDIAN 2.1\n" : "# AmiraMesh BINARY 2.1\n";
+  CHECK(header.starts_with(binary ? k_BinaryHeader : "# AmiraMesh 3D ASCII 2.0\n"));
+  CHECK(header.find("define Lattice 3 2 1\n") != std::string::npos);
+  CHECK(header.find("define Coordinates 6\n") != std::string::npos);
+  CHECK(header.find("Coordinates \"microns\"") != std::string::npos);
+  CHECK(header.find("CoordType \"rectilinear\"") != std::string::npos);
+  CHECK(header.find("Lattice { int FeatureIds } = @1") != std::string::npos);
+  CHECK(header.find("Coordinates { float xyz } = @2") != std::string::npos);
+
+  const auto checkBlock = [&file, binary](const auto& expected) {
+    for(auto value : expected)
+    {
+      decltype(value) actual{};
+      if(binary)
+      {
+        REQUIRE(static_cast<bool>(file.read(reinterpret_cast<char*>(&actual), sizeof(actual))));
+      }
+      else
+      {
+        REQUIRE(static_cast<bool>(file >> actual));
+      }
+      CHECK(actual == value);
+    }
+    if(binary)
+    {
+      CHECK(file.get() == '\n');
+    }
+    else
+    {
+      file >> std::ws;
+    }
+  };
+  checkBlock(k_Labels);
+  REQUIRE(static_cast<bool>(std::getline(file, line)));
+  REQUIRE(line.starts_with("@2"));
+  const std::array<float32, 6> centers = {11, 13, 15, -3.5F, -0.5F, tinySpacing ? 5.0e-8F : 4.0F};
+  checkBlock(centers);
+  CHECK(file.peek() == std::char_traits<char>::eof());
 }
 
 TEST_CASE("SimplnxCore::WriteAvizoRectilinearCoordinateFilter: SIMPL Backwards Compatibility", "[SimplnxCore][WriteAvizoRectilinearCoordinateFilter][BackwardsCompatibility]")

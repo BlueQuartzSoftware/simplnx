@@ -9,14 +9,13 @@ namespace nx::core
  * @class WriteAvizoRectilinearCoordinate
  * @brief Writes Avizo Feature IDs and explicit rectilinear axis coordinates.
  *
- * Feature IDs use 65,536-value source buffers. Coordinates use one vector whose
- * size is the current axis dimension. Binary output uses native endianness and
- * identifies it in the header. ASCII Feature IDs insert a newline after 21 values.
+ * Feature IDs use 65,536-value source buffers. Binary output buffers one
+ * axis at a time and identifies the native byte order in the header.
+ * ASCII Feature IDs insert a newline after 21 values.
  *
  * The writer checks source reads and each output operation. A failure stops
- * later reads and returns an error. Cancellation is checked between Feature ID
- * windows. The filter wrapper rejects
- * publication after cancellation.
+ * later reads and returns an error. The writer checks for cancellation while
+ * processing Feature IDs and cell centers. The filter rejects publication after cancellation.
  */
 class SIMPLNXCORE_EXPORT WriteAvizoRectilinearCoordinate : public AvizoWriter
 {
@@ -56,7 +55,8 @@ protected:
   Result<> generateHeader(FILE* outputFile) const override;
 
   /**
-   * @brief Writes Feature IDs and X, Y, then Z coordinate arrays.
+   * @brief Writes Feature IDs followed by the X, Y and Z cell centers.
+   * Binary coordinates form one contiguous float32 block. ASCII uses one line per axis.
    * @param outputFile Open binary-mode output stream.
    * @return Source warnings and any read or output error. Cancellation ends the current output.
    * @pre outputFile is not null.
