@@ -208,7 +208,12 @@ find_package(TIFF REQUIRED)
 # Find HDF5 and get the path to the DLL libraries and put that into a
 # global property for later install, debugging and packaging
 # -----------------------------------------------------------------------
-find_package(HDF5 1.14 MODULE REQUIRED)
+if(WIN32)
+  # HDF5 1.14.6 opens UTF-8 filenames with the wide Windows API.
+  find_package(HDF5 1.14.6 MODULE REQUIRED)
+else()
+  find_package(HDF5 1.14 MODULE REQUIRED)
+endif()
 find_package(ZLIB REQUIRED)
 get_target_property(hdf5_dll_path hdf5::hdf5 IMPORTED_LOCATION_RELEASE)
 get_filename_component(hdf5_dll_path "${hdf5_dll_path}" DIRECTORY)
