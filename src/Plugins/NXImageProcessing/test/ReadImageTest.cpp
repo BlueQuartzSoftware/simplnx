@@ -69,6 +69,7 @@ public:
     using TiffHandleType = std::unique_ptr<TIFF, decltype(&TIFFClose)>;
     TiffHandleType tiff(TIFFOpen(m_Path.string().c_str(), "w"), TIFFClose);
     REQUIRE(tiff != nullptr);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, k_Width) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, k_Height) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 8) == 1);
@@ -80,6 +81,7 @@ public:
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_TILELENGTH, k_TileHeight) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
 
     std::vector<uint8_t> tile(static_cast<usize>(k_TileWidth) * k_TileHeight, 0);
     for(uint32_t tileY = 0; tileY < k_Height; tileY += k_TileHeight)
@@ -650,12 +652,16 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
   for(const auto& pixels : pagePixels)
   {
     REQUIRE(pixels.size() == static_cast<size_t>(width) * height);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGEWIDTH, width) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGELENGTH, height) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     if(xResolution.has_value())
     {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_XRESOLUTION, *xResolution) != 0);
     }
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLESPERPIXEL, static_cast<uint16_t>(1)) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_BITSPERSAMPLE, 8) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_UINT) != 0);
@@ -663,6 +669,7 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     for(uint32_t row = 0; row < height; ++row)
     {
       // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
@@ -760,6 +767,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: MultiPage_TIFF_RGB_Then_Grayscale
     REQUIRE(tiff != nullptr);
     for(const uint16_t components : {uint16_t{3}, uint16_t{1}})
     {
+      // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, k_Width) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, k_Height) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 8) == 1);
@@ -770,6 +778,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: MultiPage_TIFF_RGB_Then_Grayscale
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
       REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_ROWSPERSTRIP, k_Height) == 1);
+      // NOLINTEND(cppcoreguidelines-pro-type-vararg)
       std::vector<uint8_t> row(static_cast<usize>(k_Width) * components, components == 3 ? uint8_t{255} : uint8_t{127});
       for(uint32_t y = 0; y < k_Height; ++y)
       {
@@ -1423,6 +1432,7 @@ void WriteMultiPageTiffTyped(const fs::path& path, uint32_t width, uint32_t heig
   for(const auto& pixels : pagePixels)
   {
     REQUIRE(pixels.size() == static_cast<size_t>(width) * height * numComponents);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGEWIDTH, width) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGELENGTH, height) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLESPERPIXEL, numComponents) != 0);
@@ -1432,6 +1442,7 @@ void WriteMultiPageTiffTyped(const fs::path& path, uint32_t width, uint32_t heig
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PHOTOMETRIC, photometric) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     for(uint32_t row = 0; row < height; ++row)
     {
       // TIFFWriteScanline takes a non-const void* but does not modify the buffer.
@@ -1562,6 +1573,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_MaxAtBound", 
   {
     std::unique_ptr<TIFF, decltype(&TIFFClose)> tiff(TIFFOpen(filePath.string().c_str(), "w"), TIFFClose);
     REQUIRE(tiff != nullptr);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, 5) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, 4) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 8) == 1);
@@ -1569,6 +1581,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Raster_PhysicalCrop_MaxAtBound", 
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     for(uint32_t y = 0; y < 4; ++y)
     {
       std::vector<uint8_t> row(5);
@@ -1675,22 +1688,30 @@ void WriteLayoutPage(TIFF* tiff, nx::core::uint16 components, nx::core::uint16 f
 {
   const nx::core::uint16 storedComponents = components == 0 ? 1 : components;
   REQUIRE(pixels.size() == usize{4} * storedComponents);
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, 2) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, 2) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   if(components != 0)
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, components) == 1);
   }
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, static_cast<nx::core::uint16>(sizeof(T) * 8)) == 1);
   if(format != 0) // Exercise TIFF's default unsigned sample format too.
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLEFORMAT, format) == 1);
   }
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, components == 4 ? PHOTOMETRIC_RGB : PHOTOMETRIC_MINISBLACK) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   if(components == 4)
   {
     nx::core::uint16 extra = EXTRASAMPLE_UNASSALPHA;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff, TIFFTAG_EXTRASAMPLES, 1, &extra) == 1);
   }
   for(nx::core::uint32 row = 0; row < 2; ++row)

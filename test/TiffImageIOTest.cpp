@@ -69,6 +69,7 @@ TiffHandleType CreateTiledTiff(const fs::path& path, uint16_t samplesPerPixel, u
 {
   TiffHandleType tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
   REQUIRE(tiff != nullptr);
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, k_Width) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, k_Height) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, bitsPerSample) == 1);
@@ -80,6 +81,7 @@ TiffHandleType CreateTiledTiff(const fs::path& path, uint16_t samplesPerPixel, u
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_TILELENGTH, k_TileHeight) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, planarConfig) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   return tiff;
 }
 
@@ -90,6 +92,7 @@ void WriteTiledUInt8(const fs::path& path, uint16_t samplesPerPixel, uint16_t ph
   if(samplesPerPixel == 4)
   {
     const uint16_t extraSample = EXTRASAMPLE_ASSOCALPHA;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_EXTRASAMPLES, 1, &extraSample) == 1);
   }
 
@@ -176,6 +179,7 @@ void WriteStrippedUInt8(const fs::path& path)
 {
   TiffHandleType tiff(TIFFOpen(path.string().c_str(), "w"), TIFFClose);
   REQUIRE(tiff != nullptr);
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, k_Width) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, k_Height) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 8) == 1);
@@ -185,6 +189,7 @@ void WriteStrippedUInt8(const fs::path& path)
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_ROWSPERSTRIP, 1) == 1);
   REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
 
   std::array<uint8_t, k_Width> row{};
   for(uint32_t y = 0; y < k_Height; ++y)
@@ -443,21 +448,27 @@ namespace
 template <class T>
 void WriteLayoutDirectory(TIFF* tiff, uint32_t width, uint32_t height, uint16_t components, std::optional<uint16_t> sampleFormat, std::optional<uint32_t> subfileType, T firstValue)
 {
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGEWIDTH, width) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_IMAGELENGTH, height) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLESPERPIXEL, components) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_BITSPERSAMPLE, static_cast<uint16_t>(sizeof(T) * 8)) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   if(sampleFormat.has_value())
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff, TIFFTAG_SAMPLEFORMAT, *sampleFormat) == 1);
   }
   if(subfileType.has_value())
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff, TIFFTAG_SUBFILETYPE, *subfileType) == 1);
   }
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   REQUIRE(TIFFSetField(tiff, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_PHOTOMETRIC, components == 3 ? PHOTOMETRIC_RGB : PHOTOMETRIC_MINISBLACK) == 1);
   REQUIRE(TIFFSetField(tiff, TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   std::vector<T> row(static_cast<usize>(width) * components);
   for(uint32_t y = 0; y < height; ++y)
   {
@@ -624,6 +635,7 @@ TEST_CASE("TiffImageIO:: readPageLayouts reports a page without SamplesPerPixel"
     TiffHandleType tiff(TIFFOpen(file.path().string().c_str(), "w"), TIFFClose);
     REQUIRE(tiff != nullptr);
     WriteLayoutDirectory<uint16_t>(tiff.get(), 2, 2, 1, SAMPLEFORMAT_UINT, std::nullopt, 1);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGEWIDTH, 2) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_IMAGELENGTH, 2) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_BITSPERSAMPLE, 16) == 1);
@@ -631,6 +643,7 @@ TEST_CASE("TiffImageIO:: readPageLayouts reports a page without SamplesPerPixel"
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) == 1);
     REQUIRE(TIFFSetField(tiff.get(), TIFFTAG_COMPRESSION, COMPRESSION_NONE) == 1);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     std::array<uint16_t, 2> row = {7, 8};
     REQUIRE(TIFFWriteScanline(tiff.get(), row.data(), 0, 0) == 1);
     REQUIRE(TIFFWriteScanline(tiff.get(), row.data(), 1, 0) == 1);
