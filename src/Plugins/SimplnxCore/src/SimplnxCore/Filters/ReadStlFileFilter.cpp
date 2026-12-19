@@ -13,6 +13,7 @@
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <tuple>
 
@@ -127,14 +128,7 @@ IFilter::PreflightResult ReadStlFileFilter::preflightImpl(const DataStructure& /
   }
   if(stlFileType == stl_constants::StlFileType::HeaderParseError)
   {
-    return MakePreflightErrorResult(stl_constants::k_ErrorOpeningFile, fmt::format("Error reading the header from STL file '{}'.", pStlFilePathValue.string()));
-  }
-
-  // Now get the number of Triangles according to the STL Header
-  int32_t numTriangles = stl_utilities::NumFacesFromHeader(pStlFilePathValue);
-  if(numTriangles < 0)
-  {
-    return MakePreflightErrorResult(numTriangles, fmt::format("Error extracting the number of triangles from the STL file '{}'. Returned error code {}.", pStlFilePathValue.string(), numTriangles));
+    return MakePreflightErrorResult(stl_constants::k_StlHeaderParseError, fmt::format("Error reading the header from STL file '{}'.", pStlFilePathValue.string()));
   }
 
   // Reject impossible triangle counts before creating actions that allocate the output arrays.
@@ -143,19 +137,9 @@ IFilter::PreflightResult ReadStlFileFilter::preflightImpl(const DataStructure& /
   {
     return MakePreflightErrorResult(stlFileCheck.error, stlFileCheck.error_message);
   }
-  numTriangles = stlFileCheck.num_triangles;
 
-  // This can happen in a LOT of STL files. Just means the writer didn't go back and update the header.
-  if(numTriangles == 0)
-  {
-    numTriangles = 1;
-  }
-
-  // Assign the outputAction to the Result<OutputActions>::actions vector via a push_back
-  // Assuming this filter did make some structural changes to the DataStructure then store
-  // the outputAction into the resultOutputActions object via a std::move().
-  // NOTE: That using std::move() means that you can *NOT* use the outputAction variable
-  // past this point, we are going to scope each section so that we don't accidentally introduce bugs
+  // Reserve one placeholder face for a zero count. Execution resizes the mesh to the actual count.
+  const usize numTriangles = std::max<usize>(stlFileCheck.num_triangles, 1);
 
   // Create the Triangle Geometry action and store it
   {
@@ -164,14 +148,14 @@ IFilter::PreflightResult ReadStlFileFilter::preflightImpl(const DataStructure& /
     auto faceNormalsPath = createTriangleGeometryAction->getFaceDataPath().createChildPath(faceNormalsName);
     resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
     // Create the face Normals DataArray action and store it
-    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, std::vector<usize>{static_cast<usize>(numTriangles)}, std::vector<usize>{3}, faceNormalsPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float64, ShapeType{numTriangles}, ShapeType{3}, faceNormalsPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
     // If the user wants to label the faces
     if(createFaceLabels)
     {
       DataPath faceAttributeMatrixDataPath = pTriangleGeometryPath.createChildPath(faceMatrixName);
       auto facePath = faceAttributeMatrixDataPath.createChildPath(faceLabelsName);
-      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, std::vector<usize>{static_cast<usize>(numTriangles)}, std::vector<usize>{2}, facePath);
+      createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::int32, ShapeType{numTriangles}, ShapeType{2}, facePath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

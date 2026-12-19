@@ -105,7 +105,7 @@ struct StlTriangle
 struct BinaryStl
 {
   std::string header;
-  int32 triangle_count = 0;
+  uint32 triangle_count = 0;
   std::vector<StlTriangle> triangles;
 };
 
@@ -117,10 +117,9 @@ BinaryStl ReadBinaryStl(const fs::path& path)
   REQUIRE(bytes.size() >= 84);
   BinaryStl stl;
   stl.header.assign(bytes.begin(), std::find(bytes.begin(), bytes.begin() + 80, '\0'));
-  std::memcpy(&stl.triangle_count, bytes.data() + 80, sizeof(int32));
-  REQUIRE(stl.triangle_count >= 0);
-  REQUIRE(bytes.size() == 84 + 50 * static_cast<usize>(stl.triangle_count));
-  for(usize triangleIdx = 0; triangleIdx < static_cast<usize>(stl.triangle_count); triangleIdx++)
+  std::memcpy(&stl.triangle_count, bytes.data() + 80, sizeof(stl.triangle_count));
+  REQUIRE(bytes.size() == 84 + 50ULL * stl.triangle_count);
+  for(usize triangleIdx = 0; triangleIdx < stl.triangle_count; triangleIdx++)
   {
     const usize offset = 84 + 50 * triangleIdx;
     StlTriangle triangle;
@@ -147,7 +146,7 @@ void RequireStl(const fs::path& path, const std::string& header, const std::vect
   REQUIRE(fs::file_size(path) == 84 + 50 * expectedTriangles.size());
   const auto stl = ReadBinaryStl(path);
   REQUIRE(stl.header == header);
-  REQUIRE(stl.triangle_count == static_cast<int32>(expectedTriangles.size()));
+  REQUIRE(stl.triangle_count == expectedTriangles.size());
   for(usize triangleIdx = 0; triangleIdx < expectedTriangles.size(); triangleIdx++)
   {
     CAPTURE(triangleIdx);

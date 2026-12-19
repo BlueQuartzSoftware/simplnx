@@ -29,16 +29,13 @@ Result<> ReadStlFile::operator()()
 {
   const std::string stlFilePathStr = m_InputValues->stl_file_path.string();
 
-  // Inspect the file before reading it. This parses the header and triangle count and, more
-  // importantly, decides whether the per-triangle "attribute byte count" fields in this file are
-  // real byte lengths or vendor garbage that must be ignored. See StlUtilities::SanityCheckFile().
+  // The file may have changed since preflight. Recheck the count and attribute layout before reading.
   const stl_constants::StlFileCheck stlFileCheck = stl_utilities::SanityCheckFile(m_InputValues->stl_file_path);
   if(stlFileCheck.error != 0)
   {
     return MakeErrorResult(stlFileCheck.error, stlFileCheck.error_message);
   }
-  // SanityCheckFile rejects negative triangle counts.
-  const auto triCount = static_cast<usize>(stlFileCheck.num_triangles);
+  const usize triCount = stlFileCheck.num_triangles;
   const uintmax_t stlFileSize = stlFileCheck.file_size;
 
   // Open File
@@ -53,17 +50,26 @@ Result<> ReadStlFile::operator()()
   // so there is no reason to read them a second time.
   if(std::fseek(fPtr, static_cast<long>(stl_constants::k_StlFixedHeaderBytes), SEEK_SET) != 0)
   {
-    return MakeErrorResult(stl_constants::k_StlHeaderParseError, fmt::format("Error seeking past the {} byte header of STL file '{}'", stl_constants::k_StlFixedHeaderBytes, stlFilePathStr));
+    return MakeErrorResult(stl_constants::k_HeaderSeekError, fmt::format("Error seeking past the {} byte header of STL file '{}'", stl_constants::k_StlFixedHeaderBytes, stlFilePathStr));
   }
 
   auto& triangleGeom = m_DataStructure.getDataRefAs<TriangleGeom>(m_InputValues->geometry_path);
 
-  Result<> resizeResult = triangleGeom.resizeFaceList(triCount);
-  if(resizeResult.invalid())
+  // A changed count must also resize the face normals before the read loop writes them.
+  if(triCount != triangleGeom.getNumberOfFaces())
   {
-    return resizeResult;
+    auto faceResult = triangleGeom.resizeFaceList(triCount);
+    if(faceResult.invalid())
+    {
+      return faceResult;
+    }
+    auto dataResult = triangleGeom.getFaceAttributeMatrix()->resizeTuples({triCount});
+    if(dataResult.invalid())
+    {
+      return dataResult;
+    }
   }
-  resizeResult = triangleGeom.resizeVertexList(triCount * 3);
+  auto resizeResult = triangleGeom.resizeVertexList(triCount * 3);
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -140,7 +146,7 @@ Result<> ReadStlFile::operator()()
       if(std::fseek(fPtr, static_cast<long>(attrByteCount), SEEK_CUR) != 0)
       {
         std::string msg = fmt::format("Error seeking past the {} attribute bytes that follow triangle '{}' in STL file '{}'", attrByteCount, t, stlFilePathStr);
-        return MakeErrorResult(stl_constants::k_AttributeParseError, msg);
+        return MakeErrorResult(stl_constants::k_AttributeSeekError, msg);
       }
       fileOffset += attrByteCount;
     }
