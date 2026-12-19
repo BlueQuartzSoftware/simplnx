@@ -1294,12 +1294,16 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
   for(const auto& pixels : pagePixels)
   {
     REQUIRE(pixels.size() == static_cast<size_t>(width) * height);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGEWIDTH, width) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGELENGTH, height) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     if(xResolution.has_value())
     {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_XRESOLUTION, *xResolution) != 0);
     }
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLESPERPIXEL, static_cast<uint16_t>(1)) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_BITSPERSAMPLE, 8) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_UINT) != 0);
@@ -1307,6 +1311,7 @@ void WriteMultiPageTiff(const fs::path& path, uint32_t width, uint32_t height, c
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     for(uint32_t row = 0; row < height; ++row)
     {
       // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast) TIFFWriteScanline takes void* for these read-only input pixels.
@@ -1549,6 +1554,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::MixedSliceDataTypes", "[NXIm
     {
       TIFF* tifPtr = TIFFOpen(path.string().c_str(), "w");
       REQUIRE(tifPtr != nullptr);
+      // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGEWIDTH, 2) != 0);
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGELENGTH, 2) != 0);
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLESPERPIXEL, 1) != 0);
@@ -1557,6 +1563,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::MixedSliceDataTypes", "[NXIm
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT) != 0);
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) != 0);
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PHOTOMETRIC, PHOTOMETRIC_MINISBLACK) != 0);
+      // NOLINTEND(cppcoreguidelines-pro-type-vararg)
       std::vector<uint16_t> pixels = {1000, 1000, 1000, 1000};
       REQUIRE(TIFFWriteScanline(tifPtr, pixels.data(), 0, 0) >= 0);
       REQUIRE(TIFFWriteScanline(tifPtr, pixels.data() + 2, 1, 0) >= 0);

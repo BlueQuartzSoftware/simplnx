@@ -7,6 +7,7 @@
 
 #include "SimplnxCore/utils/VtkUtilities.hpp"
 
+#include <fmt/printf.h>
 #include <limits>
 #include <memory>
 
@@ -63,7 +64,7 @@ Result<> WriteVtkRectilinearGrid::operator()()
     return MergeResults(writeCoordsResults, MakeErrorResult(-2077, fmt::format("Error writing Z Coordinates in vtk file '{}'\n ", m_InputValues->output_file.string())));
   }
 
-  fprintf(outputFilePtr, "CELL_DATA %zu\n", imageGeom.getNumberOfCells());
+  fmt::fprintf(outputFilePtr, "CELL_DATA %zu\n", imageGeom.getNumberOfCells());
 
   for(const DataPath& arrayPath : m_InputValues->selected_data_array_paths)
   {
@@ -93,27 +94,27 @@ void WriteVtkRectilinearGrid::writeVtkHeader(FILE* outputFile) const
   const usize yPoints = geom.getNumYCells() + 1;
   const usize zPoints = geom.getNumZCells() + 1;
 
-  fprintf(outputFile, "# vtk DataFile Version 2.0\n");
-  fprintf(outputFile, "Data set from DREAM3D-NX SimplnxCore version 7.0.0\n");
+  fmt::fprintf(outputFile, "# vtk DataFile Version 2.0\n");
+  fmt::fprintf(outputFile, "Data set from DREAM3D-NX SimplnxCore version 7.0.0\n");
   if(m_InputValues->write_binary_file)
   {
-    fprintf(outputFile, "BINARY\n");
+    fmt::fprintf(outputFile, "BINARY\n");
   }
   else
   {
-    fprintf(outputFile, "ASCII\n");
+    fmt::fprintf(outputFile, "ASCII\n");
   }
-  fprintf(outputFile, "\n");
-  fprintf(outputFile, "DATASET RECTILINEAR_GRID\n");
+  fmt::fprintf(outputFile, "\n");
+  fmt::fprintf(outputFile, "DATASET RECTILINEAR_GRID\n");
   // The legacy reader multiplies DIMENSIONS as signed 32-bit integers.
   // Its EXTENT path computes the point count in vtkIdType instead.
   if(xPoints * yPoints * zPoints > static_cast<usize>(std::numeric_limits<int32>::max()))
   {
-    fprintf(outputFile, "EXTENT 0 %zu 0 %zu 0 %zu\n", xPoints - 1, yPoints - 1, zPoints - 1);
+    fmt::fprintf(outputFile, "EXTENT 0 %zu 0 %zu 0 %zu\n", xPoints - 1, yPoints - 1, zPoints - 1);
   }
   else
   {
-    fprintf(outputFile, "DIMENSIONS %zu %zu %zu\n", xPoints, yPoints, zPoints);
+    fmt::fprintf(outputFile, "DIMENSIONS %zu %zu %zu\n", xPoints, yPoints, zPoints);
   }
 }
 
@@ -121,7 +122,7 @@ template <typename T>
 Result<> WriteVtkRectilinearGrid::writeCoords(FILE* outputFile, const std::string& axis, const std::string& type, int64 nPoints, T min, T step)
 {
   const auto pointCount = static_cast<usize>(nPoints);
-  fprintf(outputFile, "%s %zu %s\n", axis.c_str(), pointCount, type.c_str());
+  fmt::fprintf(outputFile, "%s %zu %s\n", axis.c_str(), pointCount, type.c_str());
   if(m_InputValues->write_binary_file)
   {
     std::vector<T> data(pointCount);
@@ -136,7 +137,7 @@ Result<> WriteVtkRectilinearGrid::writeCoords(FILE* outputFile, const std::strin
       data[idx] = d;
     }
     const usize totalWritten = fwrite(static_cast<void*>(data.data()), sizeof(T), pointCount, outputFile);
-    fprintf(outputFile, "\n");
+    fmt::fprintf(outputFile, "\n");
     if(totalWritten != pointCount)
     {
       return MakeErrorResult(-2074, fmt::format("Error Writing Binary VTK Data into file"));
@@ -148,13 +149,13 @@ Result<> WriteVtkRectilinearGrid::writeCoords(FILE* outputFile, const std::strin
     for(usize idx = 0; idx < pointCount; ++idx)
     {
       d = static_cast<T>(idx) * step + min;
-      fprintf(outputFile, "%.*g ", std::numeric_limits<T>::max_digits10, static_cast<double>(d));
+      fmt::fprintf(outputFile, "%.*g ", std::numeric_limits<T>::max_digits10, static_cast<double>(d));
       if(idx % 20 == 0 && idx != 0)
       {
-        fprintf(outputFile, "\n");
+        fmt::fprintf(outputFile, "\n");
       }
     }
-    fprintf(outputFile, "\n");
+    fmt::fprintf(outputFile, "\n");
   }
   return {};
 }

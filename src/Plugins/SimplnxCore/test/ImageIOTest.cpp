@@ -73,6 +73,7 @@ void WriteTiff(const fs::path& path, const std::vector<TiffPage>& pages)
   for(const auto& page : pages)
   {
     REQUIRE(page.pixels.size() == static_cast<size_t>(page.width) * page.height * page.spp);
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGEWIDTH, page.width) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_IMAGELENGTH, page.height) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SAMPLESPERPIXEL, page.spp) != 0);
@@ -82,8 +83,10 @@ void WriteTiff(const fs::path& path, const std::vector<TiffPage>& pages)
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_PHOTOMETRIC, page.spp == 1 ? PHOTOMETRIC_MINISBLACK : PHOTOMETRIC_RGB) != 0);
     REQUIRE(TIFFSetField(tifPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tifPtr, 0)) != 0);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     if(page.subfile_type.has_value())
     {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
       REQUIRE(TIFFSetField(tifPtr, TIFFTAG_SUBFILETYPE, page.subfile_type.value()) != 0);
     }
     const size_t rowBytes = static_cast<size_t>(page.width) * page.spp;

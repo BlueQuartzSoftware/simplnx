@@ -126,8 +126,10 @@ Result<DataType> DetermineTiffDataType(TIFF* tiff)
   uint16_t bitsPerSample = 8;
   uint16_t sampleFormat = SAMPLEFORMAT_UINT;
 
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   TIFFGetFieldDefaulted(tiff, TIFFTAG_BITSPERSAMPLE, &bitsPerSample);
   TIFFGetFieldDefaulted(tiff, TIFFTAG_SAMPLEFORMAT, &sampleFormat);
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
 
   if(sampleFormat == SAMPLEFORMAT_UINT)
   {
@@ -163,6 +165,7 @@ Result<> ReadTiledUInt8Rows(const TiffFile& tiffFile, const std::string& pathStr
 
   uint32_t tileWidth = 0;
   uint32_t tileHeight = 0;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_TILEWIDTH, &tileWidth) == 0 || TIFFGetField(tiffPtr, TIFFTAG_TILELENGTH, &tileHeight) == 0 || tileWidth == 0 || tileHeight == 0)
   {
     return MakeErrorResult(k_ErrorReadMetadataFailed, fmt::format("Failed to read valid TIFF tile dimensions from '{}': {}", pathStr, tiffFile.errorMessage()));
@@ -201,6 +204,7 @@ Result<> ReadTiledUInt8Rows(const TiffFile& tiffFile, const std::string& pathStr
   image.req_orientation = ORIENTATION_TOPLEFT;
 
   uint16_t orientation = ORIENTATION_TOPLEFT;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   TIFFGetFieldDefaulted(tiffPtr, TIFFTAG_ORIENTATION, &orientation);
   const bool flipX = orientation == ORIENTATION_TOPRIGHT || orientation == ORIENTATION_BOTRIGHT || orientation == ORIENTATION_RIGHTTOP || orientation == ORIENTATION_RIGHTBOT;
   const bool flipY = orientation == ORIENTATION_BOTRIGHT || orientation == ORIENTATION_BOTLEFT || orientation == ORIENTATION_RIGHTBOT || orientation == ORIENTATION_LEFTBOT;
@@ -270,6 +274,7 @@ std::vector<uint16_t> CollectPageDirectories(TIFF* tiff)
   for(uint16_t d = 0; d < total; ++d)
   {
     uint32_t subfiletype = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     const bool hasTag = TIFFGetField(tiff, TIFFTAG_SUBFILETYPE, &subfiletype) != 0;
     const bool ignored = hasTag && (((subfiletype & FILETYPE_REDUCEDIMAGE) != 0) || ((subfiletype & FILETYPE_MASK) != 0));
     if(hasTag && subfiletype == 0)
@@ -339,6 +344,7 @@ Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& fil
 
   uint32_t width = 0;
   uint32_t height = 0;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_IMAGEWIDTH, &width) == 0 || TIFFGetField(tiffPtr, TIFFTAG_IMAGELENGTH, &height) == 0)
   {
     return MakeErrorResult<ImageMetadata>(k_ErrorReadMetadataFailed, fmt::format("Failed to read TIFF dimensions from '{}': {}", pathStr, tiffFile.errorMessage()));
@@ -347,6 +353,7 @@ Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& fil
   // TIFF defines a default of one, but this backend requires an explicit tag.
   // This restriction avoids treating malformed multichannel data as grayscale.
   uint16_t samplesPerPixel = 0;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_SAMPLESPERPIXEL, &samplesPerPixel) == 0)
   {
     return MakeErrorResult<ImageMetadata>(k_ErrorReadMetadataFailed, fmt::format("Required TIFF tag SamplesPerPixel is missing from '{}'", pathStr));
@@ -372,10 +379,12 @@ Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& fil
   float xPosition = 0.0f;
   float yPosition = 0.0f;
   bool hasOrigin = false;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_XPOSITION, &xPosition) != 0)
   {
     hasOrigin = true;
   }
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_YPOSITION, &yPosition) != 0)
   {
     hasOrigin = true;
@@ -388,8 +397,10 @@ Result<ImageMetadata> TiffImageIO::readMetadata(const std::filesystem::path& fil
   // X and Y resolution tags supply optional spacing metadata.
   float xRes = 0.0f;
   float yRes = 0.0f;
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   const bool hasXResolution = TIFFGetField(tiffPtr, TIFFTAG_XRESOLUTION, &xRes) != 0;
   const bool hasYResolution = TIFFGetField(tiffPtr, TIFFTAG_YRESOLUTION, &yRes) != 0;
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   if(hasXResolution || hasYResolution)
   {
     const float32 xSpacing = ResolutionToSpacing(hasXResolution, xRes);
@@ -431,18 +442,22 @@ Result<std::vector<IImageIO::PageMetadata>> TiffImageIO::readPageLayouts(const s
     nx::core::uint16 components = 0;
     nx::core::uint16 bits = 1;
     nx::core::uint16 format = SAMPLEFORMAT_UINT;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     if(TIFFGetField(tiffPtr, TIFFTAG_IMAGEWIDTH, &width) == 0 || TIFFGetField(tiffPtr, TIFFTAG_IMAGELENGTH, &height) == 0)
     {
       return MakeErrorResult<std::vector<PageMetadata>>(k_ErrorReadMetadataFailed, fmt::format("Cannot read dimensions of page {} of TIFF '{}': {}", page, pathStr, file.errorMessage()));
     }
     // readMetadata() requires an explicit SamplesPerPixel tag on page 0. A page without the tag reports 0 components,
     // so it never matches page 0. Bits and format use the same defaulted tags as DetermineTiffDataType().
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     if(TIFFGetField(tiffPtr, TIFFTAG_SAMPLESPERPIXEL, &components) == 0)
     {
       components = 0;
     }
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     TIFFGetFieldDefaulted(tiffPtr, TIFFTAG_BITSPERSAMPLE, &bits);
     TIFFGetFieldDefaulted(tiffPtr, TIFFTAG_SAMPLEFORMAT, &format);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
     layouts.push_back({.width = width, .height = height, .num_components = components, .bits_per_sample = bits, .sample_format = ToPageSampleFormat(format)});
   }
   return {std::move(layouts)};
@@ -506,6 +521,7 @@ Result<> TiffImageIO::readPixelDataRows(const std::filesystem::path& filePath, c
   uint32_t width = 0;
   uint32_t height = 0;
   uint16_t samplesPerPixel = 0;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFGetField(tiffPtr, TIFFTAG_IMAGEWIDTH, &width) == 0 || TIFFGetField(tiffPtr, TIFFTAG_IMAGELENGTH, &height) == 0 || TIFFGetField(tiffPtr, TIFFTAG_SAMPLESPERPIXEL, &samplesPerPixel) == 0)
   {
     return MakeErrorResult(k_ErrorReadMetadataFailed, fmt::format("Failed to read required TIFF dimensions/components from '{}': {}", pathStr, tiffFile.errorMessage()));
@@ -525,6 +541,7 @@ Result<> TiffImageIO::readPixelDataRows(const std::filesystem::path& filePath, c
   }
 
   uint16_t planarConfig = PLANARCONFIG_CONTIG;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   TIFFGetFieldDefaulted(tiffPtr, TIFFTAG_PLANARCONFIG, &planarConfig);
   if(planarConfig != PLANARCONFIG_CONTIG)
   {
@@ -536,6 +553,7 @@ Result<> TiffImageIO::readPixelDataRows(const std::filesystem::path& filePath, c
   {
     uint32_t tileWidth = 0;
     uint32_t tileHeight = 0;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     if(TIFFGetField(tiffPtr, TIFFTAG_TILEWIDTH, &tileWidth) == 0 || TIFFGetField(tiffPtr, TIFFTAG_TILELENGTH, &tileHeight) == 0 || tileWidth == 0 || tileHeight == 0)
     {
       return MakeErrorResult(k_ErrorReadMetadataFailed, fmt::format("Failed to read valid TIFF tile dimensions from '{}': {}", pathStr, tiffFile.errorMessage()));
@@ -634,9 +652,11 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   uint16_t comp = static_cast<uint16_t>(metadata.num_components);
 
   // TIFFSetField returns zero on failure. Most required-tag failures indicate an unwritable handle.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFSetField(tiffPtr, TIFFTAG_IMAGEWIDTH, w) == 0 || TIFFSetField(tiffPtr, TIFFTAG_IMAGELENGTH, h) == 0 || TIFFSetField(tiffPtr, TIFFTAG_SAMPLESPERPIXEL, comp) == 0 ||
      TIFFSetField(tiffPtr, TIFFTAG_ORIENTATION, ORIENTATION_TOPLEFT) == 0 || TIFFSetField(tiffPtr, TIFFTAG_PLANARCONFIG, PLANARCONFIG_CONTIG) == 0 ||
      TIFFSetField(tiffPtr, TIFFTAG_COMPRESSION, COMPRESSION_LZW) == 0 || TIFFSetField(tiffPtr, TIFFTAG_ROWSPERSTRIP, TIFFDefaultStripSize(tiffPtr, 0)) == 0)
+  // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   {
     return MakeErrorResult(k_ErrorWriteFailed, fmt::format("Failed to set required TIFF tags for '{}': {}", pathStr, tiffFile.errorMessage()));
   }
@@ -646,12 +666,15 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   switch(metadata.data_type)
   {
   case DataType::uint8:
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     fieldsSet = TIFFSetField(tiffPtr, TIFFTAG_BITSPERSAMPLE, 8) != 0 && TIFFSetField(tiffPtr, TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_UINT) != 0;
     break;
   case DataType::uint16:
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     fieldsSet = TIFFSetField(tiffPtr, TIFFTAG_BITSPERSAMPLE, 16) != 0 && TIFFSetField(tiffPtr, TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_UINT) != 0;
     break;
   case DataType::float32:
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     fieldsSet = TIFFSetField(tiffPtr, TIFFTAG_BITSPERSAMPLE, 32) != 0 && TIFFSetField(tiffPtr, TIFFTAG_SAMPLEFORMAT, SAMPLEFORMAT_IEEEFP) != 0;
     break;
   default:
@@ -665,6 +688,7 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
 
   // Single component arrays are grayscale. Three and four component arrays use RGB photometric interpretation.
   uint16_t photometric = (comp == 1) ? PHOTOMETRIC_MINISBLACK : PHOTOMETRIC_RGB;
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
   if(TIFFSetField(tiffPtr, TIFFTAG_PHOTOMETRIC, photometric) == 0)
   {
     return MakeErrorResult(k_ErrorWriteFailed, fmt::format("Failed to set TIFF photometric tag for '{}': {}", pathStr, tiffFile.errorMessage()));
@@ -675,6 +699,7 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   if(comp == 4)
   {
     const std::array<uint16_t, 1> extraSamples = {EXTRASAMPLE_UNASSALPHA};
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     TIFFSetField(tiffPtr, TIFFTAG_EXTRASAMPLES, 1, extraSamples.data());
   }
 
@@ -682,8 +707,10 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
   if(metadata.origin.has_value())
   {
     const FloatVec3Type& origin = metadata.origin.value();
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     TIFFSetField(tiffPtr, TIFFTAG_XPOSITION, origin[0]);
     TIFFSetField(tiffPtr, TIFFTAG_YPOSITION, origin[1]);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   }
 
   // Store positive spacing as its pixels-per-unit resolution.
@@ -692,9 +719,11 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
     const FloatVec3Type& spacing = metadata.spacing.value();
     float32 xRes = (spacing[0] > 0.0f) ? (1.0f / spacing[0]) : 1.0f;
     float32 yRes = (spacing[1] > 0.0f) ? (1.0f / spacing[1]) : 1.0f;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-vararg) libtiff's field API is C variadic.
     TIFFSetField(tiffPtr, TIFFTAG_XRESOLUTION, xRes);
     TIFFSetField(tiffPtr, TIFFTAG_YRESOLUTION, yRes);
     TIFFSetField(tiffPtr, TIFFTAG_RESOLUTIONUNIT, RESUNIT_NONE);
+    // NOLINTEND(cppcoreguidelines-pro-type-vararg)
   }
 
   usize rowBytes = static_cast<usize>(w) * static_cast<usize>(comp) * bpe;

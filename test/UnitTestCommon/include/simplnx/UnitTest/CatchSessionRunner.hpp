@@ -55,7 +55,11 @@ inline CatchSessionResult RunCatchSession(int argc, char* argv[])
         Catch::seedRng(*config);
         if(data.filenamesAsTags)
         {
+          // Catch2 2.x combines SpecialProperties flags with a cast that clang-analyzer's EnumCastOutOfRange reports.
+          // The report is inside catch.hpp, so NOLINT cannot reach it; keep this call out of the analyzer's path.
+#ifndef __clang_analyzer__
           Catch::applyFilenamesAsTags(*config);
+#endif
         }
         result.exit_code = static_cast<int>(*Catch::list(config));
         if((data.waitForKeypress & Catch::WaitForKeypress::BeforeExit) != 0)
@@ -73,6 +77,7 @@ inline CatchSessionResult RunCatchSession(int argc, char* argv[])
     }
   } catch(const std::exception& exception)
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) Report the failure in one stdio call without allocating a formatting buffer.
     std::fprintf(stderr, "Test runner failed: %s\n", exception.what());
     result = {.exit_code = 255, .successful = false};
   } catch(...)
