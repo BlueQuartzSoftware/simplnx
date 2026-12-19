@@ -40,18 +40,21 @@ TEST_CASE("Connected component engine: native provisional label capacity", "[sim
     const auto strictResult = strictState.labelFor(candidate);
     if(index < 2)
     {
-      SIMPLNX_RESULT_REQUIRE_VALID(strictResult);
+      REQUIRE(strictResult.has_value());
       REQUIRE(strictResult.value() == legacyLabels.at(index));
     }
     else
     {
-      SIMPLNX_RESULT_REQUIRE_INVALID(strictResult);
-      REQUIRE(strictResult.errors().front().code == -29301);
-      REQUIRE(strictResult.errors().front().message.find(std::to_string(candidate)) != std::string::npos);
-      REQUIRE(strictResult.errors().front().message.find("Warn and Continue (Legacy Behavior)") != std::string::npos);
+      REQUIRE_FALSE(strictResult.has_value());
+      REQUIRE(strictResult.error() == candidate);
+      const auto failure = image_processing::detail::MakeProvisionalLabelOverflowError(strictResult.error());
+      SIMPLNX_RESULT_REQUIRE_INVALID(failure);
+      REQUIRE(failure.errors().front().code == -29301);
+      REQUIRE(failure.errors().front().message.find(std::to_string(candidate)) != std::string::npos);
+      REQUIRE(failure.errors().front().message.find("Warn and Continue (Legacy Behavior)") != std::string::npos);
     }
     const auto legacyResult = legacyState.labelFor(candidate);
-    SIMPLNX_RESULT_REQUIRE_VALID(legacyResult);
+    REQUIRE(legacyResult.has_value());
     REQUIRE(legacyResult.value() == legacyLabels.at(index));
     REQUIRE(warningMessages == (index < 2 ? 0 : 1)); // immediate, before finish(), and only once
   }
