@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/TriangleGeom.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/Parameters/NumberBounds.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
@@ -238,16 +239,21 @@ MeshPaths BuildVoronoiMesh(DataStructure& dataStructure, const SizeVec3Type& dim
                    .vertices = triangleGeomPath.createChildPath(TriangleGeom::k_SharedVertexListName)};
 }
 
-void RunHierarchicalSmooth(DataStructure& dataStructure, const MeshPaths& paths, float64 errorThreshold = k_ErrorThreshold)
+Arguments MakeSmoothArguments(const MeshPaths& paths, int32 maxIterations, float64 errorThreshold = k_ErrorThreshold)
 {
-  HierarchicalSmoothFilter filter;
   Arguments args;
   args.insertOrAssign(HierarchicalSmoothFilter::k_TriangleGeometryDataPath_Key, std::make_any<DataPath>(paths.triangle_geom));
   args.insertOrAssign(HierarchicalSmoothFilter::k_SurfaceMeshNodeTypeArrayPath_Key, std::make_any<DataPath>(paths.node_type));
   args.insertOrAssign(HierarchicalSmoothFilter::k_SurfaceMeshFaceLabelsArrayPath_Key, std::make_any<DataPath>(paths.face_labels));
-  args.insertOrAssign(HierarchicalSmoothFilter::k_MaxIterations_Key, std::make_any<int32>(k_MaxIterations));
+  args.insertOrAssign(HierarchicalSmoothFilter::k_MaxIterations_Key, std::make_any<int32>(maxIterations));
   args.insertOrAssign(HierarchicalSmoothFilter::k_ErrorThreshold_Key, std::make_any<float64>(errorThreshold));
+  return args;
+}
 
+void RunHierarchicalSmooth(DataStructure& dataStructure, const MeshPaths& paths, int32 maxIterations = k_MaxIterations, float64 errorThreshold = k_ErrorThreshold)
+{
+  HierarchicalSmoothFilter filter;
+  const auto args = MakeSmoothArguments(paths, maxIterations, errorThreshold);
   auto preflight = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
   auto execute = filter.execute(dataStructure, args);
@@ -705,7 +711,7 @@ TEST_CASE("SimplnxCore::HierarchicalSmooth: Preserve fixed node coordinates", "[
   labels[9] = fixedType == node_type::k_QuadPoint ? 4 : -1;
   const std::vector<int32> originalLabels(labels.begin(), labels.end());
 
-  RunHierarchicalSmooth(dataStructure, paths, 0.5);
+  RunHierarchicalSmooth(dataStructure, paths, k_MaxIterations, 0.5);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<TriangleGeom>(paths.triangle_geom));
   const auto& mesh = dataStructure.getDataRefAs<TriangleGeom>(paths.triangle_geom);
@@ -786,4 +792,72 @@ TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: Later free boundary loops are 
     }
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: honors small bisection caps", "[SimplnxCore][HierarchicalSmoothFilter]")
+{
+  // #1791: A raised center tests the surface solve. The same square tests both curve solves.
+  const int32 cap = GENERATE(1, 2);
+  CAPTURE(cap);
+  const std::vector<F64Vec3Type> coords = {{-1, -1, 0}, {1, -1, 0}, {1, 1, 0}, {-1, 1, 0}, {0, 0, 1}};
+  std::vector<int8> types;
+  SECTION("Fixed corners")
+  {
+    types.assign(4, node_type::k_QuadPoint);
+  }
+  SECTION("Triple lines between opposite quad points")
+  {
+    types = {node_type::k_QuadPoint, node_type::k_TriplePoint, node_type::k_QuadPoint, node_type::k_TriplePoint};
+  }
+  SECTION("Cyclic free boundary")
+  {
+    types.assign(4, node_type::k_TriplePoint);
+  }
+  types.push_back(node_type::k_Default);
+
+  DataStructure dataStructure;
+  const auto paths = BuildInlineMesh(dataStructure, coords, {0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4}, types);
+  RunHierarchicalSmooth(dataStructure, paths, cap);
+  const auto& vertices = unit_test::GetRequiredData<Float32ArrayType>(dataStructure, paths.vertices);
+
+  // The slope is negative at the first two probes. The final solve uses epsilon + 0.001.
+  // For Laplacian eigenvalue L, each coordinate scales by (1-e) / (1-e + e*L^2).
+  // The center has L=4. Each mobile corner has L=2 because its neighbors sum to zero.
+  const float64 probe = (cap == 1 ? 0.5 : 0.75) + 0.001;
+  const float64 centerHeight = (1.0 - probe) / (1.0 - probe + 16.0 * probe);
+  const float64 cornerScale = (1.0 - probe) / (1.0 - probe + 4.0 * probe);
+  CHECK(vertices[14] == Approx(centerHeight).margin(1.0e-6));
+  for(usize i = 0; i < 4; i++)
+  {
+    CAPTURE(i);
+    const float64 scale = IsQuadNode(types[i]) ? 1.0 : cornerScale;
+    CHECK(vertices[3 * i] == Approx(coords[i][0] * scale).margin(1.0e-6));
+    CHECK(vertices[3 * i + 1] == Approx(coords[i][1] * scale).margin(1.0e-6));
+  }
+}
+
+TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: reject nonpositive bisection caps", "[SimplnxCore][HierarchicalSmoothFilter]")
+{
+  const int32 cap = GENERATE(-1, 0);
+  CAPTURE(cap);
+  DataStructure dataStructure;
+  const auto paths = BuildInlineMesh(dataStructure, {{0, 0, 0}, {1, 1, 0}, {2, 0, 0}}, {0, 1, 2}, {node_type::k_QuadPoint, node_type::k_TriplePoint, node_type::k_QuadPoint});
+  const auto preflight = HierarchicalSmoothFilter().preflight(dataStructure, MakeSmoothArguments(paths, cap));
+  SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
+  REQUIRE(preflight.output_actions.errors().size() == 1);
+  CHECK(preflight.output_actions.errors().front().code == k_NumberBelowLowerBound);
+}
+
+TEST_CASE("SimplnxCore::HierarchicalSmoothFilter: stop when bisection cannot advance", "[SimplnxCore][HierarchicalSmoothFilter]")
+{
+  // A centered triangle has Laplacian eigenvalue 3 on both coordinate axes.
+  // Its slope stays negative up to epsilon = 1, where further steps round away.
+  DataStructure dataStructure;
+  const auto paths = BuildInlineMesh(dataStructure, {{-1, -1, 0}, {1, -1, 0}, {0, 2, 0}}, {0, 1, 2}, std::vector<int8>(3, node_type::k_TriplePoint));
+  RunHierarchicalSmooth(dataStructure, paths, std::numeric_limits<int32>::max());
+  const auto& vertices = unit_test::GetRequiredData<Float32ArrayType>(dataStructure, paths.vertices);
+  constexpr float64 k_FinalProbe = 1.001;
+  constexpr float64 k_Scale = (1.0 - k_FinalProbe) / (1.0 - k_FinalProbe + 9.0 * k_FinalProbe);
+  CHECK(vertices[3] == Approx(k_Scale).margin(1.0e-6));
+  CHECK(vertices[7] == Approx(2.0 * k_Scale).margin(1.0e-6));
 }
