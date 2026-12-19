@@ -4,6 +4,7 @@
 
 #include "simplnx/Common/AtomicFile.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/DataGroupSelectionParameter.hpp"
 #include "simplnx/Parameters/FileSystemPathParameter.hpp"
@@ -110,6 +111,19 @@ IFilter::PreflightResult WriteINLFileFilter::preflightImpl(const DataStructure& 
   if(auto tupleResult = ValidateCellTupleCount(dataStructure, imageGeometryPath, {featureIdsPath, cellPhasesPath, eulerAnglesPath}, -78431); tupleResult.invalid())
   {
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
+  }
+
+  const auto namesPath = filterArgs.value<DataPath>(k_MaterialNameArrayPath_Key);
+  const auto structuresPath = filterArgs.value<DataPath>(k_CrystalStructuresArrayPath_Key);
+  const auto numFeaturesPath = filterArgs.value<DataPath>(k_NumFeaturesArrayPath_Key);
+  if(!CheckArraysHaveSameTupleCount(dataStructure, {namesPath, structuresPath, numFeaturesPath}))
+  {
+    constexpr int32 k_EnsembleTupleCountMismatch = -78432;
+    return MakePreflightErrorResult(k_EnsembleTupleCountMismatch,
+                                    fmt::format("Material Names '{}' ({} tuples), Crystal Structures '{}' ({} tuples) and Number of Features '{}' ({} tuples) must have the same number of tuples.",
+                                                namesPath.toString(), dataStructure.getDataRefAs<IArray>(namesPath).getNumberOfTuples(), structuresPath.toString(),
+                                                dataStructure.getDataRefAs<IArray>(structuresPath).getNumberOfTuples(), numFeaturesPath.toString(),
+                                                dataStructure.getDataRefAs<IArray>(numFeaturesPath).getNumberOfTuples()));
   }
 
   return {};
