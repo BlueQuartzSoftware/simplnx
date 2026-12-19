@@ -89,6 +89,12 @@ IFilter::PreflightResult ComputeBoundaryElementFractionsFilter::preflightImpl(co
   auto pFeatureDataAMPathValue = filterArgs.value<DataPath>(k_FeatureDataAMPath_Key);
   auto pBoundaryCellFractionsArrayPathValue = filterArgs.value<std::string>(k_BoundaryCellFractionsArrayName_Key);
 
+  if(const auto tupleResult = dataStructure.validateNumberOfTuples({filterArgs.value<DataPath>(k_FeatureIdsArrayPath_Key), filterArgs.value<DataPath>(k_BoundaryCellsArrayPath_Key)}); !tupleResult)
+  {
+    constexpr int32 k_SurfaceElementTupleCountMismatch = -95800;
+    return MakePreflightErrorResult(k_SurfaceElementTupleCountMismatch, fmt::format("Select Cell Feature Ids and Surface Elements with the same number of tuples.\n{}", tupleResult.error()));
+  }
+
   PreflightResult preflightResult;
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
