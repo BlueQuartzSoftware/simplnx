@@ -3,6 +3,7 @@
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataPath.hpp"
+#include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/Parameters/ArraySelectionParameter.hpp"
 #include "simplnx/Parameters/AttributeMatrixSelectionParameter.hpp"
@@ -109,6 +110,16 @@ IFilter::PreflightResult ComputeShapesTriangleGeomFilter::preflightImpl(const Da
   {
     return IFilter::MakePreflightErrorResult(
         -12901, fmt::format("Feature AttributeMatrix does not exist at path '{}' or the path does not point to an AttributeMatrix.", pFeatureAttributeMatrixPath.toString()));
+  }
+
+  const usize centroidCount = dataStructure.getDataRefAs<IArray>(pCentroidsArrayPathValue).getNumberOfTuples();
+  const usize featureCount = featureAttrMatrixPtr->getNumberOfTuples();
+  if(centroidCount != featureCount)
+  {
+    constexpr int32 k_CentroidTupleCountMismatch = -12904;
+    return MakePreflightErrorResult(k_CentroidTupleCountMismatch,
+                                    fmt::format("The Face Feature Centroids array '{}' has {} tuples, but Feature Attribute Matrix '{}' has {} tuples. Select one centroid per feature.",
+                                                pCentroidsArrayPathValue.toString(), centroidCount, pFeatureAttributeMatrixPath.toString(), featureCount));
   }
 
   // Create the Omega3s Output Array
