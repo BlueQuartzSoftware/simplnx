@@ -1,25 +1,43 @@
 # Compute Attribute Array Frequency Histogram
 
+## Group (Subgroup)
+
+Statistics
+
 ## Description
 
-This **Filter** accepts one or more numeric **DataArray** inputs and generates corresponding histogram **DataArray** outputs within a target **DataGroup**. For each selected array, it divides the data range—using either automatically derived or user-defined minimum/maximum values—into equal-width bins and counts the number of elements per bin.
+This filter counts how many values fall in each of a set of equal-width intervals, called **bins**. It makes a separate histogram for each numeric **Data Array** in **Input Data Arrays**. Each histogram combines all components of its array.
 
-Each histogram combines all components of the selected input array. An optional scalar Boolean or UInt8 mask selects entire tuples. A nonzero mask value includes every component of the corresponding tuple; zero excludes every component. The mask must have the same number of tuples as each selected input array. The mask also applies to the automatic range and modal values.
+### Selecting values
 
-The created histogram arrays are written into the target **DataGroup**. For each input array the following arrays are produced:
+When **Use Mask Array** is enabled, **Mask Array** must have one Boolean or UInt8 component and the same tuple count as every selected array. A nonzero mask value selects every component of that tuple. A zero excludes the entire tuple. The filter skips NaN and both infinities when it determines the range, counts values and finds modes.
 
-- **Counts DataArray**: A tuple for each bin representing the number of elements in that bin.
-- **Bin Ranges DataArray**: A two-component tuple per bin defining the inclusive lower bound and exclusive upper bound. The bin bounds carry the same units as the input array (for example, if the input array is in micrometers, the bin bounds are in micrometers).
-- **Most Populated Bin DataArray**: Reports the index and count of the first bin that has the most values.
-- **Modal Bin Ranges NeighborList** (optional): The *mode* is the value, or values, that occurs most frequently. Each modal entry is the stored lower/upper pair of the bin that counted a mode. A mode that falls outside the bins adds no pair. One pair is kept per mode, including duplicate pairs. For integer data, the stored bounds are rounded like Bin Ranges. For example, mode 3 can map to `{1,3}` when the bin width is 2.5. When the counting bin width has magnitude below `1E-10`, each mode instead gives the histogram's overall lower/upper bound.
+### Choosing the range
 
-### Bin Count
+**Number of Bins** is a dimensionless count of at least 1. Bin bounds use the units of the input array. A value on an interior boundary belongs to the bin that starts there.
 
-**Number of Bins** is a dimensionless count and must be at least 1. Preflight rejects zero and negative counts.
+- **Automatic range** uses the smallest and largest selected finite values. The final bin includes the maximum. If all selected finite values equal *v*, bin zero contains all of them and each pair of bounds is *(v, v)*.
+- **Use Custom Min & Max Range** applies the same limits to each input. Enter finite values with **Min Value** less than **Max Value**. Fractional limits are valid for integer arrays. The filter includes **Min Value** and excludes **Max Value**. Values outside this interval do not increase any count.
+
+For example, with two automatic bins, the values *0, 127, 128, 255* give the intervals *[0, 127.5)* and *[127.5, 255]*. Each count is 2. With custom bounds *0* and *255*, the second count is 1 because 255 is excluded.
+
+### Interpreting the results
+
+**Bin Counts** contains one UInt64 count per bin. Each **Bin Ranges** tuple contains the lower and upper bounds as Float64 values. **Most Populated Bin** contains the zero-based index of the first bin with the largest count and that count, both as UInt64. If all counts are zero, the pair is *(0, 0)*.
+
+When **Calculate Modal Bin Ranges** is enabled, the **mode** is the selected finite value that occurs most often. The filter finds all tied modes before it applies custom limits. Each mode in range contributes its bin's stored pair to **Modal Bin Ranges**, a Float64 **Neighbor List**. Two distinct modes in the same bin give two copies of the pair. A mode outside the custom range contributes no pair.
+
+An empty array or a mask that selects no tuples cannot supply an automatic range. If values are selected but none are finite, the counts are zero, automatic bounds are NaN and the modal list is empty. Custom bounds remain available even when no values qualify.
+
+### Existing pipelines
+
+Automatic bounds now end at the observed maximum. Older versions added 1 to the maximum, so counts and modes can move to different bins. Check any thresholds or measurements that depend on the previous bins. Both range outputs now use Float64. Check downstream filters that require the input array's original type. Each pair occupies 16 bytes before compression or storage overhead.
+
+Some Int64 and UInt64 values beyond 2⁵³ in magnitude round to the same Float64 value. Different bins can therefore show identical bounds. The counts use the original integer values. Use the reported counts instead of recomputing membership from rounded bounds.
 
 ### Required Input Sources
 
-None -- this filter operates on any generic numeric **DataArray** regardless of how it was produced.
+Any numeric Data Array can supply the values. For a histogram for each feature, use [Compute Attribute Array Frequency Histogram (Feature)](ComputeArrayHistogramByFeatureFilter.md).
 
 ## Example Data
 
@@ -37,8 +55,9 @@ Using the "Old Faithful" geyser data set from the [R site](http://www.r-tutor.co
 
 ### Example Output
 
-The range on the data is [1.6, 5.1]. Using 8 bins starting from 1.5 with a bin width of 0.5 the expected output for a "Left Closed, Right Open" histogram is the following table data.
+The durations range from 1.6 to 5.1 minutes. Use custom limits of 1.5 and 5.5 minutes and 8 bins. Each bin spans 0.5 minutes.
 
+~~~text
  [1.5,2)            51
  [2,2.5)            41
  [2.5,3)             5
@@ -47,21 +66,23 @@ The range on the data is [1.6, 5.1]. Using 8 bins starting from 1.5 with a bin w
  [4,4.5)            73
  [4.5,5)            61
  [5,5.5)             4
+~~~
 
 ### Example Plot
 
 ![Example Plot of the Frequency Data from the Old Faithful data set](Images/HistogramExample.png)
 
-### Additional Information
+## Algorithm
 
-Also see Histogram Quick Reference at [https://plot.ly/histogram/](https://plot.ly/histogram/).
+The filter reads the input and optional mask in pages. An automatic range needs one pass to find the finite extrema and another to count values. A custom range needs only the counting pass. The working space for counts and bounds grows with the number of bins.
+
+Modal ranges require an additional pass. In memory, the filter keeps a frequency for each distinct finite value. With disk-backed input or masks, it sorts values in blocks and merges the blocks using temporary files. Allow disk space for two copies of the selected finite values. Both paths use the same bin rules as the counts.
 
 % Auto generated parameter table will be inserted here
 
 ## Example Pipelines
 
-+ Image Histogram
-+ Confidence Index Histogram
++ Confidence Index Histogram (CI_Histogram.d3dpipeline)
 
 ## License & Copyright
 

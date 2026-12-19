@@ -29,18 +29,19 @@ struct SIMPLNXCORE_EXPORT ComputeArrayHistogramInputValues
 
 /**
  * @class ComputeArrayHistogram
- * @brief Computes histograms and optional exact modal ranges for numeric arrays.
+ * @brief Counts finite values from selected tuples in uniform bins.
  *
- * Range and histogram passes use sequential 65,536-value pages for all stores.
- * Resident modal calculation can retain every selected value. Out-of-core modal
- * calculation uses an exact external merge sort in a unique temporary directory.
- * It can require two temporary files proportional to the selected value count.
+ * Automatic bounds include the maximum in the last bin. A constant goes in bin
+ * zero. Custom ranges include the lower bound and exclude the upper bound.
+ * Counts and winning bin information use UInt64. Float64 range pairs can round
+ * even when the native integer values counted in different bins are distinct.
+ * Both modal paths use the same classifier and copy the assigned pair per mode.
  *
+ * Input and mask reads use sequential 65,536-value pages. The resident modal
+ * calculation stores one count per distinct finite value. The external merge
+ * sort can require two temporary files proportional to the selected value count.
  * Cancellation returns success and removes temporary files. Outputs from prior
- * arrays and earlier passes remain. The legacy modal-range calculation interprets
- * the paired lower/upper range array as one edge sequence; modal ranges can differ
- * from the stored histogram bins. NaN equivalence can also differ between direct
- * and external-sort modal paths.
+ * arrays and earlier passes remain.
  */
 class SIMPLNXCORE_EXPORT ComputeArrayHistogram
 {
@@ -67,7 +68,7 @@ public:
    * @pre Output-path collections match input count.
    * @pre NumberOfBins is at least one and mask type is Bool or UInt8.
    * @pre The mask has component shape {1} and one tuple per tuple of each input array.
-   * @pre An automatic integral range can increment its maximum without overflow.
+   * @pre Custom bounds are finite with Min Value strictly below Max Value.
    */
   Result<> operator()();
 

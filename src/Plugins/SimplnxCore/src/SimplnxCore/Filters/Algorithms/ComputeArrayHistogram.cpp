@@ -3,21 +3,23 @@
 #include "simplnx/Common/Uuid.hpp"
 #include "simplnx/DataStructure/AbstractDataStore.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
-#include "simplnx/DataStructure/INeighborList.hpp"
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/FilterUtilities.hpp"
-#include "simplnx/Utilities/HistogramUtilities.hpp"
-#include "simplnx/Utilities/Math/StatisticsCalculations.hpp"
 
 #include <fmt/format.h>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <system_error>
 #include <type_traits>
 #include <vector>
@@ -141,12 +143,6 @@ bool WriteBuffer(std::ofstream& stream, const T* buffer, usize count)
   return stream.good();
 }
 
-template <typename T>
-bool Equivalent(const T& lhs, const T& rhs)
-{
-  return !(lhs < rhs) && !(rhs < lhs);
-}
-
 /**
  * @class BufferedValueReader
  * @brief Visits selected input values through bounded source and mask pages.
@@ -195,7 +191,7 @@ public:
       {
         for(usize index = 0; index < count; index++)
         {
-          function(m_InputBuffer[index], offset + index);
+          function(m_InputBuffer[index]);
         }
       }
       else
@@ -236,7 +232,7 @@ public:
           {
             for(const usize end = index + spanCount; index < end; index++)
             {
-              function(m_InputBuffer[index], offset + index);
+              function(m_InputBuffer[index]);
             }
           }
           else
@@ -263,118 +259,329 @@ private:
 };
 
 /**
- * @class CalculateModalRangesDirect
- * @brief Computes exact modes from resident storage.
- * @tparam T Input value type.
+ * @brief Accumulates exact weighted endpoints for reporting and comparing bin edges.
  *
- * A masked calculation retains every selected value before reduction. Memory
- * can scale with the full selected value count.
+ * Test n*x >= (n-i)*min + i*max without division. In units of 2^-1074 a finite
+ * double needs at most 2098 bits, and the positive Int32 bin count adds at most
+ * 31 bits. Signed base-2^16 digits leave room for all three products and carries.
+ * Only ambiguous sample coordinates need the exact comparison, including adjacent 64-bit
+ * integers at a custom boundary that round to the same double.
  */
-template <typename T>
-class CalculateModalRangesDirect
+class EdgeAccumulator
 {
 public:
-  CalculateModalRangesDirect(const AbstractDataStore<T>& inputStore, const IDataArray* maskArray, usize numValues, const AbstractDataStore<T>& binRangesStore, NeighborList<T>& modalBinRanges,
-                             const std::atomic_bool& shouldCancel, T histMin, float32 increment, int32 numBins)
-  : m_InputStore(inputStore)
-  , m_MaskArray(maskArray)
-  , m_NumValues(numValues)
-  , m_BinRangesStore(binRangesStore)
-  , m_ModalBinRanges(modalBinRanges)
-  , m_ShouldCancel(shouldCancel)
-  , m_HistMin(histMin)
-  , m_Increment(increment)
-  , m_NumBins(numBins)
+  template <typename T>
+  void add(T value, int64 weight)
   {
-  }
-
-  Result<> operator()() const
-  {
-    std::vector<T> modes;
-    if(m_MaskArray != nullptr)
+    uint64 magnitude = 0;
+    usize shift = 1074;
+    if constexpr(std::is_integral_v<T>)
     {
-      std::vector<T> selectedValues;
-      selectedValues.reserve(m_NumValues);
-
-      BufferedValueReader<T> reader(m_InputStore, m_MaskArray, m_ShouldCancel);
-      Result<> readResult = reader.forEach(m_NumValues, [&](T value, usize) { selectedValues.push_back(value); });
-      if(readResult.invalid() || m_ShouldCancel)
+      using WideType = std::conditional_t<std::is_signed_v<T>, int64, uint64>;
+      magnitude = static_cast<uint64>(static_cast<WideType>(value));
+      if constexpr(std::is_signed_v<T>)
       {
-        return readResult;
+        if(value < 0)
+        {
+          magnitude = uint64{0} - magnitude;
+          weight = -weight;
+        }
       }
-
-      modes = statistics_calculations::FindModes(selectedValues);
     }
     else
     {
-      modes = statistics_calculations::FindModes(m_InputStore);
+      static_assert(std::numeric_limits<float64>::is_iec559 && std::numeric_limits<float64>::digits == 53);
+      const uint64 bits = std::bit_cast<uint64>(static_cast<float64>(value));
+      const uint64 exponent = (bits >> 52) & 0x7ffU;
+      magnitude = bits & ((uint64{1} << 52) - 1);
+      shift = 0;
+      if(exponent != 0)
+      {
+        magnitude |= uint64{1} << 52;
+        shift = exponent - 1;
+      }
+      if(value < 0)
+      {
+        weight = -weight;
+      }
+    }
+    usize index = shift / 16;
+    weight *= int64{1} << (shift % 16);
+    while(magnitude != 0)
+    {
+      m_Digits[index++] += static_cast<int64>(magnitude & 0xffffU) * weight;
+      magnitude >>= 16;
+    }
+  }
+
+  bool nonnegative() const
+  {
+    int64 carry = 0;
+    for(const int64 digit : m_Digits)
+    {
+      // C++20 signed right shift rounds toward negative infinity.
+      carry = (carry + digit) >> 16;
+    }
+    return carry >= 0;
+  }
+
+  /**
+   * @brief Divide the exact weighted sum by the positive bin count and round
+   * once to the nearest Float64. Each unit in the lowest digit is 2^-1074.
+   */
+  float64 dividedBy(uint64 divisor) const
+  {
+    const bool negative = !nonnegative();
+    std::array<uint16, k_DigitCount> digits = {};
+    int64 carry = 0;
+    usize used = 0;
+    for(usize i = 0; i < m_Digits.size(); ++i)
+    {
+      carry += negative ? -m_Digits[i] : m_Digits[i];
+      digits[i] = static_cast<uint16>(carry);
+      carry >>= 16;
+      if(digits[i] != 0)
+      {
+        used = i + 1;
+      }
     }
 
-    if(m_ShouldCancel)
+    // Divide from the most significant digit. On the final step, shift
+    // the divisor to retain exactly 53 bits (fewer for subnormal results).
+    uint64 significand = 0;
+    uint64 remainder = 0;
+    int32 exponent = -1074;
+    while(used > 0)
     {
-      return {};
-    }
-    std::vector<T> binRanges(usize{2} * static_cast<usize>(m_NumBins));
-    Result<> binRangeResult = m_BinRangesStore.copyIntoBuffer(0, nonstd::span<T>(binRanges.data(), binRanges.size()));
-    if(binRangeResult.invalid())
-    {
-      return binRangeResult;
-    }
-    for(const T& mode : modes)
-    {
-      if(m_ShouldCancel)
+      const uint64 part = (remainder << 16) | digits[--used];
+      const int32 discard = std::max(0, static_cast<int32>(std::bit_width(significand)) + 16 - std::numeric_limits<float64>::digits);
+      divisor <<= discard;
+      significand = (significand << (16 - discard)) | (part / divisor);
+      remainder = part % divisor;
+      if(discard != 0)
       {
-        return {};
+        exponent += static_cast<int32>(16 * used) + discard;
+        break;
       }
+    }
 
-      if(std::fabs(m_Increment) < 1E-10)
-      {
-        m_ModalBinRanges.addEntry(0, binRanges.front());
-        m_ModalBinRanges.addEntry(0, binRanges.back());
-      }
-      else if(const auto modalRange = statistics_calculations::FindModalBinRange(mode, m_HistMin, m_Increment, m_NumBins, nonstd::span<const T>(binRanges.data(), binRanges.size()));
-              modalRange.has_value())
-      {
-        m_ModalBinRanges.addEntry(0, modalRange->first);
-        m_ModalBinRanges.addEntry(0, modalRange->second);
-      }
+    // Unread nonzero digits turn an apparent tie into a round up.
+    // Otherwise an exact tie rounds to the even significand.
+    const bool halfway = 2 * remainder == divisor;
+    const bool roundUp = halfway && ((significand & 1U) != 0 || std::ranges::any_of(digits | std::views::take(used), [](uint16 word) { return word != 0; }));
+    if(2 * remainder > divisor || roundUp)
+    {
+      ++significand;
     }
-    return {};
+    const float64 result = std::ldexp(static_cast<float64>(significand), exponent);
+    return negative ? -result : result;
   }
 
 private:
-  const AbstractDataStore<T>& m_InputStore;
-  const IDataArray* m_MaskArray = nullptr;
-  usize m_NumValues = 0;
-  const AbstractDataStore<T>& m_BinRangesStore;
-  NeighborList<T>& m_ModalBinRanges;
-  const std::atomic_bool& m_ShouldCancel;
-  T m_HistMin;
-  float32 m_Increment;
-  int32 m_NumBins;
+  static constexpr usize k_DigitCount = 134;
+  std::array<int64, k_DigitCount> m_Digits = {};
+};
+
+/**
+ * @brief Uniform bins for one array. Reported Float64 edges never determine membership.
+ * The automatic range uses native extrema. A custom range has an exclusive upper bound.
+ */
+template <typename T>
+struct HistogramBins
+{
+  usize count = 0;
+  bool custom = false;
+  float64 lower = 0.0;
+  float64 upper = 0.0;
+  T minimum = {};
+  T maximum = {};
+
+  // Unsigned subtraction gives the exact distance even across the full signed range.
+  uint64 distance(T value) const
+  {
+    return static_cast<uint64>(value) - static_cast<uint64>(minimum);
+  }
+
+  // Divide before scaling. Both factors in the remainder product are below 2^31.
+  std::pair<uint64, uint64> edgeOffset(usize index) const
+  {
+    const uint64 span = distance(maximum);
+    const uint64 product = (span % count) * index;
+    return {(span / count) * index + product / count, product % count};
+  }
+
+  float64 edge(usize index) const
+  {
+    // Round the weighted average once. Interpolating with a rounded fraction
+    // such as 7/25 can put the lower edge of [7, 8) above its own mode.
+    const auto left = static_cast<int64>(count - index);
+    const auto right = static_cast<int64>(index);
+    EdgeAccumulator numerator;
+    if constexpr(std::is_integral_v<T>)
+    {
+      if(!custom)
+      {
+        numerator.add(minimum, left);
+        numerator.add(maximum, right);
+        return numerator.dividedBy(count);
+      }
+    }
+    numerator.add(lower, left);
+    numerator.add(upper, right);
+    return numerator.dividedBy(count);
+  }
+
+  bool atOrAbove(T value, usize index) const
+  {
+    EdgeAccumulator comparison;
+    comparison.add(value, static_cast<int64>(count));
+    comparison.add(lower, -static_cast<int64>(count - index));
+    comparison.add(upper, -static_cast<int64>(index));
+    return comparison.nonnegative();
+  }
+
+  std::optional<usize> classify(T value) const
+  {
+    if constexpr(std::is_integral_v<T>)
+    {
+      if(!custom)
+      {
+        if(minimum == maximum)
+        {
+          return 0;
+        }
+        if(value == maximum)
+        {
+          return count - 1;
+        }
+        const uint64 offset = distance(value);
+        if(offset <= std::numeric_limits<uint64>::max() / count)
+        {
+          return offset * count / distance(maximum);
+        }
+        const auto edges = std::views::iota(usize{1}, count);
+        const auto it = std::ranges::partition_point(edges, [&](usize index) {
+          const auto [whole, remainder] = edgeOffset(index);
+          return offset >= whole + static_cast<uint64>(remainder != 0);
+        });
+        return static_cast<usize>(it - edges.begin());
+      }
+    }
+
+    const float64 sample = static_cast<float64>(value);
+    const bool roundedInteger = std::is_integral_v<T> && sizeof(T) == sizeof(uint64) && std::abs(sample) >= 0x1p53;
+    if(custom && (sample < lower || sample > upper || (sample == upper && (!roundedInteger || atOrAbove(value, count))) || (sample == lower && roundedInteger && !atOrAbove(value, 0))))
+    {
+      return std::nullopt;
+    }
+    if(!roundedInteger && (sample == lower || sample == upper))
+    {
+      return sample == lower ? 0 : count - 1;
+    }
+
+    // Scale before subtraction when the range would exceed Float64. A coordinate
+    // has two subtractions, a division and a multiplication. Allow twice their
+    // combined rounding error, plus one ulp for a wide integer sample.
+    // Include equality because max + lower can round to upper even when upper - lower overflows.
+    const float64 scale = lower < 0 && upper >= std::numeric_limits<float64>::max() + lower ? 0.5 : 1.0;
+    const float64 width = upper * scale - lower * scale;
+    const float64 bins = static_cast<float64>(count);
+    const float64 position = ((sample * scale - lower * scale) / width) * bins;
+    const float64 tolerance = (8.0 + (roundedInteger ? std::abs(sample) * scale / width : 0.0)) * std::numeric_limits<float64>::epsilon() * bins;
+    if(position >= 0.0 && position <= bins && tolerance < 0.5)
+    {
+      const float64 nearest = std::round(position);
+      if(std::abs(position - nearest) > tolerance)
+      {
+        return static_cast<usize>(position);
+      }
+      if(nearest <= 0.0)
+      {
+        return 0;
+      }
+      if(nearest >= bins)
+      {
+        return count - 1;
+      }
+      const auto index = static_cast<usize>(nearest);
+      return atOrAbove(value, index) ? index : index - 1;
+    }
+    // Multiple edges may fit in one ulp of a wide integer's Float64 conversion.
+    const auto edges = std::views::iota(usize{1}, count);
+    const auto it = std::ranges::partition_point(edges, [&](usize index) { return atOrAbove(value, index); });
+    return static_cast<usize>(it - edges.begin());
+  }
+};
+
+/**
+ * @brief Both modal algorithms count selected finite values before custom range
+ * exclusion. Every tied mode inside the histogram contributes its stored pair.
+ */
+template <typename T>
+struct ModalRanges
+{
+  const HistogramBins<T>& bins;
+  nonstd::span<const float64> ranges;
+  NeighborList<float64>& output;
+
+  void append(T mode) const
+  {
+    if(const auto bin = bins.classify(mode); bin.has_value())
+    {
+      const usize offset = 2 * *bin;
+      output.addEntry(0, ranges[offset]);
+      output.addEntry(0, ranges[offset + 1]);
+    }
+  }
+};
+
+/** @brief Resident mode calculation stores one frequency per distinct selected value. */
+template <typename T>
+struct CalculateModalRangesDirect
+{
+  BufferedValueReader<T>& reader;
+  usize num_values;
+  const ModalRanges<T>& modal;
+  const std::atomic_bool& should_cancel;
+
+  Result<> operator()() const
+  {
+    std::map<T, uint64> frequencies;
+    uint64 maximum = 0;
+    auto result = reader.forEach(num_values, [&](T value) {
+      if(std::isfinite(value))
+      {
+        maximum = std::max(maximum, ++frequencies[value]);
+      }
+    });
+    if(result.invalid() || should_cancel)
+    {
+      return result;
+    }
+    for(const auto& [value, count] : frequencies)
+    {
+      if(should_cancel)
+      {
+        break;
+      }
+      if(count == maximum)
+      {
+        modal.append(value);
+      }
+    }
+    return result;
+  }
 };
 
 /**
  * @brief Computes exact modes with a bounded external merge sort.
- * @tparam T Input value type.
- * @param inputStore Supplies scalar values.
- * @param maskArray Optional Bool or UInt8 tuple mask.
- * @param numValues Number of values to inspect.
- * @param binRangesStore Supplies stored histogram range pairs.
- * @param modalBinRanges Receives stored pairs for modes with valid bins, or overall bounds per mode for degenerate widths.
- * @param shouldCancel Signals cancellation between pages and merge passes.
- * @param histMin Histogram minimum used for counting.
- * @param increment Counting bin width.
- * @param numBins Counting bin count.
- * @return Bulk-I/O, temporary-directory, temporary-file, or merge errors.
- *
- * Two alternating binary files can coexist during merge. Each file scales with
- * the selected value count. The temporary directory is removed at function exit.
+ * Two alternating files can coexist during merge. Each scales with the selected
+ * finite value count. The temporary directory is removed at function exit.
  */
 template <typename T>
-Result<> CalculateModalRangesScanlineImpl(const AbstractDataStore<T>& inputStore, const IDataArray* maskArray, usize numValues, const AbstractDataStore<T>& binRangesStore,
-                                          NeighborList<T>& modalBinRanges, const std::atomic_bool& shouldCancel, T histMin, float32 increment, int32 numBins)
+Result<> CalculateModalRangesScanlineImpl(BufferedValueReader<T>& inputReader, usize numValues, const ModalRanges<T>& modal, const std::atomic_bool& shouldCancel)
 {
+
   std::error_code errorCode;
   const std::filesystem::path tempRoot = std::filesystem::temp_directory_path(errorCode);
   if(errorCode)
@@ -401,9 +608,8 @@ Result<> CalculateModalRangesScanlineImpl(const AbstractDataStore<T>& inputStore
     auto runBuffer = std::make_unique<T[]>(k_ChunkSize);
     usize runCount = 0;
     bool writeFailed = false;
-    BufferedValueReader<T> inputReader(inputStore, maskArray, shouldCancel);
-    Result<> readResult = inputReader.forEach(numValues, [&](T value, usize) {
-      if(writeFailed)
+    Result<> readResult = inputReader.forEach(numValues, [&](T value) {
+      if(writeFailed || !std::isfinite(value))
       {
         return;
       }
@@ -426,7 +632,7 @@ Result<> CalculateModalRangesScanlineImpl(const AbstractDataStore<T>& inputStore
       std::stable_sort(runBuffer.get(), runBuffer.get() + runCount);
       writeFailed = !WriteBuffer(runStream, runBuffer.get(), runCount);
     }
-    runStream.flush();
+    runStream.close();
     writeFailed = writeFailed || runStream.fail();
     if(writeFailed)
     {
@@ -542,7 +748,7 @@ Result<> CalculateModalRangesScanlineImpl(const AbstractDataStore<T>& inputStore
 
       const T value = sortedReader.value();
       sortedReader.advance();
-      if(currentValue.has_value() && Equivalent(currentValue.value(), value))
+      if(currentValue.has_value() && currentValue.value() == value)
       {
         currentCount++;
       }
@@ -574,136 +780,94 @@ Result<> CalculateModalRangesScanlineImpl(const AbstractDataStore<T>& inputStore
     return countResult;
   }
 
-  const usize numBinRangeValues = binRangesStore.getSize();
-  std::vector<T> binRanges(numBinRangeValues);
-  Result<> binRangeResult = binRangesStore.copyIntoBuffer(0, nonstd::span<T>(binRanges.data(), numBinRangeValues));
-  if(binRangeResult.invalid())
-  {
-    return binRangeResult;
-  }
-  const nonstd::span<const T> binRangeSpan(binRanges.data(), numBinRangeValues);
-  Result<> outputResult = scanGroups([&](T mode, uint64 count) {
+  return scanGroups([&](T mode, uint64 count) {
     if(count == maxCount)
     {
-      if(std::fabs(increment) < 1E-10)
-      {
-        modalBinRanges.addEntry(0, binRanges.front());
-        modalBinRanges.addEntry(0, binRanges.back());
-      }
-      else if(const auto modalRange = statistics_calculations::FindModalBinRange(mode, histMin, increment, numBins, binRangeSpan); modalRange.has_value())
-      {
-        modalBinRanges.addEntry(0, modalRange->first);
-        modalBinRanges.addEntry(0, modalRange->second);
-      }
+      modal.append(mode);
     }
   });
-  return outputResult;
 }
 
-/**
- * @class CalculateModalRangesScanline
- * @brief Adapts external modal sorting to algorithm dispatch.
- * @tparam T Input value type.
- */
+/** @brief Adapts external modal sorting to algorithm dispatch. */
 template <typename T>
-class CalculateModalRangesScanline
+struct CalculateModalRangesScanline
 {
-public:
-  CalculateModalRangesScanline(const AbstractDataStore<T>& inputStore, const IDataArray* maskArray, usize numValues, const AbstractDataStore<T>& binRangesStore, NeighborList<T>& modalBinRanges,
-                               const std::atomic_bool& shouldCancel, T histMin, float32 increment, int32 numBins)
-  : m_InputStore(inputStore)
-  , m_MaskArray(maskArray)
-  , m_NumValues(numValues)
-  , m_BinRangesStore(binRangesStore)
-  , m_ModalBinRanges(modalBinRanges)
-  , m_ShouldCancel(shouldCancel)
-  , m_HistMin(histMin)
-  , m_Increment(increment)
-  , m_NumBins(numBins)
-  {
-  }
+  BufferedValueReader<T>& reader;
+  usize num_values;
+  const ModalRanges<T>& modal;
+  const std::atomic_bool& should_cancel;
 
   Result<> operator()() const
   {
-    return CalculateModalRangesScanlineImpl(m_InputStore, m_MaskArray, m_NumValues, m_BinRangesStore, m_ModalBinRanges, m_ShouldCancel, m_HistMin, m_Increment, m_NumBins);
+    return CalculateModalRangesScanlineImpl(reader, num_values, modal, should_cancel);
   }
-
-private:
-  const AbstractDataStore<T>& m_InputStore;
-  const IDataArray* m_MaskArray = nullptr;
-  usize m_NumValues = 0;
-  const AbstractDataStore<T>& m_BinRangesStore;
-  NeighborList<T>& m_ModalBinRanges;
-  const std::atomic_bool& m_ShouldCancel;
-  T m_HistMin;
-  float32 m_Increment;
-  int32 m_NumBins;
 };
 
-/**
- * @struct ComputeHistogramFunctor
- * @brief Computes one typed histogram through bounded passes.
- */
+/** @brief Computes one typed histogram through bounded passes. */
 struct ComputeHistogramFunctor
 {
   template <typename T>
-  Result<> operator()(const IDataArray& inputArray, IDataArray& binRangesArray, AbstractDataStore<uint64>& countsStore, AbstractDataStore<uint64>& mostPopulatedStore, INeighborList* modalBinRanges,
-                      const IDataArray* maskArray, const ComputeArrayHistogramInputValues& inputValues, const std::atomic_bool& shouldCancel, usize& overflow) const
+  Result<> operator()(const IDataArray& inputArray, AbstractDataStore<float64>& binRangesStore, AbstractDataStore<uint64>& countsStore, AbstractDataStore<uint64>& mostPopulatedStore,
+                      NeighborList<float64>* modalBinRanges, const IDataArray* maskArray, const ComputeArrayHistogramInputValues& inputValues, const std::atomic_bool& shouldCancel,
+                      usize& overflow) const
   {
     const auto& inputStore = inputArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
-    auto& binRangesStore = binRangesArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
     const usize numValues = inputStore.getSize();
     BufferedValueReader<T> reader(inputStore, maskArray, shouldCancel);
-
-    std::pair<T, T> range = {static_cast<T>(inputValues.min_range), static_cast<T>(inputValues.max_range)};
-    if(inputValues.user_defined_range && inputValues.min_range > inputValues.max_range)
+    const usize numBins = static_cast<usize>(inputValues.number_of_bins);
+    HistogramBins<T> bins{numBins, inputValues.user_defined_range, inputValues.min_range, inputValues.max_range};
+    if(!bins.custom)
     {
-      return MakeErrorResult(-23760,
-                             fmt::format("GenerateHistogramFunctor: The range min value is larger than the max value. Min value: {} | Max Value: {}", inputValues.min_range, inputValues.max_range));
-    }
-    if(!inputValues.user_defined_range)
-    {
-      bool hasValue = false;
-      Result<> rangeResult = reader.forEach(numValues, [&](T value, usize) {
-        if(!hasValue)
+      bool selected = false;
+      bool hasFinite = false;
+      auto result = reader.forEach(numValues, [&](T value) {
+        selected = true;
+        if(std::isfinite(value))
         {
-          range = {value, value};
-          hasValue = true;
-        }
-        else
-        {
-          range.first = std::min(range.first, value);
-          range.second = std::max(range.second, value);
+          bins.minimum = hasFinite ? std::min(bins.minimum, value) : value;
+          bins.maximum = hasFinite ? std::max(bins.maximum, value) : value;
+          hasFinite = true;
         }
       });
-      if(rangeResult.invalid() || shouldCancel)
+      if(result.invalid() || shouldCancel)
       {
-        return rangeResult;
+        return result;
       }
-      if(!hasValue)
+      if(!selected)
       {
-        return MakeErrorResult(-23766, fmt::format("ComputeArrayHistogram: Input array '{}' has no values selected by the mask.", inputArray.getName()));
+        return MakeErrorResult(-23766, fmt::format("Input array '{}' has no selected values. Supply a nonempty array and select at least one tuple.", inputArray.getName()));
       }
-      range.second += static_cast<T>(1.0);
+      bins.lower = hasFinite ? static_cast<float64>(bins.minimum) : std::numeric_limits<float64>::quiet_NaN();
+      bins.upper = hasFinite ? static_cast<float64>(bins.maximum) : std::numeric_limits<float64>::quiet_NaN();
     }
 
-    const int32 numBins = inputValues.number_of_bins;
-    const float32 increment = histogram_utilities::serial::CalculateIncrement(range.first, range.second, numBins);
-    auto binRanges = std::make_unique<T[]>(static_cast<usize>(numBins) * 2);
-    histogram_utilities::serial::FillBinRanges(binRanges, range, numBins, increment);
-    Result<> rangesResult = binRangesStore.copyFromBuffer(0, nonstd::span<const T>(binRanges.get(), static_cast<usize>(numBins) * 2));
-    if(rangesResult.invalid())
+    std::vector<float64> ranges(numBins * 2);
+    float64 lower = bins.lower;
+    for(usize i = 0; i < numBins; ++i)
+    {
+      if(i % k_ChunkSize == 0 && shouldCancel)
+      {
+        return {};
+      }
+      ranges[2 * i] = lower;
+      lower = i + 1 == numBins || std::isnan(lower) ? bins.upper : bins.edge(i + 1);
+      ranges[2 * i + 1] = lower;
+    }
+    auto rangesResult = binRangesStore.copyFromBuffer(0, nonstd::span<const float64>(ranges.data(), ranges.size()));
+    if(rangesResult.invalid() || shouldCancel)
     {
       return rangesResult;
     }
 
-    auto counts = std::make_unique<uint64[]>(static_cast<usize>(numBins));
-    std::fill_n(counts.get(), numBins, uint64{0});
-    Result<> histogramResult = reader.forEach(numValues, [&](T value, usize) {
-      const auto bin = histogram_utilities::serial::CalculateBin(value, range.first, increment);
-      if((bin >= 0) && (bin < numBins))
+    std::vector<uint64> counts(numBins, 0);
+    auto histogramResult = reader.forEach(numValues, [&](T value) {
+      if(!std::isfinite(value))
       {
-        counts[static_cast<usize>(bin)]++;
+        return;
+      }
+      if(const auto bin = bins.classify(value); bin.has_value())
+      {
+        counts[*bin]++;
       }
       else
       {
@@ -714,35 +878,24 @@ struct ComputeHistogramFunctor
     {
       return histogramResult;
     }
-
-    Result<> countsResult = countsStore.copyFromBuffer(0, nonstd::span<const uint64>(counts.get(), static_cast<usize>(numBins)));
-    if(countsResult.invalid())
+    auto countsResult = countsStore.copyFromBuffer(0, nonstd::span<const uint64>(counts.data(), counts.size()));
+    if(countsResult.invalid() || shouldCancel)
     {
       return countsResult;
     }
-    auto* const maxElementPtr = std::max_element(counts.get(), counts.get() + numBins);
-    mostPopulatedStore.setComponent(0, 0, static_cast<uint64>(std::distance(counts.get(), maxElementPtr)));
-    mostPopulatedStore.setComponent(0, 1, *maxElementPtr);
-
-    if(modalBinRanges != nullptr)
+    const auto winner = std::ranges::max_element(counts);
+    const std::array<uint64, 2> mostPopulated = {static_cast<uint64>(winner - counts.begin()), *winner};
+    auto mostResult = mostPopulatedStore.copyFromBuffer(0, nonstd::span<const uint64>(mostPopulated.data(), mostPopulated.size()));
+    if(mostResult.invalid() || shouldCancel || modalBinRanges == nullptr)
     {
-      // NeighborList<bool> is not an exported supported type, so Boolean modal
-      // ranges remain empty.
-      if constexpr(!std::is_same_v<T, bool>)
-      {
-        auto& typedModalRanges = dynamic_cast<NeighborList<T>&>(*modalBinRanges);
-        Result<> modalResult = DispatchAlgorithm<CalculateModalRangesDirect<T>, CalculateModalRangesScanline<T>>({&inputArray, maskArray}, inputStore, maskArray, numValues, binRangesStore,
-                                                                                                                 typedModalRanges, shouldCancel, range.first, increment, numBins);
-        if(modalResult.invalid())
-        {
-          return modalResult;
-        }
-      }
+      return mostResult;
     }
 
-    return {};
+    const ModalRanges<T> modal{bins, nonstd::span<const float64>(ranges.data(), ranges.size()), *modalBinRanges};
+    return DispatchAlgorithm<CalculateModalRangesDirect<T>, CalculateModalRangesScanline<T>>({&inputArray, maskArray}, reader, numValues, modal, shouldCancel);
   }
 };
+
 } // namespace
 
 ComputeArrayHistogram::ComputeArrayHistogram(DataStructure& dataStructure, const IFilter::MessageHandler& msgHandler, const std::atomic_bool& shouldCancel,
@@ -772,13 +925,13 @@ Result<> ComputeArrayHistogram::operator()()
     }
 
     const auto& inputData = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->selected_array_paths[index]);
-    auto& binRanges = m_DataStructure.getDataRefAs<IDataArray>(m_InputValues->created_bin_range_data_paths.at(index));
+    auto& binRanges = m_DataStructure.getDataRefAs<Float64ArrayType>(m_InputValues->created_bin_range_data_paths.at(index)).getDataStoreRef();
     auto& counts = m_DataStructure.getDataRefAs<DataArray<uint64>>(m_InputValues->created_histogram_counts_data_paths.at(index)).getDataStoreRef();
     auto& mostPopulated = m_DataStructure.getDataRefAs<DataArray<uint64>>(m_InputValues->created_bin_most_populated_data_paths.at(index)).getDataStoreRef();
-    INeighborList* modalBinRangesPtr = nullptr;
+    NeighborList<float64>* modalBinRangesPtr = nullptr;
     if(m_InputValues->created_bin_modal_ranges_data_paths.has_value())
     {
-      modalBinRangesPtr = &m_DataStructure.getDataRefAs<INeighborList>(m_InputValues->created_bin_modal_ranges_data_paths->at(index));
+      modalBinRangesPtr = &m_DataStructure.getDataRefAs<NeighborList<float64>>(m_InputValues->created_bin_modal_ranges_data_paths->at(index));
     }
 
     usize overflow = 0;

@@ -17,10 +17,13 @@
 #include <array>
 #include <atomic>
 #include <catch2/catch.hpp>
+#include <cmath>
 #include <filesystem>
 #include <limits>
 #include <memory>
 #include <nonstd/span.hpp>
+#include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -45,8 +48,14 @@ void CompareHistograms(const AbstractDataStore<T>& calculated, const std::array<
   }
   for(int32 i = 0; i < N; i++)
   {
-    T diff = std::fabs(calculated[i] - actual[i]);
-    REQUIRE(diff < ::k_MaxDifference);
+    if constexpr(std::is_integral_v<T>)
+    {
+      REQUIRE(calculated[i] == actual[i]);
+    }
+    else
+    {
+      REQUIRE(std::fabs(calculated[i] - actual[i]) < ::k_MaxDifference);
+    }
   }
 }
 
@@ -84,8 +93,8 @@ Arguments CreateBinCountHistogramFixture(DataStructure& dataStructure, int32 num
 }
 
 template <typename T>
-void CheckCustomModalHistogram(unit_test::AlgorithmTestScope& scope, const std::vector<T>& values, float64 maximum, const std::array<uint64, 2>& expectedCounts, const std::array<T, 4>& expectedRanges,
-                               const std::vector<T>& expectedModalRanges)
+void CheckCustomModalHistogram(unit_test::AlgorithmTestScope& scope, const std::vector<T>& values, float64 maximum, const std::array<uint64, 2>& expectedCounts,
+                               const std::array<float64, 4>& expectedRanges, const std::vector<float64>& expectedModalRanges)
 {
   DataStructure dataStructure;
   const DataPath inputPath({"Input"});
@@ -113,16 +122,16 @@ void CheckCustomModalHistogram(unit_test::AlgorithmTestScope& scope, const std::
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const DataPath outputPath({"Histograms", "\"Input\" Histogram"});
   const UInt64ArrayType* countsPtr = nullptr;
-  const DataArray<T>* rangesPtr = nullptr;
-  const NeighborList<T>* modalPtr = nullptr;
+  const Float64ArrayType* rangesPtr = nullptr;
+  const NeighborList<float64>* modalPtr = nullptr;
   REQUIRE_NOTHROW(countsPtr = &dataStructure.getDataRefAs<UInt64ArrayType>(outputPath.createChildPath("Counts")));
-  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<DataArray<T>>(outputPath.createChildPath("Ranges")));
-  REQUIRE_NOTHROW(modalPtr = &dataStructure.getDataRefAs<NeighborList<T>>(outputPath.createChildPath("Modal")));
+  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath("Ranges")));
+  REQUIRE_NOTHROW(modalPtr = &dataStructure.getDataRefAs<NeighborList<float64>>(outputPath.createChildPath("Modal")));
   std::array<uint64, 2> actualCounts = {};
-  std::array<T, 4> actualRanges = {};
+  std::array<float64, 4> actualRanges = {};
   auto countsResult = countsPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint64>(actualCounts.data(), actualCounts.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(countsResult);
-  auto rangesResult = rangesPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<T>(actualRanges.data(), actualRanges.size()));
+  auto rangesResult = rangesPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<float64>(actualRanges.data(), actualRanges.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(rangesResult);
   CHECK(actualCounts == expectedCounts);
   CHECK(actualRanges == expectedRanges);
@@ -165,7 +174,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Counts & Bins Only", "[SimplnxCor
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   {
-    std::array<float64, 8> binRangesSet = {-56.8, 184.475, 184.475, 425.75, 425.75, 667.025, 667.025, 908.3};
+    std::array<float64, 8> binRangesSet = {-56.8, 184.225, 184.225, 425.25, 425.25, 666.275, 666.275, 907.3};
     std::array<uint64, 4> binCountsSet = {11, 0, 0, 1};
     const DataPath histogramPath = dataGPath.createChildPath(fmt::format("\"{}\" Histogram", k_Array0Name));
 
@@ -173,19 +182,19 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Counts & Bins Only", "[SimplnxCor
     CompareHistograms(dataStruct.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(std::string{k_BinCountsName}))->getDataStoreRef(), binCountsSet);
   }
   {
-    std::array<int32, 8> binRangesSet = {-90, -44, -44, 2, 2, 48, 48, 94};
+    std::array<float64, 8> binRangesSet = {-90, -44.25, -44.25, 1.5, 1.5, 47.25, 47.25, 93};
     std::array<uint64, 4> binCountsSet = {1, 2, 3, 6};
     const DataPath histogramPath = dataGPath.createChildPath(fmt::format("\"{}\" Histogram", k_Array1Name));
 
-    CompareHistograms(dataStruct.getDataAs<Int32ArrayType>(histogramPath.createChildPath(std::string{k_BinRangesName}))->getDataStoreRef(), binRangesSet);
+    CompareHistograms(dataStruct.getDataAs<Float64ArrayType>(histogramPath.createChildPath(std::string{k_BinRangesName}))->getDataStoreRef(), binRangesSet);
     CompareHistograms(dataStruct.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(std::string{k_BinCountsName}))->getDataStoreRef(), binCountsSet);
   }
   {
-    std::array<uint32, 8> binRangesSet = {34, 2270, 2270, 4506, 4506, 6742, 6742, 8978};
+    std::array<float64, 8> binRangesSet = {34, 2269.75, 2269.75, 4505.5, 4505.5, 6741.25, 6741.25, 8977};
     std::array<uint64, 4> binCountsSet = {11, 0, 0, 1};
     const DataPath histogramPath = dataGPath.createChildPath(fmt::format("\"{}\" Histogram", k_Array2Name));
 
-    CompareHistograms(dataStruct.getDataAs<UInt32ArrayType>(histogramPath.createChildPath(std::string{k_BinRangesName}))->getDataStoreRef(), binRangesSet);
+    CompareHistograms(dataStruct.getDataAs<Float64ArrayType>(histogramPath.createChildPath(std::string{k_BinRangesName}))->getDataStoreRef(), binRangesSet);
     CompareHistograms(dataStruct.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(std::string{k_BinCountsName}))->getDataStoreRef(), binCountsSet);
   }
 
@@ -269,19 +278,19 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: All Histogram Calculations", "[Si
     REQUIRE(dataGroupPtr != nullptr);
     auto* histArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(histogram));
     REQUIRE(histArrayPtr != nullptr);
-    auto* rangesArrayPtr = dataStructure.getDataAs<Int32ArrayType>(histogramPath.createChildPath(ranges));
+    auto* rangesArrayPtr = dataStructure.getDataAs<Float64ArrayType>(histogramPath.createChildPath(ranges));
     REQUIRE(rangesArrayPtr != nullptr);
     auto* mostPopulatedBinArrayPtr = dataStructure.getDataAs<UInt64ArrayType>(histogramPath.createChildPath(mostPopulatedBin));
     REQUIRE(mostPopulatedBinArrayPtr != nullptr);
-    auto* modalBinRangesArrayPtr = dataStructure.getDataAs<NeighborList<int32>>(histogramPath.createChildPath(modalBinRanges));
+    auto* modalBinRangesArrayPtr = dataStructure.getDataAs<NeighborList<float64>>(histogramPath.createChildPath(modalBinRanges));
     REQUIRE(modalBinRangesArrayPtr != nullptr);
 
     auto modalBinRangesVals = (*modalBinRangesArrayPtr).getList(0);
 
     REQUIRE(modalBinRangesVals.size() == 2);
     REQUIRE(modalBinRangesVals[0] == 1);
-    // Masked range [1,46), width (46-1)/5 = 9; mode 1 is in bin 0.
-    REQUIRE(modalBinRangesVals[1] == 10);
+    // Selected values span 1 through 45. Mode 1 is in bin zero, width 44/5.
+    REQUIRE(modalBinRangesVals[1] == Approx(9.8));
 
     REQUIRE(histArrayPtr->size() == 5);
     REQUIRE((*histArrayPtr)[0] == 4);
@@ -290,17 +299,7 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: All Histogram Calculations", "[Si
     REQUIRE((*histArrayPtr)[3] == 0);
     REQUIRE((*histArrayPtr)[4] == 1);
 
-    REQUIRE(rangesArrayPtr->size() == 10);
-    REQUIRE((*rangesArrayPtr)[0] == 1);
-    REQUIRE((*rangesArrayPtr)[1] == 10);
-    REQUIRE((*rangesArrayPtr)[2] == 10);
-    REQUIRE((*rangesArrayPtr)[3] == 19);
-    REQUIRE((*rangesArrayPtr)[4] == 19);
-    REQUIRE((*rangesArrayPtr)[5] == 28);
-    REQUIRE((*rangesArrayPtr)[6] == 28);
-    REQUIRE((*rangesArrayPtr)[7] == 37);
-    REQUIRE((*rangesArrayPtr)[8] == 37);
-    REQUIRE((*rangesArrayPtr)[9] == 46);
+    CompareHistograms(rangesArrayPtr->getDataStoreRef(), std::array<float64, 10>{1, 9.8, 9.8, 18.6, 18.6, 27.4, 27.4, 36.2, 36.2, 45});
 
     REQUIRE(mostPopulatedBinArrayPtr->size() == 2);
     REQUIRE((*mostPopulatedBinArrayPtr)[0] == 0);
@@ -349,16 +348,16 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Masked Bulk Reads Cross Chunk Bou
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataPath outputPath = histogramGroupPath.createChildPath("\"Input\" Histogram");
-  const Int32ArrayType* rangesPtr = nullptr;
-  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<Int32ArrayType>(outputPath.createChildPath(std::string{k_BinRangesName})));
+  const Float64ArrayType* rangesPtr = nullptr;
+  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath(std::string{k_BinRangesName})));
   const UInt64ArrayType* countsPtr = nullptr;
   REQUIRE_NOTHROW(countsPtr = &dataStructure.getDataRefAs<UInt64ArrayType>(outputPath.createChildPath(std::string{k_BinCountsName})));
-  CompareHistograms(rangesPtr->getDataStoreRef(), std::array<int32, 4>{0, 4, 4, 9});
-  CompareHistograms(countsPtr->getDataStoreRef(), std::array<uint64, 2>{k_NumTuples - 2, 1});
-  const NeighborList<int32>* modalRangesPtr = nullptr;
-  REQUIRE_NOTHROW(modalRangesPtr = &dataStructure.getDataRefAs<NeighborList<int32>>(outputPath.createChildPath("Modal Ranges")));
-  // Range [0,9), width 4.5; mode 0 selects stored bin 0, rounded to {0,4}.
-  const std::vector<int32> expectedModalRanges = {0, 4};
+  CompareHistograms(rangesPtr->getDataStoreRef(), std::array<float64, 4>{0, 4, 4, 8});
+  CompareHistograms(countsPtr->getDataStoreRef(), std::array<uint64, 2>{k_NumTuples - 3, 2});
+  const NeighborList<float64>* modalRangesPtr = nullptr;
+  REQUIRE_NOTHROW(modalRangesPtr = &dataStructure.getDataRefAs<NeighborList<float64>>(outputPath.createChildPath("Modal Ranges")));
+  // Both 4 and 8 belong to the last bin. The mode is 0.
+  const std::vector<float64> expectedModalRanges = {0, 4};
   REQUIRE(modalRangesPtr->getList(0) == expectedModalRanges);
 }
 
@@ -390,10 +389,10 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: All Distinct Modal Values", "[Sim
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
 
   const DataPath modalPath = histogramGroupPath.createChildPath("\"Input\" Histogram").createChildPath("Modal Ranges");
-  const NeighborList<int32>* modalRangesPtr = nullptr;
-  REQUIRE_NOTHROW(modalRangesPtr = &dataStructure.getDataRefAs<NeighborList<int32>>(modalPath));
-  // Range [1,6), width 2.5: modes 1,3 select bin 0; mode 5 selects bin 1.
-  const std::vector<int32> expectedModalRanges = {1, 3, 1, 3, 3, 6};
+  const NeighborList<float64>* modalRangesPtr = nullptr;
+  REQUIRE_NOTHROW(modalRangesPtr = &dataStructure.getDataRefAs<NeighborList<float64>>(modalPath));
+  // Modes 3 and 5 both select the last bin, so its pair appears twice.
+  const std::vector<float64> expectedModalRanges = {1, 3, 3, 5, 3, 5};
   REQUIRE(modalRangesPtr->getList(0) == expectedModalRanges);
 }
 
@@ -437,18 +436,18 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: five bins control", "[SimplnxCore
   const DataPath outputPath({"BinCountHistograms", "\"BinCountInput\" Histogram"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt64ArrayType>(outputPath.createChildPath("Counts")));
   const auto& counts = dataStructure.getDataRefAs<UInt64ArrayType>(outputPath.createChildPath("Counts"));
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(outputPath.createChildPath("Ranges")));
-  const auto& ranges = dataStructure.getDataRefAs<Float32ArrayType>(outputPath.createChildPath("Ranges"));
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath("Ranges")));
+  const auto& ranges = dataStructure.getDataRefAs<Float64ArrayType>(outputPath.createChildPath("Ranges"));
   REQUIRE(counts.getSize() == 5);
   REQUIRE(ranges.getSize() == 10);
-  const std::array<float32, 10> expectedRanges = {0, 2, 2, 4, 4, 6, 6, 8, 8, 10};
+  const std::array<float64, 10> expectedRanges = {0, 1.8, 1.8, 3.6, 3.6, 5.4, 5.4, 7.2, 7.2, 9};
   for(usize index = 0; index < counts.getSize(); index++)
   {
     CHECK(counts[index] == 2);
   }
   for(usize index = 0; index < expectedRanges.size(); index++)
   {
-    CHECK(ranges[index] == expectedRanges[index]);
+    CHECK(ranges[index] == Approx(expectedRanges[index]));
   }
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -633,27 +632,27 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: tuple masks full outputs", "[Simp
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   C02CheckCounts(dataStructure, {1, 1, 2, 2});
   const DataPath output({"Histograms", "\"Input\" Histogram"});
-  const Int32ArrayType* rangesPtr = nullptr;
+  const Float64ArrayType* rangesPtr = nullptr;
   const UInt64ArrayType* mostPtr = nullptr;
-  const NeighborList<int32>* modesPtr = nullptr;
-  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<Int32ArrayType>(output.createChildPath("Bin Ranges")));
+  const NeighborList<float64>* modesPtr = nullptr;
+  REQUIRE_NOTHROW(rangesPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output.createChildPath("Bin Ranges")));
   REQUIRE_NOTHROW(mostPtr = &dataStructure.getDataRefAs<UInt64ArrayType>(output.createChildPath("Most Populated Bin")));
-  REQUIRE_NOTHROW(modesPtr = &dataStructure.getDataRefAs<NeighborList<int32>>(output.createChildPath("Modal Bin Ranges")));
+  REQUIRE_NOTHROW(modesPtr = &dataStructure.getDataRefAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges")));
   REQUIRE(rangesPtr != nullptr);
   REQUIRE(mostPtr != nullptr);
   REQUIRE(modesPtr != nullptr);
   if(customRange)
   {
-    C02CheckExact(rangesPtr->getDataStoreRef(), std::array<int32, 8>{0, 2, 2, 4, 4, 6, 6, 8});
+    C02CheckExact(rangesPtr->getDataStoreRef(), std::array<float64, 8>{0, 2, 2, 4, 4, 6, 6, 8});
   }
   else
   {
-    C02CheckExact(rangesPtr->getDataStoreRef(), std::array<int32, 8>{0, 1, 1, 3, 3, 5, 5, 7});
+    C02CheckExact(rangesPtr->getDataStoreRef(), std::array<float64, 8>{0, 1.5, 1.5, 3, 3, 4.5, 4.5, 6});
   }
   C02CheckExact(mostPtr->getDataStoreRef(), std::array<uint64, 2>{2, 2});
   // Masked values {0,2,4,4,6,6} have modes 4 and 6. Each mode reports the stored pair of its counting bin:
-  // custom range bins 2 and 3 are {4,6} and {6,8}; automatic width 7/4 puts them in bins 2 and 3, {3,5} and {5,7}.
-  const std::vector<int32> expectedModes = customRange ? std::vector<int32>{4, 6, 6, 8} : std::vector<int32>{3, 5, 5, 7};
+  // custom range bins 2 and 3 are {4,6} and {6,8}; automatic width 6/4 puts them in bins 2 and 3, {3,4.5} and {4.5,6}.
+  const std::vector<float64> expectedModes = customRange ? std::vector<float64>{4, 6, 6, 8} : std::vector<float64>{3, 4.5, 4.5, 6};
   REQUIRE(modesPtr->getList(0) == expectedModes);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -696,12 +695,12 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: real OOC tuple masks", "[SimplnxC
   REQUIRE(after.out_of_core_on_out_of_core_store == before.out_of_core_on_out_of_core_store + 1);
   REQUIRE(after.in_core == before.in_core);
   C02CheckCounts(dataStructure, {1, 1, 2, 2});
-  const NeighborList<int32>* modesPtr = nullptr;
-  REQUIRE_NOTHROW(modesPtr = &dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Histograms", "\"Input\" Histogram", "Modal Bin Ranges"})));
+  const NeighborList<float64>* modesPtr = nullptr;
+  REQUIRE_NOTHROW(modesPtr = &dataStructure.getDataRefAs<NeighborList<float64>>(DataPath({"Histograms", "\"Input\" Histogram", "Modal Bin Ranges"})));
   REQUIRE(modesPtr != nullptr);
   // Masked values {0,2,4,4,6,6} have modes 4 and 6. The custom range [0,8) puts them in bins 2 and 3, and each mode
   // reports the stored pair of its counting bin: {4,6} and {6,8}.
-  const std::vector<int32> expectedModes = {4, 6, 6, 8};
+  const std::vector<float64> expectedModes = {4, 6, 6, 8};
   REQUIRE(modesPtr->getList(0) == expectedModes);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -938,22 +937,22 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Fractional modal bounds", "[Simpl
   CheckCustomModalHistogram<float32>(scope, {0.25F, 0.75F, 0.75F}, 1.0, {1, 2}, {0, 0.5F, 0.5F, 1}, {0.5F, 1});
 }
 
-TEST_CASE("SimplnxCore::ComputeArrayHistogram: Rounded integer modal bounds", "[SimplnxCore][ComputeArrayHistogram]")
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: Fractional bounds for integer modes", "[SimplnxCore][ComputeArrayHistogram]")
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
-  // Counting width 0.5 is nondegenerate. Bin 0's integer stored bounds are {0,0}.
-  CheckCustomModalHistogram<int32>(scope, {0}, 1.0, {1, 0}, {0, 0, 0, 1}, {0, 0});
+  // A fractional width stays visible for an integer mode.
+  CheckCustomModalHistogram<int32>(scope, {0}, 1.0, {1, 0}, {0, 0.5, 0.5, 1}, {0, 0.5});
 }
 
-TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: Preserve tiny counting width modal bounds", "[SimplnxCore][ComputeArrayHistogram]", float32, float64)
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: Tiny counting width modal bounds", "[SimplnxCore][ComputeArrayHistogram]", float32, float64)
 {
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
-  // Width 2^-35 < 1E-10, but counting still gives bins {0,1,1}. Preserve the overall modal bounds.
-  CheckCustomModalHistogram<TestType>(scope, {0, 0x1p-35, 0x1p-35}, 0x1p-34, {1, 2}, {0, 0x1p-35, 0x1p-35, 0x1p-34}, {0, 0x1p-34});
+  // Width 2^-35 < 1E-10, but counting still gives bins {0,1,1}. Mode 2^-35 is in the upper bin.
+  CheckCustomModalHistogram<TestType>(scope, {0, 0x1p-35, 0x1p-35}, 0x1p-34, {1, 2}, {0, 0x1p-35, 0x1p-35, 0x1p-34}, {0x1p-35, 0x1p-34});
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: Preserve tiny width tied mode multiplicity", "[SimplnxCore][ComputeArrayHistogram]")
@@ -961,6 +960,268 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: Preserve tiny width tied mode mul
   const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
   CAPTURE(scenario);
   unit_test::AlgorithmTestScope scope(scenario);
-  // Width 2^-35 < 1E-10; bins {0,1} tie. Each raw mode retains one overall-bound pair.
-  CheckCustomModalHistogram<float32>(scope, {0, 0x1p-35F}, 0x1p-34, {1, 1}, {0, 0x1p-35F, 0x1p-35F, 0x1p-34F}, {0, 0x1p-34F, 0, 0x1p-34F});
+  // Width 2^-35 < 1E-10; bins {0,1} tie. Each mode contributes its own bin pair.
+  CheckCustomModalHistogram<float32>(scope, {0, 0x1p-35F}, 0x1p-34, {1, 1}, {0, 0x1p-35F, 0x1p-35F, 0x1p-34F}, {0, 0x1p-35F, 0x1p-35F, 0x1p-34F});
+}
+
+namespace
+{
+// The expected counts are hand-binned from the literal values below, independent of the classifier.
+template <typename T>
+void CheckHistogramCounts(unit_test::AlgorithmTestScope& scope, const std::vector<T>& values, const std::vector<uint64>& expected, std::optional<std::pair<float64, float64>> bounds = std::nullopt)
+{
+  DataStructure dataStructure;
+  auto* inputPtr = DataArray<T>::template CreateWithStore<DataStore<T>>(dataStructure, "Input", {values.size()}, {1});
+  REQUIRE(inputPtr != nullptr);
+  FillArray(*inputPtr, values);
+  auto args = C02HistogramArgs(bounds.has_value());
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_NumberOfBins_Key, std::make_any<int32>(static_cast<int32>(expected.size())));
+  if(bounds.has_value())
+  {
+    args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(bounds->first));
+    args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(bounds->second));
+  }
+  const ComputeArrayHistogramFilter filter;
+  auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Bin Counts"));
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(countsPtr->getSize() == expected.size());
+  for(usize i = 0; i < expected.size(); ++i)
+  {
+    CAPTURE(i);
+    REQUIRE((*countsPtr)[i] == expected[i]);
+  }
+}
+} // namespace
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: numeric range and bin classification", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  SECTION("Maximum is in the last automatic bin")
+  {
+    CheckHistogramCounts<uint8>(scope, {0, 127, 128, 255}, {2, 2});
+  }
+  SECTION("Bin 900 and out-of-range values")
+  {
+    std::vector<uint64> expected(1000, 0);
+    expected[900] = 1;
+    CheckHistogramCounts<uint8>(scope, {9, 10}, expected, std::pair{0.0, 10.0});
+  }
+  SECTION("A value below Min does not wrap into the histogram")
+  {
+    std::vector<uint64> expected(400, 0);
+    expected[0] = 1;
+    CheckHistogramCounts<uint8>(scope, {100, 200}, expected, std::pair{200.0, 250.0});
+  }
+  SECTION("NaN position does not change the histogram")
+  {
+    const auto nan = std::numeric_limits<float32>::quiet_NaN();
+    CheckHistogramCounts<float32>(scope, {nan, 1, 2, 3}, {1, 2});
+    CheckHistogramCounts<float32>(scope, {1, nan, 2, 3}, {1, 2});
+  }
+  SECTION("Fractional custom bounds exclude both tails and admit the interior edge")
+  {
+    CheckHistogramCounts<int32>(scope, {-1, 0, 1, 2, 3}, {1, 2}, std::pair{-0.5, 2.5});
+  }
+  SECTION("Wide native integer ranges keep adjacent samples distinct")
+  {
+    constexpr uint64 k_Max = std::numeric_limits<uint64>::max();
+    CheckHistogramCounts<uint64>(scope, {k_Max - 3, k_Max - 2, k_Max - 1, k_Max}, {1, 1, 2});
+    CheckHistogramCounts<int64>(scope, {std::numeric_limits<int64>::lowest(), -1, 0, std::numeric_limits<int64>::max()}, {2, 2});
+    CheckHistogramCounts<uint64>(scope, {0, k_Max / 2, k_Max / 2 + 1, k_Max}, {2, 2});
+    CheckHistogramCounts<int32>(scope, {0, 100000000}, {1, 0, 0, 0, 0, 0, 0, 0, 0, 1});
+  }
+  SECTION("Exclusive custom upper bound can round to the same double as the last sample")
+  {
+    constexpr uint64 k_Mid = uint64{1} << 63;
+    CheckHistogramCounts<uint64>(scope, {0, k_Mid - 1, k_Mid, std::numeric_limits<uint64>::max()}, {2, 2}, std::pair{0.0, 0x1p64});
+    CheckHistogramCounts<uint64>(scope, {k_Mid - 1, k_Mid, k_Mid + 1}, {0, 1}, std::pair{0.0, 0x1p63});
+  }
+  SECTION("A rounded subtraction cannot move a negative value to the upper half")
+  {
+    constexpr float64 k_Max = std::numeric_limits<float64>::max();
+    CheckHistogramCounts<float64>(scope, {-k_Max, -1, 0, 1, k_Max}, {2, 3});
+    constexpr float64 k_Tiny = std::numeric_limits<float64>::denorm_min();
+    CheckHistogramCounts<float64>(scope, {0, k_Tiny, 2 * k_Tiny}, {1, 0, 1, 1});
+  }
+  SECTION("Subnormal midpoint rounds to the even endpoint")
+  {
+    constexpr float64 k_Unit = std::numeric_limits<float64>::denorm_min();
+    // The exact edge is 1.5 units. Only the reported pair rounds to 2 units.
+    CheckCustomModalHistogram<float64>(scope, {k_Unit, 2 * k_Unit, 2 * k_Unit}, 3 * k_Unit, {1, 2}, {0, 2 * k_Unit, 2 * k_Unit, 3 * k_Unit}, {2 * k_Unit, 3 * k_Unit});
+  }
+  SECTION("Modes outside the custom bounds contribute no pair")
+  {
+    CheckCustomModalHistogram<int32>(scope, {-1, -1, 0, 1, 2, 2}, 2.0, {1, 1}, {0, 1, 1, 2}, {});
+  }
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: custom limits must be ordered", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  const float64 maximum = GENERATE(2.0, 1.0);
+  DataStructure dataStructure;
+  auto args = CreateBinCountHistogramFixture(dataStructure, 2);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UserDefinedRange_Key, std::make_any<bool>(true));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(2.0));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(maximum));
+  const auto result = ComputeArrayHistogramFilter{}.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -57298);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UserDefinedRange_Key, std::make_any<bool>(false));
+  const auto automatic = ComputeArrayHistogramFilter{}.preflight(dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(automatic.output_actions);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: constant or no finite selected values", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool constant = GENERATE(false, true);
+  const bool custom = GENERATE(false, true);
+  CAPTURE(scenario, constant, custom);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  auto* inputPtr = Float64ArrayType::CreateWithStore<DataStore<float64>>(dataStructure, "Input", {6}, {1});
+  auto* maskPtr = UInt8ArrayType::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {6}, {1});
+  REQUIRE(inputPtr != nullptr);
+  REQUIRE(maskPtr != nullptr);
+  const float64 infinity = std::numeric_limits<float64>::infinity();
+  const float64 value = constant ? 6.0 : infinity;
+  FillArray(*inputPtr, std::vector<float64>{std::numeric_limits<float64>::quiet_NaN(), infinity, -infinity, value, value, 99});
+  FillArray(*maskPtr, std::vector<uint8>{1, 1, 1, 1, 1, 0});
+  const ComputeArrayHistogramFilter filter;
+  auto result = scope.executeFilter(filter, dataStructure, C02HistogramArgs(custom));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  CHECK(result.result.warnings().empty());
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+  const auto* winnerPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Most Populated Bin"));
+  const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+  REQUIRE(rangesPtr != nullptr);
+  REQUIRE(winnerPtr != nullptr);
+  REQUIRE(modesPtr != nullptr);
+  REQUIRE(rangesPtr->getNumberOfTuples() == 4);
+  REQUIRE(rangesPtr->getNumberOfComponents() == 2);
+  if(custom)
+  {
+    C02CheckExact(rangesPtr->getDataStoreRef(), std::array<float64, 8>{0, 2, 2, 4, 4, 6, 6, 8});
+  }
+  else
+  {
+    for(usize i = 0; i < 8; ++i)
+    {
+      CHECK((constant ? (*rangesPtr)[i] == 6 : std::isnan((*rangesPtr)[i])));
+    }
+  }
+  if(constant)
+  {
+    C02CheckCounts(dataStructure, custom ? std::array<uint64, 4>{0, 0, 0, 2} : std::array<uint64, 4>{2, 0, 0, 0});
+    C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{custom ? 3U : 0U, 2});
+    CHECK(modesPtr->getList(0) == std::vector<float64>{6, custom ? 8.0 : 6.0});
+  }
+  else
+  {
+    C02CheckCounts(dataStructure, {0, 0, 0, 0});
+    C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{0, 0});
+    CHECK(modesPtr->getList(0).empty());
+  }
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::ComputeArrayHistogram: exactly representable bin and modal bounds", "[SimplnxCore][ComputeArrayHistogram]", float64, int32)
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  CAPTURE(scenario);
+  unit_test::AlgorithmTestScope scope(scenario);
+  DataStructure dataStructure;
+  auto* inputPtr = DataArray<TestType>::template CreateWithStore<DataStore<TestType>>(dataStructure, "Input", {4}, {1});
+  REQUIRE(inputPtr != nullptr);
+  float64 lower = 0;
+  float64 width = 1;
+  if constexpr(std::is_floating_point_v<TestType>)
+  {
+    // At 2^52 the weighted products round. At 2^1023 they overflow without scaling.
+    lower = GENERATE(0.0, -25.0, -7.0, 0x1p52, 0x1p1023);
+    width = lower == 0x1p1023 ? 0x1p1018 : 1.0;
+  }
+  CAPTURE(lower, width);
+  const auto edgeValue = [&](usize i) { return lower + static_cast<float64>(i) * width; };
+  const auto mode = static_cast<TestType>(edgeValue(7));
+  FillArray(*inputPtr, std::vector<TestType>{static_cast<TestType>(lower), mode, mode, static_cast<TestType>(edgeValue(25))});
+
+  // Automatic Float64 and custom integer histograms have 25 equal intervals.
+  // Rounding 7/25 before scaling it by 25 puts the reported edge above 7.
+  auto args = C02HistogramArgs(std::is_integral_v<TestType>);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_NumberOfBins_Key, std::make_any<int32>(25));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(25.0));
+  const ComputeArrayHistogramFilter filter;
+  auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+  const auto* countsPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Bin Counts"));
+  const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+  REQUIRE(rangesPtr != nullptr);
+  REQUIRE(countsPtr != nullptr);
+  REQUIRE(modesPtr != nullptr);
+  REQUIRE(countsPtr->getSize() == 25);
+  REQUIRE(rangesPtr->getNumberOfTuples() == 25);
+  REQUIRE(rangesPtr->getNumberOfComponents() == 2);
+  CHECK((*countsPtr)[7] == 2);
+  CHECK((*countsPtr)[24] == (std::is_integral_v<TestType> ? 0 : 1));
+  for(usize i = 0; i < 25; ++i)
+  {
+    CAPTURE(i);
+    CHECK((*rangesPtr)[2 * i] == edgeValue(i));
+    CHECK((*rangesPtr)[2 * i + 1] == edgeValue(i + 1));
+  }
+  CHECK(modesPtr->getList(0) == std::vector<float64>{edgeValue(7), edgeValue(8)});
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: finite endpoints with an overflowing span", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  const auto scenario = GENERATE(from_range(unit_test::SelectAlgorithmTestScenariosForInMemoryStores()));
+  const bool custom = GENERATE(false, true);
+  CAPTURE(scenario, custom);
+  unit_test::AlgorithmTestScope scope(scenario);
+
+  // Float64 max + lower rounds to upper, although upper - lower overflows.
+  constexpr float64 k_Lower = -0x1.8p+971;
+  constexpr float64 k_Upper = 0x1.ffffffffffffep+1023;
+  DataStructure dataStructure;
+  auto* inputPtr = Float64ArrayType::CreateWithStore<DataStore<float64>>(dataStructure, "Input", {4}, {1});
+  REQUIRE(inputPtr != nullptr);
+  FillArray(*inputPtr, std::vector<float64>{k_Lower, k_Upper / 2, k_Upper / 2, k_Upper});
+
+  auto args = C02HistogramArgs(custom);
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MinRange_Key, std::make_any<float64>(k_Lower));
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_MaxRange_Key, std::make_any<float64>(k_Upper));
+  const ComputeArrayHistogramFilter filter;
+  const auto result = scope.executeFilter(filter, dataStructure, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  // Upper/2 is just above the midpoint. Only the automatic range includes Upper.
+  C02CheckCounts(dataStructure, {1, 0, 2, custom ? 0U : 1U});
+  const DataPath output({"Histograms", "\"Input\" Histogram"});
+  const auto* winnerPtr = dataStructure.getDataAs<UInt64ArrayType>(output.createChildPath("Most Populated Bin"));
+  const auto* rangesPtr = dataStructure.getDataAs<Float64ArrayType>(output.createChildPath("Bin Ranges"));
+  const auto* modesPtr = dataStructure.getDataAs<NeighborList<float64>>(output.createChildPath("Modal Bin Ranges"));
+  REQUIRE(winnerPtr != nullptr);
+  REQUIRE(rangesPtr != nullptr);
+  REQUIRE(modesPtr != nullptr);
+  C02CheckExact(winnerPtr->getDataStoreRef(), std::array<uint64, 2>{2, 2});
+
+  // Exact rational interpolation at 2/4 and 3/4, rounded once to Float64.
+  constexpr float64 k_Start = 0x1.ffffffffffffcp+1022;
+  constexpr float64 k_End = 0x1.7fffffffffffep+1023;
+  REQUIRE(rangesPtr->getSize() == 8);
+  CHECK((*rangesPtr)[4] == k_Start);
+  CHECK((*rangesPtr)[5] == k_End);
+  CHECK(modesPtr->getList(0) == std::vector<float64>{k_Start, k_End});
 }
