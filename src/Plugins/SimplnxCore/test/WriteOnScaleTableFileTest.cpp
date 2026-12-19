@@ -1,9 +1,13 @@
 #include "SimplnxCore/Filters/Algorithms/RotateSampleRefFrame.hpp"
+#include "SimplnxCore/Filters/ReadOnScaleTableFileFilter.hpp"
 #include "SimplnxCore/Filters/RotateSampleRefFrameFilter.hpp"
 #include "SimplnxCore/Filters/WriteOnScaleTableFileFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
+#include "SimplnxCore/utils/OnScaleNameBatch.hpp"
 
 #include "simplnx/Common/Types.hpp"
+#include "simplnx/Core/Application.hpp"
+#include "simplnx/Core/Preferences.hpp"
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
@@ -39,6 +43,7 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <limits>
 #include <numbers>
 #include <numeric>
 #include <sstream>
@@ -373,6 +378,148 @@ TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Int64 And UInt64 Feature Id
 
   unit_test::CheckArraysInheritTupleDims(int64DataStructure);
   unit_test::CheckArraysInheritTupleDims(uint64DataStructure);
+}
+
+TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Sparse names round trip", "[SimplnxCore][WriteOnScaleTableFileFilter]")
+{
+  DataStructure dataStructure = CreateImageDataStructure<uint64>({2, 1, 1}, {1, 5}, {"unused", "alpha", "beta"});
+  const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteOnScaleTableFile" / "SparseNames";
+  fs::create_directories(outputPath);
+  const fs::path outputFile = outputPath / "Sparse.flxtbl";
+  const WriteOnScaleTableFileFilter writer;
+  auto writeResult = writer.execute(dataStructure, CreateArguments(outputPath, "Sparse"));
+  SIMPLNX_RESULT_REQUIRE_VALID(writeResult.result);
+  REQUIRE(ReadFile(outputFile).find("name 5\nalpha beta Phase_3 Phase_4 Phase_5 \nmatr 2\n1 5") != std::string::npos);
+
+  DataStructure imported;
+  const ReadOnScaleTableFileFilter reader;
+  Arguments readArgs = reader.getDefaultArguments();
+  readArgs.insertOrAssign(ReadOnScaleTableFileFilter::k_InputFile_Key, std::make_any<FileSystemPathParameter::ValueType>(outputFile));
+  auto readResult = reader.execute(imported, readArgs);
+  SIMPLNX_RESULT_REQUIRE_VALID(readResult.result);
+  const DataPath idsPath({"OnScale Volume", "Cell Data", "FeatureIds"});
+  const DataPath namesPath({"OnScale Volume", "Material Data", "Material Names"});
+  REQUIRE_NOTHROW(imported.getDataRefAs<Int32ArrayType>(idsPath));
+  REQUIRE_NOTHROW(imported.getDataRefAs<StringArray>(namesPath));
+  const auto& ids = imported.getDataRefAs<Int32ArrayType>(idsPath);
+  const auto& names = imported.getDataRefAs<StringArray>(namesPath);
+  REQUIRE(ids.getNumberOfTuples() == 2);
+  CHECK(ids[0] == 1);
+  CHECK(ids[1] == 5);
+  REQUIRE(names.getNumberOfTuples() == 5);
+  CHECK(names[0] == "alpha");
+  CHECK(names[1] == "beta");
+  CHECK(names[4] == "Phase_5");
+}
+
+TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Name batch boundary", "[SimplnxCore][WriteOnScaleTableFileFilter]")
+{
+  DataStructure dataStructure = CreateImageDataStructure<uint64>({1, 1, 1}, {1025}, {"unused"});
+  const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteOnScaleTableFile" / "NameBatchBoundary";
+  fs::create_directories(outputPath);
+  const WriteOnScaleTableFileFilter filter;
+  auto result = filter.execute(dataStructure, CreateArguments(outputPath, "NameBatchBoundary"));
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const std::string contents = ReadFile(outputPath / "NameBatchBoundary.flxtbl");
+  CHECK(contents.find("name 1025\nPhase_1 Phase_2 ") != std::string::npos);
+  CHECK(contents.find("Phase_1023 Phase_1024 Phase_1025 \nmatr 1\n1025") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Final name batch at maximum ID", "[SimplnxCore][WriteOnScaleTableFileFilter]")
+{
+  constexpr usize k_MaxId = std::numeric_limits<usize>::max();
+  const auto batch = onscale_detail::NextNameBatch(k_MaxId - 2, k_MaxId);
+  REQUIRE(batch.count == 2);
+  CHECK(batch.first_id == k_MaxId - 1);
+  CHECK(batch.first_id + (batch.count - 1) == k_MaxId);
+  CHECK(onscale_detail::NextNameBatch(k_MaxId, k_MaxId).count == 0);
+  CHECK(onscale_detail::NameProgress(1, 3) == 3333);
+  CHECK(onscale_detail::NameProgress(k_MaxId - 1, k_MaxId) < onscale_detail::k_ProgressScale);
+  CHECK(onscale_detail::NameProgress(k_MaxId, k_MaxId) == onscale_detail::k_ProgressScale);
+}
+
+TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Cancel large phase name output", "[SimplnxCore][WriteOnScaleTableFileFilter]")
+{
+  const uint64 maxId = GENERATE(uint64{2000000000}, static_cast<uint64>(std::numeric_limits<usize>::max()));
+  DataStructure dataStructure = CreateImageDataStructure<uint64>({1, 1, 1}, {maxId}, {"unused"});
+  const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteOnScaleTableFile" / "CancelPhaseNames";
+  fs::create_directories(outputPath);
+  const fs::path outputFile = outputPath / "CancelPhaseNames.flxtbl";
+  {
+    std::ofstream existing(outputFile, std::ios::binary | std::ios::trunc);
+    REQUIRE(existing.is_open());
+    existing << "existing output";
+    REQUIRE(existing.good());
+  }
+
+  std::atomic_bool shouldCancel{false};
+  bool sawCount = false;
+  bool sawProgress = false;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.message == fmt::format("Writing {} OnScale phase names...", maxId))
+    {
+      sawCount = true;
+    }
+    if(message.progress >= 0 && message.message.find("Writing OnScale phase names") != std::string::npos)
+    {
+      sawProgress = true;
+      shouldCancel = true;
+    }
+  }};
+  const WriteOnScaleTableFileFilter filter;
+  auto result = filter.execute(dataStructure, CreateArguments(outputPath, "CancelPhaseNames"), nullptr, handler, shouldCancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  CHECK(sawCount);
+  CHECK(sawProgress);
+  CHECK(ReadFile(outputFile) == "existing output");
+  for(const auto& entry : fs::directory_iterator(outputPath))
+  {
+    CHECK(entry.path() == outputFile);
+  }
+  CHECK(fs::remove(outputFile));
+}
+
+TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Disk-backed phase name output", "[SimplnxCore][WriteOnScaleTableFileFilter][.OocStoreContract]")
+{
+  REQUIRE(Application::GetOrCreateInstance() != nullptr);
+  REQUIRE(data_store_utilities::GetIOCollection().hasDataStoreCreationFunction("HDF5-OOC"));
+  const unit_test::PreferencesSentinel preferences(DataStorageMode::ForceOutOfCore, 1);
+  const fs::path outputPath = fs::path(unit_test::k_BinaryTestOutputDir.view()) / "WriteOnScaleTableFile" / "DiskPhaseNames";
+  fs::create_directories(outputPath);
+  const WriteOnScaleTableFileFilter filter;
+
+  DataStructure sparse = CreateImageDataStructure<uint64>({2, 1, 1}, {1, 5}, {"unused", "alpha", "beta"});
+  REQUIRE_NOTHROW(sparse.getDataRefAs<UInt64ArrayType>(k_FeatureIdsPath));
+  REQUIRE(sparse.getDataRefAs<UInt64ArrayType>(k_FeatureIdsPath).getDataStoreRef().getDataFormat() == "HDF5-OOC");
+  auto sparseResult = filter.execute(sparse, CreateArguments(outputPath, "DiskSparse"));
+  SIMPLNX_RESULT_REQUIRE_VALID(sparseResult.result);
+  CHECK(ReadFile(outputPath / "DiskSparse.flxtbl").find("name 5\nalpha beta Phase_3 Phase_4 Phase_5 \nmatr 2\n1 5") != std::string::npos);
+
+  const uint64 maxId = static_cast<uint64>(std::numeric_limits<usize>::max());
+  DataStructure large = CreateImageDataStructure<uint64>({1, 1, 1}, {maxId}, {"unused"});
+  REQUIRE_NOTHROW(large.getDataRefAs<UInt64ArrayType>(k_FeatureIdsPath));
+  REQUIRE(large.getDataRefAs<UInt64ArrayType>(k_FeatureIdsPath).getDataStoreRef().getDataFormat() == "HDF5-OOC");
+  const fs::path outputFile = outputPath / "DiskCancelled.flxtbl";
+  {
+    std::ofstream existing(outputFile, std::ios::binary | std::ios::trunc);
+    REQUIRE(existing.is_open());
+    existing << "existing output";
+    REQUIRE(existing.good());
+  }
+  std::atomic_bool shouldCancel{false};
+  bool sawProgress = false;
+  const IFilter::MessageHandler handler{[&](const IFilter::Message& message) {
+    if(message.progress >= 0 && message.message.find("Writing OnScale phase names") != std::string::npos)
+    {
+      sawProgress = true;
+      shouldCancel = true;
+    }
+  }};
+  auto cancelResult = filter.execute(large, CreateArguments(outputPath, "DiskCancelled"), nullptr, handler, shouldCancel);
+  SIMPLNX_RESULT_REQUIRE_INVALID(cancelResult.result);
+  CHECK(sawProgress);
+  CHECK(ReadFile(outputFile) == "existing output");
+  CHECK(fs::remove(outputFile));
 }
 
 TEST_CASE("SimplnxCore::WriteOnScaleTableFileFilter: Negative Feature Ids Fail", "[SimplnxCore][WriteOnScaleTableFileFilter]")

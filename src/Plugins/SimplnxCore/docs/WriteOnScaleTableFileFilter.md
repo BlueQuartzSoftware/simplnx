@@ -60,6 +60,10 @@ During a reorder, peak memory for feature IDs is three times the input feature-I
 
 The phase-name array uses feature IDs as tuple indices. Tuple *0* is not written. If the maximum positive feature ID is greater than the available phase-name tuples, the filter writes `Phase_<id>` for each missing name. An empty phase-name array causes all positive IDs to use this generated form and produces a preflight warning.
 
+The filter writes one name for every positive ID up to the largest ID, even when some IDs do not occur in the cell data. A large, sparse ID can therefore produce a large file and take a long time to write. The filter reports the number of names and its progress; you can cancel the export.
+
+The [Read OnScale Table File](ReadOnScaleTableFileFilter.md) filter reads material IDs as signed Int32 values. It cannot read an ID greater than 2,147,483,647, even though this writer accepts UInt64 feature IDs.
+
 Negative feature IDs are not valid material indices. The filter reports an error before it writes the output file if it finds any negative IDs. If the array has no positive feature IDs, the filter writes the legacy empty `name` section and reports a warning.
 
 This behavior and file layout mirror the DREAM.3D 6.6 `ExportOnScaleTableFile` filter.
