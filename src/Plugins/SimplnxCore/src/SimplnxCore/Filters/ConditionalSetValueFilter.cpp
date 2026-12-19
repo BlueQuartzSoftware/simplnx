@@ -92,6 +92,15 @@ IFilter::PreflightResult ConditionalSetValueFilter::preflightImpl(const DataStru
   auto replaceValueString = filterArgs.value<std::string>(k_ReplaceValue_Key);
   auto selectedArrayPath = filterArgs.value<DataPath>(k_SelectedArrayPath_Key);
 
+  if(filterArgs.value<bool>(k_UseConditional_Key))
+  {
+    if(const auto tupleResult = dataStructure.validateNumberOfTuples({selectedArrayPath, filterArgs.value<DataPath>(k_ConditionalArrayPath_Key)}); !tupleResult)
+    {
+      constexpr int32 k_ConditionalTupleCountMismatch = -96000;
+      return MakePreflightErrorResult(k_ConditionalTupleCountMismatch, fmt::format("Select an Attribute Array and a Conditional Array with the same number of tuples.\n{}", tupleResult.error()));
+    }
+  }
+
   const auto& inputDataObject = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
 
   if(replaceValueString.empty())
