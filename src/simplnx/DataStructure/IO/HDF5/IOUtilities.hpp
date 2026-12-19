@@ -126,13 +126,14 @@ inline void AppendWriteResult(Result<>& accumulated, Result<> next)
   }
 }
 /**
- * @brief Attempts to write the DataObject attributes to HDF5.
- * Returns a Result<> with any errors or warnings encountered during the process.
- * @param dataStructureWriter
- * @param objectWriter
- * @param dataObject
- * @param importable
- * @return Result<>
+ * @brief Writes the DataObject's type, identifier and importable attributes to HDF5 and records an importable object's
+ * path for hard links.
+ * @param dataStructureWriter Writer that records the object's path, so later parents of the object receive hard links to it.
+ * @param objectWriter HDF5 object the DataObject was written to.
+ * @param dataObject DataObject that was written. Must not be null.
+ * @param importable Whether the object is importable. An object that is not importable is a helper dataset of another
+ * object, such as NeighborList counts. Its path is not recorded.
+ * @return Attribute-write errors, or success.
  */
 Result<> SIMPLNX_EXPORT WriteObjectAttributes(DataStructureWriter& dataStructureWriter, ObjectIO& objectWriter, const DataObject* dataObject, bool importable);
 

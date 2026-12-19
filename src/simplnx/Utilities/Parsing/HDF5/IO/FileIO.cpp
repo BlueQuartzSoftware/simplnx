@@ -3,12 +3,16 @@
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 
 #include <fmt/format.h>
+#include <fmt/std.h> // IWYU pragma: keep (filesystem path formatter)
 
 #include <H5Ppublic.h>
 
 #include <atomic>
 #include <functional>
+#include <iostream>
 #include <mutex>
+
+namespace fs = std::filesystem;
 
 namespace
 {
@@ -51,15 +55,16 @@ void CloseFaplId(hid_t faplId)
 } // namespace
 namespace nx::core::hdf5
 {
-FileIO FileIO::ReadFile(const std::filesystem::path& filepath)
+FileIO FileIO::ReadFile(const fs::path& filepath)
 {
   SReadOpenCount++;
-  // Keep the property-list lifecycle and file open in one HDF5 critical section.
+  // Convert before allocating a property list. Name conversion can throw on Windows.
+  const std::string pathText = filepath.string();
   hid_t fileId = H5I_INVALID_HID;
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t faplId = MakeFaplId();
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDONLY, faplId);
+    fileId = H5Fopen(pathText.c_str(), H5F_ACC_RDONLY, faplId);
     CloseFaplId(faplId);
   }
   return {filepath, fileId};
@@ -81,17 +86,18 @@ void FileIO::SetFaplConfigurator(std::function<void(hid_t)> configurator)
   SFaplConfigurator = std::move(configurator);
 }
 
-FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
+FileIO FileIO::WriteFile(const fs::path& filepath)
 {
+  const std::string pathText = filepath.string();
   // Filesystem calls do not use HDF5. Keep them outside the HDF5 critical section.
-  if(std::filesystem::exists(filepath))
+  if(fs::exists(filepath))
   {
     try
     {
-      std::filesystem::remove(filepath);
+      fs::remove(filepath);
     } catch(const std::exception& e)
     {
-      std::string msg = fmt::format("Failed to remove file at path '{}'. Error: '{}'", filepath.string(), e.what());
+      std::string msg = fmt::format("Failed to remove file at path '{}'. Error: '{}'", filepath, e.what());
       std::cout << msg << '\n';
     }
   }
@@ -100,7 +106,7 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
     hid_t faplId = MakeFaplId();
-    fileId = H5Fcreate(filepath.string().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, faplId);
+    fileId = H5Fcreate(pathText.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, faplId);
     CloseFaplId(faplId);
   }
   if(fileId > 0)
@@ -110,18 +116,18 @@ FileIO FileIO::WriteFile(const std::filesystem::path& filepath)
   return {};
 }
 
-FileIO FileIO::AppendFile(const std::filesystem::path& filepath)
+FileIO FileIO::AppendFile(const fs::path& filepath)
 {
-  // The constructor does not call HDF5. Lock only the H5Fopen call.
+  const std::string pathText = filepath.string();
   hid_t fileId = H5I_INVALID_HID;
   {
     std::lock_guard<std::mutex> hdf5Lock(support::ApiLock());
-    fileId = H5Fopen(filepath.string().c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
+    fileId = H5Fopen(pathText.c_str(), H5F_ACC_RDWR, H5P_DEFAULT);
   }
   return {filepath, fileId};
 }
 
-FileIO::FileIO(const std::filesystem::path& filepath, hid_t fileId)
+FileIO::FileIO(const fs::path& filepath, hid_t fileId)
 
 {
   setFilePath(filepath);

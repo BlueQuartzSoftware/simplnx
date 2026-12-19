@@ -2,6 +2,7 @@
 
 #include "simplnx/DataStructure/DataStructure.hpp"
 #include "simplnx/DataStructure/IO/HDF5/DataStructureWriter.hpp"
+#include "simplnx/DataStructure/IO/HDF5/IOUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
 
@@ -42,17 +43,7 @@ Result<> IDataIO::WriteDataId(ObjectWriterType& objectWriter, const std::optiona
 
 Result<> IDataIO::WriteObjectAttributes(DataStructureWriter& dataStructureWriter, const DataObject& dataObject, ObjectWriterType& objectWriter, bool importable)
 {
-  std::string dataTypeName = dataObject.getTypeName();
-  objectWriter.writeStringAttribute(constants::k_ObjectTypeTag, dataTypeName);
-  objectWriter.writeScalarAttribute(constants::k_ObjectIdTag, dataObject.getId());
-
-  int32 value = (importable ? 1 : 0);
-  objectWriter.writeScalarAttribute(constants::k_ImportableTag, value);
-
-  // Add to DataStructureWriter for use in linking
-  dataStructureWriter.addWriter(objectWriter, dataObject.getId());
-
-  return {};
+  return hdf5::WriteObjectAttributes(dataStructureWriter, objectWriter, &dataObject, importable);
 }
 
 Result<> IDataIO::finishImportingData(DataStructure& /*dataStructure*/, const DataPath& /*dataPath*/, const GroupReaderType& /*dataStructureGroup*/) const

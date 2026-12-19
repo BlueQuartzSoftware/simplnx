@@ -251,20 +251,24 @@ Result<> ValidateDirectoryWritePermission(const std::filesystem::path& path, boo
 
   if(checkedPath.empty())
   {
-    return MakeErrorResult(-19, fmt::format("ValidateDirectoryWritePermission() Error: Input path '{}' resolved to an empty path", path.string()));
+    return MakeErrorResult(-19, fmt::format("ValidateDirectoryWritePermission() Error: Input path '{}' resolved to an empty path", detail::PathForDiagnostic(path)));
   }
 
   if(!checkedPathExists)
   {
-    return MakeErrorResult(-11,
-                           fmt::format("ValidateDirectoryWritePermission() Error: Input Path '{}' resolved to '{}'. The drive does not exist on this system.", path.string(), checkedPath.string()));
+    return MakeErrorResult(-11, fmt::format("ValidateDirectoryWritePermission() Error: Input Path '{}' resolved to '{}'. The drive does not exist on this system.", detail::PathForDiagnostic(path),
+                                            detail::PathForDiagnostic(checkedPath)));
   }
 
-  if(HasWriteAccess(checkedPath.string()))
+#ifdef _WIN32
+  if(_waccess(checkedPath.c_str(), k_CheckWritable) == k_HasAccess)
+#else
+  if(HasWriteAccess(checkedPath.native()))
+#endif
   {
     return {};
   }
-  return MakeErrorResult(-8, fmt::format("ValidateDirectoryWritePermission() Error: User does not have write permissions to path '{}'", path.string()));
+  return MakeErrorResult(-8, fmt::format("ValidateDirectoryWritePermission() Error: User does not have write permissions to path '{}'", detail::PathForDiagnostic(path)));
 }
 
 std::pair<bool, int32> IsUtf8(const std::filesystem::path& filePath)

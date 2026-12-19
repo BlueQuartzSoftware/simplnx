@@ -84,12 +84,13 @@ protected:
   static Result<> WriteDataId(ObjectWriterType& objectWriter, const std::optional<DataObject::IdType>& objectId, const std::string& tag);
 
   /**
-   * @brief Writes common DataObject attributes (name, ID, etc.) to HDF5.
-   * @param dataStructureWriter The DataStructure writer
+   * @brief Writes common DataObject attributes (name, ID, etc.) to HDF5 and records an importable object's path for
+   * hard links.
+   * @param dataStructureWriter The DataStructure writer that records the object's path
    * @param dataObject The DataObject whose attributes to write
    * @param objectWriter The HDF5 object writer to write to
    * @param importable Whether the object is importable
-   * @return Result<> Result with any errors or warnings
+   * @return An attribute write error, or success.
    */
   static Result<> WriteObjectAttributes(DataStructureWriter& dataStructureWriter, const DataObject& dataObject, ObjectWriterType& objectWriter, bool importable);
 

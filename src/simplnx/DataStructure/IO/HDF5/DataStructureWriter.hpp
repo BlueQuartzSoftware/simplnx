@@ -27,6 +27,9 @@ class ObjectIO;
  *
  * The writer maps object identifiers to HDF5 paths. It uses hard links for
  * repeated objects and lets registered I/O managers override recovery writes.
+ * Only importable objects become hard-link targets. A helper dataset such as
+ * NeighborList counts is never recorded, so it cannot take the place of a
+ * source object with the same identifier.
  *
  * Geometry connectivity caches are not written. A cache is a DynamicListArray that an INodeGeometry1D references
  * as its vertex incidence (getElementContainingVertId()) or element neighbors (getElementNeighborsId()). Edge,
@@ -134,10 +137,14 @@ public:
    * The method first skips a connectivity cache that the last
    * writeDataStructure() call identified (see the class description). It
    * returns a valid result, and neither a hard link nor a recovery override
-   * sees the cache. A repeated
-   * object becomes an HDF5 hard link. Recovery writers can replace
+   * sees the cache. A repeated object becomes an HDF5 hard link.
+   * Recovery writers can replace
    * disk-backed arrays with placeholder datasets and backing metadata. The
    * normal type factory writes objects that no override handles.
+   *
+   * Use one writer for one structure and one output file, and pass objects
+   * that the structure owns. Some other write sequences can save wrong data
+   * (simplnx#2123).
    */
   Result<> writeDataObject(const DataObject* dataObject, GroupIO& parentGroup);
 
@@ -198,7 +205,6 @@ protected:
 
 private:
   WriteOptions m_WriteOptions;
-  DataStructure m_DataStructure;
   DataMapType m_IdMap;
   std::set<DataObject::IdType> m_OmittedConnectivityIds;
   std::shared_ptr<DataIOManager> m_IOManager;
