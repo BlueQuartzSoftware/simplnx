@@ -88,6 +88,15 @@ IFilter::PreflightResult ComputeVectorColorsFilter::preflightImpl(const DataStru
   auto pVectorsArrayPathValue = filterArgs.value<DataPath>(k_VectorsArrayPath_Key);
   auto pCellVectorColorsArrayNameValue = filterArgs.value<std::string>(k_CellVectorColorsArrayName_Key);
 
+  if(filterArgs.value<bool>(k_UseMask_Key))
+  {
+    if(const auto tupleResult = dataStructure.validateNumberOfTuples({pVectorsArrayPathValue, filterArgs.value<DataPath>(k_MaskArrayPath_Key)}); !tupleResult)
+    {
+      constexpr int32 k_MaskTupleCountMismatch = -54701;
+      return MakePreflightErrorResult(k_MaskTupleCountMismatch, fmt::format("Select a Vector Attribute Array and a Mask Array with the same number of tuples.\n{}", tupleResult.error()));
+    }
+  }
+
   PreflightResult preflightResult;
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
