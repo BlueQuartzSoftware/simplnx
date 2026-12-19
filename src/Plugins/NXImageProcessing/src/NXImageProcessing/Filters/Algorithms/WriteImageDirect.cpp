@@ -439,6 +439,7 @@ Result<> WriteImageDirect::operator()()
   };
 
   // Encode and atomically commit one independently named slice file.
+  Result<> writeWarnings;
   auto writeSlice = [&](std::vector<uint8>& sliceBuffer, usize slice) -> Result<> {
     // Add an index only when the selection produces multiple slices.
     fs::path slicePath = parent / fmt::format("{}{}", stem.string(), ext.string());
@@ -477,6 +478,7 @@ Result<> WriteImageDirect::operator()()
     {
       return writeResult;
     }
+    write_image::CollectSliceWarnings(writeWarnings, std::move(writeResult.warnings()));
     if(m_ShouldCancel)
     {
       return MakeErrorResult(-1, "Filter cancelled");
@@ -523,8 +525,9 @@ Result<> WriteImageDirect::operator()()
       maskArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues.mask_array_path);
     }
 
-    return ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, binPoints, controlPoints, maskArrayPtr,
-                                     m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
+    auto result = ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, binPoints, controlPoints, maskArrayPtr,
+                                            m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
+    return MergeResults(std::move(writeWarnings), std::move(result));
   }
 
   // The non-color path preserves typed bytes for one slice at a time.
@@ -534,18 +537,18 @@ Result<> WriteImageDirect::operator()()
   {
     if(m_ShouldCancel)
     {
-      return {};
+      return writeWarnings;
     }
     auto extractResult = ExecuteDataFunction(ExtractSliceFunctor{}, dataType, imageArray, sliceBuffer, slice, m_InputValues.plane_index, dimX, dimY, dimZ, nComp, reportRows);
     if(extractResult.invalid())
     {
-      return extractResult;
+      return MergeResults(std::move(writeWarnings), std::move(extractResult));
     }
     auto sliceResult = writeSlice(sliceBuffer, slice);
     if(sliceResult.invalid())
     {
-      return sliceResult;
+      return MergeResults(std::move(writeWarnings), std::move(sliceResult));
     }
   }
-  return {};
+  return writeWarnings;
 }

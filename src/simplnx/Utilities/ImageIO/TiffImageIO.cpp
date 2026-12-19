@@ -27,6 +27,9 @@ constexpr int32_t k_ErrorWriteFailed = -20103;
 constexpr int32_t k_ErrorUnsupportedFormat = -20104;
 constexpr int32_t k_ErrorBufferSizeMismatch = -20105;
 constexpr int32_t k_ErrorInvalidPage = -20106;
+constexpr nx::core::int32 k_WarningOriginOmitted = -20107;
+constexpr nx::core::int32 k_ErrorWriteDirectory = -20108;
+constexpr nx::core::int32 k_ErrorWriteOrigin = -20109;
 
 /**
  * @class TiffFile
@@ -678,12 +681,12 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
     TIFFSetField(tiffPtr, TIFFTAG_EXTRASAMPLES, 1, extraSamples.data());
   }
 
-  // Position tags are optional. A tag failure does not invalidate pixel output.
-  if(metadata.origin.has_value())
+  // TIFF positions are unsigned rationals. A lone tag would imply zero on the missing axis.
+  const auto& origin = metadata.origin;
+  const bool omitOrigin = origin.has_value() && (origin->getX() < 0 || origin->getY() < 0);
+  if(origin.has_value() && !omitOrigin && (TIFFSetField(tiffPtr, TIFFTAG_XPOSITION, origin->getX()) == 0 || TIFFSetField(tiffPtr, TIFFTAG_YPOSITION, origin->getY()) == 0))
   {
-    const FloatVec3Type& origin = metadata.origin.value();
-    TIFFSetField(tiffPtr, TIFFTAG_XPOSITION, origin[0]);
-    TIFFSetField(tiffPtr, TIFFTAG_YPOSITION, origin[1]);
+    return MakeErrorResult(k_ErrorWriteOrigin, fmt::format("Failed to set the origin of TIFF '{}': {}", pathStr, tiffFile.errorMessage()));
   }
 
   // Store positive spacing as its pixels-per-unit resolution.
@@ -708,6 +711,16 @@ Result<> TiffImageIO::writePixelData(const std::filesystem::path& filePath, std:
     }
   }
 
+  // TIFFClose cannot report a failure to flush the last strip or write the image directory.
+  if(TIFFWriteDirectory(tiffPtr) == 0)
+  {
+    return MakeErrorResult(k_ErrorWriteDirectory, fmt::format("Failed to finalize the image directory of TIFF '{}': {}", pathStr, tiffFile.errorMessage()));
+  }
+  if(omitOrigin)
+  {
+    return MakeWarningVoidResult(k_WarningOriginOmitted, fmt::format("TIFF requires nonnegative positions. Both position tags were omitted for origin ({}, {}). Use MHA to preserve the origin.",
+                                                                     origin->getX(), origin->getY()));
+  }
   return {};
 }
 

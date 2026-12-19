@@ -645,6 +645,7 @@ Result<> WriteImageScanline::operator()()
   };
 
   // Shared per-slice writer: names the file, writes via the ImageIO layer, commits atomically.
+  Result<> writeWarnings;
   auto writeSlice = [&](std::vector<uint8>& sliceBuffer, usize slice) -> Result<> {
     // A single-slice volume writes exactly the user-specified file name; the index suffix is only
     // appended when multiple slices are produced.
@@ -685,6 +686,7 @@ Result<> WriteImageScanline::operator()()
     {
       return writeResult;
     }
+    write_image::CollectSliceWarnings(writeWarnings, std::move(writeResult.warnings()));
     auto commitResult = atomicFile.commit();
     if(commitResult.valid())
     {
@@ -727,11 +729,13 @@ Result<> WriteImageScanline::operator()()
       maskArrayPtr = m_DataStructure.getDataAs<IDataArray>(m_InputValues.mask_array_path);
     }
 
-    return ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, m_InputValues.image_data_array_path, binPoints,
-                                     controlPoints, maskArrayPtr, m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange,
-                                     reportRows);
+    auto result =
+        ExecuteDataFunctionNoBool(ColorizeVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceExtents, m_InputValues.image_data_array_path, binPoints,
+                                  controlPoints, maskArrayPtr, m_InputValues.invalid_color, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRange, reportRows);
+    return MergeResults(std::move(writeWarnings), std::move(result));
   }
 
-  return ExecuteDataFunction(WriteDirectVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceCount, sliceW, sliceH, nComp, m_InputValues.image_data_array_path,
-                             m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRows);
+  auto result = ExecuteDataFunction(WriteDirectVolumeFunctor{}, dataType, imageArray, m_InputValues.plane_index, dimX, dimY, dimZ, sliceCount, sliceW, sliceH, nComp,
+                                    m_InputValues.image_data_array_path, m_ShouldCancel, std::function<Result<>(std::vector<uint8>&, usize)>(writeSlice), reportRows);
+  return MergeResults(std::move(writeWarnings), std::move(result));
 }

@@ -14,6 +14,12 @@
 namespace nx::core
 {
 
+namespace write_image
+{
+/** @brief Retains each distinct encoder warning once across all slices in the stack. */
+void CollectSliceWarnings(Result<>& stack, WarningCollectionType warnings);
+} // namespace write_image
+
 /**
  * @struct WriteImageInputValues
  * @brief Stores the values that control image slice output.

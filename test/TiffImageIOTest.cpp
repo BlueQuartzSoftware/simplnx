@@ -666,3 +666,51 @@ TEST_CASE("TiffImageIO:: IImageIO default readPageLayouts returns the single pag
   REQUIRE(result.value().size() == 1);
   RequireLayout(result.value()[0], 3, 2, 3, 8, IImageIO::SampleFormat::Unsigned);
 }
+
+// Issue #1914: scanlines alone do not make a readable TIFF. Reopen with libtiff itself.
+TEST_CASE("TiffImageIO:: successful writes with signed origins produce readable pixels", "[simplnx][TiffImageIO]")
+{
+  const float32 x = GENERATE(1.0F, 0.0F, -1.0F);
+  const float32 y = GENERATE(2.0F, -2.0F);
+  CAPTURE(x, y);
+  TemporaryTiffFile file("TiffImageIO_signed_origin.tif");
+  const std::array<nx::core::uint8, 12> pixels{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  const ImageMetadata metadata{.width = 4, .height = 3, .num_components = 1, .data_type = DataType::uint8, .origin = FloatVec3Type{x, y, 0.0F}, .spacing = FloatVec3Type{0.5F, 0.75F, 1.0F}};
+  const auto written = TiffImageIO{}.writePixelData(file.path(), pixels, metadata);
+  SIMPLNX_RESULT_REQUIRE_VALID(written);
+
+  TiffHandleType input(TIFFOpen(file.path().string().c_str(), "r"), TIFFClose);
+  REQUIRE(input != nullptr);
+  nx::core::uint32 width = 0;
+  nx::core::uint32 height = 0;
+  REQUIRE(TIFFGetField(input.get(), TIFFTAG_IMAGEWIDTH, &width) == 1);
+  REQUIRE(TIFFGetField(input.get(), TIFFTAG_IMAGELENGTH, &height) == 1);
+  REQUIRE(width == 4);
+  REQUIRE(height == 3);
+  float32 value = 0;
+  REQUIRE(TIFFGetField(input.get(), TIFFTAG_XRESOLUTION, &value) == 1);
+  CHECK(value == Approx(2.0F));
+  REQUIRE(TIFFGetField(input.get(), TIFFTAG_YRESOLUTION, &value) == 1);
+  CHECK(value == Approx(1.0F / 0.75F));
+  if(x < 0 || y < 0)
+  {
+    REQUIRE(written.warnings().size() == 1);
+    CHECK(written.warnings().front().code == -20107);
+    CHECK(TIFFGetField(input.get(), TIFFTAG_XPOSITION, &value) == 0);
+    CHECK(TIFFGetField(input.get(), TIFFTAG_YPOSITION, &value) == 0);
+  }
+  else
+  {
+    CHECK(written.warnings().empty());
+    REQUIRE(TIFFGetField(input.get(), TIFFTAG_XPOSITION, &value) == 1);
+    CHECK(value == x);
+    REQUIRE(TIFFGetField(input.get(), TIFFTAG_YPOSITION, &value) == 1);
+    CHECK(value == y);
+  }
+  std::array<nx::core::uint8, 12> decoded{};
+  for(nx::core::uint32 row = 0; row < height; ++row)
+  {
+    REQUIRE(TIFFReadScanline(input.get(), decoded.data() + static_cast<usize>(row) * width, row) == 1);
+  }
+  CHECK(decoded == pixels);
+}
