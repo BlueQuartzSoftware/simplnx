@@ -110,6 +110,7 @@ set(SIMPLNX_TEST_SRCS
   StoreResizeContractsTest.cpp
   ThresholdMaximumConnectedComponentsEngineTest.cpp
   ThrottledMessageHandlerTest.cpp
+  TupleShapeTest.cpp
   ScaleBarRendererTest.cpp
   SelectiveImportReferencesTest.cpp
   FilterValidationTest.cpp
