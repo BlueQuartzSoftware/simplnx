@@ -102,9 +102,9 @@ DataStructure CreateDataStructure()
 TEST_CASE("SimplnxCore::ExtractVertexGeometry: Pending first input does not hide a cell count mismatch", "[SimplnxCore][ExtractVertexGeometry]")
 {
   DataStructure data;
-  auto* image = ImageGeom::Create(data, "Image");
-  REQUIRE(image != nullptr);
-  image->setDimensions({4, 1, 1});
+  auto* imagePtr = ImageGeom::Create(data, "Image");
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({4, 1, 1});
   REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
   REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Short", {3}, {1}) != nullptr);
   const ExtractVertexGeometryFilter filter;
