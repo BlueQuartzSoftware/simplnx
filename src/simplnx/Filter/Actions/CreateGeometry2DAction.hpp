@@ -145,8 +145,8 @@ public:
 
     if(m_ArrayHandlingType != ArrayHandlingType::Create)
     {
-      faceTupleShape = facesPtr->getTupleShape();
-      vertexTupleShape = verticesPtr->getTupleShape();
+      faceTupleShape = facesPtr->getTupleShape().copyDimensions();
+      vertexTupleShape = verticesPtr->getTupleShape().copyDimensions();
     }
 
     if(m_ArrayHandlingType == ArrayHandlingType::Copy)
@@ -226,14 +226,14 @@ public:
       geometry2dPtr->setVertices(*vertexArrayPtr);
     }
 
-    auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_FaceDataName, faceTupleShape, geometry2dPtr->getId());
+    auto* faceAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_FaceDataName, TupleShapeType::FromStorage(faceTupleShape), geometry2dPtr->getId());
     if(faceAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5511, fmt::format("{}CreateGeometry2DAction: Failed to create attribute matrix: '{}'", k_Prefix, faceDataPath.toString()));
     }
     geometry2dPtr->setFaceAttributeMatrix(*faceAttributeMatrixPtr);
 
-    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, vertexTupleShape, geometry2dPtr->getId());
+    auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_VertexDataName, TupleShapeType::FromStorage(vertexTupleShape), geometry2dPtr->getId());
     if(vertexAttributeMatrixPtr == nullptr)
     {
       return MakeErrorResult(-5512, fmt::format("{}CreateGeometry2DAction: Failed to create attribute matrix: '{}'", k_Prefix, vertexDataPath.toString()));

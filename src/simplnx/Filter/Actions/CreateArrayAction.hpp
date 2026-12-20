@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/simplnx_export.hpp"
 
 #include "simplnx/Common/Aliases.hpp"
@@ -39,7 +41,7 @@ public:
    * @param chunkShapeHint Optional tuple-space chunk dimensions for the selected store factory.
    * @param initializationMode Initial physical-storage policy for the selected store factory.
    */
-  CreateArrayAction(DataType type, const std::vector<usize>& tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat = "", std::string fillValue = "",
+  CreateArrayAction(DataType type, const TupleShapeType& tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat = "", std::string fillValue = "",
                     std::optional<ShapeType> chunkShapeHint = {}, DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default);
 
   ~CreateArrayAction() noexcept override;
@@ -61,7 +63,7 @@ public:
 
   DataType type() const;
 
-  const std::vector<usize>& dims() const;
+  const TupleShapeType& dims() const;
 
   const ShapeType& componentDims() const;
 
@@ -87,7 +89,7 @@ public:
 
 private:
   DataType m_Type;
-  std::vector<usize> m_Dims;
+  TupleShapeType m_Dims;
   std::vector<usize> m_CDims;
   std::string m_DataFormat;
   std::string m_FillValue;

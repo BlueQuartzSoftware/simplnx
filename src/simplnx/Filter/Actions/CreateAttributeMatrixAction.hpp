@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/Filter/Output.hpp"
 #include "simplnx/simplnx_export.hpp"
@@ -20,7 +22,7 @@ public:
    * @param path The path where the AttributeMatrix will be created
    * @param shape The tuple shape of the AttributeMatrix
    */
-  CreateAttributeMatrixAction(const DataPath& path, ShapeType shape);
+  CreateAttributeMatrixAction(const DataPath& path, TupleShapeType shape);
 
   ~CreateAttributeMatrixAction() noexcept override;
 
@@ -50,7 +52,13 @@ public:
    */
   std::vector<DataPath> getAllCreatedPaths() const override;
 
+  /** @brief Returns the planned matrix shape, preserving execution dependence. */
+  [[nodiscard]] const TupleShapeType& tupleShape() const
+  {
+    return m_TupleShape;
+  }
+
 private:
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
 };
 } // namespace nx::core
