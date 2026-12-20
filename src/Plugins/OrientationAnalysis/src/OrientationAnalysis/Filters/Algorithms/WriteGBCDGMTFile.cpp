@@ -198,7 +198,7 @@ Result<> WriteGBCDGMTFile::operator()()
   }
   const ebsdlib::LaueOps::Pointer& orientOps = orientationOps[laueIndex];
 
-  const int32 nSym = orientOps->getNumSymOps();
+  const int32 nSym = static_cast<int32>(orientOps->getNumSymOps());
 
   const usize thetaPoints = 120;
   const usize phiPoints = 30;

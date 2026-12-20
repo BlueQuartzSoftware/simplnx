@@ -293,7 +293,7 @@ public:
     for(usize featureId = featureIdStart; featureId < featureIdEnd; featureId++)
     {
       ShapeResultValues currentResult{};
-      currentResult.feature_id = featureId;
+      currentResult.feature_id = static_cast<int32>(featureId);
       // ===== The following section calculates the moment of inertia tensor (Cinertia) and omega3s =======
       if(m_ShouldCancel)
       {
@@ -377,13 +377,13 @@ public:
       }
 
       // EigenVector associated with the largest EigenValue goes in the 3rd column
-      auto col3 = eigenvectors.col(idxs[0]);
+      auto col3 = eigenvectors.col(static_cast<Eigen::Index>(idxs[0]));
 
       // Then the next largest into the 2nd column
-      auto col2 = eigenvectors.col(idxs[1]);
+      auto col2 = eigenvectors.col(static_cast<Eigen::Index>(idxs[1]));
 
       // The smallest into the 1rst column
-      auto col1 = eigenvectors.col(idxs[2]);
+      auto col1 = eigenvectors.col(static_cast<Eigen::Index>(idxs[2]));
 
       // Principal vectors define the feature reference frame.
       Matrix3x3Type orientationMatrix = {};

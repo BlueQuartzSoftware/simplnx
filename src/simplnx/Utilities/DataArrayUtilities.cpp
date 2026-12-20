@@ -456,7 +456,7 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
     {
       return readResult;
     }
-    auto [batchMin, batchMax] = std::minmax_element(batch.begin(), batch.begin() + count);
+    auto [batchMin, batchMax] = std::minmax_element(batch.begin(), batch.begin() + static_cast<std::ptrdiff_t>(count));
     globalMin = std::min(globalMin, *batchMin);
     globalMax = std::max(globalMax, *batchMax);
   }

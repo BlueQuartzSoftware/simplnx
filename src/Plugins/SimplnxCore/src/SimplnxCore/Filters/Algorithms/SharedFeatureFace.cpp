@@ -97,7 +97,7 @@ void RandomizeFaceIds(nx::core::Int32ArrayType& featureIds, uint64 totalFeatures
 {
   // Generate an even distribution of numbers between the min and max range
   const int64 rangeMin = 1;
-  const int64 rangeMax = totalFeatures - 1;
+  const int64 rangeMax = static_cast<int64>(totalFeatures - 1);
   auto generator = InitializeStaticVoxelSeedGenerator(distribution, rangeMin, rangeMax);
 
   DataStructure tmpStructure;
@@ -130,7 +130,7 @@ void RandomizeFaceIds(nx::core::Int32ArrayType& featureIds, uint64 totalFeatures
   uint64 totalPoints = featureIds.getNumberOfTuples();
   for(int64 i = 0; i < totalPoints; ++i)
   {
-    featureIdsStorePtr->setValue(i, rndStorePtr->getValue(featureIdsStorePtr->getValue(i)));
+    featureIdsStorePtr->setValue(i, static_cast<int32>(rndStorePtr->getValue(featureIdsStorePtr->getValue(i))));
   }
 }
 
@@ -332,7 +332,7 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
     // Match RandomizeFaceIds' seed, int64 distribution and swap order exactly.
     const uint64 totalFeatures = index;
     Int64DistributionType distribution;
-    auto generator = InitializeStaticVoxelSeedGenerator(distribution, 1, totalFeatures - 1);
+    auto generator = InitializeStaticVoxelSeedGenerator(distribution, 1, static_cast<int64>(totalFeatures - 1));
     std::vector<int64> rndNumbers(totalFeatures);
     for(int64 i = 0; i < totalFeatures; ++i)
     {
@@ -375,7 +375,7 @@ Result<> ComputeSharedFeatureFacesInBlocks(DataStructure& dataStructure, const S
       }
       for(usize i = 0; i < count; ++i)
       {
-        faceIdsBuffer[i] = rndNumbers[faceIdsBuffer[i]];
+        faceIdsBuffer[i] = static_cast<int32>(rndNumbers[faceIdsBuffer[i]]);
       }
       result = MergeResults(std::move(result), faceIdsStore.copyFromBuffer(start, nonstd::span<const int32>(faceIdsBuffer.data(), count)));
       if(result.invalid())

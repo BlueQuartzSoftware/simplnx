@@ -149,7 +149,7 @@ public:
                     q2[3] = quats[quatIndex + 3];
                     uint32_t laueClass = crystalStructures[cellPhases[point]];
                     ebsdlib::AxisAngleDType axisAngle = m_OrientationOps[laueClass]->calculateMisorientation(q1, q2);
-                    totalMisorientation = totalMisorientation + (axisAngle[3] * nx::core::constants::k_180OverPiF);
+                    totalMisorientation = static_cast<float32>(totalMisorientation + (axisAngle[3] * nx::core::constants::k_180OverPiF));
                     numVoxel++;
                   }
 

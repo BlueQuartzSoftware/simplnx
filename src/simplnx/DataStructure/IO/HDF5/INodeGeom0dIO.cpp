@@ -88,7 +88,7 @@ Result<> INodeGeom0dIO::WriteNodeGeom0dData(DataStructureWriter& dataStructureWr
     std::vector<int64> indices(numVerts);
     for(usize i = 0; i < numVerts; i++)
     {
-      indices[i] = i;
+      indices[i] = static_cast<int64>(i);
     }
     AppendWriteResult(result, datasetWriter.writeSpan(nx::core::hdf5::H5DatasetIO::DimsType{numVerts, 1}, nonstd::span<const int64>{indices}));
     if(result.invalid())

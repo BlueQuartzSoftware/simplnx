@@ -2910,7 +2910,7 @@ std::vector<nx::core::DataPath> dream3d::ExpandSelectedPathsToAncestors(const st
     auto pathVector = dataPath.getPathVector();
     for(size_t i = 1; i <= dataPath.getLength(); ++i)
     {
-      auto dataPathPart = nx::core::DataPath(std::vector<std::string>(pathVector.begin(), pathVector.begin() + i));
+      auto dataPathPart = nx::core::DataPath(std::vector<std::string>(pathVector.begin(), pathVector.begin() + static_cast<std::ptrdiff_t>(i)));
       if(std::ranges::find(finalDataPaths, dataPathPart) == finalDataPaths.end())
       {
         finalDataPaths.push_back(dataPathPart);

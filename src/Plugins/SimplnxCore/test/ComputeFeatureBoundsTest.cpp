@@ -541,10 +541,10 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Unified",
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    dataStore[i] = (i % 2) + 1;
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    dataStore[i] = static_cast<int32>((i % 2) + 1);
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
 
   AttributeMatrix::Create(dataStructure, "feature_data", {2 + 1}, vertexGeomPtr->getId());
@@ -600,10 +600,10 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Vertex Geom Test - Split", "
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    dataStore[i] = (i % 2) + 1;
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    dataStore[i] = static_cast<int32>((i % 2) + 1);
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
 
   AttributeMatrix::Create(dataStructure, "feature_data", {2 + 1}, vertexGeomPtr->getId());
@@ -680,12 +680,12 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Unified", "
   auto& edges = edgesArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    dataStore[i] = (i % 2) + 1;
+    dataStore[i] = static_cast<int32>((i % 2) + 1);
     edges[(i * 2) + 0] = i;
     edges[(i * 2) + 1] = i + 1;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
@@ -754,12 +754,12 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Edge Geom Test - Split", "[S
   auto& edges = edgesArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    dataStore[i] = (i % 2) + 1;
+    dataStore[i] = static_cast<int32>((i % 2) + 1);
     edges[(i * 2) + 0] = i;
     edges[(i * 2) + 1] = i + 1;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   edges[((k_TupleCount - 1) * 2) + 1] = 0;
 
@@ -838,9 +838,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Unified
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   dataStore[0] = 1;
   dataStore[1] = 2;
@@ -911,9 +911,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Triangle Geom Test - Split",
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   dataStore[0] = 1;
   dataStore[1] = 2;
@@ -993,9 +993,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Unified", "
   for(usize i = 0; i < k_TupleCount; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   dataStore[0] = 1;
   dataStore[1] = 2;
@@ -1066,9 +1066,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Quad Geom Test - Split", "[S
   for(usize i = 0; i < k_TupleCount; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   dataStore[0] = 1;
   dataStore[1] = 2;
@@ -1192,9 +1192,9 @@ TEST_CASE("SimplnxCore::ComputeFeatureBoundsFilter: Invalid Execute - Feature AM
   for(usize i = 0; i < 6; ++i)
   {
     faces[i] = i;
-    vertices[(i * 3) + 0] = i;
-    vertices[(i * 3) + 1] = i;
-    vertices[(i * 3) + 2] = i;
+    vertices[(i * 3) + 0] = static_cast<float32>(i);
+    vertices[(i * 3) + 1] = static_cast<float32>(i);
+    vertices[(i * 3) + 2] = static_cast<float32>(i);
   }
   dataStore[0] = 1;
   dataStore[1] = 4;

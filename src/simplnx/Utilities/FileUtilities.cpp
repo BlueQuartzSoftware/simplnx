@@ -105,7 +105,7 @@ int64 LinesInFile(const std::string& filepath)
       break;
     }
   }
-  return lines;
+  return static_cast<int64>(lines);
 }
 
 Result<> ValidateCSVFile(const std::string& filePath)
@@ -154,7 +154,7 @@ Result<> ValidateCSVFile(const std::string& filePath)
 
   try
   {
-    in.read(buffer.data(), actualSize);
+    in.read(buffer.data(), static_cast<std::streamsize>(actualSize));
   } catch(const std::exception& e)
   {
     return MakeErrorResult(-302, fmt::format("There was an error reading the data from file: {}.  Exception: {}", absPath.string(), e.what()));

@@ -98,8 +98,8 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
   // Reuse candidate flags for each adjacent slice pair.
   std::vector<bool> misorients(dims[0] * dims[1], false);
 
-  const auto halfDim0 = static_cast<int64>(dims[0] * 0.5f);
-  const auto halfDim1 = static_cast<int64>(dims[1] * 0.5f);
+  const auto halfDim0 = static_cast<int64>(static_cast<float32>(dims[0]) * 0.5f);
+  const auto halfDim1 = static_cast<int64>(static_cast<float32>(dims[1]) * 0.5f);
 
   float64 deg2Rad = (nx::core::numbers::k_Pi / 180.0);
   ThrottledMessageHandler progressThrottle(getThreadSafeMessageHandler());
@@ -181,7 +181,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                         if(referenceLaueIndex == currentLaueIndex && referenceLaueIndex < orientationOps.size())
                         {
                           ebsdlib::AxisAngleDType axisAngle = orientationOps[referenceLaueIndex]->calculateMisorientation(quat1, quat2);
-                          angle = axisAngle[3];
+                          angle = static_cast<float32>(axisAngle[3]);
                         }
                       }
                       if(angle > misorientationTolerance)
@@ -305,7 +305,7 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
                         if(referenceLaueIndex == currentLaueIndex && referenceLaueIndex < orientationOps.size())
                         {
                           ebsdlib::AxisAngleDType axisAngle = orientationOps[referenceLaueIndex]->calculateMisorientation(quat1, quat2);
-                          angle = axisAngle[3];
+                          angle = static_cast<float32>(axisAngle[3]);
                         }
                       }
                       if(angle > misorientationTolerance)
@@ -402,8 +402,8 @@ Result<> AlignSectionsMisorientation::findShiftsOoc(std::vector<int64>& xShifts,
 
   std::vector<bool> misorients(dims[0] * dims[1], false);
 
-  const auto halfDim0 = static_cast<int64>(dims[0] * 0.5f);
-  const auto halfDim1 = static_cast<int64>(dims[1] * 0.5f);
+  const auto halfDim0 = static_cast<int64>(static_cast<float32>(dims[0]) * 0.5f);
+  const auto halfDim1 = static_cast<int64>(static_cast<float32>(dims[1]) * 0.5f);
 
   float64 deg2Rad = (nx::core::numbers::k_Pi / 180.0);
 
@@ -585,7 +585,7 @@ Result<> AlignSectionsMisorientation::findShiftsOoc(std::vector<int64>& xShifts,
                       if(referenceLaueIndex == currentLaueIndex && referenceLaueIndex < orientationOps.size())
                       {
                         ebsdlib::AxisAngleDType axisAngle = orientationOps[referenceLaueIndex]->calculateMisorientation(quat1, quat2);
-                        angle = axisAngle[3];
+                        angle = static_cast<float32>(axisAngle[3]);
                       }
                     }
                     if(angle > misorientationTolerance)

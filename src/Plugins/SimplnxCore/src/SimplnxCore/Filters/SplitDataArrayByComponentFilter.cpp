@@ -111,14 +111,14 @@ IFilter::PreflightResult SplitDataArrayByComponentFilter::preflightImpl(const Da
     for(const auto& comp : pExtractComponents)
     {
       auto compIndex = static_cast<usize>(comp);
-      if(comp >= numComponents || comp < 0)
+      if(comp >= static_cast<float64>(numComponents) || comp < 0)
       {
         return {
             .output_actions = MakeErrorResult<OutputActions>(
                 -65402, fmt::format("Selected component '{}' is not a valid component. Input array at path '{}' only has {} components, please choose a component number between 0 and {} to extract.",
                                     comp, pInputArrayPath.toString(), numComponents, numComponents - 1))};
       }
-      std::string arrayName = pInputArrayPath.getTargetName() + pPostfix + string_utilities::GenerateIndexString(compIndex, numComponents - 1);
+      std::string arrayName = pInputArrayPath.getTargetName() + pPostfix + string_utilities::GenerateIndexString(static_cast<int32>(compIndex), static_cast<int32>(numComponents - 1));
       DataPath newArrayPath = pInputArrayPath.replaceName(arrayName);
       resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(inputArrayPtr->getDataType(), tDims, cDims, newArrayPath));
     }
@@ -127,7 +127,7 @@ IFilter::PreflightResult SplitDataArrayByComponentFilter::preflightImpl(const Da
   {
     for(usize i = 0; i < numComponents; i++)
     {
-      std::string arrayName = pInputArrayPath.getTargetName() + pPostfix + string_utilities::GenerateIndexString(i, numComponents - 1);
+      std::string arrayName = pInputArrayPath.getTargetName() + pPostfix + string_utilities::GenerateIndexString(static_cast<int32>(i), static_cast<int32>(numComponents - 1));
       DataPath newArrayPath = pInputArrayPath.replaceName(arrayName);
       resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(inputArrayPtr->getDataType(), tDims, cDims, newArrayPath));
     }

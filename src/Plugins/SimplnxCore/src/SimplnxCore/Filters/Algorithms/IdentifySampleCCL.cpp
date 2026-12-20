@@ -386,7 +386,7 @@ Result<CCLResult> RunForwardCcl(AbstractDataStore<T>& store, int64 dimX, int64 d
     }
 
     const usize curOff = (static_cast<usize>(z) % 2) * sliceSize;
-    std::fill(labelBuffer.begin() + curOff, labelBuffer.begin() + curOff + sliceSize, 0);
+    std::fill(labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff), labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff) + static_cast<std::ptrdiff_t>(sliceSize), 0);
     const usize prevOff = ((static_cast<usize>(z) + 1) % 2) * sliceSize;
 
     for(int64 y = 0; y < dimY; y++)
@@ -434,7 +434,7 @@ Result<CCLResult> RunForwardCcl(AbstractDataStore<T>& store, int64 dimX, int64 d
         int64 assignedLabel = 0;
         if(minLabel == 0)
         {
-          assignedLabel = result.next_label++;
+          assignedLabel = static_cast<int64>(result.next_label++);
         }
         else
         {
@@ -547,7 +547,7 @@ Result<> ReplayForwardCcl(AbstractDataStore<T>& store, int64 dimX, int64 dimY, i
     bool modified = false;
 
     const usize curOff = (static_cast<usize>(z) % 2) * sliceSize;
-    std::fill(labelBuffer.begin() + curOff, labelBuffer.begin() + curOff + sliceSize, 0);
+    std::fill(labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff), labelBuffer.begin() + static_cast<std::ptrdiff_t>(curOff) + static_cast<std::ptrdiff_t>(sliceSize), 0);
     const usize prevOff = ((static_cast<usize>(z) + 1) % 2) * sliceSize;
 
     for(int64 y = 0; y < dimY; y++)
@@ -673,7 +673,7 @@ Result<CCLResult> RunPlaneCcl(T* data, int64 dim1, int64 dim2, ConditionFn condi
     }
     const usize currentOffset = static_cast<usize>(row % 2) * static_cast<usize>(dim1);
     const usize previousOffset = static_cast<usize>((row + 1) % 2) * static_cast<usize>(dim1);
-    std::fill(labels.begin() + currentOffset, labels.begin() + currentOffset + static_cast<usize>(dim1), 0);
+    std::fill(labels.begin() + static_cast<std::ptrdiff_t>(currentOffset), labels.begin() + static_cast<std::ptrdiff_t>(currentOffset) + static_cast<std::ptrdiff_t>(static_cast<usize>(dim1)), 0);
     for(int64 column = 0; column < dim1; column++)
     {
       const usize index = static_cast<usize>(row * dim1 + column);
@@ -765,7 +765,7 @@ Result<> ReplayPlaneCcl(T* data, int64 dim1, int64 dim2, ExternalEquivalence& eq
     }
     const usize currentOffset = static_cast<usize>(row % 2) * static_cast<usize>(dim1);
     const usize previousOffset = static_cast<usize>((row + 1) % 2) * static_cast<usize>(dim1);
-    std::fill(labels.begin() + currentOffset, labels.begin() + currentOffset + static_cast<usize>(dim1), 0);
+    std::fill(labels.begin() + static_cast<std::ptrdiff_t>(currentOffset), labels.begin() + static_cast<std::ptrdiff_t>(currentOffset) + static_cast<std::ptrdiff_t>(static_cast<usize>(dim1)), 0);
     for(int64 column = 0; column < dim1; column++)
     {
       const usize index = static_cast<usize>(row * dim1 + column);

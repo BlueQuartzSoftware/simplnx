@@ -164,9 +164,9 @@ DataStructure CreateTestDataStructure()
     fnum += 0.01f;
     (*dataPtr)[i] = fnum;
     (*data1Ptr)[i] = inum;
-    multiComponentDataPtr->setComponent(i, 0, i * -sign);
-    multiComponentDataPtr->setComponent(i, 1, i * sign);
-    multiComponentDataPtr->setComponent(i, 2, i * -sign);
+    multiComponentDataPtr->setComponent(i, 0, static_cast<int32>(i) * -sign);
+    multiComponentDataPtr->setComponent(i, 1, static_cast<int32>(i) * sign);
+    multiComponentDataPtr->setComponent(i, 2, static_cast<int32>(i) * -sign);
     sign *= -1;
     ++inum;
   }

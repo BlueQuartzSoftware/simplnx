@@ -60,8 +60,8 @@ void FillBinRanges(Container& outputContainer, const std::pair<Type, Type>& rang
   for(int32 i = 0; i < numBins; i++)
   {
     const usize lowerIndex = BinRangeIndex(static_cast<usize>(i));
-    outputContainer[lowerIndex] = rangeMinMax.first + static_cast<Type>(increment * i);
-    outputContainer[lowerIndex + 1] = rangeMinMax.first + static_cast<Type>(increment * (i + 1.0F));
+    outputContainer[lowerIndex] = rangeMinMax.first + static_cast<Type>(increment * static_cast<float32>(i));
+    outputContainer[lowerIndex + 1] = rangeMinMax.first + static_cast<Type>(increment * (static_cast<float32>(i) + 1.0F));
   }
 }
 

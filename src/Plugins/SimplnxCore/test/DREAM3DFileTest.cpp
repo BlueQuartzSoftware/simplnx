@@ -427,7 +427,7 @@ void CheckNeighborListStore(const AbstractListStore<int16>& store)
   REQUIRE(store.getNumberOfTuples() == constants::k_ListCount);
   for(usize i = 0; i < constants::k_ListCount; i++)
   {
-    auto list = store.getList(i);
+    auto list = store.getList(static_cast<int32>(i));
     REQUIRE(list.size() == 2);
     REQUIRE(list[0] == 1);
     REQUIRE(list[1] == 2);

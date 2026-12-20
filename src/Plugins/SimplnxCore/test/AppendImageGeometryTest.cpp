@@ -100,7 +100,7 @@ void RemoveArray(DataStructure& dataStructure, const DataPath& dataArrayPath)
  */
 std::vector<float32> CreateSourceNeighborList(usize sourceIndex)
 {
-  const float32 factor = static_cast<float32>(sourceIndex) * 0.001;
+  const float32 factor = static_cast<float32>(static_cast<float32>(sourceIndex) * 0.001);
   return {factor * 117, factor * 875, factor * 1035, factor * 3905, factor * 4214};
 }
 
@@ -195,8 +195,8 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
   auto* neighborListPtr = NeighborList<float32>::Create(dataStructure, "NeighborList", cellDataAM.getShape(), cellDataAM.getId());
   for(usize i = 0; i < numTuples; ++i)
   {
-    const float32 factor = static_cast<float32>(i) * 0.001;
-    neighborListPtr->setList(i, std::make_shared<std::vector<float32>>(CreateSourceNeighborList(i)));
+    const float32 factor = static_cast<float32>(static_cast<float32>(i) * 0.001);
+    neighborListPtr->setList(static_cast<int32>(i), std::make_shared<std::vector<float32>>(CreateSourceNeighborList(i)));
     stringArrayValues[i] = "String_" + string_utilities::Number(factor);
   }
 
@@ -223,8 +223,8 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       for(usize x = minBottomVoxel[0]; x <= maxBottomVoxel[0]; ++x)
       {
         usize srcIdx = (z * yCount + y) * xCount + x;
-        std::vector<float32> list = neighborListPtr->copyOfList(srcIdx);
-        neighborListBottomPtr->setList(i, std::make_shared<std::vector<float32>>(list));
+        std::vector<float32> list = neighborListPtr->copyOfList(static_cast<int32>(srcIdx));
+        neighborListBottomPtr->setList(static_cast<int32>(i), std::make_shared<std::vector<float32>>(list));
         std::string strVal = stringArrayPtr->at(srcIdx);
         stringValuesBottom[i] = strVal;
         i++;
@@ -243,8 +243,8 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       for(usize x = minMiddleVoxel[0]; x <= maxMiddleVoxel[0]; ++x)
       {
         usize srcIdx = (z * yCount + y) * xCount + x;
-        std::vector<float32> list = neighborListPtr->copyOfList(srcIdx);
-        neighborListMiddlePtr->setList(i, std::make_shared<std::vector<float32>>(list));
+        std::vector<float32> list = neighborListPtr->copyOfList(static_cast<int32>(srcIdx));
+        neighborListMiddlePtr->setList(static_cast<int32>(i), std::make_shared<std::vector<float32>>(list));
         std::string strVal = stringArrayPtr->at(srcIdx);
         stringValuesMiddle[i] = strVal;
         i++;
@@ -263,8 +263,8 @@ void CreateNeighborListsAndStringArrays(DataStructure& dataStructure, const std:
       for(usize x = minTopVoxel[0]; x <= maxTopVoxel[0]; ++x)
       {
         usize srcIdx = (z * yCount + y) * xCount + x;
-        std::vector<float32> list = neighborListPtr->copyOfList(srcIdx);
-        neighborListTopPtr->setList(i, std::make_shared<std::vector<float32>>(list));
+        std::vector<float32> list = neighborListPtr->copyOfList(static_cast<int32>(srcIdx));
+        neighborListTopPtr->setList(static_cast<int32>(i), std::make_shared<std::vector<float32>>(list));
         std::string strVal = stringArrayPtr->at(srcIdx);
         stringValueTop[i] = strVal;
         i++;

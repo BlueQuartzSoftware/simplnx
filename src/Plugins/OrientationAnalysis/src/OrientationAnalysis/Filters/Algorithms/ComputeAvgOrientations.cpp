@@ -145,17 +145,17 @@ public:
           muhat.positiveOrientation();
         }
 
-        vmfQuatPtr->setValue(featureId * 4, muhat.x());
-        vmfQuatPtr->setValue(featureId * 4 + 1, muhat.y());
-        vmfQuatPtr->setValue(featureId * 4 + 2, muhat.z());
-        vmfQuatPtr->setValue(featureId * 4 + 3, muhat.w());
+        vmfQuatPtr->setValue(featureId * 4, static_cast<float32>(muhat.x()));
+        vmfQuatPtr->setValue(featureId * 4 + 1, static_cast<float32>(muhat.y()));
+        vmfQuatPtr->setValue(featureId * 4 + 2, static_cast<float32>(muhat.z()));
+        vmfQuatPtr->setValue(featureId * 4 + 3, static_cast<float32>(muhat.w()));
 
         ebsdlib::EulerDType euler = muhat.toEuler();
-        vmfEulerPtr->setValue(featureId * 3, euler[0]);
-        vmfEulerPtr->setValue(featureId * 3 + 1, euler[1]);
-        vmfEulerPtr->setValue(featureId * 3 + 2, euler[2]);
+        vmfEulerPtr->setValue(featureId * 3, static_cast<float32>(euler[0]));
+        vmfEulerPtr->setValue(featureId * 3 + 1, static_cast<float32>(euler[1]));
+        vmfEulerPtr->setValue(featureId * 3 + 2, static_cast<float32>(euler[2]));
 
-        vmfKappaPtr->setValue(featureId, kappahat);
+        vmfKappaPtr->setValue(featureId, static_cast<float32>(kappahat));
       }
 
       if(m_InputValues->use_watson_average)
@@ -180,17 +180,17 @@ public:
           muhat.positiveOrientation();
         }
 
-        watsonQuatPtr->setValue(featureId * 4, muhat.x());
-        watsonQuatPtr->setValue(featureId * 4 + 1, muhat.y());
-        watsonQuatPtr->setValue(featureId * 4 + 2, muhat.z());
-        watsonQuatPtr->setValue(featureId * 4 + 3, muhat.w());
+        watsonQuatPtr->setValue(featureId * 4, static_cast<float32>(muhat.x()));
+        watsonQuatPtr->setValue(featureId * 4 + 1, static_cast<float32>(muhat.y()));
+        watsonQuatPtr->setValue(featureId * 4 + 2, static_cast<float32>(muhat.z()));
+        watsonQuatPtr->setValue(featureId * 4 + 3, static_cast<float32>(muhat.w()));
 
         ebsdlib::EulerDType euler = muhat.toEuler();
-        watsonEulerPtr->setValue(featureId * 3, euler[0]);
-        watsonEulerPtr->setValue(featureId * 3 + 1, euler[1]);
-        watsonEulerPtr->setValue(featureId * 3 + 2, euler[2]);
+        watsonEulerPtr->setValue(featureId * 3, static_cast<float32>(euler[0]));
+        watsonEulerPtr->setValue(featureId * 3 + 1, static_cast<float32>(euler[1]));
+        watsonEulerPtr->setValue(featureId * 3 + 2, static_cast<float32>(euler[2]));
 
-        watsonKappaPtr->setValue(featureId, kappahat);
+        watsonKappaPtr->setValue(featureId, static_cast<float32>(kappahat));
       }
 
       m_Filter->sendThreadSafeProgressMessage(1);

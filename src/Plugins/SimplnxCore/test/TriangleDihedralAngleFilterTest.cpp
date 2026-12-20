@@ -408,7 +408,7 @@ struct DihedralFixture
       for(usize faceIndex = 0; faceIndex < count; ++faceIndex)
       {
         const auto& face = k_DihedralFaces[DihedralFixtureRow(firstFace + faceIndex)];
-        std::ranges::copy(face, buffer.begin() + faceIndex * 3);
+        std::ranges::copy(face, buffer.begin() + static_cast<std::ptrdiff_t>(faceIndex * 3));
       }
       auto result = facesStore->copyFromBuffer(firstFace * 3, nonstd::span<const IGeometry::MeshIndexType>(buffer.data(), count * 3));
       SIMPLNX_RESULT_REQUIRE_VALID(result);

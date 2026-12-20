@@ -881,7 +881,7 @@ Result<> ApplyTransformationToGeometry::operator()()
     {
       for(usize col = 0; col < 4; col++)
       {
-        transformMatrix[index++] = m_TransformationMatrix(row, col);
+        transformMatrix[index++] = m_TransformationMatrix(static_cast<Eigen::Index>(row), static_cast<Eigen::Index>(col));
       }
     }
   }

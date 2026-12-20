@@ -160,10 +160,10 @@ std::vector<std::string> ExecuteProcess::SplitArgumentsString(const std::string&
     {
       i++;
       int start = i;
-      int index = arguments.find_first_of('\"', start);
+      int index = static_cast<int>(arguments.find_first_of('\"', start));
       if(index == -1)
       {
-        index = arguments.size();
+        index = static_cast<int>(arguments.size());
       }
       int end = index - 1;
       argumentList.push_back(arguments.substr(start, end - start + 1));
@@ -172,10 +172,10 @@ std::vector<std::string> ExecuteProcess::SplitArgumentsString(const std::string&
     else
     {
       int start = i;
-      int index = arguments.find_first_of(' ', start + 1);
+      int index = static_cast<int>(arguments.find_first_of(' ', start + 1));
       if(index == -1)
       {
-        index = arguments.size();
+        index = static_cast<int>(arguments.size());
       }
       int end = index - 1;
       argumentList.push_back(arguments.substr(start, end - start + 1));

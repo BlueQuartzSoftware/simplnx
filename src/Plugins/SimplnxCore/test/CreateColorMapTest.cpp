@@ -324,7 +324,7 @@ TEST_CASE("SimplnxCore::ColorTableUtilities: RGB interpolation helpers", "[Simpl
   REQUIRE(color_table_utilities::NormalizeValue<int32>(0, -8, 7) == Approx(8.0F / 15.0F));
 
   // Full int64 range would overflow a signed subtraction; the hardened helper returns a finite value in [0, 1].
-  const float32 fullRange = color_table_utilities::NormalizeValue<int64>(0, std::numeric_limits<int64>::min(), std::numeric_limits<int64>::max());
+  const float32 fullRange = static_cast<float32>(color_table_utilities::NormalizeValue<int64>(0, std::numeric_limits<int64>::min(), std::numeric_limits<int64>::max()));
   REQUIRE(std::isfinite(fullRange));
   REQUIRE(fullRange >= 0.0F);
   REQUIRE(fullRange <= 1.0F);

@@ -45,7 +45,8 @@ Result<> ResampleRectGridToImageGeom::operator()()
   const SizeVec3Type rectGridDims = rectGridGeom.getDimensions();
   const SizeVec3Type imageGeomDims = imageGeom.getDimensions();
   const std::vector<float32> max = {xGridValuesPtr->back(), yGridValuesPtr->back(), zGridValuesPtr->back()};
-  const std::vector<float32> imageGeomSpacing = {(max[0] - origin[0]) / imageGeomDims[0], (max[1] - origin[1]) / imageGeomDims[1], (max[2] - origin[2]) / imageGeomDims[2]};
+  const std::vector<float32> imageGeomSpacing = {(max[0] - origin[0]) / static_cast<float32>(imageGeomDims[0]), (max[1] - origin[1]) / static_cast<float32>(imageGeomDims[1]),
+                                                 (max[2] - origin[2]) / static_cast<float32>(imageGeomDims[2])};
 
   if(auto result = imageGeom.setSpacing(imageGeomSpacing); result.invalid())
   {
