@@ -55,6 +55,17 @@ public:
    */
   [[nodiscard]] static Result<TupleShapeType> Create(const ShapeType& dimensions, const std::string& name);
 
+  /**
+   * @brief Constructs a known rank-zero shape with one tuple and an empty dimensions view.
+   * Use this for scalar storage. A shape of {1} has the same count but one axis.
+   */
+  [[nodiscard]] static TupleShapeType Scalar() noexcept
+  {
+    TupleShapeType scalar;
+    scalar.m_Known = KnownShape{.dimensions = {}, .count = {1}};
+    return scalar;
+  }
+
   /** @brief Constructs a shape with no dimensions or count until execution. */
   [[nodiscard]] static TupleShapeType ExecutionDependent() noexcept
   {
