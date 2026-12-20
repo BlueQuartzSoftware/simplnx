@@ -38,8 +38,18 @@ Result<> BadDataNeighborOrientationCheckWorklist::operator()()
   const auto& cellPhases = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   const auto& quats = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->quats_array_path);
   const auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  const usize totalPoints = quats.getNumberOfTuples();
-  const usize numCrystalStructures = crystalStructures.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(quats.getNumberOfTuples(), quats.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
 
   std::unique_ptr<mask_compare_utilities::MaskCompare> maskCompare;
   try

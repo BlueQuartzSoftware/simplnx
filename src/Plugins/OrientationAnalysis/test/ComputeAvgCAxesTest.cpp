@@ -63,7 +63,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Class 1 Oracle (hand-buil
   const DataPath avgCAxesPath = compute_avg_caxis_class1::k_CellFeatureDataPath.createChildPath(compute_avg_caxis_class1::k_ComputedAvgCAxesName);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(avgCAxesPath));
   const auto& avgCAxes = dataStructure.getDataRefAs<Float32ArrayType>(avgCAxesPath);
-  REQUIRE(avgCAxes.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(avgCAxes.getNumberOfTuples()) == 8);
   REQUIRE(avgCAxes.getNumberOfComponents() == 3);
 
   // ---------------------------------------------------------------------------
@@ -189,9 +189,9 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: genuine HDF5 4096-block t
   const DataPath avgCAxesPath = featureDataPath.createChildPath("AvgCAxes");
 
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), {k_CellTuples});
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), {k_FeatureTuples});
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, ensembleDataPath.getTargetName(), {2});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), TupleShapeType({k_CellTuples}));
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), TupleShapeType({k_FeatureTuples}));
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, ensembleDataPath.getTargetName(), TupleShapeType({2}));
   REQUIRE(cellDataPtr != nullptr);
   REQUIRE(featureDataPtr != nullptr);
   REQUIRE(ensembleDataPtr != nullptr);
@@ -255,7 +255,7 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: genuine HDF5 4096-block t
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(avgCAxesPath));
   const auto& avgCAxes = dataStructure.getDataRefAs<Float32ArrayType>(avgCAxesPath);
   REQUIRE(avgCAxes.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-  REQUIRE(avgCAxes.getTupleShape() == ShapeType{k_FeatureTuples});
+  REQUIRE(avgCAxes.getTupleShape().copyDimensions() == ShapeType{k_FeatureTuples});
   REQUIRE(avgCAxes.getComponentShape() == ShapeType{3});
 
   REQUIRE(std::isnan(avgCAxes[0]));
@@ -319,19 +319,19 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Preflight Error - Cell ar
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", {10}, {1}, cellAmPtr->getId());
 
   // CellPhases lives in a separate AttributeMatrix with a deliberately different tuple
   // count (9 != 10) so the cross-array tuple-count check fails.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
-  AttributeMatrix::Create(dataStructure, "CellFeatureData", {5}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType({5}), imageGeomPtr->getId());
 
   ComputeAvgCAxesFilter filter;
   Arguments args;
@@ -382,10 +382,10 @@ TEST_CASE("OrientationAnalysis::ComputeAvgCAxesFilter: Phase Index Bounds", "[Or
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "ImageGeometry");
   imageGeomPtr->setDimensions({k_NumVoxels, 1, 1});
   const ShapeType cellTupleShape = {1, 1, k_NumVoxels};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  AttributeMatrix::Create(dataStructure, "CellFeatureData", ShapeType{k_NumFeatures}, imageGeomPtr->getId());
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{k_NumCrystalStructures}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, "CellFeatureData", TupleShapeType({k_NumFeatures}), imageGeomPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({k_NumCrystalStructures}), imageGeomPtr->getId());
 
   const DataPath imageGeomPath({"ImageGeometry"});
   const DataPath cellDataPath = imageGeomPath.createChildPath("CellData");

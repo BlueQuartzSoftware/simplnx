@@ -83,7 +83,12 @@ Result<> ConvertRodriguesBulk(const Float32ArrayType& input, Float32ArrayType& o
   auto outputValues = std::make_unique<float32[]>(k_ChunkTuples * 4);
   const auto& inputStore = input.getDataStoreRef();
   auto& outputStore = output.getDataStoreRef();
-  const usize tupleCount = input.getNumberOfTuples();
+  auto tupleCountResult = ResolveTupleCount(input.getNumberOfTuples(), input.getName());
+  if(tupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(tupleCountResult));
+  }
+  const usize tupleCount = tupleCountResult.value();
   for(usize tupleOffset = 0; tupleOffset < tupleCount; tupleOffset += k_ChunkTuples)
   {
     if(shouldCancel)
@@ -152,7 +157,7 @@ Result<> RodriguesConvertor::operator()()
   }
 
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0, input.getNumberOfTuples());
+  dataAlg.setRange(0, RequireTupleCount(input.getNumberOfTuples()));
   dataAlg.execute(RodriguesConvertorImpl(&input, &output, &m_ShouldCancel));
 
   return {};

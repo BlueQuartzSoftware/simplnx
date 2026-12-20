@@ -34,7 +34,12 @@ Result<> ComputeQuaternionConjugateScanline::operator()()
   const auto& input = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->quaternion_data_array_path);
   auto& output = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->output_data_array_path);
 
-  const usize totalTuples = input.getNumberOfTuples();
+  auto totalTuplesResult = ResolveTupleCount(input.getNumberOfTuples(), input.getName());
+  if(totalTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(totalTuplesResult));
+  }
+  const usize totalTuples = totalTuplesResult.value();
   const auto& inputStore = input.getDataStoreRef();
   auto& outputStore = output.getDataStoreRef();
   auto quaternionBuffer = std::make_unique<float32[]>(k_ChunkTuples * k_QuaternionComponents);

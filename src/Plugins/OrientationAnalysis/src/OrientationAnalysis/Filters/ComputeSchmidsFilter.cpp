@@ -144,14 +144,16 @@ IFilter::PreflightResult ComputeSchmidsFilter::preflightImpl(const DataStructure
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  if(phasesRef.getNumberOfTuples() == 0)
+  const auto phasesRefCount = phasesRef.getNumberOfTuples();
+  if(phasesRefCount.has_value() && phasesRefCount->value == 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -13504, fmt::format("The Feature Phases array '{}' and Average Quaternions array '{}' each contain 0 tuples. They must contain at least the Feature 0 sentinel tuple.",
                                     pFeaturePhasesArrayPathValue.toString(), pAvgQuatsArrayPathValue.toString()))};
   }
 
-  if(crystalStructuresRef.getNumberOfTuples() == 0)
+  const auto crystalStructuresRefCount = crystalStructuresRef.getNumberOfTuples();
+  if(crystalStructuresRefCount.has_value() && crystalStructuresRefCount->value == 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -13505, fmt::format("The Crystal Structures array '{}' contains 0 tuples. It must contain at least one Ensemble tuple.", pCrystalStructuresArrayPathValue.toString()))};

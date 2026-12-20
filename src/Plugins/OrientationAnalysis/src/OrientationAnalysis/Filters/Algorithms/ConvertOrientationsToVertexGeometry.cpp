@@ -32,7 +32,7 @@ struct CopyDataFunctor
   {
     const auto& srcArray = srcIArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
     auto& destArray = destIArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
-    destArray.copyFrom(0, srcArray, 0, srcArray.getNumberOfTuples());
+    destArray.copyFrom(0, srcArray, 0, RequireTupleCount(srcArray.getNumberOfTuples()));
   }
 };
 
@@ -111,7 +111,7 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
   auto* inputArrayF32Ptr = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->input_orientation_array_path);
   auto* inputArrayF64Ptr = (inputArrayF32Ptr != nullptr) ? nullptr : m_DataStructure.getDataAs<Float64ArrayType>(m_InputValues->input_orientation_array_path);
 
-  const usize numTuples = (inputArrayF32Ptr != nullptr) ? inputArrayF32Ptr->getNumberOfTuples() : inputArrayF64Ptr->getNumberOfTuples();
+  const usize numTuples = (inputArrayF32Ptr != nullptr) ? RequireTupleCount(inputArrayF32Ptr->getNumberOfTuples()) : RequireTupleCount(inputArrayF64Ptr->getNumberOfTuples());
   const usize inNumComps = (inputArrayF32Ptr != nullptr) ? inputArrayF32Ptr->getNumberOfComponents() : inputArrayF64Ptr->getNumberOfComponents();
 
   auto* cellPhasesArrayPtr = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
@@ -124,7 +124,12 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
   std::vector<uint32> crystalStructuresCache;
   if(m_InputValues->convert_to_fundamental_zone)
   {
-    const usize numCrystalStructures = crystalStructuresArrayPtr->getNumberOfTuples();
+    auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayPtr->getNumberOfTuples(), crystalStructuresArrayPtr->getName());
+    if(numCrystalStructuresResult.invalid())
+    {
+      return ConvertResult(std::move(numCrystalStructuresResult));
+    }
+    const usize numCrystalStructures = numCrystalStructuresResult.value();
     crystalStructuresCache.resize(numCrystalStructures);
     if(Result<> ioResult = crystalStructuresArrayPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures)); ioResult.invalid())
     {
@@ -221,7 +226,7 @@ Result<> ConvertOrientationsToVertexGeometry::operator()()
 
   // Copy over the DataArrays to the new Vertex Geometry. This already uses a bulk copyFrom()
   // (see CopyDataFunctor above), so it is not part of the chunked streaming above.
-  ShapeType verticesTupleShape = vertices.getTupleShape();
+  ShapeType verticesTupleShape = vertices.getTupleShape().copyDimensions();
   DataPath vertexAttrMatrixPath = m_InputValues->output_vertex_geometry_path.createChildPath(m_InputValues->output_vertex_attr_matrix_name);
   for(const auto& sourceDataPath : m_InputValues->data_path_copy_sources)
   {

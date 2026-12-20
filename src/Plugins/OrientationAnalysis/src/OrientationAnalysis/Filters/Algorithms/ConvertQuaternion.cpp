@@ -140,7 +140,12 @@ public:
     auto& outputArray = m_DataStructure.getDataRefAs<DataArray<T>>(m_InputValues->output_data_array_path);
     const auto& inputStoreRef = inputArray.getDataStoreRef();
     auto& outputStoreRef = outputArray.getDataStoreRef();
-    const usize totalTuples = inputArray.getNumberOfTuples();
+    auto totalTuplesResult = ResolveTupleCount(inputArray.getNumberOfTuples(), inputArray.getName());
+    if(totalTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(totalTuplesResult));
+    }
+    const usize totalTuples = totalTuplesResult.value();
 
     auto buffer = std::make_unique<T[]>(k_ChunkTuples * k_QuaternionComponents);
     for(usize tupleOffset = 0; tupleOffset < totalTuples; tupleOffset += k_ChunkTuples)
@@ -215,7 +220,7 @@ public:
 
     // Workers use disjoint raw-pointer ranges and never access non-thread-safe DataStore APIs.
     ParallelDataAlgorithm dataAlgorithm;
-    dataAlgorithm.setRange(0, inputArray.getNumberOfTuples());
+    dataAlgorithm.setRange(0, RequireTupleCount(inputArray.getNumberOfTuples()));
     dataAlgorithm.execute(ConvertQuaternionContiguousImpl<T>(inputStorePtr->data(), outputStorePtr->data(), m_InputValues->conversion_type, m_ShouldCancel));
     return {};
   }

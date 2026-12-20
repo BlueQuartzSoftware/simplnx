@@ -105,7 +105,7 @@ DataStructure BuildDataStructure(const OracleFixture& fixture)
   imageGeomPtr->setDimensions({fixture.nx, fixture.ny, fixture.nz});
 
   const std::vector<usize> tupleShape = {fixture.nz, fixture.ny, fixture.nx};
-  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", tupleShape, imageGeomPtr->getId());
+  auto* cellAMPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAMPtr);
 
   auto* ciArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Confidence Index", tupleShape, {1}, cellAMPtr->getId());
@@ -130,7 +130,7 @@ DataStructure BuildDataStructure(const OracleFixture& fixture)
     (*maskArrayPtr)[i] = static_cast<uint8>(i % 251);
   }
 
-  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", {fixture.crystal_structures.size()}, imageGeomPtr->getId());
+  auto* ensembleAMPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({fixture.crystal_structures.size()}), imageGeomPtr->getId());
   auto crystalStructuresStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, k_XtalPath, {fixture.crystal_structures.size()}, {1});
   auto* xtalArrayPtr = UInt32ArrayType::Create(dataStructure, "CrystalStructures", crystalStructuresStore, ensembleAMPtr->getId());
   for(usize i = 0; i < fixture.crystal_structures.size(); i++)
@@ -183,7 +183,7 @@ CellSnapshot Capture(const DataStructure& dataStructure)
   const auto& sourceRef = dataStructure.getDataRefAs<Int32ArrayType>(k_SourceIndexPath).getDataStoreRef();
   const auto& payloadRef = dataStructure.getDataRefAs<Int32ArrayType>(k_Payload2Path).getDataStoreRef();
   const auto& maskRef = dataStructure.getDataRefAs<UInt8ArrayType>(k_MaskPath).getDataStoreRef();
-  const usize numCells = ciRef.getNumberOfTuples();
+  const usize numCells = RequireTupleCount(ciRef.getNumberOfTuples());
   for(usize i = 0; i < numCells; i++)
   {
     snapshot.ci.push_back(ciRef[i]);
@@ -446,15 +446,15 @@ TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Preflight 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "DataContainer");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "ConfidenceIndex", {10}, {1}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
 
   // The separate group gives CellPhases nine tuples instead of ten.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   NeighborOrientationCorrelationFilter filter;
@@ -679,7 +679,7 @@ void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize d
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto quatsDataStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_QuatsPath, cellTupleShape, {4});
@@ -737,7 +737,7 @@ void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize d
     SIMPLNX_RESULT_REQUIRE_VALID(ciStoreWriteResult);
   }
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({2}), imageGeomPtr->getId());
   auto crystalStructuresDataStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, k_CrystalStructuresPath, {2}, {1});
   auto* crystalStructuresArrayPtr = DataArray<uint32>::Create(dataStructure, "CrystalStructures", crystalStructuresDataStore, ensembleAmPtr->getId());
   std::array<uint32, 2> csData = {999, 1};
@@ -1121,7 +1121,7 @@ TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Geometry c
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -1131,19 +1131,19 @@ TEST_CASE("OrientationAnalysis::NeighborOrientationCorrelationFilter: Geometry c
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Confidence", {count0}, {1}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(NeighborOrientationCorrelationFilter::k_CorrelationArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "Confidence"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
   const std::string phasesParentName = testCase == 2 ? "Input0" : "Input1";
-  auto* inputAM1Ptr = testCase == 2 ? inputAM0Ptr : AttributeMatrix::Create(dataStructure, phasesParentName, {count1});
+  auto* inputAM1Ptr = testCase == 2 ? inputAM0Ptr : AttributeMatrix::Create(dataStructure, phasesParentName, TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(NeighborOrientationCorrelationFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({phasesParentName, "Phases"})));
   const usize count2 = testCase == 5 ? 4 : commonCount;
   const std::string quatsParentName = testCase == 2 ? "Input0" : "Input2";
-  auto* inputAM2Ptr = testCase == 2 ? inputAM0Ptr : AttributeMatrix::Create(dataStructure, quatsParentName, {count2});
+  auto* inputAM2Ptr = testCase == 2 ? inputAM0Ptr : AttributeMatrix::Create(dataStructure, quatsParentName, TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", {count2}, {4}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(NeighborOrientationCorrelationFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({quatsParentName, "Quats"})));

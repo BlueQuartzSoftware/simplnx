@@ -36,7 +36,12 @@ Result<> ComputeFeatureReferenceCAxisMisorientations::operator()()
 {
   // The local ensemble cache avoids repeated cell-loop access.
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   Result<> readResult = crystalStructuresArrayRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures));
   if(readResult.invalid())
@@ -74,7 +79,12 @@ Result<> ComputeFeatureReferenceCAxisMisorientations::operator()()
 
   // Feature references stay local because cells access them by feature ID.
   const auto& avgCAxes = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_c_axes_array_path);
-  const usize totalFeatures = avgCAxes.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(avgCAxes.getNumberOfTuples(), avgCAxes.getName());
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   const usize avgCAxesSize = totalFeatures * 3;
   std::vector<float32> avgCAxesLocal(avgCAxesSize);
   readResult = avgCAxes.getDataStoreRef().copyIntoBuffer(0, nonstd::span<float32>(avgCAxesLocal.data(), avgCAxesSize));

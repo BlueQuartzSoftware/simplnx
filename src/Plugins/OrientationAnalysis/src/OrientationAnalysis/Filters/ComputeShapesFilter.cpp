@@ -127,7 +127,7 @@ IFilter::PreflightResult ComputeShapesFilter::preflightImpl(const DataStructure&
     return {.output_actions = MakeErrorResult<OutputActions>(-12801, fmt::format("Could not find selected cell feature Attribute Matrix at path '{}'", featureAttrMatrixPath.toString()))};
   }
 
-  ShapeType tupleShape = featureAttrMatrixPtr->getShape();
+  const auto& tupleShape = featureAttrMatrixPtr->getShape();
 
   // Create the CreateArrayAction within a scope so that we do not accidentally use the variable is it is getting "moved"
   {

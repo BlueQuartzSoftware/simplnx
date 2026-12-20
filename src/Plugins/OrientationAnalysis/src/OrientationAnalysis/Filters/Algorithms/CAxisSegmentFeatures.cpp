@@ -50,7 +50,12 @@ Result<> CAxisSegmentFeatures::operator()()
   // Validate each positive, unmasked phase once. Cache both the ensemble table and phase batches
   // so validation stays efficient for out-of-core stores.
   const auto& crystalStructures = getDataStructure().getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  const usize numEnsembles = crystalStructures.getNumberOfTuples();
+  auto numEnsemblesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numEnsemblesResult.invalid())
+  {
+    return ConvertResult(std::move(numEnsemblesResult));
+  }
+  const usize numEnsembles = numEnsemblesResult.value();
   std::vector<uint32> crystalStructuresCache(numEnsembles);
   auto crystalStructuresReadResult = crystalStructures.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numEnsembles));
   if(crystalStructuresReadResult.invalid())
@@ -59,7 +64,12 @@ Result<> CAxisSegmentFeatures::operator()()
   }
   std::vector<uint8> phaseValidated(numEnsembles, 0);
 
-  const usize numCells = m_CellPhases->getNumberOfTuples();
+  auto numCellsResult = ResolveTupleCount(m_CellPhases->getNumberOfTuples(), m_CellPhases->getName());
+  if(numCellsResult.invalid())
+  {
+    return ConvertResult(std::move(numCellsResult));
+  }
+  const usize numCells = numCellsResult.value();
   const SizeVec3Type scanDims = gridGeomPtr->getDimensions();
   const usize scanBatchSize = std::max<usize>(1, static_cast<usize>(scanDims[0]) * static_cast<usize>(scanDims[1]));
   std::vector<int32> phasesBuffer(scanBatchSize);

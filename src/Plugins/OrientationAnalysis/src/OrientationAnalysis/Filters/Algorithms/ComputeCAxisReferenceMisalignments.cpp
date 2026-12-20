@@ -41,7 +41,12 @@ Result<> ComputeCAxisReferenceMisalignments::operator()()
 {
 
   const auto& quatsStoreRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->quats_array_path).getDataStoreRef();
-  const usize total = quatsStoreRef.getNumberOfTuples();
+  auto totalResult = ResolveTupleCount(quatsStoreRef.getNumberOfTuples(), "quaternions");
+  if(totalResult.invalid())
+  {
+    return ConvertResult(std::move(totalResult));
+  }
+  const usize total = totalResult.value();
 
   auto& outputStoreRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->output_array_path).getDataStoreRef();
 
@@ -57,7 +62,7 @@ Result<> ComputeCAxisReferenceMisalignments::operator()()
 
   // Cache only the small ensemble array. All tuple-level buffers have a fixed bound.
   const auto& crystalStructuresStoreRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path).getDataStoreRef();
-  std::vector<uint32> crystalStructures(crystalStructuresStoreRef.getNumberOfTuples());
+  std::vector<uint32> crystalStructures(RequireTupleCount(crystalStructuresStoreRef.getNumberOfTuples()));
   if(!ioSucceeded(crystalStructuresStoreRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size()))))
   {
     return result;

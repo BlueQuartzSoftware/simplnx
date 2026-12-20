@@ -219,7 +219,7 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: Class 1 Analytical Oracle", "
   // Class 4 invariant: tuple count is always (number of phases in file) + 1.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath));
   const auto& ensembleAM = dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath);
-  REQUIRE(ensembleAM.getShape() == std::vector<usize>{3});
+  REQUIRE(ensembleAM.getShape().requireDimensions() == std::vector<usize>{3});
 
   // CrystalStructures (Class 1): slot 0 is the UnknownCrystalStructure default
   // (999); TSL Symmetry 43 (Oh, m-3m) -> Cubic_High (1); TSL Symmetry 62
@@ -236,7 +236,7 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: Class 1 Analytical Oracle", "
     const DataPath materialNamePath = ensembleAMPath.createChildPath("MaterialName");
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(materialNamePath));
     const auto& materialNamesRef = dataStructure.getDataRefAs<StringArray>(materialNamePath);
-    REQUIRE(materialNamesRef.getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(materialNamesRef.getNumberOfTuples()) == 3);
     REQUIRE(materialNamesRef[0] == "Invalid Phase");
     REQUIRE(materialNamesRef[1] == "Nickel");
     REQUIRE(materialNamesRef[2] == "Titanium (Alpha)");
@@ -268,7 +268,7 @@ TEST_CASE("OrientationAnalysis::ReadAngDataFilter: Non-Contiguous Phase Index", 
   // maxPhaseIndex = 2 -> 3 tuples, even though the file defines only one phase.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath));
   const auto& ensembleAM = dataStructure.getDataRefAs<AttributeMatrix>(ensembleAMPath);
-  REQUIRE(ensembleAM.getShape() == std::vector<usize>{3});
+  REQUIRE(ensembleAM.getShape().requireDimensions() == std::vector<usize>{3});
 
   // Slot 1 (no phase section in the file) keeps the "Invalid Phase" defaults.
   CompareArrayValues<uint32>(dataStructure, ensembleAMPath.createChildPath("CrystalStructures"), {999, 999, 0});

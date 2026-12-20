@@ -649,7 +649,12 @@ Result<> ExecuteRollingWindow(DataStructure& dataStructure, const ComputeKernelA
   auto& outputStore = dataStructure.getDataRefAs<Float32ArrayType>(inputValues.kernel_average_misorientations_array_name).getDataStoreRef();
 
   const auto& crystalStructuresStore = dataStructure.getDataRefAs<UInt32ArrayType>(inputValues.crystal_structures_array_path).getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStore.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStore.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructures(numCrystalStructures);
   if(Result<> result = crystalStructuresStore.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size())); result.invalid())
   {
@@ -770,7 +775,12 @@ Result<> ExecuteBlockCache(DataStructure& dataStructure, const ComputeKernelAvgM
   auto& outputStore = dataStructure.getDataRefAs<Float32ArrayType>(inputValues.kernel_average_misorientations_array_name).getDataStoreRef();
 
   const auto& crystalStructuresStore = dataStructure.getDataRefAs<UInt32ArrayType>(inputValues.crystal_structures_array_path).getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStore.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStore.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructures(numCrystalStructures);
   if(Result<> result = crystalStructuresStore.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size())); result.invalid())
   {

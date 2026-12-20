@@ -52,7 +52,12 @@ Result<> ComputeBoundaryStrengths::operator()()
   const auto& avgQuatsArrayRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_quats_array_path);
   const auto& featurePhasesArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path);
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
 
   // Nonnegative Face Labels index the Feature-level arrays, which preflight requires to have equal tuple counts.
   Result<> validateResult =
@@ -71,7 +76,12 @@ Result<> ComputeBoundaryStrengths::operator()()
   auto& f1sPts = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->surface_mesh_f1spts_array_name);
   auto& f7s = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->surface_mesh_f7s_array_name);
 
-  const usize numTriangles = surfaceMeshFaceLabelsArrayRef.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(surfaceMeshFaceLabelsArrayRef.getNumberOfTuples(), surfaceMeshFaceLabelsArrayRef.getName());
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
 
   float32 mPrime1 = NAN;
   float32 mPrime2 = NAN;

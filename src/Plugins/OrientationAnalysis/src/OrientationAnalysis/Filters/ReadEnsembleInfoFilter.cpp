@@ -107,7 +107,7 @@ IFilter::PreflightResult ReadEnsembleInfoFilter::preflightImpl(const DataStructu
   {
     return MakePreflightErrorResult(phases.errors().front().code, phases.errors().front().message);
   }
-  ShapeType tupleDims{phases.value().size()};
+  const TupleShapeType tupleDims({phases.value().size()});
   auto attributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(cellEnsembleAttributeMatrixPath, tupleDims);
   resultOutputActions.value().appendAction(std::move(attributeMatrixAction));
 

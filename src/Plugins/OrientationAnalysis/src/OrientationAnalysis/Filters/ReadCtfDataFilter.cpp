@@ -156,7 +156,7 @@ IFilter::PreflightResult ReadCtfDataFilter::preflightImpl(const DataStructure& /
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(reader.getXCells()), static_cast<size_t>(reader.getYCells()), zCells};
-  std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
+  TupleShapeType tupleDims({imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]});
 
   // A missing ZStep has a unit thickness. An explicitly stored zero is invalid.
   CreateImageGeometryAction::SpacingType spacing = {xStep->storedOr(0.0F), yStep->storedOr(0.0F), zStep->storedOr(1.0F)};
@@ -219,7 +219,7 @@ IFilter::PreflightResult ReadCtfDataFilter::preflightImpl(const DataStructure& /
 
   // Slot 0 is reserved for the invalid phase.
   // CtfReader assigns later phases sequentially, so tuple count is phase count plus one.
-  tupleDims = {reader.getPhaseVector().size() + 1};
+  tupleDims = TupleShapeType({reader.getPhaseVector().size() + 1});
   DataPath ensembleAttributeMatrixPath = pImageGeometryPath.createChildPath(pCellEnsembleAttributeMatrixNameValue);
   {
     auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(ensembleAttributeMatrixPath, tupleDims);

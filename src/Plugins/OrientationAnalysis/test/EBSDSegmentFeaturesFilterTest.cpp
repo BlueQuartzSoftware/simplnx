@@ -76,7 +76,7 @@ constexpr usize k_LargeBlockSize = 25;
 template <typename T>
 DataArray<T>& CreateEbsdInputArray(DataStructure& dataStructure, const DataPath& path, const AttributeMatrix& parent, usize componentCount)
 {
-  auto store = data_store_utilities::CreateDataStore<T>(dataStructure, path, parent.getShape(), {componentCount});
+  auto store = data_store_utilities::CreateDataStore<T>(dataStructure, path, parent.getShape().requireDimensions(), {componentCount});
   REQUIRE((store != nullptr));
   auto* arrayPtr = DataArray<T>::Create(dataStructure, path.getTargetName(), store, parent.getId());
   REQUIRE((arrayPtr != nullptr));
@@ -108,9 +108,9 @@ void CheckExternalQuaternions(unit_test::AlgorithmTestScope* scopePtr)
   geometryPtr->setDimensions({5, 1, 1});
   REQUIRE(geometryPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(geometryPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), {1, 1, 5}, geometryPtr->getId());
-  auto* externalPtr = AttributeMatrix::Create(dataStructure, externalDataPath.getTargetName(), {1, 1, 5});
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, ensemblePath.getTargetName(), {2});
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), TupleShapeType({1, 1, 5}), geometryPtr->getId());
+  auto* externalPtr = AttributeMatrix::Create(dataStructure, externalDataPath.getTargetName(), TupleShapeType({1, 1, 5}));
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, ensemblePath.getTargetName(), TupleShapeType({2}));
   REQUIRE((cellsPtr != nullptr));
   REQUIRE((externalPtr != nullptr));
   REQUIRE((ensemblesPtr != nullptr));
@@ -180,9 +180,9 @@ void CheckExternalQuaternions(unit_test::AlgorithmTestScope* scopePtr)
   const auto& featureIds = unit_test::GetRequiredData<Int32ArrayType>(dataStructure, featureIdsPath);
   const auto& active = unit_test::GetRequiredData<UInt8ArrayType>(dataStructure, activePath);
   REQUIRE((geometryPtr->getCellDataPath() == cellDataPath));
-  REQUIRE((featureIds.getTupleShape() == ShapeType{1, 1, 5}));
+  REQUIRE((featureIds.getTupleShape().copyDimensions() == ShapeType{1, 1, 5}));
   REQUIRE((featureIds.getNumberOfComponents() == 1));
-  REQUIRE((active.getNumberOfTuples() == 3));
+  REQUIRE((RequireTupleCount(active.getNumberOfTuples()) == 3));
   REQUIRE((active.getNumberOfComponents() == 1));
   if(scopePtr != nullptr)
   {
@@ -324,7 +324,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Phase Index Bounds", "[Orie
   maskStore->fill(1);
 
   const ShapeType ensembleShape = {2};
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleName, ensembleShape, imageGeomRef.getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleName, TupleShapeType::FromStorage(ensembleShape), imageGeomRef.getId());
   REQUIRE(ensembleDataPtr != nullptr);
   auto crystalStructuresStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, k_CrystalStructuresPath, ensembleShape, {1});
   auto* crystalStructuresArrayPtr = UInt32ArrayType::Create(dataStructure, k_CrystalStructuresPath.getTargetName(), crystalStructuresStore, ensembleDataPtr->getId());
@@ -338,7 +338,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Phase Index Bounds", "[Orie
 
   SECTION("Participating Phase returns an error")
   {
-    (*cellPhasesStore)[1] = static_cast<int32>(crystalStructuresStore->getNumberOfTuples());
+    (*cellPhasesStore)[1] = static_cast<int32>(RequireTupleCount(crystalStructuresStore->getNumberOfTuples()));
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
     REQUIRE(executeResult.result.errors()[0].code == -485092);
@@ -346,7 +346,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Phase Index Bounds", "[Orie
 
   SECTION("Masked Phase is ignored")
   {
-    (*cellPhasesStore)[1] = static_cast<int32>(crystalStructuresStore->getNumberOfTuples());
+    (*cellPhasesStore)[1] = static_cast<int32>(RequireTupleCount(crystalStructuresStore->getNumberOfTuples()));
     (*maskStore)[1] = 0;
     auto executeResult = scope.executeFilter(filter, dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
@@ -383,7 +383,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Randomize Feature IDs", "[O
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath);
-  REQUIRE(actives.getNumberOfTuples() == k_ExpectedFeatures + 1);
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == k_ExpectedFeatures + 1);
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
@@ -391,7 +391,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: Randomize Feature IDs", "[O
   std::set<int32> uniqueIds;
   int32 minId = std::numeric_limits<int32>::max();
   int32 maxId = std::numeric_limits<int32>::min();
-  for(usize i = 0; i < featureStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureStore.getNumberOfTuples()); i++)
   {
     int32 fid = featureStore.getValue(i);
     uniqueIds.insert(fid);
@@ -431,12 +431,12 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: High Tolerance Merges All",
   // all valid cells.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath));
   const auto& actives = dataStructure.getDataRefAs<UInt8ArrayType>(k_ActivePath);
-  REQUIRE(actives.getNumberOfTuples() == 2); // Feature index zero is reserved.
+  REQUIRE(RequireTupleCount(actives.getNumberOfTuples()) == 2); // Feature index zero is reserved.
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
   const auto& featureStore = featureIds.getDataStoreRef();
-  for(usize i = 0; i < featureStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureStore.getNumberOfTuples()); i++)
   {
     REQUIRE(featureStore.getValue(i) == 1);
   }
@@ -492,7 +492,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures: FaceEdgeVertex Connectivity
     phasesArrPtr->fill(1);
 
     const ShapeType ensShape = {2};
-    auto* ensAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ensShape, geom.getId());
+    auto* ensAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType::FromStorage(ensShape), geom.getId());
     const DataPath crystStructsPath = geomPath.createChildPath("CellEnsembleData").createChildPath("CrystalStructures");
     auto crystDS = data_store_utilities::CreateDataStore<uint32>(dataStructure, crystStructsPath, ensShape, {1});
     auto* crystArrPtr = DataArray<uint32>::Create(dataStructure, "CrystalStructures", crystDS, ensAmPtr->getId());
@@ -627,7 +627,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures:Face", "[OrientationAnalysis
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(ebsd_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 83);
   }
 
@@ -681,7 +681,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures:All", "[OrientationAnalysis]
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(ebsd_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 77);
   }
 
@@ -735,7 +735,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures:MaskFace", "[OrientationAnal
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(ebsd_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 36);
   }
 
@@ -789,7 +789,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeatures:MaskAll", "[OrientationAnaly
 
   {
     UInt8ArrayType& actives = dataStructure.getDataRefAs<UInt8ArrayType>(ebsd_segment_features_constants::k_ActivesArrayPath);
-    size_t numFeatures = actives.getNumberOfTuples();
+    size_t numFeatures = RequireTupleCount(actives.getNumberOfTuples());
     REQUIRE(numFeatures == 32);
   }
 
@@ -837,12 +837,12 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Masked Voxel 0 Seed V
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({5, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 5}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 5}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* quatsArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", ShapeType{1, 1, 5}, {4}, cellAmPtr->getId());
   auto* phasesArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", ShapeType{1, 1, 5}, {1}, cellAmPtr->getId());
   auto* maskArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Mask", ShapeType{1, 1, 5}, {1}, cellAmPtr->getId());
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   auto* crystalStructuresArrayPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", ShapeType{2}, {1}, ensembleAmPtr->getId());
 
   const std::vector<float32> phiDegrees = {0.0f, 20.0f, 22.0f, 0.0f, 90.0f};
@@ -890,7 +890,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Masked Voxel 0 Seed V
     REQUIRE(featureIdsRef[cellIdx] == expectedFeatureIds[cellIdx]);
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})));
-  REQUIRE(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})).getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<UInt8ArrayType>(DataPath({"Geometry", "CellFeatureData", "Active"})).getNumberOfTuples()) == 3);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -907,11 +907,11 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Boundary Wra
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
     imageGeomPtr->setDimensions({4, 1, 1});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 4}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 4}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* quatsArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", ShapeType{1, 1, 4}, {4}, cellAmPtr->getId());
     auto* phasesArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", ShapeType{1, 1, 4}, {1}, cellAmPtr->getId());
-    auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, imageGeomPtr->getId());
+    auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
     auto* crystalStructuresArrayPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", ShapeType{2}, {1}, ensembleAmPtr->getId());
 
     const std::vector<float32> phiDegrees = {0.0f, 30.0f, 30.0f, 2.0f};
@@ -950,7 +950,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Boundary Wra
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})));
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})).getDataStoreRef();
-    std::vector<int32> featureIds(featureIdsRef.getNumberOfTuples());
+    std::vector<int32> featureIds(RequireTupleCount(featureIdsRef.getNumberOfTuples()));
     for(usize cellIdx = 0; cellIdx < featureIds.size(); cellIdx++)
     {
       featureIds[cellIdx] = featureIdsRef[cellIdx];
@@ -982,11 +982,11 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Cross Slice 
     DataStructure dataStructure;
     auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
     imageGeomPtr->setDimensions({3, 3, 4});
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{4, 3, 3}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({4, 3, 3}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* quatsArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", ShapeType{4, 3, 3}, {4}, cellAmPtr->getId());
     auto* phasesArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", ShapeType{4, 3, 3}, {1}, cellAmPtr->getId());
-    auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, imageGeomPtr->getId());
+    auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
     auto* crystalStructuresArrayPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", ShapeType{2}, {1}, ensembleAmPtr->getId());
 
     std::vector<float32> phiDegrees(36);
@@ -1030,7 +1030,7 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Periodic Cross Slice 
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})));
     const auto& featureIdsRef = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Geometry", "CellData", "FeatureIds"})).getDataStoreRef();
-    std::vector<int32> featureIds(featureIdsRef.getNumberOfTuples());
+    std::vector<int32> featureIds(RequireTupleCount(featureIdsRef.getNumberOfTuples()));
     for(usize cellIdx = 0; cellIdx < featureIds.size(); cellIdx++)
     {
       featureIds[cellIdx] = featureIdsRef[cellIdx];
@@ -1078,12 +1078,12 @@ TEST_CASE("OrientationAnalysis::EBSDSegmentFeaturesFilter: Execute Error - All C
   DataStructure dataStructure;
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Geometry");
   imageGeomPtr->setDimensions({3, 1, 1});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", ShapeType{1, 1, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({1, 1, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* quatsArrayPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", ShapeType{1, 1, 3}, {4}, cellAmPtr->getId());
   auto* phasesArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", ShapeType{1, 1, 3}, {1}, cellAmPtr->getId());
   auto* maskArrayPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Mask", ShapeType{1, 1, 3}, {1}, cellAmPtr->getId());
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", ShapeType{2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   auto* crystalStructuresArrayPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", ShapeType{2}, {1}, ensembleAmPtr->getId());
 
   for(usize cellIdx = 0; cellIdx < 3; cellIdx++)

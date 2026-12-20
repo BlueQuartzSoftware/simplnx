@@ -60,17 +60,22 @@ Result<> ComputeFeatureReferenceMisorientations::operator()()
   }
 
   std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  const usize totalVoxels = featureIdsArrayRef.getNumberOfTuples();
+  auto totalVoxelsResult = ResolveTupleCount(featureIdsArrayRef.getNumberOfTuples(), featureIdsArrayRef.getName());
+  if(totalVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(totalVoxelsResult));
+  }
+  const usize totalVoxels = totalVoxelsResult.value();
 
   // Either configured feature source supplies the same tuple count.
   usize totalFeatures = 0;
   if(featureAttrMatPtr != nullptr)
   {
-    totalFeatures = featureAttrMatPtr->getNumberOfTuples();
+    totalFeatures = RequireTupleCount(featureAttrMatPtr->getNumberOfTuples());
   }
   if(avgQuatsPtr != nullptr)
   {
-    totalFeatures = avgQuatsPtr->getNumberOfTuples();
+    totalFeatures = RequireTupleCount(avgQuatsPtr->getNumberOfTuples());
   }
   if(totalFeatures == 0)
   {
@@ -78,7 +83,12 @@ Result<> ComputeFeatureReferenceMisorientations::operator()()
   }
 
   // The local ensemble cache avoids cell-loop store access.
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   if(Result<> ioResult = crystalStructuresArrayRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures)); ioResult.invalid())
   {

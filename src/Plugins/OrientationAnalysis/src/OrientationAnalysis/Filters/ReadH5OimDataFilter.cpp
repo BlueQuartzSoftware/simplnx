@@ -196,7 +196,7 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
 
   // Create the Image Geometry and its attribute matrices.
   const CreateImageGeometryAction::DimensionType dims = {static_cast<usize>(reader->getXDimension()), static_cast<usize>(reader->getYDimension()), pSelectedScanNamesValue.scan_names.size()};
-  const ShapeType tupleDims = {dims[2], dims[1], dims[0]};
+  const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
   {
     CreateImageGeometryAction::SpacingType spacing = {reader->getXStep(), reader->getYStep(), pZSpacingValue};
 
@@ -211,7 +211,7 @@ IFilter::PreflightResult ReadH5OimDataFilter::preflightImpl(const DataStructure&
   }
 
   auto phases = reader->getPhaseVector();
-  std::vector<usize> ensembleTupleDims{phases.size() + 1};
+  const TupleShapeType ensembleTupleDims({phases.size() + 1});
   {
     auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(cellEnsembleAMPath, ensembleTupleDims);
     resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));

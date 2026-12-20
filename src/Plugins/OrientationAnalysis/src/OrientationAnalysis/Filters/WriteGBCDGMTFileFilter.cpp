@@ -123,8 +123,7 @@ IFilter::PreflightResult WriteGBCDGMTFileFilter::preflightImpl(const DataStructu
                                     pGBCDArrayPathValue.toString(), fmt::join(componentShape, ", ")))};
   }
 
-  const auto* crystalStructuresPtr = dataStructure.getDataAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
-  const usize numCrystalStructures = crystalStructuresPtr != nullptr ? crystalStructuresPtr->getNumberOfTuples() : 0;
+  const auto numCrystalStructures = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue).getNumberOfTuples();
   if(Result<> phaseResult = WriteGBCDGMTFile::ValidatePhaseOfInterest(pPhaseOfInterestValue, gbcd.getNumberOfTuples(), numCrystalStructures, pGBCDArrayPathValue, pCrystalStructuresArrayPathValue);
      phaseResult.invalid())
   {
