@@ -2,10 +2,12 @@
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
 #include "simplnx/DataStructure/AttributeMatrix.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
 #include <filesystem>
+#include <memory>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -91,6 +93,32 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Valid filter e
   DataPath smallIn100Group({constants::k_DataContainer});
   DataPath cellDataPath = smallIn100Group.createChildPath(constants::k_CellData).createChildPath(constants::k_IPFColors);
   TestElementArray<uint8>(cellDataPath);
+}
+
+TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Unresolved input cannot resize feature data", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter]")
+{
+  DataStructure data;
+  auto* features = AttributeMatrix::Create(data, "Features", TupleShapeType({1}));
+  REQUIRE(features != nullptr);
+  auto* sentinel = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Sentinel", {1}, {1}, features->getId());
+  REQUIRE(sentinel != nullptr);
+  (*sentinel)[0] = 42;
+  auto* ids = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "FeatureIds", {1}, {1});
+  REQUIRE(ids != nullptr);
+  (*ids)[0] = 2;
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  const CreateFeatureArrayFromElementArrayFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_SelectedCellArrayPath_Key, std::make_any<DataPath>(DataPath({"Pending"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CellFeatureAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Features"})));
+  args.insertOrAssign(CreateFeatureArrayFromElementArrayFilter::k_CreatedArrayName_Key, std::make_any<std::string>("Output"));
+  const auto result = filter.execute(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
+  REQUIRE(result.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+  REQUIRE(RequireTupleCount(features->getNumberOfTuples()) == 1);
+  REQUIRE(RequireTupleCount(sentinel->getNumberOfTuples()) == 1);
+  CHECK((*sentinel)[0] == 42);
 }
 
 TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-component consistent", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter][AnalyticalFixtures]")

@@ -11,6 +11,7 @@
 #include "simplnx/Filter/IParameter.hpp"
 #include "simplnx/Parameters/CalculatorParameter.hpp"
 #include "simplnx/Parameters/NumericTypeParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <utility>
@@ -1378,6 +1380,31 @@ TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Multi-word Array Names")
   }
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
+}
+
+TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Tuple extraction checks either known operand", "[SimplnxCore][ArrayCalculatorFilter]")
+{
+  DataStructure data;
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Known", {3}, {1}) != nullptr);
+  const ArrayCalculatorFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ArrayCalculatorFilter::k_CalculatedArray_Key, std::make_any<DataPath>(DataPath({"Result"})));
+  const auto preflight = [&](const std::string& equation) {
+    args.insertOrAssign(ArrayCalculatorFilter::k_CalculatorParameter_Key,
+                        std::make_any<CalculatorParameter::ValueType>(CalculatorParameter::ValueType{.m_selected_group = DataPath{}, .equation = equation, .m_units = CalculatorParameter::Radians}));
+    return filter.preflight(data, args);
+  };
+
+  const std::string expression = GENERATE("(Pending + Known)", "(Known + Pending)", "((Pending + 1) + Known)", "(Known + (1 + Pending))");
+  CAPTURE(expression);
+  const auto valid = preflight(expression + "[2, 0]");
+  SIMPLNX_RESULT_REQUIRE_VALID(valid.output_actions);
+  const auto invalid = preflight(expression + "[3, 0]");
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+  REQUIRE(invalid.output_actions.errors().front().code == static_cast<int32>(CalculatorErrorCode::TupleOutOfRange));
+  const auto deferred = preflight("(Pending + 1)[3, 0]");
+  SIMPLNX_RESULT_REQUIRE_VALID(deferred.output_actions);
 }
 
 TEST_CASE("SimplnxCore::ArrayCalculatorFilter: Sub-expression Tuple Component Extraction")

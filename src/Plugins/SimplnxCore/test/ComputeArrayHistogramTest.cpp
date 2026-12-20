@@ -8,6 +8,7 @@
 #include "simplnx/DataStructure/DataStore.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
@@ -914,6 +915,24 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogram: rejects nonnumeric masks", "[Simp
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
   REQUIRE(preflight.output_actions.errors().front().code == filter_parameter::constants::k_ValidateArrayTypeError);
   REQUIRE(preflight.output_actions.errors().front().message.find("Mask") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogram: Only a shared mask constrains input lengths", "[SimplnxCore][ComputeArrayHistogram]")
+{
+  DataStructure data;
+  REQUIRE(UInt8ArrayType::Create(data, "Mask", std::make_shared<unit_test::PendingDataStore<uint8>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "First", {3}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Second", {4}, {1}) != nullptr);
+  const ComputeArrayHistogramFilter filter;
+  auto args = C02HistogramArgs();
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({DataPath({"First"}), DataPath({"Second"})}));
+  const auto invalid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+  REQUIRE(invalid.output_actions.errors().front().code == -57207);
+
+  args.insertOrAssign(ComputeArrayHistogramFilter::k_UseMask_Key, std::make_any<bool>(false));
+  const auto valid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(valid.output_actions);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogram: preflight preserves mask tuple mismatch error", "[SimplnxCore][ComputeArrayHistogram]")

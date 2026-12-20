@@ -143,16 +143,12 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  // Validate the number of tuples in the arrays (if any) and the number of tuples in the input grid geometry (which is also the same
-  // as the output Vertex Geometry
-  if(!tupleCountArrays.empty())
+  for(const auto& selected : tupleCountArrays)
   {
-    const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(tupleCountArrays.front().path);
-    if(dataArray.getNumberOfTuples() != geomElementCount)
+    const auto& array = dataStructure.getDataRefAs<IDataArray>(selected.path);
+    if(auto result = ValidateCellTupleCount(geometry, pInputGeometryPathValue, array.getNumberOfTuples(), selected.path, -2006); result.invalid())
     {
-      return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
-                                                                                  " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArrayCount->value))};
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(result))};
     }
   }
 

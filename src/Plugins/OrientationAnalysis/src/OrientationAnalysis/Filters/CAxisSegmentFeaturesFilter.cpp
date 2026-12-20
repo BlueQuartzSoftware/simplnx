@@ -153,14 +153,9 @@ IFilter::PreflightResult CAxisSegmentFeaturesFilter::preflightImpl(const DataStr
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  // The cell arrays must have one tuple per geometry cell.
-  // The previous check only compares the selected arrays with each other.
-  const auto& quats = dataStructure.getDataRefAs<Float32ArrayType>(pQuatsArrayPathValue);
-  const auto quatsCount = quats.getNumberOfTuples();
-  if(quatsCount.has_value() && quatsCount->value != inputGridGeomPtr->getNumberOfCells())
+  if(auto cellResult = ValidateCellTupleCount(dataStructure, gridGeomPath, dataPaths, -652); cellResult.invalid())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-652, fmt::format("The selected cell arrays have {} tuples but the selected geometry '{}' has {} cells.", quatsCount->value,
-                                                                               gridGeomPath.toString(), inputGridGeomPtr->getNumberOfCells()))};
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
   }
 
   // Use the cell AttributeMatrix shape for FeatureIds.

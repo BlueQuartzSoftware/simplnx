@@ -475,9 +475,6 @@ Result<> PartitionGeometryDirect::partitionNodeBasedGeometry(const VertexStoreTy
     algStores.push_back(&maskArrayOpt->getDataStoreRef());
   }
 
-  ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0, RequireTupleCount(vertexListStore.getNumberOfTuples()));
-  dataAlg.requireStoresInMemory(algStores);
   // The validation pass propagates errors without adding shared mutable worker state.
   auto vertexListStoreTuplesResult = ResolveTupleCount(vertexListStore.getNumberOfTuples(), "vertex list");
   if(vertexListStoreTuplesResult.invalid())
@@ -502,6 +499,9 @@ Result<> PartitionGeometryDirect::partitionNodeBasedGeometry(const VertexStoreTy
       return ConvertResult(std::move(checked));
     }
   }
+  ParallelDataAlgorithm dataAlg;
+  dataAlg.setRange(0, vertexListStoreTuples);
+  dataAlg.requireStoresInMemory(algStores);
   dataAlg.execute(PartitionNodeBasedGeometryImpl(vertexListStore, partitionIdsStore, psImageGeom, m_InputValues->starting_feature_id, outOfBoundsValue, maskArrayOpt, m_ShouldCancel));
 
   return {};

@@ -401,7 +401,13 @@ Result<> WriteAbaqusCrystalPlasticity::operator()()
   const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getDataStoreRef();
   const auto& cellEulerAnglesRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_euler_angles_array_path).getDataStoreRef();
 
-  if(RequireTupleCount(featureIdsRef.getNumberOfTuples()) == 0)
+  auto cellCountResult = ResolveTupleCount(featureIdsRef.getNumberOfTuples(), "feature IDs");
+  if(cellCountResult.invalid())
+  {
+    return ConvertResult(std::move(cellCountResult));
+  }
+  const usize cellCount = cellCountResult.value();
+  if(cellCount == 0)
   {
     return MakeErrorResult(-12005, fmt::format("The feature IDs array '{}' is empty and has 0 tuples.", m_InputValues->feature_ids_array_path.toString()));
   }
@@ -434,12 +440,6 @@ Result<> WriteAbaqusCrystalPlasticity::operator()()
   grainData.orientations.resize(grainCount + 1, {0.0F, 0.0F, 0.0F});
   grainData.has_cells.resize(grainCount + 1, 0);
   const float64 angleScale = m_InputValues->write_euler_angles_in_degrees ? 180.0 / std::numbers::pi : 1.0;
-  auto cellCountResult = ResolveTupleCount(featureIdsRef.getNumberOfTuples(), "feature IDs");
-  if(cellCountResult.invalid())
-  {
-    return ConvertResult(std::move(cellCountResult));
-  }
-  const usize cellCount = cellCountResult.value();
   const usize chunkSize = std::min(abaqus_element_sets::k_ChunkSize, cellCount);
   std::vector<int32> featurePage(chunkSize);
   std::vector<int32> phasePage(chunkSize);
