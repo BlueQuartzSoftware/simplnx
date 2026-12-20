@@ -256,7 +256,7 @@ bool StringArray::empty() const
   return m_Strings->empty();
 }
 
-ShapeType StringArray::getTupleShape() const
+TupleShapeType StringArray::getTupleShape() const
 {
   return m_Strings->getTupleShape();
 }
@@ -266,9 +266,9 @@ ShapeType StringArray::getComponentShape() const
   return {1};
 }
 
-usize StringArray::getNumberOfTuples() const
+TupleCountType StringArray::getNumberOfTuples() const
 {
-  return size();
+  return m_Strings->getNumberOfTuples();
 }
 
 usize StringArray::getNumberOfComponents() const

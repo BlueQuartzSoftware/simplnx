@@ -2,6 +2,7 @@
 #include "simplnx/Common/Array.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Common/StoreCopyConfig.hpp"
+#include "simplnx/Common/TupleShapeType.hpp"
 #include "simplnx/Common/Types.hpp"
 #include "simplnx/Common/TypesUtility.hpp"
 #include "simplnx/Core/Application.hpp"
@@ -17,6 +18,7 @@
 #include "simplnx/DataStructure/Geometry/IGridGeometry.hpp"
 #include "simplnx/DataStructure/Geometry/ImageGeom.hpp"
 #include "simplnx/DataStructure/Geometry/RectGridGeom.hpp"
+#include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/IO/Generic/DataIOCollection.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataIOManager.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataStoreFormatResolver.hpp"
@@ -50,6 +52,13 @@
 
 using namespace nx::core;
 
+static_assert(std::is_same_v<decltype(std::declval<const IArray&>().getTupleShape()), TupleShapeType>);
+static_assert(std::is_same_v<decltype(std::declval<const IArray&>().getNumberOfTuples()), TupleCountType>);
+static_assert(std::is_same_v<decltype(std::declval<const AttributeMatrix&>().getShape()), const TupleShapeType&>);
+static_assert(std::is_same_v<decltype(std::declval<const AttributeMatrix&>().getNumberOfTuples()), TupleCountType>);
+static_assert(std::is_same_v<decltype(std::declval<const IDataArray&>().getTupleShape()), TupleShapeType>);
+static_assert(std::is_same_v<decltype(std::declval<const IDataArray&>().getNumberOfTuples()), TupleCountType>);
+
 TEST_CASE("DataArrayUtilities::ValidateFeatureIds checks every component", "[simplnx][DataArrayUtilities][FeatureIdsValidation]")
 {
   unit_test::LoadPlugins();
@@ -61,7 +70,7 @@ TEST_CASE("DataArrayUtilities::ValidateFeatureIds checks every component", "[sim
   CAPTURE(components, lastId, ignoreNegativeValues, useFeatureArray);
 
   DataStructure dataStructure;
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Features", ShapeType{2});
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}));
   REQUIRE(featureAmPtr != nullptr);
   const DataPath featureArrayPath({"Features", "Values"});
   auto featureStore = data_store_utilities::CreateDataStore<int32>(dataStructure, featureArrayPath, ShapeType{2}, ShapeType{1});
@@ -96,7 +105,7 @@ TEST_CASE("DataArrayUtilities::ValidateFeatureIds checks every component", "[sim
 TEST_CASE("DataArrayUtilities::ValidateFeatureIds handles exclusively negative labels", "[simplnx][DataArrayUtilities][FeatureIdsValidation]")
 {
   DataStructure data;
-  REQUIRE(AttributeMatrix::Create(data, "Features", ShapeType{0}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(data, "Features", TupleShapeType({0})) != nullptr);
   auto* labelsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(data, "Labels", {1}, {2});
   REQUIRE(labelsPtr != nullptr);
   (*labelsPtr)[0] = -2;
@@ -114,7 +123,7 @@ TEST_CASE("DataArrayUtilities::ValidateFeatureIds accepts empty arrays", "[simpl
 
   const usize components = GENERATE(usize{1}, usize{2});
   DataStructure dataStructure;
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Features", ShapeType{0}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({0})) != nullptr);
   auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, DataPath({"FeatureIds"}), ShapeType{0}, ShapeType{components});
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, "FeatureIds", store);
   REQUIRE(featureIdsPtr != nullptr);
@@ -178,7 +187,7 @@ TEST_CASE("DataArrayUtilities::ValidateCellTupleCount arrays", "[simplnx][DataAr
   imageGeomPtr->setDimensions({2, 3, 2});
   const DataPath geometryPath({"Image"});
   const usize tuples = GENERATE(usize{0}, usize{11}, usize{12}, usize{13});
-  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{tuples});
+  auto* otherAMPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({tuples}));
   REQUIRE(otherAMPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{tuples}, ShapeType{2}, 0), otherAMPtr->getId()) != nullptr);
   auto* stringsPtr = StringArray::Create(dataStructure, "Strings");
@@ -228,7 +237,7 @@ TEST_CASE("DataArrayUtilities::IsChildOfAttributeMatrix", "[simplnx][DataArrayUt
   auto* secondParentPtr = DataGroup::Create(dataStructure, "Second Parent");
   REQUIRE(firstParentPtr != nullptr);
   REQUIRE(secondParentPtr != nullptr);
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", ShapeType{1}, firstParentPtr->getId());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1}), firstParentPtr->getId());
   REQUIRE(attributeMatrixPtr != nullptr);
   auto* childPtr = Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 0), attributeMatrixPtr->getId());
   REQUIRE(childPtr != nullptr);
@@ -241,7 +250,7 @@ TEST_CASE("DataArrayUtilities::IsChildOfAttributeMatrix", "[simplnx][DataArrayUt
 
   SECTION("DataArray in a sibling Attribute Matrix")
   {
-    auto* siblingPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{1}, firstParentPtr->getId());
+    auto* siblingPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({1}), firstParentPtr->getId());
     REQUIRE(siblingPtr != nullptr);
     auto* siblingChildPtr = Int32ArrayType::Create(dataStructure, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 0), siblingPtr->getId());
     REQUIRE(siblingChildPtr != nullptr);
@@ -287,14 +296,14 @@ TEST_CASE("DataArrayUtilities::Geometry attribute matrix validation", "[simplnx]
   }
   REQUIRE(gridGeomPtr != nullptr);
   const ShapeType shape{1, 2, 2};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, gridGeomPtr->getId());
-  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other", shape, gridGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), gridGeomPtr->getId());
+  auto* otherPtr = AttributeMatrix::Create(dataStructure, "Other", TupleShapeType::FromStorage(shape), gridGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   REQUIRE(otherPtr != nullptr);
   gridGeomPtr->setCellData(*cellsPtr);
   auto* groupPtr = DataGroup::Create(dataStructure, "Elsewhere");
   REQUIRE(groupPtr != nullptr);
-  auto* nestedPtr = AttributeMatrix::Create(dataStructure, "Features", shape, groupPtr->getId());
+  auto* nestedPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType::FromStorage(shape), groupPtr->getId());
   REQUIRE(nestedPtr != nullptr);
   const DataPath cellPath({"Geometry", "Cells"});
   const DataPath arrayPath = cellPath.createChildPath("Ids");
@@ -464,7 +473,7 @@ TEST_CASE("DataArrayCreation")
 
   using DataStoreType = nx::core::DataStore<int32_t>;
   DataStoreType dataArray = DataStoreType(nx::core::ShapeType{0}, nx::core::ShapeType{2}, 0);
-  size_t numTuples = dataArray.getNumberOfTuples();
+  size_t numTuples = RequireTupleCount(dataArray.getNumberOfTuples());
   REQUIRE(numTuples == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -548,7 +557,7 @@ TEMPLATE_TEST_CASE("DataArray deepCopy preserves resident initialization", "[sim
   const std::optional<TestType> initValue = GENERATE(std::optional<TestType>{TestType{1}}, std::optional<TestType>{});
   CAPTURE(initValue.has_value());
 
-  auto* sourceAMPtr = AttributeMatrix::Create(dataStructure, "Source", {1});
+  auto* sourceAMPtr = AttributeMatrix::Create(dataStructure, "Source", TupleShapeType({1}));
   REQUIRE(sourceAMPtr != nullptr);
   auto sourceStore = std::make_shared<DataStore<TestType>>(ShapeType{1}, ShapeType{2}, initValue);
   sourceStore->setValue(0, TestType{0});
@@ -577,7 +586,7 @@ TEMPLATE_TEST_CASE("DataArray deepCopy preserves resident initialization", "[sim
     CHECK(copyArrayPtr->getDataStoreRef().getValue(valueIndex) == expectedGrowthValue);
   }
 
-  CHECK(sourceArrayPtr->getNumberOfTuples() == 1);
+  CHECK(RequireTupleCount(sourceArrayPtr->getNumberOfTuples()) == 1);
   CHECK(sourceArrayPtr->getDataStoreRef().getValue(0) == TestType{0});
   CHECK(sourceArrayPtr->getDataStoreRef().getValue(1) == TestType{1});
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -610,13 +619,13 @@ TEST_CASE("DataArray deepCopy preserves signed initialization and destination be
   {
     CHECK(copyArrayPtr->getDataStoreRef().getValue(valueIndex) == expectedValues[valueIndex]);
   }
-  CHECK(sourceArrayPtr->getNumberOfTuples() == 1);
+  CHECK(RequireTupleCount(sourceArrayPtr->getNumberOfTuples()) == 1);
   CHECK(sourceArrayPtr->getDataStoreRef().getValue(0) == 7);
 
   auto collision = sourceArrayPtr->deepCopy(copyPath);
   CHECK(collision == nullptr);
   CHECK(dataStructure.getDataAs<DataArray<int32>>(copyPath) == copyArrayPtr);
-  CHECK(copyArrayPtr->getNumberOfTuples() == 4);
+  CHECK(RequireTupleCount(copyArrayPtr->getNumberOfTuples()) == 4);
   for(usize valueIndex = 0; valueIndex < expectedValues.size(); ++valueIndex)
   {
     CHECK(copyArrayPtr->getDataStoreRef().getValue(valueIndex) == expectedValues[valueIndex]);
@@ -646,10 +655,10 @@ TEST_CASE("DataArray deepCopy preserves Empty store metadata", "[simplnx][DataAr
   REQUIRE(copyEmptyStorePtr != nullptr);
   CHECK(copyEmptyStorePtr->getStoreType() == IDataStore::StoreType::Empty);
   CHECK(copyEmptyStorePtr->getPlannedStoreType() == IDataStore::StoreType::InMemory);
-  CHECK(copyEmptyStorePtr->getTupleShape() == ShapeType{1});
+  CHECK(copyEmptyStorePtr->getTupleShape().copyDimensions() == ShapeType{1});
   CHECK(copyEmptyStorePtr->getComponentShape() == ShapeType{2});
   CHECK(copyEmptyStorePtr->getDataFormat().empty());
-  CHECK(copyEmptyStorePtr->getTupleShape() == sourceEmptyStorePtr->getTupleShape());
+  CHECK(copyEmptyStorePtr->getTupleShape().copyDimensions() == sourceEmptyStorePtr->getTupleShape().copyDimensions());
   CHECK(copyEmptyStorePtr->getComponentShape() == sourceEmptyStorePtr->getComponentShape());
   CHECK(copyEmptyStorePtr->getDataFormat() == sourceEmptyStorePtr->getDataFormat());
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -744,8 +753,8 @@ namespace
 std::vector<std::vector<int32>> AllLists(const ListStore<int32>& store)
 {
   std::vector<std::vector<int32>> lists;
-  lists.reserve(store.getNumberOfTuples());
-  for(usize i = 0; i < store.getNumberOfTuples(); ++i)
+  lists.reserve(RequireTupleCount(store.getNumberOfTuples()));
+  for(usize i = 0; i < RequireTupleCount(store.getNumberOfTuples()); ++i)
   {
     lists.push_back(store.getList(static_cast<int32>(i)));
   }
@@ -838,9 +847,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 
     const Result<> resizeResult = dataStore.resizeTuples(ShapeType{4});
     REQUIRE(resizeResult.valid());
-    REQUIRE(dataStore.getTupleShape() == ShapeType{4});
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == ShapeType{4});
     REQUIRE(dataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(dataStore.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 4);
     REQUIRE(dataStore.getNumberOfComponents() == 2);
     REQUIRE(dataStore.getSize() == 8);
 
@@ -854,17 +863,17 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
   SECTION("zero-sized initialized storage grows to initialized values")
   {
     DataStore<int32> dataStore(ShapeType{0}, ShapeType{2}, 7);
-    REQUIRE(dataStore.getTupleShape() == ShapeType{0});
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == ShapeType{0});
     REQUIRE(dataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(dataStore.getNumberOfTuples() == 0);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 0);
     REQUIRE(dataStore.getNumberOfComponents() == 2);
     REQUIRE(dataStore.getSize() == 0);
 
     const Result<> resizeResult = dataStore.resizeTuples(ShapeType{2});
     REQUIRE(resizeResult.valid());
-    REQUIRE(dataStore.getTupleShape() == ShapeType{2});
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(dataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(dataStore.getNumberOfTuples() == 2);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 2);
     REQUIRE(dataStore.getNumberOfComponents() == 2);
     REQUIRE(dataStore.getSize() == 4);
 
@@ -885,9 +894,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
     }
 
     DataStore<int32> copiedDataStore(sourceDataStore);
-    REQUIRE(copiedDataStore.getTupleShape() == ShapeType{2});
+    REQUIRE(copiedDataStore.getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(copiedDataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(copiedDataStore.getNumberOfTuples() == 2);
+    REQUIRE(RequireTupleCount(copiedDataStore.getNumberOfTuples()) == 2);
     REQUIRE(copiedDataStore.getNumberOfComponents() == 2);
     REQUIRE(copiedDataStore.getSize() == 4);
     REQUIRE(copiedDataStore.data() != sourceDataStore.data());
@@ -906,9 +915,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 
     const Result<> resizeResult = copiedDataStore.resizeTuples(ShapeType{3});
     REQUIRE(resizeResult.valid());
-    REQUIRE(copiedDataStore.getTupleShape() == ShapeType{3});
+    REQUIRE(copiedDataStore.getTupleShape().copyDimensions() == ShapeType{3});
     REQUIRE(copiedDataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(copiedDataStore.getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(copiedDataStore.getNumberOfTuples()) == 3);
     REQUIRE(copiedDataStore.getNumberOfComponents() == 2);
     REQUIRE(copiedDataStore.getSize() == 6);
     const std::array<int32, 6> expectedCopiedValues = {10, 11, 20, 21, 7, 7};
@@ -917,9 +926,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
       REQUIRE(copiedDataStore[valueIndex] == expectedCopiedValues[valueIndex]);
     }
 
-    REQUIRE(sourceDataStore.getTupleShape() == ShapeType{2});
+    REQUIRE(sourceDataStore.getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(sourceDataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(sourceDataStore.getNumberOfTuples() == 2);
+    REQUIRE(RequireTupleCount(sourceDataStore.getNumberOfTuples()) == 2);
     REQUIRE(sourceDataStore.getNumberOfComponents() == 2);
     REQUIRE(sourceDataStore.getSize() == 4);
     for(usize valueIndex = 0; valueIndex < changedSourceValues.size(); ++valueIndex)
@@ -948,9 +957,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 
     const Result<> resizeResult = dataStore.resizeTuples(ShapeType{3});
     REQUIRE(resizeResult.valid());
-    REQUIRE(dataStore.getTupleShape() == ShapeType{3});
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == ShapeType{3});
     REQUIRE(dataStore.getComponentShape() == ShapeType{2});
-    REQUIRE(dataStore.getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 3);
     REQUIRE(dataStore.getNumberOfComponents() == 2);
     REQUIRE(dataStore.getSize() == 6);
     const std::array<int32, 6> expectedValues = {31, 32, 33, 34, GetMudflap<int32>(), GetMudflap<int32>()};
@@ -972,9 +981,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 
     const Result<> resizeResult = dataStore.resizeTuples(ShapeType{2, 2});
     REQUIRE(resizeResult.valid());
-    REQUIRE(dataStore.getTupleShape() == ShapeType{2, 2});
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == ShapeType{2, 2});
     REQUIRE(dataStore.getComponentShape() == ShapeType{1});
-    REQUIRE(dataStore.getNumberOfTuples() == 4);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 4);
     REQUIRE(dataStore.getNumberOfComponents() == 1);
     REQUIRE(dataStore.getSize() == 4);
     REQUIRE(dataStore.data() == originalDataPtr);
@@ -993,9 +1002,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
       dataStore[valueIndex] = expectedValues[valueIndex];
     }
     const int32* const originalDataPtr = dataStore.data();
-    const ShapeType originalTupleShape = dataStore.getTupleShape();
+    const ShapeType originalTupleShape = dataStore.getTupleShape().copyDimensions();
     const ShapeType originalComponentShape = dataStore.getComponentShape();
-    const usize originalTupleCount = dataStore.getNumberOfTuples();
+    const usize originalTupleCount = RequireTupleCount(dataStore.getNumberOfTuples());
     const usize originalComponentCount = dataStore.getNumberOfComponents();
     const usize originalSize = dataStore.getSize();
     // The element count fits usize, but its int32 byte count does not. The store rejects the byte count before requesting memory.
@@ -1007,9 +1016,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
     REQUIRE(resizeResult.errors()[0].code == -6035);
     REQUIRE(resizeResult.errors()[0].message.find("byte count") != std::string::npos);
     REQUIRE(dataStore.data() == originalDataPtr);
-    REQUIRE(dataStore.getTupleShape() == originalTupleShape);
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == originalTupleShape);
     REQUIRE(dataStore.getComponentShape() == originalComponentShape);
-    REQUIRE(dataStore.getNumberOfTuples() == originalTupleCount);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == originalTupleCount);
     REQUIRE(dataStore.getNumberOfComponents() == originalComponentCount);
     REQUIRE(dataStore.getSize() == originalSize);
     for(usize valueIndex = 0; valueIndex < expectedValues.size(); ++valueIndex)
@@ -1027,9 +1036,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
       dataStore[valueIndex] = expectedValues[valueIndex];
     }
     const int32* const originalDataPtr = dataStore.data();
-    const ShapeType originalTupleShape = dataStore.getTupleShape();
+    const ShapeType originalTupleShape = dataStore.getTupleShape().copyDimensions();
     const ShapeType originalComponentShape = dataStore.getComponentShape();
-    const usize originalTupleCount = dataStore.getNumberOfTuples();
+    const usize originalTupleCount = RequireTupleCount(dataStore.getNumberOfTuples());
     const usize originalComponentCount = dataStore.getNumberOfComponents();
     const usize originalSize = dataStore.getSize();
     const Result<> resizeResult = dataStore.resizeTuples(ShapeType{(std::numeric_limits<usize>::max)(), 2});
@@ -1038,9 +1047,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
     REQUIRE(resizeResult.errors()[0].code == -6035);
     REQUIRE(resizeResult.errors()[0].message.find("tuple count") != std::string::npos);
     REQUIRE(dataStore.data() == originalDataPtr);
-    REQUIRE(dataStore.getTupleShape() == originalTupleShape);
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == originalTupleShape);
     REQUIRE(dataStore.getComponentShape() == originalComponentShape);
-    REQUIRE(dataStore.getNumberOfTuples() == originalTupleCount);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == originalTupleCount);
     REQUIRE(dataStore.getNumberOfComponents() == originalComponentCount);
     REQUIRE(dataStore.getSize() == originalSize);
     for(usize valueIndex = 0; valueIndex < expectedValues.size(); ++valueIndex)
@@ -1058,9 +1067,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
       dataStore[valueIndex] = expectedValues[valueIndex];
     }
     const int32* const originalDataPtr = dataStore.data();
-    const ShapeType originalTupleShape = dataStore.getTupleShape();
+    const ShapeType originalTupleShape = dataStore.getTupleShape().copyDimensions();
     const ShapeType originalComponentShape = dataStore.getComponentShape();
-    const usize originalTupleCount = dataStore.getNumberOfTuples();
+    const usize originalTupleCount = RequireTupleCount(dataStore.getNumberOfTuples());
     const usize originalComponentCount = dataStore.getNumberOfComponents();
     const usize originalSize = dataStore.getSize();
     // The tuple count fits usize, but multiplying by two components reaches the element-count overflow branch.
@@ -1070,9 +1079,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
     REQUIRE(resizeResult.errors()[0].code == -6035);
     REQUIRE(resizeResult.errors()[0].message.find("element count") != std::string::npos);
     REQUIRE(dataStore.data() == originalDataPtr);
-    REQUIRE(dataStore.getTupleShape() == originalTupleShape);
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == originalTupleShape);
     REQUIRE(dataStore.getComponentShape() == originalComponentShape);
-    REQUIRE(dataStore.getNumberOfTuples() == originalTupleCount);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == originalTupleCount);
     REQUIRE(dataStore.getNumberOfComponents() == originalComponentCount);
     REQUIRE(dataStore.getSize() == originalSize);
     for(usize valueIndex = 0; valueIndex < expectedValues.size(); ++valueIndex)
@@ -1097,9 +1106,9 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 
     const Result<> resizeResult = dataStore.resizeTuples(zeroTupleShape);
     SIMPLNX_RESULT_REQUIRE_VALID(resizeResult);
-    REQUIRE(dataStore.getTupleShape() == zeroTupleShape);
+    REQUIRE(dataStore.getTupleShape().copyDimensions() == zeroTupleShape);
     REQUIRE(dataStore.getComponentShape() == ShapeType{1});
-    REQUIRE(dataStore.getNumberOfTuples() == 0);
+    REQUIRE(RequireTupleCount(dataStore.getNumberOfTuples()) == 0);
     REQUIRE(dataStore.getNumberOfComponents() == 1);
     REQUIRE(dataStore.getSize() == 0);
   }
@@ -1108,7 +1117,7 @@ TEST_CASE("DataStore allocation contract", "[simplnx][DataStore]")
 TEST_CASE("DataStore caller-owned extent buffers preserve values and validate before writing", "[simplnx][DataStore]")
 {
   DataStore<int32> dataStore(ShapeType{2, 3, 4}, ShapeType{2}, 0);
-  for(usize tupleIndex = 0; tupleIndex < dataStore.getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(dataStore.getNumberOfTuples()); ++tupleIndex)
   {
     dataStore[tupleIndex * 2] = static_cast<int32>(tupleIndex * 10);
     dataStore[tupleIndex * 2 + 1] = static_cast<int32>(tupleIndex * 10 + 1);
@@ -1182,7 +1191,7 @@ TEST_CASE("DataStore::writeExtent rejects unsupported rank instead of silently s
 TEST_CASE("AttributeMatrix::resizeTuples reports the failing child", "[AttributeMatrix]")
 {
   DataStructure dataStructure;
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "AM", ShapeType{4});
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "AM", TupleShapeType({4}));
   REQUIRE(attributeMatrixPtr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "first", ShapeType{4}, ShapeType{1}, attributeMatrixPtr->getId()) != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "second", ShapeType{4}, ShapeType{1}, attributeMatrixPtr->getId()) != nullptr);
@@ -1203,7 +1212,7 @@ TEST_CASE("AttributeMatrix::resizeTuples reports the failing child", "[Attribute
 
   REQUIRE(result.invalid());
   REQUIRE(result.errors()[0].message.find(badName) != std::string::npos);
-  REQUIRE(goodPtr->getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(goodPtr->getNumberOfTuples()) == 8);
 }
 
 TEST_CASE("Copy DataStore", "DataArray")
@@ -1931,7 +1940,7 @@ TEMPLATE_TEST_CASE("Numeric store copies honor explicit memory and preserve inde
     auto* destinationPtr = dynamic_cast<AbstractDataStore<TestType>*>(destinationBase.get());
     REQUIRE(destinationPtr != nullptr);
     REQUIRE(destinationPtr->getStoreType() == IDataStore::StoreType::InMemory);
-    REQUIRE(destinationPtr->getTupleShape() == ShapeType{2, 3});
+    REQUIRE(destinationPtr->getTupleShape().copyDimensions() == ShapeType{2, 3});
     REQUIRE(destinationPtr->getComponentShape() == ShapeType{2});
     for(usize index = 0; index < 12; ++index)
     {
@@ -1948,7 +1957,7 @@ TEMPLATE_TEST_CASE("Numeric store copies honor explicit memory and preserve inde
     REQUIRE(copiedPlaceholder->getStoreType() == IDataStore::StoreType::Empty);
     REQUIRE(copiedPlaceholder->getPlannedStoreType() == IDataStore::StoreType::InMemory);
     REQUIRE(copiedPlaceholder->getDataFormat().empty());
-    REQUIRE(copiedPlaceholder->getTupleShape() == ShapeType{2, 3});
+    REQUIRE(copiedPlaceholder->getTupleShape().copyDimensions() == ShapeType{2, 3});
     REQUIRE(copiedPlaceholder->getComponentShape() == ShapeType{2});
   }
 }
@@ -2350,33 +2359,33 @@ TEST_CASE("StorageFormatPlan: planned helpers preserve scalar and zero-dimension
 
   auto emptyTupleResult = data_store_utilities::CreatePlannedDataStore<uint64>(dataStructure, emptyTuplePath, ShapeType{}, ShapeType{3}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(emptyTupleResult);
-  REQUIRE(emptyTupleResult.value()->getTupleShape().empty());
+  REQUIRE(emptyTupleResult.value()->getTupleShape().copyDimensions().empty());
   REQUIRE(emptyTupleResult.value()->getComponentShape() == ShapeType{3});
-  REQUIRE(emptyTupleResult.value()->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(emptyTupleResult.value()->getNumberOfTuples()) == 1);
   REQUIRE(emptyTupleResult.value()->getNumberOfComponents() == 3);
   REQUIRE(emptyTupleResult.value()->getSize() == 3);
 
   auto emptyComponentResult = DataArray<uint64>::CreatePlanned(dataStructure, emptyComponentPath.getTargetName(), ShapeType{3}, ShapeType{}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(emptyComponentResult);
-  REQUIRE(emptyComponentResult.value()->getTupleShape() == ShapeType{3});
+  REQUIRE(emptyComponentResult.value()->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(emptyComponentResult.value()->getComponentShape().empty());
-  REQUIRE(emptyComponentResult.value()->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(emptyComponentResult.value()->getNumberOfTuples()) == 3);
   REQUIRE(emptyComponentResult.value()->getNumberOfComponents() == 1);
   REQUIRE(emptyComponentResult.value()->getSize() == 3);
 
   auto scalarResult = data_store_utilities::CreatePlannedDataStore<uint64>(dataStructure, scalarPath, ShapeType{}, ShapeType{}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(scalarResult);
-  REQUIRE(scalarResult.value()->getTupleShape().empty());
+  REQUIRE(scalarResult.value()->getTupleShape().copyDimensions().empty());
   REQUIRE(scalarResult.value()->getComponentShape().empty());
-  REQUIRE(scalarResult.value()->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(scalarResult.value()->getNumberOfTuples()) == 1);
   REQUIRE(scalarResult.value()->getNumberOfComponents() == 1);
   REQUIRE(scalarResult.value()->getSize() == 1);
 
   auto zeroDimensionResult = DataArray<uint64>::CreatePlanned(dataStructure, zeroDimensionPath.getTargetName(), ShapeType{3, 0}, ShapeType{2}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(zeroDimensionResult);
-  REQUIRE(zeroDimensionResult.value()->getTupleShape() == ShapeType{3, 0});
+  REQUIRE(zeroDimensionResult.value()->getTupleShape().copyDimensions() == ShapeType{3, 0});
   REQUIRE(zeroDimensionResult.value()->getComponentShape() == ShapeType{2});
-  REQUIRE(zeroDimensionResult.value()->getNumberOfTuples() == 0);
+  REQUIRE(RequireTupleCount(zeroDimensionResult.value()->getNumberOfTuples()) == 0);
   REQUIRE(zeroDimensionResult.value()->getNumberOfComponents() == 2);
   REQUIRE(zeroDimensionResult.value()->getSize() == 0);
 
@@ -2405,7 +2414,7 @@ TEST_CASE("StorageFormatPlan: value stores retain populated scalar shape semanti
   auto store = data_store_utilities::CreateDataStore<uint64>(dataStructure, valuePath, ShapeType{3}, ShapeType{});
 
   REQUIRE(store != nullptr);
-  REQUIRE(store->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(store->getNumberOfTuples()) == 3);
   REQUIRE(store->getNumberOfComponents() == 1);
   REQUIRE(store->getSize() == 3);
   REQUIRE(resolver->paths == std::vector<DataPath>{valuePath});
@@ -2431,9 +2440,9 @@ TEST_CASE("StorageFormatPlan: scalar-shape metadata copy retains identity-produc
   REQUIRE(resolver->bytes == std::vector<uint64>{3 * sizeof(uint64)});
   const auto* copiedArrayPtr = dataStructure.getDataAs<DataArray<uint64>>(copyPath);
   REQUIRE(copiedArrayPtr != nullptr);
-  REQUIRE(copiedArrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(copiedArrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(copiedArrayPtr->getComponentShape().empty());
-  REQUIRE(copiedArrayPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(copiedArrayPtr->getNumberOfTuples()) == 3);
   REQUIRE(copiedArrayPtr->getNumberOfComponents() == 1);
   REQUIRE(copiedArrayPtr->getSize() == 3);
 }
@@ -2601,7 +2610,7 @@ TEST_CASE("Store copies preserve empty shapes and reject overflow before allocat
   auto probe = std::make_shared<StoreCopyProbe>();
   ProbedCopyStore noTuples({0, 7}, {3}, probe);
   auto emptyCopy = noTuples.deepCopy("");
-  REQUIRE(emptyCopy->getTupleShape() == ShapeType{0, 7});
+  REQUIRE(emptyCopy->getTupleShape().copyDimensions() == ShapeType{0, 7});
   REQUIRE(probe->read_sizes.empty());
   REQUIRE_THROWS_AS(CalculateStoreCopyBytes({std::numeric_limits<usize>::max(), 2}, {1}, 1), std::runtime_error);
   REQUIRE_THROWS_AS(CalculateStoreCopyBytes({std::numeric_limits<usize>::max()}, {2}, 1), std::runtime_error);
@@ -2617,7 +2626,7 @@ TEST_CASE("List and string store copies own independent values and preserve plac
     lists.setList(0, std::vector<int32>{4, 8});
     lists.setList(3, std::vector<int32>{12});
     auto listCopy = lists.deepCopy(format);
-    REQUIRE(listCopy->getTupleShape() == ShapeType{2, 2});
+    REQUIRE(listCopy->getTupleShape().copyDimensions() == ShapeType{2, 2});
     REQUIRE(listCopy->getList(0) == std::vector<int32>{4, 8});
     listCopy->setList(0, std::vector<int32>{99});
     REQUIRE(lists.getList(0) == std::vector<int32>{4, 8});
@@ -2626,11 +2635,11 @@ TEST_CASE("List and string store copies own independent values and preserve plac
     EmptyListStore<int32> emptyLists({2, 2});
     auto emptyListCopy = emptyLists.deepCopy(format);
     REQUIRE(dynamic_cast<EmptyListStore<int32>*>(emptyListCopy.get()) != nullptr);
-    REQUIRE(emptyListCopy->getTupleShape() == ShapeType{2, 2});
+    REQUIRE(emptyListCopy->getTupleShape().copyDimensions() == ShapeType{2, 2});
 
     StringStore strings({"alpha", "beta", "gamma", "delta"}, {2, 2});
     auto stringCopy = strings.deepCopy(format);
-    REQUIRE(stringCopy->getTupleShape() == ShapeType{2, 2});
+    REQUIRE(stringCopy->getTupleShape().copyDimensions() == ShapeType{2, 2});
     stringCopy->setValue(0, "changed");
     REQUIRE(strings.getValue(0) == "alpha");
     strings.setValue(1, "source changed");
@@ -2715,7 +2724,7 @@ TEST_CASE("NeighborList missing destination paths preserve the original store", 
     REQUIRE(destinationPtr->getStore() == originalStore);
     REQUIRE(destinationPtr->eraseTuples({1}) == NeighborList<int32>::k_MissingCopyDestinationError);
     REQUIRE(destinationPtr->getStore() == originalStore);
-    REQUIRE(destinationPtr->getNumberOfTuples() == 3);
+    REQUIRE(RequireTupleCount(destinationPtr->getNumberOfTuples()) == 3);
     REQUIRE(destinationPtr->getStore()->getList(0) == std::vector<int32>{7, 9});
     REQUIRE(destinationPtr->eraseTuples({}) == 0);
   }
@@ -2750,7 +2759,7 @@ TEST_CASE("Large metadata array copies resolve exact logical bytes without alloc
     REQUIRE(copiedArrayPtr->getIDataStore()->getStoreType() == IDataStore::StoreType::Empty);
     REQUIRE(copiedArrayPtr->getIDataStore()->getPlannedStoreType() == IDataStore::StoreType::InMemory);
     REQUIRE(copiedArrayPtr->getIDataStore()->getDataFormat().empty());
-    REQUIRE(copiedArrayPtr->getTupleShape() == tupleShape);
+    REQUIRE(copiedArrayPtr->getTupleShape().copyDimensions() == tupleShape);
     REQUIRE(copiedArrayPtr->getComponentShape() == componentShape);
     REQUIRE_THROWS_AS(copiedArrayPtr->getDataStoreRef().getValue(0), std::runtime_error);
     REQUIRE(sourceStore->getDataFormat().empty());
@@ -2889,7 +2898,7 @@ TEST_CASE("Numeric placeholders retain initialization through copy and move", "[
     REQUIRE(typedCopyPtr != nullptr);
     CHECK(typedCopyPtr->getStoreType() == IDataStore::StoreType::Empty);
     CHECK(typedCopyPtr->getPlannedStoreType() == IDataStore::StoreType::InMemory);
-    CHECK(typedCopyPtr->getTupleShape() == ShapeType{8});
+    CHECK(typedCopyPtr->getTupleShape().copyDimensions() == ShapeType{8});
     CHECK(typedCopyPtr->getComponentShape() == ShapeType{2});
     CHECK(typedCopyPtr->getInitValue() == initial);
     CHECK(typedCopyPtr->getDataFormat().empty());
@@ -3004,7 +3013,7 @@ TEST_CASE("simplnx::Array exemplar comparison accepts matching arrays and option
   const DataPath computedPath({"Computed"});
   for(const auto& path : {referencePath, computedPath})
   {
-    const auto* matrixPtr = AttributeMatrix::Create(data, path.getTargetName(), {1});
+    const auto* matrixPtr = AttributeMatrix::Create(data, path.getTargetName(), TupleShapeType({1}));
     REQUIRE(matrixPtr != nullptr);
     const auto parent = matrixPtr->getId();
     REQUIRE(Int32ArrayType::Create(data, "Count", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), parent) != nullptr);
@@ -3024,8 +3033,8 @@ TEST_CASE("simplnx::Array exemplar comparison accepts matching arrays and option
 TEST_CASE("simplnx::Array exemplar comparison detects mismatched array categories", "[simplnx][ArrayExemplarComparison][!shouldfail]")
 {
   DataStructure data;
-  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", {1});
-  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", {1});
+  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", TupleShapeType({1}));
+  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", TupleShapeType({1}));
   REQUIRE(referencePtr != nullptr);
   REQUIRE(computedPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), referencePtr->getId()) != nullptr);
@@ -3036,8 +3045,8 @@ TEST_CASE("simplnx::Array exemplar comparison detects mismatched array categorie
 TEST_CASE("simplnx::Array exemplar comparison detects mismatched numeric types", "[simplnx][ArrayExemplarComparison][!shouldfail]")
 {
   DataStructure data;
-  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", {1});
-  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", {1});
+  const auto* referencePtr = AttributeMatrix::Create(data, "Reference", TupleShapeType({1}));
+  const auto* computedPtr = AttributeMatrix::Create(data, "Computed", TupleShapeType({1}));
   REQUIRE(referencePtr != nullptr);
   REQUIRE(computedPtr != nullptr);
   REQUIRE(Int32ArrayType::Create(data, "Values", std::make_shared<DataStore<int32>>(ShapeType{1}, ShapeType{1}, 7), referencePtr->getId()) != nullptr);

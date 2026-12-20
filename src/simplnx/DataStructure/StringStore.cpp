@@ -14,38 +14,33 @@
 namespace nx::core
 {
 StringStore::StringStore(const ShapeType& tupleShape)
-: m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
-, m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>()))
-, m_Data(m_NumTuples)
+: m_TupleShape(TupleShapeType::FromStorage(tupleShape))
+, m_Data(RequireTupleCount(m_TupleShape.getNumberOfTuples()))
 {
 }
 
 StringStore::StringStore(std::vector<std::string> strings, const ShapeType& tupleShape)
-: m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
-, m_NumTuples(strings.size())
+: m_TupleShape(TupleShapeType::Scalar())
 , m_Data(std::move(strings))
 {
-  // An unchecked product can wrap to the string count, so check for overflow first.
-  const Result<usize> countResult = ComputeDimensionProduct(tupleShape, "StringStore tuple shape");
-  if(countResult.invalid())
+  // Preserve the constructor's invalid_argument contract for overflowing extents.
+  try
   {
-    throw std::invalid_argument(fmt::format("StringStore: {}", countResult.errors().front().message));
+    m_TupleShape = TupleShapeType::FromStorage(tupleShape);
+  } catch(const std::overflow_error& error)
+  {
+    throw std::invalid_argument(fmt::format("StringStore: {}", error.what()));
   }
-  const usize count = countResult.value();
-  if(count != m_NumTuples)
+  const usize count = RequireTupleCount(m_TupleShape.getNumberOfTuples());
+  if(count != m_Data.size())
   {
-    throw std::invalid_argument(fmt::format("StringStore: tuple shape [{}] holds {} tuples, but the string count is {}", fmt::join(tupleShape, ", "), count, m_NumTuples));
+    throw std::invalid_argument(fmt::format("StringStore: tuple shape [{}] holds {} tuples, but the string count is {}", fmt::join(tupleShape, ", "), count, m_Data.size()));
   }
 }
 
 StringStore::~StringStore() = default;
 
-usize StringStore::getNumberOfTuples() const
-{
-  return m_NumTuples;
-}
-
-const ShapeType& StringStore::getTupleShape() const
+const TupleShapeType& StringStore::getTupleShape() const
 {
   return m_TupleShape;
 }
@@ -54,11 +49,10 @@ Result<> StringStore::resizeTuples(const ShapeType& tupleShape)
 {
   try
   {
-    ShapeType newTupleShape = tupleShape;
-    const usize numTuples = std::accumulate(newTupleShape.cbegin(), newTupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
+    auto newTupleShape = TupleShapeType::FromStorage(tupleShape);
+    const usize numTuples = RequireTupleCount(newTupleShape.getNumberOfTuples());
     m_Data.resize(numTuples);
     m_TupleShape = std::move(newTupleShape);
-    m_NumTuples = numTuples;
   } catch(const std::exception& exception)
   {
     return MakeErrorResult(-6035, fmt::format("StringStore resize to shape [{}] failed: {}", fmt::join(tupleShape, ", "), exception.what()));
@@ -68,12 +62,12 @@ Result<> StringStore::resizeTuples(const ShapeType& tupleShape)
 
 usize StringStore::size() const
 {
-  return m_NumTuples;
+  return RequireTupleCount(m_TupleShape.getNumberOfTuples());
 }
 
 bool StringStore::empty() const
 {
-  return m_NumTuples == 0;
+  return size() == 0;
 }
 
 StringStore::reference StringStore::operator[](usize index)
@@ -107,7 +101,7 @@ std::unique_ptr<AbstractStringStore> StringStore::deepCopy(const std::string& de
 StringStore& StringStore::operator=(const std::vector<std::string>& values)
 {
   m_Data = values;
-  m_TupleShape = ShapeType{values.size()};
+  m_TupleShape = TupleShapeType({values.size()});
   return *this;
 }
 } // namespace nx::core

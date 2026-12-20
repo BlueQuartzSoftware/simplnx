@@ -32,7 +32,6 @@ public:
   MockOocDataStore(const ShapeType& tupleShape, const ShapeType& componentShape)
   : m_TupleShape(tupleShape)
   , m_ComponentShape(componentShape)
-  , m_NumTuples(std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>()))
   , m_NumComponents(std::accumulate(componentShape.cbegin(), componentShape.cend(), static_cast<usize>(1), std::multiplies<>()))
   {
   }
@@ -49,17 +48,12 @@ public:
     return {};
   }
 
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
-
   usize getNumberOfComponents() const override
   {
     return m_NumComponents;
   }
 
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -134,13 +128,13 @@ public:
    */
   [[nodiscard]] Result<> readExtentIntoBuffer(const Extent& extent, nonstd::span<T> destination) const override
   {
-    if(extent.dimensions() != m_TupleShape.size())
+    if(extent.dimensions() != m_TupleShape.requireDimensions().size())
     {
       return MakeErrorResult(-6034, "MockOocDataStore extent read failed: extent dimensions do not match the tuple shape.");
     }
-    for(usize dimension = 0; dimension < m_TupleShape.size(); ++dimension)
+    for(usize dimension = 0; dimension < m_TupleShape.requireDimensions().size(); ++dimension)
     {
-      if(extent.stride[dimension] == 0 || extent.min[dimension] > extent.max[dimension] || extent.max[dimension] >= m_TupleShape[dimension])
+      if(extent.stride[dimension] == 0 || extent.min[dimension] > extent.max[dimension] || extent.max[dimension] >= m_TupleShape.requireDimensions()[dimension])
       {
         return MakeErrorResult(-6034, "MockOocDataStore extent read failed: the extent is outside the tuple shape.");
       }
@@ -245,7 +239,7 @@ public:
 
   std::unique_ptr<IDataStore> createNewInstance() const override
   {
-    return std::make_unique<MockOocDataStore>(m_TupleShape, m_ComponentShape);
+    return std::make_unique<MockOocDataStore>(m_TupleShape.requireDimensions(), m_ComponentShape);
   }
 
   Result<> readHdf5(const hdf5::DatasetIO& /*dataset*/) override
@@ -259,9 +253,8 @@ public:
   }
 
 private:
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
   ShapeType m_ComponentShape;
-  usize m_NumTuples = 0;
   usize m_NumComponents = 0;
 };
 } // namespace

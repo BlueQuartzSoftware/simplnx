@@ -25,8 +25,7 @@ public:
   EmptyStringStore() = default;
 
   EmptyStringStore(const ShapeType& tupleShape)
-  : m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
-  , m_NumTuples(std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>()))
+  : m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   {
   }
 
@@ -53,20 +52,15 @@ public:
 
   usize size() const override
   {
-    return m_NumTuples;
+    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
   }
 
   bool empty() const override
   {
-    return m_NumTuples == 0;
+    return size() == 0;
   }
 
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
-
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -74,15 +68,20 @@ public:
   /**
    * @brief Changes the placeholder tuple shape without accessing values.
    * @param tupleShape New tuple dimensions in slowest-to-fastest order.
-   * @return Always valid because preflight placeholders contain no values.
+   * @return Valid unless the new dimensions cannot be represented.
    *
    * Preflight must resize metadata before execution materializes the string store.
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
-    m_TupleShape = tupleShape;
-    m_NumTuples = std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
-    return {};
+    try
+    {
+      m_TupleShape = TupleShapeType::FromStorage(tupleShape);
+      return {};
+    } catch(const std::exception& error)
+    {
+      return MakeErrorResult(-6035, error.what());
+    }
   }
 
   bool isPlaceholder() const override
@@ -121,7 +120,6 @@ public:
   }
 
 private:
-  ShapeType m_TupleShape;
-  usize m_NumTuples = 0;
+  TupleShapeType m_TupleShape{{0}};
 };
 } // namespace nx::core

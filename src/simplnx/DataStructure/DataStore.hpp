@@ -93,13 +93,12 @@ public:
   DataStore(ShapeType tupleShape, ShapeType componentShape, std::optional<T> initValue)
   : ParentType(initValue)
   , m_ComponentShape(std::move(componentShape))
-  , m_TupleShape(std::move(tupleShape))
+  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   , m_NumComponents(std::accumulate(m_ComponentShape.cbegin(), m_ComponentShape.cend(), static_cast<usize>(1), std::multiplies<>()))
-  , m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<usize>(1), std::multiplies<>()))
   {
     // new value_type[n] leaves the buffer uninitialized. Value initialization would add a full pass before the caller overwrites these values.
     // It would also hide reads of unwritten elements behind plausible zeros.
-    // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer) getSize() reads m_NumComponents and m_NumTuples, which are declared after m_Data and so are initialized after it.
+    // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer) getSize() reads m_NumComponents, which is initialized after m_Data.
     m_Data = std::unique_ptr<value_type[]>(new value_type[this->getSize()]);
     if(initValue.has_value())
     {
@@ -119,10 +118,9 @@ public:
   DataStore(std::unique_ptr<value_type[]> buffer, ShapeType tupleShape, ShapeType componentShape)
   : ParentType(GetMudflap<T>())
   , m_ComponentShape(std::move(componentShape))
-  , m_TupleShape(std::move(tupleShape))
+  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   , m_Data(std::move(buffer))
   , m_NumComponents(std::accumulate(m_ComponentShape.cbegin(), m_ComponentShape.cend(), static_cast<usize>(1), std::multiplies<>()))
-  , m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<usize>(1), std::multiplies<>()))
   {
   }
 
@@ -135,7 +133,6 @@ public:
   , m_ComponentShape(other.m_ComponentShape)
   , m_TupleShape(other.m_TupleShape)
   , m_NumComponents(other.m_NumComponents)
-  , m_NumTuples(other.m_NumTuples)
   {
     const usize count = other.getSize();
     auto* dataPtr = new value_type[count];
@@ -162,7 +159,6 @@ public:
     m_TupleShape = std::move(rhs.m_TupleShape);
     m_Data = std::move(rhs.m_Data);
     m_NumComponents = rhs.m_NumComponents;
-    m_NumTuples = rhs.m_NumTuples;
     this->setInitValue(rhs.getInitValue());
     return *this;
   }
@@ -171,11 +167,6 @@ public:
    * @brief Destroys the data store.
    */
   ~DataStore() override = default;
-
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
 
   /**
    * @brief Returns the contiguous value buffer.
@@ -200,7 +191,7 @@ public:
     return m_NumComponents;
   }
 
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -239,20 +230,8 @@ public:
     try
     {
       const auto multiplyOverflows = [](usize a, usize b) { return a != 0 && b > (std::numeric_limits<usize>::max)() / a; };
-      // Any zero dimension makes the tuple count zero, so a partial product of the other dimensions cannot overflow it.
-      const bool hasZeroDimension = std::ranges::find(tupleShape, 0) != tupleShape.cend();
-      usize totalTuples = hasZeroDimension ? 0 : 1;
-      if(!hasZeroDimension)
-      {
-        for(const usize dimension : tupleShape)
-        {
-          if(multiplyOverflows(totalTuples, dimension))
-          {
-            return MakeErrorResult(-6035, fmt::format("DataStore resize to shape [{}] failed: the tuple count exceeds the maximum addressable size", fmt::join(tupleShape, ", ")));
-          }
-          totalTuples *= dimension;
-        }
-      }
+      auto newTupleShape = TupleShapeType::FromStorage(tupleShape);
+      const usize totalTuples = RequireTupleCount(newTupleShape.getNumberOfTuples());
       if(multiplyOverflows(getNumberOfComponents(), totalTuples))
       {
         return MakeErrorResult(-6035, fmt::format("DataStore resize to shape [{}] failed: the element count exceeds the maximum addressable size", fmt::join(tupleShape, ", ")));
@@ -262,13 +241,11 @@ public:
       {
         return MakeErrorResult(-6035, fmt::format("DataStore resize to shape [{}] failed: the byte count exceeds the maximum addressable size", fmt::join(tupleShape, ", ")));
       }
-      ShapeType newTupleShape = tupleShape;
       const usize oldSize = this->getSize();
 
       if(newSize == oldSize && m_Data != nullptr)
       {
         m_TupleShape = std::move(newTupleShape);
-        m_NumTuples = totalTuples;
         return {};
       }
 
@@ -291,7 +268,9 @@ public:
 
       m_Data = std::move(data);
       m_TupleShape = std::move(newTupleShape);
-      m_NumTuples = totalTuples;
+    } catch(const std::overflow_error& error)
+    {
+      return MakeErrorResult(-6035, fmt::format("DataStore resize to shape [{}] failed: the tuple count exceeds the maximum addressable size. {}", fmt::join(tupleShape, ", "), error.what()));
     } catch(const std::exception& exception)
     {
       return MakeErrorResult(-6035, fmt::format("DataStore resize to shape [{}] failed: {}", fmt::join(tupleShape, ", "), exception.what()));
@@ -375,7 +354,7 @@ public:
    */
   [[nodiscard]] Result<std::vector<T>> readExtent(const Extent& extent) const override
   {
-    const ShapeType& tupleShape = getTupleShape();
+    const ShapeType& tupleShape = getTupleShape().requireDimensions();
     const usize tupleDimensions = tupleShape.size();
 
     if(extent.dimensions() != tupleDimensions)
@@ -482,7 +461,7 @@ public:
       }
     }
     uint64 selectedTuples = 0;
-    const auto status = bounded_read::ValidateExtent(extent, getTupleShape(), components, destination.size(), selectedTuples, diagnostic, sizeof(T));
+    const auto status = bounded_read::ValidateExtent(extent, getTupleShape().requireDimensions(), components, destination.size(), selectedTuples, diagnostic, sizeof(T));
     if(status != bounded_read::Status::Complete)
     {
       return ConvertResultTo(std::move(diagnostic), false);
@@ -498,7 +477,7 @@ public:
         return;
       }
       // All products are checked above. Map each selected tuple without coordinate allocation.
-      const auto& shape = getTupleShape();
+      const auto& shape = getTupleShape().requireDimensions();
       for(uint64 outputTuple = 0; outputTuple < selectedTuples; ++outputTuple)
       {
         uint64 remaining = outputTuple;
@@ -539,7 +518,7 @@ public:
    */
   [[nodiscard]] Result<> readExtentIntoBuffer(const Extent& extent, nonstd::span<T> destination) const override
   {
-    const ShapeType& tupleShape = getTupleShape();
+    const ShapeType& tupleShape = getTupleShape().requireDimensions();
     const usize tupleDimensions = tupleShape.size();
     const usize numComponents = getNumberOfComponents();
 
@@ -678,7 +657,7 @@ public:
    */
   [[nodiscard]] Result<> writeExtent(const Extent& extent, nonstd::span<const T> data) override
   {
-    const ShapeType& tupleShape = getTupleShape();
+    const ShapeType& tupleShape = getTupleShape().requireDimensions();
     const usize tupleDims = tupleShape.size();
     const usize numComp = getNumberOfComponents();
 
@@ -1025,7 +1004,7 @@ public:
    */
   std::unique_ptr<IDataStore> createNewInstance() const override
   {
-    return std::make_unique<DataStore<T>>(this->getTupleShape(), this->getComponentShape(), static_cast<T>(0));
+    return std::make_unique<DataStore<T>>(this->getTupleShape().requireDimensions(), this->getComponentShape(), static_cast<T>(0));
   }
 
   /**
@@ -1063,7 +1042,8 @@ public:
    */
   Result<> writeHdf5(hdf5::DatasetIO& dataset) const override
   {
-    hdf5::DatasetIO::DimsType dims(m_TupleShape.begin(), m_TupleShape.end());
+    const auto& tuples = m_TupleShape.requireDimensions();
+    hdf5::DatasetIO::DimsType dims(tuples.begin(), tuples.end());
     dims.insert(dims.end(), m_ComponentShape.begin(), m_ComponentShape.end());
     nonstd::span<const T> span = createSpan();
     return dataset.writeSpan(dims, span);
@@ -1071,10 +1051,9 @@ public:
 
 private:
   ShapeType m_ComponentShape;
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
   std::unique_ptr<value_type[]> m_Data = nullptr;
   usize m_NumComponents = {0};
-  usize m_NumTuples = {0};
 };
 
 /**

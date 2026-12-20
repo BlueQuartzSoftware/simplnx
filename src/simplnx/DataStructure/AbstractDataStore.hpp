@@ -733,7 +733,7 @@ public:
   /**
    * @brief Reads a tuple-space extent into a new value vector.
    *
-   * Extent axes use getTupleShape() order. Values use row-major order with
+   * Extent axes use getTupleShape().requireDimensions() order. Values use row-major order with
    * components as the fastest-varying dimension.
    * @param extent Tuple-space extent with minimum, maximum, and stride values.
    * @return Extent values on success. Error -6034 reports invalid extent arguments, -6032 reports read I/O, and -6038 reports placeholder access.
@@ -793,7 +793,7 @@ public:
       return MakeErrorResult(-6034, fmt::format("AbstractDataStore extent read failed: extent count ({}) does not match destination count ({}).", extents.size(), destinations.size()));
     }
 
-    const ShapeType& tupleShape = getTupleShape();
+    const ShapeType& tupleShape = getTupleShape().requireDimensions();
     for(usize extentIndex = 0; extentIndex < extents.size(); ++extentIndex)
     {
       const Extent& extent = extents[extentIndex];
@@ -882,7 +882,7 @@ public:
   /**
    * @brief Writes values into a tuple-space extent.
    *
-   * Extent axes use getTupleShape() order. Values use row-major order with
+   * Extent axes use getTupleShape().requireDimensions() order. Values use row-major order with
    * components as the fastest-varying dimension.
    * @param extent Tuple-space extent with minimum, maximum, and stride values.
    * @param data Values to write. The span has `extent.totalElements() * getNumberOfComponents()` values.
@@ -1072,11 +1072,11 @@ public:
    */
   Result<> copyFrom(usize destTupleOffset, const AbstractDataStore& source, usize srcTupleOffset, usize totalSrcTuples)
   {
-    if(destTupleOffset >= getNumberOfTuples())
+    if(destTupleOffset >= RequireTupleCount(getNumberOfTuples()))
     {
       return MakeErrorResult(-14600, fmt::format("The destination tuple offset ({}) is out of range of the number of available tuples in the data store ({}). Please ensure the destination tuple "
                                                  "offset is less than the number of available tuples.",
-                                                 destTupleOffset, getNumberOfTuples()));
+                                                 destTupleOffset, RequireTupleCount(getNumberOfTuples())));
     }
 
     usize sourceNumComponents = source.getNumberOfComponents();
@@ -1174,9 +1174,9 @@ public:
       throw std::runtime_error(ss);
     }
 
-    if(tupleIndex >= getNumberOfTuples())
+    if(tupleIndex >= RequireTupleCount(getNumberOfTuples()))
     {
-      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, getNumberOfTuples());
+      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, RequireTupleCount(getNumberOfTuples()));
       throw std::runtime_error(ss);
     }
 
@@ -1198,9 +1198,9 @@ public:
    */
   void setComponent(index_type tupleIndex, index_type componentIndex, value_type value)
   {
-    if(tupleIndex >= getNumberOfTuples())
+    if(tupleIndex >= RequireTupleCount(getNumberOfTuples()))
     {
-      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, getNumberOfTuples());
+      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, RequireTupleCount(getNumberOfTuples()));
       throw std::runtime_error(ss);
     }
 
@@ -1223,9 +1223,9 @@ public:
    */
   value_type getComponentValue(index_type tupleIndex, index_type componentIndex) const
   {
-    if(tupleIndex >= getNumberOfTuples())
+    if(tupleIndex >= RequireTupleCount(getNumberOfTuples()))
     {
-      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, getNumberOfTuples());
+      auto ss = fmt::format("Tuple index ({}) is greater than or equal to the number of tuples ({})", tupleIndex, RequireTupleCount(getNumberOfTuples()));
       throw std::runtime_error(ss);
     }
 

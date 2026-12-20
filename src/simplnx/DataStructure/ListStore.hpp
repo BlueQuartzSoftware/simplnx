@@ -34,9 +34,8 @@ public:
    */
   explicit ListStore(const ShapeType& tupleShape)
   : ParentType()
-  , m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
-  , m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>()))
-  , m_Array(m_NumTuples)
+  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
+  , m_Array(RequireTupleCount(m_TupleShape.getNumberOfTuples()))
   {
   }
 
@@ -46,6 +45,7 @@ public:
    */
   explicit ListStore(const typename std::vector<SharedVectorType>& vectors)
   : ParentType()
+  , m_TupleShape({vectors.size()})
   {
     setData(vectors);
   }
@@ -56,9 +56,8 @@ public:
    */
   ListStore(const ListStore& other)
   : ParentType(other)
-  , m_Array(other.m_Array)
   , m_TupleShape(other.m_TupleShape)
-  , m_NumTuples(other.m_NumTuples)
+  , m_Array(other.m_Array)
   {
   }
 
@@ -68,9 +67,8 @@ public:
    */
   ListStore(ListStore&& copy) noexcept
   : ParentType(std::move(copy))
-  , m_Array(std::move(copy.m_Array))
   , m_TupleShape(std::move(copy.m_TupleShape))
-  , m_NumTuples(copy.m_NumTuples)
+  , m_Array(std::move(copy.m_Array))
   {
   }
 
@@ -102,19 +100,10 @@ public:
   }
 
   /**
-   * @brief Returns the number of tuples in the ListStore.
-   * @return usize
-   */
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
-
-  /**
    * @brief Returns the dimensions of the Tuples
    * @return
    */
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -130,11 +119,10 @@ public:
   {
     try
     {
-      ShapeType newTupleShape = tupleShape;
-      const usize numTuples = std::accumulate(newTupleShape.cbegin(), newTupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
+      auto newTupleShape = TupleShapeType::FromStorage(tupleShape);
+      const usize numTuples = RequireTupleCount(newTupleShape.getNumberOfTuples());
       m_Array.resize(numTuples);
       m_TupleShape = std::move(newTupleShape);
-      m_NumTuples = numTuples;
     } catch(const std::exception& exception)
     {
       return MakeErrorResult(-6035, fmt::format("ListStore resize to shape [{}] failed: {}", fmt::join(tupleShape, ", "), exception.what()));
@@ -158,7 +146,7 @@ public:
    */
   void clearAllLists() override
   {
-    m_Array.clear();
+    clear();
   }
 
   /**
@@ -198,7 +186,7 @@ public:
    */
   usize size() const override
   {
-    return m_NumTuples;
+    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
   }
 
   /**
@@ -260,7 +248,7 @@ public:
    */
   usize getNumberOfLists() const override
   {
-    return m_NumTuples;
+    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
   }
 
   /**
@@ -308,6 +296,7 @@ public:
    */
   void clear() override
   {
+    m_TupleShape = TupleShapeType({0});
     m_Array.clear();
   }
 
@@ -317,9 +306,8 @@ public:
    */
   void setData(const std::vector<SharedVectorType>& lists) override
   {
-    m_NumTuples = lists.size();
-    m_TupleShape = ShapeType{m_NumTuples};
-    m_Array.resize(m_NumTuples);
+    m_TupleShape = TupleShapeType({lists.size()});
+    m_Array.resize(lists.size());
     for(usize i = 0; i < m_Array.size(); i++)
     {
       m_Array[i] = *lists[i];
@@ -333,8 +321,7 @@ public:
   void setData(const std::vector<VectorType>& lists) override
   {
     m_Array = lists;
-    m_NumTuples = m_Array.size();
-    m_TupleShape = ShapeType{m_NumTuples};
+    m_TupleShape = TupleShapeType({lists.size()});
   }
 
   /**
@@ -358,8 +345,7 @@ public:
   }
 
 private:
-  ShapeType m_TupleShape;
-  ShapeType::value_type m_NumTuples{};
+  TupleShapeType m_TupleShape;
   std::vector<std::vector<T>> m_Array;
 };
 

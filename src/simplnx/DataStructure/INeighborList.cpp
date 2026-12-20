@@ -59,7 +59,7 @@ const IListStore& INeighborList::getIListStoreRef() const
   return *storePtr;
 }
 
-usize INeighborList::getNumberOfTuples() const
+TupleCountType INeighborList::getNumberOfTuples() const
 {
   return getIListStoreRef().getNumberOfTuples();
 }
@@ -74,7 +74,7 @@ usize INeighborList::getNumberOfComponents() const
   return 1;
 }
 
-ShapeType INeighborList::getTupleShape() const
+TupleShapeType INeighborList::getTupleShape() const
 {
   return getIListStoreRef().getTupleShape();
 }

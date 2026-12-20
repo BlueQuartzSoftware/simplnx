@@ -312,7 +312,7 @@ public:
     std::shared_ptr<StoreType> dataStore;
     try
     {
-      const auto bytes = CalculateStoreCopyBytes(getTupleShape(), getComponentShape(), sizeof(T));
+      const auto bytes = CalculateStoreCopyBytes(getTupleShape().copyDimensions(), getComponentShape(), sizeof(T));
       auto formatResult = ResolveNumericStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
       if(formatResult.invalid())
       {
@@ -342,20 +342,20 @@ public:
 
   usize getSize() const override
   {
-    return getNumberOfTuples() * getNumberOfComponents();
+    return m_DataStore->getSize();
   }
 
   usize size() const override
   {
-    return getNumberOfTuples() * getNumberOfComponents();
+    return m_DataStore->getSize();
   }
 
   bool empty() const override
   {
-    return m_DataStore->getNumberOfTuples() == 0;
+    return m_DataStore->empty();
   }
 
-  size_t getNumberOfTuples() const override
+  TupleCountType getNumberOfTuples() const override
   {
     return m_DataStore->getNumberOfTuples();
   }

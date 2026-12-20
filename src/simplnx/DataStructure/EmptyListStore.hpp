@@ -29,8 +29,7 @@ public:
    */
   EmptyListStore(const ShapeType& tupleShape)
   : AbstractListStore<T>()
-  , m_TupleShape(tupleShape.cbegin(), tupleShape.cend())
-  , m_NumTuples(std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>()))
+  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   {
   }
 
@@ -49,19 +48,10 @@ public:
   ~EmptyListStore() override = default;
 
   /**
-   * @brief Returns the number of tuples in the EmptyListStore.
-   * @return usize
-   */
-  usize getNumberOfTuples() const override
-  {
-    return m_NumTuples;
-  }
-
-  /**
    * @brief Returns the dimensions of the Tuples
    * @return
    */
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_TupleShape;
   }
@@ -103,15 +93,20 @@ public:
   /**
    * @brief Changes the placeholder tuple shape without accessing lists.
    * @param tupleShape New tuple dimensions in slowest-to-fastest order.
-   * @return Always valid because preflight placeholders contain no list values.
+   * @return Valid unless the new dimensions cannot be represented.
    *
    * Preflight must resize metadata before execution materializes the list store.
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
-    m_TupleShape = tupleShape;
-    m_NumTuples = std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>());
-    return {};
+    try
+    {
+      m_TupleShape = TupleShapeType::FromStorage(tupleShape);
+      return {};
+    } catch(const std::exception& error)
+    {
+      return MakeErrorResult(-6035, error.what());
+    }
   }
 
   /**
@@ -119,7 +114,7 @@ public:
    */
   void clear() override
   {
-    m_NumTuples = 0;
+    m_TupleShape = TupleShapeType({0});
   }
 
   /**
@@ -127,8 +122,7 @@ public:
    */
   void clearAllLists() override
   {
-    m_TupleShape = ShapeType{0};
-    m_NumTuples = 0;
+    clear();
   }
 
   /**
@@ -137,7 +131,7 @@ public:
    */
   usize getNumberOfLists() const override
   {
-    return m_NumTuples;
+    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
   }
 
   /**
@@ -147,7 +141,7 @@ public:
    */
   usize size() const override
   {
-    return m_NumTuples;
+    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
   }
 
   /**
@@ -297,8 +291,7 @@ public:
     }
     else
     {
-      m_TupleShape = tupleDimsResult.value();
-      m_NumTuples = std::accumulate(m_TupleShape.cbegin(), m_TupleShape.cend(), static_cast<size_t>(1), std::multiplies<>());
+      m_TupleShape = TupleShapeType::FromStorage(tupleDimsResult.value());
     }
   }
 
@@ -313,7 +306,6 @@ public:
   }
 
 private:
-  ShapeType m_TupleShape;
-  usize m_NumTuples = 0;
+  TupleShapeType m_TupleShape{{0}};
 };
 } // namespace nx::core
