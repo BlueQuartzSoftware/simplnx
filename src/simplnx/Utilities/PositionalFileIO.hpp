@@ -148,6 +148,7 @@ inline bool IsValidFileHandle(FileHandleType h)
  */
 inline FileHandleType OpenFileForRead(const std::string& path)
 {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) POSIX open() is declared variadic for its optional mode argument.
   return ::open(path.c_str(), O_RDONLY);
 }
 
@@ -158,6 +159,7 @@ inline FileHandleType OpenFileForRead(const std::string& path)
  */
 inline FileHandleType OpenFileForReadWrite(const std::filesystem::path& path)
 {
+  // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg) POSIX open() is declared variadic for its optional mode argument.
   return ::open(path.c_str(), O_RDWR);
 }
 

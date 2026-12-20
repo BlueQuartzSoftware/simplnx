@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <fmt/printf.h>
 
 using namespace nx::core;
 
@@ -347,13 +348,13 @@ Result<> WriteGBCDGMTFile::operator()()
   }
 
   // The header stores axis components followed by the original angle in degrees.
-  fprintf(gmtFilePtr, "%.1f %.1f %.1f %.1f\n", m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3],
-          m_InputValues->misorientation_rotation[0]);
+  fmt::fprintf(gmtFilePtr, "%.1f %.1f %.1f %.1f\n", m_InputValues->misorientation_rotation[1], m_InputValues->misorientation_rotation[2], m_InputValues->misorientation_rotation[3],
+               m_InputValues->misorientation_rotation[0]);
   const usize size = gmtValues.size() / 3;
 
   for(usize i = 0; i < size; i++)
   {
-    fprintf(gmtFilePtr, "%f %f %f\n", gmtValues[3 * i], gmtValues[3 * i + 1], gmtValues[3 * i + 2]);
+    fmt::fprintf(gmtFilePtr, "%f %f %f\n", gmtValues[3 * i], gmtValues[3 * i + 1], gmtValues[3 * i + 2]);
   }
   fclose(gmtFilePtr);
 

@@ -14,7 +14,6 @@
 #include <atomic>
 #include <cerrno>
 #include <chrono>
-#include <cstdarg>
 #include <cstdio>
 #include <filesystem>
 #include <limits>
@@ -199,7 +198,8 @@ private:
     return std::fwrite(data, writeElementSize, count, stream);
   }
 
-  static int Print(void* context, FILE* stream, const char* format, std::va_list args)
+  /// Writes the finished text unless the configured format and call count trigger a failure.
+  static int Print(void* context, FILE* stream, std::string_view format, std::string_view text)
   {
     auto& self = *static_cast<FaultAvizoWriter*>(context);
     ++self.m_Counters.print_calls;
@@ -210,14 +210,13 @@ private:
       {
         if(self.m_Counters.throw_from_print)
         {
-          throw std::runtime_error("Injected variadic print failure");
+          throw std::runtime_error("Injected print failure");
         }
         errno = ENOSPC;
         return -1;
       }
     }
-    // The callback consumes the caller's va_list once and does not retain it.
-    return std::vfprintf(stream, format, args);
+    return std::fwrite(text.data(), 1, text.size(), stream) == text.size() ? 0 : -1;
   }
 
   static int Flush(void* context, FILE* stream)

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <filesystem>
+#include <fmt/printf.h>
 #include <fstream>
 
 using namespace nx::core;
@@ -77,7 +78,7 @@ int32 WriteNodes(ThrottledMessageHandler& progressThrottle, const std::string& f
   }
 
   progressThrottle.reset(pDims[2], "Writing Nodes (File 1/5)");
-  fprintf(fPtr, "** ----------------------------------------------------------------\n**\n*Node\n");
+  fmt::fprintf(fPtr, "** ----------------------------------------------------------------\n**\n*Node\n");
   for(usize z = 0; z < pDims[2]; z++)
   {
     if(shouldCancel)
@@ -103,9 +104,9 @@ int32 WriteNodes(ThrottledMessageHandler& progressThrottle, const std::string& f
   if(writeDummyNode)
   {
     // The dummy node supports stress-strain curve workflows.
-    fprintf(fPtr, "%llu, %f, %f, %f\n", static_cast<unsigned long long int>(nodeIndex), 0.0f, 0.0f, 0.0f);
+    fmt::fprintf(fPtr, "%llu, %f, %f, %f\n", static_cast<unsigned long long int>(nodeIndex), 0.0f, 0.0f, 0.0f);
   }
-  fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
+  fmt::fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
 
   fclose(fPtr);
   return err;
@@ -140,7 +141,7 @@ int32 WriteElems(ThrottledMessageHandler& progressThrottle, const std::string& f
 
   progressThrottle.reset(cDims[2], "Writing Elements (File 2/5)");
   usize index = 1;
-  fprintf(fPtr, "** ----------------------------------------------------------------\n**\n*Element, type=%s\n", useReducedIntegration ? "C3D8R" : "C3D8");
+  fmt::fprintf(fPtr, "** ----------------------------------------------------------------\n**\n*Element, type=%s\n", useReducedIntegration ? "C3D8R" : "C3D8");
   for(usize z = 0; z < cDims[2]; z++)
   {
     if(shouldCancel)
@@ -153,8 +154,8 @@ int32 WriteElems(ThrottledMessageHandler& progressThrottle, const std::string& f
       for(usize x = 0; x < cDims[0]; x++)
       {
         const std::array<int64, 8> nodeId = GetNodeIds(x, y, z, pDims);
-        fprintf(fPtr, "%llu, %lld, %lld, %lld, %lld, %lld, %lld, %lld, %lld\n", (LliTType)index, (LliTType)nodeId[5], (LliTType)nodeId[1], (LliTType)nodeId[0], (LliTType)nodeId[4],
-                (LliTType)nodeId[7], (LliTType)nodeId[3], (LliTType)nodeId[2], (LliTType)nodeId[6]);
+        fmt::fprintf(fPtr, "%llu, %lld, %lld, %lld, %lld, %lld, %lld, %lld, %lld\n", (LliTType)index, (LliTType)nodeId[5], (LliTType)nodeId[1], (LliTType)nodeId[0], (LliTType)nodeId[4],
+                     (LliTType)nodeId[7], (LliTType)nodeId[3], (LliTType)nodeId[2], (LliTType)nodeId[6]);
 
         ++index;
       }
@@ -162,7 +163,7 @@ int32 WriteElems(ThrottledMessageHandler& progressThrottle, const std::string& f
     progressThrottle.updateCount(z + 1);
   }
 
-  fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
+  fmt::fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
 
   fclose(fPtr);
   return err;
@@ -224,16 +225,16 @@ int32 WriteMaster(const std::string& file, const std::string& jobName, const std
     return -1;
   }
 
-  fprintf(fPtr, "*Heading\n");
-  fprintf(fPtr, "%s\n", jobName.c_str());
-  fprintf(fPtr, "** Job name : %s\n", jobName.c_str());
-  fprintf(fPtr, "*Preprint, echo = NO, model = NO, history = NO, contact = NO\n");
-  fprintf(fPtr, "**\n** ----------------------------Geometry----------------------------\n**\n");
-  fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_nodes.inp").c_str());
-  fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_elems.inp").c_str());
-  fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_elset.inp").c_str());
-  fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_sects.inp").c_str());
-  fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
+  fmt::fprintf(fPtr, "*Heading\n");
+  fmt::fprintf(fPtr, "%s\n", jobName.c_str());
+  fmt::fprintf(fPtr, "** Job name : %s\n", jobName.c_str());
+  fmt::fprintf(fPtr, "*Preprint, echo = NO, model = NO, history = NO, contact = NO\n");
+  fmt::fprintf(fPtr, "**\n** ----------------------------Geometry----------------------------\n**\n");
+  fmt::fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_nodes.inp").c_str());
+  fmt::fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_elems.inp").c_str());
+  fmt::fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_elset.inp").c_str());
+  fmt::fprintf(fPtr, "*Include, Input = %s\n", (filePrefix + "_sects.inp").c_str());
+  fmt::fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
 
   fclose(fPtr);
   return err;
@@ -257,22 +258,22 @@ int32 WriteSects(const std::string& file, int32 maxGrainId, bool useReducedInteg
   {
     return -1;
   }
-  fprintf(fPtr, "** ----------------------------------------------------------------\n**\n** Each section is a separate grain\n");
+  fmt::fprintf(fPtr, "** ----------------------------------------------------------------\n**\n** Each section is a separate grain\n");
 
   // Emit sections for IDs that can include gaps in the input Feature IDs.
   int32 grain = 1;
   while(grain <= maxGrainId)
   {
-    fprintf(fPtr, "** Section: Grain%d\n", grain);
-    fprintf(fPtr, "*Solid Section, elset=Grain%d_set, material=Grain_Mat%d\n", grain, grain);
+    fmt::fprintf(fPtr, "** Section: Grain%d\n", grain);
+    fmt::fprintf(fPtr, "*Solid Section, elset=Grain%d_set, material=Grain_Mat%d\n", grain, grain);
     if(useReducedIntegration)
     {
-      fprintf(fPtr, "*Hourglass Stiffness\n%d\n", hourglassStiffness);
+      fmt::fprintf(fPtr, "*Hourglass Stiffness\n%d\n", hourglassStiffness);
     }
-    fprintf(fPtr, "** --------------------------------------\n");
+    fmt::fprintf(fPtr, "** --------------------------------------\n");
     grain++;
   }
-  fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
+  fmt::fprintf(fPtr, "**\n** ----------------------------------------------------------------\n**\n");
 
   fclose(fPtr);
   return err;
