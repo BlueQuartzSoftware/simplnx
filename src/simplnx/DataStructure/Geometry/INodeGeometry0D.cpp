@@ -98,7 +98,7 @@ void INodeGeometry0D::setVertexListId(const std::optional<IdType>& vertices)
 
 Result<> INodeGeometry0D::resizeVertexList(usize size)
 {
-  Result<> resizeResult = getVerticesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getVerticesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its vertex list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -331,17 +331,22 @@ uint32 INodeGeometry0D::getUnitDimensionality() const
 Result<> INodeGeometry0D::validate() const
 {
   Result<> result;
-  usize numVerts = getNumberOfVertices();
   const AttributeMatrix* amPtr = getVertexAttributeMatrix();
   if(nullptr == amPtr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
+  const auto matrixCount = amPtr->getNumberOfTuples();
+  const auto* listPtr = getVertices();
+  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
+  {
+    return result;
+  }
+  const usize numVerts = getNumberOfVertices();
+  const usize amNumTuples = matrixCount->value;
   if(numVerts != amNumTuples)
   {
-    return MakeErrorResult(
-        -4500, fmt::format("Vertex Geometry '{}' has {} vertices but the vertex Attribute Matrix '{}' has {} total tuples.", getName(), numVerts, getVertexAttributeMatrix()->getName(), amNumTuples));
+    return MakeErrorResult(-4500, fmt::format("Vertex Geometry '{}' has {} vertices but the vertex Attribute Matrix '{}' has {} total tuples.", getName(), numVerts, amPtr->getName(), amNumTuples));
   }
   return result;
 }

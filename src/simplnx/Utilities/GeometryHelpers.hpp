@@ -469,7 +469,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = edgeList->getDataStore()->resizeTuples({edgeSet.size()});
+  auto resizeResult = edgeList->resizeTuples({edgeSet.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -533,7 +533,7 @@ template <typename T>
   }
 
   typename std::set<std::pair<T, T>>::iterator setIter;
-  auto resizeResult = edge_List->getDataStore()->resizeTuples({edgeSet.size()});
+  auto resizeResult = edge_List->resizeTuples({edgeSet.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -584,7 +584,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = faceList->getDataStore()->resizeTuples({faceSet.size()});
+  auto resizeResult = faceList->resizeTuples({faceSet.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -639,7 +639,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = faceList->getDataStore()->resizeTuples({faceSet.size()});
+  auto resizeResult = faceList->resizeTuples({faceSet.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -708,7 +708,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = edgeList->getDataStore()->resizeTuples({edgeMap.size()});
+  auto resizeResult = edgeList->resizeTuples({edgeMap.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -785,7 +785,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = edge_List->getDataStore()->resizeTuples({edgeMap.size()});
+  auto resizeResult = edge_List->resizeTuples({edgeMap.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -851,7 +851,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = faceList->getDataStore()->resizeTuples({faceMap.size()});
+  auto resizeResult = faceList->resizeTuples({faceMap.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -921,7 +921,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = faceList->getDataStore()->resizeTuples({faceMap.size()});
+  auto resizeResult = faceList->resizeTuples({faceMap.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -984,7 +984,7 @@ template <typename T>
   }
 
   typename std::set<std::pair<T, T>>::iterator setIter;
-  auto resizeResult = edgeList->getDataStore()->resizeTuples({edgeSet.size()});
+  auto resizeResult = edgeList->resizeTuples({edgeSet.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;
@@ -1058,7 +1058,7 @@ template <typename T>
     }
   }
 
-  auto resizeResult = edgeList->getDataStore()->resizeTuples({edgeMap.size()});
+  auto resizeResult = edgeList->resizeTuples({edgeMap.size()});
   if(resizeResult.invalid())
   {
     return resizeResult;

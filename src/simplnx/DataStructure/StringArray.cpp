@@ -124,6 +124,10 @@ DataObject* StringArray::shallowCopy()
 
 std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath, CopyMode mode)
 {
+  if(hasDeferredStore())
+  {
+    return copyDeferred(copyPath);
+  }
   auto& dataStruct = getDataStructureRef();
   if(dataStruct.containsData(copyPath))
   {
@@ -236,6 +240,7 @@ StringArray& StringArray::operator=(const StringArray& rhs)
     return *this;
   }
   DataObject::operator=(rhs);
+  inheritDeferredStore(rhs);
   m_Strings = rhs.m_Strings;
   return *this;
 }
@@ -243,7 +248,9 @@ StringArray& StringArray::operator=(const StringArray& rhs)
 StringArray& StringArray::operator=(StringArray&& rhs) noexcept
 {
   DataObject::operator=(rhs);
+  inheritDeferredStore(rhs);
   m_Strings = std::move(rhs.m_Strings);
+  rhs.resetDeferredStore();
   return *this;
 }
 
@@ -279,6 +286,10 @@ usize StringArray::getNumberOfComponents() const
 
 Result<> StringArray::resizeTuples(const ShapeType& tupleShape)
 {
+  if(hasDeferredStore())
+  {
+    return resolveStore(tupleShape);
+  }
   return m_Strings->resizeTuples(tupleShape);
 }
 
@@ -296,6 +307,7 @@ void StringArray::swapTuples(usize index0, usize index1)
 void StringArray::setStore(const std::shared_ptr<AbstractStringStore>& newStore)
 {
   m_Strings = newStore;
+  resetDeferredStore();
 }
 
 bool StringArray::isPlaceholder() const

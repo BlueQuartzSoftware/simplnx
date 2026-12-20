@@ -74,7 +74,7 @@ public:
         throw std::runtime_error("The numeric placeholder byte count exceeds the supported size");
       }
 
-      auto store = std::unique_ptr<EmptyDataStore<T>>(new EmptyDataStore<T>(ValidatedConstruction{}, tupleShape, componentShape, componentCount, formatResult.value()));
+      auto store = std::unique_ptr<EmptyDataStore<T>>(new EmptyDataStore<T>(ValidatedConstruction{}, TupleShapeType::FromStorage(tupleShape), componentShape, componentCount, formatResult.value()));
       Result<std::unique_ptr<EmptyDataStore<T>>> result{std::move(store)};
       result.warnings() = std::move(formatResult.warnings());
       return result;
@@ -87,6 +87,13 @@ public:
                                                                  fmt::format("Cannot create numeric placeholder with tuple shape [{}], component shape [{}], and selected format '{}': {}",
                                                                              fmt::join(tupleShape, ", "), fmt::join(componentShape, ", "), selectedFormat, error.what()));
     }
+  }
+
+  /** @brief Retains the component layout and requested format without resolving a backend. */
+  static std::shared_ptr<EmptyDataStore<T>> CreateDeferred(const ShapeType& components, const std::string& requestedFormat)
+  {
+    const usize count = CheckedPlaceholderProduct(components, "component");
+    return std::shared_ptr<EmptyDataStore<T>>(new EmptyDataStore<T>(ValidatedConstruction{}, TupleShapeType::ExecutionDependent(), components, count, requestedFormat));
   }
 
   /**
@@ -153,12 +160,17 @@ public:
   /**
    * @brief Returns the store type that materializes after preflight.
    *
-   * An empty planned format selects in-memory storage. A non-empty format
+   * An unresolved automatic request reports Empty until its allocation size is known.
+   * An empty resolved format selects in-memory storage. A non-empty format
    * selects out-of-core storage without allocating values.
    * @return Planned in-memory or out-of-core store type.
    */
   IDataStore::StoreType getPlannedStoreType() const override
   {
+    if(m_DataFormat.empty() && !m_TupleShape.getNumberOfTuples().has_value())
+    {
+      return IDataStore::StoreType::Empty;
+    }
     return m_DataFormat.empty() ? IDataStore::StoreType::InMemory : IDataStore::StoreType::OutOfCore;
   }
 
@@ -203,6 +215,10 @@ public:
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      return MakeErrorResult(TupleShapeType::k_UnresolvedCount, "Resize the owning array or matrix to resolve execution-dependent storage.");
+    }
     try
     {
       const usize tupleCount = CheckedPlaceholderProduct(tupleShape, "tuple");
@@ -503,9 +519,9 @@ private:
   {
   };
 
-  EmptyDataStore(ValidatedConstruction /*unused*/, const ShapeType& tupleShape, ShapeType componentShape, usize componentCount, std::string dataFormat)
+  EmptyDataStore(ValidatedConstruction /*unused*/, TupleShapeType tupleShape, ShapeType componentShape, usize componentCount, std::string dataFormat)
   : m_ComponentShape(std::move(componentShape))
-  , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
+  , m_TupleShape(std::move(tupleShape))
   , m_NumComponents(componentCount)
   , m_DataFormat(std::move(dataFormat))
   {

@@ -211,7 +211,7 @@ public:
   void setCellData(OptionalIdType id);
 
   /**
-   * @brief validates that linkages between shared node lists and their associated Attribute Matrix is correct.
+   * @brief Compares the grid cell count with its Attribute Matrix when the matrix count is known.
    * @return A Result<> object possibly with error code and message.
    */
   Result<> validate() const override;

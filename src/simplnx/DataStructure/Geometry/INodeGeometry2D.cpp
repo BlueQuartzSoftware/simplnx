@@ -96,7 +96,7 @@ void INodeGeometry2D::setFaceList(const SharedFaceListType& faces)
 
 Result<> INodeGeometry2D::resizeFaceList(usize size)
 {
-  Result<> resizeResult = getFacesRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getFacesRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its face list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -298,13 +298,19 @@ Result<> INodeGeometry2D::validate() const
   // Validate the next lower dimension geometry
   Result<> result = INodeGeometry1D::validate();
 
-  usize numTuples = getNumberOfFaces();
   const AttributeMatrix* amPtr = getFaceAttributeMatrix();
   if(nullptr == amPtr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
+  const auto matrixCount = amPtr->getNumberOfTuples();
+  const auto* listPtr = getFaces();
+  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
+  {
+    return result;
+  }
+  const usize numTuples = getNumberOfFaces();
+  const usize amNumTuples = matrixCount->value;
 
   if(numTuples != amNumTuples)
   {

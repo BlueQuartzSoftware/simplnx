@@ -23,6 +23,14 @@ public:
    */
   EmptyListStore() = default;
 
+  /** @brief Creates metadata with no dimensions until the producer resolves them. */
+  static std::shared_ptr<EmptyListStore> CreateDeferred()
+  {
+    auto store = std::make_shared<EmptyListStore>();
+    store->m_TupleShape = TupleShapeType::ExecutionDependent();
+    return store;
+  }
+
   /**
    * @brief Constructs an EmptyListStore using the specified tuple shape.
    * @param tupleShape The shape of the tuple dimensions
@@ -108,6 +116,10 @@ public:
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      return MakeErrorResult(TupleShapeType::k_UnresolvedCount, "Resize the owning array or matrix to resolve execution-dependent storage.");
+    }
     try
     {
       m_TupleShape = TupleShapeType::FromStorage(tupleShape);
@@ -160,6 +172,10 @@ public:
    */
   VectorType getList(int32 /*grainId*/) const override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      throw std::logic_error("Cannot read lists before the tuple count is known");
+    }
     return {};
   }
 
@@ -170,6 +186,10 @@ public:
    */
   VectorType copyOfList(int32 /*grainId*/) const override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      throw std::logic_error("Cannot read lists before the tuple count is known");
+    }
     return {};
   }
 
@@ -200,6 +220,10 @@ public:
    */
   usize getListSize(usize /*grainId*/) const override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      throw std::logic_error("Cannot read lists before the tuple count is known");
+    }
     return 0;
   }
 

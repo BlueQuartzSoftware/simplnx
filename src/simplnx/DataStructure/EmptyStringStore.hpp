@@ -24,6 +24,14 @@ class SIMPLNX_EXPORT EmptyStringStore : public AbstractStringStore
 public:
   EmptyStringStore() = default;
 
+  /** @brief Creates metadata with no dimensions until the producer resolves them. */
+  static std::shared_ptr<EmptyStringStore> CreateDeferred()
+  {
+    auto store = std::make_shared<EmptyStringStore>();
+    store->m_TupleShape = TupleShapeType::ExecutionDependent();
+    return store;
+  }
+
   EmptyStringStore(const ShapeType& tupleShape)
   : m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   {
@@ -78,6 +86,10 @@ public:
    */
   [[nodiscard]] Result<> resizeTuples(const ShapeType& tupleShape) override
   {
+    if(!m_TupleShape.getNumberOfTuples().has_value())
+    {
+      return MakeErrorResult(TupleShapeType::k_UnresolvedCount, "Resize the owning array or matrix to resolve execution-dependent storage.");
+    }
     try
     {
       m_TupleShape = TupleShapeType::FromStorage(tupleShape);

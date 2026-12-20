@@ -5,11 +5,15 @@
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/DataStructure/DataObject.hpp"
+#include "simplnx/DataStructure/DataPath.hpp"
 
+#include <functional>
 #include <set>
 
 namespace nx::core
 {
+enum class DataStoreInitializationMode : uint8;
+
 class SIMPLNX_EXPORT IArray : public DataObject
 {
 public:
@@ -101,6 +105,10 @@ public:
   /**
    * @brief Changes the tuple shape while retaining values in the shared prefix.
    *
+   * For an execution-dependent declaration, resize the owning matrix or the standalone array once the
+   * dimensions are known. This replaces the store. Reacquire any store reference or view afterward.
+   * A preflight object remains metadata-only.
+   *
    * Shrinking discards trailing values. Equal tuple counts change shape metadata. Growing initializes added values with the store default.
    *
    * @param tupleShape New tuple dimensions in slowest-to-fastest order.
@@ -149,6 +157,29 @@ public:
   }
 
 protected:
+  /** @brief A new backing store supersedes the original creation settings. */
+  void resetDeferredStore() noexcept
+  {
+    m_DeferredStore.reset();
+  }
+
+  /** @brief Store assignment retains its initialization policy until first allocation. */
+  void inheritDeferredStore(const IArray& source) noexcept
+  {
+    m_DeferredStore = source.m_DeferredStore;
+  }
+
+  /** @brief Resolves a pending store through the owning array, leaving earlier copies intact. */
+  [[nodiscard]] Result<> resolveStore(const ShapeType& tupleShape);
+
+  /** @brief Copies an unresolved declaration to an independent destination. */
+  [[nodiscard]] std::shared_ptr<DataObject> copyDeferred(const DataPath& destination);
+
+  [[nodiscard]] bool hasDeferredStore() const noexcept
+  {
+    return m_DeferredStore != nullptr;
+  }
+
   /**
    * @brief Constructs an IArray with the given DataStructure and name.
    * @param dataStructure The DataStructure that will contain this IArray
@@ -169,6 +200,30 @@ protected:
   : DataObject(dataStructure, std::move(name), importId)
   {
   }
+
+private:
+  friend class AttributeMatrix;
+  friend class CopyDataObjectAction;
+  friend class DataStructure;
+  friend class CreateArrayAction;
+  friend class CreateStringArrayAction;
+  friend class CreateNeighborListAction;
+
+  // Only unresolved declarations retain creation settings. The store owns the shape.
+  struct DeferredStore
+  {
+    DataPath path;
+    bool allocate = false;
+    std::string format;
+    std::string fill;
+    std::optional<ShapeType> chunkShape;
+    DataStoreInitializationMode initialization{};
+  };
+  std::shared_ptr<const DeferredStore> m_DeferredStore;
+
+  using PublishStore = std::function<void()>;
+  static Result<> Declare(DataStructure& data, DeferredStore plan, ArrayType kind, std::optional<DataType> type, const ShapeType& components);
+  [[nodiscard]] Result<PublishStore> prepareStore(const TupleShapeType& shape, uint64& reservedBytes);
 };
 
 /**

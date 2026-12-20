@@ -3,10 +3,12 @@
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/ScopeGuard.hpp"
 #include "simplnx/Core/Application.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/DataGroup.hpp"
 #include "simplnx/DataStructure/DataObject.hpp"
 #include "simplnx/DataStructure/Geometry/IGeometry.hpp"
+#include "simplnx/DataStructure/IArray.hpp"
 #include "simplnx/DataStructure/IDataArray.hpp"
 #include "simplnx/DataStructure/IO/Generic/IDataStoreFormatResolver.hpp"
 #include "simplnx/DataStructure/IO/Generic/InMemoryFormatResolver.hpp"
@@ -1503,23 +1505,102 @@ uint64 DataStructure::memoryUsage() const
   return *bytes;
 }
 
-std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
+uint64 DataStructure::allocatedMemoryUsage() const
 {
   uint64 memory = 0;
-  for(const auto& dataIter : m_DataObjects)
+  for(const auto& [id, weakObject] : m_DataObjects)
   {
-    auto dataPtr = dataIter.second.lock();
-    if(dataPtr == nullptr)
+    const auto object = weakObject.lock();
+    const auto* arrayPtr = dynamic_cast<const IArray*>(object.get());
+    if(object == nullptr || (arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value()))
     {
       continue;
     }
-    if(const auto* arrayPtr = dynamic_cast<const IArray*>(dataPtr.get()); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
+    const auto bytes = object->memoryUsage();
+    if(bytes > std::numeric_limits<uint64>::max() - memory)
+    {
+      return std::numeric_limits<uint64>::max();
+    }
+    memory += bytes;
+  }
+  return memory;
+}
+
+std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
+{
+  for(const auto& [id, weakObject] : m_DataObjects)
+  {
+    const auto object = weakObject.lock();
+    if(const auto* arrayPtr = dynamic_cast<const IArray*>(object.get()); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
     {
       return std::nullopt;
     }
-    memory += dataPtr->memoryUsage();
+    if(const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(object.get()); matrixPtr != nullptr && !matrixPtr->getNumberOfTuples().has_value())
+    {
+      return std::nullopt;
+    }
   }
-  return memory;
+  return allocatedMemoryUsage();
+}
+
+Result<> DataStructure::markTupleShapesExecutionDependent(const std::vector<DataPath>& paths)
+{
+  std::map<DataObject::IdType, IArray*> arrays;
+  std::set<DataObject::IdType> matrices;
+  for(const auto& path : paths)
+  {
+    if(auto* matrixPtr = getDataAs<AttributeMatrix>(path); matrixPtr != nullptr)
+    {
+      matrices.insert(matrixPtr->getId());
+      for(const auto& [id, child] : *matrixPtr)
+      {
+        arrays.emplace(id, &dynamic_cast<IArray&>(*child));
+      }
+    }
+    else if(auto* arrayPtr = getDataAs<IArray>(path); arrayPtr != nullptr)
+    {
+      arrays.emplace(arrayPtr->getId(), arrayPtr);
+    }
+    else
+    {
+      return MakeErrorResult(TupleShapeType::k_InvalidArray, fmt::format("Expected an array or attribute matrix at '{}' for the output preview.", path.toString()));
+    }
+  }
+
+  const auto pending = TupleShapeType::ExecutionDependent();
+  std::vector<IArray::PublishStore> replacements;
+  replacements.reserve(arrays.size());
+  uint64 reservedBytes = 0;
+  for(const auto& [id, arrayPtr] : arrays)
+  {
+    for(const auto parentId : arrayPtr->getParentIds())
+    {
+      if(!matrices.contains(parentId) && getDataAs<AttributeMatrix>(parentId) != nullptr)
+      {
+        return MakeErrorResult(TupleShapeType::k_CountMismatch, fmt::format("Declare the parent matrix of '{}' when changing the number of rows.", arrayPtr->getName()));
+      }
+    }
+    auto prepared = arrayPtr->prepareStore(pending, reservedBytes);
+    if(prepared.invalid())
+    {
+      return ConvertResult(std::move(prepared));
+    }
+    replacements.push_back(std::move(prepared.value()));
+  }
+  const auto preview = std::make_shared<const IArray::DeferredStore>();
+  for(auto& publish : replacements)
+  {
+    publish();
+  }
+  for(const auto& [id, arrayPtr] : arrays)
+  {
+    arrayPtr->m_DeferredStore = preview;
+  }
+  for(const auto id : matrices)
+  {
+    getDataRefAs<AttributeMatrix>(id).m_TupleShape = pending;
+  }
+  return {};
 }
 
 Result<> DataStructure::transferDataArraysOoc()
@@ -1532,7 +1613,7 @@ Result<> DataStructure::transferDataArraysOoc()
   {
     auto dataPtr = dataIter.second.lock();
     auto dataArrayPtr = std::dynamic_pointer_cast<IDataArray>(dataPtr);
-    if(dataArrayPtr == nullptr)
+    if(dataArrayPtr == nullptr || !dataArrayPtr->getNumberOfTuples().has_value())
     {
       continue;
     }
@@ -1577,6 +1658,49 @@ Result<> DataStructure::validateGeometries() const
     }
   }
   return result;
+}
+
+Result<> DataStructure::validateResolvedTupleShapes(nonstd::span<const DataObject::IdType> ids) const
+{
+  std::unordered_set<DataObject::IdType> unresolved;
+  for(const auto id : ids)
+  {
+    const auto* objectPtr = getData(id);
+    const auto* arrayPtr = dynamic_cast<const IArray*>(objectPtr);
+    const auto* matrixPtr = dynamic_cast<const AttributeMatrix*>(objectPtr);
+    if((arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value()) || (matrixPtr != nullptr && !matrixPtr->getNumberOfTuples().has_value()))
+    {
+      unresolved.insert(id);
+    }
+  }
+  if(unresolved.empty())
+  {
+    return {};
+  }
+
+  // Follow live links from the root. A weak-index entry may be detached, and a
+  // surviving root alias can be missing from the object's parent list.
+  std::vector<std::pair<const DataMap*, DataPath>> pending;
+  pending.emplace_back(&m_RootGroup, DataPath{});
+  std::unordered_set<DataObject::IdType> visited;
+  while(!pending.empty())
+  {
+    const auto [childrenPtr, parentPath] = std::move(pending.back());
+    pending.pop_back();
+    for(const auto& [id, child] : *childrenPtr)
+    {
+      if(unresolved.contains(id))
+      {
+        return MakeErrorResult(TupleShapeType::k_UnresolvedCount,
+                               fmt::format("The tuple shape of '{}' is still execution-dependent. Resize it to its final dimensions.", parentPath.createChildPath(child->getName()).toString()));
+      }
+      if(const auto* groupPtr = dynamic_cast<const BaseGroup*>(child.get()); groupPtr != nullptr && visited.insert(id).second)
+      {
+        pending.emplace_back(&groupPtr->getDataMap(), parentPath.createChildPath(child->getName()));
+      }
+    }
+  }
+  return {};
 }
 
 Result<> DataStructure::validateAttributeMatrices() const

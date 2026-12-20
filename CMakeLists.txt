@@ -519,6 +519,7 @@ set(SIMPLNX_HDRS
   ${SIMPLNX_SOURCE_DIR}/DataStructure/EmptyListStore.hpp
   ${SIMPLNX_SOURCE_DIR}/DataStructure/EmptyStringStore.hpp
   ${SIMPLNX_SOURCE_DIR}/DataStructure/IArray.hpp
+  ${SIMPLNX_SOURCE_DIR}/DataStructure/IArray.cpp
   ${SIMPLNX_SOURCE_DIR}/DataStructure/IDataArray.hpp
   ${SIMPLNX_SOURCE_DIR}/DataStructure/IDataStore.hpp
   ${SIMPLNX_SOURCE_DIR}/DataStructure/IDataStoreWritePreparation.hpp

@@ -62,7 +62,10 @@ Result<> CreateArrayAction::apply(DataStructure& dataStructure, Mode mode) const
 {
   if(!m_Dims.getNumberOfTuples().has_value())
   {
-    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot create '{}' before its tuple shape is resolved.", getCreatedPath().toString()));
+    return IArray::Declare(
+        dataStructure,
+        {.path = getCreatedPath(), .allocate = mode == Mode::Execute, .format = m_DataFormat, .fill = m_FillValue, .chunkShape = m_ChunkShapeHint, .initialization = m_InitializationMode},
+        IArray::ArrayType::DataArray, m_Type, m_CDims);
   }
 
   return ExecuteDataFunction(::CreateArrayFunctor{}, m_Type, dataStructure, m_Dims, m_CDims, getCreatedPath(), mode, m_DataFormat, m_FillValue, m_ChunkShapeHint, m_InitializationMode);

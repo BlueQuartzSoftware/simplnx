@@ -11,6 +11,7 @@
 #include <nlohmann/json_fwd.hpp>
 #include <nod/nod.hpp>
 #include <nonstd/expected.hpp>
+#include <nonstd/span.hpp>
 
 #include <filesystem>
 #include <map>
@@ -563,6 +564,7 @@ public:
 
   std::vector<DataPath> getAllDataPaths() const;
 
+  /** @brief Returns the registered object IDs in ascending order. */
   std::vector<DataObject::IdType> getAllDataObjectIds() const;
 
   std::vector<DataObject*> getTopLevelData() const;
@@ -680,6 +682,12 @@ public:
    */
   uint64 memoryUsage() const;
 
+  /** @brief Sum resident bytes for allocation checks, excluding pending outputs without storage. */
+  [[nodiscard]] uint64 allocatedMemoryUsage() const;
+
+  /** @brief Replace the indicated preview stores with unresolved metadata, preserving previous snapshots. */
+  [[nodiscard]] Result<> markTupleShapesExecutionDependent(const std::vector<DataPath>& paths);
+
   /** @brief Returns the current estimate, or nullopt if an array still has an unresolved tuple count. */
   [[nodiscard]] std::optional<uint64> getMemoryUsageEstimate() const;
 
@@ -695,6 +703,13 @@ public:
   Result<> validateGeometries() const;
 
   Result<> validateAttributeMatrices() const;
+
+  /**
+   * @brief Checks the tuple shapes of the selected objects still in the hierarchy.
+   * @param ids Object IDs to check individually, ignoring removed objects.
+   * @return The first unresolved array or Attribute Matrix path, or success even for known zero extents.
+   */
+  [[nodiscard]] Result<> validateResolvedTupleShapes(nonstd::span<const DataObject::IdType> ids) const;
 
   /**
    * @class ImportPublicationCheckpoint

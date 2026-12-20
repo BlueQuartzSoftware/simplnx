@@ -96,7 +96,7 @@ void INodeGeometry3D::setPolyhedraList(const SharedFaceListType& polyhedra)
 
 Result<> INodeGeometry3D::resizePolyhedraList(usize size)
 {
-  Result<> resizeResult = getPolyhedraRef().getIDataStoreRef().resizeTuples({size});
+  Result<> resizeResult = getPolyhedraRef().resizeTuples({size});
   if(resizeResult.invalid())
   {
     resizeResult.errors()[0].message = fmt::format("Geometry '{}' failed to resize its polyhedra list to {} tuples: {}", getName(), size, resizeResult.errors()[0].message);
@@ -309,13 +309,19 @@ Result<> INodeGeometry3D::validate() const
   // Validate the next lower dimension geometry
   Result<> result = INodeGeometry2D::validate();
 
-  usize numTuples = getNumberOfPolyhedra();
   const AttributeMatrix* amPtr = getPolyhedraAttributeMatrix();
   if(nullptr == amPtr)
   {
     return result;
   }
-  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
+  const auto matrixCount = amPtr->getNumberOfTuples();
+  const auto* listPtr = getPolyhedra();
+  if(!matrixCount.has_value() || (listPtr != nullptr && !listPtr->getNumberOfTuples().has_value()))
+  {
+    return result;
+  }
+  const usize numTuples = getNumberOfPolyhedra();
+  const usize amNumTuples = matrixCount->value;
 
   if(numTuples != amNumTuples)
   {

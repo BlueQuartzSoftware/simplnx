@@ -67,6 +67,10 @@ TupleCountType INeighborList::getNumberOfTuples() const
 
 Result<> INeighborList::resizeTuples(const ShapeType& tupleShape)
 {
+  if(hasDeferredStore())
+  {
+    return resolveStore(tupleShape);
+  }
   return getIListStoreRef().resizeTuples(tupleShape);
 }
 
