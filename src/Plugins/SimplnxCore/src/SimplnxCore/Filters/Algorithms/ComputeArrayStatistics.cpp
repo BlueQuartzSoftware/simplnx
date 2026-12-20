@@ -2773,11 +2773,11 @@ Result<> ComputeArrayStatistics::operator()()
   }
 
   // Resolve the selected inputs before either implementation resizes an output.
-  for(const IDataArray* input : std::array<const IDataArray*, 3>{inputArrayPtr, featureIdsArrayPtr, maskArrayPtr})
+  for(const IDataArray* inputPtr : std::array<const IDataArray*, 3>{inputArrayPtr, featureIdsArrayPtr, maskArrayPtr})
   {
-    if(input != nullptr)
+    if(inputPtr != nullptr)
     {
-      auto count = ResolveTupleCount(input->getNumberOfTuples(), input->getName());
+      auto count = ResolveTupleCount(inputPtr->getNumberOfTuples(), inputPtr->getName());
       if(count.invalid())
       {
         return ConvertResult(std::move(count));
