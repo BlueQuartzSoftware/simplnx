@@ -642,7 +642,7 @@ TEST_CASE("IFilter: A deferred-action error precedes post-execution validation",
   auto* imageGeometryPtr = ImageGeom::Create(dataStructure, "Invalid Image Geometry");
   REQUIRE(imageGeometryPtr != nullptr);
   imageGeometryPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1}, imageGeometryPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1}), imageGeometryPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeometryPtr->setCellData(*cellDataPtr);
 

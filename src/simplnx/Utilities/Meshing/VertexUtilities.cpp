@@ -209,7 +209,7 @@ Result<> meshing_utilities::detail::GatherVertexCoordinates(const Float32Abstrac
   {
     return MakeErrorResult(-65900, "Vertex-coordinate gather requires three-component XYZ tuples.");
   }
-  return GatherCoordinatePages(vertices, vertices.getNumberOfTuples(), indexes, order, gathered, page);
+  return GatherCoordinatePages(vertices, RequireTupleCount(vertices.getNumberOfTuples()), indexes, order, gathered, page);
 }
 
 Result<> meshing_utilities::detail::GatherVertexCoordinates(const ITemporaryRecordStore& vertices, nonstd::span<const IGeometry::MeshIndexType> indexes, nonstd::span<usize> order,
@@ -233,7 +233,7 @@ meshing_utilities::SortedVerticesList meshing_utilities::OrderSharedVertices(con
 std::vector<IGeometry::MeshIndexType> meshing_utilities::OrderSharedVerticesAlongAxis(nx::core::meshing_utilities::AxialAlignment axis,
                                                                                       const INodeGeometry0D::SharedVertexListType::StoreType& vertexList, const std::atomic_bool& shouldCancel)
 {
-  std::vector<IGeometry::MeshIndexType> sorted(vertexList.getNumberOfTuples());
+  std::vector<IGeometry::MeshIndexType> sorted(RequireTupleCount(vertexList.getNumberOfTuples()));
   std::iota(sorted.begin(), sorted.end(), 0);
   if(shouldCancel)
   {

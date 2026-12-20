@@ -304,7 +304,7 @@ TEST_CASE("DataIOCollection forwards datastore chunk-shape hints and CreateArray
   REQUIRE(recordedHint->value == chunkShapeHint);
   REQUIRE(recordedHint->initialization_mode == DataStoreInitializationMode::DeferredZeroFill);
 
-  CreateArrayAction action(DataType::int32, ShapeType{8, 17, 32}, ShapeType{1}, DataPath({"Image", "Data"}), "", "", chunkShapeHint);
+  CreateArrayAction action(DataType::int32, TupleShapeType({8, 17, 32}), ShapeType{1}, DataPath({"Image", "Data"}), "", "", chunkShapeHint);
   REQUIRE(action.chunkShapeHint() == chunkShapeHint);
   REQUIRE(action.initializationMode() == DataStoreInitializationMode::Default);
   const auto clone = action.clone();
@@ -313,14 +313,14 @@ TEST_CASE("DataIOCollection forwards datastore chunk-shape hints and CreateArray
   REQUIRE(clonedActionPtr->chunkShapeHint() == chunkShapeHint);
   REQUIRE(clonedActionPtr->initializationMode() == DataStoreInitializationMode::Default);
 
-  CreateArrayAction deferredAction(DataType::int32, ShapeType{8, 17, 32}, ShapeType{1}, DataPath({"Image", "Deferred"}), "", "", chunkShapeHint, DataStoreInitializationMode::DeferredZeroFill);
+  CreateArrayAction deferredAction(DataType::int32, TupleShapeType({8, 17, 32}), ShapeType{1}, DataPath({"Image", "Deferred"}), "", "", chunkShapeHint, DataStoreInitializationMode::DeferredZeroFill);
   REQUIRE(deferredAction.initializationMode() == DataStoreInitializationMode::DeferredZeroFill);
   const auto deferredClone = deferredAction.clone();
   const auto* clonedDeferredActionPtr = dynamic_cast<const CreateArrayAction*>(deferredClone.get());
   REQUIRE(clonedDeferredActionPtr != nullptr);
   REQUIRE(clonedDeferredActionPtr->initializationMode() == DataStoreInitializationMode::DeferredZeroFill);
 
-  CreateArrayAction fillAction(DataType::int32, ShapeType{8, 17, 32}, ShapeType{1}, DataPath({"Image", "Filled"}), "", "12", chunkShapeHint, DataStoreInitializationMode::DeferredZeroFill);
+  CreateArrayAction fillAction(DataType::int32, TupleShapeType({8, 17, 32}), ShapeType{1}, DataPath({"Image", "Filled"}), "", "12", chunkShapeHint, DataStoreInitializationMode::DeferredZeroFill);
   REQUIRE(fillAction.initializationMode() == DataStoreInitializationMode::Default);
 }
 

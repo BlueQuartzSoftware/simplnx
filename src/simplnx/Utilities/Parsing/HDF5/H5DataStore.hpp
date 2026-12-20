@@ -49,7 +49,7 @@ Result<> FillDataStore(DataArray<T>& dataArray, const DataPath& dataArrayPath, c
     {
       return MakeErrorResult(-21002,
                              fmt::format("Error reading dataset '{}' with '{}' total elements into data store for data array '{}' with '{}' total elements ('{}' tuples and '{}' components):\n\n{}",
-                                         dataArrayPath.getTargetName(), datasetReader.getNumElements(), dataArrayPath.toString(), dataArray.getSize(), dataArray.getNumberOfTuples(),
+                                         dataArrayPath.getTargetName(), datasetReader.getNumElements(), dataArrayPath.toString(), dataArray.getSize(), RequireTupleCount(dataArray.getNumberOfTuples()),
                                          dataArray.getNumberOfComponents(), result.errors()[0].message));
     }
   } catch(const std::exception& e)

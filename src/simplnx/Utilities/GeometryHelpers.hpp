@@ -70,7 +70,7 @@ inline constexpr uint64 k_MaxOptimizedValue = static_cast<uint64>(std::numeric_l
 template <typename T>
 usize SafeEdgeCount(const AbstractDataStore<T>& faceStore)
 {
-  const usize numFaces = faceStore.getNumberOfTuples();
+  const usize numFaces = RequireTupleCount(faceStore.getNumberOfTuples());
   const usize numComp = faceStore.getNumberOfComponents();
   T v0 = 0;
   T v1 = 0;
@@ -127,7 +127,7 @@ usize SafeEdgeCount(const AbstractDataStore<T>& faceStore)
 template <typename T>
 usize FastEdgeCount(const AbstractDataStore<T>& faceStore)
 {
-  const usize numFaces = faceStore.getNumberOfTuples();
+  const usize numFaces = RequireTupleCount(faceStore.getNumberOfTuples());
   const usize numComp = faceStore.getNumberOfComponents();
   uint32 v0 = 0;
   uint32 v1 = 0;
@@ -217,7 +217,7 @@ usize FindNumEdges(const AbstractDataStore<T>& faceStore, usize numVertices = (d
 template <typename T, typename K>
 [[nodiscard]] Result<> FindElementsContainingVert(const DataArray<K>* elemList, DynamicListArray<T, K>* dynamicList, usize numVerts)
 {
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = elemList->getNumberOfComponents();
   const auto& elemStore = elemList->getDataStoreRef();
 
@@ -288,7 +288,7 @@ template <typename T, typename K>
 template <typename T, typename K>
 [[nodiscard]] Result<> FindElementNeighbors(const DataArray<K>* elemList, const DynamicListArray<T, K>* elemsContainingVert, DynamicListArray<T, K>* dynamicList, IGeometry::Type geometryType)
 {
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = elemList->getNumberOfComponents();
   const auto& elemStore = elemList->getDataStoreRef();
   usize numSharedVerts = 0;
@@ -442,7 +442,7 @@ template <typename T, typename K>
 template <typename T>
 [[nodiscard]] Result<> FindTetEdges(const DataArray<T>* tetList, DataArray<T>* edgeList)
 {
-  const usize numElems = tetList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(tetList->getNumberOfTuples());
   const usize numVertsPerTet = tetList->getNumberOfComponents();
   auto& tets = *tetList;
 
@@ -495,7 +495,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] Result<> FindHexEdges(const DataArray<T>* hexList, DataArray<T>* edge_List)
 {
-  const usize numElems = hexList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(hexList->getNumberOfTuples());
   const usize numVertsPerHex = hexList->getNumberOfComponents();
 
   auto& hexas = *hexList;
@@ -560,7 +560,7 @@ template <typename T>
 [[nodiscard]] Result<> FindTetFaces(const DataArray<T>* tetList, DataArray<T>* faceList)
 {
   auto& tets = *tetList;
-  const usize numElems = tetList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(tetList->getNumberOfTuples());
   const usize numVertsPerTet = tetList->getNumberOfComponents();
 
   std::set<std::tuple<T, T, T>> faceSet;
@@ -612,7 +612,7 @@ template <typename T>
 [[nodiscard]] Result<> FindHexFaces(const DataArray<T>* hexList, DataArray<T>* faceList)
 {
   auto& hexas = *hexList;
-  const usize numElems = hexList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(hexList->getNumberOfTuples());
   const usize numVertsPerHex = hexList->getNumberOfComponents();
 
   std::set<std::tuple<T, T, T, T>> faceSet;
@@ -668,7 +668,7 @@ template <typename T>
 [[nodiscard]] Result<> FindUnsharedTetEdges(const DataArray<T>* tetList, DataArray<T>* edgeList)
 {
   auto& tets = *tetList;
-  const usize numElems = tetList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(tetList->getNumberOfTuples());
   const usize numVertsPerTet = tetList->getNumberOfComponents();
 
   std::map<std::pair<T, T>, T> edgeMap;
@@ -734,7 +734,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] Result<> FindUnsharedHexEdges(const DataArray<T>* hexList, DataArray<T>* edge_List)
 {
-  const usize numElems = hexList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(hexList->getNumberOfTuples());
   const usize numVertsPerHex = hexList->getNumberOfComponents();
   auto& hexas = *hexList;
 
@@ -811,7 +811,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] Result<> FindUnsharedTetFaces(const DataArray<T>* tetList, DataArray<T>* faceList)
 {
-  const usize numElems = tetList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(tetList->getNumberOfTuples());
   const usize numVertsPerTet = tetList->getNumberOfComponents();
   auto& tets = *tetList;
 
@@ -879,7 +879,7 @@ template <typename T>
 [[nodiscard]] Result<> FindUnsharedHexFaces(const DataArray<T>* hexList, DataArray<T>* faceList)
 {
   auto& hexas = *hexList;
-  const usize numElems = hexList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(hexList->getNumberOfTuples());
   const usize numVertsPerHex = hexList->getNumberOfComponents();
 
   std::tuple<T, T, T, T> face;
@@ -949,7 +949,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] Result<> Find2DElementEdges(const DataArray<T>* elemList, DataArray<T>* edgeList)
 {
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = elemList->getNumberOfComponents();
   auto& elems = *elemList;
   T v0 = 0;
@@ -1011,7 +1011,7 @@ template <typename T>
 [[nodiscard]] Result<> Find2DUnsharedEdges(const DataArray<T>* elemList, DataArray<T>* edgeList)
 {
   auto& elems = *elemList;
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = elemList->getNumberOfComponents();
   T v0 = 0;
   T v1 = 0;
@@ -1129,7 +1129,7 @@ template <typename T>
 void FindElementCentroids(const DataArray<T>* elemList, const Float32ArrayType* vertices, Float32ArrayType* centroids)
 {
   auto& elems = *elemList;
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = elemList->getNumberOfComponents();
   usize numDims = 3;
   auto& elementCentroids = *centroids;
@@ -1162,7 +1162,7 @@ template <typename T>
 void FindTetVolumes(const DataArray<T>* tetList, const Float32ArrayType* vertices, Float32ArrayType* volumes)
 {
   auto& tets = *tetList;
-  const usize numTets = tetList->getNumberOfTuples();
+  const usize numTets = RequireTupleCount(tetList->getNumberOfTuples());
   const usize numVertsPerTet = tetList->getNumberOfComponents();
   const auto& vertex = *vertices;
   auto& volumePtr = *volumes;
@@ -1193,7 +1193,7 @@ void FindTetVolumes(const DataArray<T>* tetList, const Float32ArrayType* vertice
 template <typename T>
 void FindHexVolumes(const DataArray<T>* hexList, const Float32ArrayType* vertices, Float32ArrayType* volumes)
 {
-  const usize numHexas = hexList->getNumberOfTuples();
+  const usize numHexas = RequireTupleCount(hexList->getNumberOfTuples());
   const usize numElementsPerHex = hexList->getNumberOfComponents();
   const auto& vertex = *vertices;
   auto& volumePtr = *volumes;
@@ -1267,7 +1267,7 @@ void Find2DElementAreas(const DataArray<T>* elemList, const Float32ArrayType* ve
 {
 
   auto& elems = *elemList;
-  const usize numElems = elemList->getNumberOfTuples();
+  const usize numElems = RequireTupleCount(elemList->getNumberOfTuples());
   const usize numVertsPerElem = static_cast<int64_t>(elemList->getNumberOfComponents());
   if(numVertsPerElem < 3)
   {

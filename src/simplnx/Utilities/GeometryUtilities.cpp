@@ -128,15 +128,15 @@ Result<FloatVec3Type> geometry_utilities::CalculatePartitionLengthsByPartitionCo
   FloatVec3Type lengthPerPartition = {0.0f, 0.0f, 0.0f};
 
   const AbstractDataStore<float32>& xStore = xBoundsPtr->getDataStoreRef();
-  float32 maxX = xStore.getValue(xBoundsPtr->getNumberOfTuples() - 1);
+  float32 maxX = xStore.getValue(RequireTupleCount(xBoundsPtr->getNumberOfTuples()) - 1);
   lengthPerPartition.setX((maxX - xStore.getValue(0)) / static_cast<float32>(numberOfPartitionsPerAxis.getX()));
 
   const AbstractDataStore<float32>& yStore = yBoundsPtr->getDataStoreRef();
-  float32 maxY = yStore.getValue(yBoundsPtr->getNumberOfTuples() - 1);
+  float32 maxY = yStore.getValue(RequireTupleCount(yBoundsPtr->getNumberOfTuples()) - 1);
   lengthPerPartition.setY((maxY - yStore.getValue(0)) / static_cast<float32>(numberOfPartitionsPerAxis.getY()));
 
   const AbstractDataStore<float32>& zStore = zBoundsPtr->getDataStoreRef();
-  float32 maxZ = zStore.getValue(zBoundsPtr->getNumberOfTuples() - 1);
+  float32 maxZ = zStore.getValue(RequireTupleCount(zBoundsPtr->getNumberOfTuples()) - 1);
   lengthPerPartition.setZ((maxZ - zStore.getValue(0)) / static_cast<float32>(numberOfPartitionsPerAxis.getZ()));
 
   return Result<FloatVec3Type>{lengthPerPartition};

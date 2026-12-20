@@ -116,7 +116,7 @@ Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, cons
   auto result = datasetWriter.writeVectorOfStrings(stringArray.values());
   if(result.valid())
   {
-    AppendWriteResult(result, datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape()));
+    AppendWriteResult(result, datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape().copyDimensions()));
   }
   if(result.valid())
   {
@@ -143,7 +143,7 @@ Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const 
   std::vector<std::string> strings = datasetReader.readAsVectorOfStrings();
   try
   {
-    auto stringStore = std::make_shared<StringStore>(std::move(strings), stringArrayPtr->getTupleShape());
+    auto stringStore = std::make_shared<StringStore>(std::move(strings), stringArrayPtr->getTupleShape().copyDimensions());
     stringArrayPtr->setStore(stringStore);
   } catch(const std::invalid_argument& error)
   {

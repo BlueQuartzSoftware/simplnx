@@ -230,17 +230,17 @@ void WriteGeomXdmf(std::ostream& out, const RectGridGeom& rectGridGeom, std::str
       << "\n";
   out << "    <Geometry Type=\"VxVyVz\">"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << xBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(xBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << xBoundsPath.toString() << "\n";
   out << "    </DataItem>"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << yBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(yBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << yBoundsPath.toString() << "\n";
   out << "    </DataItem>"
       << "\n";
-  out << R"(    <DataItem Format="HDF" Dimensions=")" << zBoundsPtr->getNumberOfTuples() << R"(" NumberType="Float" Precision="4">)"
+  out << R"(    <DataItem Format="HDF" Dimensions=")" << RequireTupleCount(zBoundsPtr->getNumberOfTuples()) << R"(" NumberType="Float" Precision="4">)"
       << "\n";
   out << "      " << hdf5FilePath << ":/DataStructure/" << zBoundsPath.toString() << "\n";
   out << "    </DataItem>"
@@ -535,7 +535,7 @@ void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_
 
   if(numComp == 1 || numComp == 3 || numComp == 9)
   {
-    const auto tupleDims = array.getTupleShape();
+    const auto tupleDims = array.getTupleShape().copyDimensions();
     const auto dimStr = fmt::format("{} {}", fmt::join(tupleDims.crbegin(), tupleDims.crend(), " "), numComp);
     out << "    <Attribute Name=\"" << arrayName << "\" ";
     out << "AttributeType=\"" << attrType << "\" ";
@@ -555,7 +555,7 @@ void WriteXdmfAttributeDataHelper(std::ostream& out, usize numComp, std::string_
   else if(numComp == 2 || numComp == 6)
   {
     // HDF5 stores all tuple axes first, followed by all component axes.
-    auto dimensions = array.getTupleShape();
+    auto dimensions = array.getTupleShape().copyDimensions();
     const usize tupleRank = dimensions.size();
     const auto components = array.getComponentShape();
     dimensions.insert(dimensions.end(), components.begin(), components.end());
@@ -910,11 +910,11 @@ Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::H5DatasetIO& dataArrayRea
  */
 Result<> ValidateLegacyStringCount(const AttributeMatrix* attributeMatrix, const std::string& arrayName, usize stringCount)
 {
-  if(attributeMatrix != nullptr && stringCount != attributeMatrix->getNumberOfTuples())
+  if(attributeMatrix != nullptr && stringCount != RequireTupleCount(attributeMatrix->getNumberOfTuples()))
   {
     return MakeErrorResult(-4210430, fmt::format("Cannot import legacy string array '{}'. The file has {} strings, but the Attribute Matrix has {} tuples. "
                                                  "Correct the file so the string count equals the Attribute Matrix tuple count.",
-                                                 arrayName, stringCount, attributeMatrix->getNumberOfTuples()));
+                                                 arrayName, stringCount, RequireTupleCount(attributeMatrix->getNumberOfTuples())));
   }
   return {};
 }
@@ -970,10 +970,10 @@ Result<> FinishImportingLegacyStringArray(DataStructure& dataStructure, const nx
   {
     return countResult;
   }
-  ShapeType tupShape = existingArrayPtr->getTupleShape();
+  ShapeType tupShape = existingArrayPtr->getTupleShape().copyDimensions();
   // Outside an Attribute Matrix, legacy string counts can differ from TupleDimensions.
   // These arrays retain the string count when their metadata differs.
-  if(existingArrayPtr->getNumberOfTuples() != strings.size())
+  if(RequireTupleCount(existingArrayPtr->getNumberOfTuples()) != strings.size())
   {
     tupShape = ShapeType{strings.size()};
   }
@@ -1731,7 +1731,7 @@ Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core:
   ShapeType tDims = std::move(tDimsResult.value());
   auto reversedTDims = ShapeType(tDims.crbegin(), tDims.crend());
 
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, reversedTDims, parentId);
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, TupleShapeType::FromStorage(reversedTDims), parentId);
 
   std::vector<Result<>> daResults;
   if(importChildren)
@@ -2514,7 +2514,7 @@ struct PrepareImportedNumericStoreFunctor
 
     if(sourceStorePtr->getStoreType() == IDataStore::StoreType::Empty)
     {
-      auto storeResult = data_store_utilities::CreatePlannedDataStore<T>(destination, destinationPath, typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), "");
+      auto storeResult = data_store_utilities::CreatePlannedDataStore<T>(destination, destinationPath, typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), "");
       if(storeResult.invalid())
       {
         return ConvertResult(std::move(storeResult));
@@ -2528,7 +2528,7 @@ struct PrepareImportedNumericStoreFunctor
     Result<std::string> formatResult;
     try
     {
-      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape(), typedArrayPtr->getComponentShape(), sizeof(T));
+      const uint64 logicalBytes = CalculateStoreCopyBytes(typedArrayPtr->getTupleShape().copyDimensions(), typedArrayPtr->getComponentShape(), sizeof(T));
       formatResult = ResolveNumericStorageFormat(destination, destinationPath, GetDataType<T>(), logicalBytes, "");
     } catch(const std::bad_alloc&)
     {
