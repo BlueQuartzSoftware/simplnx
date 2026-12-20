@@ -343,6 +343,16 @@ void BindVec2(py::module_& m, const char* name)
   py::implicitly_convertible<py::sequence, VecType>();
 }
 
+/** @brief Preserve Python lists for concrete shapes and expose unresolved metadata as None. */
+py::object PythonTupleShape(const TupleShapeType& shape)
+{
+  if(!shape.dimensions().has_value())
+  {
+    return py::none();
+  }
+  return py::cast(shape.requireDimensions());
+}
+
 /**
  * @brief Binds an in-memory DataStore type and its NumPy view to Python.
  * @tparam T Specifies the store element type.
@@ -361,7 +371,7 @@ auto BindDataStore(py::handle scope, const char* name)
   dataStore.def(
       "npview",
       [](DataStore<T>& dataStore_) {
-        ShapeType shape = dataStore_.getTupleShape();
+        ShapeType shape = dataStore_.getTupleShape().copyDimensions();
         ShapeType componentShape = dataStore_.getComponentShape();
         shape.insert(shape.end(), componentShape.cbegin(), componentShape.cend());
         return py::array_t<T, py::array::c_style>(shape, dataStore_.data(), py::cast(dataStore_));
@@ -398,8 +408,12 @@ auto BindDataArray(py::handle scope, const char* name)
         using DataArrayType = DataArray<T>;
         using DataStoreType = DataStore<T>;
         const typename DataArrayType::StoreType& abstractDataStore = dataArray_.getDataStoreRef();
+        if(abstractDataStore.getStoreType() == IDataStore::StoreType::Empty)
+        {
+          throw py::value_error("The array has no materialized values. Execute the producing filter before requesting a NumPy view.");
+        }
         const DataStoreType& dataStore = dynamic_cast<const DataStoreType&>(abstractDataStore);
-        ShapeType shape = dataStore.getTupleShape();
+        ShapeType shape = dataStore.getTupleShape().copyDimensions();
         ShapeType componentShape = dataStore.getComponentShape();
         shape.insert(shape.end(), componentShape.cbegin(), componentShape.cend());
         return py::array_t<T, py::array::c_style>(shape, dataStore.data(), py::cast(dataStore));
@@ -1056,7 +1070,7 @@ PYBIND11_MODULE(simplnx, mod)
 
   py::class_<IDataStore, std::shared_ptr<IDataStore>> iDataStore(mod, "IDataStore");
   iDataStore.def_property_readonly("data_type", &IDataStore::getDataType);
-  iDataStore.def_property_readonly("tdims", &IDataStore::getTupleShape);
+  iDataStore.def_property_readonly("tdims", [](const IDataStore& self) { return PythonTupleShape(self.getTupleShape()); });
   iDataStore.def_property_readonly("cdims", &IDataStore::getComponentShape);
 
   auto abstractDataStoreInt8 = SIMPLNX_PY_BIND_ABSTRACT_DATA_STORE(mod, Int8AbstractDataStoreType, "Int8AbstractDataStore");
@@ -1361,11 +1375,21 @@ PYBIND11_MODULE(simplnx, mod)
         ThrowIfInvalid(resizeResult);
       },
       "Resize the tuples with the given shape");
-  attributeMatrix.def_property_readonly("tuple_shape", &AttributeMatrix::getShape, "Returns the Tuple dimensions of the AttributeMatrix");
-  attributeMatrix.def_property_readonly("size", &AttributeMatrix::getNumberOfTuples, "Returns the total number of tuples");
+  attributeMatrix.def_property_readonly("tuple_shape", [](const AttributeMatrix& self) { return PythonTupleShape(self.getShape()); }, "Returns the Tuple dimensions of the AttributeMatrix");
+  attributeMatrix.def_property_readonly(
+      "size",
+      [](const AttributeMatrix& self) -> py::object {
+        const auto count = self.getNumberOfTuples();
+        if(!count.has_value())
+        {
+          return py::none();
+        }
+        return py::int_(count->value);
+      },
+      "Returns the total number of tuples");
 
   py::class_<IArray, DataObject, std::shared_ptr<IArray>> iArray(mod, "IArray");
-  iArray.def_property_readonly("tuple_shape", &IArray::getTupleShape);
+  iArray.def_property_readonly("tuple_shape", [](const IArray& self) { return PythonTupleShape(self.getTupleShape()); });
   iArray.def_property_readonly("component_shape", &IArray::getComponentShape);
 
   py::enum_<IArray::ArrayType> iArrayArrayType(iArray, "ArrayType");
@@ -1376,7 +1400,7 @@ PYBIND11_MODULE(simplnx, mod)
 
   py::class_<IDataArray, IArray, std::shared_ptr<IDataArray>> iDataArray(mod, "IDataArray");
   iDataArray.def_property_readonly("store", py::overload_cast<>(&IDataArray::getIDataStore));
-  iDataArray.def_property_readonly("tdims", &IDataArray::getTupleShape);
+  iDataArray.def_property_readonly("tdims", [](const IDataArray& self) { return PythonTupleShape(self.getTupleShape()); });
   iDataArray.def_property_readonly("cdims", &IDataArray::getComponentShape);
   iDataArray.def_property_readonly("data_type", &IDataArray::getDataType);
   iDataArray.def(
@@ -1423,7 +1447,7 @@ PYBIND11_MODULE(simplnx, mod)
     strArr[index] = value;
   });
   stringArray.def("__iter__", [](StringArray& strArr) { return py::make_iterator(strArr.begin(), strArr.end()); });
-  stringArray.def_property_readonly("tdims", &StringArray::getTupleShape);
+  stringArray.def_property_readonly("tdims", [](const StringArray& self) { return PythonTupleShape(self.getTupleShape()); });
   stringArray.def_property_readonly("cdims", &StringArray::getComponentShape);
   stringArray.def_property_readonly("values", &StringArray::values);
   stringArray.def(
@@ -1498,11 +1522,14 @@ PYBIND11_MODULE(simplnx, mod)
   copyDataObjectAction.def(py::init<const DataPath&, const DataPath&, const std::vector<DataPath>>(), "path"_a, "new_path"_a, "all_created_paths"_a);
 
   auto createArrayAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateArrayAction, "CreateArrayAction", IDataCreationAction);
-  createArrayAction.def(py::init<DataType, const std::vector<usize>&, const std::vector<usize>&, const DataPath&, std::string, std::string>(), "type"_a, "t_dims"_a, "c_dims"_a, "path"_a,
-                        "data_format"_a = std::string(""), "fill_value"_a = std::string(""));
+  createArrayAction.def(py::init([](DataType type, const ShapeType& tuples, const ShapeType& components, const DataPath& path, const std::string& format, const std::string& fill) {
+                          return std::make_unique<CreateArrayAction>(type, TupleShapeType::FromStorage(tuples), components, path, format, fill);
+                        }),
+                        "type"_a, "t_dims"_a, "c_dims"_a, "path"_a, "data_format"_a = std::string(""), "fill_value"_a = std::string(""));
 
   auto createAttributeMatrixAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateAttributeMatrixAction, "CreateAttributeMatrixAction", IDataCreationAction);
-  createAttributeMatrixAction.def(py::init<const DataPath&, const ShapeType&>(), "path"_a, "shape"_a);
+  createAttributeMatrixAction.def(py::init([](const DataPath& path, const ShapeType& tuples) { return std::make_unique<CreateAttributeMatrixAction>(path, TupleShapeType::FromStorage(tuples)); }),
+                                  "path"_a, "shape"_a);
 
   auto createDataGroupAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateDataGroupAction, "CreateDataGroupAction", IDataCreationAction);
   createDataGroupAction.def(py::init<const DataPath&>(), "path"_a);
@@ -1525,7 +1552,9 @@ PYBIND11_MODULE(simplnx, mod)
                                 "path"_a, "dims"_a, "origin"_a, "spacing"_a, "cell_attribute_matrix_name"_a, "units"_a);
 
   auto createNeighborListAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateNeighborListAction, "CreateNeighborListAction", IDataCreationAction);
-  createNeighborListAction.def(py::init<DataType, const ShapeType&, const DataPath&>(), "type"_a, "tuple_count"_a, "path"_a);
+  createNeighborListAction.def(
+      py::init([](DataType type, const ShapeType& tuples, const DataPath& path) { return std::make_unique<CreateNeighborListAction>(type, TupleShapeType::FromStorage(tuples), path); }), "type"_a,
+      "tuple_count"_a, "path"_a);
 
   auto createRectGridGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateRectGridGeometryAction, "CreateRectGridGeometryAction", IDataCreationAction);
   createRectGridGeometryAction.def(py::init<const DataPath&, usize, usize, usize, const std::string&, const std::string&, const std::string&, const std::string&>(), "path"_a, "x_bounds_dim"_a,
@@ -1534,7 +1563,9 @@ PYBIND11_MODULE(simplnx, mod)
                                    "input_y_bounds_path"_a, "input_z_bounds_path"_a, "cell_attribute_matrix_name"_a, "array_type"_a);
 
   auto createStringArrayAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateStringArrayAction, "CreateStringArrayAction", IDataCreationAction);
-  createStringArrayAction.def(py::init<const ShapeType&, const DataPath&, const std::string&>(), "t_dims"_a, "path"_a, "initialize_value"_a = std::string(""));
+  createStringArrayAction.def(
+      py::init([](const ShapeType& tuples, const DataPath& path, const std::string& fill) { return std::make_unique<CreateStringArrayAction>(TupleShapeType::FromStorage(tuples), path, fill); }),
+      "t_dims"_a, "path"_a, "initialize_value"_a = std::string(""));
 
   auto createVertexGeometryAction = SIMPLNX_PY_BIND_CLASS_VARIADIC(mod, CreateVertexGeometryAction, "CreateVertexGeometryAction", IDataCreationAction);
   createVertexGeometryAction.def(py::init<const DataPath&, IGeometry::MeshIndexType, const std::string&, const std::string&, IGeometry::LengthUnit>(), "geometry_path"_a, "num_vertices"_a,
