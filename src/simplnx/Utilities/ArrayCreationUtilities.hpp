@@ -29,6 +29,12 @@
 namespace nx::core::array_creation_utilities
 {
 /**
+ * @brief Checks the parent before allocating an array for ordinary matrix insertion.
+ * @return An error when the matrix cannot yet establish the required number of rows.
+ */
+[[nodiscard]] SIMPLNX_EXPORT Result<> ValidateTupleParent(const DataObject* parentPtr, const DataPath& parentPath);
+
+/**
  * @brief Tests projected in-memory use against cached total physical memory.
  * @param dataStructure Supplies current in-memory usage.
  * @param requiredMemory Specifies bytes for the new allocation.
@@ -79,6 +85,10 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
       return MakeErrorResult(-260, fmt::format("CreateArray: Parent object '{}' does not exist", parentPath.toString()));
     }
 
+    if(auto result = array_creation_utilities::ValidateTupleParent(parentObjectPtr, parentPath); result.invalid())
+    {
+      return result;
+    }
     dataObjectId = parentObjectPtr->getId();
   }
 

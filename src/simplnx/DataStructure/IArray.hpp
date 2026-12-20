@@ -79,7 +79,10 @@ public:
    */
   virtual usize getNumberOfComponents() const = 0;
 
-  /** @brief Returns the element count, or nullopt while the tuple count depends on execution. */
+  /**
+   * @brief Returns the tuple count times the component count, or nullopt when the tuple count depends on execution.
+   * Each NeighborList tuple represents one list. Use getSize() to count the individual values stored in all lists.
+   */
   [[nodiscard]] std::optional<usize> getElementCount() const
   {
     return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());

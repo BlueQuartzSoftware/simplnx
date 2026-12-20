@@ -1,4 +1,5 @@
 #include "CreateNeighborListAction.hpp"
+#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 
 #include "simplnx/Common/TypeTraits.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -28,6 +29,11 @@ Result<> CreateNeighborListAction::apply(DataStructure& dataStructure, Mode mode
 
   // CreateNeighbors applies the requested format and resolver. An empty format
   // selects automatic resolution.
+  const auto parentPath = getCreatedPath().getParent();
+  if(auto result = array_creation_utilities::ValidateTupleParent(dataStructure.getData(parentPath), parentPath); result.invalid())
+  {
+    return result;
+  }
   switch(m_Type)
   {
   case DataType::int8: {
