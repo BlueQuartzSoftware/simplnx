@@ -35,8 +35,6 @@ namespace
 constexpr float64 k_RangeMin = 0.0;
 constexpr float64 k_RangeMax = 1.0;
 constexpr std::mt19937_64::result_type k_Seed = 3412341234123412;
-std::mt19937_64 Generator(k_Seed);
-std::uniform_real_distribution<> Distribution(k_RangeMin, k_RangeMax);
 
 /**
  * @brief Writes one dual-grid vertex position.
@@ -68,6 +66,8 @@ bool SkipWallFace(ChoicesParameter::ValueType mode, const Int32AbstractDataStore
 // -----------------------------------------------------------------------------
 /**
  * @brief Resolves a Case 1 body-diagonal conflict.
+ * @param generator Random-number generator of the current correction run.
+ * @param distribution Uniform distribution over [0, 1) that selects the voxel to change.
  * @param featureIds Feature ID store to modify.
  * @param v1 First mutable voxel index.
  * @param v2 First replacement source for v1.
@@ -79,10 +79,11 @@ bool SkipWallFace(ChoicesParameter::ValueType mode, const Int32AbstractDataStore
  * Four equal-width random intervals select one assignment. The case ordering
  * and draw sequence must match QuickSurfaceMeshScanline.
  */
-void FlipProblemVoxelCase1(Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1, QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3,
-                           QuickSurfaceMeshDirect::MeshIndexType v4, QuickSurfaceMeshDirect::MeshIndexType v5, QuickSurfaceMeshDirect::MeshIndexType v6)
+void FlipProblemVoxelCase1(std::mt19937_64& generator, std::uniform_real_distribution<>& distribution, Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1,
+                           QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3, QuickSurfaceMeshDirect::MeshIndexType v4, QuickSurfaceMeshDirect::MeshIndexType v5,
+                           QuickSurfaceMeshDirect::MeshIndexType v6)
 {
-  auto val = static_cast<float32>(Distribution(Generator));
+  auto val = static_cast<float32>(distribution(generator));
 
   if(val < 0.25f)
   {
@@ -104,6 +105,8 @@ void FlipProblemVoxelCase1(Int32AbstractDataStoreType& featureIds, QuickSurfaceM
 
 /**
  * @brief Resolves a Case 2 edge-diagonal conflict with the current Direct sequence.
+ * @param generator Random-number generator of the current correction run.
+ * @param distribution Uniform distribution over [0, 1) that selects the voxel to change.
  * @param featureIds Feature ID store to modify.
  * @param v1 First index in the Case 2 call order.
  * @param v2 Second index in the Case 2 call order.
@@ -116,10 +119,10 @@ void FlipProblemVoxelCase1(Int32AbstractDataStoreType& featureIds, QuickSurfaceM
  * This sequence does not select eight equal choices.
  * QuickSurfaceMeshScanline preserves the same behavior.
  */
-void FlipProblemVoxelCase2(Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1, QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3,
-                           QuickSurfaceMeshDirect::MeshIndexType v4)
+void FlipProblemVoxelCase2(std::mt19937_64& generator, std::uniform_real_distribution<>& distribution, Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1,
+                           QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3, QuickSurfaceMeshDirect::MeshIndexType v4)
 {
-  auto val = static_cast<float32>(Distribution(Generator));
+  auto val = static_cast<float32>(distribution(generator));
 
   if(val < 0.125f)
   {
@@ -157,6 +160,8 @@ void FlipProblemVoxelCase2(Int32AbstractDataStoreType& featureIds, QuickSurfaceM
 
 /**
  * @brief Resolves a Case 3 isolated-voxel conflict.
+ * @param generator Random-number generator of the current correction run.
+ * @param distribution Uniform distribution over [0, 1) that selects the voxel to change.
  * @param featureIds Feature ID store to modify.
  * @param v1 Source voxel index.
  * @param v2 First destination voxel index.
@@ -165,9 +170,10 @@ void FlipProblemVoxelCase2(Int32AbstractDataStoreType& featureIds, QuickSurfaceM
  * Equal-width intervals copy v1 to v2 or v3. The draw sequence must match
  * QuickSurfaceMeshScanline.
  */
-void FlipProblemVoxelCase3(Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1, QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3)
+void FlipProblemVoxelCase3(std::mt19937_64& generator, std::uniform_real_distribution<>& distribution, Int32AbstractDataStoreType& featureIds, QuickSurfaceMeshDirect::MeshIndexType v1,
+                           QuickSurfaceMeshDirect::MeshIndexType v2, QuickSurfaceMeshDirect::MeshIndexType v3)
 {
-  auto val = static_cast<float32>(Distribution(Generator));
+  auto val = static_cast<float32>(distribution(generator));
 
   if(val < 0.5f)
   {
@@ -187,7 +193,6 @@ QuickSurfaceMeshDirect::QuickSurfaceMeshDirect(DataStructure& dataStructure, con
 , m_ShouldCancel(shouldCancel)
 , m_MessageHandler(mesgHandler)
 {
-  Generator.seed(k_Seed);
 }
 
 Result<> QuickSurfaceMeshDirect::operator()()
@@ -320,6 +325,8 @@ Result<> QuickSurfaceMeshDirect::operator()()
 
 void QuickSurfaceMeshDirect::correctProblemVoxels()
 {
+  std::mt19937_64 generator(k_Seed);
+  std::uniform_real_distribution<> distribution(k_RangeMin, k_RangeMax);
   m_MessageHandler.sendMessage(IFilter::Message::Type::Info, "Correcting Problem Voxels");
 
   auto* gridPtr = m_DataStructure.getDataAs<IGridGeometry>(m_InputValues->grid_geom_data_path);
@@ -402,102 +409,102 @@ void QuickSurfaceMeshDirect::correctProblemVoxels()
           // the next random value, and the sequence defines scanline parity.
           if(f1 == f8 && f1 != f2 && f1 != f3 && f1 != f4 && f1 != f5 && f1 != f6 && f1 != f7)
           {
-            ::FlipProblemVoxelCase1(featureIds, v1, v2, v3, v6, v7, v8);
+            ::FlipProblemVoxelCase1(generator, distribution, featureIds, v1, v2, v3, v6, v7, v8);
             count++;
           }
           if(f2 == f7 && f2 != f1 && f2 != f3 && f2 != f4 && f2 != f5 && f2 != f6 && f2 != f8)
           {
-            ::FlipProblemVoxelCase1(featureIds, v2, v1, v4, v5, v8, v7);
+            ::FlipProblemVoxelCase1(generator, distribution, featureIds, v2, v1, v4, v5, v8, v7);
             count++;
           }
           if(f3 == f6 && f3 != f1 && f3 != f2 && f3 != f4 && f3 != f5 && f3 != f7 && f3 != f8)
           {
-            ::FlipProblemVoxelCase1(featureIds, v3, v1, v4, v5, v8, v6);
+            ::FlipProblemVoxelCase1(generator, distribution, featureIds, v3, v1, v4, v5, v8, v6);
             count++;
           }
           if(f4 == f5 && f4 != f1 && f4 != f2 && f4 != f3 && f4 != f6 && f4 != f7 && f4 != f8)
           {
-            ::FlipProblemVoxelCase1(featureIds, v4, v2, v3, v6, v7, v5);
+            ::FlipProblemVoxelCase1(generator, distribution, featureIds, v4, v2, v3, v6, v7, v5);
             count++;
           }
           if(f1 == f6 && f1 != f2 && f1 != f5)
           {
-            ::FlipProblemVoxelCase2(featureIds, v1, v2, v5, v6);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v1, v2, v5, v6);
             count++;
           }
           if(f2 == f5 && f2 != f1 && f2 != f6)
           {
-            ::FlipProblemVoxelCase2(featureIds, v2, v1, v6, v5);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v2, v1, v6, v5);
             count++;
           }
           if(f3 == f8 && f3 != f4 && f3 != f7)
           {
-            ::FlipProblemVoxelCase2(featureIds, v3, v4, v7, v8);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v3, v4, v7, v8);
             count++;
           }
           if(f4 == f7 && f4 != f3 && f4 != f8)
           {
-            ::FlipProblemVoxelCase2(featureIds, v4, v3, v8, v7);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v4, v3, v8, v7);
             count++;
           }
           if(f1 == f7 && f1 != f3 && f1 != f5)
           {
-            ::FlipProblemVoxelCase2(featureIds, v1, v3, v5, v7);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v1, v3, v5, v7);
             count++;
           }
           if(f3 == f5 && f3 != f1 && f3 != f7)
           {
-            ::FlipProblemVoxelCase2(featureIds, v3, v1, v7, v5);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v3, v1, v7, v5);
             count++;
           }
           if(f2 == f8 && f2 != f4 && f2 != f6)
           {
-            ::FlipProblemVoxelCase2(featureIds, v2, v4, v6, v8);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v2, v4, v6, v8);
             count++;
           }
           if(f4 == f6 && f4 != f2 && f4 != f8)
           {
-            ::FlipProblemVoxelCase2(featureIds, v4, v2, v8, v6);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v4, v2, v8, v6);
             count++;
           }
           if(f1 == f4 && f1 != f2 && f1 != f3)
           {
-            ::FlipProblemVoxelCase2(featureIds, v1, v2, v3, v4);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v1, v2, v3, v4);
             count++;
           }
           if(f2 == f3 && f2 != f1 && f2 != f4)
           {
-            ::FlipProblemVoxelCase2(featureIds, v2, v1, v4, v3);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v2, v1, v4, v3);
             count++;
           }
           if(f5 == f8 && f5 != f6 && f5 != f7)
           {
-            ::FlipProblemVoxelCase2(featureIds, v5, v6, v7, v8);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v5, v6, v7, v8);
             count++;
           }
           if(f6 == f7 && f6 != f5 && f6 != f8)
           {
-            ::FlipProblemVoxelCase2(featureIds, v6, v5, v8, v7);
+            ::FlipProblemVoxelCase2(generator, distribution, featureIds, v6, v5, v8, v7);
             count++;
           }
           if(f2 == f3 && f2 == f4 && f2 == f5 && f2 == f6 && f2 == f7 && f2 != f1 && f2 != f8)
           {
-            ::FlipProblemVoxelCase3(featureIds, v2, v1, v8);
+            ::FlipProblemVoxelCase3(generator, distribution, featureIds, v2, v1, v8);
             count++;
           }
           if(f1 == f3 && f1 == f4 && f1 == f5 && f1 == f6 && f1 == f8 && f1 != f2 && f1 != f7)
           {
-            ::FlipProblemVoxelCase3(featureIds, v1, v2, v7);
+            ::FlipProblemVoxelCase3(generator, distribution, featureIds, v1, v2, v7);
             count++;
           }
           if(f1 == f2 && f1 == f4 && f1 == f5 && f1 == f7 && f1 == f8 && f1 != f3 && f1 != f6)
           {
-            ::FlipProblemVoxelCase3(featureIds, v1, v3, v6);
+            ::FlipProblemVoxelCase3(generator, distribution, featureIds, v1, v3, v6);
             count++;
           }
           if(f1 == f2 && f1 == f3 && f1 == f6 && f1 == f7 && f1 == f8 && f1 != f4 && f1 != f5)
           {
-            ::FlipProblemVoxelCase3(featureIds, v1, v4, v5);
+            ::FlipProblemVoxelCase3(generator, distribution, featureIds, v1, v4, v5);
             count++;
           }
         }

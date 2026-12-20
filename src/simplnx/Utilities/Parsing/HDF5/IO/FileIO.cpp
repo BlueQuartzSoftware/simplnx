@@ -14,11 +14,13 @@ namespace
 {
 // Tests use this process-wide count to verify cached preflight paths without
 // timing assertions. ReadFile() can run on preflight worker threads.
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) The atomic counter tracks opens and the API mutex protects the shared file-access hook.
 std::atomic<nx::core::uint64> SReadOpenCount{0};
 
 // Tests can configure a file-access property list to simulate I/O latency.
 // Production leaves this hook empty and uses H5P_DEFAULT.
 std::function<void(hid_t)> SFaplConfigurator;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 
 /**
  * @brief Creates and configures a file-access property list when tests install a hook.

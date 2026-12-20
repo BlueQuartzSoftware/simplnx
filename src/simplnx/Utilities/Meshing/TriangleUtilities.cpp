@@ -45,8 +45,10 @@ using namespace nx::core;
 #if defined(SIMPLNX_BUILD_TESTS) && SIMPLNX_BUILD_TESTS
 namespace
 {
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Per-thread state injects and records winding warning failures.
 thread_local int GWindingWarningFailureCountdown = -1;
 thread_local bool GWindingWarningFailureConsumed = false;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 void nx::core::SetWindingWarningFailureForTesting(int count) noexcept

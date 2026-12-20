@@ -29,8 +29,10 @@ struct ConvertHexGridToSquareGridFilterCache
   fs::file_time_type last_write;
 };
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Unsynchronized per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, ConvertHexGridToSquareGridFilterCache> SHeaderCache;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 namespace nx::core

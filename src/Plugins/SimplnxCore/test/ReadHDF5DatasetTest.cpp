@@ -25,7 +25,7 @@ namespace
 {
 constexpr hsize_t k_Compdimprod = 72;
 constexpr hsize_t k_Tupledimprod = 40;
-std::string MFilePath = unit_test::k_BinaryDir.str() + "/ImportHDF5DatasetTest.h5";
+const std::string k_FilePath = unit_test::k_BinaryDir.str() + "/ImportHDF5DatasetTest.h5";
 
 //  Uses Raw Pointers to save data to the data file
 
@@ -82,15 +82,15 @@ constexpr auto k_WritePointer4DArrayDataset = &WritePointerArrayDataset<T, 4>;
 
 void WriteHdF5File()
 {
-  if(fs::exists(MFilePath))
+  if(fs::exists(k_FilePath))
   {
-    if(!fs::remove(MFilePath))
+    if(!fs::remove(k_FilePath))
     {
       REQUIRE(0 == 1);
     }
   }
 
-  nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(MFilePath);
+  nx::core::hdf5::FileIO fileWriter = nx::core::hdf5::FileIO::WriteFile(k_FilePath);
   REQUIRE(fileWriter.isValid());
 
   // Create the Pointer group
@@ -173,7 +173,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   SIMPLNX_RESULT_REQUIRE_INVALID(results.output_actions)
 
   // Put in the correct file path
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = {}};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = {}};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   // Check no datasets checked error
@@ -187,7 +187,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfo.tuple_dimensions = "";
   importInfo.data_set_path = "";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   results = filter.preflight(dataStructure, args);
@@ -197,7 +197,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfoList.clear();
   importInfo.data_set_path = "/Foo";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   results = filter.preflight(dataStructure, args);
@@ -208,7 +208,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   std::string typeStr = nx::core::hdf5::support::HdfTypeForPrimitiveAsStr<int8>();
   importInfo.data_set_path = "Pointer/Pointer1DArrayDataset<" + typeStr + ">";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   // Check empty component dimensions
@@ -219,7 +219,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfoList.clear();
   importInfo.component_dimensions = "(abcdg 635w";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   results = filter.preflight(dataStructure, args);
@@ -229,7 +229,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfoList.clear();
   importInfo.component_dimensions = "12, 6";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
   results = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(results.output_actions)
@@ -238,14 +238,14 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfoList.clear();
   importInfo.tuple_dimensions = "(abcdg 635w";
   importInfoList.push_back(importInfo);
-  val = {.parent = levelZeroPath, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = levelZeroPath, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   results = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(results.output_actions)
 
   // Check empty parent attribute matrix/data group
-  val = {.parent = std::optional<DataPath>{}, .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = std::optional<DataPath>{}, .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
   results = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(results.output_actions)
@@ -255,7 +255,7 @@ void TestFilterPreflight(ReadHDF5DatasetFilter& filter)
   importInfo.component_dimensions = "1";
   importInfo.tuple_dimensions = "2880";
   importInfoList.push_back(importInfo);
-  val = {.parent = DataPath::FromString(levelZeroAMName), .input_file = MFilePath, .datasets = importInfoList};
+  val = {.parent = DataPath::FromString(levelZeroAMName), .input_file = k_FilePath, .datasets = importInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
   results = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(results.output_actions)
@@ -302,7 +302,7 @@ void DatasetTest(ReadHDF5DatasetFilter& filter, const std::list<ReadHDF5DatasetP
   }
 
   Arguments args;
-  ReadHDF5DatasetParameter::ValueType val = {.parent = parentGroup, .input_file = MFilePath, .datasets = dsetInfoList};
+  ReadHDF5DatasetParameter::ValueType val = {.parent = parentGroup, .input_file = k_FilePath, .datasets = dsetInfoList};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key.str(), std::make_any<ReadHDF5DatasetParameter::ValueType>(val));
 
   // Execute Dataset Test
@@ -618,9 +618,9 @@ TEST_CASE("SimplnxCore::ReadHDF5DatasetFilter Filter")
     TestFilterExecute(filter);
   }
 
-  if(fs::exists(MFilePath))
+  if(fs::exists(k_FilePath))
   {
-    if(!fs::remove(MFilePath))
+    if(!fs::remove(k_FilePath))
     {
       REQUIRE(0 == 1);
     }
@@ -664,7 +664,7 @@ TEST_CASE("SimplnxCore::ReadHDF5Dataset: Dimension RED tokens", "[SimplnxCore][R
     info.component_dimensions = "72";
     info.tuple_dimensions = negative ? "-1" : "40x";
   }
-  ReadHDF5DatasetParameter::ValueType value = {.parent = std::nullopt, .input_file = MFilePath, .datasets = {info}};
+  ReadHDF5DatasetParameter::ValueType value = {.parent = std::nullopt, .input_file = k_FilePath, .datasets = {info}};
   args.insertOrAssign(ReadHDF5DatasetFilter::k_ImportHDF5File_Key, std::make_any<ReadHDF5DatasetParameter::ValueType>(value));
   auto result = filter.preflight(dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);

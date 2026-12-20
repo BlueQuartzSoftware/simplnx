@@ -17,11 +17,11 @@ namespace fs = std::filesystem;
 
 namespace
 {
-DataPath GrainDataPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces});
-DataPath NeighborListPath = GrainDataPath.createChildPath("NeighborList");
-DataPath AvgQuatsPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_AvgQuats});
-DataPath FeaturePhasesPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_Phases});
-DataPath CrystalStructuresPath = DataPath({constants::k_SmallIN100, constants::k_PhaseData, constants::k_CrystalStructures});
+const DataPath k_GrainDataPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces});
+const DataPath k_NeighborListPath = k_GrainDataPath.createChildPath("NeighborList");
+const DataPath k_AvgQuatsPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_AvgQuats});
+const DataPath k_FeaturePhasesPath = DataPath({constants::k_SmallIN100, constants::k_GrainDataWithSpaces, constants::k_Phases});
+const DataPath k_CrystalStructuresPath = DataPath({constants::k_SmallIN100, constants::k_PhaseData, constants::k_CrystalStructures});
 
 const std::string k_F1s = "F1List_COMPUTED";
 const std::string k_F1spts = "F1sptList_COMPUTED";
@@ -44,10 +44,10 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Valid Filt
     Arguments args;
 
     // Create default Parameters for the filter.
-    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_NeighborListArrayPath_Key, std::make_any<DataPath>(NeighborListPath));
-    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(AvgQuatsPath));
-    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(FeaturePhasesPath));
-    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(CrystalStructuresPath));
+    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_NeighborListArrayPath_Key, std::make_any<DataPath>(k_NeighborListPath));
+    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(k_AvgQuatsPath));
+    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_FeaturePhasesPath));
+    args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
 
     args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_F1ListArrayName_Key, std::make_any<std::string>(k_F1s));
     args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_F1sptListArrayName_Key, std::make_any<std::string>(k_F1spts));
@@ -68,10 +68,10 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Valid Filt
   // #endif
 
   // The legacy filter writes each metric at the same index as its input neighbor ID.
-  unit_test::CompareNeighborLists<float32>(dataStructure, GrainDataPath.createChildPath("F1List"), GrainDataPath.createChildPath(k_F1s), unit_test::NeighborListOrder::Ordered);
-  unit_test::CompareNeighborLists<float32>(dataStructure, GrainDataPath.createChildPath("F1sptList"), GrainDataPath.createChildPath(k_F1spts), unit_test::NeighborListOrder::Ordered);
-  unit_test::CompareNeighborLists<float32>(dataStructure, GrainDataPath.createChildPath("F7List"), GrainDataPath.createChildPath(k_F7s), unit_test::NeighborListOrder::Ordered);
-  unit_test::CompareNeighborLists<float32>(dataStructure, GrainDataPath.createChildPath("mPrimeList"), GrainDataPath.createChildPath(k_MPrimes), unit_test::NeighborListOrder::Ordered);
+  unit_test::CompareNeighborLists<float32>(dataStructure, k_GrainDataPath.createChildPath("F1List"), k_GrainDataPath.createChildPath(k_F1s), unit_test::NeighborListOrder::Ordered);
+  unit_test::CompareNeighborLists<float32>(dataStructure, k_GrainDataPath.createChildPath("F1sptList"), k_GrainDataPath.createChildPath(k_F1spts), unit_test::NeighborListOrder::Ordered);
+  unit_test::CompareNeighborLists<float32>(dataStructure, k_GrainDataPath.createChildPath("F7List"), k_GrainDataPath.createChildPath(k_F7s), unit_test::NeighborListOrder::Ordered);
+  unit_test::CompareNeighborLists<float32>(dataStructure, k_GrainDataPath.createChildPath("mPrimeList"), k_GrainDataPath.createChildPath(k_MPrimes), unit_test::NeighborListOrder::Ordered);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -85,12 +85,12 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
   const fs::path inputFile = fs::path(unit_test::k_TestFilesDir.view()) / "feature_boundary_neighbor_slip_transmission_1" / "6_6_feature_boundary_neighbor_slip_transmission.dream3d";
   DataStructure dataStructure = unit_test::LoadDataStructure(inputFile);
 
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(FeaturePhasesPath));
-  auto& featurePhasesArrayRef = dataStructure.getDataRefAs<Int32ArrayType>(FeaturePhasesPath);
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(CrystalStructuresPath));
-  auto& crystalStructuresArrayRef = dataStructure.getDataRefAs<UInt32ArrayType>(CrystalStructuresPath);
-  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32NeighborListType>(NeighborListPath));
-  auto& neighborList = dataStructure.getDataRefAs<Int32NeighborListType>(NeighborListPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath));
+  auto& featurePhasesArrayRef = dataStructure.getDataRefAs<Int32ArrayType>(k_FeaturePhasesPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(k_CrystalStructuresPath));
+  auto& crystalStructuresArrayRef = dataStructure.getDataRefAs<UInt32ArrayType>(k_CrystalStructuresPath);
+  REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32NeighborListType>(k_NeighborListPath));
+  auto& neighborList = dataStructure.getDataRefAs<Int32NeighborListType>(k_NeighborListPath);
   if(Application::Instance()->getIOManager("HDF5-OOC") != nullptr)
   {
     REQUIRE(featurePhasesArrayRef.getDataStoreRef().getDataFormat() == "HDF5-OOC");
@@ -108,10 +108,10 @@ TEST_CASE("OrientationAnalysis::ComputeSlipTransmissionMetricsFilter: Phase and 
 
   ComputeSlipTransmissionMetricsFilter filter;
   Arguments args = filter.getDefaultArguments();
-  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_NeighborListArrayPath_Key, std::make_any<DataPath>(NeighborListPath));
-  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(AvgQuatsPath));
-  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(FeaturePhasesPath));
-  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(CrystalStructuresPath));
+  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_NeighborListArrayPath_Key, std::make_any<DataPath>(k_NeighborListPath));
+  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_AvgQuatsArrayPath_Key, std::make_any<DataPath>(k_AvgQuatsPath));
+  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(k_FeaturePhasesPath));
+  args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_CrystalStructuresArrayPath_Key, std::make_any<DataPath>(k_CrystalStructuresPath));
   args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_F1ListArrayName_Key, std::make_any<std::string>(k_F1s));
   args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_F1sptListArrayName_Key, std::make_any<std::string>(k_F1spts));
   args.insertOrAssign(ComputeSlipTransmissionMetricsFilter::k_F7ListArrayName_Key, std::make_any<std::string>(k_F7s));

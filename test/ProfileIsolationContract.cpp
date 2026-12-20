@@ -12,6 +12,7 @@
 namespace
 {
 // This deliberate extra owner tests the runner's failure-retention path.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables) The owner must outlive the test case.
 std::shared_ptr<nx::core::Application> SRetainedApplication;
 } // namespace
 

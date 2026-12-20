@@ -42,9 +42,11 @@ ImageGeometryCropOptions CreateCropOptions(const DataPath& inputGeometryPath, co
   return options;
 }
 
+// NOLINTBEGIN(cppcoreguidelines-avoid-non-const-global-variables) Mutex-protected per-instance header cache pending replacement in #1876.
 std::atomic_int32_t SInstanceId = 0;
 std::map<int32, ReadZeissTxmFilterFileCache> SHeaderCache;
 std::mutex SHeaderCacheMutex;
+// NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 } // namespace
 
 namespace nx::core

@@ -45,11 +45,11 @@ enum class DataInitOption : uint8
 
 namespace
 {
-std::vector<std::string> KDataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
+const std::vector<std::string> k_DataInitOptionStrings = {"None", "Elements Only", "Elements & No Data", "Elements & Data"};
 
 std::string GetDataInitOptionString(const DataInitOption& initOption)
 {
-  return KDataInitOptionStrings[to_underlying(initOption)];
+  return k_DataInitOptionStrings[to_underlying(initOption)];
 }
 } // namespace
 
