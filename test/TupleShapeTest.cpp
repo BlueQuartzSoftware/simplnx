@@ -204,7 +204,7 @@ TEST_CASE("simplnx::TupleShape: compare every known count regardless of order", 
       CAPTURE(order);
       const std::array<TupleCountType, 3> inputs = {counts[order[0]], counts[order[1]], counts[order[2]]};
       CHECK(CompareTupleCounts(inputs) == expected);
-    } while(std::next_permutation(order.begin(), order.end()));
+    } while(std::ranges::next_permutation(order).found);
   };
   check({pending, KnownTupleCount{3}, KnownTupleCount{4}}, ShapeComparison::Different);
   check({pending, maximum, one}, ShapeComparison::Different);
