@@ -211,8 +211,8 @@ struct SIMPLNXCORE_EXPORT ValidateRangeOrderFunctor
  *
  * Preflight must validate all conversion strings. Runtime conversion Results are
  * dereferenced without an error check. Signed incremental arithmetic must remain
- * representable. Integral random distributions use int64 bounds and cannot
- * represent the full UInt64 range. Unranged floating generation uses seeded
+ * representable. Integral random ranges include both endpoints and support
+ * the full output type. Unranged floating generation uses seeded
  * uniform draws in [-1, 1), scaled by the type maximum.
  */
 class InitializeData

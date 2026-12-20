@@ -15,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <type_traits>
 #include <vector>
 
 using namespace nx::core;
@@ -251,30 +252,20 @@ Result<> FillIncForwarder(const StepType& stepType, ArgsT&&... args)
  * @param numComponents Specifies the number of output components.
  * @param args Forwards random-generator arguments.
  * @return Random-generator result.
- *
- * All integral types use uniform_int_distribution<int64>. UInt64 bounds above
- * INT64_MAX are not representable by that distribution.
  */
 template <typename T, bool Ranged, class... ArgsT>
 Result<> FillRandomForwarder(const std::vector<T>& range, usize numComponents, ArgsT&&... args)
 {
-  if constexpr(std::is_same_v<T, bool>)
+  if constexpr(std::is_integral_v<T>)
   {
-    std::vector<std::uniform_int_distribution<int64>> distributions;
-    for(usize component = 0; component < numComponents * 2; component += 2)
-    {
-      distributions.emplace_back((range.at(component) ? 1 : 0), (range.at(component + 1) ? 1 : 0));
-    }
-    return ::RandomFill<T, Ranged, std::uniform_int_distribution<int64>>(distributions, std::forward<ArgsT>(args)...);
-  }
-  else if constexpr(!std::is_floating_point_v<T>)
-  {
-    std::vector<std::uniform_int_distribution<int64>> distributions;
+    // The standard distribution excludes bool and byte types. Promote them without narrowing wider bounds.
+    using DistributionType = std::uniform_int_distribution<std::common_type_t<T, int32>>;
+    std::vector<DistributionType> distributions;
     for(usize component = 0; component < numComponents * 2; component += 2)
     {
       distributions.emplace_back(range.at(component), range.at(component + 1));
     }
-    return ::RandomFill<T, Ranged, std::uniform_int_distribution<int64>>(distributions, std::forward<ArgsT>(args)...);
+    return ::RandomFill<T, Ranged>(distributions, std::forward<ArgsT>(args)...);
   }
   else
   {
@@ -283,7 +274,7 @@ Result<> FillRandomForwarder(const std::vector<T>& range, usize numComponents, A
     {
       distributions.emplace_back(Ranged ? static_cast<float64>(range.at(component)) : -1.0, Ranged ? static_cast<float64>(range.at(component + 1)) : 1.0);
     }
-    return ::RandomFill<T, Ranged, std::uniform_real_distribution<float64>>(distributions, std::forward<ArgsT>(args)...);
+    return ::RandomFill<T, Ranged>(distributions, std::forward<ArgsT>(args)...);
   }
 }
 
