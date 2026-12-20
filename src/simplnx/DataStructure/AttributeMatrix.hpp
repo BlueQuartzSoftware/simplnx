@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/DataStructure/BaseGroup.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/simplnx_export.hpp"
@@ -31,7 +33,7 @@ public:
    * @param parentId Optional ID of the parent DataObject
    * @return AttributeMatrix* Pointer to the created AttributeMatrix, or nullptr if creation failed
    */
-  static AttributeMatrix* Create(DataStructure& dataStructure, std::string name, ShapeType tupleShape, const std::optional<IdType>& parentId = {});
+  static AttributeMatrix* Create(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, const std::optional<IdType>& parentId = {});
 
   /**
    * @brief Attempts to construct and insert a AttributeMatrix into the DataStructure.
@@ -52,7 +54,7 @@ public:
    * @param parentId Optional ID of the parent DataObject
    * @return AttributeMatrix* Pointer to the imported AttributeMatrix, or nullptr if import failed
    */
-  static AttributeMatrix* Import(DataStructure& dataStructure, std::string name, ShapeType tupleShape, IdType importId, const std::optional<IdType>& parentId = {});
+  static AttributeMatrix* Import(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, IdType importId, const std::optional<IdType>& parentId = {});
 
   /**
    * @brief Constructs a shallow copy of the AttributeMatrix. This copy is not added
@@ -107,15 +109,15 @@ public:
 
   /**
    * @brief Returns the tuple shape.
-   * @return const ShapeType& Reference to the tuple shape
+   * @return const TupleShapeType& Reference to the tuple shape
    */
-  const ShapeType& getShape() const;
+  const TupleShapeType& getShape() const;
 
   /**
    * @brief Returns the total number of tuples.
-   * @return usize The total number of tuples
+   * @return The checked count, or nullopt for an execution-dependent shape.
    */
-  usize getNumberOfTuples() const;
+  TupleCountType getNumberOfTuples() const;
 
   /**
    * @brief Sets the tuple shape and resizes each child array in order.
@@ -144,7 +146,7 @@ protected:
    * @param name The name of the AttributeMatrix
    * @param tupleShape The tuple shape of the AttributeMatrix
    */
-  AttributeMatrix(DataStructure& dataStructure, std::string name, ShapeType tupleShape);
+  AttributeMatrix(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape);
 
   /**
    * @brief Creates the AttributeMatrix for the target DataStructure and with the
@@ -154,7 +156,7 @@ protected:
    * @param tupleShape The tuple shape of the AttributeMatrix
    * @param importId The ID to use when importing this AttributeMatrix
    */
-  AttributeMatrix(DataStructure& dataStructure, std::string name, ShapeType tupleShape, IdType importId);
+  AttributeMatrix(DataStructure& dataStructure, std::string name, TupleShapeType tupleShape, IdType importId);
 
   /**
    * @brief Checks if the provided DataObject can be added to the container.
@@ -166,6 +168,6 @@ protected:
   bool canInsert(const DataObject* obj) const override;
 
 private:
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
 };
 } // namespace nx::core
