@@ -39,3 +39,39 @@ Result<TupleShapeType> TupleShapeType::Create(const ShapeType& dimensions, const
   shape.m_Known = KnownShape{.dimensions = dimensions, .count = {count.value()}};
   return {std::move(shape)};
 }
+
+Result<usize> nx::core::ResolveTupleCount(TupleCountType count, const std::string& name)
+{
+  if(!count.has_value())
+  {
+    return MakeErrorResult<usize>(TupleShapeType::k_UnresolvedCount, fmt::format("The tuple count for '{}' is still execution-dependent. Resolve it before accessing values.", name));
+  }
+  return {count->value};
+}
+
+std::string nx::core::FormatTupleCount(TupleCountType count)
+{
+  return count.has_value() ? std::to_string(count->value) : "Execution-dependent";
+}
+
+ShapeComparison nx::core::CompareTupleCounts(nonstd::span<const TupleCountType> counts)
+{
+  TupleCountType baseline;
+  ShapeComparison result = ShapeComparison::Equal;
+  for(const auto& count : counts)
+  {
+    if(!count.has_value())
+    {
+      result = ShapeComparison::Undetermined;
+    }
+    else if(!baseline.has_value())
+    {
+      baseline = count;
+    }
+    else if(baseline->value != count->value)
+    {
+      return ShapeComparison::Different;
+    }
+  }
+  return result;
+}

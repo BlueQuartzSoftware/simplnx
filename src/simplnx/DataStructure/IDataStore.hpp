@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
 #include "simplnx/Common/Types.hpp"
@@ -49,12 +51,15 @@ public:
    */
   virtual ~IDataStore() = default;
 
-  virtual usize getNumberOfTuples() const = 0;
+  [[nodiscard]] TupleCountType getNumberOfTuples() const
+  {
+    return getTupleShape().getNumberOfTuples();
+  }
   /**
    * @brief Returns the tuple shape.
    * @return Reference that remains valid until the store changes shape or is destroyed.
    */
-  virtual const ShapeType& getTupleShape() const = 0;
+  virtual const TupleShapeType& getTupleShape() const = 0;
 
   virtual usize getNumberOfComponents() const = 0;
 
@@ -64,9 +69,20 @@ public:
    */
   virtual const ShapeType& getComponentShape() const = 0;
 
+  /** @brief Returns the element count, or nullopt while the tuple count depends on execution. */
+  [[nodiscard]] std::optional<usize> getElementCount() const
+  {
+    return ComputeElementCount(getNumberOfTuples(), getNumberOfComponents());
+  }
+
   usize getSize() const
   {
-    return getNumberOfTuples() * getNumberOfComponents();
+    const auto count = getElementCount();
+    if(!count.has_value())
+    {
+      throw std::logic_error("The number of array elements is execution-dependent");
+    }
+    return *count;
   }
 
   usize size() const
@@ -76,7 +92,7 @@ public:
 
   bool empty() const
   {
-    return getNumberOfTuples() == 0;
+    return RequireTupleCount(getNumberOfTuples()) == 0;
   }
 
   /**
