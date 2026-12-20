@@ -94,15 +94,10 @@ float32 SmoothingLambda(int8 nodeType, const LaplacianSmoothingInputValues& inpu
   }
 }
 
-Result<> ReadSmoothingLambdas(const Int8AbstractDataStoreType& nodes, std::vector<float32>& lambdas, const LaplacianSmoothingInputValues& input)
+/** @brief Reads one smoothing coefficient per vertex into a buffer sized to the validated node count. */
+Result<> ReadSmoothingLambdas(const Int8AbstractDataStoreType& nodes, nonstd::span<float32> lambdas, const LaplacianSmoothingInputValues& input)
 {
-  auto countResult = ResolveTupleCount(nodes.getNumberOfTuples(), "nodes");
-  if(countResult.invalid())
-  {
-    return ConvertResult(std::move(countResult));
-  }
-  const usize count = countResult.value();
-  lambdas.assign(count, 0.0F);
+  const usize count = lambdas.size();
   if(count == 0)
   {
     return {};
@@ -505,11 +500,12 @@ Result<> SmoothOutOfCoreMesh(DataStructure& dataStructure, const LaplacianSmooth
     }
     const usize vertexCount = vertexCountResult.value();
     constexpr usize k_Maximum = std::numeric_limits<usize>::max();
-    if(vertices.getNumberOfComponents() != 3 || nodes.getNumberOfComponents() != 1 || RequireTupleCount(nodes.getNumberOfTuples()) != vertexCount || vertexCount > k_Maximum / (3 * sizeof(double)))
+    const auto nodeCount = nodes.getNumberOfTuples();
+    if(vertices.getNumberOfComponents() != 3 || nodes.getNumberOfComponents() != 1 || !nodeCount.has_value() || nodeCount->value != vertexCount || vertexCount > k_Maximum / (3 * sizeof(double)))
     {
       return MakeErrorResult(-576, "Smoothing requires addressable XYZ vertices and one node classification per vertex. Repair the array shapes or reduce the mesh size.");
     }
-    std::vector<float32> lambdas;
+    std::vector<float32> lambdas(vertexCount, 0.0F);
     result = meshing_utilities::detail::MergeTransferResult(result, ReadSmoothingLambdas(nodes, lambdas, input));
     if(result.invalid())
     {

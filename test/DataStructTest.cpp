@@ -3534,11 +3534,11 @@ TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[
   create(three, {1, 3});
   create(flat, {3});
   create(zero, {0});
-  auto* strings = StringArray::CreateWithStore(data, pending.getTargetName(), std::make_shared<PendingStringStore>());
-  REQUIRE(strings != nullptr);
-  CHECK_FALSE(strings->getElementCount().has_value());
-  CHECK_THROWS_AS(strings->empty(), std::logic_error);
-  CHECK_THROWS_AS(strings->size(), std::logic_error);
+  auto* stringsPtr = StringArray::CreateWithStore(data, pending.getTargetName(), std::make_shared<PendingStringStore>());
+  REQUIRE(stringsPtr != nullptr);
+  CHECK_FALSE(stringsPtr->getElementCount().has_value());
+  CHECK_THROWS_AS(stringsPtr->empty(), std::logic_error);
+  CHECK_THROWS_AS(stringsPtr->size(), std::logic_error);
   CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
   const CreateArrayAction other(DataType::uint8, TupleShapeType({4}), {1}, DataPath({"Unrelated"}));
   const auto preview = other.apply(data, IDataAction::Mode::Preflight);
