@@ -127,6 +127,36 @@ class StorageContractTest(unittest.TestCase):
         self.assertEqual(list(array.tdims), [3])
         self.assertEqual(array.values, ["first", "second", ""])
 
+    def test_known_tuple_metadata_and_action_keywords(self):
+        for mode in (nx.IDataAction.Mode.Preflight, nx.IDataAction.Mode.Execute):
+            for shape, expected_count in (([0], 0), ([1], 1), ([2, 3], 6)):
+                with self.subTest(mode=mode, shape=shape):
+                    data_structure = nx.DataStructure()
+                    matrix_path = data_path("Rows")
+                    values = data_path("Rows", "Values")
+                    names = data_path("Rows", "Names")
+                    neighbors = data_path("Rows", "Neighbors")
+                    actions = (
+                        nx.CreateAttributeMatrixAction(path=matrix_path, shape=shape),
+                        nx.CreateArrayAction(type=nx.DataType.int32, t_dims=shape, c_dims=[2], path=values),
+                        nx.CreateStringArrayAction(t_dims=shape, path=names),
+                        nx.CreateNeighborListAction(type=nx.DataType.int32, tuple_count=shape, path=neighbors),
+                    )
+                    for action in actions:
+                        result = action.apply(data_structure, mode)
+                        self.assertTrue(result.valid(), [str(error) for error in result.errors])
+                    matrix = data_structure[matrix_path]
+                    self.assertIs(type(matrix.size), int)
+                    self.assertEqual(matrix.size, expected_count)
+                    for path in (matrix_path, values, names, neighbors):
+                        self.assertEqual(data_structure[path].tuple_shape, shape)
+                    self.assertEqual(data_structure[values].store.tdims, shape)
+                    if mode == nx.IDataAction.Mode.Preflight:
+                        with self.assertRaisesRegex(ValueError, "materialized"):
+                            data_structure[values].npview()
+                    else:
+                        self.assertEqual(data_structure[values].npview().shape, (*shape, 2))
+
     def test_attribute_matrix_resize_propagates_numeric_child_failure(self):
         data_structure = nx.DataStructure()
         matrix_path = data_path("FeatureData")

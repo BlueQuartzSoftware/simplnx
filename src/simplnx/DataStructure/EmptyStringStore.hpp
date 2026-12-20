@@ -56,7 +56,7 @@ public:
 
   usize size() const override
   {
-    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
+    return RequireTupleCount(this->getNumberOfTuples());
   }
 
   bool empty() const override

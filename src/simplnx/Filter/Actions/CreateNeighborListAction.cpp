@@ -9,10 +9,10 @@ using namespace nx::core;
 
 namespace nx::core
 {
-CreateNeighborListAction::CreateNeighborListAction(DataType type, const TupleShapeType& tupleShape, const DataPath& path, std::string dataFormat)
+CreateNeighborListAction::CreateNeighborListAction(DataType type, TupleShapeType tupleShape, const DataPath& path, std::string dataFormat)
 : IDataCreationAction(path)
 , m_Type(type)
-, m_TupleShape(tupleShape)
+, m_TupleShape(std::move(tupleShape))
 , m_DataFormat(std::move(dataFormat))
 {
 }

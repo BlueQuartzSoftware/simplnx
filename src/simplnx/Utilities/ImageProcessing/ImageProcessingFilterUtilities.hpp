@@ -562,10 +562,11 @@ Result<OutputActions> PreflightImageFilter(const DataStructure& dataStructure, c
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
 
-  if(RequireTupleCount(inputArray.getNumberOfTuples()) != imageGeom.getNumberOfCells())
+  const auto inputCount = inputArray.getNumberOfTuples();
+  if(inputCount.has_value() && inputCount->value != imageGeom.getNumberOfCells())
   {
-    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(),
-                                                                          RequireTupleCount(inputArray.getNumberOfTuples()), imageGeomPath.toString(), imageGeom.getNumberOfCells()));
+    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(), inputCount->value,
+                                                                          imageGeomPath.toString(), imageGeom.getNumberOfCells()));
   }
 
   const DataType outputType = GetMappedOutputType<OutTypeMap>(inputArray.getDataType());
@@ -626,10 +627,11 @@ Result<OutputActions> PreflightAxisProjection(const DataStructure& dataStructure
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(imageGeomPath);
   const auto& inputArray = dataStructure.getDataRefAs<IDataArray>(inputArrayPath);
 
-  if(RequireTupleCount(inputArray.getNumberOfTuples()) != imageGeom.getNumberOfCells())
+  const auto inputCount = inputArray.getNumberOfTuples();
+  if(inputCount.has_value() && inputCount->value != imageGeom.getNumberOfCells())
   {
-    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(),
-                                                                          RequireTupleCount(inputArray.getNumberOfTuples()), imageGeomPath.toString(), imageGeom.getNumberOfCells()));
+    return MakeErrorResult<OutputActions>(k_GeometryMismatch, fmt::format("Input array '{}' has {} tuples but Image Geometry '{}' has {} cells.", inputArrayPath.toString(), inputCount->value,
+                                                                          imageGeomPath.toString(), imageGeom.getNumberOfCells()));
   }
 
   const AttributeMatrix* cellDataPtr = imageGeom.getCellData();

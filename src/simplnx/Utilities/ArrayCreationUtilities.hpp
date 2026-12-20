@@ -33,7 +33,7 @@ namespace nx::core::array_creation_utilities
  * @param dataStructure Supplies current in-memory usage.
  * @param requiredMemory Specifies bytes for the new allocation.
  * @return True only when projected use is less than total physical memory.
- * @pre The usage sum fits in uint64.
+ * An execution-dependent total cannot establish that an allocation fits.
  */
 SIMPLNX_EXPORT bool CheckMemoryRequirement(const DataStructure& dataStructure, uint64 requiredMemory);
 
@@ -135,7 +135,16 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     // Execute rejects an in-memory array whose projected use reaches total physical memory.
     if(isInCore && !CheckMemoryRequirement(dataStructure, requiredMemory))
     {
-      uint64 totalMemory = requiredMemory + dataStructure.memoryUsage();
+      const auto memory = dataStructure.getMemoryUsageEstimate();
+      if(!memory.has_value())
+      {
+        return returnFailure(MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Cannot estimate memory for '{}' until input tuple counts are resolved.", path.toString())));
+      }
+      if(*memory > std::numeric_limits<uint64>::max() - requiredMemory)
+      {
+        return returnFailure(MakeErrorResult(-264, fmt::format("The projected memory for '{}' exceeds the addressable size. Use disk-backed storage.", path.toString())));
+      }
+      const uint64 totalMemory = requiredMemory + *memory;
       uint64 availableMemory = memory_utilities::GetTotalMemory();
       return returnFailure(MakeErrorResult(-264, fmt::format("Cannot create array '{}': the DataStructure would require {} bytes total, "
                                                              "but only {} bytes of RAM are available. Consider enabling out-of-core "
@@ -154,10 +163,10 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     const memory_utilities::SystemMemoryInfo info = memory_utilities::GetSystemMemoryInfo();
     const double availableGiB = std::max(0.0, info.total_gb - info.used_gb);
     const uint64 availableBytes = static_cast<uint64>(availableGiB * k_BytesPerGiB);
-    if(isInCore && WouldExceedAvailableMemory(dataStructure.memoryUsage(), requiredMemory, availableBytes))
+    if(const auto estimate = dataStructure.getMemoryUsageEstimate(); isInCore && estimate.has_value() && WouldExceedAvailableMemory(*estimate, requiredMemory, availableBytes))
     {
       const double requiredGiB = static_cast<double>(requiredMemory) / k_BytesPerGiB;
-      const double projectedGiB = (static_cast<double>(dataStructure.memoryUsage()) + static_cast<double>(requiredMemory)) / k_BytesPerGiB;
+      const double projectedGiB = (static_cast<double>(*estimate) + static_cast<double>(requiredMemory)) / k_BytesPerGiB;
       result.warnings().emplace_back(Warning{.code = -271,
                                              .message = fmt::format("Creating array '{}' (~{:.1f} GB) would bring in-core memory to ~{:.1f} GB, "
                                                                     "above this machine's currently-available ~{:.1f} GB. It may swap badly or "

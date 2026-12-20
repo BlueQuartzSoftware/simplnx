@@ -20,8 +20,8 @@ std::string array_creation_utilities::ResolveStorageFormat(const DataStructure& 
 bool array_creation_utilities::CheckMemoryRequirement(const DataStructure& dataStructure, uint64 requiredMemory)
 {
   static const uint64 kAvailableMemory = memory_utilities::GetTotalMemory();
-  const uint64 memoryUsage = dataStructure.memoryUsage() + requiredMemory;
-  return memoryUsage < kAvailableMemory;
+  const auto memoryUsage = dataStructure.getMemoryUsageEstimate();
+  return memoryUsage.has_value() && requiredMemory < kAvailableMemory && *memoryUsage < kAvailableMemory - requiredMemory;
 }
 
 bool array_creation_utilities::WouldExceedAvailableMemory(uint64 currentUsageBytes, uint64 requiredMemory, uint64 availableBytes)

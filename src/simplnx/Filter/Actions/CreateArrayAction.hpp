@@ -41,7 +41,7 @@ public:
    * @param chunkShapeHint Optional tuple-space chunk dimensions for the selected store factory.
    * @param initializationMode Initial physical-storage policy for the selected store factory.
    */
-  CreateArrayAction(DataType type, const TupleShapeType& tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat = "", std::string fillValue = "",
+  CreateArrayAction(DataType type, TupleShapeType tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat = "", std::string fillValue = "",
                     std::optional<ShapeType> chunkShapeHint = {}, DataStoreInitializationMode initializationMode = DataStoreInitializationMode::Default);
 
   ~CreateArrayAction() noexcept override;

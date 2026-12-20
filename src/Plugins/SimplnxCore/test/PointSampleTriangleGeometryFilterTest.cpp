@@ -488,9 +488,9 @@ TEST_CASE("SimplnxCore::PointSampleTriangleGeometryFilter: Sample count boundari
     {
       REQUIRE_NOTHROW(ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"})));
       const auto& values = ds.getDataRefAs<Float64ArrayType>(DataPath({"Samples", "Vertex Data", "Value"}));
-      CHECK(RequireTupleCount(values.getNumberOfTuples())) == static_cast<usize>(count));
-      for(usize index = 0; index < RequireTupleCount(values.getNumberOfTuples()))
-        ; ++index)
+      const usize tupleCount = RequireTupleCount(values.getNumberOfTuples());
+      CHECK(tupleCount == static_cast<usize>(count));
+      for(usize index = 0; index < tupleCount; ++index)
       {
         CHECK(values[index] == 7);
       }

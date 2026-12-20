@@ -1513,7 +1513,7 @@ std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
     {
       continue;
     }
-    if(const auto* array = dynamic_cast<const IArray*>(dataPtr.get()); array != nullptr && !array->getNumberOfTuples().has_value())
+    if(const auto* arrayPtr = dynamic_cast<const IArray*>(dataPtr.get()); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
     {
       return std::nullopt;
     }
