@@ -78,13 +78,13 @@ public:
       {
         return;
       }
-      const int64 zStride = m_Dims[0] * m_Dims[1] * zIndex;
+      const int64 zStride = static_cast<int64>(m_Dims[0] * m_Dims[1] * zIndex);
       for(usize yIndex = 0; yIndex < m_Dims[1]; yIndex++)
       {
-        const int64 yStride = m_Dims[0] * yIndex;
+        const int64 yStride = static_cast<int64>(m_Dims[0] * yIndex);
         for(usize xIndex = 0; xIndex < m_Dims[0]; xIndex++)
         {
-          const int64 voxelIdx = zStride + yStride + xIndex;
+          const int64 voxelIdx = static_cast<int64>(zStride + yStride + xIndex);
           threadLocalVoxelCounts[m_FeatureIds.getValue(voxelIdx)]++;
         }
       }
@@ -282,13 +282,13 @@ public:
       {
         return;
       }
-      const int64 zStride = m_Dims[0] * m_Dims[1] * zIndex;
+      const int64 zStride = static_cast<int64>(m_Dims[0] * m_Dims[1] * zIndex);
       for(usize yIndex = 0; yIndex < m_Dims[1]; yIndex++)
       {
-        const int64 yStride = m_Dims[0] * yIndex;
+        const int64 yStride = static_cast<int64>(m_Dims[0] * yIndex);
         for(usize xIndex = 0; xIndex < m_Dims[0]; xIndex++)
         {
-          const int64 voxelIdx = zStride + yStride + xIndex;
+          const int64 voxelIdx = static_cast<int64>(zStride + yStride + xIndex);
           const int32 voxelFeatureId = m_FeatureIds.getValue(voxelIdx);
           threadLocalVoxelCounts[voxelFeatureId]++;
 

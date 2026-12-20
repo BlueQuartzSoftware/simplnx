@@ -299,7 +299,7 @@ int GroupMicroTextureRegions::getSeed(int32 newFid)
   {
     if(randFeature > totalFMinus1)
     {
-      randFeature = randFeature - numFeatures;
+      randFeature = static_cast<int32>(randFeature - numFeatures);
     }
     if(m_FeatureParentIdsCache[randFeature] == -1)
     {

@@ -84,7 +84,7 @@ public:
     ebsdlib::Matrix3X3<float32> dgt = dg.transpose();
 
     // Number of crystal symmetry operators for this Laue class (e.g., 24 for cubic).
-    int32 nSym = m_OrientOps->getNumSymOps();
+    int32 nSym = static_cast<int32>(m_OrientOps->getNumSymOps());
 
     // The unit disk selects valid stereographic-projection pixels.
     int32 xPoints = m_Dimensions[0];
@@ -110,9 +110,9 @@ public:
 
     std::vector<usize> dims = {1ULL};
 
-    for(int32 k = yStart; k < yEnd; k++)
+    for(int32 k = static_cast<int32>(yStart); k < yEnd; k++)
     {
-      for(int32 l = xStart; l < xEnd; l++)
+      for(int32 l = static_cast<int32>(xStart); l < xEnd; l++)
       {
         // get (x,y) for stereographic projection pixel
         const float32 x = static_cast<float32>(l - xPointsHalf) * xRes + xCenterOffset;

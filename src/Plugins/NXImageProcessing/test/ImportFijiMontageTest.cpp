@@ -106,7 +106,7 @@ void WriteRgbTile(const fs::path& p, usize w, usize h, uint8 r, uint8 g, uint8 b
 // (roundf of the weighted sum, then a narrowing cast to uint8), so expected values match bit-for-bit.
 uint8 ExpectedLuminosity(uint8 r, uint8 g, uint8 b, const std::vector<float32>& w)
 {
-  return static_cast<uint8>(static_cast<int32>(std::roundf(r * w[0] + g * w[1] + b * w[2])));
+  return static_cast<uint8>(static_cast<int32>(std::roundf(static_cast<float32>(r) * w[0] + static_cast<float32>(g) * w[1] + static_cast<float32>(b) * w[2])));
 }
 
 // Returns the DataPath in `paths` whose terminal name equals `name`, failing the test if absent.

@@ -108,12 +108,12 @@ GrainMapperReader::~GrainMapperReader() = default;
 
 int GrainMapperReader::getNumColumns() const
 {
-  return m_LabDctDimensions[0];
+  return static_cast<int>(m_LabDctDimensions[0]);
 }
 
 int GrainMapperReader::getNumRows() const
 {
-  return m_LabDctDimensions[1];
+  return static_cast<int>(m_LabDctDimensions[1]);
 }
 
 float GrainMapperReader::getXStep() const
@@ -472,7 +472,7 @@ herr_t GrainMapperReader::findAvailableDctDatasetsLocked(hid_t labDctGid)
   hid_t dataGid = H5Gopen(labDctGid, constants::k_DataGroupName.c_str(), H5P_DEFAULT);
   if(dataGid < 0)
   {
-    return dataGid;
+    return static_cast<herr_t>(dataGid);
   }
   const hdf5::GroupIdHandle dataGidHandle{dataGid};
   const hdf5::H5ErrorPrintingGuard printingGuard;
@@ -551,7 +551,7 @@ herr_t GrainMapperReader::readPhaseInfoLocked(hid_t parentId)
   hid_t phaseInfoGid = H5Gopen(parentId, constants::k_PhaseInfoName.c_str(), H5P_DEFAULT);
   if(phaseInfoGid < 0)
   {
-    return phaseInfoGid;
+    return static_cast<herr_t>(phaseInfoGid);
   }
   const hdf5::GroupIdHandle phaseInfoGidHandle{phaseInfoGid};
   const hdf5::H5ErrorPrintingGuard printingGuard;

@@ -194,7 +194,7 @@ struct IdentifySampleSliceBySliceFunctor
 
           if(static_cast<int64>(currentVList.size()) >= biggestBlock)
           {
-            biggestBlock = currentVList.size();
+            biggestBlock = static_cast<int64>(currentVList.size());
             sample.assign(sliceSize, false);
             for(int64 idx : currentVList)
             {

@@ -828,7 +828,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: Nrrd_Scalar3D", "[NXImageProcessi
   std::vector<int16_t> fileValues(k_X * k_Y * k_Z);
   for(usize i = 0; i < fileValues.size(); ++i)
   {
-    fileValues[i] = static_cast<int16_t>(i) - 5;
+    fileValues[i] = static_cast<int16_t>(static_cast<int16_t>(i) - 5);
   }
   std::vector<uint8_t> rawBytes(fileValues.size() * sizeof(int16_t));
   std::memcpy(rawBytes.data(), fileValues.data(), rawBytes.size());
@@ -948,7 +948,7 @@ TEST_CASE("NXImageProcessing::ReadImageFilter: NRRD scalar 3D round trip (raw + 
   std::vector<int16_t> voxels(numVoxels);
   for(usize i = 0; i < numVoxels; i++)
   {
-    voxels[i] = static_cast<int16_t>(i) - 5;
+    voxels[i] = static_cast<int16_t>(static_cast<int16_t>(i) - 5);
   }
   const std::vector<uint8_t> raw = ToBytes(voxels);
 

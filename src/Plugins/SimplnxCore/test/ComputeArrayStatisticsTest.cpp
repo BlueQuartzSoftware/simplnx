@@ -615,7 +615,7 @@ TEST_CASE("SimplnxCore::ComputeArrayStatisticsFilter: Direct and Scanline mask g
       int32 uniqueCount = 0;
       for(usize index = 0; index < selected.size();)
       {
-        const usize next = static_cast<usize>(std::upper_bound(selected.begin() + index, selected.end(), selected[index]) - selected.begin());
+        const usize next = static_cast<usize>(std::upper_bound(selected.begin() + static_cast<std::ptrdiff_t>(index), selected.end(), selected[index]) - selected.begin());
         const usize frequency = next - index;
         if(frequency > maxFrequency)
         {

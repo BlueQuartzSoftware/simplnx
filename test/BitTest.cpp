@@ -8,8 +8,8 @@ TEST_CASE("BitTest")
 {
   SECTION("int8 byteswap")
   {
-    constexpr int8 k_Original = 0xAB;
-    constexpr int8 k_Expected = 0xAB;
+    constexpr int8 k_Original = static_cast<int8>(0xAB);
+    constexpr int8 k_Expected = static_cast<int8>(0xAB);
     constexpr int8 k_Swapped = Byteswap(k_Original);
     REQUIRE(k_Swapped == k_Expected);
   }
@@ -22,8 +22,8 @@ TEST_CASE("BitTest")
   }
   SECTION("int16 byteswap")
   {
-    constexpr int16 k_Original = 0xABCD;
-    constexpr int16 k_Expected = 0xCDAB;
+    constexpr int16 k_Original = static_cast<int16>(0xABCD);
+    constexpr int16 k_Expected = static_cast<int16>(0xCDAB);
     constexpr int16 k_Swapped = Byteswap(k_Original);
     REQUIRE(k_Swapped == k_Expected);
   }
@@ -36,7 +36,7 @@ TEST_CASE("BitTest")
   }
   SECTION("int32 byteswap")
   {
-    constexpr int32 k_Original = 0xABCDEF01;
+    constexpr int32 k_Original = static_cast<int32>(0xABCDEF01);
     constexpr int32 k_Expected = 0x01EFCDAB;
     constexpr int32 k_Swapped = Byteswap(k_Original);
     REQUIRE(k_Swapped == k_Expected);
@@ -50,8 +50,8 @@ TEST_CASE("BitTest")
   }
   SECTION("int64 byteswap")
   {
-    constexpr int64 k_Original = 0xABCDEF1234567890;
-    constexpr int64 k_Expected = 0x9078563412EFCDAB;
+    constexpr int64 k_Original = static_cast<int64>(0xABCDEF1234567890);
+    constexpr int64 k_Expected = static_cast<int64>(0x9078563412EFCDAB);
     constexpr int64 k_Swapped = Byteswap(k_Original);
     REQUIRE(k_Swapped == k_Expected);
   }

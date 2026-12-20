@@ -877,7 +877,7 @@ inline void CalculateAdaptiveHistogramEqualizationLinear2DBlock(const uint8* inp
         const uint8 center = input[(y - inputYBegin) * inputWidth + x - inputXBegin];
         const float u = static_cast<float>((static_cast<float64>(center) - minValue) / iscale - 0.5);
         const int64 differenceSum = static_cast<int64>(center) * static_cast<int64>(count) - static_cast<int64>(boxSum);
-        const float64 localSum = static_cast<float64>(unitDifferenceTerm) * static_cast<float64>(differenceSum) + static_cast<float64>(beta * u) * count;
+        const float64 localSum = static_cast<float64>(unitDifferenceTerm) * static_cast<float64>(differenceSum) + static_cast<float64>(beta * u) * static_cast<float64>(count);
         const float64 result = iscale * (localSum / static_cast<float64>(count) + 0.5) + minValue;
         output[localY * outputWidth + localX] = static_cast<uint8>(result);
         if(localY + 1 < outputRows && y >= radiusY)
@@ -1418,7 +1418,7 @@ Result<> ApplyAdaptiveHistogramEqualization(const AbstractDataStore<T>& in, Abst
               const uint8 center = centerPlanePtr[index];
               const float u = static_cast<float>((static_cast<float64>(center) - minValue) / iscale - 0.5);
               const int64 differenceSum = static_cast<int64>(center) * static_cast<int64>(count) - static_cast<int64>(zBoxSums[index]);
-              const float64 localSum = static_cast<float64>(unitDifferenceTerm) * static_cast<float64>(differenceSum) + static_cast<float64>(beta * u) * count;
+              const float64 localSum = static_cast<float64>(unitDifferenceTerm) * static_cast<float64>(differenceSum) + static_cast<float64>(beta * u) * static_cast<float64>(count);
               const float64 result = iscale * (localSum / static_cast<float64>(count) + 0.5) + minValue;
               outputSlotPtr[index] = static_cast<uint8>(result);
             }

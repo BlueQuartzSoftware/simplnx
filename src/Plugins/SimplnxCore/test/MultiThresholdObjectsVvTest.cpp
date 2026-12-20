@@ -89,12 +89,12 @@ DataStructure CreateTestDataStructure()
   // Fill multi-component array with {{0, 0, 0}, {1, -1, 1}, {-2, 2, -2}, {3, -3, 3}, {-4, 4, -4}, {5, -5, 5}, {-6, 6, -6}, {7, -7, 7}}
   for(usize i = 0; i < k_TupleCount; i++)
   {
-    (*dataPtr)[i] = InputFloatValue(i); // float array
-    (*data1Ptr)[i] = InputIntValue(i);  // int array
+    (*dataPtr)[i] = static_cast<float32>(InputFloatValue(static_cast<int32>(i))); // float array
+    (*data1Ptr)[i] = InputIntValue(static_cast<int32>(i));                        // int array
 
     for(usize j = 0; j < k_MultiComponentCount; j++)
     {
-      multiComponentDataPtr->setComponent(i, j, InputIntComponentValue(i, j));
+      multiComponentDataPtr->setComponent(i, j, InputIntComponentValue(static_cast<int32>(i), static_cast<int32>(j)));
     }
   }
   return dataStructure;
@@ -555,9 +555,9 @@ ArrayThresholdSet CreateThresholdSet1()
 
 bool ExpectedThresholdSet1Mask(usize index, bool inverted)
 {
-  bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, index, 2.0, false);
-  bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::LessThan, index, 0.025, false);
-  bool expectedThreshold3 = ExpectedIntMultiComponentMask(ArrayThreshold::ComparisonType::GreaterThan, index, 0.0, true, 1);
+  bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, static_cast<int32>(index), 2.0, false);
+  bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::LessThan, static_cast<int32>(index), 0.025, false);
+  bool expectedThreshold3 = ExpectedIntMultiComponentMask(ArrayThreshold::ComparisonType::GreaterThan, static_cast<int32>(index), 0.0, true, 1);
 
   bool expected = expectedThreshold1 && expectedThreshold2 && expectedThreshold3;
   if(inverted)
@@ -585,9 +585,9 @@ ArrayThresholdSet CreateThresholdSet2()
 
 bool ExpectedThresholdSet2Mask(usize index, bool inverted)
 {
-  bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::Operator_Equal, index, 1.0, false);
-  bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::Operator_NotEqual, index, 5.0, false);
-  bool expectedThreshold3 = ExpectedIntMultiComponentMask(ArrayThreshold::ComparisonType::LessThan, index, 0.0, true, 0);
+  bool expectedThreshold1 = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::Operator_Equal, static_cast<int32>(index), 1.0, false);
+  bool expectedThreshold2 = ExpectedFloatSingleComponentMask(ArrayThreshold::ComparisonType::Operator_NotEqual, static_cast<int32>(index), 5.0, false);
+  bool expectedThreshold3 = ExpectedIntMultiComponentMask(ArrayThreshold::ComparisonType::LessThan, static_cast<int32>(index), 0.0, true, 0);
 
   bool expected = (expectedThreshold1 || expectedThreshold2) && expectedThreshold3;
   if(inverted)
@@ -780,7 +780,7 @@ void CheckThresholdSet6(DataStructure& dataStructure, bool inverted)
   {
     // The leaf is the first child, so it seeds the set's accumulator; the nested set then combines with its
     // own And union operator.
-    bool expectedLeaf = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, i, 2.0, false);
+    bool expectedLeaf = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, static_cast<int32>(i), 2.0, false);
     bool expectedNested = ExpectedThresholdSet2Mask(i, false);
 
     bool expected = expectedLeaf && expectedNested;
@@ -802,7 +802,7 @@ void CheckThresholdSet7(DataStructure& dataStructure, bool inverted)
 
   for(usize i = 0; i < k_TupleCount; i++)
   {
-    bool expectedLeaf = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, i, 2.0, false);
+    bool expectedLeaf = ExpectedIntSingleComponentMask(ArrayThreshold::ComparisonType::GreaterThan, static_cast<int32>(i), 2.0, false);
     // The nested set is inverted, which must flip each tuple's value rather than reverse the tuple order.
     bool expectedNested = ExpectedThresholdSet2Mask(i, true);
 

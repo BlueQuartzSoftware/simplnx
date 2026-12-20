@@ -49,7 +49,8 @@ Result<> UpdateImageGeomAction::apply(DataStructure& dataStructure, Mode /*mode*
   if(m_CenterOrigin)
   {
     const SizeVec3Type dims = imagePtr->getDimensions();
-    const BoundingBox3DfType bounds(std::array<float32, 6>{origin[0], origin[1], origin[2], origin[0] + dims[0] * spacing[0], origin[1] + dims[1] * spacing[1], origin[2] + dims[2] * spacing[2]});
+    const BoundingBox3DfType bounds(std::array<float32, 6>{origin[0], origin[1], origin[2], origin[0] + static_cast<float32>(dims[0]) * spacing[0],
+                                                           origin[1] + static_cast<float32>(dims[1]) * spacing[1], origin[2] + static_cast<float32>(dims[2]) * spacing[2]});
     const FloatVec3Type center = bounds.center();
     const FloatVec3Type& min = bounds.getMinPoint();
     for(usize axis = 0; axis < 3; ++axis)

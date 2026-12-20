@@ -130,7 +130,7 @@ public:
 
     difference_type operator-(const iterator& rhs) const
     {
-      return m_Index - rhs.m_Index;
+      return static_cast<difference_type>(m_Index - rhs.m_Index);
     }
 
     reference operator*() const
@@ -275,7 +275,7 @@ public:
       {
         return 0;
       }
-      return m_Index - rhs.m_Index;
+      return static_cast<difference_type>(m_Index - rhs.m_Index);
     }
 
     reference operator*() const

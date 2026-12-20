@@ -32,7 +32,7 @@ void InitializeFeatures(Int32ArrayType& phases, Float32ArrayType& quats, Neighbo
     quats[i * 4 + 1] = 0.0f;
     quats[i * 4 + 2] = 0.0f;
     quats[i * 4 + 3] = 1.0f;
-    neighbors.setList(i, std::make_shared<std::vector<int32>>());
+    neighbors.setList(static_cast<int32>(i), std::make_shared<std::vector<int32>>());
   }
 }
 

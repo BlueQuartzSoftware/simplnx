@@ -2319,7 +2319,8 @@ inline Result<> SetScaledDerivative(AbstractDataStore<float32>& dst, const Abstr
       parallelAlgorithm.execute([&](const Range& range) {
         if(!shouldCancel)
         {
-          std::copy(srcValues.begin() + range.min(), srcValues.begin() + range.max(), dstValues.begin() + range.min());
+          std::copy(srcValues.begin() + static_cast<std::ptrdiff_t>(range.min()), srcValues.begin() + static_cast<std::ptrdiff_t>(range.max()),
+                    dstValues.begin() + static_cast<std::ptrdiff_t>(range.min()));
         }
       });
     }

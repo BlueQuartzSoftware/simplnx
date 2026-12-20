@@ -250,7 +250,7 @@ DataStructure CreateTestData()
   auto& dataStore = miscArrayPtr->getDataStoreRef();
   for(usize i = 0; i < dataStore.size(); i++)
   {
-    dataStore[i] = i;
+    dataStore[i] = static_cast<int32>(i);
   }
 
   return dataStructure;

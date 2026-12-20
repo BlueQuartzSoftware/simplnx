@@ -357,7 +357,7 @@ TEST_CASE("NXImageProcessing::NrrdDataReader: raw + gzip readBytes", "[NXImagePr
   std::vector<int16_t> values(4ULL * 3 * 2);
   for(size_t i = 0; i < values.size(); i++)
   {
-    values[i] = static_cast<int16_t>(i) - 5;
+    values[i] = static_cast<int16>(static_cast<int16_t>(i) - 5);
   }
   const std::vector<uint8_t> raw = ToBytes(values);
 

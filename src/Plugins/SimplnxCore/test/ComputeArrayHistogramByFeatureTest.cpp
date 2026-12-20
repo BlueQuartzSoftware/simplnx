@@ -258,7 +258,7 @@ std::vector<int32> ExecuteInt32ModalCase(unit_test::AlgorithmTestScope& scope, c
     modalResults->resize(modal.getNumberOfTuples());
     for(usize feature = 0; feature < modal.getNumberOfTuples(); ++feature)
     {
-      (*modalResults)[feature] = modal.getList(feature);
+      (*modalResults)[feature] = modal.getList(static_cast<int32>(feature));
     }
   }
   return modal.getList(0);

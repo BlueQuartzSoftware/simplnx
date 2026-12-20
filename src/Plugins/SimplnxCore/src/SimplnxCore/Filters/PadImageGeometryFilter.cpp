@@ -220,7 +220,7 @@ IFilter::PreflightResult PadImageGeometryFilter::preflightImpl(const DataStructu
       }
       const auto minimum = (vectors[axis].get())[0];
       // The image geometry action rejects a nonfinite origin.
-      targetOrigin[axis] -= minimum * srcSpacing[axis];
+      targetOrigin[axis] -= static_cast<float32>(minimum) * srcSpacing[axis];
     }
   }
   if(useSourceOrigin)

@@ -264,9 +264,9 @@ VertexGeom* CreateVertexGeometry(DataStructure& dataStructure, const std::vector
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_NumTuples; ++i)
   {
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
   return vertexGeoPtr;
 }

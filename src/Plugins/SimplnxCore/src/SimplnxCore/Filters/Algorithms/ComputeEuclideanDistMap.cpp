@@ -62,7 +62,8 @@ Result<std::optional<bool>> ContainsBlockedCells(const Int32AbstractDataStoreTyp
       }
 
       const usize count = std::min(scanBlockSize, featureIdSpan.size() - offset);
-      if(std::any_of(featureIdSpan.begin() + offset, featureIdSpan.begin() + offset + count, [](int32 featureId) { return featureId <= 0; }))
+      if(std::any_of(featureIdSpan.begin() + static_cast<std::ptrdiff_t>(offset), featureIdSpan.begin() + static_cast<std::ptrdiff_t>(offset) + static_cast<std::ptrdiff_t>(count),
+                     [](int32 featureId) { return featureId <= 0; }))
       {
         return {std::optional<bool>{true}};
       }
@@ -84,7 +85,7 @@ Result<std::optional<bool>> ContainsBlockedCells(const Int32AbstractDataStoreTyp
     {
       return ConvertInvalidResult<std::optional<bool>>(std::move(readResult));
     }
-    if(std::any_of(buffer.begin(), buffer.begin() + count, [](int32 featureId) { return featureId <= 0; }))
+    if(std::any_of(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(count), [](int32 featureId) { return featureId <= 0; }))
     {
       return {std::optional<bool>{true}};
     }

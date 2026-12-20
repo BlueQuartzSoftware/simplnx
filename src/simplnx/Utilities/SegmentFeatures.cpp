@@ -424,7 +424,7 @@ Result<> RunForwardScan(SegmentFeatures& segmenter, AbstractDataStore<int32>& fe
 
     // Reuse the current rolling-buffer slot for this slice.
     const usize currentSliceOffset = static_cast<usize>(iz % 2) * sliceSize;
-    std::fill(labelBuffer.begin() + currentSliceOffset, labelBuffer.begin() + currentSliceOffset + sliceSize, 0);
+    std::fill(labelBuffer.begin() + static_cast<std::ptrdiff_t>(currentSliceOffset), labelBuffer.begin() + static_cast<std::ptrdiff_t>(currentSliceOffset) + static_cast<std::ptrdiff_t>(sliceSize), 0);
 
     for(int64 iy = 0; iy < dimY; iy++)
     {

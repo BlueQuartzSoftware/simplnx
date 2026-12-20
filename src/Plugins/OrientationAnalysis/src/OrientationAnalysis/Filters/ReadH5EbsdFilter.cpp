@@ -422,7 +422,12 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
   {
     const std::vector<float32> rotAxisAngle = {sampleTransAxis[0], sampleTransAxis[1], sampleTransAxis[2], sampleTransAngle};
     image_rotation_utilities::Matrix4fRType rotationMatrix = image_rotation_utilities::GenerateRotationTransformationMatrix(rotAxisAngle);
-    std::array<float32, 6> arr{origin[0], origin[1], origin[2], origin[0] + (imageGeomDims[0] * spacing[0]), origin[1] + (imageGeomDims[1] * spacing[1]), origin[2] + (imageGeomDims[2] * spacing[2])};
+    std::array<float32, 6> arr{origin[0],
+                               origin[1],
+                               origin[2],
+                               origin[0] + (static_cast<float32>(imageGeomDims[0]) * spacing[0]),
+                               origin[1] + (static_cast<float32>(imageGeomDims[1]) * spacing[1]),
+                               origin[2] + (static_cast<float32>(imageGeomDims[2]) * spacing[2])};
     BoundingBox3DfType boundingBox = BoundingBox3DfType(arr);
     auto minMaxCoords = image_rotation_utilities::DetermineMinMaxCoords(boundingBox, rotationMatrix);
     FloatVec3Type transformedOrigin = {minMaxCoords[0], minMaxCoords[2], minMaxCoords[4]};

@@ -456,7 +456,7 @@ Result<> ComputeFaceIPFColoring::operator()()
   auto& firstIpfColorsArrayRef = m_DataStructure.getDataRefAs<UInt8ArrayType>(firstIpfColorsArrayPath);
   DataPath secondIpfColorsArrayPath = m_InputValues->surface_mesh_face_labels_array_path.replaceName(m_InputValues->second_face_ipf_colors_array_name);
   auto& secondIpfColorsArrayRef = m_DataStructure.getDataRefAs<UInt8ArrayType>(secondIpfColorsArrayPath);
-  const int64 numTriangles = faceLabelsArrayRef.getNumberOfTuples();
+  const int64 numTriangles = static_cast<int64>(faceLabelsArrayRef.getNumberOfTuples());
 
   if(Result<> validationResult = ValidateReferencedFeaturePhases(faceLabelsArrayRef, featurePhasesArrayRef, crystalStructuresArrayRef, *m_InputValues); validationResult.invalid())
   {

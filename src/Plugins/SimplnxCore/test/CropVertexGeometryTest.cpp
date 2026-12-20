@@ -36,10 +36,10 @@ DataStructure CreateTestData()
   auto& vertices = vertexArrayPtr->getDataStoreRef();
   for(usize i = 0; i < k_TupleCount; ++i)
   {
-    dataStore[i] = i;
-    vertices[i * 3 + 0] = i;
-    vertices[i * 3 + 1] = i;
-    vertices[i * 3 + 2] = i;
+    dataStore[i] = static_cast<int32>(i);
+    vertices[i * 3 + 0] = static_cast<float32>(i);
+    vertices[i * 3 + 1] = static_cast<float32>(i);
+    vertices[i * 3 + 2] = static_cast<float32>(i);
   }
 
   return dataStructure;

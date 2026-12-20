@@ -744,7 +744,7 @@ Result<> CalculateFrequencyStats(const std::filesystem::path& sortedPath, Comple
   }
 
   // Preserve the direct implementation's narrowing conversion before mode comparisons.
-  const int modalCount = maxCount;
+  const int modalCount = static_cast<int>(maxCount);
   return ScanSortedGroups<T>(sortedPath, stats.count, shouldCancel, reportProgress, [&](T value, uint64 frequency) {
     if(frequency == modalCount)
     {

@@ -313,9 +313,10 @@ inline void FindInterpolationValues(const RotateArgs& params, usize octant, Size
 
   for(usize i = 0; i < 3; i++)
   {
-    uvw[i] = (oldCoords[i] - c000Coord[i]) / (c111Coord[i] - c000Coord[i]);
-    uvw[i] = uvw[i] < 0.0 ? 0.0 : uvw[i];
-    uvw[i] = uvw[i] > 1.0 ? 1.0 : uvw[i];
+    const auto index = static_cast<Eigen::Index>(i);
+    uvw[index] = (oldCoords[index] - c000Coord[index]) / (c111Coord[index] - c000Coord[index]);
+    uvw[index] = static_cast<float32>(uvw[index] < 0.0 ? 0.0 : uvw[index]);
+    uvw[index] = static_cast<float32>(uvw[index] > 1.0 ? 1.0 : uvw[index]);
   }
 }
 
@@ -979,9 +980,10 @@ public:
               {
                 cellSize = axis == 1 ? m_Params.y_res : m_Params.z_res;
               }
-              uvw[axis] = (static_cast<float32>(coordsOld[axis]) - p1Coord[axis]) / cellSize;
-              uvw[axis] = std::max(uvw[axis], 0.0f);
-              uvw[axis] = std::min(uvw[axis], 1.0f);
+              const auto axisIndex = static_cast<Eigen::Index>(axis);
+              uvw[axisIndex] = (static_cast<float32>(coordsOld[axisIndex]) - p1Coord[axisIndex]) / cellSize;
+              uvw[axisIndex] = std::max(uvw[axisIndex], 0.0f);
+              uvw[axisIndex] = std::min(uvw[axisIndex], 1.0f);
             }
 
             for(usize compIndex = 0; compIndex < numComps; compIndex++)

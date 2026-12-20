@@ -84,7 +84,7 @@ public:
         ebsdlib::AxisAngleFType(static_cast<float32>(normAxis[0]), static_cast<float32>(normAxis[1]), static_cast<float32>(normAxis[2]), misAngle).toOrientationMatrix().toGMatrix();
     ebsdlib::Matrix3X3<float32> dgt = dg.transpose();
 
-    int32 nSym = m_OrientOps->getNumSymOps();
+    int32 nSym = static_cast<int32>(m_OrientOps->getNumSymOps());
 
     int32 xPoints = m_Dimensions[0];
     int32 yPoints = m_Dimensions[1];
@@ -103,9 +103,9 @@ public:
     int32 shift3 = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2];
     int32 shift4 = m_GbcdSizes[0] * m_GbcdSizes[1] * m_GbcdSizes[2] * m_GbcdSizes[3];
 
-    for(int32 k = yStart; k < yEnd; k++)
+    for(int32 k = static_cast<int32>(yStart); k < yEnd; k++)
     {
-      for(int32 l = xStart; l < xEnd; l++)
+      for(int32 l = static_cast<int32>(xStart); l < xEnd; l++)
       {
         const float32 x = static_cast<float32>(l - xPointsHalf) * xRes + xCenterOffset;
         const float32 y = static_cast<float32>(k - yPointsHalf) * yRes + yCenterOffset;

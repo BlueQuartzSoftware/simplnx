@@ -37,7 +37,7 @@ bool IsTwinBoundary(const Eigen::Quaternion<T>& quat1, const Eigen::Quaternion<T
   Eigen::Quaternion<T> s1Misq;
   Eigen::Quaternion<T> s2Misq;
 
-  const int32 nsym = orientationOps[laueClass]->getNumSymOps();
+  const int32 nsym = static_cast<int32>(orientationOps[laueClass]->getNumSymOps());
   const Eigen::Quaternion<T> q2 = quat2.conjugate();
   misq = quat1 * q2;
 
@@ -96,7 +96,7 @@ std::optional<T> FindTwinBoundaryIncoherence(const Eigen::Vector3d& xstl_norm, c
   Eigen::Quaternion<T> s1Misq;
   Eigen::Quaternion<T> s2Misq;
 
-  const int32 nsym = orientationOps[laueClass]->getNumSymOps();
+  const int32 nsym = static_cast<int32>(orientationOps[laueClass]->getNumSymOps());
   const Eigen::Quaternion<T> q2 = quat2.conjugate();
   misq = quat1 * q2;
 
