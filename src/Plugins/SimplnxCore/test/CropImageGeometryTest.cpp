@@ -71,8 +71,8 @@ public:
    * in-memory storage.
    * @param initValue Initial value for all elements.
    */
-  CropProbeStore(ShapeType tupleShape, ShapeType componentShape, bool resident, T initValue = T{})
-  : DataStore<T>(std::move(tupleShape), std::move(componentShape), initValue)
+  CropProbeStore(const ShapeType& tupleShape, ShapeType componentShape, bool resident, T initValue = T{})
+  : DataStore<T>(tupleShape, std::move(componentShape), initValue)
   , m_Resident(resident)
   {
   }

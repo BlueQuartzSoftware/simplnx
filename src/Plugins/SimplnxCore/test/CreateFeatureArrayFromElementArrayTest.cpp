@@ -98,14 +98,14 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Valid filter e
 TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Unresolved input cannot resize feature data", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter]")
 {
   DataStructure data;
-  auto* features = AttributeMatrix::Create(data, "Features", TupleShapeType({1}));
-  REQUIRE(features != nullptr);
-  auto* sentinel = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Sentinel", {1}, {1}, features->getId());
-  REQUIRE(sentinel != nullptr);
-  (*sentinel)[0] = 42;
-  auto* ids = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "FeatureIds", {1}, {1});
-  REQUIRE(ids != nullptr);
-  (*ids)[0] = 2;
+  auto* featuresPtr = AttributeMatrix::Create(data, "Features", TupleShapeType({1}));
+  REQUIRE(featuresPtr != nullptr);
+  auto* sentinelPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Sentinel", {1}, {1}, featuresPtr->getId());
+  REQUIRE(sentinelPtr != nullptr);
+  (*sentinelPtr)[0] = 42;
+  auto* idsPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "FeatureIds", {1}, {1});
+  REQUIRE(idsPtr != nullptr);
+  (*idsPtr)[0] = 2;
   REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
   const CreateFeatureArrayFromElementArrayFilter filter;
   auto args = filter.getDefaultArguments();
@@ -116,9 +116,9 @@ TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: Unresolved inp
   const auto result = filter.execute(data, args);
   SIMPLNX_RESULT_REQUIRE_INVALID(result.result);
   REQUIRE(result.result.errors().front().code == TupleShapeType::k_UnresolvedCount);
-  REQUIRE(RequireTupleCount(features->getNumberOfTuples()) == 1);
-  REQUIRE(RequireTupleCount(sentinel->getNumberOfTuples()) == 1);
-  CHECK((*sentinel)[0] == 42);
+  REQUIRE(RequireTupleCount(featuresPtr->getNumberOfTuples()) == 1);
+  REQUIRE(RequireTupleCount(sentinelPtr->getNumberOfTuples()) == 1);
+  CHECK((*sentinelPtr)[0] == 42);
 }
 
 TEST_CASE("SimplnxCore::CreateFeatureArrayFromElementArrayFilter: AF-1 single-component consistent", "[SimplnxCore][CreateFeatureArrayFromElementArrayFilter][AnalyticalFixtures]")
