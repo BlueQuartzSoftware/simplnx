@@ -16,8 +16,10 @@
 #include <catch2/catch.hpp>
 #include <nonstd/span.hpp>
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <random>
 #include <stdexcept>
 
@@ -504,4 +506,51 @@ TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Rejects Boolean array
   const auto& error = result.output_actions.errors().front();
   CHECK(error.code == filter_parameter::constants::k_ValidateAllowedTypeError);
   CHECK(error.message.find(arrayPath.toString()) != std::string::npos);
+}
+
+TEMPLATE_TEST_CASE("SimplnxCore::InitializeImageGeomCellDataFilter: Wide integer random ranges", "[SimplnxCore][InitializeImageGeomCellDataFilter]", uint32, int64, uint64)
+{
+  DataStructure ds;
+  auto* imagePtr = ImageGeom::Create(ds, k_ImageGeomPath.getTargetName());
+  REQUIRE(imagePtr != nullptr);
+  imagePtr->setDimensions({128, 1, 1});
+  auto* valuesPtr = unit_test::CreateTestDataArray<TestType>(ds, "Wide", {1, 1, 128}, {1}, imagePtr->getId());
+  REQUIRE(valuesPtr != nullptr);
+  const auto path = k_ImageGeomPath.createChildPath("Wide");
+  using InitType = InitializeImageGeomCellDataFilter::InitType;
+  InitializeImageGeomCellDataFilter filter;
+  SECTION("Full range")
+  {
+    auto result = filter.execute(ds, CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::Random, 0, {}, 5489));
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    TestType high = 0;
+    for(usize i = 0; i < valuesPtr->getSize(); i++)
+    {
+      high = std::max(high, valuesPtr->at(i));
+    }
+    CHECK(high > std::numeric_limits<TestType>::max() / 2);
+  }
+  SECTION("Random interval beyond INT32_MAX")
+  {
+    constexpr float64 k_Lower = std::is_same_v<TestType, uint32> ? 0x1p31 - 8 : 0x1p50;
+    const auto args = CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::RandomWithRange, 0, {k_Lower, k_Lower + 16}, 5489);
+    auto result = filter.execute(ds, args);
+    SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+    for(usize i = 0; i < valuesPtr->getSize(); i++)
+    {
+      REQUIRE((*valuesPtr)[i] >= static_cast<TestType>(k_Lower));
+      REQUIRE((*valuesPtr)[i] <= static_cast<TestType>(k_Lower + 16));
+    }
+  }
+  SECTION("Upper bound one past the type maximum")
+  {
+    const float64 upper = std::ldexp(1.0, std::numeric_limits<TestType>::digits);
+    const auto args = CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::RandomWithRange, 0, {0, upper});
+    auto result = filter.preflight(ds, args);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+    CHECK(result.output_actions.errors().front().code == -4001);
+    auto manual = filter.preflight(ds, CreateArgs({path}, k_ImageGeomPath, 0, 0, 0, 127, 0, 0, InitType::Manual, upper, {}));
+    SIMPLNX_RESULT_REQUIRE_INVALID(manual.output_actions);
+    CHECK(manual.output_actions.errors().front().code == -4000);
+  }
 }

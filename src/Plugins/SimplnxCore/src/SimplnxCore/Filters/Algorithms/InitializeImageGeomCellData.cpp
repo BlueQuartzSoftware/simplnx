@@ -14,6 +14,7 @@
 #include <limits>
 #include <memory>
 #include <random>
+#include <type_traits>
 #include <vector>
 
 using namespace nx::core;
@@ -67,20 +68,16 @@ InitType ConvertIndexToInitType(uint64 index)
  * @param rangeMax Inclusive integral or excluded floating upper bound.
  * @param seed Specifies the generator seed.
  * @return Distribution and generator pair for T.
- *
- * Integral types use uniform_int_distribution<int>. Bounds outside int cannot
- * be represented by that distribution.
  */
 template <class T>
 auto CreateRandomGenerator(T rangeMin, T rangeMax, uint64 seed)
 {
-  std::random_device randomDevice;
-  std::mt19937_64 generator(randomDevice());
-  generator.seed(seed);
+  std::mt19937_64 generator(seed);
 
   if constexpr(std::is_integral_v<T>)
   {
-    std::uniform_int_distribution<> distribution(rangeMin, rangeMax);
+    using IntegerType = std::common_type_t<T, int32>;
+    std::uniform_int_distribution<IntegerType> distribution(rangeMin, rangeMax);
     return std::make_pair(distribution, generator);
   }
   else if constexpr(std::is_floating_point_v<T>)
@@ -151,7 +148,7 @@ struct InitializeArrayFunctor
     const usize sliceTupleCount = dims[0] * dims[1];
     const usize tuplesPerChunk = std::max<usize>(1, k_InitializationChunkValues / numComponents);
     auto values = std::make_unique<T[]>(tuplesPerChunk * numComponents);
-    const T manualValue = static_cast<T>(initValue);
+    const T manualValue = initType == InitType::Manual ? static_cast<T>(initValue) : T{};
 
     for(uint64 k = zMin;; k++)
     {
@@ -167,7 +164,7 @@ struct InitializeArrayFunctor
           const usize tupleCount = std::min<usize>(tuplesPerChunk, xMax - i + 1);
           for(usize tupleIndex = 0; tupleIndex < tupleCount; tupleIndex++)
           {
-            const T value = initType == InitType::Manual ? manualValue : distribution(generator);
+            const T value = initType == InitType::Manual ? manualValue : static_cast<T>(distribution(generator));
             std::fill_n(values.get() + (tupleIndex * numComponents), numComponents, value);
           }
 

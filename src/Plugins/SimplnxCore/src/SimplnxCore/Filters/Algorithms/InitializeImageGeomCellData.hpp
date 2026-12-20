@@ -50,8 +50,7 @@ struct SIMPLNXCORE_EXPORT InitializeImageGeomCellDataInputValues
  *
  * Floating full-range mode uses numeric_limits<T>::min(), which is the least
  * positive normal value, not the lowest negative value. Integral random modes
- * use uniform_int_distribution<int>; ranges outside int are not representable.
- * Boolean arrays reach ExecuteNeighborFunction's unsupported-type exception.
+ * include both endpoints and support the full range of the selected type.
  */
 class SIMPLNXCORE_EXPORT InitializeImageGeomCellData
 {
