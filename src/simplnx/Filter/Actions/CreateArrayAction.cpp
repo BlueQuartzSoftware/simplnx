@@ -64,7 +64,7 @@ Result<> CreateArrayAction::apply(DataStructure& dataStructure, Mode mode) const
   {
     return IArray::Declare(
         dataStructure,
-        {.path = getCreatedPath(), .allocate = mode == Mode::Execute, .format = m_DataFormat, .fill = m_FillValue, .chunkShape = m_ChunkShapeHint, .initialization = m_InitializationMode},
+        {.path = getCreatedPath(), .allocate = mode == Mode::Execute, .format = m_DataFormat, .fill = m_FillValue, .chunk_shape = m_ChunkShapeHint, .initialization = m_InitializationMode},
         IArray::ArrayType::DataArray, m_Type, m_CDims);
   }
 

@@ -1568,7 +1568,7 @@ Result<> DataStructure::markTupleShapesExecutionDependent(const std::vector<Data
   }
 
   const auto pending = TupleShapeType::ExecutionDependent();
-  std::vector<IArray::PublishStore> replacements;
+  std::vector<IArray::PublishStoreType> replacements;
   replacements.reserve(arrays.size());
   uint64 reservedBytes = 0;
   for(const auto& [id, arrayPtr] : arrays)

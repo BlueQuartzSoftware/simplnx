@@ -31,14 +31,14 @@ public:
   std::string resolveFormat(const DataStructure& /*data*/, const DataPath& path, DataType /*type*/, uint64 bytes) const override
   {
     requests.emplace_back(path, bytes);
-    if(requests.size() == failAt)
+    if(requests.size() == fail_at)
     {
       throw std::runtime_error("Simulated selection failure");
     }
     return Preferences::k_InMemoryFormat.str();
   }
   mutable std::vector<std::pair<DataPath, uint64>> requests;
-  usize failAt = 0;
+  usize fail_at = 0;
 };
 } // namespace
 
@@ -126,7 +126,7 @@ TEST_CASE("simplnx::DeferredTuples: automatic placement waits for the actual pat
   if(!explicitFormat)
   {
     CHECK(resolver->requests.front().first == DataPath({"Renamed"}));
-    CHECK(resolver->requests.front().second == 12 * 2 * sizeof(int32));
+    CHECK(resolver->requests.front().second == usize{12} * 2 * sizeof(int32));
   }
   CHECK(array[0] == 0);
 }
@@ -135,7 +135,7 @@ TEST_CASE("simplnx::DeferredTuples: failed second child leaves all outputs unres
 {
   DataStructure data;
   auto resolver = std::make_shared<RecordingResolver>();
-  resolver->failAt = 2;
+  resolver->fail_at = 2;
   data.setFormatResolver(resolver);
   const auto shape = TupleShapeType::ExecutionDependent();
   const DataPath path({"Group"});

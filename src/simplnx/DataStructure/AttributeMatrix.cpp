@@ -126,7 +126,7 @@ Result<> AttributeMatrix::resizeTuples(ShapeType tupleShape)
     }
     // Allocate every replacement before publishing the first one. A failed preparation releases
     // all temporary stores while the original metadata remains available to retry.
-    std::vector<IArray::PublishStore> replacements;
+    std::vector<IArray::PublishStoreType> replacements;
     replacements.reserve(childArrays.size());
     uint64 reservedBytes = 0;
     Result<> status;

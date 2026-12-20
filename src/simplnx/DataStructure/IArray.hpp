@@ -216,14 +216,14 @@ private:
     bool allocate = false;
     std::string format;
     std::string fill;
-    std::optional<ShapeType> chunkShape;
+    std::optional<ShapeType> chunk_shape;
     DataStoreInitializationMode initialization{};
   };
   std::shared_ptr<const DeferredStore> m_DeferredStore;
 
-  using PublishStore = std::function<void()>;
+  using PublishStoreType = std::function<void()>;
   static Result<> Declare(DataStructure& data, DeferredStore plan, ArrayType kind, std::optional<DataType> type, const ShapeType& components);
-  [[nodiscard]] Result<PublishStore> prepareStore(const TupleShapeType& shape, uint64& reservedBytes);
+  [[nodiscard]] Result<PublishStoreType> prepareStore(const TupleShapeType& shape, uint64& reservedBytes);
 };
 
 /**

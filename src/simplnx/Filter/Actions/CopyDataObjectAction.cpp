@@ -4,6 +4,7 @@
 
 #include "simplnx/Common/StringLiteralFormatting.hpp"
 #include "simplnx/DataStructure/DataStructure.hpp"
+#include "simplnx/Utilities/DataGroupUtilities.hpp"
 
 #include <fmt/core.h>
 

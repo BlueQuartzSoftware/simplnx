@@ -137,7 +137,7 @@ std::shared_ptr<DataObject> IArray::copyDeferred(const DataPath& destination)
   return copy;
 }
 
-Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, uint64& reservedBytes)
+Result<IArray::PublishStoreType> IArray::prepareStore(const TupleShapeType& shape, uint64& reservedBytes)
 {
   auto& data = getDataStructureRef();
   const auto count = shape.getNumberOfTuples();
@@ -152,8 +152,8 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
       const auto paths = getDataPaths();
       if(paths.size() != 1)
       {
-        return MakeErrorResult<PublishStore>(TupleShapeType::k_InvalidArray,
-                                             fmt::format("Cannot determine the storage path for '{}'. Preserve its creating path or a single surviving path.", getName()));
+        return MakeErrorResult<PublishStoreType>(TupleShapeType::k_InvalidArray,
+                                                 fmt::format("Cannot determine the storage path for '{}'. Preserve its creating path or a single surviving path.", getName()));
       }
       path = paths.front();
     }
@@ -171,7 +171,7 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
       {
         if(count->value > std::vector<std::string>().max_size())
         {
-          return MakeErrorResult<PublishStore>(dimension_conversion::k_StringCapacity, fmt::format("The string count for '{}' exceeds storage capacity.", path.toString()));
+          return MakeErrorResult<PublishStoreType>(dimension_conversion::k_StringCapacity, fmt::format("The string count for '{}' exceeds storage capacity.", path.toString()));
         }
         store = std::make_shared<StringStore>(std::vector<std::string>(count->value, m_DeferredStore->fill), shape.requireDimensions());
       }
@@ -179,15 +179,15 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
       {
         store = std::make_shared<EmptyStringStore>(shape.requireDimensions());
       }
-      return {PublishStore{[stringsPtr, store = std::move(store)] { stringsPtr->setStore(store); }}};
+      return {PublishStoreType{[stringsPtr, replacement = std::move(store)] { stringsPtr->setStore(replacement); }}};
     }
     if(auto* listsPtr = dynamic_cast<INeighborList*>(this); listsPtr != nullptr)
     {
       return ExecuteDataFunction(
-          [&]<class T>() -> Result<PublishStore> {
+          [&]<class T>() -> Result<PublishStoreType> {
             if constexpr(std::is_same_v<T, bool>)
             {
-              return MakeErrorResult<PublishStore>(TupleShapeType::k_InvalidArray, "Boolean neighbor lists are unsupported.");
+              return MakeErrorResult<PublishStoreType>(TupleShapeType::k_InvalidArray, "Boolean neighbor lists are unsupported.");
             }
             else
             {
@@ -204,21 +204,21 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
                 store = data_store_utilities::CreateListStore<T>(data, path, dims, IDataAction::Mode::Execute, m_DeferredStore->format);
                 if(!store || store->getTupleShape().compareShape(shape) != ShapeComparison::Equal)
                 {
-                  return MakeErrorResult<PublishStore>(-5802, fmt::format("Cannot prepare neighbor lists for '{}'.", path.toString()));
+                  return MakeErrorResult<PublishStoreType>(-5802, fmt::format("Cannot prepare neighbor lists for '{}'.", path.toString()));
                 }
               }
               else
               {
                 store = std::make_shared<EmptyListStore<T>>(shape.requireDimensions());
               }
-              return {PublishStore{[&owner, store = std::move(store)] { owner.setStore(store); }}};
+              return {PublishStoreType{[&owner, replacement = std::move(store)] { owner.setStore(replacement); }}};
             }
           },
           listsPtr->getDataType());
     }
     auto& numeric = dynamic_cast<IDataArray&>(*this);
     return ExecuteDataFunction(
-        [&]<class T>() -> Result<PublishStore> {
+        [&]<class T>() -> Result<PublishStoreType> {
           auto& owner = dynamic_cast<DataArray<T>&>(numeric);
           std::shared_ptr<AbstractDataStore<T>> store;
           Result<> status;
@@ -230,10 +230,10 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
           {
             const auto& plan = *m_DeferredStore;
             status = array_creation_utilities::PrepareNumericStore<T>(data, shape.requireDimensions(), owner.getComponentShape(), path, IDataAction::Mode::Execute, plan.format, plan.fill,
-                                                                      plan.chunkShape, plan.initialization, reservedBytes, store);
+                                                                      plan.chunk_shape, plan.initialization, reservedBytes, store);
             if(status.invalid())
             {
-              return ConvertInvalidResult<PublishStore>(std::move(status));
+              return ConvertInvalidResult<PublishStoreType>(std::move(status));
             }
           }
           else
@@ -241,20 +241,20 @@ Result<IArray::PublishStore> IArray::prepareStore(const TupleShapeType& shape, u
             auto metadata = EmptyDataStore<T>::Create(shape.requireDimensions(), owner.getComponentShape(), owner.getDataFormat());
             if(metadata.invalid())
             {
-              return ConvertInvalidResult<PublishStore>(std::move(metadata));
+              return ConvertInvalidResult<PublishStoreType>(std::move(metadata));
             }
             store = std::move(metadata.value());
             status = ConvertResult(std::move(metadata));
           }
-          return ConvertResultTo(std::move(status), PublishStore{[&owner, store = std::move(store)]() mutable {
+          return ConvertResultTo(std::move(status), PublishStoreType{[&owner, replacement = std::move(store)]() mutable {
                                    // The factory and metadata constructors have already proved the store is non-null.
-                                   owner.publishStore(std::move(store));
+                                   owner.publishStore(std::move(replacement));
                                  }});
         },
         numeric.getDataType());
   } catch(const std::exception& error)
   {
-    return MakeErrorResult<PublishStore>(-6035, fmt::format("Cannot prepare storage for '{}': {}", getName(), error.what()));
+    return MakeErrorResult<PublishStoreType>(-6035, fmt::format("Cannot prepare storage for '{}': {}", getName(), error.what()));
   }
 }
 

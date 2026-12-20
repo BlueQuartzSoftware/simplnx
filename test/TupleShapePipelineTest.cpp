@@ -60,8 +60,9 @@ public:
   }
   Uuid uuid() const override
   {
-    static constexpr Uuid k_Id = *Uuid::FromString("118396f4-a04d-450f-a1d2-88618b7a3b92");
-    return k_Id;
+    static constexpr auto k_Id = Uuid::FromString("118396f4-a04d-450f-a1d2-88618b7a3b92");
+    static_assert(k_Id.has_value());
+    return *k_Id;
   }
   VersionType parametersVersion() const override
   {
@@ -77,11 +78,13 @@ public:
   }
 
 protected:
-  PreflightResult preflightImpl(const DataStructure&, const Arguments&, const MessageHandler&, const std::atomic_bool&, const ExecutionContext&) const override
+  PreflightResult preflightImpl(const DataStructure& /*dataStructure*/, const Arguments& /*filterArgs*/, const MessageHandler& /*messageHandler*/, const std::atomic_bool& /*shouldCancel*/,
+                                const ExecutionContext& /*executionContext*/) const override
   {
-    return {m_Actions};
+    return {.output_actions = {m_Actions}};
   }
-  Result<> executeImpl(DataStructure& dataStructure, const Arguments&, const PipelineFilter*, const MessageHandler&, const std::atomic_bool&, const ExecutionContext&) const override
+  Result<> executeImpl(DataStructure& dataStructure, const Arguments& /*filterArgs*/, const PipelineFilter* /*pipelineNode*/, const MessageHandler& /*messageHandler*/,
+                       const std::atomic_bool& /*shouldCancel*/, const ExecutionContext& /*executionContext*/) const override
   {
     return m_Execute ? m_Execute(dataStructure) : Result<>{};
   }
@@ -105,7 +108,7 @@ public:
   DeferredResultAction& operator=(const DeferredResultAction&) = delete;
   DeferredResultAction& operator=(DeferredResultAction&&) = delete;
 
-  Result<> apply(DataStructure&, Mode) const override
+  Result<> apply(DataStructure& /*dataStructure*/, Mode /*mode*/) const override
   {
     m_Cancel = true;
     return m_Fail ? Result<>{nonstd::make_unexpected(ErrorCollectionType{})} : Result<>{};
