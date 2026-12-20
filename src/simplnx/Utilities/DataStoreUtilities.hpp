@@ -105,8 +105,8 @@ std::shared_ptr<AbstractDataStore<T>> CreateDataStore(const DataStructure& dataS
   auto store = std::dynamic_pointer_cast<AbstractDataStore<T>>(baseStore);
   const usize tupleCount = std::accumulate(tupleShape.begin(), tupleShape.end(), static_cast<usize>(1), std::multiplies<>());
   const usize componentCount = std::accumulate(componentShape.begin(), componentShape.end(), static_cast<usize>(1), std::multiplies<>());
-  if(store == nullptr || store->getDataType() != GetDataType<T>() || store->getTupleShape() != tupleShape || store->getComponentShape() != componentShape || store->getNumberOfTuples() != tupleCount ||
-     store->getNumberOfComponents() != componentCount || store->getStoreType() == IDataStore::StoreType::Empty)
+  if(store == nullptr || store->getDataType() != GetDataType<T>() || store->getTupleShape().requireDimensions() != tupleShape || store->getComponentShape() != componentShape ||
+     RequireTupleCount(store->getNumberOfTuples()) != tupleCount || store->getNumberOfComponents() != componentCount || store->getStoreType() == IDataStore::StoreType::Empty)
   {
     return nullptr;
   }
@@ -305,7 +305,7 @@ std::shared_ptr<AbstractDataStore<T>> ConvertDataStore(const AbstractDataStore<T
 
   if(dataStore.getStoreType() == IDataStore::StoreType::Empty)
   {
-    auto plannedResult = EmptyDataStore<T>::Create(dataStore.getTupleShape(), dataStore.getComponentShape(), selectedFormat);
+    auto plannedResult = EmptyDataStore<T>::Create(dataStore.getTupleShape().requireDimensions(), dataStore.getComponentShape(), selectedFormat);
     if(plannedResult.invalid())
     {
       throw std::runtime_error(plannedResult.errors().front().message);
@@ -314,7 +314,7 @@ std::shared_ptr<AbstractDataStore<T>> ConvertDataStore(const AbstractDataStore<T
   }
 
   // Conversion has no DataStructure or DataPath, so the caller supplies the target format.
-  std::shared_ptr<AbstractDataStore<T>> newStore = GetIOCollection().createDataStoreWithType<T>(selectedFormat, dataStore.getTupleShape(), dataStore.getComponentShape());
+  std::shared_ptr<AbstractDataStore<T>> newStore = GetIOCollection().createDataStoreWithType<T>(selectedFormat, dataStore.getTupleShape().requireDimensions(), dataStore.getComponentShape());
   if(newStore == nullptr)
   {
     return nullptr;

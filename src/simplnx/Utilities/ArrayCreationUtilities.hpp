@@ -206,8 +206,8 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
   }
   const usize numTuples = std::accumulate(tupleShape.cbegin(), tupleShape.cend(), static_cast<usize>(1), std::multiplies<>());
   const std::string selectedDisplay = resolvedFormat.empty() ? Preferences::k_InMemoryFormat.str() : resolvedFormat;
-  if(nullptr == store || store->getDataType() != GetDataType<T>() || store->getTupleShape() != tupleShape || store->getComponentShape() != compShape || store->getNumberOfTuples() != numTuples ||
-     store->getNumberOfComponents() != numComponents)
+  if(nullptr == store || store->getDataType() != GetDataType<T>() || store->getTupleShape().requireDimensions() != tupleShape || store->getComponentShape() != compShape ||
+     RequireTupleCount(store->getNumberOfTuples()) != numTuples || store->getNumberOfComponents() != numComponents)
   {
     return returnFailure(MakeErrorResult(-265, fmt::format("CreateArray: Factory returned an incompatible numeric store for array '{}' with selected format '{}'.", path.toString(), selectedDisplay)));
   }
@@ -253,8 +253,8 @@ Result<> CreateArray(DataStructure& dataStructure, const ShapeType& tupleShape, 
     if(parentObjectPtr->getDataObjectType() == DataObject::Type::AttributeMatrix)
     {
       auto* attrMatrixPtr = dynamic_cast<AttributeMatrix*>(parentObjectPtr);
-      std::string amShape = fmt::format("Attribute Matrix Tuple Dims: {}", string_utilities::FormatDimensions(attrMatrixPtr->getShape()));
-      std::string arrayShape = fmt::format("Data Array Tuple Shape: {}", string_utilities::FormatDimensions(store->getTupleShape()));
+      std::string amShape = fmt::format("Attribute Matrix Tuple Dims: {}", string_utilities::FormatDimensions(attrMatrixPtr->getShape().requireDimensions()));
+      std::string arrayShape = fmt::format("Data Array Tuple Shape: {}", string_utilities::FormatDimensions(store->getTupleShape().requireDimensions()));
       return returnFailure(
           MakeErrorResult(-268, fmt::format("CreateArray: Unable to create Data Array '{}' inside Attribute matrix '{}'. Mismatch of tuple dimensions. The created Data Array must have the same tuple "
                                             "dimensions or the same total number of tuples.\n{}\n{}",

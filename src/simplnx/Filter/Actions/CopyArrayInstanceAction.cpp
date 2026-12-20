@@ -19,7 +19,7 @@ template <typename T>
 Result<> DoCopy(IDataArray* inputDataArray, DataStructure& dataStructure, const DataPath& path, IDataAction::Mode mode)
 {
   auto* castInputArrayPtr = dynamic_cast<DataArray<T>*>(inputDataArray);
-  ShapeType tupleShape = castInputArrayPtr->getDataStore()->getTupleShape();
+  ShapeType tupleShape = castInputArrayPtr->getDataStore()->getTupleShape().copyDimensions();
   ShapeType componentShape = castInputArrayPtr->getDataStore()->getComponentShape();
   return array_creation_utilities::CreateArray<T>(dataStructure, tupleShape, componentShape, path, mode);
 }

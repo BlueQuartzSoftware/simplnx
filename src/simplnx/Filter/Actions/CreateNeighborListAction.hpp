@@ -1,5 +1,7 @@
 #pragma once
 
+#include "simplnx/Common/TupleShapeType.hpp"
+
 #include "simplnx/DataStructure/NeighborList.hpp"
 #include "simplnx/Filter/Output.hpp"
 
@@ -23,7 +25,7 @@ class SIMPLNX_EXPORT CreateNeighborListAction : public IDataCreationAction
 public:
   CreateNeighborListAction() = delete;
 
-  CreateNeighborListAction(DataType type, const ShapeType& tupleShape, const DataPath& path, std::string dataFormat = "");
+  CreateNeighborListAction(DataType type, const TupleShapeType& tupleShape, const DataPath& path, std::string dataFormat = "");
 
   ~CreateNeighborListAction() noexcept override;
 
@@ -44,7 +46,7 @@ public:
 
   DataType type() const;
 
-  const ShapeType& tupleShape() const;
+  const TupleShapeType& tupleShape() const;
 
   DataPath path() const;
 
@@ -61,7 +63,7 @@ public:
 
 private:
   DataType m_Type;
-  ShapeType m_TupleShape;
+  TupleShapeType m_TupleShape;
   std::string m_DataFormat;
 };
 } // namespace nx::core
