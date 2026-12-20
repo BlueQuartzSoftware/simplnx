@@ -272,14 +272,14 @@ struct WriteVtkDataArrayFunctor
           }
           if(buffer.size() > (k_BufferDumpVal - 32))
           {
-            fmt::fprintf(outputFile, "%s", buffer.c_str());
+            fwrite(buffer.data(), 1, buffer.size(), outputFile);
             buffer.clear();
             buffer.reserve(k_BufferDumpVal);
           }
         }
       }
       buffer.append("\n");
-      fmt::fprintf(outputFile, "%s", buffer.c_str());
+      fwrite(buffer.data(), 1, buffer.size(), outputFile);
     }
     return {};
   }

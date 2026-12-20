@@ -210,7 +210,7 @@ private:
       {
         if(self.m_Counters.throw_from_print)
         {
-          throw std::runtime_error("Injected variadic print failure");
+          throw std::runtime_error("Injected print failure");
         }
         errno = ENOSPC;
         return -1;
