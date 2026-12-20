@@ -254,7 +254,15 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: rejects nonnumeric input arrays", "[Simpl
   auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
-  REQUIRE(StringArray::CreateWithValues(dataStructure, "Input", {2}, {"one", "two"}) != nullptr);
+  const bool boolean = GENERATE(false, true);
+  if(boolean)
+  {
+    REQUIRE(BoolArrayType::CreateWithStore<DataStore<bool>>(dataStructure, "Input", {2}, {1}) != nullptr);
+  }
+  else
+  {
+    REQUIRE(StringArray::CreateWithValues(dataStructure, "Input", {2}, {"one", "two"}) != nullptr);
+  }
 
   const FlyingEdges3DFilter filter;
   auto args = filter.getDefaultArguments();
@@ -263,7 +271,7 @@ TEST_CASE("SimplnxCore::FlyingEdges3D: rejects nonnumeric input arrays", "[Simpl
   IFilter::PreflightResult preflight;
   REQUIRE_NOTHROW(preflight = filter.preflight(dataStructure, args));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflight.output_actions);
-  REQUIRE(preflight.output_actions.errors().front().code == filter_parameter::constants::k_ValidateArrayTypeError);
+  REQUIRE(preflight.output_actions.errors().front().code == (boolean ? filter_parameter::constants::k_ValidateAllowedTypeError : filter_parameter::constants::k_ValidateArrayTypeError));
   REQUIRE(preflight.output_actions.errors().front().message.find("Input") != std::string::npos);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
