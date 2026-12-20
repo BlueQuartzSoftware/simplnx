@@ -59,6 +59,21 @@ TEST_CASE("simplnx::TupleShape: execution-dependent, empty and singleton counts"
   }
 }
 
+TEST_CASE("simplnx::TupleShape: a rank-zero scalar has one tuple and no axes", "[simplnx][TupleShape]")
+{
+  const auto scalar = TupleShapeType::Scalar();
+  const auto axes = scalar.dimensions();
+  CHECK((axes.has_value() && axes->empty()));
+  const auto count = scalar.getNumberOfTuples();
+  CHECK((count.has_value() && count->value == 1));
+
+  const TupleShapeType singleton({1});
+  CHECK(scalar.compareShape(singleton) == ShapeComparison::Different);
+  CHECK(scalar.compareTupleCount(singleton) == ShapeComparison::Equal);
+  CHECK(scalar.compareTupleCount(TupleShapeType({0})) == ShapeComparison::Different);
+  CHECK(scalar.compareShape(TupleShapeType::ExecutionDependent()) == ShapeComparison::Undetermined);
+}
+
 TEST_CASE("simplnx::TupleShape: compare ordered dimensions separately from tuple count", "[simplnx][TupleShape]")
 {
   const TupleShapeType grid({2, 3});
