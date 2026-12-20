@@ -215,8 +215,9 @@ the selection as `IArray`, and the per-kind handling in `CropEdgeGeometryFilter`
 metadata and short previews, never with an array's element data.
 
 - Declare every output through an action. In preflight, `CreateArrayAction` and the array-creation paths of the
-  geometry actions create an `EmptyDataStore`, and `CreateNeighborListAction` creates an `EmptyListStore`. Do not create
-  an array with real storage in `preflightImpl()` or in a helper it calls.
+  geometry actions create an `EmptyDataStore`, `CreateNeighborListAction` creates an `EmptyListStore`, and
+  `CreateStringArrayAction` creates an `EmptyStringStore`. Do not create an array with real storage in
+  `preflightImpl()` or in a helper it calls.
 - `CopyDataObjectAction` and the geometry actions' copy paths copy their source's store, usually a placeholder in
   pipeline preflight. `CopyArrayInstanceAction` creates a placeholder with its source's shape and type.
 - Compute output shapes from tuple, element and file-derived counts.
@@ -233,8 +234,8 @@ metadata and short previews, never with an array's element data.
   no scanned records, checks `shouldCancel` when long, and caches the result (see "Lock one mutex around a filter's
   static header cache"). Do not decode image pixels or load an array's data only to find metadata.
 
-**Example of the broken rule:** `CreateStringArrayAction::apply()` ignores the mode and allocates every string in
-preflight (issue #1892). Geometry import read connectivity data (until PR #1667) and NeighborList
+**Example of the broken rule:** `CreateStringArrayAction::apply()` ignored the mode and allocated every string in
+preflight (issue #1892, until PR #2153). Geometry import read connectivity data (until PR #1667) and NeighborList
 creation allocated real lists (until PR #1483) in preflight.
 
 **Why:** with large data, the GUI becomes slow or runs out of memory on every parameter change.
