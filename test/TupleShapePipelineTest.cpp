@@ -18,6 +18,7 @@
 #include <catch2/catch.hpp>
 
 #include <functional>
+#include <stdexcept>
 
 using namespace nx::core;
 
@@ -61,7 +62,10 @@ public:
   Uuid uuid() const override
   {
     static constexpr auto k_Id = Uuid::FromString("118396f4-a04d-450f-a1d2-88618b7a3b92");
-    static_assert(k_Id.has_value());
+    if(!k_Id.has_value())
+    {
+      throw std::logic_error("Invalid tuple shape test filter UUID");
+    }
     return *k_Id;
   }
   VersionType parametersVersion() const override
