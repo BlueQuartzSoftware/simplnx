@@ -15,6 +15,7 @@
 #include "simplnx/Parameters/DataObjectNameParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 using namespace nx::core;
 namespace
@@ -142,18 +143,9 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
                 -651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
-  // Validate the number of tuples in the arrays (if any) and the number of tuples in the input grid geometry (which is also the same
-  // as the output Vertex Geometry
-  if(!dataPaths.empty())
+  if(auto cellResult = ValidateCellTupleCount(dataStructure, pInputGeometryPathValue, dataPaths, -2006); cellResult.invalid())
   {
-    const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPaths.front());
-    const auto dataArrayCount = dataArray.getNumberOfTuples();
-    if(dataArrayCount.has_value() && dataArrayCount->value != geomElementCount)
-    {
-      return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
-                                                                                  " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArrayCount->value))};
-    }
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(cellResult))};
   }
 
   // Create appropriate actions to either copy or move the data

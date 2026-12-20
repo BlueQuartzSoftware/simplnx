@@ -15,12 +15,14 @@
 #include "simplnx/Parameters/Dream3dImportParameter.hpp"
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/UnitTest/AlgorithmTestScope.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/SegmentFeaturesTestUtils.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 #include "simplnx/Utilities/SegmentFeatures.hpp"
 
 #include <catch2/catch.hpp>
+#include <memory>
 
 #include <array>
 #include <cmath>
@@ -1194,6 +1196,19 @@ TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Ze
   auto preflightResult = filter.preflight(td.ds, BuildArgs(0.0f, segment_features::k_6NeighborIndex, false));
   SIMPLNX_RESULT_REQUIRE_INVALID(preflightResult.output_actions);
   REQUIRE(preflightResult.output_actions.errors()[0].code == -655);
+}
+
+TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Pending quaternions do not hide a phase count mismatch", "[OrientationAnalysis][CAxisSegmentFeaturesFilter][preflight]")
+{
+  auto fixture = CreateScaffold(4, 1, 1);
+  REQUIRE(Float32ArrayType::Create(fixture.ds, "Pending", std::make_shared<unit_test::PendingDataStore<float32>>(4)) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(fixture.ds, "Short", {3}, {1}) != nullptr);
+  auto args = BuildArgs(5.0F, segment_features::k_6NeighborIndex, false);
+  args.insertOrAssign(CAxisSegmentFeaturesFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Pending"})));
+  args.insertOrAssign(CAxisSegmentFeaturesFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Short"})));
+  const auto result = CAxisSegmentFeaturesFilter().preflight(fixture.ds, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -652);
 }
 
 TEST_CASE("OrientationAnalysis::CAxisSegmentFeaturesFilter: Preflight Error - Cell Arrays Smaller Than Geometry (-652)", "[OrientationAnalysis][CAxisSegmentFeaturesFilter][preflight]")

@@ -574,6 +574,31 @@ TEST_CASE("SimplnxCore::ReadCSVFileFilter (Case 5): Invalid filter execution - I
                                 k_InconsistentCols);
 }
 
+TEST_CASE("SimplnxCore::ReadCSVFileFilter: Existing matrix overrides nonzero overflowing dimensions", "[SimplnxCore][ReadCSVFileFilter]")
+{
+  DataStructure data;
+  REQUIRE(AttributeMatrix::Create(data, "Existing", TupleShapeType({2})) != nullptr);
+  std::vector<std::string> values = {"7", "11"};
+  fs::create_directories(k_TestInput.parent_path());
+  CreateTestDataFile(k_TestInput, values, {"Column"});
+
+  const ReadCSVFileFilter filter;
+  const auto preflight = [&](const ShapeType& dimensions) {
+    auto args = CreateArguments(k_TestInput.string(), 2, ReadCSVData::HeaderMode::LINE, 1, {','}, {"Column"}, {CSVType::int32}, {false}, dimensions, values, "Unused");
+    args.insertOrAssign(ReadCSVFileFilter::k_UseExistingGroup_Key, std::make_any<bool>(true));
+    args.insertOrAssign(ReadCSVFileFilter::k_SelectedAttributeMatrixPath_Key, std::make_any<DataPath>(DataPath({"Existing"})));
+    return filter.preflight(data, args);
+  };
+  const auto ignored = preflight({std::numeric_limits<usize>::max(), 2});
+  SIMPLNX_RESULT_REQUIRE_VALID(ignored.output_actions);
+  REQUIRE(ignored.output_actions.warnings().size() == 1);
+  CHECK(ignored.output_actions.warnings().front().code == to_underlying(ReadCSVFile::IssueCodes::IGNORED_TUPLE_DIMS));
+
+  const auto zero = preflight({0, 2});
+  SIMPLNX_RESULT_REQUIRE_INVALID(zero.output_actions);
+  CHECK(zero.output_actions.errors().front().code == k_IncorrectTuples);
+}
+
 TEST_CASE("SimplnxCore::ReadCSVFileFilter (Case 6): Invalid filter execution - Blank Lines")
 {
   unit_test::LoadPlugins();

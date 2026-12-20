@@ -19,12 +19,12 @@ constexpr usize k_ChunkTuples = 65536;
 /**
  * @brief Finds the largest nonnegative feature ID with bounded reads.
  * @param featureIdsStore Supplies feature IDs.
+ * @param totalTuples Number of elements in the feature ID store.
  * @param shouldCancel Signals cancellation between chunks.
  * @return Maximum ID, zero after cancellation, or an input or read error.
  */
-Result<int32> FindMaximumFeatureId(const Int32AbstractDataStoreType& featureIdsStore, const std::atomic_bool& shouldCancel)
+Result<int32> FindMaximumFeatureId(const Int32AbstractDataStoreType& featureIdsStore, usize totalTuples, const std::atomic_bool& shouldCancel)
 {
-  const usize totalTuples = RequireTupleCount(featureIdsStore.getNumberOfTuples());
   auto featureIdsBuffer = std::make_unique<int32[]>(k_ChunkTuples);
   int32 maximumFeatureId = 0;
 
@@ -66,6 +66,7 @@ struct CopyCellDataFunctor
    * @brief Copies element values through bounded bulk transfers.
    * @tparam T Element and feature value type.
    * @param selectedCellArray Supplies element values.
+   * @param totalCellArrayTuples Number of input elements to copy.
    * @param featureIdsStore Maps elements to feature tuples.
    * @param createdArray Receives final feature values.
    * @param shouldCancel Signals cancellation between chunks.
@@ -75,18 +76,13 @@ struct CopyCellDataFunctor
    * not publish the partially assembled feature buffer.
    */
   template <typename T>
-  Result<> operator()(const IDataArray* selectedCellArray, const Int32AbstractDataStoreType& featureIdsStore, IDataArray* createdArray, const std::atomic_bool& shouldCancel) const
+  Result<> operator()(const IDataArray* selectedCellArray, usize totalCellArrayTuples, const Int32AbstractDataStoreType& featureIdsStore, IDataArray* createdArray,
+                      const std::atomic_bool& shouldCancel) const
   {
     const auto& selectedCellStore = selectedCellArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
     auto& createdDataStore = createdArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
     const usize totalCellArrayComponents = selectedCellStore.getNumberOfComponents();
-    auto totalCellArrayTuplesResult = ResolveTupleCount(selectedCellStore.getNumberOfTuples(), "selected cell");
-    if(totalCellArrayTuplesResult.invalid())
-    {
-      return ConvertResult(std::move(totalCellArrayTuplesResult));
-    }
-    const usize totalCellArrayTuples = totalCellArrayTuplesResult.value();
     auto totalFeaturesResult = ResolveTupleCount(createdDataStore.getNumberOfTuples(), "created array");
     if(totalFeaturesResult.invalid())
     {
@@ -191,7 +187,13 @@ Result<> CreateFeatureArrayFromElementArray::operator()()
     return MakeErrorResult(-81882, "Invalid Input, Feature Ids Array must not be empty");
   }
 
-  auto maximumFeatureIdResult = FindMaximumFeatureId(featureIdsStore, m_ShouldCancel);
+  auto selectedCount = ResolveTupleCount(selectedCellArrayPtr->getNumberOfTuples(), m_InputValues->selected_cell_array_path.toString());
+  if(selectedCount.invalid())
+  {
+    return ConvertResult(std::move(selectedCount));
+  }
+
+  auto maximumFeatureIdResult = FindMaximumFeatureId(featureIdsStore, totalCellTuples, m_ShouldCancel);
   if(maximumFeatureIdResult.invalid())
   {
     return ConvertResult(std::move(maximumFeatureIdResult));
@@ -224,5 +226,5 @@ Result<> CreateFeatureArrayFromElementArray::operator()()
     }
   }
 
-  return ExecuteDataFunction(CopyCellDataFunctor{}, selectedCellArrayPtr->getDataType(), selectedCellArrayPtr, featureIdsStore, createdArrayPtr, m_ShouldCancel);
+  return ExecuteDataFunction(CopyCellDataFunctor{}, selectedCellArrayPtr->getDataType(), selectedCellArrayPtr, selectedCount.value(), featureIdsStore, createdArrayPtr, m_ShouldCancel);
 }

@@ -6,12 +6,14 @@
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/Filter/IFilter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/AlgorithmDispatch.hpp"
 #include "simplnx/Utilities/DataStoreUtilities.hpp"
 
 #include <algorithm>
 #include <catch2/catch.hpp>
+#include <memory>
 
 #include <any>
 #include <array>
@@ -509,6 +511,38 @@ TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Reports out-of-range cou
   REQUIRE(overflowMessages.size() == 2);
   CHECK_THAT(overflowMessages[0], Catch::Matchers::StartsWith("2 ") && Catch::Matchers::EndsWith(" First"));
   CHECK_THAT(overflowMessages[1], Catch::Matchers::StartsWith("1 ") && Catch::Matchers::EndsWith(" Second"));
+}
+
+TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Pending feature IDs preserve known input mismatches", "[SimplnxCore][ComputeArrayHistogramByFeature]")
+{
+  DataStructure data;
+  REQUIRE(Int32ArrayType::Create(data, "FeatureIds", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(UInt8ArrayType::Create(data, "Mask", std::make_shared<unit_test::PendingDataStore<uint8>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "First", {3}, {1}) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Second", {4}, {1}) != nullptr);
+  const bool useMask = GENERATE(false, true);
+  const bool reverse = GENERATE(false, true);
+  CAPTURE(useMask, reverse);
+  const ComputeArrayHistogramByFeatureFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(DataPath({"FeatureIds"})));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_NewDataGroupPath_Key, std::make_any<DataPath>(DataPath({"Histograms"})));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_UseMask_Key, std::make_any<bool>(useMask));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Mask"})));
+  MultiArraySelectionParameter::ValueType paths = {DataPath({reverse ? "Second" : "First"}), DataPath({"Pending"})};
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(paths));
+  const auto valid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(valid.output_actions);
+
+  paths.emplace_back(DataPath({reverse ? "First" : "Second"}));
+  args.insertOrAssign(ComputeArrayHistogramByFeatureFilter::k_SelectedArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>(paths));
+  const auto invalid = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(invalid.output_actions);
+  const auto& error = invalid.output_actions.errors().front();
+  REQUIRE(error.code == -57209);
+  CHECK(error.message.find("First") != std::string::npos);
+  CHECK(error.message.find("Second") != std::string::npos);
 }
 
 TEST_CASE("SimplnxCore::ComputeArrayHistogramByFeature: Rejects invalid output shapes before execution", "[SimplnxCore][ComputeArrayHistogram]")

@@ -169,6 +169,14 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
 
   const auto featureIdsArrayCount = featureIdsArray.getNumberOfTuples();
   const auto maskArrayCount = maskArrayPtr != nullptr ? maskArrayPtr->getNumberOfTuples() : std::nullopt;
+  // An unresolved shared input cannot hide a mismatch between two known arrays.
+  if(!featureIdsArrayCount.has_value() && !maskArrayCount.has_value())
+  {
+    if(auto check = dataStructure.validateNumberOfTuples(pSelectedArrayPathsValue); check.invalid())
+    {
+      return MakePreflightErrorResult(-57209, fmt::format("The selected histogram inputs must have equal tuple counts.\n{}", check.errors().front().message));
+    }
+  }
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);

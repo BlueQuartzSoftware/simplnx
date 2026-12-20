@@ -600,7 +600,9 @@ Result<ShapeSimResult> SimulateShapes(const DataStructure& dataStructure, const 
         }
         const bool resultScalar = left.is_scalar && right.is_scalar;
         const usize numComps = left.is_scalar ? right.num_components : left.num_components;
-        stack.push_back({resultScalar, resultScalar ? 1 : numComps, left.is_scalar ? right.tuple_count : left.tuple_count});
+        // A literal broadcasts, but either array can bound a tuple extraction.
+        const bool useRightCount = left.is_scalar || (!right.is_scalar && !left.tuple_count.has_value());
+        stack.push_back({resultScalar, resultScalar ? 1 : numComps, useRightCount ? right.tuple_count : left.tuple_count});
       }
       else
       {
@@ -1902,6 +1904,20 @@ Result<> ArrayCalculatorParser::evaluateInto(DataStructure& dataStructure, const
   if(evaluationResult.invalid())
   {
     return evaluationResult;
+  }
+
+  // A known bound from one operand suffices for preflight, but execution reads all operands.
+  for(const auto& item : m_RpnItems)
+  {
+    if(item.type == RpnItem::Type::ArrayRef)
+    {
+      const auto& array = m_DataStructure.getDataRefAs<IDataArray>(item.array_path);
+      auto count = ResolveTupleCount(array.getNumberOfTuples(), array.getName());
+      if(count.invalid())
+      {
+        return MergeResults(std::move(evaluationResult), ConvertResult(std::move(count)));
+      }
+    }
   }
 
   const DataType outputDataType = ConvertNumericTypeToDataType(scalarType);

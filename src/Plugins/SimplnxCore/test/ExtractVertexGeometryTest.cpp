@@ -9,11 +9,13 @@
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/Parameters/DataGroupCreationParameter.hpp"
 #include "simplnx/Parameters/MultiArraySelectionParameter.hpp"
+#include "simplnx/UnitTest/PendingDataStore.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
 #include <catch2/catch.hpp>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 
 namespace fs = std::filesystem;
 using namespace nx::core;
@@ -96,6 +98,23 @@ DataStructure CreateDataStructure()
 }
 } // namespace extract_vertex_geometry_test
 } // namespace
+
+TEST_CASE("SimplnxCore::ExtractVertexGeometry: Pending first input does not hide a cell count mismatch", "[SimplnxCore][ExtractVertexGeometry]")
+{
+  DataStructure data;
+  auto* image = ImageGeom::Create(data, "Image");
+  REQUIRE(image != nullptr);
+  image->setDimensions({4, 1, 1});
+  REQUIRE(Int32ArrayType::Create(data, "Pending", std::make_shared<unit_test::PendingDataStore<int32>>()) != nullptr);
+  REQUIRE(Int32ArrayType::CreateWithStore<DataStore<int32>>(data, "Short", {3}, {1}) != nullptr);
+  const ExtractVertexGeometryFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(ExtractVertexGeometryFilter::k_InputGeometryPath_Key, std::make_any<DataPath>(DataPath({"Image"})));
+  args.insertOrAssign(ExtractVertexGeometryFilter::k_IncludedDataArrayPaths_Key, std::make_any<MultiArraySelectionParameter::ValueType>({DataPath({"Pending"}), DataPath({"Short"})}));
+  const auto result = filter.preflight(data, args);
+  SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
+  REQUIRE(result.output_actions.errors().front().code == -2006);
+}
 
 TEST_CASE("SimplnxCore::ExtractVertexGeometry: Data Array With Wrong Tuple Count", "[SimplnxCore][ExtractVertexGeometry]")
 {
