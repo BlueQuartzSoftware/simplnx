@@ -81,7 +81,7 @@ CoordinationLiteralFixture CreateCoordinationLiteralFixture(const usize dimX, co
   imageGeomPtr->setDimensions({dimX, dimY, dimZ});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(fixture.data_structure, cellDataPath.getTargetName(), cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(fixture.data_structure, cellDataPath.getTargetName(), TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -154,7 +154,7 @@ template <typename T, usize N>
 void CheckCoordinationValues(const DataArray<T>& arrayRef, const std::array<T, N>& expectedValues, usize componentCount = 1)
 {
   REQUIRE(arrayRef.getNumberOfComponents() == componentCount);
-  REQUIRE(arrayRef.getNumberOfTuples() * componentCount == expectedValues.size());
+  REQUIRE(RequireTupleCount(arrayRef.getNumberOfTuples()) * componentCount == expectedValues.size());
   REQUIRE(arrayRef.getStoreType() == IDataStore::StoreType::InMemory);
   std::array<T, N> actualValues = {};
   for(usize valueIdx = 0; valueIdx < expectedValues.size(); valueIdx++)
@@ -193,7 +193,7 @@ DataPath AddCoordinationSibling(CoordinationLiteralFixture& fixture, const std::
   REQUIRE_NOTHROW(fixture.data_structure.getDataRefAs<AttributeMatrix>(cellDataPath));
   const auto& cellDataRef = fixture.data_structure.getDataRefAs<AttributeMatrix>(cellDataPath);
   const DataPath path = cellDataPath.createChildPath(name);
-  auto store = data_store_utilities::CreateDataStore<T>(fixture.data_structure, path, cellDataRef.getShape(), {componentCount});
+  auto store = data_store_utilities::CreateDataStore<T>(fixture.data_structure, path, cellDataRef.getShape().requireDimensions(), {componentCount});
   REQUIRE(store->getStoreType() == IDataStore::StoreType::InMemory);
   REQUIRE(store->getSize() == N);
   auto storeWriteResult = store->copyFromBuffer(0, nonstd::span<const T>(inputValues.data(), inputValues.size()));
@@ -385,7 +385,7 @@ void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize d
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto featureIdsDataStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, cellTupleShape, {1});

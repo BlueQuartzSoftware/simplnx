@@ -75,12 +75,12 @@ ImageGeom* CreateSequentialImageGeom(DataStructure& dataStructure, const std::st
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
 
-  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, {dims[2], dims[1], dims[0]}, imageGeomPtr->getId());
+  AttributeMatrix* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({dims[2], dims[1], dims[0]}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   Int32ArrayType* valuesPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_ValuesName, {dims[2], dims[1], dims[0]}, {1}, cellAmPtr->getId());
   auto& valuesStore = valuesPtr->getDataStoreRef();
-  for(usize i = 0; i < valuesStore.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(valuesStore.getNumberOfTuples()); i++)
   {
     valuesStore[i] = static_cast<int32>(i + 1); // 1..N, all distinct, none == 0
   }
@@ -127,7 +127,7 @@ std::vector<int32> ReadOutputValues(const DataStructure& dataStructure, const Da
   const auto* valuesPtr = dataStructure.getDataAs<Int32ArrayType>(geomPath.createChildPath(k_CellDataName).createChildPath(k_ValuesName));
   REQUIRE(valuesPtr != nullptr);
   const auto& store = valuesPtr->getDataStoreRef();
-  std::vector<int32> out(store.getNumberOfTuples());
+  std::vector<int32> out(RequireTupleCount(store.getNumberOfTuples()));
   for(usize i = 0; i < out.size(); i++)
   {
     out[i] = store[i];
@@ -696,7 +696,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: real HDF5 1MiB-page permutation or
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(outputValuesPath));
   const auto& output = dataStructure.getDataRefAs<Int32ArrayType>(outputValuesPath);
   REQUIRE(output.getDataStoreRef().getDataFormat() == "HDF5-OOC");
-  REQUIRE(output.getNumberOfTuples() == k_CellTuples);
+  REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == k_CellTuples);
   std::vector<int32> values(k_CellTuples);
   auto readResult = output.getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(values.data(), values.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(readResult);
@@ -878,29 +878,29 @@ DataStructure CreateFeatureRotateFixture()
   geomPtr->setDimensions({2, 2, 1});
   REQUIRE(geomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(geomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, {1, 2, 2}, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({1, 2, 2}), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
-  auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellsPtr->getShape(), {1}, cellsPtr->getId());
+  auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", cellsPtr->getShape().requireDimensions(), {1}, cellsPtr->getId());
   REQUIRE(idsPtr != nullptr);
   (*idsPtr)[0] = 1;
   (*idsPtr)[1] = 1;
   (*idsPtr)[2] = 3;
   (*idsPtr)[3] = 3;
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Cell Feature Data", {2, 2}, geomPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Cell Feature Data", TupleShapeType({2, 2}), geomPtr->getId());
   REQUIRE(featuresPtr != nullptr);
-  auto* countsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumElements", featuresPtr->getShape(), {1}, featuresPtr->getId());
+  auto* countsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "NumElements", featuresPtr->getShape().requireDimensions(), {1}, featuresPtr->getId());
   REQUIRE(countsPtr != nullptr);
   (*countsPtr)[0] = 0;
   (*countsPtr)[1] = 2;
   (*countsPtr)[2] = 0;
   (*countsPtr)[3] = 2;
-  auto* neighborsPtr = NeighborList<int32>::Create(dataStructure, "NeighborList", featuresPtr->getShape(), featuresPtr->getId());
+  auto* neighborsPtr = NeighborList<int32>::Create(dataStructure, "NeighborList", featuresPtr->getShape().requireDimensions(), featuresPtr->getId());
   REQUIRE(neighborsPtr != nullptr);
   neighborsPtr->setList(1, std::vector<int32>{3});
   neighborsPtr->setList(3, std::vector<int32>{1});
-  REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", featuresPtr->getShape(), {"Background", "One", "Unused", "Three"}, featuresPtr->getId()) != nullptr);
-  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", {2}, geomPtr->getId());
+  REQUIRE(StringArray::CreateWithValues(dataStructure, "Names", featuresPtr->getShape().requireDimensions(), {"Background", "One", "Unused", "Three"}, featuresPtr->getId()) != nullptr);
+  auto* ensemblePtr = AttributeMatrix::Create(dataStructure, "Cell Ensemble Data", TupleShapeType({2}), geomPtr->getId());
   REQUIRE(ensemblePtr != nullptr);
   auto* structuresPtr = unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensemblePtr->getId());
   REQUIRE(structuresPtr != nullptr);
@@ -921,7 +921,7 @@ void CheckRotatedFeatureCellsAndEnsemble(const DataStructure& dataStructure, con
 {
   const auto* idsPtr = dataStructure.getDataAs<Int32ArrayType>(geomPath.createChildPath(k_CellDataName).createChildPath("FeatureIds"));
   REQUIRE(idsPtr != nullptr);
-  REQUIRE(idsPtr->getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(idsPtr->getNumberOfTuples()) == 4);
   const std::vector<int32> expected = {3, 3, 1, 1};
   for(usize i = 0; i < expected.size(); ++i)
   {
@@ -929,11 +929,11 @@ void CheckRotatedFeatureCellsAndEnsemble(const DataStructure& dataStructure, con
   }
   const auto* ensemblePtr = dataStructure.getDataAs<AttributeMatrix>(geomPath.createChildPath("Cell Ensemble Data"));
   REQUIRE(ensemblePtr != nullptr);
-  CHECK(ensemblePtr->getShape() == ShapeType{2});
+  CHECK(ensemblePtr->getShape().requireDimensions() == ShapeType{2});
   CHECK(ensemblePtr->getSize() == 1);
   const auto* structuresPtr = dataStructure.getDataAs<UInt32ArrayType>(geomPath.createChildPath("Cell Ensemble Data").createChildPath("CrystalStructures"));
   REQUIRE(structuresPtr != nullptr);
-  REQUIRE(structuresPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(structuresPtr->getNumberOfTuples()) == 2);
   CHECK((*structuresPtr)[0] == 999);
   CHECK((*structuresPtr)[1] == 1);
 }
@@ -943,11 +943,11 @@ void CheckUnchangedFeatureData(const DataStructure& dataStructure, const DataPat
   const auto path = geomPath.createChildPath("Cell Feature Data");
   const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(path);
   REQUIRE(amPtr != nullptr);
-  CHECK(amPtr->getShape() == ShapeType{2, 2});
+  CHECK(amPtr->getShape().requireDimensions() == ShapeType{2, 2});
   CHECK(amPtr->getSize() == 3);
   const auto* countsPtr = dataStructure.getDataAs<Int32ArrayType>(path.createChildPath("NumElements"));
   REQUIRE(countsPtr != nullptr);
-  REQUIRE(countsPtr->getNumberOfTuples() == 4);
+  REQUIRE(RequireTupleCount(countsPtr->getNumberOfTuples()) == 4);
   const std::vector<int32> expectedCounts = {0, 2, 0, 2};
   const auto* neighborsPtr = dataStructure.getDataAs<NeighborList<int32>>(path.createChildPath("NeighborList"));
   REQUIRE(neighborsPtr != nullptr);
@@ -967,8 +967,8 @@ void CheckClearedFeatureData(const DataStructure& dataStructure, const DataPath&
 {
   const auto* amPtr = dataStructure.getDataAs<AttributeMatrix>(geomPath.createChildPath("Cell Feature Data"));
   REQUIRE(amPtr != nullptr);
-  CHECK(amPtr->getShape() == ShapeType{2, 2});
-  CHECK(amPtr->getNumberOfTuples() == 4);
+  CHECK(amPtr->getShape().requireDimensions() == ShapeType{2, 2});
+  CHECK(RequireTupleCount(amPtr->getNumberOfTuples()) == 4);
   CHECK(amPtr->getSize() == 0);
 }
 } // namespace
@@ -1076,7 +1076,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Clear ON requires a direct child F
   auto args = MakeFeatureRotateArgs(true);
   SECTION("Matrix outside geometry")
   {
-    REQUIRE(AttributeMatrix::Create(ds, "Elsewhere", {4}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(ds, "Elsewhere", TupleShapeType({4})) != nullptr);
     args.insertOrAssign(RotateSampleRefFrameFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(DataPath({"Elsewhere"})));
   }
   SECTION("Matrix nested inside geometry")
@@ -1085,7 +1085,7 @@ TEST_CASE("SimplnxCore::RotateSampleRefFrame: Clear ON requires a direct child F
     REQUIRE(geomPtr != nullptr);
     auto* groupPtr = DataGroup::Create(ds, "Nested", geomPtr->getId());
     REQUIRE(groupPtr != nullptr);
-    REQUIRE(AttributeMatrix::Create(ds, "Features", {4}, groupPtr->getId()) != nullptr);
+    REQUIRE(AttributeMatrix::Create(ds, "Features", TupleShapeType({4}), groupPtr->getId()) != nullptr);
     args.insertOrAssign(RotateSampleRefFrameFilter::k_FeatureAttributeMatrix_Key, std::make_any<DataPath>(DataPath({"Input", "Nested", "Features"})));
   }
   auto result = filter.preflight(ds, args);

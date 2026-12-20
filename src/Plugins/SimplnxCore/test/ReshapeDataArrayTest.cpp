@@ -53,7 +53,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid DataArrays - Sam
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{2, 2});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{2, 2});
   REQUIRE(reshapedArray.getNumberOfComponents() == 2);
   REQUIRE(reshapedArray[0] == 0);
   REQUIRE(reshapedArray[1] == 1);
@@ -99,7 +99,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid DataArrays - Shr
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{2, 2});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{2, 2});
   REQUIRE(reshapedArray.getNumberOfComponents() == 2);
   REQUIRE(reshapedArray[0] == 0);
   REQUIRE(reshapedArray[1] == 1);
@@ -135,7 +135,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid DataArrays - Exp
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<DataArray<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{2, 2});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{2, 2});
   REQUIRE(reshapedArray.getNumberOfComponents() == 2);
   REQUIRE(reshapedArray[0] == 0);
   REQUIRE(reshapedArray[1] == 1);
@@ -173,7 +173,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid NeighborLists - 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath));
   auto reshapedNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedNeighborList.getTupleShape() == std::vector<usize>{1});
+  REQUIRE(reshapedNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{1});
   auto reshapedList1 = reshapedNeighborList.getList(0);
 
   REQUIRE(reshapedList1 == inputList);
@@ -203,7 +203,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid NeighborLists - 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath));
   auto reshapedNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedNeighborList.getTupleShape() == std::vector<usize>{2});
+  REQUIRE(reshapedNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{2});
   auto reshapedList1 = reshapedNeighborList.getList(0);
   auto reshapedList2 = reshapedNeighborList.getList(1);
 
@@ -237,7 +237,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid StringArrays - S
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<StringArray>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{4});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{4});
   REQUIRE(reshapedArray[0] == value1);
   REQUIRE(reshapedArray[1] == value2);
   REQUIRE(reshapedArray[2] == value3);
@@ -266,7 +266,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: Valid StringArrays - E
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<StringArray>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{4});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{4});
   REQUIRE(reshapedArray[0] == value1);
   REQUIRE(reshapedArray[1] == value2);
   REQUIRE(reshapedArray[2].empty());
@@ -349,7 +349,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: NeighborList Warning -
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath));
   auto reshapedNeighborList = dataStructure.getDataRefAs<NeighborList<T>>(k_InputArrayPath);
 
-  REQUIRE(reshapedNeighborList.getTupleShape() == std::vector<usize>{2, 2});
+  REQUIRE(reshapedNeighborList.getTupleShape().copyDimensions() == std::vector<usize>{2, 2});
   auto reshapedList1 = reshapedNeighborList.getList(0);
   auto reshapedList2 = reshapedNeighborList.getList(1);
   auto reshapedList3 = reshapedNeighborList.getList(2);
@@ -383,7 +383,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ReshapeDataArraysFilter: StringArray Warning - 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(k_InputArrayPath));
   auto reshapedArray = dataStructure.getDataRefAs<StringArray>(k_InputArrayPath);
 
-  REQUIRE(reshapedArray.getTupleShape() == std::vector<usize>{2, 3});
+  REQUIRE(reshapedArray.getTupleShape().copyDimensions() == std::vector<usize>{2, 3});
   REQUIRE(reshapedArray[0] == value1);
   REQUIRE(reshapedArray[1] == value2);
   REQUIRE(reshapedArray[2].empty());

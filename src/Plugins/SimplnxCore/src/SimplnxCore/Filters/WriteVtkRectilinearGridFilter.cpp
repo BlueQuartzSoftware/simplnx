@@ -141,13 +141,16 @@ IFilter::PreflightResult WriteVtkRectilinearGridFilter::preflightImpl(const Data
     return {.output_actions = ConvertResultTo<OutputActions>(std::move(tupleResult), {})};
   }
 
-  usize numTuples = dataStructure.getDataRefAs<IDataArray>(pSelectedDataArrayPathsValue[0]).getNumberOfTuples();
-  if(numCells != numTuples)
+  for(const auto& path : pSelectedDataArrayPathsValue)
   {
-    return MakePreflightErrorResult(
-        -2072,
-        fmt::format("The selected data arrays do not have the same number of tuples as the number of cells in the selected geometry ({}). Make sure your selected arrays are cell level data arrays",
-                    pImageGeometryPathValue.toString()));
+    const auto numTuples = dataStructure.getDataRefAs<IDataArray>(path).getNumberOfTuples();
+    if(numTuples.has_value() && numCells != numTuples->value)
+    {
+      return MakePreflightErrorResult(
+          -2072,
+          fmt::format("The selected data arrays do not have the same number of tuples as the number of cells in the selected geometry ({}). Make sure your selected arrays are cell level data arrays",
+                      pImageGeometryPathValue.toString()));
+    }
   }
 
   return {};

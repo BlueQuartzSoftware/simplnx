@@ -252,15 +252,15 @@ IFilter::PreflightResult CreateGeometryFilter::preflightImpl(const DataStructure
     const auto& xBounds = dataStructure.getDataRefAs<Float32ArrayType>(pXBoundsPath);
     const auto& yBounds = dataStructure.getDataRefAs<Float32ArrayType>(pYBoundsPath);
     const auto& zBounds = dataStructure.getDataRefAs<Float32ArrayType>(pZBoundsPath);
-    usize xTuples = xBounds.getNumberOfTuples();
-    usize yTuples = yBounds.getNumberOfTuples();
-    usize zTuples = zBounds.getNumberOfTuples();
-    if(xTuples < 2 || yTuples < 2 || zTuples < 2)
+    const auto xTuples = xBounds.getNumberOfTuples();
+    const auto yTuples = yBounds.getNumberOfTuples();
+    const auto zTuples = zBounds.getNumberOfTuples();
+    if((xTuples.has_value() && xTuples->value < 2) || (yTuples.has_value() && yTuples->value < 2) || (zTuples.has_value() && zTuples->value < 2))
     {
       return {.output_actions = {nonstd::make_unexpected(std::vector<Error>{
                   Error{.code = -9844,
                         .message = fmt::format("One of the bounds arrays has a size less than two; all sizes must be at least two\nX Bounds Size: {}\nY Bounds Size: {}\nZ Bounds Size: {}\n",
-                                               xBounds.getNumberOfTuples(), yBounds.getNumberOfTuples(), zBounds.getNumberOfTuples())}})}};
+                                               FormatTupleCount(xTuples), FormatTupleCount(yTuples), FormatTupleCount(zTuples))}})}};
     }
 
     auto createRectGridGeometryAction = std::make_unique<CreateRectGridGeometryAction>(pGeometryPath, pXBoundsPath, pYBoundsPath, pZBoundsPath, pCellAMName, ArrayHandlingType{pArrayHandling});

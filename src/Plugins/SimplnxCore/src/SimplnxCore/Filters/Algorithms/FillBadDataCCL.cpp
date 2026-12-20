@@ -504,7 +504,7 @@ Result<> FillBadDataCCL::phaseFourIterativeFill(Int32AbstractDataStoreType& feat
     voxelArrayNames = allChildArrays.value();
   }
 
-  auto pairStoreResult = CreateFillPairStore(featureIdsStore.getNumberOfTuples(), allowInMemoryFallback, m_ShouldCancel);
+  auto pairStoreResult = CreateFillPairStore(RequireTupleCount(featureIdsStore.getNumberOfTuples()), allowInMemoryFallback, m_ShouldCancel);
   if(pairStoreResult.invalid())
   {
     return ConvertResult(std::move(pairStoreResult));
@@ -809,7 +809,12 @@ Result<> FillBadDataCCL::operator()()
       static_cast<int64>(udims[2]),
   };
 
-  const usize totalPoints = featureIdsStore.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   if(totalPoints == 0)
   {
     return MakeErrorResult(-87027, "FillBadData requires at least one image cell.");

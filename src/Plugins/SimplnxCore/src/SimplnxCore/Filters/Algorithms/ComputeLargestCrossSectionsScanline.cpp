@@ -34,7 +34,12 @@ Result<> ComputeLargestCrossSectionsScanline::operator()()
   const auto& featureIds = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path);
   const auto& featureIdsStore = featureIds.getDataStoreRef();
   auto& largestCrossSectStore = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->largest_cross_sections_array_path).getDataStoreRef();
-  const usize numFeatures = largestCrossSectStore.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(largestCrossSectStore.getNumberOfTuples(), "largest cross section");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
 
   auto validateNumFeatResult = ValidateFeatureIdsToFeatureAttributeMatrixIndexing(m_DataStructure, m_InputValues->largest_cross_sections_array_path, featureIds, false, m_MessageHandler);
   if(validateNumFeatResult.invalid())

@@ -16,6 +16,7 @@
 #include <nonstd/span.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -129,7 +130,7 @@ public:
    */
   void compute(usize start, usize end) const
   {
-    const usize numTuples = m_FeatureIds.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_FeatureIds.getNumberOfTuples());
     const usize numCurrentFeatures = end - start;
 
     const auto reportProgress = [this, numCurrentFeatures](usize completedTuples) { m_Algorithm.sendThreadSafeProgressMessage(completedTuples * numCurrentFeatures); };
@@ -367,7 +368,7 @@ public:
    */
   Result<> operator()() const
   {
-    const usize numTuples = m_Source.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_Source.getNumberOfTuples());
 
     // Feature-scale accumulators stay resident. T arrays avoid vector<bool> proxy arithmetic.
     std::vector<usize> counts(m_NumFeatures, 0);
@@ -634,7 +635,7 @@ public:
         featureSources[featureSourceIndex].reserve(m_LengthArray->operator[](featureSourceIndex + start));
       }
     }
-    const usize numTuples = m_Source.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_Source.getNumberOfTuples());
 
     for(usize tupleIndex = 0; tupleIndex < numTuples; tupleIndex++)
     {
@@ -737,7 +738,7 @@ public:
    */
   Result<> operator()() const
   {
-    const usize numTuples = m_Source.getNumberOfTuples();
+    const usize numTuples = RequireTupleCount(m_Source.getNumberOfTuples());
     // Exact median retains selected values in per-feature resident buffers.
     std::vector<std::vector<T>> perFeatureValues(m_FindMedian ? m_NumFeatures : 0);
     std::vector<std::set<T>> perFeatureUniqueValues(m_FindNumUniqueValues ? m_NumFeatures : 0);
@@ -1079,7 +1080,7 @@ struct ComputeArrayStatisticsFunctor
     if(inputValues->use_mask)
     {
       // The resident direct path materializes accepted values for ungrouped masked statistics.
-      const usize numTuples = inputArray.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(inputArray.getNumberOfTuples());
       std::vector<T> data;
       data.reserve(numTuples);
       for(usize i = 0; i < numTuples; i++)
@@ -1113,7 +1114,7 @@ struct ComputeArrayStatisticsFunctor
       auto& standardized = dataStructure.getDataRefAs<Float32ArrayType>(inputValues->standardized_array_name).getDataStoreRef();
       auto& data = inputArray.getDataStoreRef();
 
-      const usize numTuples = data.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(data.getNumberOfTuples());
 
       for(usize i = 0; i < numTuples; i++)
       {
@@ -1201,7 +1202,7 @@ struct ComputeArrayStatisticsByFeatureFunctor
         maskCompare, featureIds, data, featureHasDataPtr, lengthArrayPtr, minArrayPtr, maxArrayPtr, meanArrayPtr, modeArrayPtr, stdDevArrayPtr, summationArrayPtr, shouldCancel, algorithm);
     // Weight tuple scans by the feature range so progress does not depend on TBB partitioning.
     const usize tuplePasses = inputValues->find_std_deviation ? 2 : 1;
-    algorithm.resetProgress(numFeatures * (data.getNumberOfTuples() * tuplePasses + 1));
+    algorithm.resetProgress(numFeatures * (RequireTupleCount(data.getNumberOfTuples()) * tuplePasses + 1));
 #ifdef SIMPLNX_ENABLE_MULTICORE
     if(CheckArraysInMemory(indexAlgArrays))
     {
@@ -1250,7 +1251,7 @@ struct ComputeArrayStatisticsByFeatureFunctor
       const auto& std = dataStructure.getDataRefAs<Float32ArrayType>(inputValues->std_deviation_array_name).getDataStoreRef();
       auto& standardized = dataStructure.getDataRefAs<Float32ArrayType>(inputValues->standardized_array_name).getDataStoreRef();
 
-      const usize numTuples = data.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(data.getNumberOfTuples());
       for(usize i = 0; i < numTuples; i++)
       {
         const int32 featureId = featureIds.at(i);
@@ -1377,7 +1378,7 @@ struct ComputeArrayStatisticsByFeatureFunctor
         return stdDevReadResult;
       }
 
-      const usize numTuples = data.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(data.getNumberOfTuples());
       auto featureIdBuf = std::make_unique<int32[]>(k_ChunkTuples);
       auto sourceBuf = std::make_unique<T[]>(k_ChunkTuples);
       auto standardizedBuf = std::make_unique<float32[]>(k_ChunkTuples);
@@ -1484,7 +1485,7 @@ Result<ObservedFeatureBounds> DiscoverFeatureBounds(const Int32AbstractDataStore
 {
   ObservedFeatureBounds bounds;
   auto featureBuffer = std::make_unique<int32[]>(k_ChunkTuples);
-  const usize tupleCount = featureIds.getNumberOfTuples();
+  const usize tupleCount = RequireTupleCount(featureIds.getNumberOfTuples());
   for(usize offset = 0; offset < tupleCount; offset += k_ChunkTuples)
   {
     if(shouldCancel)
@@ -1799,10 +1800,11 @@ Result<> WriteStatisticsOutput(DataArray<T>* outputArray, const T* values, usize
   {
     return MakeErrorResult(k_MissingOutput, fmt::format("ComputeArrayStatistics: required output array '{}' is missing or has the wrong type.", path.toString()));
   }
-  if(outputArray->getNumberOfTuples() != count || outputArray->getNumberOfComponents() != 1)
+  const auto outputCount = outputArray->getNumberOfTuples();
+  if(!outputCount.has_value() || outputCount->value != count || outputArray->getNumberOfComponents() != 1)
   {
     return MakeErrorResult(k_OutputShapeMismatch, fmt::format("ComputeArrayStatistics: output array '{}' has {} tuples and {} components; expected {} scalar tuples.", path.toString(),
-                                                              outputArray->getNumberOfTuples(), outputArray->getNumberOfComponents(), count));
+                                                              FormatTupleCount(outputCount), outputArray->getNumberOfComponents(), count));
   }
   return outputArray->getDataStoreRef().copyFromBuffer(0, nonstd::span<const T>(values, count));
 }
@@ -1831,12 +1833,13 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
   const auto& inputStore = inputDataArray.template getIDataStoreRefAs<AbstractDataStore<T>>();
   const auto* featureIdsStorePtr = featureIdsDataArray == nullptr ? nullptr : &featureIdsDataArray->template getIDataStoreRefAs<AbstractDataStore<int32>>();
   const auto* maskStorePtr = maskDataArray == nullptr ? nullptr : &maskDataArray->template getIDataStoreRefAs<AbstractDataStore<MaskT>>();
-  const usize tupleCount = inputStore.getNumberOfTuples();
-  if((featureIdsStorePtr != nullptr && featureIdsStorePtr->getNumberOfTuples() != tupleCount) || (maskStorePtr != nullptr && maskStorePtr->getNumberOfTuples() != tupleCount))
+  const usize tupleCount = RequireTupleCount(inputStore.getNumberOfTuples());
+  if((featureIdsStorePtr != nullptr && RequireTupleCount(featureIdsStorePtr->getNumberOfTuples()) != tupleCount) ||
+     (maskStorePtr != nullptr && RequireTupleCount(maskStorePtr->getNumberOfTuples()) != tupleCount))
   {
     return MakeErrorResult(-57307, fmt::format("ComputeArrayStatistics: input '{}' has {} tuples, FeatureIds has {}, and the mask has {}; all enabled cell arrays must have identical tuple counts.",
-                                               inputDataArray.getName(), tupleCount, featureIdsStorePtr == nullptr ? 0 : featureIdsStorePtr->getNumberOfTuples(),
-                                               maskStorePtr == nullptr ? 0 : maskStorePtr->getNumberOfTuples()));
+                                               inputDataArray.getName(), tupleCount, featureIdsStorePtr == nullptr ? 0 : RequireTupleCount(featureIdsStorePtr->getNumberOfTuples()),
+                                               maskStorePtr == nullptr ? 0 : RequireTupleCount(maskStorePtr->getNumberOfTuples())));
   }
   if(layout.compute_by_index != (featureIdsStorePtr != nullptr))
   {
@@ -1871,7 +1874,8 @@ Result<> GenerateScanlineStatistics(DataStructure& dataStructure, const IDataArr
                              fmt::format("ComputeArrayStatistics: required Mode output '{}' is missing or has the wrong NeighborList type.", inputValues.mode_array_name.toString()));
     }
   }
-  if(inputValues.standardize_data && (standardizedArrayPtr == nullptr || standardizedArrayPtr->getNumberOfTuples() != tupleCount))
+  const auto standardizedCount = standardizedArrayPtr == nullptr ? std::nullopt : standardizedArrayPtr->getNumberOfTuples();
+  if(inputValues.standardize_data && (!standardizedCount.has_value() || standardizedCount->value != tupleCount))
   {
     return MakeErrorResult(k_InvalidStandardizedOutput, fmt::format("ComputeArrayStatistics: standardized output '{}' is missing, has the wrong type, or does not contain {} tuples.",
                                                                     inputValues.standardized_array_name.toString(), tupleCount));
@@ -2769,6 +2773,18 @@ Result<> ComputeArrayStatistics::operator()()
     return MakeErrorResult(k_InvalidMask, fmt::format("ComputeArrayStatistics: mask '{}' does not exist or is not Boolean/UInt8.", m_InputValues->mask_array_path.toString()));
   }
 
+  // Resolve the selected inputs before either implementation resizes an output.
+  for(const IDataArray* input : std::array<const IDataArray*, 3>{inputArrayPtr, featureIdsArrayPtr, maskArrayPtr})
+  {
+    if(input != nullptr)
+    {
+      auto count = ResolveTupleCount(input->getNumberOfTuples(), input->getName());
+      if(count.invalid())
+      {
+        return ConvertResult(std::move(count));
+      }
+    }
+  }
   // Discover FeatureId bounds before destination resizing so entry cancellation preserves outputs.
   ObservedFeatureBounds observedBounds;
   if(featureIdsArrayPtr != nullptr)

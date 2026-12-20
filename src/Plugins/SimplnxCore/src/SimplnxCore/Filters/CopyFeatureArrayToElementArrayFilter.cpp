@@ -109,7 +109,7 @@ IFilter::PreflightResult CopyFeatureArrayToElementArrayFilter::preflightImpl(con
 
   const auto& featureIdsArray = dataStructure.getDataRefAs<IDataArray>(pFeatureIdsArrayPathValue);
   const IDataStore& featureIdsArrayStore = featureIdsArray.getIDataStoreRef();
-  const std::vector<usize>& tupleShape = featureIdsArrayStore.getTupleShape();
+  const TupleShapeType& tupleShape = featureIdsArrayStore.getTupleShape();
 
   for(const auto& selectedFeatureArrayPath : pSelectedFeatureArrayPathsValue)
   {

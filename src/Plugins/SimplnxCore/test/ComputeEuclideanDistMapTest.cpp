@@ -54,7 +54,7 @@ void BuildLargeTestData(DataStructure& dataStructure, bool includeBlockedCells =
   REQUIRE(imageGeomPtr->setSpacing({0.5F, 0.75F, 1.25F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_LargeFeatureIdsPath, cellTupleShape, {1});
@@ -236,7 +236,7 @@ void BuildComparisonTestData(DataStructure& dataStructure, bool includeBlockedCe
   REQUIRE(imageGeomPtr->setSpacing({0.5F, 0.75F, 1.25F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_LargeFeatureIdsPath, cellTupleShape, {1});
@@ -390,7 +390,7 @@ TEST_CASE("SimplnxCore::ComputeEuclideanDistMap: physical distances at row and s
   const auto spacingResult = geomPtr->setSpacing({2.0F, 3.0F, 5.0F});
   SIMPLNX_RESULT_REQUIRE_VALID(spacingResult);
   const ShapeType tupleShape = {3, 4, 49};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, tupleShape, geomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, constants::k_CellData, TupleShapeType::FromStorage(tupleShape), geomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geomPtr->setCellData(*cellsPtr);
   auto store = std::make_shared<DataStore<int32>>(tupleShape, ShapeType{1}, 1);

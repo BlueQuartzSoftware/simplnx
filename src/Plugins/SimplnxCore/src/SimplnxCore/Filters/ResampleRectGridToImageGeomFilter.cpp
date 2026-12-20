@@ -143,7 +143,7 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
   }
 
   const std::vector<usize> dims = {static_cast<usize>(pDimensionsValue[0]), static_cast<usize>(pDimensionsValue[1]), static_cast<usize>(pDimensionsValue[2])};
-  const ShapeType cellTupleShape = {dims[2], dims[1], dims[0]};
+  const TupleShapeType cellTupleShape({dims[2], dims[1], dims[0]});
   const auto& rectGridGeom = dataStructure.getDataRefAs<RectGridGeom>(pRectilinearGridPathValue);
 
   // Create the re-sampled image geometry - origin & spacing values will be calculated & updated in execute
@@ -161,11 +161,10 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
     const DataPath destPath = destCellDataPath.createChildPath(path.getTargetName());
     const auto* srcArrayPtr = dataStructure.getDataAs<IArray>(path);
 
-    if(srcCellDataPath != path.getParent())
+    if(const auto numArrayElements = srcArrayPtr->getElementCount(); srcCellDataPath != path.getParent() && numArrayElements.has_value())
     {
       const usize numGeomCells = rectGridGeom.getNumberOfCells();
-      const usize numArrayElements = srcArrayPtr->getNumberOfTuples() * srcArrayPtr->getNumberOfComponents();
-      if(numGeomCells == numArrayElements)
+      if(numGeomCells == *numArrayElements)
       {
         resultOutputActions.warnings().push_back({-7365, fmt::format("Data Object at path '{}' is not a cell level array but has the same number of elements as the parent geometry and will be copied "
                                                                      "over to the re-sampled image geometry cell level attribute matrix",
@@ -178,7 +177,7 @@ IFilter::PreflightResult ResampleRectGridToImageGeomFilter::preflightImpl(const 
             fmt::format(
                 "Data Object at path '{}' is not a cell level array and has {} elements. The selected arrays must have the same number of elements as the parent geometry ({}) in order to be copied "
                 "over to the re-sampled image geometry",
-                path.toString(), numArrayElements, numGeomCells));
+                path.toString(), *numArrayElements, numGeomCells));
       }
     }
 

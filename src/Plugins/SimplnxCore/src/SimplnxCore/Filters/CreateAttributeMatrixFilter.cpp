@@ -73,9 +73,13 @@ IFilter::PreflightResult CreateAttributeMatrixFilter::preflightImpl(const DataSt
   {
     return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
   }
-  ShapeType tupleDims = std::move(dimensions.value());
+  auto tupleDims = TupleShapeType::Create(dimensions.value(), dataObjectPath.toString());
+  if(tupleDims.invalid())
+  {
+    return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(tupleDims))};
+  }
 
-  auto action = std::make_unique<CreateAttributeMatrixAction>(dataObjectPath, tupleDims);
+  auto action = std::make_unique<CreateAttributeMatrixAction>(dataObjectPath, tupleDims.value());
 
   OutputActions actions;
   actions.appendAction(std::move(action));

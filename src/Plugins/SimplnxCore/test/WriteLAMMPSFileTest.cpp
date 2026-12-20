@@ -150,7 +150,7 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Eight Vertices", "[SimplnxCore][W
   CreateVertexGeometryAction createGeometry(k_VertexGeom, 8, constants::k_VertexDataWithSpaces, VertexGeom::k_SharedVertexListName);
   auto geometryResult = createGeometry.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(geometryResult);
-  CreateArrayAction createLabels(DataType::int32, {8}, {1}, k_AtomLabelsGeom);
+  CreateArrayAction createLabels(DataType::int32, TupleShapeType({8}), {1}, k_AtomLabelsGeom);
   auto labelsResult = createLabels.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
 
@@ -245,7 +245,7 @@ TEST_CASE("SimplnxCore::WriteLAMMPSFileFilter: Simulation box bounds", "[Simplnx
   CreateVertexGeometryAction createGeometry(k_VertexGeom, vertexCount, constants::k_VertexDataWithSpaces, VertexGeom::k_SharedVertexListName);
   const auto geometryResult = createGeometry.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(geometryResult);
-  CreateArrayAction createLabels(DataType::int32, {vertexCount}, {1}, k_AtomLabelsGeom);
+  CreateArrayAction createLabels(DataType::int32, TupleShapeType({vertexCount}), {1}, k_AtomLabelsGeom);
   const auto labelsResult = createLabels.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(labelsResult);
   if(vertexCount != 0)

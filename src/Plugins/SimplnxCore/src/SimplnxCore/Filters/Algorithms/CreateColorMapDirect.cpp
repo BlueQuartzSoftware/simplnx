@@ -257,7 +257,12 @@ struct GenerateColorArrayFunctor
     }
 
     const auto& arrayStoreRef = dataStructure.getDataRefAs<DataArray<ScalarType>>(inputValues->selected_data_array_path).getDataStoreRef();
-    const usize numTuples = arrayStoreRef.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(arrayStoreRef.getNumberOfTuples(), "array");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     if(numTuples == 0)
     {
       return MakeErrorResult(-34381, fmt::format("Array {} is empty", inputValues->selected_data_array_path.getTargetName()));

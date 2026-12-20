@@ -281,13 +281,13 @@ void RequireValidImport(const fs::path& inputFile, const GeneratedFixture& expec
     const auto& bounds = dataStructure.getDataRefAs<Float32ArrayType>(boundsPath);
     if(expectedFixture.bounds[axis].empty())
     {
-      REQUIRE(bounds.getNumberOfTuples() == 2);
+      REQUIRE(RequireTupleCount(bounds.getNumberOfTuples()) == 2);
       REQUIRE(bounds[0] == k_FallbackOrigin[axis]);
       REQUIRE(bounds[1] == k_FallbackOrigin[axis] + k_FallbackSpacing[axis]);
     }
     else
     {
-      REQUIRE(bounds.getNumberOfTuples() == expectedFixture.bounds[axis].size());
+      REQUIRE(RequireTupleCount(bounds.getNumberOfTuples()) == expectedFixture.bounds[axis].size());
       REQUIRE(std::equal(bounds.cbegin(), bounds.cend(), expectedFixture.bounds[axis].cbegin()));
     }
   }
@@ -298,7 +298,7 @@ void RequireValidImport(const fs::path& inputFile, const GeneratedFixture& expec
 
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath));
   const auto& featureIds = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureIdsPath);
-  REQUIRE(featureIds.getTupleShape() == ShapeType{expectedDimensions[2], expectedDimensions[1], expectedDimensions[0]});
+  REQUIRE(featureIds.getTupleShape().copyDimensions() == ShapeType{expectedDimensions[2], expectedDimensions[1], expectedDimensions[0]});
   REQUIRE(std::equal(featureIds.cbegin(), featureIds.cend(), expectedFixture.material_values.cbegin()));
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -332,7 +332,7 @@ TEST_CASE("SimplnxCore::ReadOnScaleTableFileFilter: Full 3D", "[SimplnxCore][Rea
   auto applyResult = preflightResult.output_actions.value().applyRegular(preflightDataStructure, IDataAction::Mode::Preflight);
   SIMPLNX_RESULT_REQUIRE_VALID(applyResult);
   REQUIRE_NOTHROW(preflightDataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath));
-  REQUIRE(preflightDataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath).getShape() == ShapeType{1, 16, 19});
+  REQUIRE(preflightDataStructure.getDataRefAs<AttributeMatrix>(k_CellDataPath).getShape().requireDimensions() == ShapeType{1, 16, 19});
 
   RequireValidImport(inputFile, fixture, {19, 16, 1});
 }

@@ -138,7 +138,7 @@ Result<> ValidateFilterOutput(const DataStructure& dataStructure)
   using DataArrayType = DataArray<T>;
 
   auto& output = dataStructure.template getDataRefAs<DataArrayType>(DataPath({k_OutputArrayPath}));
-  size_t numTuples = output.getNumberOfTuples();
+  size_t numTuples = RequireTupleCount(output.getNumberOfTuples());
   REQUIRE(numTuples == 100);
 
   size_t numOutputComps = output.getNumberOfComponents();
@@ -516,7 +516,7 @@ void CheckCombineValues(const std::array<InputT, 3>& values, const std::array<Ou
   {
     REQUIRE(outputPtr->getDataFormat() == "HDF5-OOC");
   }
-  REQUIRE(outputPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(outputPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(outputPtr->getComponentShape() == ShapeType{2});
   for(usize index = 0; index < expected.size(); ++index)
   {
@@ -605,7 +605,7 @@ TEST_CASE("SimplnxCore::CombineAttributeArrays: Bulk boundary and write failure 
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
     const auto& output = dataStructure.getDataRefAs<Float32ArrayType>(outputPath);
-    REQUIRE(output.getNumberOfTuples() == k_TupleCount);
+    REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == k_TupleCount);
     REQUIRE(output.getNumberOfComponents() == 3);
     for(usize tupleIdx : {usize{0}, usize{21844}, usize{21845}, k_TupleCount - 1})
     {

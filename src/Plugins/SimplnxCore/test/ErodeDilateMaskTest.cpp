@@ -80,7 +80,7 @@ MaskLiteralFixture CreateMaskLiteralFixture(const usize dimX, const usize dimY, 
   imageGeomPtr->setDimensions({dimX, dimY, dimZ});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(fixture.data_structure, cellDataPath.getTargetName(), cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(fixture.data_structure, cellDataPath.getTargetName(), TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -144,7 +144,7 @@ void ExecuteMaskLiteralFixture(MaskLiteralFixture& fixture, const ChoicesParamet
  */
 void CheckMaskValues(const BoolArrayType& arrayRef, const std::array<bool, 4>& expectedValues)
 {
-  REQUIRE(arrayRef.getNumberOfTuples() == expectedValues.size());
+  REQUIRE(RequireTupleCount(arrayRef.getNumberOfTuples()) == expectedValues.size());
   std::array<bool, 4> actualValues = {};
   for(usize tupleIdx = 0; tupleIdx < expectedValues.size(); tupleIdx++)
   {
@@ -165,7 +165,7 @@ void CheckMaskValues(const BoolArrayType& arrayRef, const std::array<bool, 4>& e
 void CheckSiblingValues(const Int32ArrayType& arrayRef)
 {
   constexpr std::array<int32, 4> k_ExpectedValues = {10, 20, 30, 40};
-  REQUIRE(arrayRef.getNumberOfTuples() == k_ExpectedValues.size());
+  REQUIRE(RequireTupleCount(arrayRef.getNumberOfTuples()) == k_ExpectedValues.size());
   std::array<int32, 4> actualValues = {};
   for(usize tupleIdx = 0; tupleIdx < k_ExpectedValues.size(); tupleIdx++)
   {
@@ -189,7 +189,7 @@ void BuildTestData(DataStructure& dataStructure, usize dimX, usize dimY, usize d
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, cellTupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto maskDataStore = data_store_utilities::CreateDataStore<bool>(dataStructure, k_MaskPath, cellTupleShape, {1});
@@ -280,7 +280,7 @@ inline DataStructure CreateMaskedImage(usize xDim, usize yDim, usize zDim, bool 
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
 
   const ShapeType tupleShape = {zDim, yDim, xDim};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, tupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto maskStore = data_store_utilities::CreateDataStore<bool>(dataStructure, MaskPath(), tupleShape, {1});
@@ -353,7 +353,7 @@ inline void CheckMask(const DataStructure& dataStructure, usize cellCount, const
 {
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<BoolArrayType>(MaskPath()));
   const auto& maskRef = dataStructure.getDataRefAs<BoolArrayType>(MaskPath()).getDataStoreRef();
-  REQUIRE(maskRef.getNumberOfTuples() == cellCount);
+  REQUIRE(RequireTupleCount(maskRef.getNumberOfTuples()) == cellCount);
   for(usize i = 0; i < cellCount; i++)
   {
     CAPTURE(i);

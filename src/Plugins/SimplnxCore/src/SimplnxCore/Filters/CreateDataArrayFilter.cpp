@@ -123,7 +123,7 @@ IFilter::PreflightResult CreateDataArrayFilter::preflightImpl(const DataStructur
   }
 
   ShapeType compDims = std::vector<usize>{numComponents};
-  ShapeType tupleDims = {};
+  auto tupleDims = TupleShapeType::ExecutionDependent();
 
   const auto* parentAmPtr = dataStructure.getDataAs<AttributeMatrix>(dataArrayPath.getParent());
   if(parentAmPtr == nullptr)
@@ -140,7 +140,12 @@ IFilter::PreflightResult CreateDataArrayFilter::preflightImpl(const DataStructur
     {
       return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(dimensions))};
     }
-    tupleDims = std::move(dimensions.value());
+    auto shapeResult = TupleShapeType::Create(dimensions.value(), dataArrayPath.toString());
+    if(shapeResult.invalid())
+    {
+      return {.output_actions = ConvertInvalidResult<OutputActions>(std::move(shapeResult))};
+    }
+    tupleDims = std::move(shapeResult.value());
   }
   else
   {

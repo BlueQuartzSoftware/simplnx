@@ -131,7 +131,7 @@ IFilter::PreflightResult FlyingEdges3DFilter::preflightImpl(const DataStructure&
   resultOutputActions.value().appendAction(std::move(createTriangleGeometryAction));
 
   // Create the face Normals DataArray action and store it
-  auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, std::vector<usize>{static_cast<usize>(1)}, std::vector<usize>{static_cast<usize>(3)}, vertexNormalsPath);
+  auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::float32, TupleShapeType({static_cast<usize>(1)}), std::vector<usize>{static_cast<usize>(3)}, vertexNormalsPath);
   resultOutputActions.value().appendAction(std::move(createArrayAction));
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

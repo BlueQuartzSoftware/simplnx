@@ -282,9 +282,9 @@ void RunM3C(bool repairWinding, [[maybe_unused]] const std::string& outputName)
   // FaceLabels and NodeTypes must use the triangle and vertex tuple counts.
   const auto& faceLabels = dataStructure.getDataRefAs<Int32ArrayType>(faceGroupDataPath.createChildPath(k_FaceLabelsWithSpaces));
   const auto& nodeTypes = dataStructure.getDataRefAs<Int8ArrayType>(vertexGroupDataPath.createChildPath(k_NodeTypeArrayName));
-  REQUIRE(faceLabels.getNumberOfTuples() == numTriangles);
+  REQUIRE(RequireTupleCount(faceLabels.getNumberOfTuples()) == numTriangles);
   REQUIRE(faceLabels.getNumberOfComponents() == 2);
-  REQUIRE(nodeTypes.getNumberOfTuples() == numVertices);
+  REQUIRE(RequireTupleCount(nodeTypes.getNumberOfTuples()) == numVertices);
 
   // The output convention puts the smaller feature identifier in component 0.
   const auto& faceLabelsStore = faceLabels.getDataStoreRef();
@@ -301,7 +301,7 @@ void RunM3C(bool repairWinding, [[maybe_unused]] const std::string& outputName)
       DataPath transferredPath = faceGroupDataPath.createChildPath(sourcePath.getTargetName());
       const auto* transferredPtr = dataStructure.getDataAs<IDataArray>(transferredPath);
       REQUIRE(transferredPtr != nullptr);
-      REQUIRE(transferredPtr->getNumberOfTuples() == numTriangles);
+      REQUIRE(RequireTupleCount(transferredPtr->getNumberOfTuples()) == numTriangles);
       REQUIRE(transferredPtr->getNumberOfComponents() == 2 * source.getNumberOfComponents());
     }
   };
@@ -357,7 +357,7 @@ void RunM3COnToy(usize xDim, usize yDim, usize zDim, const LabelFuncT& labeler, 
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
 
   const std::vector<usize> tupleDims = {zDim, yDim, xDim};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleDims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleDims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", tupleDims, std::vector<usize>{1}, cellAmPtr->getId());
@@ -527,8 +527,8 @@ DataStructure CreateM3CParityData(bool useConfiguredCellStores)
   imageGeom->setDimensions({k_Dim, k_Dim, k_Dim});
   REQUIRE(imageGeom->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeom->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellData = AttributeMatrix::Create(dataStructure, k_ParityCellDataPath.getTargetName(), tupleShape, imageGeom->getId());
-  auto* featureData = AttributeMatrix::Create(dataStructure, k_ParityFeatureDataPath.getTargetName(), {4}, imageGeom->getId());
+  auto* cellData = AttributeMatrix::Create(dataStructure, k_ParityCellDataPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeom->getId());
+  auto* featureData = AttributeMatrix::Create(dataStructure, k_ParityFeatureDataPath.getTargetName(), TupleShapeType({4}), imageGeom->getId());
   REQUIRE(cellData != nullptr);
   REQUIRE(featureData != nullptr);
   imageGeom->setCellData(*cellData);
@@ -684,11 +684,11 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Preflight Error Paths", "[Simpl
     imageGeomPtr->setDimensions({2, 2, 2});
     REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
     REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", std::vector<usize>{2, 2, 2}, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", std::vector<usize>{2, 2, 2}, std::vector<usize>{1}, cellAmPtr->getId());
     // This transfer array has five tuples, while FeatureIds has eight.
-    auto* badAmPtr = AttributeMatrix::Create(dataStructure, "Bad", std::vector<usize>{5}, imageGeomPtr->getId());
+    auto* badAmPtr = AttributeMatrix::Create(dataStructure, "Bad", TupleShapeType({5}), imageGeomPtr->getId());
     Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "BadArray", std::vector<usize>{5}, std::vector<usize>{1}, badAmPtr->getId());
 
     Arguments args;
@@ -732,7 +732,7 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Preflight Error Paths", "[Simpl
     }
     const auto boundsResult = rectGridPtr->setBounds(bounds[0], bounds[1], bounds[2]);
     SIMPLNX_RESULT_REQUIRE_VALID(boundsResult);
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", std::vector<usize>{2, 2, 2}, rectGridPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), rectGridPtr->getId());
     rectGridPtr->setCellData(*cellAmPtr);
     Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", std::vector<usize>{2, 2, 2}, std::vector<usize>{1}, cellAmPtr->getId());
 
@@ -836,11 +836,11 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Mesh lies within the source vol
     REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
     REQUIRE(imageGeomPtr->setOrigin(origin).valid());
     const std::vector<usize> tupleShape = {static_cast<usize>(dimZ), static_cast<usize>(dimY), static_cast<usize>(dimX)};
-    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+    auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
     imageGeomPtr->setCellData(*cellAmPtr);
     auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", tupleShape, std::vector<usize>{1}, cellAmPtr->getId());
     auto& featureIdsRef = featureIdsPtr->getDataStoreRef();
-    for(usize i = 0; i < featureIdsRef.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(featureIdsRef.getNumberOfTuples()); i++)
     {
       featureIdsRef[i] = static_cast<int32>(i) + 1;
     }
@@ -915,11 +915,11 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Single feature meshes exactly t
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
   const std::vector<usize> tupleShape = {dimZ, dimY, dimX};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", tupleShape, std::vector<usize>{1}, cellAmPtr->getId());
   auto& featureIdsRef = featureIdsPtr->getDataStoreRef();
-  for(usize i = 0; i < featureIdsRef.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsRef.getNumberOfTuples()); i++)
   {
     featureIdsRef[i] = 1;
   }
@@ -1139,7 +1139,7 @@ DataStructure BuildToyVolume(const SizeVec3Type& dims, const FloatVec3Type& spac
   REQUIRE(imageGeomPtr->setSpacing(spacing).valid());
   REQUIRE(imageGeomPtr->setOrigin(origin).valid());
   const std::vector<usize> tupleShape = {dims[2], dims[1], dims[0]};
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "FeatureIds", tupleShape, std::vector<usize>{1}, cellAmPtr->getId());
   auto& featureIdsRef = featureIdsPtr->getDataStoreRef();
@@ -1610,9 +1610,9 @@ TEST_CASE("SimplnxCore::M3CSurfaceMeshingFilter: Geometry cell tuple count", "[S
   const auto inputPath = unit_test::CreateCellTupleCountInput<int32>(dataStructure, {tuples}, 0);
   const bool shortSecondInput = GENERATE(false, true);
   CAPTURE(shortSecondInput);
-  auto* secondAMPtr = AttributeMatrix::Create(dataStructure, "Second Data", ShapeType{1, 1, shortSecondInput ? usize{10} : tuples});
+  auto* secondAMPtr = AttributeMatrix::Create(dataStructure, "Second Data", TupleShapeType::FromStorage(ShapeType{1, 1, shortSecondInput ? usize{10} : tuples}));
   REQUIRE(secondAMPtr != nullptr);
-  REQUIRE(DataArray<int32>::Create(dataStructure, "Second Values", std::make_shared<DataStore<int32>>(secondAMPtr->getShape(), ShapeType{1}, 0), secondAMPtr->getId()) != nullptr);
+  REQUIRE(DataArray<int32>::Create(dataStructure, "Second Values", std::make_shared<DataStore<int32>>(secondAMPtr->getShape().requireDimensions(), ShapeType{1}, 0), secondAMPtr->getId()) != nullptr);
   const DataPath secondPath({"Second Data", "Second Values"});
 
   FilterType filter;

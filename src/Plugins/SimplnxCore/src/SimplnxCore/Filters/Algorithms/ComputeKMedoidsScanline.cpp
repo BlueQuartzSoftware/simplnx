@@ -109,7 +109,12 @@ public:
    */
   Result<> operator()()
   {
-    const usize tuples = m_Input.getNumberOfTuples();
+    auto tuplesResult = ResolveTupleCount(m_Input.getNumberOfTuples(), "Input");
+    if(tuplesResult.invalid())
+    {
+      return ConvertResult(std::move(tuplesResult));
+    }
+    const usize tuples = tuplesResult.value();
     const usize dims = m_Input.getNumberOfComponents();
     if(tuples == 0)
     {

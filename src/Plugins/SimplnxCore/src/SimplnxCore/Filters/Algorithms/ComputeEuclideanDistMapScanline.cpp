@@ -897,7 +897,7 @@ Result<> ExecuteScanline(DataStructure& dataStructure, const ComputeEuclideanDis
     else
     {
       const DataPath scratchPath = inputValues.feature_ids_array_path.getParent().createChildPath("__ComputeEuclideanDistMapNearestSeedScratch");
-      auto nearestSeeds = data_store_utilities::CreateDataStore<int64>(dataStructure, scratchPath, featureIds.getTupleShape(), {1});
+      auto nearestSeeds = data_store_utilities::CreateDataStore<int64>(dataStructure, scratchPath, featureIds.getTupleShape().copyDimensions(), {1});
       operationResult = InitializeNearestSeeds(*distanceStorePtr, *nearestSeeds, totalVoxels, sliceSize, shouldCancel);
       if(operationResult.invalid())
       {

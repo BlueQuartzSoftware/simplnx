@@ -349,7 +349,7 @@ Result<> QuickSurfaceMeshScanline::operator()()
 
   if(m_InputValues->bounding_box_skin_mode == bounding_box_skin_mode::k_BackgroundBackedWallsOnly && triangleCount == 0)
   {
-    return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, featureIdsStore.getNumberOfTuples(), static_cast<usize>(nodeCount));
+    return meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path, RequireTupleCount(featureIdsStore.getNumberOfTuples()), static_cast<usize>(nodeCount));
   }
 
   auto generationResult = createNodesAndTriangles(nodeCount, triangleCount, numFeatures);
@@ -414,9 +414,10 @@ Result<> QuickSurfaceMeshScanline::operator()()
   {
     if(triangleGeom.getNumberOfFaces() == 0)
     {
-      return MergeResults(std::move(windingResult), meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
-                                                                                            m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples(),
-                                                                                            triangleGeom.getNumberOfVertices()));
+      return MergeResults(std::move(windingResult),
+                          meshing_utilities::MakeEmptyMeshWarning(m_InputValues->triangle_geometry_path,
+                                                                  RequireTupleCount(m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_ids_array_path).getNumberOfTuples()),
+                                                                  triangleGeom.getNumberOfVertices()));
     }
     if(suppressedFaceCount == 0)
     {

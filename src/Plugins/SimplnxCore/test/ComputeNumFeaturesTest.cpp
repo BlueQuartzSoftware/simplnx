@@ -28,7 +28,7 @@ template <typename T>
 Arguments CreatePhaseFixture(DataStructure& dataStructure, const std::vector<T>& values, const ShapeType& componentShape = {1})
 {
   const usize numComponents = componentShape.front();
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", {values.size() / numComponents});
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({values.size() / numComponents}));
   REQUIRE(featureDataPtr != nullptr);
   auto* phasesPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Phases", {values.size() / numComponents}, componentShape, featureDataPtr->getId());
   REQUIRE(phasesPtr != nullptr);
@@ -36,7 +36,7 @@ Arguments CreatePhaseFixture(DataStructure& dataStructure, const std::vector<T>&
   {
     (*phasesPtr)[index] = values[index];
   }
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", {3}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble Data", TupleShapeType({3})) != nullptr);
 
   auto args = ComputeNumFeaturesFilter().getDefaultArguments();
   args.insertOrAssign(ComputeNumFeaturesFilter::k_FeaturePhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Feature Data", "Phases"})));
@@ -118,7 +118,7 @@ TEST_CASE("SimplnxCore::ComputeNumFeaturesFilter: Counts valid phases and skips 
   const DataPath countsPath({"Ensemble Data", "Counts"});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(countsPath));
   const auto& counts = dataStructure.getDataRefAs<Int32ArrayType>(countsPath);
-  REQUIRE(counts.getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(counts.getNumberOfTuples()) == 3);
   REQUIRE(counts[0] == 1);
   REQUIRE(counts[1] == 3);
   REQUIRE(counts[2] == 2);

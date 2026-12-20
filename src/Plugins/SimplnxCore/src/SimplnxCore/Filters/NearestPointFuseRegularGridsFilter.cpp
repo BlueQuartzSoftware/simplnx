@@ -104,13 +104,13 @@ IFilter::PreflightResult NearestPointFuseRegularGridsFilter::preflightImpl(const
       std::make_tuple("Reference Cell Attribute Matrix", pReferenceCellAttributeMatrixPathValue, pReferenceGeometryPathValue)};
   for(const auto& [parameterName, matrixPath, geometryPath] : matrixGeometryPaths)
   {
-    const usize tupleCount = dataStructure.getDataRefAs<AttributeMatrix>(matrixPath).getNumberOfTuples();
+    const auto tupleCount = dataStructure.getDataRefAs<AttributeMatrix>(matrixPath).getNumberOfTuples();
     const usize cellCount = dataStructure.getDataRefAs<ImageGeom>(geometryPath).getNumberOfCells();
-    if(tupleCount != cellCount)
+    if(tupleCount.has_value() && tupleCount->value != cellCount)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -5565, fmt::format("**{}** Attribute Matrix '{}' has {} tuples, but the selected geometry '{}' has {} cells. Select an Attribute Matrix with one tuple per cell.", parameterName,
-                                     matrixPath.toString(), tupleCount, geometryPath.toString(), cellCount))};
+                                     matrixPath.toString(), tupleCount->value, geometryPath.toString(), cellCount))};
     }
   }
 

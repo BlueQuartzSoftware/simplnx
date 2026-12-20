@@ -156,7 +156,12 @@ Result<> WriteAvizoRectilinearCoordinate::writeData(FILE* outputFile) const
   }
 
   const auto& featureIds = getDataStructure().getDataRefAs<Int32ArrayType>(getInputValues()->feature_ids_array_path);
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   constexpr usize k_ChunkSize = 65536;
   std::vector<int32> buffer(k_ChunkSize);

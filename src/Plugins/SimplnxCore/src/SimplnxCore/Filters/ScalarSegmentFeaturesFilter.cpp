@@ -119,11 +119,11 @@ IFilter::PreflightResult ScalarSegmentFeaturesFilter::preflightImpl(const DataSt
 
   const auto& gridGeometry = dataStructure.getDataRefAs<IGridGeometry>(gridGeomPath);
   auto gridDims = gridGeometry.getDimensions();
-  const std::vector<usize> cellTupleDims = {gridDims[2], gridDims[1], gridDims[0]};
+  const TupleShapeType cellTupleDims({gridDims[2], gridDims[1], gridDims[0]});
   auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, cellTupleDims, std::vector<usize>{1}, featureIdsPath, "", "0");
 
-  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeaturesPath, std::vector<usize>{1});
-  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, std::vector<usize>{1}, std::vector<usize>{1}, activeArrayPath, "", "1");
+  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeaturesPath, TupleShapeType({1}));
+  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({1}), std::vector<usize>{1}, activeArrayPath, "", "1");
 
   nx::core::Result<OutputActions> resultOutputActions;
 

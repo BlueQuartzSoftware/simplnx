@@ -35,7 +35,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesBinaryFilter: Cell Feature Ids requi
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure;
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2});
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2}));
   REQUIRE(cellDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Feature Ids", {2}, {2}, cellDataPtr->getId());
   (*featureIdsPtr)[0] = 1;
@@ -44,7 +44,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesBinaryFilter: Cell Feature Ids requi
   (*featureIdsPtr)[3] = 0;
   auto* maskPtr = unit_test::CreateTestDataArray<bool>(dataStructure, "Mask", {2}, {1}, cellDataPtr->getId());
   maskPtr->fill(true);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", {3}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3})) != nullptr);
 
   ComputeFeaturePhasesBinaryFilter filter;
   auto args = filter.getDefaultArguments();
@@ -75,9 +75,9 @@ void CreateBinaryPhaseInputs(DataStructure& dataStructure, bool featureMask, usi
 {
   auto* containerPtr = DataGroup::Create(dataStructure, "Container");
   REQUIRE(containerPtr != nullptr);
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {6}, containerPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({6}), containerPtr->getId());
   REQUIRE(cellsPtr != nullptr);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2, 2}, containerPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2, 2}), containerPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   const std::array<int32, 6> ids = {0, 1, 2, 1, 2, 1};
   auto* idArrayPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", {6}, {1}, cellsPtr->getId());
@@ -94,7 +94,7 @@ void CreateBinaryPhaseInputs(DataStructure& dataStructure, bool featureMask, usi
   }
   else
   {
-    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "Mask Cells", {maskTuples}, containerPtr->getId());
+    auto* maskAmPtr = AttributeMatrix::Create(dataStructure, "Mask Cells", TupleShapeType({maskTuples}), containerPtr->getId());
     REQUIRE(maskAmPtr != nullptr);
     auto* maskPtr = unit_test::CreateTestDataArray<T>(dataStructure, "Mask", {maskTuples}, {1}, maskAmPtr->getId());
     if(maskTuples == 6)
@@ -110,7 +110,7 @@ void CheckBinaryPhases(const DataStructure& dataStructure, const std::array<int3
 {
   const auto* outputPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Container", "Features", "Phases"}));
   REQUIRE(outputPtr != nullptr);
-  CHECK(outputPtr->getTupleShape() == ShapeType{2, 2});
+  CHECK(outputPtr->getTupleShape().copyDimensions() == ShapeType{2, 2});
   CHECK(outputPtr->getNumberOfComponents() == 1);
   std::array<int32, 4> actual{};
   auto readResult = outputPtr->getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(actual.data(), actual.size()));
@@ -172,7 +172,7 @@ TEMPLATE_TEST_CASE("SimplnxCore::ComputeFeaturePhasesBinaryFilter: Feature mask 
   CheckBinaryPhases(dataStructure, {0, 1, 1, 0});
   const auto* ensemblePtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({"Container", "Ensembles"}));
   REQUIRE(ensemblePtr != nullptr);
-  CHECK(ensemblePtr->getShape() == ShapeType{2});
+  CHECK(ensemblePtr->getShape().requireDimensions() == ShapeType{2});
   CHECK(dataStructure.getData(DataPath({"Ensembles"})) == nullptr);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -241,7 +241,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesBinaryFilter: Equal counts in differ
   CheckBinaryPhases(dataStructure, {1, 1, 0, 0});
   const auto* ensemblePtr = dataStructure.getDataAs<AttributeMatrix>(DataPath({"Container", "Cell Ensemble Data"}));
   REQUIRE(ensemblePtr != nullptr);
-  CHECK(ensemblePtr->getShape() == ShapeType{2});
+  CHECK(ensemblePtr->getShape().requireDimensions() == ShapeType{2});
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
 
@@ -290,7 +290,7 @@ TEST_CASE("SimplnxCore::ComputeFeaturePhasesBinaryFilter: Empty and chunk-bounda
   {
     const auto* outputPtr = dataStructure.getDataAs<Int32ArrayType>(DataPath({"Container", "Features", "Phases"}));
     REQUIRE(outputPtr != nullptr);
-    CHECK(outputPtr->getNumberOfTuples() == tupleCount);
+    CHECK(RequireTupleCount(outputPtr->getNumberOfTuples()) == tupleCount);
     if(tupleCount > 0)
     {
       std::array<int32, 2> boundary{};

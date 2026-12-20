@@ -48,7 +48,7 @@ struct ReplaceValueInArrayDirectFunctor
 
     const ScalarType removeVal = string_interpretation_utilities::Convert<ScalarType>(removeValue).value();
     const ScalarType replaceVal = string_interpretation_utilities::Convert<ScalarType>(replaceValue).value();
-    const usize size = dataStore.getNumberOfTuples() * dataStore.getNumberOfComponents();
+    const usize size = RequireTupleCount(dataStore.getNumberOfTuples()) * dataStore.getNumberOfComponents();
 
     if(auto* contiguousStorePtr = dynamic_cast<DataStore<ScalarType>*>(&dataStore); contiguousStorePtr != nullptr)
     {
@@ -112,7 +112,7 @@ struct ConditionalReplaceValueDirectFunctor
     {
       auto& targetDataArray = dynamic_cast<DataArray<TargetType>&>(targetArray);
       const auto& conditionalDataArray = dynamic_cast<const DataArray<ConditionalType>&>(conditionalArray);
-      const usize numTuples = targetDataArray.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(targetDataArray.getNumberOfTuples());
       const usize numComps = targetDataArray.getNumberOfComponents();
       const usize chunkTuples = std::max<usize>(1, k_TargetChunkValues / numComps);
       auto& targetStore = targetDataArray.getDataStoreRef();
@@ -218,7 +218,12 @@ struct ReplaceValueInArrayScanlineFunctor
     auto& dataStore = workingArray.template getIDataStoreRefAs<AbstractDataStore<ScalarType>>();
     const ScalarType removeVal = string_interpretation_utilities::Convert<ScalarType>(removeValue).value();
     const ScalarType replaceVal = string_interpretation_utilities::Convert<ScalarType>(replaceValue).value();
-    const usize numTuples = dataStore.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(dataStore.getNumberOfTuples(), "data");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
     const usize numComps = dataStore.getNumberOfComponents();
     const usize chunkTuples = std::max<usize>(1, k_TargetChunkValues / numComps);
     const usize bufferSize = chunkTuples * numComps;
@@ -283,7 +288,7 @@ struct ConditionalReplaceValueScanlineFunctor
     {
       auto& targetStore = targetArray.template getIDataStoreRefAs<AbstractDataStore<TargetType>>();
       const auto& conditionalStore = conditionalArray.template getIDataStoreRefAs<AbstractDataStore<ConditionalType>>();
-      const usize numTuples = targetStore.getNumberOfTuples();
+      const usize numTuples = RequireTupleCount(targetStore.getNumberOfTuples());
       const usize numComps = targetStore.getNumberOfComponents();
       const usize chunkTuples = std::max<usize>(1, k_TargetChunkValues / numComps);
       const usize targetBufferSize = chunkTuples * numComps;

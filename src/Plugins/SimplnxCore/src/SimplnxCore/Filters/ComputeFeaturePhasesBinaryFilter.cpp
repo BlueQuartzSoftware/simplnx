@@ -116,7 +116,7 @@ IFilter::PreflightResult ComputeFeaturePhasesBinaryFilter::preflightImpl(const D
   if(filterArgs.value<bool>(k_CreateCellEnsembleAM_Key))
   {
     const auto ensemblePath = featureAMPath.replaceName(filterArgs.value<std::string>(k_CellEnsembleAMName_Key));
-    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(ensemblePath, ShapeType{2}));
+    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(ensemblePath, TupleShapeType({2})));
   }
   return {.output_actions = std::move(resultOutputActions)};
 }

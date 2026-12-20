@@ -180,7 +180,7 @@ IFilter::PreflightResult InterpolatePointCloudToRegularGridFilter::preflightImpl
   auto kernelLayout = InterpolatePointCloudToRegularGrid::ComputeKernelLayout(imageGeomRef, layoutInput);
   const DataPath interpolatedGroupPath = imageGeomRef.getCellDataPath();
   const SizeVec3Type imageDims = imageGeomRef.getDimensions();
-  ShapeType tupleDims = {imageDims[2], imageDims[1], imageDims[0]};
+  const TupleShapeType tupleDims({imageDims[2], imageDims[1], imageDims[0]});
 
   const auto* vertexGeomPtr = dataStructure.getDataAs<VertexGeom>(vertexGeomPath);
   std::vector<NamedArrayPath> dataArrays = {{"Vertex Geometry to Interpolate vertex list", vertexGeomPath.createChildPath(vertexGeomPtr->getVertices()->getName())}};

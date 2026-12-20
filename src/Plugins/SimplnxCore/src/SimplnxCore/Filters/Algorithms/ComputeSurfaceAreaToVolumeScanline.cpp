@@ -42,7 +42,12 @@ Result<> ComputeSurfaceAreaToVolumeScanline::operator()()
   {
     return validateNumFeatResult;
   }
-  const usize numFeatures = numCells.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(numCells.getNumberOfTuples(), "cell counts");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   if(numFeatures == 0)
   {
     return {};

@@ -136,7 +136,7 @@ Result<> CopyFeatureArrayToElementArrayDirect::operator()()
 
     m_MessageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Copying data into target array '{}'...", createdArrayPath.toString())});
     ParallelDataAlgorithm dataAlg;
-    dataAlg.setRange(0, featureIds.getNumberOfTuples());
+    dataAlg.setRange(0, RequireTupleCount(featureIds.getNumberOfTuples()));
     dataAlg.requireArraysInMemory({&featureIds, &selectedFeatureArray, &createdArray});
     ExecuteParallelFunction<::CopyFeatureArrayToElementArrayImpl>(selectedFeatureArray.getDataType(), dataAlg, selectedFeatureArray, featureIds.getDataStoreRef(), createdArray, m_ShouldCancel);
   }

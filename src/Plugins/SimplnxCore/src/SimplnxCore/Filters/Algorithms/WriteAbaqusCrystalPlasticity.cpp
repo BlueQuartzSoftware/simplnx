@@ -212,7 +212,8 @@ Result<> WriteElementSets(const fs::path& filePath, const GrainData& grainData, 
   {
     return MakeErrorResult(-12012, fmt::format("Could not open '{}' for writing.", filePath.string()));
   }
-  output << fmt::format("{}**\n** The element sets\n*Elset, elset=cube, generate\n1, {}, 1\n**\n** Each Grain is made up of multiple elements\n**", k_SeparatorLine, featureIdsRef.getNumberOfTuples());
+  output << fmt::format("{}**\n** The element sets\n*Elset, elset=cube, generate\n1, {}, 1\n**\n** Each Grain is made up of multiple elements\n**", k_SeparatorLine,
+                        RequireTupleCount(featureIdsRef.getNumberOfTuples()));
   Result<> result = abaqus_element_sets::Write(
       progressThrottle, output, [&grainData](int32 grainId) { return fmt::format("\n*Elset, elset=Grain{}_Phase{}_set\n", grainId, grainData.phases[grainId]); }, featureIdsRef,
       static_cast<int32>(grainData.phases.size() - 1), useOocAlgorithm, shouldCancel);
@@ -400,7 +401,7 @@ Result<> WriteAbaqusCrystalPlasticity::operator()()
   const auto& cellPhasesRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getDataStoreRef();
   const auto& cellEulerAnglesRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_euler_angles_array_path).getDataStoreRef();
 
-  if(featureIdsRef.getNumberOfTuples() == 0)
+  if(RequireTupleCount(featureIdsRef.getNumberOfTuples()) == 0)
   {
     return MakeErrorResult(-12005, fmt::format("The feature IDs array '{}' is empty and has 0 tuples.", m_InputValues->feature_ids_array_path.toString()));
   }
@@ -433,7 +434,12 @@ Result<> WriteAbaqusCrystalPlasticity::operator()()
   grainData.orientations.resize(grainCount + 1, {0.0F, 0.0F, 0.0F});
   grainData.has_cells.resize(grainCount + 1, 0);
   const float64 angleScale = m_InputValues->write_euler_angles_in_degrees ? 180.0 / std::numbers::pi : 1.0;
-  const usize cellCount = featureIdsRef.getNumberOfTuples();
+  auto cellCountResult = ResolveTupleCount(featureIdsRef.getNumberOfTuples(), "feature IDs");
+  if(cellCountResult.invalid())
+  {
+    return ConvertResult(std::move(cellCountResult));
+  }
+  const usize cellCount = cellCountResult.value();
   const usize chunkSize = std::min(abaqus_element_sets::k_ChunkSize, cellCount);
   std::vector<int32> featurePage(chunkSize);
   std::vector<int32> phasePage(chunkSize);

@@ -230,7 +230,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter: Triangle count increases after prefli
   const auto result = ReadStlFile(dataStructure, {}, false, &inputs)();
   SIMPLNX_RESULT_REQUIRE_VALID(result);
   const auto& normals = unit_test::GetRequiredData<Float64ArrayType>(dataStructure, inputs.face_normals_data_path);
-  REQUIRE(normals.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(normals.getNumberOfTuples()) == 2);
   REQUIRE(normals[5] == 1.0);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
 }
@@ -418,7 +418,7 @@ TEST_CASE("SimplnxCore::ReadStlFileFilter:ConformingAttributePayload", "[Simplnx
   CheckSyntheticTriangleGeometry(triangleGeom, k_TriangleCount);
 
   const auto& normals = unit_test::GetRequiredData<Float64ArrayType>(dataStructure, triangleGeomDataPath.createChildPath("Face Data").createChildPath("Face Normals"));
-  REQUIRE(normals.getNumberOfTuples() == k_TriangleCount);
+  REQUIRE(RequireTupleCount(normals.getNumberOfTuples()) == k_TriangleCount);
   REQUIRE(normals.getNumberOfComponents() == 3);
   for(usize triangle = 0; triangle < k_TriangleCount; ++triangle)
   {

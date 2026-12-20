@@ -36,7 +36,7 @@ void Cleanup()
 void CreateVertexGeometry(DataStructure& dataStructure)
 {
   VertexGeom* geomPtr = VertexGeom::Create(dataStructure, k_GeometryName);
-  auto* vertexAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {2}, geomPtr->getId());
+  auto* vertexAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({2}), geomPtr->getId());
   geomPtr->setVertexAttributeMatrix(*vertexAttrMatrixPtr);
   Float32ArrayType* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices Store", {2}, {3}, geomPtr->getId());
   std::vector<float32> verticesVec = {1, 1.5, 1.75, 2, 3, 4};
@@ -48,9 +48,9 @@ void CreateVertexGeometry(DataStructure& dataStructure)
 void CreateEdgeGeometry(DataStructure& dataStructure)
 {
   EdgeGeom* geomPtr = EdgeGeom::Create(dataStructure, k_GeometryName);
-  auto* edgeAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Edge Data", {1}, geomPtr->getId());
+  auto* edgeAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Edge Data", TupleShapeType({1}), geomPtr->getId());
   geomPtr->setEdgeAttributeMatrix(*edgeAttrMatrixPtr);
-  auto* vertexAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", {2}, geomPtr->getId());
+  auto* vertexAttrMatrixPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({2}), geomPtr->getId());
   geomPtr->setVertexAttributeMatrix(*vertexAttrMatrixPtr);
   Float32ArrayType* verticesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Vertices Store", {2}, {3}, geomPtr->getId());
   std::vector<float32> verticesVec = {1.0f, 1.5f, 1.75f, 2.0f, 3.0f, 4.0f};

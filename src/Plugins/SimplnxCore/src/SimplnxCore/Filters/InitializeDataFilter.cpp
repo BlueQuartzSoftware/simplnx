@@ -165,7 +165,7 @@ IFilter::PreflightResult InitializeDataFilter::preflightImpl(const DataStructure
     preflightUpdatedValues.push_back({"Boolean Note", ss.str()});
   }
 
-  usize numTuples = iDataArray.getNumberOfTuples();
+  const auto numTuples = iDataArray.getNumberOfTuples();
 
   switch(initializeTypeValue)
   {
@@ -231,7 +231,10 @@ IFilter::PreflightResult InitializeDataFilter::preflightImpl(const DataStructure
       }
     }
 
-    CreateIncrementalPreflightVals(initIncFillValue, stepOperation, stepValue, numTuples, numComp, preflightUpdatedValues);
+    if(numTuples.has_value())
+    {
+      CreateIncrementalPreflightVals(initIncFillValue, stepOperation, stepValue, numTuples->value, numComp, preflightUpdatedValues);
+    }
 
     break;
   }
@@ -257,10 +260,13 @@ IFilter::PreflightResult InitializeDataFilter::preflightImpl(const DataStructure
     [[fallthrough]];
   }
   case InitializeType::Random: {
-    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, std::vector<usize>{1}, std::vector<usize>{1}, DataPath({seedArrayNameValue}));
+    auto createAction = std::make_unique<CreateArrayAction>(DataType::uint64, TupleShapeType({1}), std::vector<usize>{1}, DataPath({seedArrayNameValue}));
     resultOutputActions.value().appendAction(std::move(createAction));
 
-    CreateRandomPreflightVals(standardizeSeed, initializeTypeValue, initStartRange, initEndRange, numTuples, numComp, preflightUpdatedValues);
+    if(numTuples.has_value())
+    {
+      CreateRandomPreflightVals(standardizeSeed, initializeTypeValue, initStartRange, initEndRange, numTuples->value, numComp, preflightUpdatedValues);
+    }
 
     break;
   }

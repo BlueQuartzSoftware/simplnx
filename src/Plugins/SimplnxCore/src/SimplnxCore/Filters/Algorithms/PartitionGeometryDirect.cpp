@@ -362,7 +362,13 @@ Result<> PartitionGeometryDirect::operator()()
         m_InputValues->partition_grid_geom_path.createChildPath(m_InputValues->partition_grid_cell_am_name).createChildPath(m_InputValues->partition_grid_feature_i_ds_array_name);
     auto& pgFeatureIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(partitionGridFeatureIdsPath)->getDataStoreRef();
 
-    for(usize i = 0; i < pgFeatureIdsStore.getNumberOfTuples(); i++)
+    auto pgFeatureIdsStoreTuplesResult = ResolveTupleCount(pgFeatureIdsStore.getNumberOfTuples(), "partition grid feature IDs");
+    if(pgFeatureIdsStoreTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(pgFeatureIdsStoreTuplesResult));
+    }
+    const usize pgFeatureIdsStoreTuples = pgFeatureIdsStoreTuplesResult.value();
+    for(usize i = 0; i < pgFeatureIdsStoreTuples; i++)
     {
       pgFeatureIdsStore[i] = static_cast<int32>(i) + m_InputValues->starting_feature_id;
     }
@@ -470,10 +476,16 @@ Result<> PartitionGeometryDirect::partitionNodeBasedGeometry(const VertexStoreTy
   }
 
   ParallelDataAlgorithm dataAlg;
-  dataAlg.setRange(0, vertexListStore.getNumberOfTuples());
+  dataAlg.setRange(0, RequireTupleCount(vertexListStore.getNumberOfTuples()));
   dataAlg.requireStoresInMemory(algStores);
   // The validation pass propagates errors without adding shared mutable worker state.
-  for(usize index = 0; index < vertexListStore.getNumberOfTuples(); ++index)
+  auto vertexListStoreTuplesResult = ResolveTupleCount(vertexListStore.getNumberOfTuples(), "vertex list");
+  if(vertexListStoreTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(vertexListStoreTuplesResult));
+  }
+  const usize vertexListStoreTuples = vertexListStoreTuplesResult.value();
+  for(usize index = 0; index < vertexListStoreTuples; ++index)
   {
     if(m_ShouldCancel)
     {

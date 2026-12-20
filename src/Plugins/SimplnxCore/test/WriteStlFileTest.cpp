@@ -77,7 +77,7 @@ void CreatePhasesAndFeaturesFixture(DataStructure& dataStructure)
   }
   triangleGeomPtr->setFaceList(*facesPtr);
 
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {3}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({3}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   triangleGeomPtr->setFaceAttributeMatrix(*faceDataPtr);
   auto* labelsPtr =
@@ -516,7 +516,7 @@ TEST_CASE("SimplnxCore::WriteStlFileFilter: Phases and Features requires one tup
       const std::string matrixName = caseIdx == 1 ? "Long" : "Short";
       auto* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
       REQUIRE(triangleGeomPtr != nullptr);
-      auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixName, {tupleCount}, triangleGeomPtr->getId());
+      auto* matrixPtr = AttributeMatrix::Create(dataStructure, matrixName, TupleShapeType({tupleCount}), triangleGeomPtr->getId());
       REQUIRE(matrixPtr != nullptr);
       const std::string arrayName = hasShortLabels ? "FaceLabels" : "FacePhases";
       const DataPath arrayPath({"TriGeom", matrixName, arrayName});
@@ -547,7 +547,7 @@ TEST_CASE("SimplnxCore::WriteStlFileFilter: Part Number requires one tuple per f
 
   auto* triangleGeomPtr = dataStructure.getDataAs<TriangleGeom>(DataPath({"TriGeom"}));
   REQUIRE(triangleGeomPtr != nullptr);
-  auto* shortPtr = AttributeMatrix::Create(dataStructure, "Short", {2}, triangleGeomPtr->getId());
+  auto* shortPtr = AttributeMatrix::Create(dataStructure, "Short", TupleShapeType({2}), triangleGeomPtr->getId());
   REQUIRE(shortPtr != nullptr);
   const DataPath parts2Path({"TriGeom", "Short", "Parts2"});
   auto* parts2Ptr = Int32ArrayType::Create(dataStructure, "Parts2", data_store_utilities::CreateDataStore<int32>(dataStructure, parts2Path, {2}, {1}), shortPtr->getId());

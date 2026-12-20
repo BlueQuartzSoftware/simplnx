@@ -65,8 +65,18 @@ public:
     auto& outCheckedFeaturesRef = m_CheckedFeatures.getDataStoreRef();
     auto& outGroupingDensitiesRef = m_GroupingDensities.getDataStoreRef();
 
-    usize numFeatures = featureVolumesRef.getNumberOfTuples();
-    usize numParents = parentVolumesRef.getNumberOfTuples();
+    auto numFeaturesResult = ResolveTupleCount(featureVolumesRef.getNumberOfTuples(), "feature volumes");
+    if(numFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(numFeaturesResult));
+    }
+    const usize numFeatures = numFeaturesResult.value();
+    auto numParentsResult = ResolveTupleCount(parentVolumesRef.getNumberOfTuples(), "parent volumes");
+    if(numParentsResult.invalid())
+    {
+      return ConvertResult(std::move(numParentsResult));
+    }
+    const usize numParents = numParentsResult.value();
 
     float32 totalFeatureCheckVolume = 0.0f;
     float32 curParentVolume = 0.0f;

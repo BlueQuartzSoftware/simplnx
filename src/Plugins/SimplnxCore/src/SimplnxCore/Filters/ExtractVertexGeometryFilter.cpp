@@ -152,7 +152,7 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     {
       return {.output_actions = MakeErrorResult<OutputActions>(-2006, fmt::format("The selected DataArrays do not have the correct number of tuples. The Input Geometry ({}) has {} tuples but the "
                                                                                   " selected DataArrays have {} tuples.)",
-                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArray.getNumberOfTuples()))};
+                                                                                  pInputGeometryPathValue.toString(), geomElementCount, dataArrayCount->value))};
     }
   }
 
@@ -163,7 +163,9 @@ IFilter::PreflightResult ExtractVertexGeometryFilter::preflightImpl(const DataSt
     const auto& dataArray = dataStructure.getDataRefAs<IDataArray>(dataPath);
 
     DataPath newDataPath = vertexAttrMatrixPath.createChildPath(dataPath.getTargetName());
-    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), std::vector<usize>{dataArray.getNumberOfTuples()}, dataArray.getComponentShape(), newDataPath);
+    const auto outputCount = dataArray.getNumberOfTuples();
+    auto createArrayAction = std::make_unique<CreateArrayAction>(dataArray.getDataType(), outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(),
+                                                                 dataArray.getComponentShape(), newDataPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
 
     if(pArrayHandlingValue == to_underlying(ArrayHandlingType::Move))

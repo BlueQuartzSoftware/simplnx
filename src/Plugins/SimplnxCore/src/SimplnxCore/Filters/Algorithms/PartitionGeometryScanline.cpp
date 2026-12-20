@@ -22,7 +22,12 @@ constexpr usize k_ChunkTuples = 65536;
  */
 Result<> WritePartitionGridFeatureIds(Int32AbstractDataStoreType& featureIdsStore, int32 startingFeatureId, const std::atomic_bool& shouldCancel)
 {
-  const usize numTuples = featureIdsStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   auto featureIdsBuffer = std::make_unique<int32[]>(std::min(k_ChunkTuples, numTuples));
 
   for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
@@ -137,7 +142,12 @@ Result<> PartitionGeometryScanline::operator()()
 
 Result<> PartitionGeometryScanline::partitionCellBasedGeometry(const IGridGeometry& inputGeometry, Int32AbstractDataStoreType& partitionIdsStore, const ImageGeom& psImageGeom, int outOfBoundsValue)
 {
-  const usize numTuples = partitionIdsStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(partitionIdsStore.getNumberOfTuples(), "partition IDs");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   auto partitionIdsBuffer = std::make_unique<int32[]>(std::min(k_ChunkTuples, numTuples));
 
   for(usize offset = 0; offset < numTuples; offset += k_ChunkTuples)
@@ -168,7 +178,12 @@ Result<> PartitionGeometryScanline::partitionCellBasedGeometry(const IGridGeomet
 Result<> PartitionGeometryScanline::partitionNodeBasedGeometry(const VertexStoreType& vertexListStore, Int32AbstractDataStoreType& partitionIdsStore, const ImageGeom& psImageGeom,
                                                                int outOfBoundsValue, const std::optional<const BoolArrayType>& maskArrayOpt)
 {
-  const usize numTuples = vertexListStore.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(vertexListStore.getNumberOfTuples(), "vertex list");
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
   auto verticesBuffer = std::make_unique<float32[]>(std::min(k_ChunkTuples, numTuples) * 3);
   auto partitionIdsBuffer = std::make_unique<int32[]>(std::min(k_ChunkTuples, numTuples));
   auto maskBuffer = maskArrayOpt.has_value() ? std::make_unique<bool[]>(std::min(k_ChunkTuples, numTuples)) : nullptr;

@@ -290,15 +290,15 @@ Result<> PointSampleEdgeGeometry::operator()()
     const auto* selectedEdgeArrayPtr = m_DataStructure.getDataAs<IDataArray>(selectedArrayPath);
     auto* createdVertexArrayPtr = m_DataStructure.getDataAs<IDataArray>(createdArrayPath);
 
-    if(maxEdgeId >= selectedEdgeArrayPtr->getNumberOfTuples())
+    if(maxEdgeId >= RequireTupleCount(selectedEdgeArrayPtr->getNumberOfTuples()))
     {
       return MakeErrorResult(-45362, fmt::format("Generated Vertex Array '{}' has a maximum EdgeId value of {}. This is greater than the number of tuples ({}) in data array '{}'",
-                                                 vertexEdgeIdsDataPath.toString(), maxEdgeId, selectedEdgeArrayPtr->getNumberOfTuples(), selectedArrayPath.toString()));
+                                                 vertexEdgeIdsDataPath.toString(), maxEdgeId, RequireTupleCount(selectedEdgeArrayPtr->getNumberOfTuples()), selectedArrayPath.toString()));
     }
 
     m_MessageHandler.sendInfoMessage(fmt::format("Copying data into vertex array '{}'...", createdArrayPath.toString()));
     ParallelDataAlgorithm dataAlg;
-    dataAlg.setRange(0, createdVertexArrayPtr->getNumberOfTuples());
+    dataAlg.setRange(0, RequireTupleCount(createdVertexArrayPtr->getNumberOfTuples()));
     ExecuteParallelFunction<::CopyEdgeDataToVertexData>(selectedEdgeArrayPtr->getDataType(), dataAlg, selectedEdgeArrayPtr, createdVertexArrayPtr, vertexEdgeIdsDataStore, m_ShouldCancel);
   }
 

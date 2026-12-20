@@ -51,7 +51,7 @@ void BuildParityInput(DataStructure& dataStructure)
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Silhouette Parity ImageGeom");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({6, 1, 1});
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", kTupleShape, imageGeomPtr->getId());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(kTupleShape), imageGeomPtr->getId());
   REQUIRE(attributeMatrixPtr != nullptr);
   imageGeomPtr->setCellData(*attributeMatrixPtr);
 

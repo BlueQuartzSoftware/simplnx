@@ -28,7 +28,7 @@ DataStructure CreateTestData()
   auto* vertexArrayPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {k_TupleCount}, {3}, vertexGeomPtr->getId());
   vertexGeomPtr->setVertices(*vertexArrayPtr);
 
-  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, {k_TupleCount}, vertexGeomPtr->getId());
+  auto* vertexAttributeMatrixPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, TupleShapeType({k_TupleCount}), vertexGeomPtr->getId());
   vertexGeomPtr->setVertexAttributeMatrix(*vertexAttributeMatrixPtr);
 
   auto* dataArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "DataArray", {k_TupleCount}, {1}, vertexAttributeMatrixPtr->getId());
@@ -100,8 +100,8 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(Data)", "[SimplnxCore][CropVert
   auto* croppedDataPtr = dataStructure.getDataAs<Int32ArrayType>(k_CroppedGeomPath.createChildPath(k_VertexAttributeMatrixName).createChildPath("DataArray"));
   REQUIRE(croppedDataPtr != nullptr);
 
-  REQUIRE(croppedDataPtr->getNumberOfTuples() == 6);
-  REQUIRE(croppedVerticesPtr->getNumberOfTuples() == 6);
+  REQUIRE(RequireTupleCount(croppedDataPtr->getNumberOfTuples()) == 6);
+  REQUIRE(RequireTupleCount(croppedVerticesPtr->getNumberOfTuples()) == 6);
 
   auto& croppedDataStore = croppedDataPtr->getDataStoreRef();
   for(usize i = 0; i < 6; ++i)
@@ -123,7 +123,7 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(PreserveComponentShapes)", "[Si
   auto* verticesPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, "Vertices", {3}, {3}, vertexGeomPtr->getId());
   REQUIRE(verticesPtr != nullptr);
   vertexGeomPtr->setVertices(*verticesPtr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, {3}, vertexGeomPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, k_VertexAttributeMatrixName, TupleShapeType({3}), vertexGeomPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
 
@@ -164,8 +164,8 @@ TEST_CASE("SimplnxCore::CropVertexGeometryFilter(PreserveComponentShapes)", "[Si
   REQUIRE(croppedGeomPtr != nullptr);
   REQUIRE(croppedGeomPtr->getVertices() != nullptr);
   CHECK(croppedGeomPtr->getUnits() == IGeometry::LengthUnit::Millimeter);
-  REQUIRE(croppedMatricesPtr->getNumberOfTuples() == 2);
-  REQUIRE(croppedVectorsPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(croppedMatricesPtr->getNumberOfTuples()) == 2);
+  REQUIRE(RequireTupleCount(croppedVectorsPtr->getNumberOfTuples()) == 2);
   REQUIRE(croppedGeomPtr->getNumberOfVertices() == 2);
   CHECK(croppedMatricesPtr->getComponentShape() == ShapeType{3, 3});
   CHECK(croppedVectorsPtr->getComponentShape() == ShapeType{2});

@@ -51,7 +51,13 @@ Result<> WriteFile(const fs::path& outputFilePath, const DataArray<T>& array, bo
     file << '\n';
   }
   usize numComps = array.getNumberOfComponents();
-  for(usize i = 0; i < array.getNumberOfTuples(); i++)
+  auto arrayTuplesResult = ResolveTupleCount(array.getNumberOfTuples(), array.getName());
+  if(arrayTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(arrayTuplesResult));
+  }
+  const usize arrayTuples = arrayTuplesResult.value();
+  for(usize i = 0; i < arrayTuples; i++)
   {
     if(numberRows)
     {

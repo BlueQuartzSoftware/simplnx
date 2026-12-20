@@ -74,7 +74,7 @@ DataStructure CreateTestDataStructure()
   ShapeType cDims = {1};
   ShapeType cDimsMulti = {k_MultiComponentCount};
 
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, tDims, imagePtr->getId());
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tDims), imagePtr->getId());
   Float32ArrayType* dataPtr = Float32ArrayType::CreateWithStore<Float32DataStoreType>(dataStructure, k_TestArrayFloatName, tDims, cDims, amPtr->getId());
   Int32ArrayType* data1Ptr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_TestArrayIntName, tDims, cDims, amPtr->getId());
   Int32ArrayType* multiComponentDataPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_MultiComponentArrayName, tDims, cDimsMulti, amPtr->getId());
@@ -124,7 +124,7 @@ DataStructure CreateTestDataStructure2()
   ShapeType cDims = {1};
   ShapeType cDimsMulti = {k_MultiComponentCount};
 
-  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, tDims, imagePtr->getId());
+  AttributeMatrix* amPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(tDims), imagePtr->getId());
   auto* int8ArrayPtr = Int8ArrayType::CreateWithStore<Int8DataStoreType>(dataStructure, "int8", tDims, cDims, amPtr->getId());
   auto* int16ArrayPtr = Int16ArrayType::CreateWithStore<Int16DataStoreType>(dataStructure, "int16", tDims, cDims, amPtr->getId());
   auto* int32ArrayPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, "int32", tDims, cDims, amPtr->getId());

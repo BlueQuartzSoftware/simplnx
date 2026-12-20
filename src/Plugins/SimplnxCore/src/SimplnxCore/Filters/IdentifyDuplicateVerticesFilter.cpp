@@ -85,8 +85,9 @@ IFilter::PreflightResult IdentifyDuplicateVerticesFilter::preflightImpl(const Da
 
   OutputActions actions;
 
-  actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint8, std::vector<usize>{geomPtr->getVertices()->getNumberOfTuples()}, std::vector<usize>{1},
-                                                           filterArgs.value<ArrayCreationParameter::ValueType>(k_DuplicateMaskPath_Key)));
+  const auto outputCount = geomPtr->getVertices()->getNumberOfTuples();
+  actions.appendAction(std::make_unique<CreateArrayAction>(DataType::uint8, outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(),
+                                                           std::vector<usize>{1}, filterArgs.value<ArrayCreationParameter::ValueType>(k_DuplicateMaskPath_Key)));
 
   return {.output_actions = {std::move(actions)}};
 }

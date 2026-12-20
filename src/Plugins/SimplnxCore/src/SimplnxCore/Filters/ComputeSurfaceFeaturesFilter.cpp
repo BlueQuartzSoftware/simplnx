@@ -109,7 +109,7 @@ IFilter::PreflightResult ComputeSurfaceFeaturesFilter::preflightImpl(const DataS
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  ShapeType tupleDims = std::vector<usize>{1};
+  TupleShapeType tupleDims({1});
   if(const auto& surfaceFeaturesParent = dataStructure.getDataAs<AttributeMatrix>(pCellFeaturesAttributeMatrixPathValue); surfaceFeaturesParent != nullptr)
   {
     tupleDims = surfaceFeaturesParent->getShape();

@@ -199,8 +199,18 @@ Result<> ProcessImageGeom(ImageGeom& imageGeom, Float32AbstractDataStoreType& vo
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
 
-  const usize numVoxels = featureIds.getNumberOfTuples();
-  const usize numFeatures = volumes.getNumberOfTuples();
+  auto numVoxelsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(numVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(numVoxelsResult));
+  }
+  const usize numVoxels = numVoxelsResult.value();
+  auto numFeaturesResult = ResolveTupleCount(volumes.getNumberOfTuples(), "volumes");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
 
   std::vector<uint64> featureVoxelCounts(numFeatures, 0);
   int32 minFeatureId = std::numeric_limits<int32>::max();
@@ -312,8 +322,18 @@ Result<> ProcessRectGridGeom(RectGridGeom& rectGridGeom, Float32AbstractDataStor
 {
   ThrottledMessageHandler progressThrottle(messageHandler);
 
-  const usize numVoxels = featureIds.getNumberOfTuples();
-  const usize numFeatures = volumes.getNumberOfTuples();
+  auto numVoxelsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(numVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(numVoxelsResult));
+  }
+  const usize numVoxels = numVoxelsResult.value();
+  auto numFeaturesResult = ResolveTupleCount(volumes.getNumberOfTuples(), "volumes");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
 
   messageHandler.sendInfoMessage("Finding Element Sizes...");
   Result<> result = rectGridGeom.findElementSizes(false);

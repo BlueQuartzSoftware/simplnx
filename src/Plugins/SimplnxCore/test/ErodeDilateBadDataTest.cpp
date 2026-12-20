@@ -194,7 +194,7 @@ DataStructure CreateTestData()
   auto* geomPtr = ImageGeom::Create(dataStructure, ::k_ImageGeometry);
   geomPtr->setDimensions(k_GeometryDimensions);
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ::k_CellData, k_TupleShape, geomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ::k_CellData, TupleShapeType::FromStorage(k_TupleShape), geomPtr->getId());
   geomPtr->setCellData(*cellDataPtr);
 
   // Feature IDs
@@ -263,7 +263,7 @@ void CheckPathIgnored(const DataStructure& dataStructure)
 {
   const auto* ignoredPtr = dataStructure.getDataAs<Int32ArrayType>(k_DataPath);
   REQUIRE(ignoredPtr != nullptr);
-  REQUIRE(ignoredPtr->getNumberOfTuples() == k_NumTuples);
+  REQUIRE(RequireTupleCount(ignoredPtr->getNumberOfTuples()) == k_NumTuples);
   REQUIRE(ignoredPtr->getNumberOfComponents() == 1);
   for(usize i = 0; i < k_NumTuples; ++i)
   {

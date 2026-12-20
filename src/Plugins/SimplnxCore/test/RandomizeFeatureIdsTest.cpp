@@ -45,7 +45,7 @@ float64 ComponentFeatureValue(usize oldId, usize component)
 void BuildPermutationFixture(DataStructure& dataStructure, usize totalFeatures)
 {
   const ShapeType featureShape{totalFeatures + 3};
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, featureShape);
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType::FromStorage(featureShape));
   REQUIRE((featureAmPtr != nullptr));
 
   auto idsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, {3 * totalFeatures}, {1});
@@ -188,14 +188,14 @@ void ValidateOutput(const DataStructure& dataStructure)
   const auto& featureArray = dataStructure.getDataRefAs<Int32ArrayType>(k_FeatureArrayPath);
 
   // Check mapping is preserved
-  for(usize i = 0; i < featureIdsArray.getNumberOfTuples(); i++)
+  for(usize i = 0; i < RequireTupleCount(featureIdsArray.getNumberOfTuples()); i++)
   {
     REQUIRE(featureArray[featureIdsArray[i]] == k_OriginalFeatureArray[k_OriginalFeatureIds[i]]);
   }
 
   // Check new array is actually sorted. Assumption: k_OriginalFeatureArray was created with an ascending sort
   usize sequentialValueCount = 0;
-  for(usize i = 0; i < featureArray.getNumberOfTuples() - 1; i++)
+  for(usize i = 0; i < RequireTupleCount(featureArray.getNumberOfTuples()) - 1; i++)
   {
     if(featureArray[i] > featureArray[i + 1])
     {
@@ -204,7 +204,7 @@ void ValidateOutput(const DataStructure& dataStructure)
     sequentialValueCount++;
   }
 
-  REQUIRE_FALSE(sequentialValueCount == featureArray.getNumberOfTuples() - 1);
+  REQUIRE_FALSE(sequentialValueCount == RequireTupleCount(featureArray.getNumberOfTuples()) - 1);
 }
 } // namespace
 
@@ -243,9 +243,10 @@ TEST_CASE("SimplnxCore::RandomizeFeatureIdsFilter: 5 Feature Test", "[SimplnxCor
     (*featureIdsArrayPtr)[13] = k_OriginalFeatureIds[13];
     (*featureIdsArrayPtr)[14] = k_OriginalFeatureIds[14];
 
-    AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, std::vector<usize>{5});
+    AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({5}));
 
-    Int32ArrayType* featureArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape(), std::vector<usize>{1}, featureAmPtr->getId());
+    Int32ArrayType* featureArrayPtr =
+        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape().requireDimensions(), std::vector<usize>{1}, featureAmPtr->getId());
     (*featureArrayPtr)[0] = k_OriginalFeatureArray[0];
     (*featureArrayPtr)[1] = k_OriginalFeatureArray[1];
     (*featureArrayPtr)[2] = k_OriginalFeatureArray[2];
@@ -290,9 +291,10 @@ TEST_CASE("SimplnxCore::RandomizeFeatureIdsFilter: 4 Feature Test", "[SimplnxCor
     (*featureIdsArrayPtr)[8] = k_OriginalFeatureIds[8];
     (*featureIdsArrayPtr)[9] = k_OriginalFeatureIds[9];
 
-    AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, std::vector<usize>{4});
+    AttributeMatrix* featureAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType({4}));
 
-    Int32ArrayType* featureArrayPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape(), std::vector<usize>{1}, featureAmPtr->getId());
+    Int32ArrayType* featureArrayPtr =
+        Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, k_FeatureArrayName, featureAmPtr->getShape().requireDimensions(), std::vector<usize>{1}, featureAmPtr->getId());
     (*featureArrayPtr)[0] = k_OriginalFeatureArray[0];
     (*featureArrayPtr)[1] = k_OriginalFeatureArray[1];
     (*featureArrayPtr)[2] = k_OriginalFeatureArray[2];

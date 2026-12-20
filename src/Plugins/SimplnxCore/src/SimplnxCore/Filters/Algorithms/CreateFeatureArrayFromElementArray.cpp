@@ -24,7 +24,7 @@ constexpr usize k_ChunkTuples = 65536;
  */
 Result<int32> FindMaximumFeatureId(const Int32AbstractDataStoreType& featureIdsStore, const std::atomic_bool& shouldCancel)
 {
-  const usize totalTuples = featureIdsStore.getNumberOfTuples();
+  const usize totalTuples = RequireTupleCount(featureIdsStore.getNumberOfTuples());
   auto featureIdsBuffer = std::make_unique<int32[]>(k_ChunkTuples);
   int32 maximumFeatureId = 0;
 
@@ -81,8 +81,18 @@ struct CopyCellDataFunctor
     auto& createdDataStore = createdArray->template getIDataStoreRefAs<AbstractDataStore<T>>();
 
     const usize totalCellArrayComponents = selectedCellStore.getNumberOfComponents();
-    const usize totalCellArrayTuples = selectedCellStore.getNumberOfTuples();
-    const usize totalFeatures = createdDataStore.getNumberOfTuples();
+    auto totalCellArrayTuplesResult = ResolveTupleCount(selectedCellStore.getNumberOfTuples(), "selected cell");
+    if(totalCellArrayTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(totalCellArrayTuplesResult));
+    }
+    const usize totalCellArrayTuples = totalCellArrayTuplesResult.value();
+    auto totalFeaturesResult = ResolveTupleCount(createdDataStore.getNumberOfTuples(), "created array");
+    if(totalFeaturesResult.invalid())
+    {
+      return ConvertResult(std::move(totalFeaturesResult));
+    }
+    const usize totalFeatures = totalFeaturesResult.value();
     const usize featureValueCount = totalFeatures * totalCellArrayComponents;
 
     // These arrays scale with feature count, not cell count. Caching first and
@@ -170,7 +180,12 @@ Result<> CreateFeatureArrayFromElementArray::operator()()
   const auto& featureIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_path)->getDataStoreRef();
   auto* createdArrayPtr = m_DataStructure.getDataAs<IDataArray>(createdArrayPath);
 
-  const usize totalCellTuples = featureIdsStore.getNumberOfTuples();
+  auto totalCellTuplesResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(totalCellTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(totalCellTuplesResult));
+  }
+  const usize totalCellTuples = totalCellTuplesResult.value();
   if(totalCellTuples == 0)
   {
     return MakeErrorResult(-81882, "Invalid Input, Feature Ids Array must not be empty");
@@ -190,12 +205,12 @@ Result<> CreateFeatureArrayFromElementArray::operator()()
   auto& cellFeatureAttrMat = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->cell_feature_attribute_matrix_path);
 
   // Validate that growing the attribute matrix will not shrink a larger child array.
-  if(requiredFeatureTuples > cellFeatureAttrMat.getNumberOfTuples())
+  if(requiredFeatureTuples > RequireTupleCount(cellFeatureAttrMat.getNumberOfTuples()))
   {
     for(const auto& childObject : cellFeatureAttrMat)
     {
       const auto* iArrayPtr = dynamic_cast<IArray*>(childObject.second.get());
-      if(iArrayPtr != nullptr && iArrayPtr->getNumberOfTuples() > requiredFeatureTuples)
+      if(iArrayPtr != nullptr && RequireTupleCount(iArrayPtr->getNumberOfTuples()) > requiredFeatureTuples)
       {
         return MakeErrorResult(-81881, fmt::format("Resizing would cause data loss in {}. Make sure all objects in {} have tuple counts equal to or less then the max Feature ID {}!",
                                                    iArrayPtr->getName(), m_InputValues->cell_feature_attribute_matrix_path.toString(), requiredFeatureTuples));

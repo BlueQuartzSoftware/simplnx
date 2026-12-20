@@ -201,7 +201,8 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     DataPath copyPath = internalVertexDataPath.createChildPath(dataArray.getTargetName());
     auto numTuples = targetDataArrayPtr.getNumberOfTuples();
     auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
+    auto action =
+        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
   if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, k_VertexCopyTupleMismatch); tupleResult.invalid())
@@ -220,7 +221,8 @@ IFilter::PreflightResult ExtractInternalSurfacesFromTriangleGeometryFilter::pref
     DataPath copyPath = internalFaceDataPath.createChildPath(dataArray.getTargetName());
     auto numTuples = targetDataArrayPtr.getNumberOfTuples();
     auto components = targetDataArrayPtr.getNumberOfComponents();
-    auto action = std::make_unique<CreateArrayAction>(type, std::vector<usize>{numTuples}, std::vector<usize>{components}, copyPath);
+    auto action =
+        std::make_unique<CreateArrayAction>(type, numTuples.has_value() ? TupleShapeType({numTuples->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{components}, copyPath);
     actions.appendAction(std::move(action));
   }
   if(auto tupleResult = ValidateSameTupleCount(dataStructure, copiedArrays, k_TriangleCopyTupleMismatch); tupleResult.invalid())

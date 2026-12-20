@@ -29,7 +29,7 @@ template <typename T>
 void FillBadDataUpdateTuples(const Int32AbstractDataStoreType& featureIds, AbstractDataStore<T>& outputDataStore, const std::vector<int64>& neighbors)
 {
   usize start = 0;
-  usize stop = outputDataStore.getNumberOfTuples();
+  usize stop = RequireTupleCount(outputDataStore.getNumberOfTuples());
   const usize numComponents = outputDataStore.getNumberOfComponents();
   for(usize tupleIndex = start; tupleIndex < stop; tupleIndex++)
   {
@@ -76,7 +76,12 @@ FillBadDataBFS::FillBadDataBFS(DataStructure& dataStructure, const IFilter::Mess
 Result<> FillBadDataBFS::operator()()
 {
   auto& featureIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_ids_array_path)->getDataStoreRef();
-  const usize totalPoints = featureIdsStore.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   // O(N) allocations: one int32 per voxel for neighbor mapping, one bit per
   // voxel for BFS visited tracking

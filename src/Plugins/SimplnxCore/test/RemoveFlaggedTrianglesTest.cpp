@@ -117,7 +117,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   (*facesPtr)[1] = 1;
   (*facesPtr)[2] = 2;
   geomPtr->setFaceList(*facesPtr);
-  auto* faceAmPtr = AttributeMatrix::Create(dataStructure, "FacesCustom", {1}, geomPtr->getId());
+  auto* faceAmPtr = AttributeMatrix::Create(dataStructure, "FacesCustom", TupleShapeType({1}), geomPtr->getId());
   geomPtr->setFaceAttributeMatrix(*faceAmPtr);
   auto* valuesPtr = Int32ArrayType::CreateWithStore<DataStore<int32>>(dataStructure, "Value", {1}, {1}, faceAmPtr->getId());
   (*valuesPtr)[0] = 17;
@@ -128,7 +128,7 @@ TEST_CASE("SimplnxCore::RemoveFlaggedTrianglesFilter: Reduced geometry preserves
   (*flagPtr)[0] = true;
   if(withEdges)
   {
-    auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, "EdgesCustom", {0}, geomPtr->getId());
+    auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, "EdgesCustom", TupleShapeType({0}), geomPtr->getId());
     geomPtr->setEdgeAttributeMatrix(*edgeAmPtr);
   }
   const DataPath inputPath({"Triangles"});

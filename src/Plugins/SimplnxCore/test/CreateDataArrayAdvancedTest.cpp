@@ -46,7 +46,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter(Instantiate)", "[SimplnxCo
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(kDataPath));
     const auto& array = dataStructure.getDataRefAs<Int32ArrayType>(kDataPath);
-    REQUIRE(array.getNumberOfTuples() == k_NumTuples);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == k_NumTuples);
     REQUIRE(array.getNumberOfComponents() == k_NComp);
     for(usize tupleIdx = 0; tupleIdx < k_NumTuples; tupleIdx++)
     {
@@ -76,7 +76,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter(Instantiate)", "[SimplnxCo
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(kDataPath));
     const auto& array = dataStructure.getDataRefAs<Int32ArrayType>(kDataPath);
-    REQUIRE(array.getNumberOfTuples() == k_NumTuples);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == k_NumTuples);
     REQUIRE(array.getNumberOfComponents() == k_NComp);
     REQUIRE(array[0] == 4);
     REQUIRE(array[1] == 10);
@@ -111,7 +111,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter(Instantiate)", "[SimplnxCo
 
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(kDataPath));
     const auto& array = dataStructure.getDataRefAs<Int32ArrayType>(kDataPath);
-    REQUIRE(array.getNumberOfTuples() == k_NumTuples);
+    REQUIRE(RequireTupleCount(array.getNumberOfTuples()) == k_NumTuples);
     REQUIRE(array.getNumberOfComponents() == k_NComp);
     for(usize tupleIdx = 0; tupleIdx < k_NumTuples; tupleIdx++)
     {
@@ -333,9 +333,9 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: Standardized Seeded Float
     REQUIRE_NOTHROW(secondRun.getDataRefAs<DataArray<ValueType>>(arrayPath));
     const auto& firstArray = firstRun.getDataRefAs<DataArray<ValueType>>(arrayPath);
     const auto& secondArray = secondRun.getDataRefAs<DataArray<ValueType>>(arrayPath);
-    REQUIRE(firstArray.getNumberOfTuples() == 50);
+    REQUIRE(RequireTupleCount(firstArray.getNumberOfTuples()) == 50);
     REQUIRE(firstArray.getNumberOfComponents() == 3);
-    REQUIRE(secondArray.getNumberOfTuples() == 50);
+    REQUIRE(RequireTupleCount(secondArray.getNumberOfTuples()) == 50);
     REQUIRE(secondArray.getNumberOfComponents() == 3);
     for(usize tupleIdx = 0; tupleIdx < 50; tupleIdx++)
     {
@@ -513,7 +513,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension fixed-only tuples and
     const usize count = GENERATE(usize{0}, usize{2});
     const bool useDimensions = GENERATE(false, true);
     DataStructure dataStructure;
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", {count}) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Parent", TupleShapeType({count})) != nullptr);
     auto args = filter.getDefaultArguments();
     args.insertOrAssign(CreateDataArrayAdvancedFilter::k_InitValue_Key, std::make_any<std::string>("1"));
 
@@ -526,7 +526,7 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension fixed-only tuples and
     auto applied = result.output_actions.value().applyAll(dataStructure, IDataAction::Mode::Preflight);
     SIMPLNX_RESULT_REQUIRE_VALID(applied);
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<IArray>(path));
-    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape() == ShapeType{count});
+    REQUIRE(dataStructure.getDataRefAs<IArray>(path).getTupleShape().copyDimensions() == ShapeType{count});
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }

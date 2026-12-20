@@ -166,6 +166,8 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
     maskArrayPtr = dataStructure.getDataAs<IDataArray>(pMaskArrayPathValue);
   }
 
+  const auto featureIdsArrayCount = featureIdsArray.getNumberOfTuples();
+  const auto maskArrayCount = maskArrayPtr != nullptr ? maskArrayPtr->getNumberOfTuples() : std::nullopt;
   for(auto& selectedArrayPath : pSelectedArrayPathsValue)
   {
     const auto* dataArrayPtr = dataStructure.getDataAs<IDataArray>(selectedArrayPath);
@@ -185,24 +187,24 @@ IFilter::PreflightResult ComputeArrayHistogramByFeatureFilter::preflightImpl(con
     resultOutputActions.value().appendAction(std::make_unique<CreateDataGroupAction>(arrayGroupPath));
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, std::vector<usize>{1}, std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)},
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, TupleShapeType({1}), std::vector<usize>{static_cast<usize>(pNumberOfBinsValue)},
                                                                    arrayGroupPath.createChildPath(pBinCountName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), std::vector<usize>{1}, std::vector<usize>{static_cast<usize>(pNumberOfBinsValue) * 2},
+      auto createArrayAction = std::make_unique<CreateArrayAction>(dataArrayPtr->getDataType(), TupleShapeType({1}), std::vector<usize>{static_cast<usize>(pNumberOfBinsValue) * 2},
                                                                    arrayGroupPath.createChildPath(pBinRangeName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, std::vector<usize>{1}, std::vector<usize>{2}, arrayGroupPath.createChildPath(pBinMostPopulatedName));
+      auto createArrayAction = std::make_unique<CreateArrayAction>(nx::core::DataType::uint64, TupleShapeType({1}), std::vector<usize>{2}, arrayGroupPath.createChildPath(pBinMostPopulatedName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
     if(pCalculateModalBinRanges)
     {
-      auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataArrayPtr->getDataType(), std::vector<usize>{1}, arrayGroupPath.createChildPath(pBinModalBinRangesName));
+      auto createArrayAction = std::make_unique<CreateNeighborListAction>(dataArrayPtr->getDataType(), TupleShapeType({1}), arrayGroupPath.createChildPath(pBinModalBinRangesName));
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
   }

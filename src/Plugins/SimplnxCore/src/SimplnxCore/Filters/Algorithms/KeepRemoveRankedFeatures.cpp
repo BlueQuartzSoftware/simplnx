@@ -40,7 +40,12 @@ struct RankAndFlagFunctor
                       std::vector<bool>& flags, std::string& summary, std::vector<Warning>& warnings)
   {
     const auto& rankingRef = dynamic_cast<const DataArray<T>&>(rankingArray).getDataStoreRef();
-    const usize numTuples = rankingRef.getNumberOfTuples();
+    auto numTuplesResult = ResolveTupleCount(rankingRef.getNumberOfTuples(), "ranking");
+    if(numTuplesResult.invalid())
+    {
+      return ConvertResult(std::move(numTuplesResult));
+    }
+    const usize numTuples = numTuplesResult.value();
 
     // The filter's preflight already rejects this, but the algorithm is exported and can be
     // constructed directly. Without the guard numTuples == 0 underflows below and numTuples == 1

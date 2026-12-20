@@ -266,7 +266,8 @@ void CalculateTriangleGroupCurvatures::operator()() const
     // Keep the first usable neighbor so existing fits retain their local axes. With a unit normal,
     // the squared cross product divided by the squared offset is sin^2(angle), independent of mesh units.
     Float64Vec3Type tangentV = {0.0, 0.0, 0.0};
-    for(usize m = 1; m < patchCentroids->getNumberOfTuples(); ++m)
+    const usize patchCentroidsTuples = RequireTupleCount(patchCentroids->getNumberOfTuples());
+    for(usize m = 1; m < patchCentroidsTuples; ++m)
     {
       const auto offset = centroid(m) - seed;
       const auto cross = normal.cross(offset);
@@ -294,7 +295,7 @@ void CalculateTriangleGroupCurvatures::operator()() const
       {
         cols = k_UseNormals;
       }
-      size_t rows = patchCentroids->getNumberOfTuples();
+      const usize rows = patchCentroidsTuples;
       Eigen::MatrixXd a(rows, cols);
       Eigen::VectorXd b(rows);
       usize usableRows = 0;

@@ -174,23 +174,24 @@ IFilter::PreflightResult AlignSectionsFeatureCentroidFilter::preflightImpl(const
     const DataPath amPath = inputImageGeometry.createChildPath(pAlignmentAMName);
 
     // Create Parent AM
-    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(amPath, ShapeType{dims}));
+    const TupleShapeType shiftShape({dims});
+    resultOutputActions.value().appendAction(std::make_unique<CreateAttributeMatrixAction>(amPath, shiftShape));
 
     // Create slices Array
     auto pSlicesName = filterArgs.value<DataObjectNameParameter::ValueType>(k_SlicesArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint32, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pSlicesName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::uint32, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pSlicesName)));
 
     // Create positioning Array
     auto pRelativeShiftsName = filterArgs.value<DataObjectNameParameter::ValueType>(k_RelativeShiftsArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pRelativeShiftsName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pRelativeShiftsName)));
 
     // Create shifts Array
     auto pCumulativeShiftsName = filterArgs.value<DataObjectNameParameter::ValueType>(k_CumulativeShiftsArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pCumulativeShiftsName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::int64, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pCumulativeShiftsName)));
 
     // Create centroids Array
     auto pCentroidsName = filterArgs.value<DataObjectNameParameter::ValueType>(k_CentroidsArrayName_Key);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{dims}, std::vector<usize>{2}, amPath.createChildPath(pCentroidsName)));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(DataType::float32, shiftShape, std::vector<usize>{2}, amPath.createChildPath(pCentroidsName)));
   }
 
   // Inform users that the following arrays are going to be modified in place

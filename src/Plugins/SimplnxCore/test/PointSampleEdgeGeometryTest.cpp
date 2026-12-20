@@ -69,9 +69,9 @@ void RequireEndpointDistances(const EdgeGeom& inputGeom, const VertexGeom& outpu
   const auto& inputVertices = inputGeom.getVerticesRef();
   const auto& edges = inputGeom.getEdgesRef();
   const auto& outputVertices = outputGeom.getVerticesRef();
-  REQUIRE((distances.getNumberOfTuples() == outputGeom.getNumberOfVertices()));
-  REQUIRE((edgeIds.getNumberOfTuples() == distances.getNumberOfTuples()));
-  for(usize sample = 0; sample < distances.getNumberOfTuples(); ++sample)
+  REQUIRE((RequireTupleCount(distances.getNumberOfTuples()) == outputGeom.getNumberOfVertices()));
+  REQUIRE((RequireTupleCount(edgeIds.getNumberOfTuples()) == RequireTupleCount(distances.getNumberOfTuples())));
+  for(usize sample = 0; sample < RequireTupleCount(distances.getNumberOfTuples()); ++sample)
   {
     const uint64 edge = edgeIds[sample];
     REQUIRE((edge < inputGeom.getNumberOfEdges()));
@@ -105,7 +105,7 @@ void RequireEndpointDistanceFixture(bool outOfCore, bool calculateDistance, cons
   auto* geomPtr = EdgeGeom::Create(dataStructure, inputPath.getTargetName());
   REQUIRE((geomPtr != nullptr));
   geomPtr->setUnits(IGeometry::LengthUnit::Micrometer);
-  auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, EdgeGeom::k_EdgeAttributeMatrixName, {3}, geomPtr->getId());
+  auto* edgeAmPtr = AttributeMatrix::Create(dataStructure, EdgeGeom::k_EdgeAttributeMatrixName, TupleShapeType({3}), geomPtr->getId());
   REQUIRE((edgeAmPtr != nullptr));
   geomPtr->setEdgeAttributeMatrix(*edgeAmPtr);
   auto& inputVertices = CreateFixtureArray<float32>(dataStructure, inputPath.createChildPath(EdgeGeom::k_SharedVertexListName), {6}, {3}, geomPtr->getId());
@@ -153,8 +153,8 @@ void RequireEndpointDistanceFixture(bool outOfCore, bool calculateDistance, cons
   RequireArrayStorage(edgeIds, outOfCore);
   RequireArrayStorage(attributes, outOfCore);
   REQUIRE((outputGeom.getNumberOfVertices() == 23));
-  REQUIRE((edgeIds.getNumberOfTuples() == 23));
-  REQUIRE((attributes.getNumberOfTuples() == 23));
+  REQUIRE((RequireTupleCount(edgeIds.getNumberOfTuples()) == 23));
+  REQUIRE((RequireTupleCount(attributes.getNumberOfTuples()) == 23));
   REQUIRE((attributes.getNumberOfComponents() == 2));
   usize sample = 0;
   for(usize edge = 0; edge < 3; ++edge)
@@ -318,7 +318,7 @@ void CreateSamplingEdges(DataStructure& ds, bool squares = false)
     }
     for(const auto& name : {"Layers", "Regions"})
     {
-      auto array = CreateArrayAction(DataType::int32, {8}, {1}, DataPath({"Edges", "Edge Data", name})).apply(ds, IDataAction::Mode::Execute);
+      auto array = CreateArrayAction(DataType::int32, TupleShapeType({8}), {1}, DataPath({"Edges", "Edge Data", name})).apply(ds, IDataAction::Mode::Execute);
       SIMPLNX_RESULT_REQUIRE_VALID(array);
       REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", name})));
       auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({"Edges", "Edge Data", name}));

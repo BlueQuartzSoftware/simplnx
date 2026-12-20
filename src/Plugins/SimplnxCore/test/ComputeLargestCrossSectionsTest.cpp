@@ -45,7 +45,7 @@ void CreateBenchmarkDataStructure(DataStructure& dataStructure)
   REQUIRE(imageGeomPtr->setOrigin({-10.0f, 5.0f, 20.0f}).valid());
   REQUIRE(imageGeomPtr->setSpacing({0.5f, 1.25f, 2.0f}).valid());
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellData, cellTupleShape, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_BenchmarkCellData, TupleShapeType::FromStorage(cellTupleShape), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   auto featureIdsStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_BenchmarkFeatureIdsPath, cellTupleShape, {1});
@@ -82,7 +82,7 @@ void CreateBenchmarkDataStructure(DataStructure& dataStructure)
     SIMPLNX_RESULT_REQUIRE_VALID(writeResult);
   }
 
-  AttributeMatrix::Create(dataStructure, k_BenchmarkCellFeatureData, {k_BenchmarkFeatureCount + 1}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_BenchmarkCellFeatureData, TupleShapeType({k_BenchmarkFeatureCount + 1}), imageGeomPtr->getId());
 }
 
 DataStructure CreateValidTestDataStructure()
@@ -94,9 +94,9 @@ DataStructure CreateValidTestDataStructure()
   std::vector<usize> dims = {6, 6, 6};
   imageGeomPtr->setDimensions(dims);
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType({6}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIds, dims, {1}, cellAmPtr->getId());
   auto& featureIdsDataStore = featureIdsPtr->getDataStoreRef();
@@ -338,10 +338,10 @@ DataStructure CreateInvalidTestDataStructure(bool geomIs3d)
   }
   imageGeomPtr->setDimensions(dims);
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, dims, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, k_CellData, TupleShapeType::FromStorage(dims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellAmPtr);
-  AttributeMatrix::Create(dataStructure, k_CellFeatureData, {6}, imageGeomPtr->getId());
-  AttributeMatrix::Create(dataStructure, k_CellEnsembleData, {2}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellFeatureData, TupleShapeType({6}), imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_CellEnsembleData, TupleShapeType({2}), imageGeomPtr->getId());
 
   auto* featureIdsPtr = Int32ArrayType::CreateWithStore<Int32DataStoreType>(dataStructure, k_FeatureIds, dims, {1}, cellAmPtr->getId());
   auto& featureIdsDataStore = featureIdsPtr->getDataStoreRef();
@@ -361,10 +361,10 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: Feature Ids tuple cou
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, imageGeomPath.getTargetName());
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({3, 4, 5});
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), {12}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, cellDataPath.getTargetName(), TupleShapeType({12}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   imageGeomPtr->setCellData(*cellAmPtr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), {2}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, featureIdsPath, {12}, {1});
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, "Feature Ids", store, cellAmPtr->getId());
@@ -403,7 +403,7 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: Feature Ids in anothe
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({3, 4, 5});
   REQUIRE(imageGeomPtr->setSpacing({1.0f, 1.0f, 1.0f}).valid());
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {5, 4, 3}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({5, 4, 3}), imageGeomPtr->getId());
   REQUIRE(cellAmPtr != nullptr);
   if(assignCellData)
   {
@@ -413,9 +413,9 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: Feature Ids in anothe
   {
     REQUIRE(imageGeomPtr->getCellData() == nullptr);
   }
-  auto* otherAmPtr = AttributeMatrix::Create(dataStructure, otherDataPath.getTargetName(), {5, 4, 3});
+  auto* otherAmPtr = AttributeMatrix::Create(dataStructure, otherDataPath.getTargetName(), TupleShapeType({5, 4, 3}));
   REQUIRE(otherAmPtr != nullptr);
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), {2}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureDataPath.getTargetName(), TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAmPtr != nullptr);
   auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, featureIdsPath, {5, 4, 3}, {1});
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, "Feature Ids", store, otherAmPtr->getId());
@@ -436,7 +436,7 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: Feature Ids in anothe
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
   const auto* largestCrossSectionsPtr = dataStructure.getDataAs<Float32ArrayType>(featureDataPath.createChildPath(k_LargestCrossSections));
   REQUIRE(largestCrossSectionsPtr != nullptr);
-  REQUIRE(largestCrossSectionsPtr->getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(largestCrossSectionsPtr->getNumberOfTuples()) == 2);
   REQUIRE((*largestCrossSectionsPtr)[0] == 0.0f);
   REQUIRE((*largestCrossSectionsPtr)[1] == 12.0f);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -473,7 +473,7 @@ TEST_CASE("SimplnxCore::ComputeLargestCrossSectionsFilter: Valid Filter Executio
 
   const auto* largestCrossSectionPtr = dataStructure.getDataAs<Float32ArrayType>(DataPath({k_ImageGeometry, k_CellFeatureData, k_LargestCrossSections}));
   REQUIRE(largestCrossSectionPtr != nullptr);
-  for(usize featureId = 0; featureId < largestCrossSectionPtr->getNumberOfTuples(); featureId++)
+  for(usize featureId = 0; featureId < RequireTupleCount(largestCrossSectionPtr->getNumberOfTuples()); featureId++)
   {
     REQUIRE(std::fabs((*largestCrossSectionPtr)[featureId] - expectedCrossSections[plane][featureId]) < unit_test::k_Epsilon);
   }

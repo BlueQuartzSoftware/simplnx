@@ -44,7 +44,12 @@ Result<> ValidateFeatureIdsScanline(const Int32AbstractDataStoreType& featureIds
                                     const std::atomic_bool& shouldCancel)
 {
   constexpr usize k_ChunkSize = 65536;
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   if(totalPoints != totalCells)
   {
     return MakeErrorResult(
@@ -422,7 +427,7 @@ Result<std::vector<bool>> FlagFeaturesScanline(Int32AbstractDataStoreType& featu
                                                const std::atomic_bool& shouldCancel)
 {
   bool good = false;
-  const usize totalPoints = featureIdsStore.getNumberOfTuples();
+  const usize totalPoints = RequireTupleCount(featureIdsStore.getNumberOfTuples());
   const usize totalFeatures = flaggedFeatures->getNumberOfTuples();
   std::vector<bool> activeObjects(totalFeatures, true);
   for(usize i = 1; i < totalFeatures; i++)
@@ -497,7 +502,12 @@ Result<> RenumberFeatureIdsScanline(Int32AbstractDataStoreType& featureIdsStore,
 
   constexpr usize k_ChunkSize = 65536;
   auto values = std::make_unique<int32[]>(k_ChunkSize);
-  const usize tupleCount = featureIdsStore.getNumberOfTuples();
+  auto tupleCountResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(tupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(tupleCountResult));
+  }
+  const usize tupleCount = tupleCountResult.value();
   for(usize offset = 0; offset < tupleCount; offset += k_ChunkSize)
   {
     if(shouldCancel)

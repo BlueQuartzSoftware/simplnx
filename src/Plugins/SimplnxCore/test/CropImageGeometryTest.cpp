@@ -279,7 +279,7 @@ DataStructure CreateDataStructure()
 
   auto imageDimsArray = imageGeomDims.toArray();
   ShapeType cellDataDims{imageDimsArray.crbegin(), imageDimsArray.crend()};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ImageGeom::k_CellAttributeMatrixName, cellDataDims, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, ImageGeom::k_CellAttributeMatrixName, TupleShapeType::FromStorage(cellDataDims), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
 
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", cellDataDims, {1}, cellDataPtr->getId());
@@ -634,8 +634,8 @@ TEST_CASE("SimplnxCore::CropImageGeometry: real OOC stores preserve cropped valu
   SIMPLNX_RESULT_REQUIRE_VALID(sourceGeometryActionApplyResult);
   auto destinationGeometryActionApplyResult = destinationGeometryAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(destinationGeometryActionApplyResult);
-  CreateArrayAction sourceArrayAction(DataType::int32, {2, 3, 4}, {2}, sourceArrayPath);
-  CreateArrayAction destinationArrayAction(DataType::int32, {2, 2, 2}, {2}, destinationArrayPath);
+  CreateArrayAction sourceArrayAction(DataType::int32, TupleShapeType({2, 3, 4}), {2}, sourceArrayPath);
+  CreateArrayAction destinationArrayAction(DataType::int32, TupleShapeType({2, 2, 2}), {2}, destinationArrayPath);
   auto sourceArrayActionApplyResult = sourceArrayAction.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(sourceArrayActionApplyResult);
   auto destinationArrayActionApplyResult = destinationArrayAction.apply(dataStructure, IDataAction::Mode::Execute);
@@ -669,7 +669,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF prefligh
 {
   unit_test::LoadPlugins();
   DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Feature Data", {5}, dataStructure.getId(DataPath({"Image"}))) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Other Feature Data", TupleShapeType({5}), dataStructure.getId(DataPath({"Image"}))) != nullptr);
   CropImageGeometryFilter filter;
   auto result = filter.preflight(dataStructure, MakeFeatureCropArgs(true, false));
   SIMPLNX_RESULT_REQUIRE_VALID(result.output_actions);
@@ -732,7 +732,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: StrictFeatureIds preflight", "[
   REQUIRE(cellDataPtr != nullptr);
   auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Cell Data", cellDataPtr->getShape(), imageGeomPtr->getId());
   REQUIRE(otherDataPtr != nullptr);
-  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape(), {1}, otherDataPtr->getId());
+  auto* misplacedIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "MisplacedFeatureIds", otherDataPtr->getShape().requireDimensions(), {1}, otherDataPtr->getId());
   REQUIRE(misplacedIdsPtr != nullptr);
   misplacedIdsPtr->fill(1);
 
@@ -770,7 +770,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON Feature AM errors", "[
   unit_test::LoadPlugins();
   DataStructure dataStructure = image_geometry_feature_test::CreateFourColumnImage();
   // An Attribute Matrix that is not a child of "Image".
-  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", std::vector<usize>{5}) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "Elsewhere", TupleShapeType({5})) != nullptr);
   CropImageGeometryFilter filter;
 
   Arguments args = MakeFeatureCropArgs(true, false);
@@ -806,12 +806,12 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF execute"
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 0);
   // The cell FeatureIds keep their original values (3 and 4 for x = 2 and 3).
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 8);
   const std::array<int32, 8> expectedIds = {3, 4, 3, 4, 3, 4, 3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -820,7 +820,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber OFF execute"
   // The Ensemble AM is copied unchanged.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   // The source geometry is untouched (debugging route).
@@ -838,11 +838,11 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber ON execute",
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3}); // features 3 and 4 remain, plus row 0
   CHECK(am.getSize() == 0);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 8);
   const std::array<int32, 8> expectedIds = {1, 2, 1, 2, 1, 2, 1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -850,7 +850,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON, renumber ON execute",
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -867,7 +867,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Feature Data", "NumElements"})));
   const auto& numElements = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Feature Data", "NumElements"}));
-  REQUIRE(numElements.getNumberOfTuples() == 5);
+  REQUIRE(RequireTupleCount(numElements.getNumberOfTuples()) == 5);
   const std::array<int32, 5> expectedNumElements = {0, 4, 4, 4, 4};
   for(usize i = 0; i < expectedNumElements.size(); ++i)
   {
@@ -875,12 +875,12 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"}));
-  CHECK(am.getShape() == std::vector<usize>{5});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{5});
   CHECK(am.getSize() == 3);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Cropped", "Cell Feature Data", "NeighborList"})));
   const auto& neighbors = dataStructure.getDataRefAs<NeighborList<int32>>(DataPath({"Cropped", "Cell Feature Data", "NeighborList"}));
   const std::vector<std::vector<int32>> expectedNeighbors = {{}, {2}, {1, 3}, {2, 4}, {3}};
-  REQUIRE(neighbors.getNumberOfTuples() == expectedNeighbors.size());
+  REQUIRE(RequireTupleCount(neighbors.getNumberOfTuples()) == expectedNeighbors.size());
   for(usize i = 0; i < expectedNeighbors.size(); ++i)
   {
     CHECK(neighbors.getList(static_cast<int32>(i)) == expectedNeighbors[i]);
@@ -888,7 +888,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(DataPath({"Cropped", "Cell Feature Data", "Names"})));
   const auto& names = dataStructure.getDataRefAs<StringArray>(DataPath({"Cropped", "Cell Feature Data", "Names"}));
   const std::array<std::string, 5> expectedNames = {"Background", "One", "Two", "Three", "Four"};
-  REQUIRE(names.getNumberOfTuples() == expectedNames.size());
+  REQUIRE(RequireTupleCount(names.getNumberOfTuples()) == expectedNames.size());
   for(usize i = 0; i < expectedNames.size(); ++i)
   {
     CHECK(names[i] == expectedNames[i]);
@@ -896,7 +896,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
   // The stored renumber=true is ignored.
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 8);
   const std::array<int32, 8> expectedIds = {3, 4, 3, 4, 3, 4, 3, 4};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -904,7 +904,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear OFF execute copies Featur
   }
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Cropped", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -922,13 +922,13 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON in place", "[SimplnxCo
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image", "Cell Feature Data"})));
   const auto& am = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Image", "Cell Feature Data"}));
   CHECK(am.getSize() == 0);
-  CHECK(am.getShape() == std::vector<usize>{3});
+  CHECK(am.getShape().requireDimensions() == std::vector<usize>{3});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<ImageGeom>(DataPath({"Image"})));
   const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(DataPath({"Image"}));
   CHECK(imageGeom.getDimensions() == SizeVec3Type(2, 4, 1));
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "FeatureIds"})));
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Image", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 8);
   const std::array<int32, 8> expectedIds = {1, 2, 1, 2, 1, 2, 1, 2};
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
@@ -939,7 +939,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Clear ON in place", "[SimplnxCo
   CHECK(dataStructure.getData(DataPath({".cropped_image_geometry"})) == nullptr);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Image", "Cell Ensemble Data", "CrystalStructures"})));
   const auto& xtal = dataStructure.getDataRefAs<UInt32ArrayType>(DataPath({"Image", "Cell Ensemble Data", "CrystalStructures"}));
-  REQUIRE(xtal.getNumberOfTuples() == 2);
+  REQUIRE(RequireTupleCount(xtal.getNumberOfTuples()) == 2);
   CHECK(xtal[0] == 999);
   CHECK(xtal[1] == 1);
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1142,7 +1142,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter)", "[SimplnxCore]
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1227,7 +1227,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - XY", "[Simplnx
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1310,7 +1310,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - XZ", "[Simplnx
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1393,7 +1393,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - YZ", "[Simplnx
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1477,7 +1477,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - X", "[SimplnxC
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1561,7 +1561,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - Y", "[SimplnxC
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1645,7 +1645,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter(Execute_Filter) - Z", "[SimplnxC
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1726,7 +1726,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Physical Bounds", "[Simpln
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1855,7 +1855,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop XY Physical Bounds", "[Sim
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -1942,7 +1942,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop XZ Physical Bounds", "[Sim
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2025,7 +2025,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop YZ Physical Bounds", "[Sim
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2109,7 +2109,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop X Physical Bounds", "[Simp
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2193,7 +2193,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Y Physical Bounds", "[Simp
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2277,7 +2277,7 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Crop Z Physical Bounds", "[Simp
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath));
   const auto& exemplarFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(exemplarCellFeatureDataPath);
   const auto& calculatedFeatureAM = dataStructure.getDataRefAs<AttributeMatrix>(kDestCellFeatureDataPath);
-  CHECK(calculatedFeatureAM.getNumberOfTuples() == exemplarFeatureAM.getNumberOfTuples());
+  CHECK(RequireTupleCount(calculatedFeatureAM.getNumberOfTuples()) == RequireTupleCount(exemplarFeatureAM.getNumberOfTuples()));
   CHECK(calculatedFeatureAM.getSize() == 0);
 
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -2369,9 +2369,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures negative destination
   DataStructure dataStructure;
   auto* destPtr = DataGroup::Create(dataStructure, "Dest");
   REQUIRE(destPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, destPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), destPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{4}, destPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), destPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", ShapeType{4}, ShapeType{1}, vertexDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
@@ -2402,7 +2402,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures scans destination Fe
   DataStructure dataStructure;
   const DataPath featureAmPath({"Feature Data"});
   const DataPath featureIdsPath({"FeatureIds"});
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureAmPath.getTargetName(), ShapeType{2});
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, featureAmPath.getTargetName(), TupleShapeType({2}));
   REQUIRE(featureAmPtr != nullptr);
   auto store = std::make_shared<CropProbeStore<int32>>(ShapeType{k_TotalIds}, ShapeType{1}, false, 1);
   auto* featureIdsPtr = Int32ArrayType::Create(dataStructure, featureIdsPath.getTargetName(), store);
@@ -2439,9 +2439,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures missing destination 
   DataStructure dataStructure;
   auto* destPtr = DataGroup::Create(dataStructure, "Dest");
   REQUIRE(destPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, destPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), destPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{4}, destPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), destPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", ShapeType{4}, ShapeType{1}, vertexDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
@@ -2465,9 +2465,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures wrong-type destinati
   DataStructure dataStructure;
   auto* destPtr = DataGroup::Create(dataStructure, "Dest");
   REQUIRE(destPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, destPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), destPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{4}, destPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({4}), destPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", ShapeType{4}, ShapeType{1}, vertexDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
@@ -2495,7 +2495,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures without a geometry r
   DataStructure dataStructure;
   auto* destPtr = DataGroup::Create(dataStructure, "Dest");
   REQUIRE(destPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{4}, destPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({4}), destPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto* featureValuesPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Values", ShapeType{4}, ShapeType{1}, featureDataPtr->getId());
   REQUIRE(featureValuesPtr != nullptr);
@@ -2504,7 +2504,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures without a geometry r
   {
     (*featureValuesPtr)[i] = inputValues[i];
   }
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", ShapeType{5}, destPtr->getId());
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "Vertex Data", TupleShapeType({5}), destPtr->getId());
   REQUIRE(vertexDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", ShapeType{5}, ShapeType{1}, vertexDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
@@ -2525,16 +2525,16 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures without a geometry r
 
   const std::vector<int32> expectedIds = {0, 1, 1, 0, 2};
   const auto& resultIds = dataStructure.getDataRefAs<Int32ArrayType>(destFeatureIdsPath);
-  REQUIRE(resultIds.getNumberOfTuples() == expectedIds.size());
+  REQUIRE(RequireTupleCount(resultIds.getNumberOfTuples()) == expectedIds.size());
   for(usize i = 0; i < expectedIds.size(); ++i)
   {
     CHECK(resultIds[i] == expectedIds[i]);
   }
 
   const std::vector<int32> expectedValues = {10, 12, 13};
-  REQUIRE(dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples() == expectedValues.size());
+  REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples()) == expectedValues.size());
   const auto& resultValues = dataStructure.getDataRefAs<Int32ArrayType>(destFeatureAttributeMatrixPath.createChildPath("Values"));
-  REQUIRE(resultValues.getNumberOfTuples() == expectedValues.size());
+  REQUIRE(RequireTupleCount(resultValues.getNumberOfTuples()) == expectedValues.size());
   for(usize i = 0; i < expectedValues.size(); ++i)
   {
     CHECK(resultValues[i] == expectedValues[i]);
@@ -2549,9 +2549,9 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures image cell count mis
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 1});
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{3}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Data", ShapeType{3}, imageGeomPtr->getId());
+  auto* otherDataPtr = AttributeMatrix::Create(dataStructure, "Other Data", TupleShapeType({3}), imageGeomPtr->getId());
   REQUIRE(otherDataPtr != nullptr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "FeatureIds", ShapeType{3}, ShapeType{1}, otherDataPtr->getId());
   REQUIRE(featureIdsPtr != nullptr);
@@ -2575,7 +2575,7 @@ TEST_CASE("SimplnxCore::CropImageGeometry: RenumberFeatures image cell count mis
   CHECK(result.errors().front().message.find(destFeatureIdsPath.toString()) != std::string::npos);
 
   // Feature 1 is unused, so a renumber would have changed both of these.
-  CHECK(dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples() == 3);
+  CHECK(RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples()) == 3);
   const auto& resultIds = dataStructure.getDataRefAs<Int32ArrayType>(destFeatureIdsPath);
   for(usize i = 0; i < inputIds.size(); ++i)
   {
@@ -2620,9 +2620,9 @@ TEST_CASE("SimplnxCore::CropImageGeometryFilter: Feature AM selected through sec
   SIMPLNX_RESULT_REQUIRE_VALID(result.result);
   const auto& output = dataStructure.getDataRefAs<AttributeMatrix>(DataPath({"Cropped", "Cell Feature Data"}));
   CHECK(output.getSize() == 0);
-  CHECK(output.getShape() == ShapeType{renumber ? usize{3} : usize{5}});
+  CHECK(output.getShape().requireDimensions() == ShapeType{renumber ? usize{3} : usize{5}});
   const auto& ids = dataStructure.getDataRefAs<Int32ArrayType>(DataPath({"Cropped", "Cell Data", "FeatureIds"}));
-  REQUIRE(ids.getNumberOfTuples() == 8);
+  REQUIRE(RequireTupleCount(ids.getNumberOfTuples()) == 8);
   for(usize i = 0; i < 8; ++i)
   {
     CHECK(ids[i] == (renumber ? (i % 2 == 0 ? 1 : 2) : (i % 2 == 0 ? 3 : 4)));

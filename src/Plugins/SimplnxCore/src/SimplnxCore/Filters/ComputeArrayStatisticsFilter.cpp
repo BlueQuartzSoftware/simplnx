@@ -54,7 +54,7 @@ struct IsIntegerType
  * Per-index output uses the supplied tuple dimensions. Standardized output
  * retains the input tuple count.
  */
-OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const Arguments& filterArgs, const ShapeType& tupleDims)
+OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const Arguments& filterArgs, const TupleShapeType& tupleDims)
 {
   auto findLength = filterArgs.value<bool>(ComputeArrayStatisticsFilter::k_FindLength_Key);
   auto findMin = filterArgs.value<bool>(ComputeArrayStatisticsFilter::k_FindMin_Key);
@@ -148,7 +148,9 @@ OutputActions CreateCompatibleArrays(const DataStructure& dataStructure, const A
   if(standardizeDataValue)
   {
     auto arrayPath = filterArgs.value<std::string>(ComputeArrayStatisticsFilter::k_StandardizedArrayName_Key);
-    auto action = std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{inputArrayPtr->getNumberOfTuples()}, std::vector<usize>{1}, inputArrayPath.replaceName(arrayPath));
+    const auto outputCount = inputArrayPtr->getNumberOfTuples();
+    auto action = std::make_unique<CreateArrayAction>(DataType::float32, outputCount.has_value() ? TupleShapeType({outputCount->value}) : TupleShapeType::ExecutionDependent(), std::vector<usize>{1},
+                                                      inputArrayPath.replaceName(arrayPath));
     actions.appendAction(std::move(action));
   }
   if(pFindNumUniqueValuesValue)
@@ -357,13 +359,13 @@ IFilter::PreflightResult ComputeArrayStatisticsFilter::preflightImpl(const DataS
 
   inputDataArrayPaths.emplace_back("Attribute Array to Compute Statistics", pSelectedArrayPathValue);
 
-  ShapeType tupleDims = {1};
+  TupleShapeType tupleDims({1});
   if(pComputeByIndexValue)
   {
     auto pFeatureIdsArrayPathValue = filterArgs.value<DataPath>(k_CellFeatureIdsArrayPath_Key);
     inputDataArrayPaths.emplace_back("Cell Feature Ids", pFeatureIdsArrayPathValue);
 
-    tupleDims = {0};
+    tupleDims = TupleShapeType({0});
 
     switch(static_cast<ComputeArrayStatistics::FeatureIdRangeControls>(pRangeTypeValue))
     {

@@ -137,7 +137,7 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Exemplar A/B — all 4 con
     // regression even if someone "fixed" the exemplar incorrectly to match buggy code.
     const auto& invDensities = dataStructure.getDataRefAs<Float32ArrayType>(k_ComputedGroupingDensitiesPath);
     REQUIRE(invDensities[0] == 0.0f); // placeholder parent never touched
-    for(usize i = 1; i < invDensities.getNumberOfTuples(); ++i)
+    for(usize i = 1; i < RequireTupleCount(invDensities.getNumberOfTuples()); ++i)
     {
       // density is either positive (parent had at least one assigned feature)
       // or exactly the -1.0f sentinel (parent had no assigned features).
@@ -150,8 +150,8 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Exemplar A/B — all 4 con
     {
       const auto& invChecked = dataStructure.getDataRefAs<Int32ArrayType>(k_ComputedCheckedFeaturesPath);
       REQUIRE(invChecked[0] == 0); // placeholder feature never claimed
-      const int32 maxParentId = static_cast<int32>(invDensities.getNumberOfTuples()) - 1;
-      for(usize i = 1; i < invChecked.getNumberOfTuples(); ++i)
+      const int32 maxParentId = static_cast<int32>(RequireTupleCount(invDensities.getNumberOfTuples())) - 1;
+      for(usize i = 1; i < RequireTupleCount(invChecked.getNumberOfTuples()); ++i)
       {
         REQUIRE((invChecked[i] >= 0 && invChecked[i] <= maxParentId));
       }
@@ -177,8 +177,8 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Empty-parent edge case (-1
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   imageGeomPtr->setDimensions({1, 1, 1});
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {3}, imageGeomPtr->getId());
-  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", {3}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({3}), imageGeomPtr->getId());
+  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", TupleShapeType({3}), imageGeomPtr->getId());
 
   // Feature volumes: [0, 5, 10]
   auto* featureVolumesPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Volumes", {3}, {1}, featureAmPtr->getId());
@@ -253,13 +253,13 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - Feature 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   imageGeomPtr->setDimensions({1, 1, 1});
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {k_NumFeatures}, imageGeomPtr->getId());
-  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", {k_NumParents}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({k_NumFeatures}), imageGeomPtr->getId());
+  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", TupleShapeType({k_NumParents}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Volumes", {k_NumFeatures}, {1}, featureAmPtr->getId());
   NeighborList<int32>::Create(dataStructure, "ContigNL", ShapeType{k_NumFeatures}, featureAmPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "ParentVolumes", {k_NumParents}, {1}, parentAmPtr->getId());
 
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchAM", {10}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchAM", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "ParentIds", {10}, {1}, mismatchAmPtr->getId());
 
   ComputeGroupingDensityFilter filter;
@@ -287,14 +287,14 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - NonConti
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   imageGeomPtr->setDimensions({1, 1, 1});
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {k_NumFeatures}, imageGeomPtr->getId());
-  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", {k_NumParents}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({k_NumFeatures}), imageGeomPtr->getId());
+  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", TupleShapeType({k_NumParents}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Volumes", {k_NumFeatures}, {1}, featureAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "ParentIds", {k_NumFeatures}, {1}, featureAmPtr->getId());
   NeighborList<int32>::Create(dataStructure, "ContigNL", ShapeType{k_NumFeatures}, featureAmPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "ParentVolumes", {k_NumParents}, {1}, parentAmPtr->getId());
 
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchAM", {4}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchAM", TupleShapeType({4}), imageGeomPtr->getId());
   NeighborList<int32>::Create(dataStructure, "NonContigNL", ShapeType{4}, mismatchAmPtr->getId());
 
   ComputeGroupingDensityFilter filter;
@@ -326,7 +326,7 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - Volumes 
   unit_test::CreateTestDataArray<int32>(dataStructure, "ParentIds", {k_NumFeatures}, {1}, imageGeomPtr->getId());
   NeighborList<int32>::Create(dataStructure, "ContigNL", ShapeType{k_NumFeatures}, imageGeomPtr->getId());
 
-  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", {k_NumParents}, imageGeomPtr->getId());
+  auto* parentAmPtr = AttributeMatrix::Create(dataStructure, "ParentData", TupleShapeType({k_NumParents}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "ParentVolumes", {k_NumParents}, {1}, parentAmPtr->getId());
 
   ComputeGroupingDensityFilter filter;
@@ -354,7 +354,7 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: Preflight Error - Parent V
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   imageGeomPtr->setDimensions({1, 1, 1});
 
-  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", {k_NumFeatures}, imageGeomPtr->getId());
+  auto* featureAmPtr = AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({k_NumFeatures}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Volumes", {k_NumFeatures}, {1}, featureAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "ParentIds", {k_NumFeatures}, {1}, featureAmPtr->getId());
   NeighborList<int32>::Create(dataStructure, "ContigNL", ShapeType{k_NumFeatures}, featureAmPtr->getId());
@@ -394,8 +394,8 @@ TEST_CASE("SimplnxCore::ComputeGroupingDensityFilter: real HDF5 neighbor-list ch
   auto* groupPtr = DataGroup::Create(dataStructure, k_DataContainerName);
   REQUIRE(groupPtr != nullptr);
   const ShapeType featureShape{3, 1, 3};
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, featureShape, groupPtr->getId());
-  auto* parentsPtr = AttributeMatrix::Create(dataStructure, k_ParentAMName, {3}, groupPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, k_FeatureAMName, TupleShapeType::FromStorage(featureShape), groupPtr->getId());
+  auto* parentsPtr = AttributeMatrix::Create(dataStructure, k_ParentAMName, TupleShapeType({3}), groupPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   REQUIRE(parentsPtr != nullptr);
   auto volumeStore = data_store_utilities::CreateDataStore<float32>(dataStructure, k_VolumesPath, featureShape, {1});

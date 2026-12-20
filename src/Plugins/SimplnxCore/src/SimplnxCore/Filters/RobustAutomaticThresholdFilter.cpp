@@ -87,7 +87,7 @@ IFilter::PreflightResult RobustAutomaticThresholdFilter::preflightImpl(const Dat
   dataPaths.emplace_back("Input Array", inputArrayPath);
   dataPaths.emplace_back("Gradient Magnitude Data", gradientArrayPath);
 
-  ShapeType tupleDims = {inputArray.getTupleShape()};
+  TupleShapeType tupleDims = {inputArray.getTupleShape()};
   usize numComponents = inputArray.getNumberOfComponents();
 
   if(auto tupleResult = ValidateSameTupleCount(dataStructure, dataPaths, k_InconsistentTupleCount); tupleResult.invalid())
