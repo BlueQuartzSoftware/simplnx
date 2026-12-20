@@ -751,6 +751,10 @@ void dream3d::SetXdmfFailureForTesting(XdmfFailure failure)
 
 Result<> dream3d::WriteXdmf(const fs::path& filePath, const DataStructure& dataStructure, std::string_view hdf5FilePath)
 {
+  if(auto result = dataStructure.validateResolvedTupleShapes(dataStructure.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
   constexpr int32 k_XdmfOpenError = -6062;
   constexpr int32 k_XdmfWriteError = -6063;
   constexpr int32 k_XdmfCloseError = -6064;
@@ -2698,11 +2702,6 @@ Result<> WritePipeline(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pip
   return pipelineDatasetWriter.writeString(pipelineString);
 }
 
-Result<> WriteDataStructure(nx::core::hdf5::H5FileIO& fileWriter, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
-{
-  return hdf5::DataStructureWriter::WriteFile(dataStructure, fileWriter, options);
-}
-
 Result<> WriteFileVersion(nx::core::hdf5::H5FileIO& fileWriter)
 {
   return fileWriter.writeStringAttribute(k_FileVersionTag, dream3d::k_CurrentFileVersion.str());
@@ -2719,7 +2718,9 @@ Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline
   return WriteFile(fileWriter, pipeline, dataStructure, nx::core::hdf5::DataStructureWriter::WriteOptions{});
 }
 
-Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+namespace
+{
+Result<> WriteResolvedFile(hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const hdf5::DataStructureWriter::WriteOptions& options)
 {
   auto result = WriteFileVersion(fileWriter);
   if(result.invalid())
@@ -2732,7 +2733,17 @@ Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline
   {
     return result;
   }
-  return WriteDataStructure(fileWriter, dataStructure, options);
+  return MergeResults(std::move(result), hdf5::writer_detail::WriteResolvedDataStructure(dataStructure, fileWriter, options));
+}
+} // namespace
+
+Result<> dream3d::WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options)
+{
+  if(auto result = dataStructure.validateResolvedTupleShapes(dataStructure.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
+  return WriteResolvedFile(fileWriter, pipeline, dataStructure, options);
 }
 
 namespace
@@ -2748,13 +2759,17 @@ constexpr int32 k_XdmfReplacementError = -78500;
  */
 Result<> WriteDream3dFileInPlace(const fs::path& path, const DataStructure& dataStructure, const Pipeline& pipeline, const hdf5::DataStructureWriter::WriteOptions& options)
 {
+  if(auto result = dataStructure.validateResolvedTupleShapes(dataStructure.getAllDataObjectIds()); result.invalid())
+  {
+    return result;
+  }
   auto fileWriter = hdf5::H5FileIO::WriteFile(path);
   if(!fileWriter.isValid())
   {
     return MakeErrorResult(-9045, fmt::format("Failed to create DREAM3D file at path '{}'", path));
   }
 
-  auto result = dream3d::WriteFile(fileWriter, pipeline, dataStructure, options);
+  auto result = WriteResolvedFile(fileWriter, pipeline, dataStructure, options);
   return MergeResults(std::move(result), fileWriter.close());
 }
 } // namespace

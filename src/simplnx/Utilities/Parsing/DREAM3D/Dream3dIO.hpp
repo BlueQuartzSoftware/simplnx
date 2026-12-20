@@ -179,7 +179,7 @@ SIMPLNX_EXPORT Result<DataStructure> LoadDataStructureArraysMetadata(const std::
  * The file stays open and the caller keeps ownership. Call fileWriter.close() and check its result before publishing the file.
  * @param fileWriter Receives serialized content.
  * @param fileData Provides Pipeline and DataStructure data.
- * @return First HDF5 write error, or success.
+ * @return Unresolved tuple shape or HDF5 error, or success.
  */
 SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const FileDataType& fileData);
 
@@ -189,7 +189,7 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Fi
  * @param fileWriter Receives serialized content.
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.
- * @return First HDF5 write error, or success.
+ * @return Unresolved tuple shape or HDF5 error, or success.
  */
 SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure);
 
@@ -200,7 +200,7 @@ SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pi
  * @param pipeline Provides pipeline metadata.
  * @param dataStructure Provides hierarchy and arrays.
  * @param options Specifies write-time compression and related policies.
- * @return First HDF5 write error, or success.
+ * @return Unresolved tuple shape or HDF5 error, or success.
  */
 SIMPLNX_EXPORT Result<> WriteFile(nx::core::hdf5::H5FileIO& fileWriter, const Pipeline& pipeline, const DataStructure& dataStructure, const nx::core::hdf5::DataStructureWriter::WriteOptions& options);
 
@@ -252,6 +252,7 @@ SIMPLNX_EXPORT Result<> WriteFile(const std::filesystem::path& path, const DataS
  * @param path Specifies the recovery destination.
  * @param dataStructure Provides final pipeline data for a full snapshot.
  * @param pipeline Provides embedded pipeline metadata for a full snapshot.
+ * Full recovery snapshots require resolved tuple shapes.
  * @param userDataFilePath Selects redirect mode and its authoritative file.
  * @return Success, or errors from opening, writing or closing the file. A close error is -20620 or -20623.
  * If writing the redirect file version fails, only that write error is reported.
@@ -376,6 +377,7 @@ SIMPLNX_EXPORT Result<Pipeline> ImportPipelineFromFile(const std::filesystem::pa
  * hyperslab selects half of the even component axis in HDF5 dimension order.
  * @param filePath Specifies the XDMF destination.
  * @param dataStructure Provides geometry and array metadata.
+ * Unresolved tuple shapes are rejected before opening the destination.
  * @param hdf5FilePath Specifies the referenced HDF5 path in UTF-8.
  * @return Success, or an error opening (-6062), writing or flushing (-6063),
  * or closing (-6064) the XDMF file.
