@@ -1,5 +1,7 @@
 #include "IFilter.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
+
 #include "simplnx/Filter/DataParameter.hpp"
 #include "simplnx/Filter/ValueParameter.hpp"
 #include "simplnx/Utilities/StringUtilities.hpp"
@@ -268,7 +270,14 @@ IFilter::PreflightResult IFilter::preflight(const DataStructure& data, const Arg
     return {.output_actions = std::move(preflightActions)};
   }
 
-  PreflightResult implResult = preflightImpl(data, resolvedArgs, messageHandler, shouldCancel, executionContext);
+  PreflightResult implResult;
+  try
+  {
+    implResult = preflightImpl(data, resolvedArgs, messageHandler, shouldCancel, executionContext);
+  } catch(const std::overflow_error& error)
+  {
+    implResult.output_actions = MakeErrorResult<OutputActions>(dimension_conversion::k_ProductOverflow, fmt::format("{}: {}", humanName(), error.what()));
+  }
   for(auto&& warning : warnings)
   {
     implResult.output_actions.warnings().push_back(std::move(warning));

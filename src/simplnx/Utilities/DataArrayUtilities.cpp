@@ -69,7 +69,7 @@ struct InitializeNeighborListFunctor
   void operator()(INeighborList* iNeighborList)
   {
     auto* neighborListPtr = dynamic_cast<NeighborList<T>*>(iNeighborList);
-    neighborListPtr->setList(neighborListPtr->getNumberOfTuples() - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
+    neighborListPtr->setList(RequireTupleCount(neighborListPtr->getNumberOfTuples()) - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
   }
 };
 
@@ -165,6 +165,15 @@ Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& g
   return {};
 }
 
+Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& geometryPath, TupleCountType tupleCount, const DataPath& dataPath, int32 errorCode)
+{
+  if(!tupleCount.has_value())
+  {
+    return {};
+  }
+  return ValidateCellTupleCount(geometry, geometryPath, tupleCount->value, dataPath, errorCode);
+}
+
 Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const std::vector<DataPath>& dataPaths, int32 errorCode)
 {
   const auto& geometry = dataStructure.getDataRefAs<IGridGeometry>(geometryPath);
@@ -181,9 +190,8 @@ Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPa
 
 Result<> ValidateSameTupleCount(const DataStructure& dataStructure, const std::vector<NamedArrayPath>& arrays, int32 errorCode)
 {
-  std::vector<usize> tupleCounts;
+  std::vector<TupleCountType> tupleCounts;
   tupleCounts.reserve(arrays.size());
-  bool countsMatch = true;
   for(const auto& array : arrays)
   {
     const auto* arrayPtr = dataStructure.getDataAs<IArray>(array.path);
@@ -193,9 +201,8 @@ Result<> ValidateSameTupleCount(const DataStructure& dataStructure, const std::v
                              fmt::format("**{}** '{}' is not a DataArray, StringArray or NeighborList, so its tuple count cannot be compared. Select an array.", array.name, array.path.toString()));
     }
     tupleCounts.push_back(arrayPtr->getNumberOfTuples());
-    countsMatch = countsMatch && tupleCounts.back() == tupleCounts.front();
   }
-  if(countsMatch)
+  if(CompareTupleCounts(tupleCounts) != ShapeComparison::Different)
   {
     return {};
   }
@@ -208,7 +215,7 @@ Result<> ValidateSameTupleCount(const DataStructure& dataStructure, const std::v
     {
       message += (i + 1 == arrays.size()) ? " and " : ", ";
     }
-    message += fmt::format("**{}** '{}' has {} tuples", arrays[i].name, arrays[i].path.toString(), tupleCounts[i]);
+    message += fmt::format("**{}** '{}' has {} tuples", arrays[i].name, arrays[i].path.toString(), FormatTupleCount(tupleCounts[i]));
   }
   message += ". Select arrays with the same number of tuples.";
   return MakeErrorResult(errorCode, std::move(message));
@@ -459,16 +466,16 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
   const auto* targetAttributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
   if(nullptr != targetAttributeMatrixPtr)
   {
-    numFeatures = targetAttributeMatrixPtr->getNumberOfTuples();
+    numFeatures = RequireTupleCount(targetAttributeMatrixPtr->getNumberOfTuples());
   }
   const auto* targetFeatureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
   if(nullptr != targetFeatureArrayPtr)
   {
-    numFeatures = targetFeatureArrayPtr->getNumberOfTuples();
+    numFeatures = RequireTupleCount(targetFeatureArrayPtr->getNumberOfTuples());
   }
 
   const auto& featureIdsStore = featureIds.getDataStoreRef();
-  if(featureIdsStore.getNumberOfTuples() == 0)
+  if(RequireTupleCount(featureIdsStore.getNumberOfTuples()) == 0)
   {
     return {};
   }

@@ -615,9 +615,9 @@ public:
 
   /**
    * @brief Preflights the pipeline and checks the maximum amount of memory required to run the pipeline.
-   * @return Memory size in Bytes
+   * @return Peak bytes, or nullopt if a step has an execution-dependent memory requirement.
    */
-  uint64 checkMemoryRequired();
+  std::optional<uint64> checkMemoryRequired();
 
   /**
    * @brief Sets the ExecutionContext for the pipeline.
@@ -681,7 +681,7 @@ private:
   std::string m_Name;
   CollectionType m_Collection;
   FilterList* m_FilterList = nullptr;
-  uint64 m_MemoryRequired = 0;
+  std::optional<uint64> m_MemoryRequired = 0;
   ExecutionContext m_ExecutionContext;
 };
 } // namespace nx::core

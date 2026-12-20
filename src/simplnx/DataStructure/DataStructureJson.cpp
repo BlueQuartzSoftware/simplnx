@@ -115,6 +115,16 @@ std::string_view StoreTypeToString(IDataStore::StoreType storeType)
   return "Unknown";
 }
 
+nlohmann::json TupleShapeToJson(const TupleShapeType& shape)
+{
+  return shape.dimensions().has_value() ? ShapeToJson(shape.requireDimensions()) : nlohmann::json(nullptr);
+}
+
+nlohmann::json TupleCountToJson(TupleCountType count)
+{
+  return count.has_value() ? nlohmann::json(count->value) : nlohmann::json(nullptr);
+}
+
 /**
  * @brief Adds numeric-array metadata to a JSON object.
  * @param node JSON object that receives the metadata.
@@ -123,9 +133,9 @@ std::string_view StoreTypeToString(IDataStore::StoreType storeType)
 void AppendDataArrayFields(nlohmann::json& node, const IDataArray& dataArray)
 {
   node[keys::k_DataType.view()] = std::string(DataTypeToString(dataArray.getDataType()).view());
-  node[keys::k_TupleShape.view()] = ShapeToJson(dataArray.getTupleShape());
+  node[keys::k_TupleShape.view()] = TupleShapeToJson(dataArray.getTupleShape());
   node[keys::k_ComponentShape.view()] = ShapeToJson(dataArray.getComponentShape());
-  node[keys::k_NumTuples.view()] = dataArray.getNumberOfTuples();
+  node[keys::k_NumTuples.view()] = TupleCountToJson(dataArray.getNumberOfTuples());
   node[keys::k_NumComponents.view()] = dataArray.getNumberOfComponents();
   node[keys::k_StoreType.view()] = StoreTypeToString(dataArray.getIDataStoreRef().getStoreType());
 }
@@ -138,7 +148,7 @@ void AppendDataArrayFields(nlohmann::json& node, const IDataArray& dataArray)
 void AppendStringArrayFields(nlohmann::json& node, const StringArray& stringArray)
 {
   node[keys::k_DataType.view()] = "string";
-  node[keys::k_NumTuples.view()] = stringArray.getNumberOfTuples();
+  node[keys::k_NumTuples.view()] = TupleCountToJson(stringArray.getNumberOfTuples());
 }
 
 /**
@@ -149,7 +159,7 @@ void AppendStringArrayFields(nlohmann::json& node, const StringArray& stringArra
 void AppendNeighborListFields(nlohmann::json& node, const INeighborList& neighborList)
 {
   node[keys::k_DataType.view()] = std::string(DataTypeToString(neighborList.getDataType()).view());
-  node[keys::k_NumTuples.view()] = neighborList.getNumberOfTuples();
+  node[keys::k_NumTuples.view()] = TupleCountToJson(neighborList.getNumberOfTuples());
 }
 
 /**
@@ -159,7 +169,7 @@ void AppendNeighborListFields(nlohmann::json& node, const INeighborList& neighbo
  */
 void AppendAttributeMatrixFields(nlohmann::json& node, const AttributeMatrix& attributeMatrix)
 {
-  node[keys::k_TupleShape.view()] = ShapeToJson(attributeMatrix.getShape());
+  node[keys::k_TupleShape.view()] = TupleShapeToJson(attributeMatrix.getShape());
 }
 
 /**
