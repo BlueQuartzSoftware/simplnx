@@ -28,6 +28,8 @@
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
 #include "simplnx/Filter/Actions/CreateArrayAction.hpp"
+#include "simplnx/Filter/Actions/CreateNeighborListAction.hpp"
+#include "simplnx/Filter/Actions/CreateStringArrayAction.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -3446,6 +3448,12 @@ TEST_CASE("StringArray deepCopy of a null store returns nullptr", "[simplnx][Dat
   REQUIRE(originalPtr != nullptr);
   originalPtr->setStore(nullptr);
   REQUIRE(originalPtr->isPlaceholder());
+  CHECK_FALSE(originalPtr->getNumberOfTuples().has_value());
+  const auto shape = originalPtr->getTupleShape();
+  CHECK_FALSE(shape.dimensions().has_value());
+  CHECK_FALSE(dataStructure.getMemoryUsageEstimate().has_value());
+  CHECK_THROWS_AS(originalPtr->size(), std::logic_error);
+  CHECK_THROWS_AS(originalPtr->empty(), std::logic_error);
   REQUIRE(originalPtr->deepCopy(DataPath({"Copy"})) == nullptr);
   REQUIRE_FALSE(dataStructure.containsData(DataPath({"Copy"})));
 }
@@ -3564,4 +3572,46 @@ TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[
   SIMPLNX_RESULT_REQUIRE_INVALID(missing);
   REQUIRE(missing.errors().size() == 1);
   CHECK(missing.errors().front().code == TupleShapeType::k_InvalidArray);
+}
+
+TEST_CASE("simplnx::TupleShape: missing list storage cannot publish a count", "[simplnx][DataStructure][TupleShape]")
+{
+  DataStructure data;
+  using ListType = NeighborList<int32>;
+  const std::shared_ptr<ListType::StoreType> missing;
+  CHECK(ListType::Import(data, "Invalid", 100, missing) == nullptr);
+  CHECK_FALSE(data.containsData(DataPath({"Invalid"})));
+  auto* listPtr = ListType::Create(data, "Existing", ShapeType{2});
+  REQUIRE(listPtr != nullptr);
+  listPtr->addEntry(0, 1);
+  listPtr->addEntry(0, 2);
+  listPtr->addEntry(1, 3);
+  CHECK(listPtr->getElementCount() == 2);
+  CHECK(listPtr->getSize() == 3);
+  listPtr->setStore(missing);
+  CHECK_FALSE(listPtr->getNumberOfTuples().has_value());
+  const auto shape = listPtr->getTupleShape();
+  CHECK_FALSE(shape.dimensions().has_value());
+  CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
+}
+
+TEST_CASE("simplnx::TupleShape: ordinary insertion requires a resolved matrix", "[simplnx][DataStructure][TupleShape]")
+{
+  const auto mode = GENERATE(IDataAction::Mode::Preflight, IDataAction::Mode::Execute);
+  DataStructure data;
+  REQUIRE(AttributeMatrix::Create(data, "Features", TupleShapeType::ExecutionDependent()) != nullptr);
+  const DataPath child({"Features", "Values"});
+  const TupleShapeType rows({2});
+  const CreateArrayAction values(DataType::int32, rows, {1}, child);
+  const CreateStringArrayAction strings(rows, child);
+  const CreateNeighborListAction lists(DataType::int32, rows, child);
+  for(const auto* actionPtr : std::array<const IDataAction*, 3>{&values, &strings, &lists})
+  {
+    const auto result = actionPtr->apply(data, mode);
+    SIMPLNX_RESULT_REQUIRE_INVALID(result);
+    REQUIRE(result.errors().size() == 1);
+    CHECK(result.errors().front().code == TupleShapeType::k_UnresolvedCount);
+    CHECK(result.errors().front().message.find("Features") != std::string::npos);
+    CHECK_FALSE(data.containsData(child));
+  }
 }

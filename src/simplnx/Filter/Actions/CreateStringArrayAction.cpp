@@ -1,4 +1,5 @@
 #include "CreateStringArrayAction.hpp"
+#include "simplnx/Utilities/ArrayCreationUtilities.hpp"
 
 #include "simplnx/DataStructure/EmptyStringStore.hpp"
 #include "simplnx/DataStructure/StringArray.hpp"
@@ -43,6 +44,10 @@ Result<> CreateStringArrayAction::apply(DataStructure& dataStructure, Mode mode)
       return MakeErrorResult(-6001, fmt::format("{}CreateStringArrayAction:: Parent object '{}' does not exist", k_Prefix, parentPath.toString()));
     }
 
+    if(auto result = array_creation_utilities::ValidateTupleParent(parentObjectPtr, parentPath); result.invalid())
+    {
+      return result;
+    }
     dataObjectId = parentObjectPtr->getId();
   }
 

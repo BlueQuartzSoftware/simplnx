@@ -57,6 +57,10 @@ Result<> AttributeMatrixIO::readData(DataStructureReader& dataStructureReader, c
 
 Result<> AttributeMatrixIO::WriteData(DataStructureWriter& dataStructureWriter, const DataObjectType& attributeMatrix, GroupWriterType& parentGroup, bool importable)
 {
+  if(!attributeMatrix.getNumberOfTuples().has_value())
+  {
+    return MakeErrorResult(TupleShapeType::k_UnresolvedCount, fmt::format("Resolve the tuple shape of '{}' before writing the attribute matrix.", attributeMatrix.getName()));
+  }
   auto groupWriter = parentGroup.createGroup(attributeMatrix.getName());
   const auto& tupleShape = attributeMatrix.getShape().requireDimensions();
   groupWriter.writeVectorAttribute(io_constants::k_TupleDims, tupleShape);

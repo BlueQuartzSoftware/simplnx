@@ -1,7 +1,9 @@
 #include "Dream3dIO.hpp"
+
 #include "Dream3dIOInternal.hpp"
 #include "Dream3dPreflightCache.hpp"
 #include "ImageMetadataImport.hpp"
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 
 #include "simplnx/Common/Aliases.hpp"
 #include "simplnx/Common/Result.hpp"
@@ -895,8 +897,7 @@ Result<> ReadLegacyDataArrayDims(const nx::core::hdf5::DatasetIO& dataArrayReade
 
   // SIMPL stores tuple dimensions in the reverse of NX order.
   std::ranges::reverse(tDims);
-
-  return {};
+  return ConvertResult(ComputeDimensionProduct(tDims, dataArrayReader.getName()));
 }
 
 /**

@@ -86,6 +86,10 @@ NeighborList<T>* NeighborList<T>::Import(DataStructure& dataStructure, const std
 template <typename T>
 NeighborList<T>* NeighborList<T>::Import(DataStructure& dataStructure, const std::string& name, IdType importId, const std::shared_ptr<StoreType>& dataStore, const std::optional<IdType>& parentId)
 {
+  if(dataStore == nullptr)
+  {
+    return nullptr;
+  }
   auto data = std::shared_ptr<NeighborList>(new NeighborList(dataStructure, name, dataStore, importId));
   if(!AttemptToAddObject(dataStructure, data, parentId))
   {

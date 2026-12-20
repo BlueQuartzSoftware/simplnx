@@ -159,7 +159,7 @@ std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath)
 
 size_t StringArray::size() const
 {
-  return m_Strings->size();
+  return RequireTupleCount(getNumberOfTuples());
 }
 
 StringArray::CollectionType StringArray::values() const
@@ -253,12 +253,12 @@ usize StringArray::getSize() const
 
 bool StringArray::empty() const
 {
-  return m_Strings->empty();
+  return size() == 0;
 }
 
 TupleShapeType StringArray::getTupleShape() const
 {
-  return m_Strings->getTupleShape();
+  return m_Strings == nullptr ? TupleShapeType::ExecutionDependent() : m_Strings->getTupleShape();
 }
 
 ShapeType StringArray::getComponentShape() const
@@ -268,7 +268,7 @@ ShapeType StringArray::getComponentShape() const
 
 TupleCountType StringArray::getNumberOfTuples() const
 {
-  return m_Strings->getNumberOfTuples();
+  return m_Strings == nullptr ? std::nullopt : m_Strings->getNumberOfTuples();
 }
 
 usize StringArray::getNumberOfComponents() const
