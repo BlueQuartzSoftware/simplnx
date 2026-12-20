@@ -12,7 +12,7 @@ DataPath BuildThreeComponentImage(DataStructure& dataStructure)
   const auto imageResult = image.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(imageResult);
   const auto inputPath = geometryPath.createChildPath("CellData").createChildPath("Vec");
-  const CreateArrayAction array(DataType::int32, {1, 6, 6}, {3}, inputPath);
+  const CreateArrayAction array(DataType::int32, nx::core::TupleShapeType({1, 6, 6}), {3}, inputPath);
   const auto arrayResult = array.apply(dataStructure, IDataAction::Mode::Execute);
   SIMPLNX_RESULT_REQUIRE_VALID(arrayResult);
   return inputPath;

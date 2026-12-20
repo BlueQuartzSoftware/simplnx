@@ -129,9 +129,9 @@ Result<> ValidateUint8Shape(const IDataArray& sourceArray, const std::filesystem
 {
   if(sourceArray.getDataType() != DataType::uint8 || sourceArray.getNumberOfComponents() != expectedComponents)
   {
-    return MakeErrorResult(k_InvalidSourceArray,
-                           fmt::format("Benchmark input '{}' for {} must be a uint8 array with {} component(s), but its type is '{}' with {} component(s) and {} tuple(s).", sourcePath.string(),
-                                       purpose, expectedComponents, DataTypeToString(sourceArray.getDataType()), sourceArray.getNumberOfComponents(), sourceArray.getNumberOfTuples()));
+    return MakeErrorResult(k_InvalidSourceArray, fmt::format("Benchmark input '{}' for {} must be a uint8 array with {} component(s), but its type is '{}' with {} component(s) and {} tuple(s).",
+                                                             sourcePath.string(), purpose, expectedComponents, DataTypeToString(sourceArray.getDataType()), sourceArray.getNumberOfComponents(),
+                                                             RequireTupleCount(sourceArray.getNumberOfTuples())));
   }
   return {};
 }
@@ -177,7 +177,7 @@ SourceArrayValidatorType RequireUint8Values(std::vector<uint8> requiredValues, s
       }
       return MakeErrorResult(k_MissingSourceClasses,
                              fmt::format("Benchmark input '{}' for {} is missing required value(s) [{}]. The source has type '{}', {} component(s), and {} tuple(s).", sourcePath.string(), purpose,
-                                         missing, DataTypeToString(sourceArray.getDataType()), sourceArray.getNumberOfComponents(), sourceArray.getNumberOfTuples()));
+                                         missing, DataTypeToString(sourceArray.getDataType()), sourceArray.getNumberOfComponents(), RequireTupleCount(sourceArray.getNumberOfTuples())));
     }
     return {};
   };
@@ -213,7 +213,7 @@ SourceArrayValidatorType RequireUint8ZeroAndNonzero(std::string purpose)
     {
       return MakeErrorResult(k_MissingSourceClasses,
                              fmt::format("Benchmark input '{}' for {} must contain both zero and nonzero values, but containsZero={} and containsNonzero={}. The source has {} tuple(s).",
-                                         sourcePath.string(), purpose, containsZero, containsNonzero, sourceArray.getNumberOfTuples()));
+                                         sourcePath.string(), purpose, containsZero, containsNonzero, RequireTupleCount(sourceArray.getNumberOfTuples())));
     }
     return {};
   };
@@ -263,7 +263,7 @@ Result<DataPath> PrepareAdaptiveHistogramInput(DataStructure& dataStructure, con
   }
   const DataPath rgbPath = rgbResult.value();
   const auto& rgbArray = dataStructure.getDataRefAs<IDataArray>(rgbPath);
-  const usize rgbTupleCount = rgbArray.getNumberOfTuples();
+  const usize rgbTupleCount = RequireTupleCount(rgbArray.getNumberOfTuples());
   const std::string rgbFormat = rgbArray.getDataFormat();
 
   ConvertColorToGrayScaleFilter colorToGrayScaleFilter;
@@ -294,12 +294,13 @@ Result<DataPath> PrepareAdaptiveHistogramInput(DataStructure& dataStructure, con
     return MakeErrorResult<DataPath>(k_InputPreparationFailed,
                                      fmt::format("AdaptiveHistogramEqualization benchmark grayscale conversion did not create the expected uint8 scalar array at '{}'.", grayPath.toString()));
   }
-  if(grayArrayPtr->getDataType() != DataType::uint8 || grayArrayPtr->getNumberOfComponents() != 1 || grayArrayPtr->getNumberOfTuples() != rgbTupleCount || grayArrayPtr->getDataFormat() != rgbFormat)
+  if(grayArrayPtr->getDataType() != DataType::uint8 || grayArrayPtr->getNumberOfComponents() != 1 || RequireTupleCount(grayArrayPtr->getNumberOfTuples()) != rgbTupleCount ||
+     grayArrayPtr->getDataFormat() != rgbFormat)
   {
     return MakeErrorResult<DataPath>(k_InputPreparationFailed, fmt::format("AdaptiveHistogramEqualization benchmark grayscale array '{}' must be uint8 scalar data with {} tuples in store format "
                                                                            "'{}', but has type '{}', {} component(s), {} tuples, and format '{}'.",
                                                                            grayPath.toString(), rgbTupleCount, rgbFormat, DataTypeToString(grayArrayPtr->getDataType()),
-                                                                           grayArrayPtr->getNumberOfComponents(), grayArrayPtr->getNumberOfTuples(), grayArrayPtr->getDataFormat()));
+                                                                           grayArrayPtr->getNumberOfComponents(), RequireTupleCount(grayArrayPtr->getNumberOfTuples()), grayArrayPtr->getDataFormat()));
   }
   if(!dataStructure.removeData(rgbPath))
   {

@@ -291,7 +291,7 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
     {
       return MakePreflightErrorResult(-23531, "Internal error: ReadImageFilter preflight did not produce a CreateArrayAction.");
     }
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), std::vector<usize>(outputDims.rbegin(), outputDims.rend()),
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), TupleShapeType::FromStorage(std::vector<usize>(outputDims.rbegin(), outputDims.rend())),
                                                                                  createArrayActionPtr->componentDims(), createArrayActionPtr->path(), createArrayActionPtr->dataFormat(),
                                                                                  createArrayActionPtr->fillValue()));
 
@@ -364,7 +364,7 @@ IFilter::PreflightResult ReadImageStackFilter::preflightImpl(const DataStructure
     {
       return MakePreflightErrorResult(-23533, "Internal error: ResampleImageGeomFilter preflight did not produce a CreateArrayAction.");
     }
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), std::vector<usize>(outputDims.rbegin(), outputDims.rend()),
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(createArrayActionPtr->type(), TupleShapeType::FromStorage(std::vector<usize>(outputDims.rbegin(), outputDims.rend())),
                                                                                  createArrayActionPtr->componentDims(), createArrayActionPtr->path(), createArrayActionPtr->dataFormat(),
                                                                                  createArrayActionPtr->fillValue()));
 

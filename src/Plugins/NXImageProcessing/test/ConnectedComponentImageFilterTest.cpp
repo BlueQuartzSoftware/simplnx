@@ -164,7 +164,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies prese
   const auto* actionPtr = dynamic_cast<const CreateArrayAction*>(preflightResult.output_actions.value().actions.front().get());
   REQUIRE(actionPtr != nullptr);
   REQUIRE(actionPtr->type() == DataType::uint32);
-  REQUIRE(actionPtr->dims() == ShapeType{dimZ, 2, 2});
+  REQUIRE(actionPtr->dims().requireDimensions() == ShapeType{dimZ, 2, 2});
   REQUIRE(actionPtr->componentDims() == ShapeType{1});
   // Reset the observation before the filter constructs the labeling state on this thread.
   (void)image_processing::detail::TakeConnectedComponentPolicyForTesting();
@@ -178,7 +178,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: both policies prese
   const IDataArray* arrayPtr = nullptr;
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(arrayPtr->getDataType() == DataType::uint32);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{dimZ, 2, 2});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{dimZ, 2, 2});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   const UInt32ArrayType* labelsPtr = nullptr;
   REQUIRE_NOTHROW(labelsPtr = &dataStructure.getDataRefAs<UInt32ArrayType>(outputPath));
@@ -212,7 +212,7 @@ TEST_CASE("NXImageProcessing::ConnectedComponentImageFilter: many provisional ru
   const IDataArray* arrayPtr = nullptr;
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<IDataArray>(inputPath.replaceName("Output")));
   REQUIRE(arrayPtr->getDataType() == DataType::uint32);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{1, 3, 5});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 3, 5});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   const UInt32ArrayType* labelsPtr = nullptr;
   REQUIRE_NOTHROW(labelsPtr = &dataStructure.getDataRefAs<UInt32ArrayType>(inputPath.replaceName("Output")));

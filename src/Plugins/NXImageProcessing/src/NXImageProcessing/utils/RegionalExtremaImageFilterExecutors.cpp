@@ -102,7 +102,7 @@ struct RegionalExtremaExecuteFn
 
     // Compute the valued regional extrema into an OOC-inheriting scratch (input type T), then threshold that into
     // the uint32 output: non-extrema (left at the marker value) -> background, extrema (kept value) -> foreground.
-    auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto scratch = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     if(Result<> r = ApplyValuedRegionalExtrema<T>(inStore, *scratch, dims, op, fully_connected, inArray, outArray, should_cancel, message_handler); r.invalid())
     {
       return r;

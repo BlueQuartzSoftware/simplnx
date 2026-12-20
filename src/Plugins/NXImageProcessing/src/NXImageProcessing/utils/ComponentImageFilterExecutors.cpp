@@ -204,8 +204,8 @@ struct DoubleThresholdExecuteFn
     const T t4 = static_cast<T>(threshold4);
 
     // marker (in [t2,t3]) + mask (in [t1,t4]) uint8 scratch stores, inheriting the input's storage format (OOC-inheriting).
-    auto markerStorePtr = data_store_utilities::CreateDataStoreWithFormat<uint8>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
-    auto maskStorePtr = data_store_utilities::CreateDataStoreWithFormat<uint8>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto markerStorePtr = data_store_utilities::CreateDataStoreWithFormat<uint8>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto maskStorePtr = data_store_utilities::CreateDataStoreWithFormat<uint8>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     AbstractDataStore<uint8>& markerStore = *markerStorePtr;
     AbstractDataStore<uint8>& maskStore = *maskStorePtr;
 
@@ -302,7 +302,7 @@ struct RelabelComponentExecuteFn
                                                                                       sizeof(T), input_array_path.toString(), num_tuples, CacheMemoryBudgetManager::Instance().budgetBytes(),
                                                                                       CacheMemoryBudgetManager::Instance().maximumWorkingMemoryBytes(), grantedBytes));
     }
-    const auto slabPlan = usesOutOfCoreStore ? CreateRelabelChunkSlabPlan(outArray.getTupleShape(), outStore.getChunkShape(), num_tuples, sizeof(T)) : std::nullopt;
+    const auto slabPlan = usesOutOfCoreStore ? CreateRelabelChunkSlabPlan(outArray.getTupleShape().copyDimensions(), outStore.getChunkShape(), num_tuples, sizeof(T)) : std::nullopt;
     const usize stagingValues = useResidentSpans ? 0 : SelectRelabelStagingValues(num_tuples, grantedBytes, sizeof(T), slabPlan);
     if(usesOutOfCoreStore)
     {
@@ -781,7 +781,7 @@ Result<> ExecuteRelabelComponentImageFilter(DataStructure& dataStructure, const 
   detail::RelabelComponentExecuteFn executeFn{.data_structure = dataStructure,
                                               .input_array_path = inputArrayPath,
                                               .output_array_path = outputArrayPath,
-                                              .num_tuples = inputArray.getNumberOfTuples(),
+                                              .num_tuples = RequireTupleCount(inputArray.getNumberOfTuples()),
                                               .minimum_object_size = minimumObjectSize,
                                               .sort_by_object_size = sortByObjectSize,
                                               .should_cancel = shouldCancel,

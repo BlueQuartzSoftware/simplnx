@@ -124,9 +124,9 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
                                       selectedInputArray.toString()))};
     }
   }
-  else
+  else if(inputArrayCount.has_value())
   {
-    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArray.getNumberOfTuples(), /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
+    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArrayCount->value, /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
                                                                   /*warningCode=*/-79043);
   }
   if(memoryCheck.invalid())

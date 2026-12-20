@@ -105,11 +105,7 @@ public:
   CurvatureFlowForwardingStore& operator=(const CurvatureFlowForwardingStore&) = delete;
   CurvatureFlowForwardingStore& operator=(CurvatureFlowForwardingStore&&) = delete;
 
-  usize getNumberOfTuples() const override
-  {
-    return m_Store.getNumberOfTuples();
-  }
-  const ShapeType& getTupleShape() const override
+  const TupleShapeType& getTupleShape() const override
   {
     return m_Store.getTupleShape();
   }
@@ -375,7 +371,7 @@ void RequireCurvatureFlowConstant(DataStructure& dataStructure, const DataPath& 
 
   REQUIRE((actionPtr->type() == GetDataType<T>()));
 
-  REQUIRE((actionPtr->dims() == ShapeType{1, 1, 1}));
+  REQUIRE((actionPtr->dims().requireDimensions() == ShapeType{1, 1, 1}));
 
   REQUIRE((actionPtr->componentDims() == ShapeType{1}));
 
@@ -389,7 +385,7 @@ void RequireCurvatureFlowConstant(DataStructure& dataStructure, const DataPath& 
 
   REQUIRE((outputArrayPtr->getDataType() == GetDataType<T>()));
 
-  REQUIRE((outputArrayPtr->getTupleShape() == ShapeType{1, 1, 1}));
+  REQUIRE((outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 1}));
 
   REQUIRE((outputArrayPtr->getComponentShape() == ShapeType{1}));
   const DataArray<T>* valuesPtr = nullptr;
@@ -444,7 +440,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: independent one-step ste
   const DataPath outputPath = inputPath.replaceName("Output");
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE((outputArrayPtr->getDataType() == DataType::uint8));
-  REQUIRE((outputArrayPtr->getTupleShape() == ShapeType{1, 3, 3}));
+  REQUIRE((outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 3, 3}));
   REQUIRE((outputArrayPtr->getComponentShape() == ShapeType{1}));
   const UInt8ArrayType* outputPtr = nullptr;
   REQUIRE_NOTHROW(outputPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
@@ -548,7 +544,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: streamed and ping-pong t
     REQUIRE((output.getValue(13) == 0));
     REQUIRE((output.writeCount() == 2));
   }
-  REQUIRE((output.getTupleShape() == shape));
+  REQUIRE((output.getTupleShape().copyDimensions() == shape));
   REQUIRE((output.getComponentShape() == ShapeType{1}));
 }
 
@@ -577,7 +573,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: native no-op propagates 
     REQUIRE((result.errors().front().code == (scenario == 0 ? -28890 : -28891)));
   }
   REQUIRE((output.getValue(0) == 7));
-  REQUIRE((output.getTupleShape() == shape));
+  REQUIRE((output.getTupleShape().copyDimensions() == shape));
 }
 
 TEST_CASE("NXImageProcessing::MinMaxCurvatureFlowImageFilter: input warning survives a later finite-difference read failure",
@@ -666,7 +662,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: floating output
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE((outputArrayPtr->getDataType() == GetDataType<TestType>()));
-  REQUIRE((outputArrayPtr->getTupleShape() == ShapeType{1, 3, 3}));
+  REQUIRE((outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 3, 3}));
   REQUIRE((outputArrayPtr->getComponentShape() == ShapeType{1}));
   const DataArray<TestType>* outputPtr = nullptr;
   REQUIRE_NOTHROW(outputPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
@@ -712,7 +708,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: exact no-op uses bounded
   REQUIRE((output.getValue(k_ValuesPerMiB) == 31));
   REQUIRE((output.getValue(0) == std::numeric_limits<uint64>::max()));
   REQUIRE((output.getValue(k_Count - 1) == (uint64{1} << 53) + 1));
-  REQUIRE((output.getTupleShape() == shape));
+  REQUIRE((output.getTupleShape().copyDimensions() == shape));
 }
 
 TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: synthetic delayed 3D exits retain clipping and transfer warnings", "[NXImageProcessing][CurvatureFlowImageFilter]")
@@ -779,7 +775,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: synthetic delayed 3D exi
   REQUIRE((countWarnings(-28893) == input.readCount()));
   REQUIRE((countWarnings(-28894) == output.writeCount()));
   REQUIRE((result.warnings().size() == input.readCount() + output.writeCount() + 1));
-  REQUIRE((output.getTupleShape() == shape));
+  REQUIRE((output.getTupleShape().copyDimensions() == shape));
 }
 
 TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: synthetic delayed 2D terminal exits retain warnings", "[NXImageProcessing][CurvatureFlowImageFilter]")
@@ -839,7 +835,7 @@ TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: synthetic delayed 2D ter
   REQUIRE((countWarnings(-28893) == second.readCount()));
   REQUIRE((countWarnings(-28894) == output.writeCount()));
   REQUIRE((result.warnings().size() == second.readCount() + output.writeCount() + 1));
-  REQUIRE((output.getTupleShape() == shape));
+  REQUIRE((output.getTupleShape().copyDimensions() == shape));
 }
 
 TEST_CASE("NXImageProcessing::CurvatureFlowImageFilter: X-tiled transfers retain warnings", "[NXImageProcessing][CurvatureFlowImageFilter]")

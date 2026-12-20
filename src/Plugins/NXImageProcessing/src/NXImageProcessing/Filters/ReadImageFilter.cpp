@@ -144,7 +144,7 @@ IFilter::PreflightResult NrrdPreflight(const fs::path& inputFilePath, const Data
   const std::vector<usize> componentDims = {md.component_count};
   const DataPath dataArrayPath = imageGeomPath.createChildPath(cellAttrMatName).createChildPath(imageDataArrayName);
   {
-    auto createArrayAction = std::make_unique<CreateArrayAction>(md.data_type, tupleDims, componentDims, dataArrayPath);
+    auto createArrayAction = std::make_unique<CreateArrayAction>(md.data_type, TupleShapeType::FromStorage(tupleDims), componentDims, dataArrayPath);
     resultOutputActions.value().appendAction(std::move(createArrayAction));
   }
 
@@ -334,7 +334,7 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
     DataStructure tmpDs;
     DataPath tmpGeomPath = DataPath({"tmpGeom"});
     ImageGeom* tmpGeomPtr = ImageGeom::Create(tmpDs, tmpGeomPath.getTargetName());
-    AttributeMatrix* amPtr = AttributeMatrix::Create(tmpDs, "CellData", std::vector<usize>(dims.crbegin(), dims.crend()), tmpGeomPtr->getId());
+    AttributeMatrix* amPtr = AttributeMatrix::Create(tmpDs, "CellData", TupleShapeType::FromStorage(std::vector<usize>(dims.crbegin(), dims.crend())), tmpGeomPtr->getId());
     tmpGeomPtr->setCellData(*amPtr);
     tmpGeomPtr->setDimensions(dims);
     if(auto result = tmpGeomPtr->setOrigin(origin); result.invalid())
@@ -406,7 +406,7 @@ IFilter::PreflightResult ReadImageFilter::preflightImpl(const DataStructure& /*d
 
   {
     DataPath imageDataArrayPath = imageGeomPath.createChildPath(cellDataName).createChildPath(imageDataArrayName);
-    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, arrayDims, componentDims, imageDataArrayPath));
+    resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(dataType, TupleShapeType::FromStorage(arrayDims), componentDims, imageDataArrayPath));
   }
 
   std::string summary = fmt::format("Image Dimensions: {} x {} x {} (pages: {})\n"

@@ -125,7 +125,7 @@ void RequireMarkerLine(const std::vector<T>& markers, const std::vector<T>& expe
   const IDataArray* outputBasePtr = nullptr;
   REQUIRE_NOTHROW(outputBasePtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE((outputBasePtr->getDataType() == GetDataType<T>()));
-  REQUIRE((outputBasePtr->getTupleShape() == ShapeType{1, 1, markers.size()}));
+  REQUIRE((outputBasePtr->getTupleShape().copyDimensions() == ShapeType{1, 1, markers.size()}));
   REQUIRE((outputBasePtr->getComponentShape() == ShapeType{1}));
   REQUIRE((outputBasePtr->getStoreType() == IDataStore::StoreType::InMemory));
   const DataArray<T>* outputArrayPtr = nullptr;
@@ -488,7 +488,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
     // Put the marker in its OWN AttributeMatrix with a different tuple count (so the AM tuple-shape check passes but
     // the filter's grayscale-vs-marker tuple check fails).
     const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(DataPath({"Image Geometry"}));
-    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other", ShapeType{50}, imageGeom.getId());
+    auto* otherAmPtr = AttributeMatrix::Create(dataStructure, "Other", TupleShapeType({50}), imageGeom.getId());
     const DataPath markerPath({"Image Geometry", "Other", "Marker"});
     auto markerStore = data_store_utilities::CreateDataStore<uint32>(dataStructure, markerPath, ShapeType{50}, {1});
     DataArray<uint32>::Create(dataStructure, "Marker", markerStore, otherAmPtr->getId());
@@ -622,7 +622,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: ITK 
   REQUIRE(grayArray.getDataType() == DataType::uint8);
   REQUIRE(markerArray.getDataType() == DataType::uint8);
   REQUIRE(markerArray.getNumberOfComponents() == 1);
-  REQUIRE(markerArray.getNumberOfTuples() == grayArray.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(markerArray.getNumberOfTuples()) == RequireTupleCount(grayArray.getNumberOfTuples()));
 
   auto materialize = [](const IDataArray& arr) {
     const auto& store = arr.getIDataStoreRefAs<AbstractDataStore<uint8>>();
@@ -682,7 +682,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
     imageGeomPtr->setDimensions({3, 2, 1});
     REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
     REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), tupleShape, imageGeomPtr->getId());
+    auto* cellDataPtr = AttributeMatrix::Create(dataStructure, cellPath.getTargetName(), TupleShapeType::FromStorage(tupleShape), imageGeomPtr->getId());
     REQUIRE(cellDataPtr != nullptr);
     imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -702,7 +702,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
       REQUIRE(dataStructure.getDataAs<Int16ArrayType>(inputPath) == inputArrayPtr);
       REQUIRE(inputArrayPtr->getIDataStore() == inputStorePtr);
       REQUIRE(inputArrayPtr->getDataType() == DataType::int16);
-      REQUIRE(inputArrayPtr->getTupleShape() == tupleShape);
+      REQUIRE(inputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
       REQUIRE(inputArrayPtr->getComponentShape() == componentShape);
       REQUIRE(inputArrayPtr->getStoreType() == IDataStore::StoreType::Empty);
       REQUIRE(inputStorePtr->getPlannedStoreType() == IDataStore::StoreType::OutOfCore);
@@ -710,7 +710,7 @@ TEST_CASE("NXImageProcessing::MorphologicalWatershedFromMarkersImageFilter: pref
       REQUIRE(dataStructure.getDataAs<UInt32ArrayType>(markerPath) == markerArrayPtr);
       REQUIRE(markerArrayPtr->getIDataStore() == markerStorePtr);
       REQUIRE(markerArrayPtr->getDataType() == DataType::uint32);
-      REQUIRE(markerArrayPtr->getTupleShape() == tupleShape);
+      REQUIRE(markerArrayPtr->getTupleShape().copyDimensions() == tupleShape);
       REQUIRE(markerArrayPtr->getComponentShape() == componentShape);
       REQUIRE(markerArrayPtr->getStoreType() == IDataStore::StoreType::Empty);
       REQUIRE(markerStorePtr->getPlannedStoreType() == IDataStore::StoreType::InMemory);

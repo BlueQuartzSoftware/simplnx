@@ -213,7 +213,7 @@ TEST_CASE("NXImageProcessing::DanielssonDistanceMapImageFilter: preflight reject
   SECTION("tuple mismatch")
   {
     const auto& geom = dataStructure.getDataRefAs<ImageGeom>(geomPath);
-    auto* wrongAmPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", {35}, geom.getId());
+    auto* wrongAmPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", TupleShapeType({35}), geom.getId());
     const DataPath path({"Image Geometry", "WrongCellData", "Short"});
     auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, path, {35}, {1});
     DataArray<int32>::Create(dataStructure, "Short", store, wrongAmPtr->getId());

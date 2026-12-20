@@ -231,7 +231,7 @@ Result<> BuildInput(DataStructure& dataStructure, DataStorageMode storageMode)
     return result;
   }
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), {k_DimZ, k_DimY, k_DimX}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataPath.getTargetName(), TupleShapeType({k_DimZ, k_DimY, k_DimX}), imageGeomPtr->getId());
   if(cellDataPtr == nullptr)
   {
     return MakeErrorResult(-9311, fmt::format("Could not create benchmark Attribute Matrix '{}'.", k_CellDataPath.toString()));
