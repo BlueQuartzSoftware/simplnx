@@ -17,6 +17,7 @@
 #include "simplnx/Parameters/GeometrySelectionParameter.hpp"
 #include "simplnx/Parameters/NumberParameter.hpp"
 #include "simplnx/Parameters/VectorParameter.hpp"
+#include "simplnx/Utilities/MaskCompareUtilities.hpp"
 #include "simplnx/Utilities/SIMPLConversion.hpp"
 
 #include <algorithm>
@@ -37,7 +38,6 @@ const nx::core::ChoicesParameter::ValueType k_SilentModeIndex = 0;
 constexpr int64 k_BadGridDimensions = -2601;
 constexpr int64 k_InvalidVertexGeometry = -2602;
 constexpr int64 k_IncompatibleMaskVoxelArrays = -2603;
-constexpr int64 k_MaskSelectedArrayInvalid = -2604;
 constexpr int64 k_MaskCompareInvalid = -2605;
 constexpr int64 k_InvalidImageGeometry = -2606;
 
@@ -45,9 +45,9 @@ constexpr int64 k_InvalidImageGeometry = -2606;
  * @brief Configures an automatic ImageGeom from selected vertex positions.
  * @param dataStructure Provides the source VertexGeom and created ImageGeom.
  * @param filterArgs Supplies the geometry, grid, and mask selections.
- * @return Error if an enabled BoolArray has no DataStore, or success.
+ * @return The grid metadata and cell data resize result.
  * @pre Preflight created both geometries and validated their paths.
- * @pre An enabled mask identifies a BoolArray.
+ * @pre An enabled mask is a Boolean or UInt8 array with one value per vertex.
  *
  * The helper derives spacing and origin from selected vertex bounds. It uses
  * the enabled mask so excluded vertices do not enlarge the grid.
@@ -72,11 +72,7 @@ Result<> CreateRegularGrid(DataStructure& dataStructure, const Arguments& filter
   usize numVerts = pointCloudPtr->getNumberOfVertices();
   const auto& vertex = pointCloudPtr->getVertices()->getDataStoreRef();
 
-  const auto* maskPtr = useMask ? dataStructure.getDataAs<BoolArrayType>(maskArrayPath)->getDataStore() : nullptr;
-  if(useMask && maskPtr == nullptr)
-  {
-    return MakeErrorResult(k_MaskSelectedArrayInvalid, fmt::format("Use Mask was selected but the mask array at path '{}' could not be found or is not a BoolArray.", maskArrayPath.toString()));
-  }
+  const auto mask = useMask ? mask_compare_utilities::InstantiateMaskCompare(dataStructure, maskArrayPath) : nullptr;
 
   // The selected vertex bounds define the extent of the created regular grid.
   std::vector<float32> meshMaxExtents;
@@ -87,9 +83,9 @@ Result<> CreateRegularGrid(DataStructure& dataStructure, const Arguments& filter
     meshMinExtents.push_back(std::numeric_limits<float32>::max());
   }
 
-  for(int64_t i = 0; i < numVerts; i++)
+  for(usize i = 0; i < numVerts; i++)
   {
-    if(!useMask || maskPtr->getValue(i))
+    if(!mask || mask->isTrue(i))
     {
       meshMaxExtents[0] = std::max(vertex[3 * i], meshMaxExtents[0]);
       meshMaxExtents[1] = std::max(vertex[3 * i + 1], meshMaxExtents[1]);

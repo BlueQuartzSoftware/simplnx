@@ -1,6 +1,7 @@
 #include "SimplnxCore/Filters/MapPointCloudToRegularGridFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
 
+#include "simplnx/Filter/Actions/CreateVertexGeometryAction.hpp"
 #include "simplnx/Parameters/ChoicesParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 
@@ -213,4 +214,41 @@ TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: SIMPL Backwards Compat
   CHECK(args.value<DataPath>(MapPointCloudToRegularGridFilter::k_InputMaskPath_Key) == DataPath({"DataContainer", "VertexData", "Mask"}));
   CHECK(args.value<std::string>(MapPointCloudToRegularGridFilter::k_VoxelIndicesName_Key) == "VoxelIndices");
   CHECK(args.value<DataPath>(MapPointCloudToRegularGridFilter::k_CreatedImageGeometryPath_Key) == DataPath({"CreatedImageDataContainer"}));
+}
+
+TEST_CASE("SimplnxCore::MapPointCloudToRegularGridFilter: Manual grid with a byte mask", "[SimplnxCore][MapPointCloudToRegularGridFilter]")
+{
+  DataStructure ds;
+  auto created = CreateVertexGeometryAction(k_VertexGeometryPath, 3, k_VertexData, "Vertices").apply(ds, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(created);
+  REQUIRE_NOTHROW(ds.getDataRefAs<VertexGeom>(k_VertexGeometryPath));
+  auto& points = ds.getDataRefAs<VertexGeom>(k_VertexGeometryPath);
+  points.setVertexCoordinate(0, {0, 0, 0});
+  points.setVertexCoordinate(1, {2, 4, 6});
+  points.setVertexCoordinate(2, {100, 100, 100});
+  auto* maskPtr = unit_test::CreateTestDataArray<uint8>(ds, k_Mask, {3}, {1}, points.getVertexAttributeMatrix()->getId());
+  REQUIRE(maskPtr != nullptr);
+  (*maskPtr)[0] = 1;
+  (*maskPtr)[1] = 255;
+  (*maskPtr)[2] = 0;
+
+  MapPointCloudToRegularGridFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_GridDimensions_Key, std::vector<int32>{2, 2, 2});
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_SelectedVertexGeometryPath_Key, k_VertexGeometryPath);
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_CreatedImageGeometryPath_Key, k_ManualImageGeomPathComputed);
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_UseMask_Key, true);
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_InputMaskPath_Key, k_MaskPath);
+  args.insertOrAssign(MapPointCloudToRegularGridFilter::k_VoxelIndicesName_Key, k_VoxelIndicesManualComputed.getTargetName());
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+
+  // The two selected points are the first and last centers of a 3 x 3 x 3 grid.
+  const auto& grid = unit_test::GetRequiredData<ImageGeom>(ds, k_ManualImageGeomPathComputed);
+  CHECK(grid.getSpacing() == FloatVec3Type{1, 2, 3});
+  CHECK(grid.getOrigin() == FloatVec3Type{-0.5F, -1, -1.5F});
+  const auto& indices = unit_test::GetRequiredData<UInt64ArrayType>(ds, k_VoxelIndicesManualComputed);
+  CHECK(indices[0] == 0);
+  CHECK(indices[1] == 26);
+  CHECK(indices[2] == 0);
 }
