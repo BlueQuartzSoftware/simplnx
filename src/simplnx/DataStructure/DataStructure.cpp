@@ -1355,50 +1355,34 @@ void DataStructure::applyAllDataStructure()
   m_RootGroup.setDataStructure(this);
 }
 
-nonstd::expected<void, std::string> DataStructure::validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const
+Result<ShapeComparison> DataStructure::validateNumberOfTuples(const std::vector<DataPath>& dataPaths) const
 {
-  if(dataPaths.empty())
-  {
-    return {};
-  }
-
-  std::stringstream message;
-
-  usize tupleCount = std::numeric_limits<usize>::max();
+  std::vector<TupleCountType> counts;
+  counts.reserve(dataPaths.size());
   for(const auto& dataPath : dataPaths)
   {
-    const auto* dataObjectPtr = getData(dataPath);
-
-    const DataObject::Type dataObjectType = dataObjectPtr->getDataObjectType();
-    size_t numTuples = 0;
-    if(dataObjectType == DataObject::Type::NeighborList || dataObjectType == DataObject::Type::StringArray || dataObjectType == DataObject::Type::DataArray)
+    const auto* array = getDataAs<IArray>(dataPath);
+    if(array == nullptr)
     {
-      const auto* dataArrayPtr = getDataAs<IArray>(dataPath);
-      numTuples = dataArrayPtr->getNumberOfTuples();
+      return MakeErrorResult<ShapeComparison>(TupleShapeType::k_InvalidArray,
+                                              fmt::format("Only NeighborList, StringArray and DataArray can be validated for tuple counts. Check '{}'.", dataPath.toString()));
     }
-    else
-    {
-      message << "Only NeighborList, StringArray and DataArray can be validated for tuple counts\n";
-      return {nonstd::make_unexpected(message.str())};
-    }
-
-    auto parentPaths = dataObjectPtr->getDataPaths();
-    for(const auto& path : parentPaths)
-    {
-      message << "DataPath: " << path.toString() << "    | Tuple Count: " << numTuples << "\n";
-    }
-
-    // The first array establishes the tuple count for all later comparisons.
-    if(tupleCount == std::numeric_limits<usize>::max())
-    {
-      tupleCount = numTuples;
-    }
-    else if(tupleCount != numTuples)
-    {
-      return {nonstd::make_unexpected(message.str())};
-    }
+    counts.push_back(array->getNumberOfTuples());
   }
-  return {};
+  const auto comparison = CompareTupleCounts(counts);
+  if(comparison == ShapeComparison::Different)
+  {
+    std::stringstream message;
+    for(usize i = 0; i < dataPaths.size(); ++i)
+    {
+      for(const auto& path : getDataRefAs<IArray>(dataPaths[i]).getDataPaths())
+      {
+        message << "DataPath: " << path.toString() << "    | Tuple Count: " << FormatTupleCount(counts[i]) << "\n";
+      }
+    }
+    return MakeErrorResult<ShapeComparison>(TupleShapeType::k_CountMismatch, message.str());
+  }
+  return {comparison};
 }
 
 void DataStructure::resetIds(DataObject::IdType startingId)
@@ -1541,6 +1525,16 @@ Result<> DataStructure::flushChecked() const
 
 uint64 DataStructure::memoryUsage() const
 {
+  const auto bytes = getMemoryUsageEstimate();
+  if(!bytes.has_value())
+  {
+    throw std::logic_error("DataStructure memory usage is execution-dependent");
+  }
+  return *bytes;
+}
+
+std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
+{
   uint64 memory = 0;
   for(const auto& dataIter : m_DataObjects)
   {
@@ -1548,6 +1542,10 @@ uint64 DataStructure::memoryUsage() const
     if(dataPtr == nullptr)
     {
       continue;
+    }
+    if(const auto* array = dynamic_cast<const IArray*>(dataPtr.get()); array != nullptr && !array->getNumberOfTuples().has_value())
+    {
+      return std::nullopt;
     }
     memory += dataPtr->memoryUsage();
   }

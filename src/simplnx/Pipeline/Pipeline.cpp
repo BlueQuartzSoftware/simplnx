@@ -264,7 +264,15 @@ bool Pipeline::preflightFrom(index_type index, DataStructure& dataStructure, Ren
     PipelineFilter::RenamedPathsType renamedPathsRef;
     bool succeeded = nodePtr->preflight(dataStructure, renamedPathsRef, shouldCancel, allowRenaming);
     stopObservingNode();
-    m_MemoryRequired = std::max(m_MemoryRequired, dataStructure.memoryUsage());
+    const auto estimate = dataStructure.getMemoryUsageEstimate();
+    if(!estimate.has_value())
+    {
+      m_MemoryRequired.reset();
+    }
+    else if(m_MemoryRequired.has_value())
+    {
+      m_MemoryRequired = std::max(*m_MemoryRequired, *estimate);
+    }
 
     if(allowRenaming)
     {
@@ -988,7 +996,7 @@ Result<Pipeline> Pipeline::FromSIMPLFile(const std::filesystem::path& path)
   return FromSIMPLFile(path, app->getFilterList());
 }
 
-uint64 Pipeline::checkMemoryRequired()
+std::optional<uint64> Pipeline::checkMemoryRequired()
 {
   preflight();
   return m_MemoryRequired;

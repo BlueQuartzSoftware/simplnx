@@ -69,7 +69,7 @@ struct InitializeNeighborListFunctor
   void operator()(INeighborList* iNeighborList)
   {
     auto* neighborListPtr = dynamic_cast<NeighborList<T>*>(iNeighborList);
-    neighborListPtr->setList(neighborListPtr->getNumberOfTuples() - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
+    neighborListPtr->setList(RequireTupleCount(neighborListPtr->getNumberOfTuples()) - 1, typename NeighborList<T>::SharedVectorType(new typename NeighborList<T>::VectorType));
   }
 };
 
@@ -163,6 +163,15 @@ Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& g
                                                   dataPath.toString(), tupleCount, geometryPath.toString(), cellCount));
   }
   return {};
+}
+
+Result<> ValidateCellTupleCount(const IGridGeometry& geometry, const DataPath& geometryPath, TupleCountType tupleCount, const DataPath& dataPath, int32 errorCode)
+{
+  if(!tupleCount.has_value())
+  {
+    return {};
+  }
+  return ValidateCellTupleCount(geometry, geometryPath, tupleCount->value, dataPath, errorCode);
 }
 
 Result<> ValidateCellTupleCount(const DataStructure& dataStructure, const DataPath& geometryPath, const std::vector<DataPath>& dataPaths, int32 errorCode)
@@ -337,15 +346,14 @@ bool CheckArraysAreSameType(const DataStructure& dataStructure, const std::vecto
   return types.size() == 1;
 }
 
-bool CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths)
+ShapeComparison CheckArraysHaveSameTupleCount(const DataStructure& dataStructure, const std::vector<DataPath>& dataArrayPaths)
 {
-  std::set<size_t> types;
-  for(const auto& dataPath : dataArrayPaths)
+  if(dataArrayPaths.empty())
   {
-    const auto* iArrayPtr = dataStructure.getDataAs<IArray>(dataPath);
-    types.insert(iArrayPtr->getNumberOfTuples());
+    return ShapeComparison::Different;
   }
-  return types.size() == 1;
+  const auto result = dataStructure.validateNumberOfTuples(dataArrayPaths);
+  return result.valid() ? result.value() : ShapeComparison::Different;
 }
 
 Result<> ConditionalReplaceValueInArray(const std::string& valueAsStr, DataObject& inputDataObject, const IDataArray& conditionalDataArray, bool invertMask)
@@ -424,16 +432,16 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
   const auto* targetAttributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
   if(nullptr != targetAttributeMatrixPtr)
   {
-    numFeatures = targetAttributeMatrixPtr->getNumberOfTuples();
+    numFeatures = RequireTupleCount(targetAttributeMatrixPtr->getNumberOfTuples());
   }
   const auto* targetFeatureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
   if(nullptr != targetFeatureArrayPtr)
   {
-    numFeatures = targetFeatureArrayPtr->getNumberOfTuples();
+    numFeatures = RequireTupleCount(targetFeatureArrayPtr->getNumberOfTuples());
   }
 
   const auto& featureIdsStore = featureIds.getDataStoreRef();
-  if(featureIdsStore.getNumberOfTuples() == 0)
+  if(RequireTupleCount(featureIdsStore.getNumberOfTuples()) == 0)
   {
     return {};
   }
