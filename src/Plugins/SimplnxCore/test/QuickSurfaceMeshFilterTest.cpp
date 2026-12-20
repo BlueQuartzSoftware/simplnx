@@ -165,6 +165,27 @@ void CorrectLegacyExemplarTransferOrder(DataStructure& dataStructure, const Data
     }
   }
 }
+
+DataStructure MakeProblemVoxelInput(const QuickSurfaceMeshInputValues& inputs, const Arguments& filterArgs)
+{
+  auto data = surface_meshing_test::CreateAllBackground();
+  auto& ids = data.getDataRefAs<Int32ArrayType>(inputs.feature_ids_array_path);
+  // Place 16 isolated body diagonals in the first two slices. A single pair can pick the same corner twice by chance.
+  constexpr usize k_Width = surface_meshing_test::k_BoxDim;
+  for(usize y = 0; y + 1 < k_Width; y += 3)
+  {
+    for(usize x = 0; x + 1 < k_Width; x += 3)
+    {
+      ids[y * k_Width + x] = 1;
+      ids[k_Width * k_Width + (y + 1) * k_Width + x + 1] = 2;
+    }
+  }
+  auto preflight = QuickSurfaceMeshFilter{}.preflight(data, filterArgs);
+  SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
+  auto applied = preflight.output_actions.value().applyRegular(data, IDataAction::Mode::Execute);
+  SIMPLNX_RESULT_REQUIRE_VALID(applied);
+  return data;
+}
 } // namespace
 
 TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Image Geometry without a Cell Attribute Matrix", "[SimplnxCore][QuickSurfaceMeshFilter]")
@@ -931,28 +952,9 @@ TEMPLATE_TEST_CASE("SimplnxCore::QuickSurfaceMeshFilter: Independent runs make i
   const auto filterArgs = surface_meshing_test::BuildMesherArgs<QuickSurfaceMeshFilter>(inputs.triangle_geometry_path, inputs.bounding_box_skin_mode, [&](Arguments& args) {
     args.insertOrAssign(QuickSurfaceMeshFilter::k_FixProblemVoxels_Key, std::make_any<bool>(inputs.fix_problem_voxels));
   });
-  auto makeInput = [&] {
-    auto data = surface_meshing_test::CreateAllBackground();
-    auto& ids = data.getDataRefAs<Int32ArrayType>(inputs.feature_ids_array_path);
-    // Place 16 isolated body diagonals in the first two slices. A single pair can pick the same corner twice by chance.
-    constexpr usize k_Width = surface_meshing_test::k_BoxDim;
-    for(usize y = 0; y + 1 < k_Width; y += 3)
-    {
-      for(usize x = 0; x + 1 < k_Width; x += 3)
-      {
-        ids[y * k_Width + x] = 1;
-        ids[k_Width * k_Width + (y + 1) * k_Width + x + 1] = 2;
-      }
-    }
-    auto preflight = QuickSurfaceMeshFilter{}.preflight(data, filterArgs);
-    SIMPLNX_RESULT_REQUIRE_VALID(preflight.output_actions);
-    auto applied = preflight.output_actions.value().applyRegular(data, IDataAction::Mode::Execute);
-    SIMPLNX_RESULT_REQUIRE_VALID(applied);
-    return data;
-  };
 
-  DataStructure first = makeInput();
-  DataStructure second = makeInput();
+  DataStructure first = MakeProblemVoxelInput(inputs, filterArgs);
+  DataStructure second = MakeProblemVoxelInput(inputs, filterArgs);
   const IFilter::MessageHandler handler;
   const std::atomic_bool shouldCancel = false;
   // Preflight checked the cell IDs and its actions created the mesh outputs. The filter constructs each algorithm
