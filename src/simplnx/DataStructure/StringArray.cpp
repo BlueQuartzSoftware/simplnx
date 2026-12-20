@@ -137,7 +137,7 @@ std::shared_ptr<DataObject> StringArray::deepCopy(const DataPath& copyPath, Copy
   std::shared_ptr<StoreType> copiedStore;
   try
   {
-    copiedStore = mode == CopyMode::MetadataOnly ? std::make_unique<EmptyStringStore>(getTupleShape()) : m_Strings->deepCopy("");
+    copiedStore = mode == CopyMode::MetadataOnly ? std::make_unique<EmptyStringStore>(getTupleShape().copyDimensions()) : m_Strings->deepCopy("");
   } catch(const std::bad_alloc&)
   {
     throw;
@@ -257,7 +257,7 @@ bool StringArray::empty() const
   return m_Strings->empty();
 }
 
-ShapeType StringArray::getTupleShape() const
+TupleShapeType StringArray::getTupleShape() const
 {
   return m_Strings->getTupleShape();
 }
@@ -267,9 +267,9 @@ ShapeType StringArray::getComponentShape() const
   return {1};
 }
 
-usize StringArray::getNumberOfTuples() const
+TupleCountType StringArray::getNumberOfTuples() const
 {
-  return size();
+  return m_Strings->getNumberOfTuples();
 }
 
 usize StringArray::getNumberOfComponents() const

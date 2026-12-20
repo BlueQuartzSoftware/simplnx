@@ -1,5 +1,9 @@
+#include "simplnx/Common/TupleShapeType.hpp"
+#include "simplnx/DataStructure/IDataStore.hpp"
 #include "simplnx/DataStructure/ListStore.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
+#include <type_traits>
+#include <utility>
 
 #include <catch2/catch.hpp>
 
@@ -9,6 +13,13 @@
 
 using namespace nx::core;
 
+static_assert(std::is_same_v<decltype(std::declval<const IDataStore&>().getTupleShape()), const TupleShapeType&>);
+static_assert(std::is_same_v<decltype(std::declval<const IDataStore&>().getNumberOfTuples()), TupleCountType>);
+static_assert(std::is_same_v<decltype(std::declval<const AbstractStringStore&>().getTupleShape()), const TupleShapeType&>);
+static_assert(std::is_same_v<decltype(std::declval<const AbstractStringStore&>().getNumberOfTuples()), TupleCountType>);
+static_assert(std::is_same_v<decltype(std::declval<const IListStore&>().getTupleShape()), const TupleShapeType&>);
+static_assert(std::is_same_v<decltype(std::declval<const IListStore&>().getNumberOfTuples()), TupleCountType>);
+
 TEST_CASE("StringStore resize preserves initialized values and rejects impossible lengths", "[simplnx][StoreResizeContracts]")
 {
   StringStore store(std::vector<std::string>{"alpha", "beta"}, ShapeType{2, 1});
@@ -16,16 +27,16 @@ TEST_CASE("StringStore resize preserves initialized values and rejects impossibl
   SECTION("Growth initializes new strings and shrink retains the prefix")
   {
     REQUIRE(store.resizeTuples({2, 2}).valid());
-    REQUIRE(store.getTupleShape() == ShapeType{2, 2});
-    REQUIRE(store.getNumberOfTuples() == 4);
+    REQUIRE(store.getTupleShape().copyDimensions() == ShapeType{2, 2});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 4);
     CHECK(store.getValue(0) == "alpha");
     CHECK(store.getValue(1) == "beta");
     CHECK(store.getValue(2).empty());
     CHECK(store.getValue(3).empty());
 
     REQUIRE(store.resizeTuples({1}).valid());
-    REQUIRE(store.getTupleShape() == ShapeType{1});
-    REQUIRE(store.getNumberOfTuples() == 1);
+    REQUIRE(store.getTupleShape().copyDimensions() == ShapeType{1});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 1);
     CHECK(store.getValue(0) == "alpha");
     REQUIRE(store.resizeTuples({0}).valid());
     REQUIRE(store.empty());
@@ -44,8 +55,8 @@ TEST_CASE("StringStore resize preserves initialized values and rejects impossibl
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -6035);
     CHECK(result.errors().front().message.find("StringStore") != std::string::npos);
-    CHECK(store.getTupleShape() == ShapeType{2, 1});
-    REQUIRE(store.getNumberOfTuples() == 2);
+    CHECK(store.getTupleShape().copyDimensions() == ShapeType{2, 1});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 2);
     CHECK(store.getValue(0) == "alpha");
     CHECK(store.getValue(1) == "beta");
   }
@@ -60,19 +71,19 @@ TEST_CASE("ListStore resize preserves initialized lists and rejects impossible l
   SECTION("Growth initializes empty lists and shrink retains the prefix")
   {
     REQUIRE(store.resizeTuples({2, 2}).valid());
-    REQUIRE(store.getTupleShape() == ShapeType{2, 2});
-    REQUIRE(store.getNumberOfTuples() == 4);
+    REQUIRE(store.getTupleShape().copyDimensions() == ShapeType{2, 2});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 4);
     CHECK(store.getList(0) == std::vector<int32>{7, 9});
     CHECK(store.getList(1) == std::vector<int32>{-4});
     CHECK(store.getList(2).empty());
     CHECK(store.getList(3).empty());
 
     REQUIRE(store.resizeTuples({1}).valid());
-    CHECK(store.getTupleShape() == ShapeType{1});
-    REQUIRE(store.getNumberOfTuples() == 1);
+    CHECK(store.getTupleShape().copyDimensions() == ShapeType{1});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 1);
     CHECK(store.getList(0) == std::vector<int32>{7, 9});
     REQUIRE(store.resizeTuples({0}).valid());
-    REQUIRE(store.getNumberOfTuples() == 0);
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 0);
     REQUIRE(store.resizeTuples({2}).valid());
     CHECK(store.getList(0).empty());
     CHECK(store.getList(1).empty());
@@ -88,8 +99,8 @@ TEST_CASE("ListStore resize preserves initialized lists and rejects impossible l
     REQUIRE(result.errors().size() == 1);
     CHECK(result.errors().front().code == -6035);
     CHECK(result.errors().front().message.find("ListStore") != std::string::npos);
-    CHECK(store.getTupleShape() == ShapeType{2, 1});
-    REQUIRE(store.getNumberOfTuples() == 2);
+    CHECK(store.getTupleShape().copyDimensions() == ShapeType{2, 1});
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 2);
     CHECK(store.getList(0) == std::vector<int32>{7, 9});
     CHECK(store.getList(1) == std::vector<int32>{-4});
   }

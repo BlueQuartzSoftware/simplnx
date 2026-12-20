@@ -119,7 +119,7 @@ public:
    * @brief Returns the number of elements in the internal array.
    * @return usize
    */
-  usize getNumberOfTuples() const override;
+  TupleCountType getNumberOfTuples() const override;
 
   /**
    * @brief Returns the number of components per tuple.
@@ -131,7 +131,7 @@ public:
    * @brief Returns the tuple shape.
    * @return ShapeType The shape of the tuples in the neighbor list
    */
-  ShapeType getTupleShape() const override;
+  TupleShapeType getTupleShape() const override;
 
   /**
    * @brief Returns the component shape.

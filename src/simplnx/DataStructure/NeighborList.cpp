@@ -126,7 +126,7 @@ NeighborList<T>& NeighborList<T>::operator=(const NeighborList<T>& rhs)
     throw std::runtime_error("NeighborList assignment to '" + getName() + "' requires an available destination array path");
   }
   // Tuple count supplies the existing lower-bound estimate without reading any list values.
-  const auto bytes = CalculateStoreCopyBytes(rhs.getTupleShape(), ShapeType{1}, sizeof(T));
+  const auto bytes = CalculateStoreCopyBytes(rhs.getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
   const auto format = array_creation_utilities::ResolveStorageFormat(*destinationPtr, paths.front(), GetDataType<T>(), bytes, "");
   m_Store = rhs.m_Store->deepCopy(format);
   m_IsAllocated = rhs.m_IsAllocated;
@@ -162,12 +162,12 @@ std::shared_ptr<DataObject> NeighborList<T>::deepCopy(const DataPath& copyPath, 
   std::shared_ptr<StoreType> copiedStore;
   if(mode == CopyMode::MetadataOnly)
   {
-    copiedStore = std::make_shared<EmptyListStore<T>>(getTupleShape(), m_Store->isOutOfCore());
+    copiedStore = std::make_shared<EmptyListStore<T>>(getTupleShape().copyDimensions(), m_Store->isOutOfCore());
   }
   else
   {
     // This lower-bound estimate avoids reading lists merely to select destination storage.
-    const auto bytes = CalculateStoreCopyBytes(getTupleShape(), ShapeType{1}, sizeof(T));
+    const auto bytes = CalculateStoreCopyBytes(getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
     const auto format = array_creation_utilities::ResolveStorageFormat(dataStruct, copyPath, GetDataType<T>(), bytes, "");
     copiedStore = m_Store->deepCopy(format);
   }
@@ -199,7 +199,7 @@ int32 NeighborList<T>::eraseTuples(const std::vector<usize>& idxs)
   }
 
   auto indicesSize = static_cast<usize>(idxs.size());
-  if(indicesSize >= getNumberOfTuples())
+  if(indicesSize >= RequireTupleCount(getNumberOfTuples()))
   {
     Result<> resizeResult = resizeTuples(ShapeType{0});
     if(resizeResult.invalid())
@@ -226,7 +226,7 @@ int32 NeighborList<T>::eraseTuples(const std::vector<usize>& idxs)
     return k_MissingCopyDestinationError;
   }
   // Parent order selects the first available path. The estimate does not read list values.
-  const auto bytes = CalculateStoreCopyBytes(getTupleShape(), ShapeType{1}, sizeof(T));
+  const auto bytes = CalculateStoreCopyBytes(getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
   const auto format = array_creation_utilities::ResolveStorageFormat(*destinationPtr, paths.front(), GetDataType<T>(), bytes, "");
   auto copy = m_Store->deepCopy(format);
   Result<> resizeResult = copy->resizeTuples(ShapeType{static_cast<ShapeType::value_type>(arraySize - indicesSize)});
@@ -300,7 +300,7 @@ usize NeighborList<T>::size() const
 template <typename T>
 bool NeighborList<T>::empty() const
 {
-  return getNumberOfTuples() == 0;
+  return RequireTupleCount(getNumberOfTuples()) == 0;
 }
 
 template <typename T>
