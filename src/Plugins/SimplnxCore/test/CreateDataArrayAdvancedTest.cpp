@@ -1,7 +1,9 @@
+#include "SimplnxCore/Filters/Algorithms/InitializeData.hpp"
 #include "SimplnxCore/Filters/CreateDataArrayAdvancedFilter.hpp"
 #include "SimplnxCore/SimplnxCore_test_dirs.hpp"
-#include "simplnx/DataStructure/AttributeMatrix.hpp"
 
+#include "simplnx/Common/TypeTraits.hpp"
+#include "simplnx/DataStructure/AttributeMatrix.hpp"
 #include "simplnx/DataStructure/DataArray.hpp"
 #include "simplnx/Parameters/DynamicTableParameter.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
@@ -560,4 +562,35 @@ TEST_CASE("SimplnxCore::CreateDataArrayAdvanced: Dimension component boundaries 
   SIMPLNX_RESULT_REQUIRE_INVALID(result.output_actions);
   REQUIRE(result.output_actions.errors()[0].code == (value == std::ldexp(1.0, 63) ? -79006 : -79000));
   REQUIRE(result.output_actions.errors()[0].message.find(value == std::ldexp(1.0, 63) ? "preview storage capacity" : "index 0") != std::string::npos);
+}
+
+TEST_CASE("SimplnxCore::CreateDataArrayAdvancedFilter: UInt64 random range across the signed limit", "[SimplnxCore][CreateDataArrayAdvancedFilter]")
+{
+  DataStructure ds;
+  CreateDataArrayAdvancedFilter filter;
+  auto args = filter.getDefaultArguments();
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_NumericType_Key, NumericType::uint64);
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_TupleDims_Key, DynamicTableParameter::ValueType{{128}});
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_DataPath_Key, DataPath({"Values"}));
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_InitType_Key, to_underlying(InitializeType::RangedRandom));
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_UseSeed_Key, true);
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_SeedValue_Key, uint64{5489});
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_InitStartRange_Key, std::string("9223372036854775807"));
+  args.insertOrAssign(CreateDataArrayAdvancedFilter::k_InitEndRange_Key, std::string("9223372036854775808"));
+  auto result = filter.execute(ds, args);
+  SIMPLNX_RESULT_REQUIRE_VALID(result.result);
+  const auto& values = unit_test::GetRequiredData<UInt64ArrayType>(ds, DataPath({"Values"}));
+  constexpr uint64 k_Lower = std::numeric_limits<int64>::max();
+  usize upperCount = 0;
+  for(usize i = 0; i < values.getSize(); i++)
+  {
+    REQUIRE(values[i] >= k_Lower);
+    REQUIRE(values[i] <= k_Lower + 1);
+    if(values[i] == k_Lower + 1)
+    {
+      ++upperCount;
+    }
+  }
+  CHECK(upperCount > 0);
+  CHECK(upperCount < values.getSize());
 }
