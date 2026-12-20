@@ -358,7 +358,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: bounded OOC staging r
   DataStructure dataStructure;
   const DataPath inputPath = rt::BuildImageFromPattern<int32>(dataStructure, k_DimX, k_DimY, k_DimZ, input);
   auto& inputArray = dataStructure.getDataRefAs<DataArray<int32>>(inputPath);
-  auto inputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 0);
+  auto inputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 0);
   Result<> copyFromBufferResult = inputStore->copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
   Result<> setStoreResult = inputArray.setDataStore(inputStore);
@@ -366,7 +366,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: bounded OOC staging r
 
   const DataPath outputPath({"Image Geometry", "CellData", "Output"});
   const auto& cellAttributeMatrix = dataStructure.getDataRefAs<AttributeMatrix>(outputPath.getParent());
-  auto outputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 0);
+  auto outputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 0);
   auto* outputArrayPtr = DataArray<int32>::Create(dataStructure, outputPath.getTargetName(), outputStore, cellAttributeMatrix.getId());
   REQUIRE(outputArrayPtr != nullptr);
 
@@ -408,7 +408,8 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: resident spans avoid 
   DataStructure dataStructure;
   const DataPath inputPath = rt::BuildImageFromPattern<int32>(dataStructure, k_DimX, k_DimY, k_DimZ, input);
   auto& inputArray = dataStructure.getDataRefAs<DataArray<int32>>(inputPath);
-  auto inputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 0, std::nullopt, IDataStore::StoreType::InMemory);
+  auto inputStore =
+      std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 0, std::nullopt, IDataStore::StoreType::InMemory);
   Result<> copyFromBufferResult = inputStore->copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
   Result<> setStoreResult = inputArray.setDataStore(inputStore);
@@ -416,7 +417,8 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: resident spans avoid 
 
   const DataPath outputPath({"Image Geometry", "CellData", "Output"});
   const auto& cellAttributeMatrix = dataStructure.getDataRefAs<AttributeMatrix>(outputPath.getParent());
-  auto outputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 73, std::nullopt, IDataStore::StoreType::InMemory);
+  auto outputStore =
+      std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 73, std::nullopt, IDataStore::StoreType::InMemory);
   auto* outputArrayPtr = DataArray<int32>::Create(dataStructure, outputPath.getTargetName(), outputStore, cellAttributeMatrix.getId());
   REQUIRE(outputArrayPtr != nullptr);
 
@@ -462,7 +464,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: an undersized OOC wor
   const std::vector<int32> input = MakeLabeledField<int32>(k_DimX, k_DimY, k_DimZ);
   const DataPath inputPath = rt::BuildImageFromPattern<int32>(dataStructure, k_DimX, k_DimY, k_DimZ, input);
   auto& inputArray = dataStructure.getDataRefAs<DataArray<int32>>(inputPath);
-  auto inputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 0);
+  auto inputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 0);
   Result<> copyFromBufferResult = inputStore->copyFromBuffer(0, nonstd::span<const int32>(input.data(), input.size()));
   SIMPLNX_RESULT_REQUIRE_VALID(copyFromBufferResult);
   Result<> setStoreResult = inputArray.setDataStore(inputStore);
@@ -470,7 +472,7 @@ TEST_CASE("NXImageProcessing::RelabelComponentImageFilter: an undersized OOC wor
 
   const DataPath outputPath({"Image Geometry", "CellData", "Output"});
   const auto& cellAttributeMatrix = dataStructure.getDataRefAs<AttributeMatrix>(outputPath.getParent());
-  auto outputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape(), inputArray.getComponentShape(), 73);
+  auto outputStore = std::make_shared<RelabelTransferCountingStore<int32>>(inputArray.getTupleShape().copyDimensions(), inputArray.getComponentShape(), 73);
   auto* outputArrayPtr = DataArray<int32>::Create(dataStructure, outputPath.getTargetName(), outputStore, cellAttributeMatrix.getId());
   REQUIRE(outputArrayPtr != nullptr);
 

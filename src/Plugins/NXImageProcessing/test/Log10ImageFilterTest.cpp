@@ -52,7 +52,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: integer values produce 
   const Float64ArrayType* logarithmsPtr = nullptr;
   REQUIRE_NOTHROW(logarithmsPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
   REQUIRE(logarithmsPtr->getDataType() == DataType::float64);
-  REQUIRE(logarithmsPtr->getTupleShape() == ShapeType{1, 1, values.size()});
+  REQUIRE(logarithmsPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, values.size()});
   REQUIRE(logarithmsPtr->getComponentShape() == ShapeType{1});
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
@@ -87,7 +87,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: floating input retains 
   const DataArray<TestType>* logarithmsPtr = nullptr;
   REQUIRE_NOTHROW(logarithmsPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
   REQUIRE(logarithmsPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(logarithmsPtr->getTupleShape() == ShapeType{1, 1, 10});
+  REQUIRE(logarithmsPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 10});
   REQUIRE(logarithmsPtr->getComponentShape() == ShapeType{1});
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
@@ -121,7 +121,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::Log10ImageFilter: positive floating bound
   const DataArray<TestType>* logarithmsPtr = nullptr;
   REQUIRE_NOTHROW(logarithmsPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(output));
   REQUIRE(logarithmsPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(logarithmsPtr->getTupleShape() == ShapeType{1, 1, 6});
+  REQUIRE(logarithmsPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 6});
   REQUIRE(logarithmsPtr->getComponentShape() == ShapeType{1});
   REQUIRE(logarithmsPtr->getStoreType() == IDataStore::StoreType::InMemory);
   const auto& store = logarithmsPtr->getDataStoreRef();
@@ -169,7 +169,7 @@ TEST_CASE("NXImageProcessing::Log10ImageFilter: promoted output preserves tuples
   const auto output = ip_test::RunMappedPointwiseFilter<Log10ImageFilter>(dataStructure, input, DataType::float64, tupleShape, componentShape);
   const Float64ArrayType* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<Float64ArrayType>(output));
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   const auto& store = outputArrayPtr->getDataStoreRef();
   REQUIRE(store.getValue(0) == 0.0);

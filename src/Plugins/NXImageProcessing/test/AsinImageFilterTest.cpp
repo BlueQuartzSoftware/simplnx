@@ -38,7 +38,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer one produces flo
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 1});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 1});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
@@ -67,7 +67,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: integer endpoints and in
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, inputValues.size()});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, inputValues.size()});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));
@@ -95,7 +95,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: floating input retains t
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 11});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 11});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
@@ -128,7 +128,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::AsinImageFilter: adjacent domain boundari
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == GetDataType<TestType>());
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 4});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 4});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const DataArray<TestType>* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
@@ -163,7 +163,7 @@ TEST_CASE("NXImageProcessing::AsinImageFilter: mapped multi-component output pre
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{2, 2, 2});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{2, 2, 2});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{2});
   const Float32ArrayType* anglesPtr = nullptr;
   REQUIRE_NOTHROW(anglesPtr = &dataStructure.getDataRefAs<Float32ArrayType>(outputPath));

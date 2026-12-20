@@ -94,9 +94,9 @@ void RequireThresholdMask(const DataStructure& dataStructure, const DataPath& in
   const DataPath outputPath = inputPath.replaceName("Output");
   REQUIRE_NOTHROW(outputPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputPtr->getDataType() == DataType::uint8);
-  REQUIRE(outputPtr->getTupleShape() == inputPtr->getTupleShape());
+  REQUIRE(outputPtr->getTupleShape().copyDimensions() == inputPtr->getTupleShape().copyDimensions());
   REQUIRE(outputPtr->getComponentShape() == ShapeType{1});
-  REQUIRE(outputPtr->getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(outputPtr->getNumberOfTuples()) == expected.size());
   const UInt8ArrayType* maskPtr = nullptr;
   REQUIRE_NOTHROW(maskPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
   std::vector<uint8> actual(expected.size());
@@ -126,7 +126,7 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: in
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == DataType::uint8);
-  REQUIRE(outputArrayPtr->getTupleShape() == ShapeType{1, 1, 2});
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 2});
   REQUIRE(outputArrayPtr->getComponentShape() == ShapeType{1});
   const UInt8ArrayType* maskPtr = nullptr;
   REQUIRE_NOTHROW(maskPtr = &dataStructure.getDataRefAs<UInt8ArrayType>(outputPath));
@@ -503,9 +503,9 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: co
   const IDataArray* inputArrayPtr = nullptr;
   REQUIRE_NOTHROW(inputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(inputPath));
   REQUIRE(inputArrayPtr->getDataType() == DataType::float32);
-  REQUIRE(inputArrayPtr->getTupleShape() == ShapeType{64, 64, 64});
+  REQUIRE(inputArrayPtr->getTupleShape().copyDimensions() == ShapeType{64, 64, 64});
   REQUIRE(inputArrayPtr->getComponentShape() == ShapeType{1});
-  REQUIRE(inputArrayPtr->getNumberOfTuples() == 262144);
+  REQUIRE(RequireTupleCount(inputArrayPtr->getNumberOfTuples()) == 262144);
   const Float32ArrayType* inputPtr = nullptr;
   REQUIRE_NOTHROW(inputPtr = &dataStructure.getDataRefAs<Float32ArrayType>(inputPath));
 
@@ -513,15 +513,15 @@ TEST_CASE("NXImageProcessing::ThresholdMaximumConnectedComponentsImageFilter: co
   constexpr float32 k_LegacyThreshold = 24164.05859375F;
   constexpr float32 k_CorrectedThreshold = 24166.107421875F;
   constexpr float32 k_UpperBoundary = 65536.0F;
-  std::vector<uint8> legacyMask(inputPtr->getNumberOfTuples());
-  std::vector<uint8> correctedMask(inputPtr->getNumberOfTuples());
+  std::vector<uint8> legacyMask(RequireTupleCount(inputPtr->getNumberOfTuples()));
+  std::vector<uint8> correctedMask(RequireTupleCount(inputPtr->getNumberOfTuples()));
   usize legacyForeground = 0;
   usize correctedForeground = 0;
   usize changedPixels = 0;
   bool allFinite = true;
   float32 minimum = std::numeric_limits<float32>::max();
   float32 maximum = std::numeric_limits<float32>::lowest();
-  for(usize index = 0; index < inputPtr->getNumberOfTuples(); ++index)
+  for(usize index = 0; index < RequireTupleCount(inputPtr->getNumberOfTuples()); ++index)
   {
     const float32 value = inputPtr->getValue(index);
     allFinite = allFinite && std::isfinite(value);

@@ -258,19 +258,19 @@ IFilter::PreflightResult WriteImageFilter::preflightImpl(const DataStructure& da
     if(useMask)
     {
       auto tupleValidityCheck = dataStructure.validateNumberOfTuples({imageArrayPath, maskArrayPath});
-      if(!tupleValidityCheck)
+      if(tupleValidityCheck.invalid())
       {
-        return {.output_actions = MakeErrorResult<OutputActions>(-27013, fmt::format("The input array and mask array must have equal tuple counts.\n{}", tupleValidityCheck.error()))};
+        return {.output_actions = MakeErrorResult<OutputActions>(-27013, fmt::format("The input array and mask array must have equal tuple counts.\n{}", tupleValidityCheck.errors().front().message))};
       }
     }
   }
 
   const IDataStore& imageArrayStore = imageArray.getIDataStoreRef();
 
-  if(!nx::core::DoDimensionsMatch(imageArrayStore, imageGeom))
+  if(imageArrayStore.getNumberOfTuples().has_value() && !nx::core::DoDimensionsMatch(imageArrayStore, imageGeom))
   {
     return {.output_actions = MakeErrorResult<OutputActions>(-25600, fmt::format("Image array '{}' dimensions ({}) do not match image geometry '{}' dimensions ({}).", imageArrayPath.toString(),
-                                                                                 string_utilities::FormatTupleShape3D(imageArray.getTupleShape()), imageGeomPath.toString(),
+                                                                                 string_utilities::FormatTupleShape3D(imageArrayStore.getTupleShape().requireDimensions()), imageGeomPath.toString(),
                                                                                  string_utilities::FormatDimensions3D(imageGeom.getDimensions())))};
   }
 

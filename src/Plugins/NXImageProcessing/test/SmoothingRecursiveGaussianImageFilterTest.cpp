@@ -88,7 +88,7 @@ void RequireSmoothingInput(const DataStructure& dataStructure, const DataPath& i
 
   REQUIRE(inputArrayPtr->getDataType() == DataType::float32);
 
-  REQUIRE(inputArrayPtr->getTupleShape() == ShapeType{dimZ, 4, 4});
+  REQUIRE(inputArrayPtr->getTupleShape().copyDimensions() == ShapeType{dimZ, 4, 4});
 
   REQUIRE(inputArrayPtr->getComponentShape() == ShapeType{1});
   unit_test::CheckArraysInheritTupleDims(dataStructure);
@@ -743,7 +743,7 @@ TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: pipeline va
   auto* rectGridPtr = RectGridGeom::Create(dataStructure, rectPath.getTargetName());
   REQUIRE(rectGridPtr != nullptr);
   rectGridPtr->setDimensions(dimensions);
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", cellShape, rectGridPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(cellShape), rectGridPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   rectGridPtr->setCellData(*cellDataPtr);
   const std::array<std::string, 3> boundNames{"X Bounds", "Y Bounds", "Z Bounds"};
@@ -844,7 +844,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: co
   REQUIRE(actionPtr != nullptr);
   REQUIRE(actionPtr->path() == inputPath.replaceName("Output"));
   REQUIRE(actionPtr->type() == GetDataType<TestType>());
-  REQUIRE(actionPtr->dims() == ShapeType{dimZ, 4, 4});
+  REQUIRE(actionPtr->dims().requireDimensions() == ShapeType{dimZ, 4, 4});
   REQUIRE(actionPtr->componentDims() == ShapeType{1});
   const auto executed = algorithmScope.executeFilter(filter, dataStructure, args);
   SIMPLNX_RESULT_REQUIRE_VALID(executed.result);
@@ -861,7 +861,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::SmoothingRecursiveGaussianImageFilter: co
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<IDataArray>(outputPath));
   const auto& output = dataStructure.getDataRefAs<IDataArray>(outputPath);
   REQUIRE(output.getDataType() == GetDataType<TestType>());
-  REQUIRE(output.getTupleShape() == ShapeType{dimZ, 4, 4});
+  REQUIRE(output.getTupleShape().copyDimensions() == ShapeType{dimZ, 4, 4});
   REQUIRE(output.getComponentShape() == ShapeType{1});
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<DataArray<TestType>>(outputPath));
   const auto& values = dataStructure.getDataRefAs<DataArray<TestType>>(outputPath).getDataStoreRef();

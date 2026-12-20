@@ -114,7 +114,7 @@ TEST_CASE("NXImageProcessing::ApproximateSignedDistanceMapImageFilter: preflight
     DataStructure dataStructure;
     const DataPath inputPath = rt::BuildImageFromPattern<int32>(dataStructure, 6, 6, 1, std::vector<int32>(36, 0));
     const auto& geom = dataStructure.getDataRefAs<ImageGeom>(inputPath.getParent().getParent());
-    auto* wrongAmPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", {35}, geom.getId());
+    auto* wrongAmPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", TupleShapeType({35}), geom.getId());
     const DataPath wrongPath({"Image Geometry", "WrongCellData", "Short"});
     auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, wrongPath, {35}, {1});
     DataArray<int32>::Create(dataStructure, "Short", store, wrongAmPtr->getId());

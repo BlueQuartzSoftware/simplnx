@@ -340,7 +340,7 @@ TEST_CASE("NXImageProcessing::SignedMaurerDistanceMapImageFilter: preflight reje
   {
     const DataPath path({"Image Geometry", "WrongCellData", "Short"});
     const auto& imageGeom = dataStructure.getDataRefAs<ImageGeom>(geomPath);
-    auto* wrongCellDataPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", {35}, imageGeom.getId());
+    auto* wrongCellDataPtr = AttributeMatrix::Create(dataStructure, "WrongCellData", TupleShapeType({35}), imageGeom.getId());
     REQUIRE(wrongCellDataPtr != nullptr);
     auto store = data_store_utilities::CreateDataStore<int32>(dataStructure, path, {35}, {1});
     DataArray<int32>::Create(dataStructure, "Short", store, wrongCellDataPtr->getId());

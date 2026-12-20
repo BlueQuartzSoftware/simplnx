@@ -102,7 +102,7 @@ TEMPLATE_TEST_CASE("NXImageProcessing::HMinimaImageFilter: zero Height preserves
   const auto* actionPtr = dynamic_cast<const CreateArrayAction*>(preflightResult.output_actions.value().actions.front().get());
   REQUIRE(actionPtr != nullptr);
   REQUIRE(actionPtr->type() == GetDataType<TestType>());
-  REQUIRE(actionPtr->dims() == ShapeType{1, 2, 3});
+  REQUIRE(actionPtr->dims().requireDimensions() == ShapeType{1, 2, 3});
   REQUIRE(actionPtr->componentDims() == ShapeType{1});
 
   const auto executeResult = algorithmTestScope.executeFilter(filter, dataStructure, args);

@@ -77,7 +77,7 @@ struct MorphologicalReconstructionExecuteFn
     {
       // Marker scratch inherits the input's storage format (out-of-core input -> out-of-core scratch), keeping the
       // whole filter memory-bounded through the streamed sweep path.
-      markerStore = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+      markerStore = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
       if(auto markerResult = BuildReconstructionMarker<T>(inStore, *markerStore, dims, marker_kind, height, should_cancel); markerResult.invalid())
       {
         return markerResult;
@@ -201,7 +201,7 @@ struct ReconstructionOpenCloseExecuteFn
     const ReconstructOp reconOp = (first_op == MorphOp::Erode) ? ReconstructOp::Dilation : ReconstructOp::Erosion;
 
     // Step 1: grayscale erode (Opening) / dilate (Closing) into an OOC-inheriting scratch.
-    auto morph = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto morph = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     if(Result<> r = ApplyMorphology<T>(inStore, *morph, dims, se, first_op, inArray, outArray, should_cancel, message_handler); r.invalid())
     {
       return r;
@@ -215,7 +215,7 @@ struct ReconstructionOpenCloseExecuteFn
 
     // PreserveIntensities: reconstruct into a scratch, re-seed the original input where the first reconstruction was
     // a fixpoint of the morphology result, then reconstruct that marker into the output.
-    auto recon = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto recon = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     if(Result<> r = ApplyMorphologicalReconstruction<T>(*morph, inStore, *recon, dims, reconOp, fully_connected, inArray, outArray, should_cancel, message_handler); r.invalid())
     {
       return r;
@@ -271,7 +271,7 @@ struct BinaryReconstructionOpeningExecuteFn
     }
 
     // Binary erosion into an OOC-inheriting scratch. boundaryToForeground=true matches ITK's internal BinaryErode.
-    auto erode = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape(), std::vector<usize>{1}, IDataAction::Mode::Execute);
+    auto erode = data_store_utilities::CreateDataStoreWithFormat<T>(inArray.getDataFormat(), inArray.getTupleShape().copyDimensions(), std::vector<usize>{1}, IDataAction::Mode::Execute);
     if(Result<> r = ApplyBinaryMorphology<T>(inStore, *erode, dims, se, MorphOp::Erode, foregroundT, backgroundT, /*boundaryToForeground=*/true, inArray, outArray, should_cancel, message_handler);
        r.invalid())
     {

@@ -97,10 +97,12 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
 
   const auto& markerArray = dataStructure.getDataRefAs<IDataArray>(markerArrayPath);
   const DataType markerType = markerArray.getDataType();
-  if(markerArray.getNumberOfTuples() != inputArray.getNumberOfTuples())
+  const auto markerArrayCount = markerArray.getNumberOfTuples();
+  const auto inputArrayCount = inputArray.getNumberOfTuples();
+  if(markerArrayCount.has_value() && inputArrayCount.has_value() && markerArrayCount->value != inputArrayCount->value)
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(
-                -8602, fmt::format("Marker array tuple count ({}) does not match input array tuple count ({}).", markerArray.getNumberOfTuples(), inputArray.getNumberOfTuples()))};
+    return {.output_actions =
+                MakeErrorResult<OutputActions>(-8602, fmt::format("Marker array tuple count ({}) does not match input array tuple count ({}).", markerArrayCount->value, inputArrayCount->value))};
   }
 
   // Check that the grayscale array matches the geometry. The actual output action below uses the marker element type.
@@ -124,9 +126,9 @@ IFilter::PreflightResult MorphologicalWatershedFromMarkersImageFilter::preflight
                                       selectedInputArray.toString()))};
     }
   }
-  else
+  else if(inputArrayCount.has_value())
   {
-    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArray.getNumberOfTuples(), /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
+    memoryCheck = image_processing::ValidateWatershedFitsInMemory(inputArray.getDataType(), inputArrayCount->value, /*inputIsOutOfCore=*/false, /*errorCode=*/-79041,
                                                                   /*warningCode=*/-79043);
   }
   if(memoryCheck.invalid())

@@ -51,7 +51,7 @@ std::vector<T> Read(DataStructure& dataStructure, const DataPath& path, const Sh
   const DataArray<T>* arrayPtr = nullptr;
   REQUIRE_NOTHROW(arrayPtr = &dataStructure.getDataRefAs<DataArray<T>>(path));
   REQUIRE(arrayPtr->getDataType() == GetDataType<T>());
-  REQUIRE(arrayPtr->getTupleShape() == shape);
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == shape);
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   scope.requireExpectedStore(*arrayPtr);
   const auto& store = arrayPtr->getDataStoreRef();

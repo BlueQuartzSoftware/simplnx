@@ -342,7 +342,7 @@ IFilter::PreflightResult ReadMhaFileFilter::preflightImpl(const DataStructure& d
     resultOutputActions.value().appendAction(std::move(createGeomAction));
   }
 
-  const std::vector<usize> tupleDims = {dims[2], dims[1], dims[0]};
+  const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
   const std::vector<usize> componentDims = {md.component_count};
   const DataPath dataArrayPath = pImageGeomPath.createChildPath(pCellAttrMatName).createChildPath(pImageDataArrayName);
   {
@@ -367,7 +367,7 @@ IFilter::PreflightResult ReadMhaFileFilter::preflightImpl(const DataStructure& d
 
     if(pSaveTransformation)
     {
-      auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, std::vector<usize>{1}, std::vector<usize>{16}, pTransformationMatrixPath);
+      auto createArrayAction = std::make_unique<CreateArrayAction>(DataType::float32, TupleShapeType({1}), std::vector<usize>{16}, pTransformationMatrixPath);
       resultOutputActions.value().appendAction(std::move(createArrayAction));
     }
 

@@ -33,7 +33,7 @@ TEST_CASE("NXImageProcessing::NormalizeImage component contract", "[NXImageProce
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({3, 1, 1});
   const ShapeType tupleShape{1, 1, 3};
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", tupleShape, imagePtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType::FromStorage(tupleShape), imagePtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imagePtr->setCellData(*cellDataPtr);
 
@@ -43,7 +43,7 @@ TEST_CASE("NXImageProcessing::NormalizeImage component contract", "[NXImageProce
   auto* inputPtr = Float32ArrayType::Create(dataStructure, "Input", store, cellDataPtr->getId());
   REQUIRE(inputPtr != nullptr);
   REQUIRE(imagePtr->getNumberOfCells() == 3);
-  REQUIRE(inputPtr->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(inputPtr->getNumberOfTuples()) == 3);
   REQUIRE(inputPtr->getNumberOfComponents() == components);
 
   const NormalizeImageFilter filter;
@@ -125,7 +125,7 @@ TEST_CASE("NXImageProcessing::NormalizeImage: rejects nonnumeric input arrays", 
   auto* imagePtr = ImageGeom::Create(dataStructure, "Image");
   REQUIRE(imagePtr != nullptr);
   imagePtr->setDimensions({2, 1, 1});
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imagePtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 2}), imagePtr->getId());
   REQUIRE(cellsPtr != nullptr);
   imagePtr->setCellData(*cellsPtr);
   REQUIRE(StringArray::CreateWithValues(dataStructure, "Input", {2}, {"one", "two"}) != nullptr);

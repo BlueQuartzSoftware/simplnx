@@ -101,7 +101,7 @@ DataPath RunSquareWithType(DataStructure& dataStructure, const DataPath& inputPa
   const IDataArray* outputArrayPtr = nullptr;
   REQUIRE_NOTHROW(outputArrayPtr = &dataStructure.getDataRefAs<IDataArray>(outputPath));
   REQUIRE(outputArrayPtr->getDataType() == expectedType);
-  REQUIRE(outputArrayPtr->getTupleShape() == tupleShape);
+  REQUIRE(outputArrayPtr->getTupleShape().copyDimensions() == tupleShape);
   REQUIRE(outputArrayPtr->getComponentShape() == componentShape);
   return outputPath;
 }
@@ -452,7 +452,7 @@ void CheckPixels(const DataStructure& dataStructure, const DataPath& path, const
 {
   const auto* arrayPtr = dataStructure.getDataAs<DataArray<T>>(path);
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{1, 1, 4});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{1, 1, 4});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   checkStore(*arrayPtr, reopenedFile);
   std::vector<T> pixels(arrayPtr->getSize());

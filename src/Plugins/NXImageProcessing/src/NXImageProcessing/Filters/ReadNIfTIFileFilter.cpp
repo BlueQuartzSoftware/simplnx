@@ -294,7 +294,7 @@ IFilter::PreflightResult ReadNIfTIFileFilter::preflightImpl(const DataStructure&
   }
 
   // DataArray tuple dims mirror the reversed image dims (z, y, x)
-  const std::vector<usize> tupleDims = {dims[2], dims[1], dims[0]};
+  const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
   const std::vector<usize> componentDims = {md.component_count};
   const DataPath dataArrayPath = pImageGeomPath.createChildPath(pCellAttrMatName).createChildPath(pImageDataArrayName);
   {

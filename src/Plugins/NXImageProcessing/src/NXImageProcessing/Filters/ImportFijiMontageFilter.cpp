@@ -49,7 +49,7 @@ namespace
 class CreateMontageGrayscaleArrayAction : public CreateArrayAction
 {
 public:
-  CreateMontageGrayscaleArrayAction(const std::vector<usize>& tupleDims, usize fileComponentCount, const DataPath& arrayPath)
+  CreateMontageGrayscaleArrayAction(const TupleShapeType& tupleDims, usize fileComponentCount, const DataPath& arrayPath)
   : CreateArrayAction(DataType::uint8, tupleDims, {1}, arrayPath)
   , m_FileComponentCount(fileComponentCount)
   {
@@ -310,8 +310,8 @@ IFilter::PreflightResult ImportFijiMontageFilter::preflightImpl(const DataStruct
 
     const TilePaths paths = MakeTilePaths(tile, parentDataGroup, dataGroupName, cellAmName, imageArrayName);
 
-    const std::vector<usize> geomDims = {md.width, md.height, 1};       // X, Y, Z
-    const std::vector<usize> arrayTupleDims = {1, md.height, md.width}; // Z, Y, X
+    const std::vector<usize> geomDims = {md.width, md.height, 1};  // X, Y, Z
+    const TupleShapeType arrayTupleDims({1, md.height, md.width}); // Z, Y, X
     const std::vector<usize> componentDims = {md.num_components};
     const std::vector<float32> originVec = {tile.origin[0], tile.origin[1], tile.origin[2]};
     const std::vector<float32> spacingVec = {1.0f, 1.0f, 1.0f};
@@ -407,7 +407,7 @@ Result<> ImportFijiMontageFilter::executeImpl(DataStructure& dataStructure, cons
       const auto& failedArray = dataStructure.getDataRefAs<IDataArray>(paths.array_path);
       if(convertToGrayScale && IsGrayscaleConvertible(failedArray.getDataType(), failedArray.getNumberOfComponents()))
       {
-        const ShapeType tupleShape = failedArray.getIDataStoreRef().getTupleShape();
+        const TupleShapeType tupleShape = failedArray.getIDataStoreRef().getTupleShape();
         const DeleteDataAction deleteAction(paths.array_path);
         auto deleteResult = deleteAction.apply(dataStructure, IDataAction::Mode::Execute);
         if(deleteResult.invalid())

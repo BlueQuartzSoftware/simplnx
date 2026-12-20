@@ -199,7 +199,7 @@ IFilter::PreflightResult ReadZeissTxmFileFilter::preflightImpl(const DataStructu
 
   // Create the input data array
   const DataPath dap = pNewImageGeometryPathValue.createChildPath(pCellAttributeMatrixNameValue).createChildPath(pDensityArrayNameValue);
-  CreateImageGeometryAction::DimensionType revDims = {dims[2], dims[1], dims[0]};
+  TupleShapeType revDims({dims[2], dims[1], dims[0]});
 
   if(metadata.data_type == ZeissTxmDataType::FLOAT_TYPE)
   {
@@ -250,7 +250,7 @@ IFilter::PreflightResult ReadZeissTxmFileFilter::preflightImpl(const DataStructu
   resultOutputActions.value().appendAction(std::move(createImageGeometryAction));
 
   // Create the input data array
-  revDims = {dims[2], dims[1], dims[0]};
+  revDims = TupleShapeType({dims[2], dims[1], dims[0]});
 
   if(metadata.data_type == ZeissTxmDataType::FLOAT_TYPE)
   {

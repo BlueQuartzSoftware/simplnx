@@ -304,8 +304,8 @@ Result<> ExecuteImportImageStack(DataStructure& dataStructure, const DataPath& o
 // source to output pixel widths gives an integer oracle for the source pixel containing each center.
 void CheckResampledStack(const UInt8ArrayType& source, const UInt8ArrayType& output, usize stepNumerator, usize stepDenominator, bool flipAboutX)
 {
-  const auto src = source.getTupleShape();
-  const auto dest = output.getTupleShape();
+  const auto src = source.getTupleShape().copyDimensions();
+  const auto dest = output.getTupleShape().copyDimensions();
   REQUIRE(src.size() == 3);
   REQUIRE(dest.size() == 3);
   REQUIRE(src[0] == dest[0]);
@@ -1397,7 +1397,7 @@ void CheckNestedImageStack(NestedImageStackResampling resampling, const SizeVec3
   const auto& geometry = unit_test::GetRequiredData<ImageGeom>(dataStructure, geometryPath);
   const auto& image = unit_test::GetRequiredData<UInt8ArrayType>(dataStructure, imagePath);
   REQUIRE((geometry.getDimensions() == expectedDimensions));
-  REQUIRE((image.getTupleShape() == ShapeType{2, expectedDimensions[1], expectedDimensions[0]}));
+  REQUIRE((image.getTupleShape().copyDimensions() == ShapeType{2, expectedDimensions[1], expectedDimensions[0]}));
   REQUIRE((image.getNumberOfComponents() == 1));
   if(requireDiskStore)
   {
@@ -1526,7 +1526,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::MultiPage_FirstPagePerFile",
   // (b) Each slice equals the FIRST page of the corresponding file.
   const DataPath dataPath = geomPath.createChildPath(constants::k_CellDataWithSpaces).createChildPath(k_ImageDataName);
   const auto& store = dataStructure.getDataRefAs<UInt8ArrayType>(dataPath).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == k_SliceElems * k_NumFiles);
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == k_SliceElems * k_NumFiles);
   for(usize f = 0; f < k_NumFiles; ++f)
   {
     for(usize i = 0; i < k_SliceElems; ++i)
@@ -1632,7 +1632,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::MixedSliceDataTypes", "[NXIm
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result);
     const auto& store = dataStructure.getDataRefAs<UInt16ArrayType>(k_ImageDataPath).getDataStoreRef();
-    REQUIRE(store.getNumberOfTuples() == 8);
+    REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 8);
     // Read Image's normalized conversion gives 10 * (65535 / 255) = 2570;
     // uint16(1000) remains 1000 when the source and destination types match.
     for(usize slice = 0; slice < 2; ++slice)
@@ -1745,7 +1745,7 @@ TEST_CASE("NXImageProcessing::ReadImageStackFilter::Crop_Physical_Z_MaxAtBound",
   VerifyGeometryDimensions(dataStructure, k_ImageGeomPath, 3, 2, 3 - firstSlice);
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt8ArrayType>(k_ImageDataPath));
   const auto& store = dataStructure.getDataRefAs<UInt8ArrayType>(k_ImageDataPath).getDataStoreRef();
-  REQUIRE(store.getNumberOfTuples() == 6 * (3 - firstSlice));
+  REQUIRE(RequireTupleCount(store.getNumberOfTuples()) == 6 * (3 - firstSlice));
   for(usize sliceIdx = 0; sliceIdx < 3 - firstSlice; ++sliceIdx)
   {
     for(usize pixelIdx = 0; pixelIdx < 6; ++pixelIdx)
@@ -2000,7 +2000,7 @@ void CheckResamplingDomainStack(const DataStructure& ds, const SizeVec3Type& dim
   REQUIRE_NOTHROW(ds.getDataRefAs<UInt8ArrayType>(DataPath({"Stack", "Cell Data", "Pixels"})));
   const auto& pixels = ds.getDataRefAs<UInt8ArrayType>(DataPath({"Stack", "Cell Data", "Pixels"}));
   CHECK(pixels.getNumberOfComponents() == 1);
-  REQUIRE(pixels.getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(pixels.getNumberOfTuples()) == expected.size());
   for(usize index = 0; index < expected.size(); ++index)
   {
     CHECK(pixels[index] == expected[index]);
