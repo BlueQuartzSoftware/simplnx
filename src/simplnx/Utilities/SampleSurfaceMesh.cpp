@@ -11,7 +11,9 @@
 #include <nonstd/span.hpp>
 
 #include <chrono>
+#include <limits>
 #include <memory>
+#include <utility>
 
 using namespace nx::core;
 
@@ -34,19 +36,19 @@ struct FeatureBoundingVolume
  * @class SliceSampleSurfaceMeshImpl
  * @brief Assigns one slice of sample points to the first enclosing feature.
  * @tparam OutputT Specifies the output feature-ID type.
- * @tparam FaceLabelsT Specifies the face-label type.
+ * @tparam FaceIndexT Stores triangle indices independently of the face labels.
  *
  * Parallel ranges read immutable face lists and bounding data. They write
  * different slice-output positions. Triangle geometry reads use the concrete
  * store contract described by SampleSurfaceMesh.
  */
-template <typename OutputT, typename FaceLabelsT>
+template <typename OutputT, typename FaceIndexT>
 class SliceSampleSurfaceMeshImpl
 {
 public:
-  SliceSampleSurfaceMeshImpl(const TriangleGeom& faces, const std::vector<std::vector<FaceLabelsT>>& faceLists, const std::vector<BoundingBox3DfType>& faceBBs,
+  SliceSampleSurfaceMeshImpl(const TriangleGeom& faces, const std::vector<std::vector<FaceIndexT>>& faceLists, const std::vector<BoundingBox3DfType>& faceBBs,
                              const std::vector<FeatureBoundingVolume>& featureBounds, const std::vector<FloatVec3Type>& slicePoints, nonstd::span<OutputT> sliceOutput,
-                             const std::atomic_bool& shouldCancel, std::atomic_bool& overflowHit)
+                             const std::atomic_bool& shouldCancel)
   : m_Faces(faces)
   , m_FaceLists(faceLists)
   , m_FaceBBs(faceBBs)
@@ -54,7 +56,6 @@ public:
   , m_SlicePoints(slicePoints)
   , m_SliceOutput(sliceOutput)
   , m_ShouldCancel(shouldCancel)
-  , m_OverflowHit(overflowHit)
   {
   }
   ~SliceSampleSurfaceMeshImpl() = default;
@@ -75,7 +76,7 @@ public:
     {
       // One point can require a test against every feature. Check cancellation
       // per point to bound response latency during this expensive inner work.
-      if(m_ShouldCancel || m_OverflowHit)
+      if(m_ShouldCancel)
       {
         return;
       }
@@ -98,13 +99,12 @@ public:
 
 private:
   const TriangleGeom& m_Faces;
-  const std::vector<std::vector<FaceLabelsT>>& m_FaceLists;
+  const std::vector<std::vector<FaceIndexT>>& m_FaceLists;
   const std::vector<BoundingBox3DfType>& m_FaceBBs;
   const std::vector<FeatureBoundingVolume>& m_FeatureBounds;
   const std::vector<FloatVec3Type>& m_SlicePoints;
   nonstd::span<OutputT> m_SliceOutput;
   const std::atomic_bool& m_ShouldCancel;
-  std::atomic_bool& m_OverflowHit;
 };
 
 /**
@@ -113,10 +113,12 @@ private:
  */
 struct SampleSlicesFunctor
 {
+  DataType face_label_type;
+
   /**
    * @brief Generates, tests, and writes all sampling-grid slices.
    * @tparam OutputT Specifies the output feature-ID type.
-   * @tparam FaceLabelsT Specifies the face-label type.
+   * @tparam FaceIndexT Stores triangle indices independently of the face labels.
    * @param algorithm Supplies grid dimensions and serial slice-point generation.
    * @param triangleGeom Supplies the surface geometry.
    * @param faceLists Maps each feature to triangle indices.
@@ -127,20 +129,15 @@ struct SampleSlicesFunctor
    * @param messageHandler Reports progress.
    * @return Valid result, bulk-write error, or feature-ID overflow error.
    */
-  template <typename OutputT, typename FaceLabelsT>
-  Result<> operator()(SampleSurfaceMesh* algorithm, const TriangleGeom& triangleGeom, const std::vector<std::vector<FaceLabelsT>>& faceLists, const std::vector<BoundingBox3DfType>& faceBBs,
+  template <typename OutputT, typename FaceIndexT>
+  Result<> operator()(SampleSurfaceMesh* algorithm, const TriangleGeom& triangleGeom, const std::vector<std::vector<FaceIndexT>>& faceLists, const std::vector<BoundingBox3DfType>& faceBBs,
                       const std::vector<FeatureBoundingVolume>& featureBounds, IDataArray& polyIds, const std::atomic_bool& shouldCancel, const IFilter::MessageHandler& messageHandler)
   {
-    const usize numFeatures = faceLists.size();
-
-    // Reject a feature range that the output integer type cannot represent.
-    std::atomic_bool overflowHit(false);
-    if constexpr(std::numeric_limits<FaceLabelsT>::max() > std::numeric_limits<OutputT>::max())
+    const usize maxFeatureId = faceLists.size() - 1;
+    if(!std::in_range<OutputT>(maxFeatureId))
     {
-      if(std::numeric_limits<OutputT>::max() < numFeatures - 1)
-      {
-        overflowHit = true;
-      }
+      return MakeErrorResult(-158630, fmt::format("Face label {} of type {} exceeds the maximum feature ID ({}) for {}. Select a wider output type.", maxFeatureId,
+                                                  DataTypeToString(face_label_type).view(), std::numeric_limits<OutputT>::max(), DataTypeToString(polyIds.getDataType()).view()));
     }
 
     auto& outputStore = polyIds.getIDataStoreRefAs<AbstractDataStore<OutputT>>();
@@ -166,13 +163,12 @@ struct SampleSlicesFunctor
       // Serial increasing-Z generation preserves a stateful random draw sequence.
       algorithm->generateSlicePoints(zSlice, slicePoints);
 
-      SliceSampleSurfaceMeshImpl<OutputT, FaceLabelsT> impl(triangleGeom, faceLists, faceBBs, featureBounds, slicePoints, nonstd::span<OutputT>(sliceOutput.get(), cellsPerSlice), shouldCancel,
-                                                            overflowHit);
+      SliceSampleSurfaceMeshImpl<OutputT, FaceIndexT> impl(triangleGeom, faceLists, faceBBs, featureBounds, slicePoints, nonstd::span<OutputT>(sliceOutput.get(), cellsPerSlice), shouldCancel);
       ParallelDataAlgorithm dataAlg;
       dataAlg.setRange(0, cellsPerSlice);
       dataAlg.execute(impl);
 
-      if(overflowHit || shouldCancel)
+      if(shouldCancel)
       {
         break;
       }
@@ -186,13 +182,6 @@ struct SampleSlicesFunctor
       algorithm->sendThreadSafeProgressMessage(1);
     }
 
-    if(overflowHit)
-    {
-      return MakeErrorResult(
-          -158630, fmt::format("Overflow occurred when downcasting a Face Label value of type {} to a feature Id value of type {}. Feature count of {} is greater than max value ({})",
-                               DataTypeToHumanString(GetDataType<FaceLabelsT>()), DataTypeToHumanString(polyIds.getDataType()), numFeatures - 1, DataTypeToHumanString(polyIds.getDataType())));
-    }
-
     messageHandler.sendInfoMessage("Complete");
 
     return {};
@@ -202,7 +191,9 @@ struct SampleSlicesFunctor
 /**
  * @struct SampleSurfaceMeshFunctor
  * @brief Dispatches face-label processing for one runtime integer type.
+ * @tparam FaceIndexT Unsigned type that can hold the largest triangle index.
  */
+template <typename FaceIndexT>
 struct SampleSurfaceMeshFunctor
 {
   /**
@@ -231,6 +222,10 @@ struct SampleSurfaceMeshFunctor
     T maxFeatureId = 0;
     for(usize i = 0; i < numFaces; i++)
     {
+      if(i % 4096 == 0 && shouldCancel)
+      {
+        return {};
+      }
       g1 = faceLabelsSM[2 * i];
       g2 = faceLabelsSM[2 * i + 1];
       if(g1 > maxFeatureId)
@@ -249,37 +244,11 @@ struct SampleSurfaceMeshFunctor
     }
 
     // Include feature zero for background-compatible indexing.
-    usize numFeatures = maxFeatureId + 1;
-
-    std::vector<std::vector<T>> faceLists(numFeatures);
-    messageHandler.sendInfoMessage("Counting number of triangle faces per feature ...");
-
-    // Size each feature list from its positive label occurrences.
-    for(usize i = 0; i < numFaces; i++)
-    {
-      g1 = faceLabelsSM[2 * i];
-      g2 = faceLabelsSM[2 * i + 1];
-      if(g1 > 0)
-      {
-        faceLists[g1].push_back(0);
-      }
-      if(g2 > 0)
-      {
-        faceLists[g2].push_back(0);
-      }
-    }
-
-    if(shouldCancel)
-    {
-      return {};
-    }
-
-    messageHandler.sendInfoMessage("Allocating triangle faces per feature ...");
-
-    // Track the next insertion position for each pre-sized face list.
-    std::vector<int32> linkLoc(numFaces, 0);
-
+    const usize numFeatures = static_cast<usize>(maxFeatureId) + 1;
+    std::vector<std::vector<FaceIndexT>> faceLists(numFeatures);
     std::vector<BoundingBox3DfType> faceBBs;
+    faceBBs.reserve(numFaces);
+    messageHandler.sendInfoMessage("Collecting triangle faces per feature ...");
     {
       // Keep this GeometryStoreCache in the serial face traversal. It performs
       // per-element generic-store reads and does not make concurrent access safe.
@@ -289,17 +258,21 @@ struct SampleSurfaceMeshFunctor
       std::vector<usize> verts(cache.num_verts_per_face);
 
       // Fill feature face lists and calculate one bounding box per triangle.
-      for(int32 i = 0; i < numFaces; i++)
+      for(usize i = 0; i < numFaces; i++)
       {
+        if(i % 4096 == 0 && shouldCancel)
+        {
+          return {};
+        }
         g1 = faceLabelsSM[2 * i];
         g2 = faceLabelsSM[2 * i + 1];
         if(g1 > 0)
         {
-          faceLists[g1][(linkLoc[g1])++] = i;
+          faceLists[g1].push_back(static_cast<FaceIndexT>(i));
         }
         if(g2 > 0)
         {
-          faceLists[g2][(linkLoc[g2])++] = i;
+          faceLists[g2].push_back(static_cast<FaceIndexT>(i));
         }
         faceBBs.emplace_back(geometry_math::FindBoundingBoxOfFace(cache, triangleGeom, i, verts));
       }
@@ -315,6 +288,10 @@ struct SampleSurfaceMeshFunctor
     featureBounds.reserve(numFeatures);
     for(usize featureId = 0; featureId < numFeatures; featureId++)
     {
+      if(shouldCancel)
+      {
+        return {};
+      }
       BoundingBox3DfType boundingBox(geometry_math::FindBoundingBoxOfFaces(triangleGeom, faceLists[featureId]));
       // The ray starts at the sample point, not the box center. Use the full diagonal with a margin.
       float32 radius = geometry_math::FindDistanceBetweenPoints(boundingBox.getMinPoint(), boundingBox.getMaxPoint()) * 1.01F;
@@ -327,7 +304,8 @@ struct SampleSurfaceMeshFunctor
     }
 
     // Dispatch output type after mesh-scale lookup data is complete.
-    return ExecuteDataFunctionIntType(SampleSlicesFunctor{}, polyIds.getDataType(), algorithm, triangleGeom, faceLists, faceBBs, featureBounds, polyIds, shouldCancel, messageHandler);
+    return ExecuteDataFunctionIntType(SampleSlicesFunctor{.face_label_type = iFaceLabels.getDataType()}, polyIds.getDataType(), algorithm, triangleGeom, faceLists, faceBBs, featureBounds, polyIds,
+                                      shouldCancel, messageHandler);
   }
 };
 } // namespace
@@ -350,8 +328,13 @@ Result<> SampleSurfaceMesh::execute(SampleSurfaceMeshInputValues& inputValues)
   // Resolve the existing output that receives one feature ID per sample point.
   auto& polyIds = m_DataStructure.getDataRefAs<IDataArray>(inputValues.feature_ids_array_path);
 
-  // Parameter validation restricts face labels to integer types.
-  return ExecuteDataFunctionIntType(SampleSurfaceMeshFunctor{}, iFaceLabels.getDataType(), this, triangleGeom, iFaceLabels, polyIds, m_ShouldCancel, m_MessageHandler);
+  // A triangle can belong to two lists. Keep both entries compact whenever the largest index fits.
+  const usize numFaces = iFaceLabels.getNumberOfTuples();
+  if(numFaces == 0 || std::in_range<uint32>(numFaces - 1))
+  {
+    return ExecuteDataFunctionIntType(SampleSurfaceMeshFunctor<uint32>{}, iFaceLabels.getDataType(), this, triangleGeom, iFaceLabels, polyIds, m_ShouldCancel, m_MessageHandler);
+  }
+  return ExecuteDataFunctionIntType(SampleSurfaceMeshFunctor<usize>{}, iFaceLabels.getDataType(), this, triangleGeom, iFaceLabels, polyIds, m_ShouldCancel, m_MessageHandler);
 }
 
 const IFilter::MessageHandler& SampleSurfaceMesh::getMessageHandler() const
