@@ -13,10 +13,12 @@ Result<> OutputActions::ApplyActions(nonstd::span<const AnyDataActionType> actio
     Result<> actionResult = action->apply(dataStructure, mode);
     if(!ExtractResult(std::move(actionResult), errors, warnings))
     {
-      break;
+      Result<> failure{nonstd::make_unexpected(std::move(errors))};
+      failure.warnings() = std::move(warnings);
+      return failure;
     }
   }
-  Result<> result = errors.empty() ? Result<>{} : Result<>{nonstd::make_unexpected(std::move(errors))};
+  Result<> result;
   result.warnings() = std::move(warnings);
   return result;
 }
@@ -38,7 +40,11 @@ Result<> OutputActions::applyAll(DataStructure& dataStructure, IDataAction::Mode
   {
     return regularActionsResult;
   }
-  Result<> deferredActionsResult = applyDeferred(dataStructure, mode);
-  return MergeResults(std::move(regularActionsResult), std::move(deferredActionsResult));
+  Result<> result = MergeResults(std::move(regularActionsResult), applyDeferred(dataStructure, mode));
+  if(result.valid() && mode == IDataAction::Mode::Preflight && !execution_dependent_paths.empty())
+  {
+    return MergeResults(std::move(result), dataStructure.markTupleShapesExecutionDependent(execution_dependent_paths));
+  }
+  return result;
 }
 } // namespace nx::core

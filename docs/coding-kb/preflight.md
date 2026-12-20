@@ -231,6 +231,16 @@ metadata and short previews, never with an array's element data.
 - Use `IDataCreationAction::CopyDataObject` to copy objects in an action. It selects
   `DataObject::CopyMode::MetadataOnly` in preflight, including for descendants and arrays referenced by a
   geometry outside its subtree (issue #2065). `CopyArrayInstanceAction` also creates a placeholder.
+- When a filter needs array values to determine its output tuple dimensions, declare
+  `TupleShapeType::ExecutionDependent()` on the matrix and all affected child actions. Forward the typed shape to
+  derived outputs. Keep genuinely known zero and one distinct. The placeholders in #1787 and #1867 made
+  ranking reject valid feature tables during pipeline preflight.
+- Validate independent parameters immediately. Compare all known counts even when another count is unresolved.
+  For an in-place shape change, use `OutputActions::appendExecutionDependentPath()` with the final path to change
+  only the preview. The algorithm still receives its original values.
+- In execution, resolve a pending matrix or standalone array through its own `resizeTuples()` before accessing
+  values. Check the result and acquire store references after the resize. A preview resize stays metadata-only.
+  A successful filter must resolve every surviving declared output. Never write a fabricated count to a file.
 - Compute output shapes from tuple, element and file-derived counts.
 - Metadata may grow with phases, columns, files, tiles, output objects (even one per input tuple, as in
   `SplitDataArrayByTupleFilter`) and the coordinates along one axis (`RegularizeZSpacingFilter` reads the Z + 1 slice

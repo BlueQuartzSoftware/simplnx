@@ -147,6 +147,7 @@ struct SIMPLNX_EXPORT OutputActions
   std::vector<AnyDataActionType> actions;
   std::vector<AnyDataActionType> deferred_actions;
   std::vector<DataObjectModification> modified_actions;
+  std::vector<DataPath> execution_dependent_paths;
 
   OutputActions() = default;
 
@@ -193,6 +194,17 @@ struct SIMPLNX_EXPORT OutputActions
   }
 
   /**
+   * @brief Declares that execution determines the final tuple shape of an existing array or Attribute Matrix.
+   * Preflight replaces the affected metadata after deferred actions. Execution keeps the original input
+   * available to the algorithm and checks the final shape, including a matrix's children, before success.
+   * @param path Output path after deferred actions.
+   */
+  void appendExecutionDependentPath(DataPath path)
+  {
+    execution_dependent_paths.push_back(std::move(path));
+  }
+
+  /**
    * @brief Applies a span of actions to a DataStructure.
    * @param actions The actions to apply
    * @param dataStructure The DataStructure to modify
@@ -218,7 +230,7 @@ struct SIMPLNX_EXPORT OutputActions
   Result<> applyDeferred(DataStructure& dataStructure, IDataAction::Mode mode) const;
 
   /**
-   * @brief Applies all actions (regular and deferred) to a DataStructure.
+   * @brief Applies all actions (regular and deferred) to a DataStructure, then updates execution-dependent shapes in preflight only.
    * @param dataStructure The DataStructure to modify
    * @param mode The mode (Preflight or Execute)
    * @return Result<> Result with any errors or warnings
@@ -254,6 +266,12 @@ inline OutputActions MergeOutputActions(OutputActions first, OutputActions secon
   for(auto&& deferredAction : second.deferred_actions)
   {
     outputActions.deferred_actions.push_back(std::move(deferredAction));
+  }
+
+  outputActions.execution_dependent_paths = std::move(first.execution_dependent_paths);
+  for(auto&& path : second.execution_dependent_paths)
+  {
+    outputActions.appendExecutionDependentPath(std::move(path));
   }
 
   return outputActions;
