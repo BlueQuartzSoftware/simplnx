@@ -127,7 +127,7 @@ Result<> ConvertHexEulerAngle(const ReadH5DataInputValues* inputValues, usize to
 
   const auto& crystalStructuresRef = dataStructure.getDataRefAs<UInt32ArrayType>(inputValues->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::CrystalStructures));
   const auto& crystalStructuresDSRef = crystalStructuresRef.getDataStoreRef();
-  std::vector<uint32> crystalStructures(crystalStructuresDSRef.getNumberOfTuples());
+  std::vector<uint32> crystalStructures(RequireTupleCount(crystalStructuresDSRef.getNumberOfTuples()));
   Result<> result = crystalStructuresDSRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructures.data(), crystalStructures.size()));
   if(result.invalid())
   {
@@ -302,7 +302,12 @@ Result<> ReadH5OinaData::copyRawEbsdData(int scanIndex)
   // stored. The valid range is [0, phase count]: 0 is the reserved Invalid Phase slot.
   {
     const auto& crystalStructures = getDataStructure().getDataRefAs<UInt32ArrayType>(getInputValues()->cell_ensemble_attribute_matrix_path.createChildPath(ebsdlib::AngFile::CrystalStructures));
-    const usize ensembleTupleCount = crystalStructures.getNumberOfTuples();
+    auto ensembleTupleCountResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+    if(ensembleTupleCountResult.invalid())
+    {
+      return ConvertResult(std::move(ensembleTupleCountResult));
+    }
+    const usize ensembleTupleCount = ensembleTupleCountResult.value();
     const nonstd::span<uint8> rawPhaseSpan(static_cast<uint8*>(getReader()->getPointerByName(ebsdlib::H5OINA::Phase)), totalPoints);
     for(usize tupleIdx = 0; tupleIdx < totalPoints; tupleIdx++)
     {

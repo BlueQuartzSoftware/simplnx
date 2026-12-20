@@ -129,13 +129,13 @@ BoundaryMetricsType ReadBoundaryMetrics(const DataStructure& dataStructure, cons
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float32ArrayType>(path));
     const auto& arrayRef = dataStructure.getDataRefAs<Float32ArrayType>(path);
     REQUIRE(arrayRef.getNumberOfComponents() == 2);
-    REQUIRE(arrayRef.getTupleShape() == labelsRef.getTupleShape());
-    REQUIRE(arrayRef.getNumberOfTuples() >= 1);
+    REQUIRE(arrayRef.getTupleShape().copyDimensions() == labelsRef.getTupleShape().copyDimensions());
+    REQUIRE(RequireTupleCount(arrayRef.getNumberOfTuples()) >= 1);
     for(usize directionIdx = 0; directionIdx < 2; directionIdx++)
     {
       metrics[metricIdx][directionIdx] = arrayRef[directionIdx];
     }
-    for(usize faceIdx = 0; faceIdx < arrayRef.getNumberOfTuples(); faceIdx++)
+    for(usize faceIdx = 0; faceIdx < RequireTupleCount(arrayRef.getNumberOfTuples()); faceIdx++)
     {
       // Exact float bits let baseline and fixed logs supply a preservation check on the same build configuration.
       std::cout << fmt::format("Boundary strength metrics fixture={} store={} array={} face={} bits={:08x},{:08x}\n", fixtureName, arrayRef.getDataStoreRef().getDataFormat(),

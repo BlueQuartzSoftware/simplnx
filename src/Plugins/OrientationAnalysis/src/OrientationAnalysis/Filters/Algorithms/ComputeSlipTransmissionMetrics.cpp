@@ -39,8 +39,18 @@ Result<> ComputeSlipTransmissionMetrics::operator()()
   const auto& featurePhasesArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path);
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
 
-  const usize totalFeatures = featurePhasesArrayRef.getNumberOfTuples();
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(featurePhasesArrayRef.getNumberOfTuples(), featurePhasesArrayRef.getName());
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
 
   auto& neighborList = m_DataStructure.getDataRefAs<Int32NeighborListType>(m_InputValues->neighbor_list_array_path);
 

@@ -1437,15 +1437,15 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<uint8>(dataStructure, "Mask", {10}, {1}, cellAmPtr->getId());
 
   // The separate group gives CellPhases nine tuples instead of ten.
-  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", {9}, imageGeomPtr->getId());
+  auto* mismatchAmPtr = AttributeMatrix::Create(dataStructure, "MismatchData", TupleShapeType({9}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {9}, {1}, mismatchAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   BadDataNeighborOrientationCheckFilter filter;
@@ -1474,12 +1474,12 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Preflight
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "Image Geometry");
   imageGeomPtr->setDimensions({10, 1, 1});
 
-  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", {10}, imageGeomPtr->getId());
+  auto* cellAmPtr = AttributeMatrix::Create(dataStructure, "CellData", TupleShapeType({10}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<float32>(dataStructure, "Quats", {10}, {4}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<uint8>(dataStructure, "Mask", {10}, {1}, cellAmPtr->getId());
   unit_test::CreateTestDataArray<int32>(dataStructure, "Phases", {10}, {1}, cellAmPtr->getId());
 
-  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", {2}, imageGeomPtr->getId());
+  auto* ensembleAmPtr = AttributeMatrix::Create(dataStructure, "CellEnsembleData", TupleShapeType({2}), imageGeomPtr->getId());
   unit_test::CreateTestDataArray<uint32>(dataStructure, "CrystalStructures", {2}, {1}, ensembleAmPtr->getId());
 
   BadDataNeighborOrientationCheckFilter filter;
@@ -1627,8 +1627,8 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: 2D Image 
   REQUIRE(imageGeomPtr->setOrigin({0.0f, 0.0f, 0.0f}).valid());
   imageGeomPtr->setDimensions({3, 3, 1});
 
-  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, ShapeType{1, 3, 3}, imageGeomPtr->getId());
-  AttributeMatrix* cellEnsemblePtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, ShapeType{2}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, TupleShapeType({1, 3, 3}), imageGeomPtr->getId());
+  AttributeMatrix* cellEnsemblePtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, TupleShapeType({2}), imageGeomPtr->getId());
 
   UInt8ArrayType* maskArrayPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, verification_constants::k_MaskName, {1, 3, 3}, {1}, cellDataPtr->getId());
   const std::array<uint8, 9> inputMask = {0, 1, 0, 1, 0, 1, 0, 1, 0};
@@ -1693,8 +1693,8 @@ TEMPLATE_TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: 
   imageGeomPtr->setDimensions({3, 3, 5});
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, {5, 3, 3}, imageGeomPtr->getId());
-  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, {2}, imageGeomPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, TupleShapeType({5, 3, 3}), imageGeomPtr->getId());
+  auto* ensemblesPtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   REQUIRE(ensemblesPtr != nullptr);
   imageGeomPtr->setCellData(*cellsPtr);
@@ -1772,9 +1772,9 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Phase Ind
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
   imageGeomPtr->setDimensions({3, 3, 1});
 
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, ShapeType{1, 3, 3}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, constants::k_CellDataWithSpaces, TupleShapeType({1, 3, 3}), imageGeomPtr->getId());
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* cellEnsemblePtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, ShapeType{2}, imageGeomPtr->getId());
+  auto* cellEnsemblePtr = AttributeMatrix::Create(dataStructure, constants::k_CellEnsembleDataWithSpaces, TupleShapeType({2}), imageGeomPtr->getId());
 
   auto* maskArrayPtr = unit_test::CreateTestDataArray<uint8>(dataStructure, verification_constants::k_MaskName, {1, 3, 3}, {1}, cellDataPtr->getId());
   maskArrayPtr->fill(1);
@@ -1828,7 +1828,7 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Geometry 
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, "TupleGeometry");
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({2, 2, 2});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {2, 2, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({2, 2, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
 
@@ -1838,17 +1838,17 @@ TEST_CASE("OrientationAnalysis::BadDataNeighborOrientationCheckFilter: Geometry 
   const usize countUnlessShort = testCase == 1 ? 12 : 8;
   const usize commonCount = testCase == 0 ? 4 : countUnlessShort;
   const usize count0 = testCase == 3 ? 4 : commonCount;
-  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", {count0});
+  auto* inputAM0Ptr = AttributeMatrix::Create(dataStructure, "Input0", TupleShapeType({count0}));
   REQUIRE(inputAM0Ptr != nullptr);
   REQUIRE(DataArray<float32>::CreateWithStore<DataStore<float32>>(dataStructure, "Quats", {count0}, {4}, inputAM0Ptr->getId()) != nullptr);
   args.insertOrAssign(BadDataNeighborOrientationCheckFilter::k_QuatsArrayPath_Key, std::make_any<DataPath>(DataPath({"Input0", "Quats"})));
   const usize count1 = testCase == 4 ? 4 : commonCount;
-  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", {count1});
+  auto* inputAM1Ptr = AttributeMatrix::Create(dataStructure, "Input1", TupleShapeType({count1}));
   REQUIRE(inputAM1Ptr != nullptr);
   REQUIRE(DataArray<int32>::CreateWithStore<DataStore<int32>>(dataStructure, "Phases", {count1}, {1}, inputAM1Ptr->getId()) != nullptr);
   args.insertOrAssign(BadDataNeighborOrientationCheckFilter::k_CellPhasesArrayPath_Key, std::make_any<DataPath>(DataPath({"Input1", "Phases"})));
   const usize count2 = testCase == 5 ? 4 : commonCount;
-  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", {count2});
+  auto* inputAM2Ptr = AttributeMatrix::Create(dataStructure, "Input2", TupleShapeType({count2}));
   REQUIRE(inputAM2Ptr != nullptr);
   REQUIRE(DataArray<uint8>::CreateWithStore<DataStore<uint8>>(dataStructure, "Mask", {count2}, {1}, inputAM2Ptr->getId()) != nullptr);
   args.insertOrAssign(BadDataNeighborOrientationCheckFilter::k_MaskArrayPath_Key, std::make_any<DataPath>(DataPath({"Input2", "Mask"})));

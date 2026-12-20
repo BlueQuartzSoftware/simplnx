@@ -141,9 +141,9 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
   SECTION("Participating Phase returns an error")
   {
     auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-    for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+    for(usize featureIdx = 1; featureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); featureIdx++)
     {
-      featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+      featurePhasesStoreRef[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     }
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);
@@ -153,7 +153,7 @@ TEST_CASE("OrientationAnalysis::MergeTwinsFilter: Phase Index Bounds", "[Orienta
   SECTION("Nonpositive Phases are ignored")
   {
     auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-    for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+    for(usize featureIdx = 1; featureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); featureIdx++)
     {
       featurePhasesStoreRef[featureIdx] = -1;
     }

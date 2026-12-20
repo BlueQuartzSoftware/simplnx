@@ -188,7 +188,7 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
   }
 
   CreateImageGeometryAction::DimensionType imageGeomDims = {static_cast<size_t>(reader.getXDimension()), static_cast<size_t>(reader.getYDimension()), static_cast<size_t>(1)};
-  std::vector<size_t> tupleDims = {imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]};
+  TupleShapeType tupleDims({imageGeomDims[2], imageGeomDims[1], imageGeomDims[0]});
 
   CreateImageGeometryAction::SpacingType spacing = {xStep->storedOr(0.0F), yStep->storedOr(0.0F), 1.0F};
   CreateImageGeometryAction::OriginType origin = {0.0F, 0.0F, 0.0F};
@@ -285,7 +285,7 @@ IFilter::PreflightResult ReadChannel5DataFilter::preflightImpl(const DataStructu
 
   // Create the Ensemble AttributeMatrix
   std::vector<std::shared_ptr<ebsdlib::CtfPhase>> angPhases = reader.getPhaseVector();
-  tupleDims = {angPhases.size() + 1}; // Always create 1 extra slot for the phases.
+  tupleDims = TupleShapeType({angPhases.size() + 1}); // Always create 1 extra slot for the phases.
   DataPath ensembleAttributeMatrixPath = pImageGeometryPath.createChildPath(pCellEnsembleAttributeMatrixNameValue);
   {
     auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(ensembleAttributeMatrixPath, tupleDims);

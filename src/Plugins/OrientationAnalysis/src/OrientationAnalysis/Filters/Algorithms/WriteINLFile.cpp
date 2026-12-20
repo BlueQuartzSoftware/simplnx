@@ -104,7 +104,12 @@ Result<> WriteINLFile::operator()()
   const auto& numFeatures = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->num_features_array_path);
   auto& materialNames = m_DataStructure.getDataRefAs<StringArray>(m_InputValues->material_name_array_path);
 
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   const SizeVec3Type dims = imageGeom.getDimensions();
   const FloatVec3Type res = imageGeom.getSpacing();
@@ -209,7 +214,7 @@ Result<> WriteINLFile::operator()()
   headerBuffer << "# Z_DIM: " << dims[2] << "\n";
   headerBuffer << "#\n";
 
-  const int32 materialCount = static_cast<int32>(materialNames.getNumberOfTuples());
+  const int32 materialCount = static_cast<int32>(RequireTupleCount(materialNames.getNumberOfTuples()));
   for(uint32 i = 1; i < materialCount; ++i)
   {
     headerBuffer << "# Phase_" << i << ": " << materialNames[i].c_str() << "\n";

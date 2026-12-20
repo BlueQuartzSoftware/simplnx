@@ -243,7 +243,7 @@ DataStructure CreateTestDataStructure()
     geomPtr->setFaceListId(sharedFacesPtr->getId());
   }
 
-  AttributeMatrix* faceDataAmPtr = AttributeMatrix::Create(dataStructure, k_FaceDataPath.getTargetName(), ShapeType{37}, geomPtr->getId());
+  AttributeMatrix* faceDataAmPtr = AttributeMatrix::Create(dataStructure, k_FaceDataPath.getTargetName(), TupleShapeType({37}), geomPtr->getId());
 
   // Make Face Labels
   {
@@ -290,11 +290,11 @@ DataStructure CreateTestDataStructure()
     });
     // clang-format on
 
-    DataArray<int32>::Create(dataStructure, k_FaceLabelsPath.getTargetName(), std::make_shared<Int32DataStoreType>(std::move(faceLabelsBuffer), faceDataAmPtr->getShape(), ShapeType{2}),
-                             faceDataAmPtr->getId());
+    DataArray<int32>::Create(dataStructure, k_FaceLabelsPath.getTargetName(),
+                             std::make_shared<Int32DataStoreType>(std::move(faceLabelsBuffer), faceDataAmPtr->getShape().requireDimensions(), ShapeType{2}), faceDataAmPtr->getId());
   }
 
-  AttributeMatrix* featureDataAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataPath.getTargetName(), ShapeType{45}, geomPtr->getId());
+  AttributeMatrix* featureDataAmPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataPath.getTargetName(), TupleShapeType({45}), geomPtr->getId());
 
   // Create AvgEulers
   {
@@ -349,8 +349,8 @@ DataStructure CreateTestDataStructure()
     });
     // clang-format on
 
-    DataArray<float32>::Create(dataStructure, k_AvgEulerAnglesPath.getTargetName(), std::make_shared<Float32DataStoreType>(std::move(avgEulerAnglesBuffer), featureDataAmPtr->getShape(), ShapeType{3}),
-                               featureDataAmPtr->getId());
+    DataArray<float32>::Create(dataStructure, k_AvgEulerAnglesPath.getTargetName(),
+                               std::make_shared<Float32DataStoreType>(std::move(avgEulerAnglesBuffer), featureDataAmPtr->getShape().requireDimensions(), ShapeType{3}), featureDataAmPtr->getId());
   }
 
   // Create Phases
@@ -406,11 +406,11 @@ DataStructure CreateTestDataStructure()
     });
     // clang-format on
 
-    DataArray<int32>::Create(dataStructure, k_FeaturePhasesPath.getTargetName(), std::make_shared<Int32DataStoreType>(std::move(phasesBuffer), featureDataAmPtr->getShape(), ShapeType{1}),
-                             featureDataAmPtr->getId());
+    DataArray<int32>::Create(dataStructure, k_FeaturePhasesPath.getTargetName(),
+                             std::make_shared<Int32DataStoreType>(std::move(phasesBuffer), featureDataAmPtr->getShape().requireDimensions(), ShapeType{1}), featureDataAmPtr->getId());
   }
 
-  AttributeMatrix* phaseDataAmPtr = AttributeMatrix::Create(dataStructure, k_PhaseDataPath.getTargetName(), ShapeType{13}, geomPtr->getId());
+  AttributeMatrix* phaseDataAmPtr = AttributeMatrix::Create(dataStructure, k_PhaseDataPath.getTargetName(), TupleShapeType({13}), geomPtr->getId());
 
   // Create CrystalStructures
   {
@@ -433,8 +433,8 @@ DataStructure CreateTestDataStructure()
     });
     // clang-format on
 
-    DataArray<uint32>::Create(dataStructure, k_CrystalStructurePath.getTargetName(), std::make_shared<UInt32DataStoreType>(std::move(crystalStructBuffer), phaseDataAmPtr->getShape(), ShapeType{1}),
-                              phaseDataAmPtr->getId());
+    DataArray<uint32>::Create(dataStructure, k_CrystalStructurePath.getTargetName(),
+                              std::make_shared<UInt32DataStoreType>(std::move(crystalStructBuffer), phaseDataAmPtr->getShape().requireDimensions(), ShapeType{1}), phaseDataAmPtr->getId());
   }
 
   return dataStructure;

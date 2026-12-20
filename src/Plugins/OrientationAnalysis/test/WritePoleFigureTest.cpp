@@ -489,7 +489,7 @@ void CheckTwoPhaseIntensityTupleShapes(DataStorageMode storageMode)
   REQUIRE_NOTHROW(cellDataPtr = &dataStructure.getDataRefAs<AttributeMatrix>(cellDataPath));
   const ShapeType expectedShape = {1, k_ImageSize, k_ImageSize};
   const ShapeType expectedComponentShape = {1};
-  REQUIRE(cellDataPtr->getShape() == expectedShape);
+  REQUIRE(cellDataPtr->getShape().requireDimensions() == expectedShape);
   const std::array<std::string, 3> families = {"001", "011", "111"};
   for(int32 phase : {1, 2})
   {
@@ -504,8 +504,8 @@ void CheckTwoPhaseIntensityTupleShapes(DataStorageMode storageMode)
       {
         REQUIRE(arrayPtr->getDataStoreRef().getDataFormat() == "HDF5-OOC");
       }
-      CHECK(arrayPtr->getNumberOfTuples() == k_ImageSize * k_ImageSize);
-      CHECK(arrayPtr->getTupleShape() == cellDataPtr->getShape());
+      CHECK(RequireTupleCount(arrayPtr->getNumberOfTuples()) == k_ImageSize * k_ImageSize);
+      CHECK(arrayPtr->getTupleShape().copyDimensions() == cellDataPtr->getShape().requireDimensions());
       CHECK(arrayPtr->getComponentShape() == expectedComponentShape);
     }
   }
@@ -682,7 +682,7 @@ TEST_CASE("OrientationAnalysis::WritePoleFigureFilter: supported sampling dimens
     SIMPLNX_RESULT_REQUIRE_VALID(result.result);
     const DataPath countsPath({"Sampling Counts", "Cell Data", "Phase_1_<001>"});
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<Float64ArrayType>(countsPath));
-    REQUIRE(dataStructure.getDataRefAs<Float64ArrayType>(countsPath).getNumberOfTuples() == 128ULL * 128);
+    REQUIRE(RequireTupleCount(dataStructure.getDataRefAs<Float64ArrayType>(countsPath).getNumberOfTuples()) == 128ULL * 128);
     unit_test::CheckArraysInheritTupleDims(dataStructure);
   }
 }

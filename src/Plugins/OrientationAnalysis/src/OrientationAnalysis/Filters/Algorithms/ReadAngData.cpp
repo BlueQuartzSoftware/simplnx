@@ -71,7 +71,12 @@ Result<> ReadAngData::loadMaterialInfo(ebsdlib::AngReader* reader) const
   auto& latticeConstants = m_DataStructure.getDataRefAs<Float32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::AngFile::LatticeConstants));
 
   const std::string kInvalidPhase = "Invalid Phase";
-  const usize numTuples = crystalStructures.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
 
   // Defaults preserve invalid and omitted phase slots.
   for(usize tupleIndex = 0; tupleIndex < numTuples; tupleIndex++)

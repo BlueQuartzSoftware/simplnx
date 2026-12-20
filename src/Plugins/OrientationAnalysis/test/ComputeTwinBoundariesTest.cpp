@@ -149,7 +149,7 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: No Incoherence", "[
     auto& faceNormals = dataStructure.getDataRefAs<Float64ArrayType>(twin_boundaries_constants::k_FaceNormalsPath);
     auto& exemplarBoundaries = dataStructure.getDataRefAs<UInt8ArrayType>(twin_boundaries_constants::k_ExemplarBoundariesPath);
     auto& generatedBoundaries = dataStructure.getDataRefAs<UInt8ArrayType>(twin_boundaries_constants::k_GeneratedBoundariesPath);
-    for(usize i = 0; i < faceNormals.getNumberOfTuples(); i++)
+    for(usize i = 0; i < RequireTupleCount(faceNormals.getNumberOfTuples()); i++)
     {
       const Eigen::Vector3d normals{faceNormals[3 * i], faceNormals[(3 * i) + 1], faceNormals[(3 * i) + 2]};
 
@@ -185,9 +185,9 @@ TEST_CASE("OrientationAnalysis::ComputeTwinBoundariesFilter: Phase Index Bounds"
   REQUIRE_NOTHROW(dataStructure.getDataRefAs<UInt32ArrayType>(twin_boundaries_constants::k_CrystalStructuresPath));
   const auto& crystalStructuresArrayRef = dataStructure.getDataRefAs<UInt32ArrayType>(twin_boundaries_constants::k_CrystalStructuresPath);
   auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-  for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+  for(usize featureIdx = 1; featureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); featureIdx++)
   {
-    featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+    featurePhasesStoreRef[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
   }
 
   ComputeTwinBoundariesFilter filter;

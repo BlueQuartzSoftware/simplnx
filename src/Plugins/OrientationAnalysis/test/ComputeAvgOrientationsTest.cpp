@@ -101,32 +101,35 @@ DataStructure BuildDataStructure(int32 numCells, int32 numFeatures, const std::v
   ImageGeom* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   imageGeomPtr->setDimensions({static_cast<usize>(numCells), 1, 1});
 
-  AttributeMatrix* cellDataAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, ShapeType{static_cast<usize>(numCells)}, imageGeomPtr->getId());
+  AttributeMatrix* cellDataAmPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({static_cast<usize>(numCells)}), imageGeomPtr->getId());
 
   {
     auto buffer = std::make_unique<int32[]>(featureIds.size());
     std::ranges::copy(featureIds, buffer.get());
-    DataArray<int32>::Create(dataStructure, k_FeatureIdsName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{1}), cellDataAmPtr->getId());
+    DataArray<int32>::Create(dataStructure, k_FeatureIdsName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape().requireDimensions(), ShapeType{1}),
+                             cellDataAmPtr->getId());
   }
   {
     auto buffer = std::make_unique<int32[]>(phases.size());
     std::ranges::copy(phases, buffer.get());
-    DataArray<int32>::Create(dataStructure, k_PhasesName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{1}), cellDataAmPtr->getId());
+    DataArray<int32>::Create(dataStructure, k_PhasesName, std::make_shared<Int32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape().requireDimensions(), ShapeType{1}), cellDataAmPtr->getId());
   }
   {
     auto buffer = std::make_unique<float32[]>(quats.size());
     std::ranges::copy(quats, buffer.get());
-    DataArray<float32>::Create(dataStructure, k_QuatsName, std::make_shared<Float32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape(), ShapeType{4}), cellDataAmPtr->getId());
+    DataArray<float32>::Create(dataStructure, k_QuatsName, std::make_shared<Float32DataStoreType>(std::move(buffer), cellDataAmPtr->getShape().requireDimensions(), ShapeType{4}),
+                               cellDataAmPtr->getId());
   }
 
   // Preflight creates output arrays in Cell Feature Data.
-  AttributeMatrix::Create(dataStructure, k_FeatureDataName, ShapeType{static_cast<usize>(numFeatures)}, imageGeomPtr->getId());
+  AttributeMatrix::Create(dataStructure, k_FeatureDataName, TupleShapeType({static_cast<usize>(numFeatures)}), imageGeomPtr->getId());
 
-  AttributeMatrix* ensembleAmPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataName, ShapeType{crystalStructures.size()}, imageGeomPtr->getId());
+  AttributeMatrix* ensembleAmPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataName, TupleShapeType({crystalStructures.size()}), imageGeomPtr->getId());
   {
     auto buffer = std::make_unique<uint32[]>(crystalStructures.size());
     std::ranges::copy(crystalStructures, buffer.get());
-    DataArray<uint32>::Create(dataStructure, k_CrystalStructuresName, std::make_shared<UInt32DataStoreType>(std::move(buffer), ensembleAmPtr->getShape(), ShapeType{1}), ensembleAmPtr->getId());
+    DataArray<uint32>::Create(dataStructure, k_CrystalStructuresName, std::make_shared<UInt32DataStoreType>(std::move(buffer), ensembleAmPtr->getShape().requireDimensions(), ShapeType{1}),
+                              ensembleAmPtr->getId());
   }
 
   return dataStructure;
@@ -290,12 +293,12 @@ DataStructure BuildResolverDataStructure(int32 numCells, int32 numFeatures, cons
   auto* imageGeomPtr = ImageGeom::Create(dataStructure, k_ImageGeomName);
   REQUIRE(imageGeomPtr != nullptr);
   imageGeomPtr->setDimensions({static_cast<usize>(numCells), 1, 1});
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, {static_cast<usize>(numCells)}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, k_CellDataName, TupleShapeType({static_cast<usize>(numCells)}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataName, {static_cast<usize>(numFeatures)}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, k_FeatureDataName, TupleShapeType({static_cast<usize>(numFeatures)}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataName, {crystalStructures.size()}, imageGeomPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, k_EnsembleDataName, TupleShapeType({crystalStructures.size()}), imageGeomPtr->getId());
   REQUIRE(ensembleDataPtr != nullptr);
 
   auto featureStore = data_store_utilities::CreateDataStore<int32>(dataStructure, k_FeatureIdsPath, {static_cast<usize>(numCells)}, {1});
@@ -1413,11 +1416,11 @@ TEST_CASE("OrientationAnalysis::ComputeAvgOrientations: Cell Array Tuple Mismatc
 
   // Add a mismatched (5-tuple) Phases array under a separate AttributeMatrix.
   auto* imageGeomPtr = dataStructure.getDataAs<ImageGeom>(k_ImageGeomPath);
-  AttributeMatrix* badAmPtr = AttributeMatrix::Create(dataStructure, "BadData", ShapeType{5}, imageGeomPtr->getId());
+  AttributeMatrix* badAmPtr = AttributeMatrix::Create(dataStructure, "BadData", TupleShapeType({5}), imageGeomPtr->getId());
   {
     auto buffer = std::make_unique<int32[]>(5);
     std::fill_n(buffer.get(), 5, 1);
-    DataArray<int32>::Create(dataStructure, "PhasesBad", std::make_shared<Int32DataStoreType>(std::move(buffer), badAmPtr->getShape(), ShapeType{1}), badAmPtr->getId());
+    DataArray<int32>::Create(dataStructure, "PhasesBad", std::make_shared<Int32DataStoreType>(std::move(buffer), badAmPtr->getShape().requireDimensions(), ShapeType{1}), badAmPtr->getId());
   }
   const DataPath badPhasesPath = k_ImageGeomPath.createChildPath("BadData").createChildPath("PhasesBad");
 

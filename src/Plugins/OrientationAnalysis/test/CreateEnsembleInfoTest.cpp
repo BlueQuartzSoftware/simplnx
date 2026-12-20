@@ -144,7 +144,7 @@ TEST_CASE("OrientationAnalysis::CreateEnsembleInfoFilter: Valid filter execution
   REQUIRE(attributeMatrixPtr != nullptr);
 
   const auto* exemplarAttributeMatrixPtr = exemplarDataStructure.getDataAs<AttributeMatrix>(exemplarAttributeMatrixPath);
-  REQUIRE(attributeMatrixPtr->getShape() == exemplarAttributeMatrixPtr->getShape());
+  REQUIRE(attributeMatrixPtr->getShape().requireDimensions() == exemplarAttributeMatrixPtr->getShape().requireDimensions());
 
   const auto* crystalStructuresPtr = dataStructure.getDataAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(crystalStructuresName));
   const auto* phaseTypesPtr = dataStructure.getDataAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(phaseTypesName));

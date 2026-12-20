@@ -114,7 +114,7 @@ IFilter::PreflightResult ComputeBoundaryStrengthsFilter::preflightImpl(const Dat
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  std::vector<usize> faceLabelsTupShape = dataStructure.getDataAs<Int32ArrayType>(pSurfaceMeshFaceLabelsArrayPathValue)->getTupleShape();
+  TupleShapeType faceLabelsTupShape = dataStructure.getDataAs<Int32ArrayType>(pSurfaceMeshFaceLabelsArrayPathValue)->getTupleShape();
   {
     auto action = std::make_unique<CreateArrayAction>(DataType::float32, faceLabelsTupShape, std::vector<usize>{2}, pSurfaceMeshFaceLabelsArrayPathValue.replaceName(pSurfaceMeshF1sArrayNameValue));
     resultOutputActions.value().appendAction(std::move(action));

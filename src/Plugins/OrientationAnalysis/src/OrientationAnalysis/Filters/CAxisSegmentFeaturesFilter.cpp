@@ -148,35 +148,36 @@ IFilter::PreflightResult CAxisSegmentFeaturesFilter::preflightImpl(const DataStr
   }
 
   auto tupleValidityCheck = dataStructure.validateNumberOfTuples(dataPaths);
-  if(!tupleValidityCheck)
+  if(tupleValidityCheck.invalid())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.error()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(
+                -651, fmt::format("The following DataArrays all must have equal number of tuples but this was not satisfied.\n{}", tupleValidityCheck.errors().front().message))};
   }
 
   // The cell arrays must have one tuple per geometry cell.
   // The previous check only compares the selected arrays with each other.
   const auto& quats = dataStructure.getDataRefAs<Float32ArrayType>(pQuatsArrayPathValue);
-  if(quats.getNumberOfTuples() != inputGridGeomPtr->getNumberOfCells())
+  const auto quatsCount = quats.getNumberOfTuples();
+  if(quatsCount.has_value() && quatsCount->value != inputGridGeomPtr->getNumberOfCells())
   {
-    return {.output_actions = MakeErrorResult<OutputActions>(-652, fmt::format("The selected cell arrays have {} tuples but the selected geometry '{}' has {} cells.", quats.getNumberOfTuples(),
+    return {.output_actions = MakeErrorResult<OutputActions>(-652, fmt::format("The selected cell arrays have {} tuples but the selected geometry '{}' has {} cells.", quatsCount->value,
                                                                                gridGeomPath.toString(), inputGridGeomPtr->getNumberOfCells()))};
   }
 
   // Use the cell AttributeMatrix shape for FeatureIds.
   // The AttributeMatrix must also match the geometry traversed by the flood fill.
   const auto& cellDataAM = dataStructure.getDataRefAs<AttributeMatrix>(inputCellDataPath);
-  if(cellDataAM.getNumberOfTuples() != inputGridGeomPtr->getNumberOfCells())
+  const auto cellDataAMCount = cellDataAM.getNumberOfTuples();
+  if(cellDataAMCount.has_value() && cellDataAMCount->value != inputGridGeomPtr->getNumberOfCells())
   {
-    return {.output_actions =
-                MakeErrorResult<OutputActions>(-653, fmt::format("The geometry's cell AttributeMatrix '{}' has {} tuples but the selected geometry '{}' has {} cells.", inputCellDataPath.toString(),
-                                                                 cellDataAM.getNumberOfTuples(), gridGeomPath.toString(), inputGridGeomPtr->getNumberOfCells()))};
+    return {.output_actions = MakeErrorResult<OutputActions>(-653, fmt::format("The geometry's cell AttributeMatrix '{}' has {} tuples but the selected geometry '{}' has {} cells.",
+                                                                               inputCellDataPath.toString(), cellDataAMCount->value, gridGeomPath.toString(), inputGridGeomPtr->getNumberOfCells()))};
   }
   auto createFeatureIdsAction = std::make_unique<CreateArrayAction>(DataType::int32, cellDataAM.getShape(), std::vector<usize>{1}, featureIdsPath);
 
   // Create the Feature Attribute Matrix
-  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeatureAMPath, std::vector<usize>{1});
-  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, std::vector<usize>{1}, std::vector<usize>{1}, activeArrayPath);
+  auto createFeatureGroupAction = std::make_unique<CreateAttributeMatrixAction>(cellFeatureAMPath, TupleShapeType({1}));
+  auto createActiveAction = std::make_unique<CreateArrayAction>(DataType::uint8, TupleShapeType({1}), std::vector<usize>{1}, activeArrayPath);
 
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;

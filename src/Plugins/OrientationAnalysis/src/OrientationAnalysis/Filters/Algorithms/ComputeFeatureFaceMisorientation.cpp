@@ -42,16 +42,31 @@ constexpr usize k_ValidationChunkTuples = 65536;
 Result<> ValidateParticipatingFeaturePhases(const Int32ArrayType& faceLabelsArrayRef, const Int32ArrayType& featurePhasesArrayRef, const UInt32ArrayType& crystalStructuresArrayRef,
                                             const ComputeFeatureFaceMisorientationInputValues& inputValues)
 {
-  const usize numFeatures = featurePhasesArrayRef.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(featurePhasesArrayRef.getNumberOfTuples(), featurePhasesArrayRef.getName());
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   std::vector<int32> featurePhasesCache(numFeatures);
   if(Result<> readResult = featurePhasesArrayRef.getDataStoreRef().copyIntoBuffer(0, nonstd::span<int32>(featurePhasesCache.data(), featurePhasesCache.size())); readResult.invalid())
   {
     return readResult;
   }
 
-  const usize numCrystalStructures = crystalStructuresArrayRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresArrayRef.getNumberOfTuples(), crystalStructuresArrayRef.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   const auto& faceLabelsStoreRef = faceLabelsArrayRef.getDataStoreRef();
-  const usize numFaces = faceLabelsArrayRef.getNumberOfTuples();
+  auto numFacesResult = ResolveTupleCount(faceLabelsArrayRef.getNumberOfTuples(), faceLabelsArrayRef.getName());
+  if(numFacesResult.invalid())
+  {
+    return ConvertResult(std::move(numFacesResult));
+  }
+  const usize numFaces = numFacesResult.value();
   std::vector<int32> faceLabelsBuffer(k_ValidationChunkTuples * 2);
   for(usize faceOffset = 0; faceOffset < numFaces; faceOffset += k_ValidationChunkTuples)
   {
@@ -185,15 +200,24 @@ namespace
 Result<> ComputeFeatureMisorientationInBlocks(const Int32ArrayType& faceLabels, const Int32ArrayType& phases, const Float32ArrayType& quats, const UInt32ArrayType& structures,
                                               Float32ArrayType& misorientations, const ComputeFeatureFaceMisorientationInputValues& inputValues, const std::atomic_bool& shouldCancel)
 {
-  const usize numTriangles = faceLabels.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(faceLabels.getNumberOfTuples(), faceLabels.getName());
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
   if(shouldCancel || numTriangles == 0)
   {
     return {};
   }
   using namespace orientation::detail;
   constexpr usize k_FaceBytes = (2 * sizeof(int32)) + sizeof(float32);
-  auto planResult = PlanLookups(
-      {.face_count = numTriangles, .feature_count = phases.getNumberOfTuples(), .ensemble_count = structures.getNumberOfTuples(), .orientation_components = 4, .face_bytes = k_FaceBytes}, -98425);
+  auto planResult = PlanLookups({.face_count = numTriangles,
+                                 .feature_count = RequireTupleCount(phases.getNumberOfTuples()),
+                                 .ensemble_count = RequireTupleCount(structures.getNumberOfTuples()),
+                                 .orientation_components = 4,
+                                 .face_bytes = k_FaceBytes},
+                                -98425);
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));
@@ -358,7 +382,12 @@ Result<> ComputeFeatureFaceMisorientation::operator()()
   const auto& featurePhasesArrayRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path);
   const auto& crystalStructuresArrayRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
   auto& misorientationsArrayRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->misorientation_array_path);
-  const usize numTriangles = faceLabelsArrayRef.getNumberOfTuples();
+  auto numTrianglesResult = ResolveTupleCount(faceLabelsArrayRef.getNumberOfTuples(), faceLabelsArrayRef.getName());
+  if(numTrianglesResult.invalid())
+  {
+    return ConvertResult(std::move(numTrianglesResult));
+  }
+  const usize numTriangles = numTrianglesResult.value();
 
   if(Result<> validationResult = ValidateParticipatingFeaturePhases(faceLabelsArrayRef, featurePhasesArrayRef, crystalStructuresArrayRef, *m_InputValues); validationResult.invalid())
   {

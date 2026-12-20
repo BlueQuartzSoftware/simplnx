@@ -335,7 +335,7 @@ void VerifyGrainMapperOutput(const DataStructure& dataStructure, const DataPath&
   const auto& ipf010Array = RequireDataArray<uint8>(dataStructure, cellDataPath.createChildPath("IPF010"));
   const auto& ipf100Array = RequireDataArray<uint8>(dataStructure, cellDataPath.createChildPath("IPF100"));
   const auto& quatArray = RequireDataArray<float32>(dataStructure, cellDataPath.createChildPath("Quaternion"));
-  REQUIRE(phaseArray.getTupleShape() == expectedTupleShape);
+  REQUIRE(phaseArray.getTupleShape().copyDimensions() == expectedTupleShape);
   REQUIRE(phaseArray.getComponentShape() == ShapeType({1}));
   REQUIRE(rodArray.getComponentShape() == ShapeType({4}));
   REQUIRE(ipf001Array.getComponentShape() == ShapeType({3}));
@@ -453,7 +453,7 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D:Default_Parameters", "[Orienta
     const DataPath hermannMauguinPath = computedDCTGeometryPath.createChildPath(k_CellEnsembleDataWithSpaces).createChildPath("UniversalHermannMauguin");
     REQUIRE_NOTHROW(dataStructure.getDataRefAs<StringArray>(hermannMauguinPath));
     const auto& hermannMauguinArray = dataStructure.getDataRefAs<StringArray>(hermannMauguinPath);
-    REQUIRE(hermannMauguinArray.getNumberOfTuples() == expectedHermannMauguin.size());
+    REQUIRE(RequireTupleCount(hermannMauguinArray.getNumberOfTuples()) == expectedHermannMauguin.size());
     for(usize i = 0; i < expectedHermannMauguin.size(); i++)
     {
       CAPTURE(i);
@@ -673,8 +673,8 @@ TEST_CASE("OrientationAnalysis::ReadGrainMapper3D:Synthetic_ConversionCancellati
   constexpr int32 k_PhaseSentinel = -713;
   constexpr float32 k_RodriguesSentinel = -719.0F;
   std::atomic_bool shouldCancel = false;
-  auto phaseStore = std::make_shared<CancelAfterWriteDataStore<int32>>(phaseArrayPtr->getTupleShape(), phaseArrayPtr->getComponentShape(), k_PhaseSentinel, shouldCancel);
-  auto rodStore = std::make_shared<DataStore<float32>>(rodArrayPtr->getTupleShape(), rodArrayPtr->getComponentShape(), k_RodriguesSentinel);
+  auto phaseStore = std::make_shared<CancelAfterWriteDataStore<int32>>(phaseArrayPtr->getTupleShape().copyDimensions(), phaseArrayPtr->getComponentShape(), k_PhaseSentinel, shouldCancel);
+  auto rodStore = std::make_shared<DataStore<float32>>(rodArrayPtr->getTupleShape().copyDimensions(), rodArrayPtr->getComponentShape(), k_RodriguesSentinel);
   auto setDataStoreResult2 = phaseArrayPtr->setDataStore(phaseStore);
   SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult2);
   auto setDataStoreResult = rodArrayPtr->setDataStore(rodStore);

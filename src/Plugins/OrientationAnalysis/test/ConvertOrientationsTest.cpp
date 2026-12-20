@@ -326,7 +326,7 @@ TEST_CASE("OrientationAnalysis::ConvertOrientations: Dispatch and striding (8x8 
 
         // Striding: output array must have the output type's component count over all tuples.
         REQUIRE(output.getNumberOfComponents() == k_Comps[out]);
-        REQUIRE(output.getNumberOfTuples() == numTuples);
+        REQUIRE(RequireTupleCount(output.getNumberOfTuples()) == numTuples);
 
         // Dispatch landmark: each tuple's output matches the expected representation of that orientation.
         for(size_t t = 0; t < numTuples; t++)

@@ -124,7 +124,8 @@ IFilter::PreflightResult ComputeGBCDFilter::preflightImpl(const DataStructure& d
   // Use the size of the crystal structures to size the face AttributeMatrix
   const auto& crystalStructures = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue);
 
-  ShapeType tupleShape(1, crystalStructures.getNumberOfTuples());
+  const auto phaseCount = crystalStructures.getNumberOfTuples();
+  const auto tupleShape = phaseCount.has_value() ? TupleShapeType({phaseCount->value}) : TupleShapeType::ExecutionDependent();
   auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(faceEnsembleAttributeMatrixPath, tupleShape);
   resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));
 

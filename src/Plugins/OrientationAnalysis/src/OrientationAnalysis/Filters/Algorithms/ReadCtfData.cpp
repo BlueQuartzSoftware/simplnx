@@ -81,7 +81,12 @@ Result<> ReadCtfData::loadMaterialInfo(ebsdlib::CtfReader* reader) const
   auto& latticeConstants = m_DataStructure.getDataRefAs<Float32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::LatticeConstants));
 
   const std::string kInvalidPhase = "Invalid Phase";
-  const usize numTuples = crystalStructures.getNumberOfTuples();
+  auto numTuplesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(numTuplesResult));
+  }
+  const usize numTuples = numTuplesResult.value();
 
   // Defaults preserve invalid and omitted phase slots.
   for(usize tupleIndex = 0; tupleIndex < numTuples; tupleIndex++)
@@ -175,7 +180,12 @@ Result<> ReadCtfData::copyRawEbsdData(ebsdlib::CtfReader* reader) const
     }
     auto& targetArray = m_DataStructure.getDataRefAs<Int32ArrayType>(cellAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::Phases));
     auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(cellEnsembleAttributeMatrixPath.createChildPath(ebsdlib::CtfFile::CrystalStructures));
-    const usize ensembleTupleCount = crystalStructures.getNumberOfTuples();
+    auto ensembleTupleCountResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+    if(ensembleTupleCountResult.invalid())
+    {
+      return ConvertResult(std::move(ensembleTupleCountResult));
+    }
+    const usize ensembleTupleCount = ensembleTupleCountResult.value();
 
     const auto* phasePtr = static_cast<const int32*>(phaseColumnPtr);
     for(usize i = 0; i < totalCells; i++)
@@ -205,7 +215,12 @@ Result<> ReadCtfData::copyRawEbsdData(ebsdlib::CtfReader* reader) const
 
     // Cache the small ensemble-level array once to avoid repeated out-of-core lookups.
     const auto& csStore = crystalStructures.getDataStoreRef();
-    const usize numPhases = csStore.getNumberOfTuples();
+    auto numPhasesResult = ResolveTupleCount(csStore.getNumberOfTuples(), "crystal structures");
+    if(numPhasesResult.invalid())
+    {
+      return ConvertResult(std::move(numPhasesResult));
+    }
+    const usize numPhases = numPhasesResult.value();
     std::vector<uint32> csCache(numPhases);
     if(Result<> ioResult = csStore.copyIntoBuffer(0, nonstd::span<uint32>(csCache.data(), numPhases)); ioResult.invalid())
     {

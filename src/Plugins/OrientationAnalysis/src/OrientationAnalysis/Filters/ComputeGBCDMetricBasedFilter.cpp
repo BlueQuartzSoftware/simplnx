@@ -173,10 +173,10 @@ IFilter::PreflightResult ComputeGBCDMetricBasedFilter::preflightImpl(const DataS
     return MakePreflightErrorResult(-7235, fmt::format("The phase of interest ({}) must be greater than 0", pPhaseOfInterestValue));
   }
 
-  const auto numEnsembles = static_cast<int>(dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue).getNumberOfTuples());
-  if(pPhaseOfInterestValue >= numEnsembles)
+  const auto numEnsembles = dataStructure.getDataRefAs<UInt32ArrayType>(pCrystalStructuresArrayPathValue).getNumberOfTuples();
+  if(numEnsembles.has_value() && static_cast<usize>(pPhaseOfInterestValue) >= numEnsembles->value)
   {
-    return MakePreflightErrorResult(-7236, fmt::format("The phase of interest index ({}) is larger than the number of Ensembles ({})", pPhaseOfInterestValue, numEnsembles));
+    return MakePreflightErrorResult(-7236, fmt::format("The phase of interest index ({}) is larger than the number of Ensembles ({})", pPhaseOfInterestValue, numEnsembles->value));
   }
 
   return {.output_actions = std::move(resultOutputActions), .output_values = std::move(preflightUpdatedValues)};

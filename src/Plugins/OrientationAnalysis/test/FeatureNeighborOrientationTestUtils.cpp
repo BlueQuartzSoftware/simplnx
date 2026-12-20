@@ -24,7 +24,7 @@ InputPaths::InputPaths(const DataPath& featureMatrix, const DataPath& ensembleMa
 
 void InitializeFeatures(Int32ArrayType& phases, Float32ArrayType& quats, NeighborList<int32>& neighbors)
 {
-  const usize numFeatures = phases.getNumberOfTuples();
+  const usize numFeatures = RequireTupleCount(phases.getNumberOfTuples());
   for(usize i = 0; i < numFeatures; ++i)
   {
     phases[i] = 0;
@@ -42,8 +42,8 @@ void CreateChunkTailInputs(DataStructure& dataStructure, const InputPaths& paths
   const DataPath featureMatrixPath = paths.feature_phases.getParent();
   auto* dataGroupPtr = DataGroup::Create(dataStructure, featureMatrixPath.getParent().getTargetName());
   REQUIRE(dataGroupPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, featureMatrixPath.getTargetName(), {k_FeatureTuples}, dataGroupPtr->getId());
-  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, paths.crystal_structures.getParent().getTargetName(), {2}, dataGroupPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, featureMatrixPath.getTargetName(), TupleShapeType({k_FeatureTuples}), dataGroupPtr->getId());
+  auto* ensembleDataPtr = AttributeMatrix::Create(dataStructure, paths.crystal_structures.getParent().getTargetName(), TupleShapeType({2}), dataGroupPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   REQUIRE(ensembleDataPtr != nullptr);
 

@@ -103,7 +103,7 @@ IFilter::PreflightResult ComputeSlipTransmissionMetricsFilter::preflightImpl(con
   nx::core::Result<OutputActions> resultOutputActions;
   std::vector<PreflightValue> preflightUpdatedValues;
 
-  ShapeType tupShape = dataStructure.getDataAs<Int32NeighborListType>(pNeighborListPathValue)->getTupleShape();
+  TupleShapeType tupShape = dataStructure.getDataAs<Int32NeighborListType>(pNeighborListPathValue)->getTupleShape();
 
   {
     auto action = std::make_unique<CreateNeighborListAction>(DataType::float32, tupShape, pNeighborListPathValue.replaceName(pF1ListNameValue));

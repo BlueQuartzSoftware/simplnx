@@ -35,7 +35,7 @@ Result<int32> MergeTwins::getSeed(int32 newFid)
   auto& featureParentIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_parent_ids_array_path)->getDataStoreRef();
   auto& cellFeaturesAttMatrix = m_DataStructure.getDataRefAs<AttributeMatrix>(m_InputValues->new_cell_feature_attribute_matrix_path);
 
-  auto numFeatures = static_cast<int32>(phases.getNumberOfTuples());
+  auto numFeatures = static_cast<int32>(RequireTupleCount(phases.getNumberOfTuples()));
 
   int32 seed = -1;
 
@@ -86,7 +86,7 @@ Result<bool> MergeTwins::determineGrouping(int32 referenceFeatureIdx, int32 neig
   const int32 neighborFeaturePhaseIdx = featurePhasesStoreRef[neighborFeatureIdx];
   if(featureParentIdsStoreRef[neighborFeatureIdx] == -1 && currentPhaseIdx > 0 && neighborFeaturePhaseIdx > 0)
   {
-    const usize numCrystalStructures = crystalStructuresStoreRef.getNumberOfTuples();
+    const usize numCrystalStructures = RequireTupleCount(crystalStructuresStoreRef.getNumberOfTuples());
     if(static_cast<usize>(currentPhaseIdx) >= numCrystalStructures)
     {
       return MakeErrorResult<bool>(
@@ -227,7 +227,12 @@ Result<> MergeTwins::operator()()
   auto& cellParentIdsStore = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->cell_parent_ids_array_path)->getDataStoreRef();
   auto& featureParentIds = m_DataStructure.getDataAs<Int32ArrayType>(m_InputValues->feature_parent_ids_array_path)->getDataStoreRef();
 
-  usize totalPoints = cellParentIdsStore.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(cellParentIdsStore.getNumberOfTuples(), "cell parent IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
 
   // Initialize cellParentIds to -1 using chunked bulk writes. For OOC stores,
   // a single fill() call would trigger per-element virtual dispatch; chunked
@@ -267,7 +272,12 @@ Result<> MergeTwins::operator()()
   auto& active = m_DataStructure.getDataAs<BoolArrayType>(m_InputValues->active_array_path)->getDataStoreRef();
   active.fill(true);
 
-  usize totalFeatures = active.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(active.getNumberOfTuples(), "active");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   if(totalFeatures < 2)
   {
     return mergeWarnings(
@@ -275,7 +285,12 @@ Result<> MergeTwins::operator()()
   }
 
   // The local feature-parent cache avoids random OOC lookup in the cell loop.
-  const usize numFeatures = featureParentIds.getNumberOfTuples();
+  auto numFeaturesResult = ResolveTupleCount(featureParentIds.getNumberOfTuples(), "feature parent IDs");
+  if(numFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(numFeaturesResult));
+  }
+  const usize numFeatures = numFeaturesResult.value();
   std::vector<int32> featureParentIdsCache(numFeatures);
   if(Result<> ioResult = featureParentIds.copyIntoBuffer(0, nonstd::span<int32>(featureParentIdsCache.data(), numFeatures)); ioResult.invalid())
   {

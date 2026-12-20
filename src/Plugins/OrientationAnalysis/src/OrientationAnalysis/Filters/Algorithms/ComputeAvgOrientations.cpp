@@ -75,8 +75,8 @@ public:
       watsonKappaPtr = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->watson_kappa_array_path).getDataStorePtr().lock().get();
     }
 
-    const usize numVoxels = featureIdsRef.getNumberOfTuples();
-    const usize numEnsembles = xtalRef.getNumberOfTuples();
+    const usize numVoxels = RequireTupleCount(featureIdsRef.getNumberOfTuples());
+    const usize numEnsembles = RequireTupleCount(xtalRef.getNumberOfTuples());
 
     std::vector<ebsdlib::LaueOps::Pointer> ops = ebsdlib::LaueOps::GetAllOrientationOps();
 
@@ -236,10 +236,11 @@ Result<> ValidateFloatOutput(DataStructure& dataStructure, const DataPath& path,
   {
     return MakeErrorResult(-54674, fmt::format("ComputeAvgOrientations: required Float32 output array '{}' does not exist.", path.toString()));
   }
-  if(arrayPtr->getNumberOfTuples() != tupleCount || arrayPtr->getNumberOfComponents() != componentCount)
+  const auto count = arrayPtr->getNumberOfTuples();
+  if(!count.has_value() || count->value != tupleCount || arrayPtr->getNumberOfComponents() != componentCount)
   {
     return MakeErrorResult(-54675, fmt::format("ComputeAvgOrientations: output array '{}' has {} tuples and {} components; expected {} tuples and {} components.", path.toString(),
-                                               arrayPtr->getNumberOfTuples(), arrayPtr->getNumberOfComponents(), tupleCount, componentCount));
+                                               FormatTupleCount(count), arrayPtr->getNumberOfComponents(), tupleCount, componentCount));
   }
   return {};
 }
@@ -575,7 +576,7 @@ Result<> ComputeAvgOrientations::executeDirect()
     {
       return validateNumFeatResult;
     }
-    m_NumberOfFeatures = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_euler_angles_array_path).getNumberOfTuples();
+    m_NumberOfFeatures = RequireTupleCount(m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_euler_angles_array_path).getNumberOfTuples());
   }
   else if(m_DataStructure.containsData(m_InputValues->vmf_euler_angles_array_path))
   {
@@ -584,7 +585,7 @@ Result<> ComputeAvgOrientations::executeDirect()
     {
       return validateNumFeatResult;
     }
-    m_NumberOfFeatures = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->vmf_euler_angles_array_path).getNumberOfTuples();
+    m_NumberOfFeatures = RequireTupleCount(m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->vmf_euler_angles_array_path).getNumberOfTuples());
   }
   else if(m_DataStructure.containsData(m_InputValues->watson_euler_angles_array_path))
   {
@@ -593,7 +594,7 @@ Result<> ComputeAvgOrientations::executeDirect()
     {
       return validateNumFeatResult;
     }
-    m_NumberOfFeatures = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->watson_euler_angles_array_path).getNumberOfTuples();
+    m_NumberOfFeatures = RequireTupleCount(m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->watson_euler_angles_array_path).getNumberOfTuples());
   }
   else
   {
@@ -659,14 +660,21 @@ Result<> ComputeAvgOrientations::executeScanline()
   {
     return MakeErrorResult(-54674, "ComputeAvgOrientations: one or more required input arrays are missing or have the wrong scalar type.");
   }
-  const usize tupleCount = featureIdsPtr->getNumberOfTuples();
+  auto tupleCountResult = ResolveTupleCount(featureIdsPtr->getNumberOfTuples(), featureIdsPtr->getName());
+  if(tupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(tupleCountResult));
+  }
+  const usize tupleCount = tupleCountResult.value();
+  const auto phaseCount = phasesPtr->getNumberOfTuples();
+  const auto quaternionCount = quaternionsPtr->getNumberOfTuples();
   if(featureIdsPtr->getNumberOfComponents() != 1 || phasesPtr->getNumberOfComponents() != 1 || quaternionsPtr->getNumberOfComponents() != 4 || crystalStructuresPtr->getNumberOfComponents() != 1 ||
-     phasesPtr->getNumberOfTuples() != tupleCount || quaternionsPtr->getNumberOfTuples() != tupleCount)
+     !phaseCount.has_value() || phaseCount->value != tupleCount || !quaternionCount.has_value() || quaternionCount->value != tupleCount)
   {
     return MakeErrorResult(
         -54675,
         fmt::format("ComputeAvgOrientations: FeatureIds, Phases, and Quaternions must have identical tuple counts and component counts 1, 1, and 4; observed tuples {}/{}/{} and components {}/{}/{}.",
-                    tupleCount, phasesPtr->getNumberOfTuples(), quaternionsPtr->getNumberOfTuples(), featureIdsPtr->getNumberOfComponents(), phasesPtr->getNumberOfComponents(),
+                    tupleCount, FormatTupleCount(phaseCount), FormatTupleCount(quaternionCount), featureIdsPtr->getNumberOfComponents(), phasesPtr->getNumberOfComponents(),
                     quaternionsPtr->getNumberOfComponents()));
   }
   usize quaternionValueCount = 0;
@@ -698,7 +706,12 @@ Result<> ComputeAvgOrientations::executeScanline()
   {
     return MakeErrorResult(-54670, "A valid Feature level array that stores results was not found.");
   }
-  m_NumberOfFeatures = featureCountArrayPtr->getNumberOfTuples();
+  auto featureCount = ResolveTupleCount(featureCountArrayPtr->getNumberOfTuples(), featureCountArrayPtr->getName());
+  if(featureCount.invalid())
+  {
+    return ConvertResult(std::move(featureCount));
+  }
+  m_NumberOfFeatures = featureCount.value();
 
   const auto validateOutputs = [&](bool enabled, const DataPath& quaternionPath, const DataPath& eulerPath, const DataPath* kappaPath) -> Result<> {
     if(!enabled)
@@ -813,8 +826,18 @@ Result<> ComputeAvgOrientations::computeVmfWatsonAverage()
   auto& phases = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
 
-  const size_t totalVoxels = featureIds.getNumberOfTuples();
-  const usize numEnsembles = crystalStructures.getNumberOfTuples();
+  auto totalVoxelsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalVoxelsResult.invalid())
+  {
+    return ConvertResult(std::move(totalVoxelsResult));
+  }
+  const usize totalVoxels = totalVoxelsResult.value();
+  auto numEnsemblesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numEnsemblesResult.invalid())
+  {
+    return ConvertResult(std::move(numEnsemblesResult));
+  }
+  const usize numEnsembles = numEnsemblesResult.value();
 
   // The last valid cell phase becomes each feature's phase.
   std::vector<usize> featureNumVoxels(m_NumberOfFeatures, 0);
@@ -901,8 +924,18 @@ Result<> ComputeAvgOrientations::computeVmfWatsonAverageScanline()
   const auto& phasesStore = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getDataStoreRef();
   const auto& quaternionsStore = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->cell_quats_array_path).getDataStoreRef();
   const auto& crystalStructuresStore = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path).getDataStoreRef();
-  const usize tupleCount = featureIdsStore.getNumberOfTuples();
-  const usize ensembleCount = crystalStructuresStore.getNumberOfTuples();
+  auto tupleCountResult = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), "feature IDs");
+  if(tupleCountResult.invalid())
+  {
+    return ConvertResult(std::move(tupleCountResult));
+  }
+  const usize tupleCount = tupleCountResult.value();
+  auto ensembleCountResult = ResolveTupleCount(crystalStructuresStore.getNumberOfTuples(), "crystal structures");
+  if(ensembleCountResult.invalid())
+  {
+    return ConvertResult(std::move(ensembleCountResult));
+  }
+  const usize ensembleCount = ensembleCountResult.value();
   if(m_NumberOfFeatures > std::numeric_limits<usize>::max() / 4 || m_NumberOfFeatures > std::numeric_limits<usize>::max() / 3)
   {
     return MakeErrorResult(-54676, fmt::format("ComputeAvgOrientations: {} feature tuples cannot be addressed by the directional-statistics output component shapes.", m_NumberOfFeatures));
@@ -1313,13 +1346,23 @@ Result<> ComputeAvgOrientations::computeRodriguesAverage()
   auto& avgQuatsStore = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_quats_array_path).getDataStoreRef();
   auto& avgEulerStore = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_euler_angles_array_path).getDataStoreRef();
 
-  const usize totalPoints = featureIds.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIds.getNumberOfTuples(), featureIds.getName());
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   if(totalPoints > std::numeric_limits<usize>::max() / 4)
   {
     return MakeErrorResult(-54676, fmt::format("ComputeAvgOrientations: {} quaternion tuples cannot be addressed as four-component values on this platform.", totalPoints));
   }
 
-  const usize totalFeatures = avgQuatsStore.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(avgQuatsStore.getNumberOfTuples(), "average quaternions");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   if(totalFeatures > std::numeric_limits<usize>::max() / 4)
   {
     return MakeErrorResult(-54676, fmt::format("ComputeAvgOrientations: {} feature tuples cannot be addressed by the Rodrigues output component shapes.", totalFeatures));
@@ -1329,7 +1372,12 @@ Result<> ComputeAvgOrientations::computeRodriguesAverage()
   usize unknownXtalCount = 0;
 
   // The local ensemble cache avoids cell-loop store access.
-  const usize numPhases = crystalStructuresArray.getNumberOfTuples();
+  auto numPhasesResult = ResolveTupleCount(crystalStructuresArray.getNumberOfTuples(), crystalStructuresArray.getName());
+  if(numPhasesResult.invalid())
+  {
+    return ConvertResult(std::move(numPhasesResult));
+  }
+  const usize numPhases = numPhasesResult.value();
   std::vector<uint32> crystalStructures(numPhases);
   if(numPhases > 0)
   {

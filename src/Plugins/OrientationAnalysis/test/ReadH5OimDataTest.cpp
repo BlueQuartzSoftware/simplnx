@@ -152,8 +152,8 @@ void RequireAcquisitionCoordinates(const DataStructure& dataStructure, usize sca
   const auto spacing = geometry.getSpacing();
   REQUIRE(spacing[0] == k_Step);
   REQUIRE(spacing[1] == k_Step);
-  REQUIRE(xPositions.getNumberOfTuples() == k_Columns * k_Rows * scanCount);
-  REQUIRE(yPositions.getNumberOfTuples() == xPositions.getNumberOfTuples());
+  REQUIRE(RequireTupleCount(xPositions.getNumberOfTuples()) == k_Columns * k_Rows * scanCount);
+  REQUIRE(RequireTupleCount(yPositions.getNumberOfTuples()) == RequireTupleCount(xPositions.getNumberOfTuples()));
   REQUIRE(xPositions.getNumberOfComponents() == 1);
   REQUIRE(yPositions.getNumberOfComponents() == 1);
 
@@ -247,7 +247,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Scan Stacking Order", "[Ori
   SIMPLNX_RESULT_REQUIRE_VALID(executeResult.result)
   REQUIRE(dataStructure.getDataRefAs<ImageGeom>(geometryPath).getDimensions() == SizeVec3Type{186, 151, expectedScans.size()});
   const auto& imageQuality = dataStructure.getDataRefAs<Float32ArrayType>(geometryPath.createChildPath(k_CellDataWithSpaces).createChildPath(ebsdlib::Ang::ImageQuality));
-  REQUIRE(imageQuality.getNumberOfTuples() == k_TuplesPerScan * expectedScans.size());
+  REQUIRE(RequireTupleCount(imageQuality.getNumberOfTuples()) == k_TuplesPerScan * expectedScans.size());
   for(usize slice = 0; slice < expectedScans.size(); slice++)
   {
     for(usize pixel = 0; pixel < k_TuplesPerScan; pixel++)
@@ -941,7 +941,7 @@ TEST_CASE("OrientationAnalysis::ReadH5OimDataFilter: Optional Fit and SEM Signal
   constexpr usize k_TuplesPerScan = usize{186} * 151;
   constexpr float32 k_FirstImageQuality = 4514.3828125f;
   const auto& imageQuality = dataStructure.getDataRefAs<Float32ArrayType>(cellDataPath.createChildPath(ebsdlib::Ang::ImageQuality));
-  REQUIRE(imageQuality.getNumberOfTuples() == k_TuplesPerScan * scanSelections.scan_names.size());
+  REQUIRE(RequireTupleCount(imageQuality.getNumberOfTuples()) == k_TuplesPerScan * scanSelections.scan_names.size());
   for(usize slice = 0; slice < scanSelections.scan_names.size(); slice++)
   {
     CAPTURE(slice);

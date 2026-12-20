@@ -45,7 +45,7 @@ using VertsStoreType = AbstractDataStore<INodeGeometry0D::SharedVertexListType::
  */
 std::vector<std::vector<usize>> BuildFacesByFeature(const AbstractDataStore<int32>& faceLabels, usize numFeatures)
 {
-  const usize numFaces = faceLabels.getNumberOfTuples();
+  const usize numFaces = RequireTupleCount(faceLabels.getNumberOfTuples());
   std::vector<std::vector<usize>> facesByFeature(numFeatures);
   for(usize i = 0; i < numFaces; i++)
   {
@@ -498,7 +498,7 @@ Result<> ComputeShapesTriangleGeom::operator()()
   m_AxisLengths = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->axis_lengths_array_path);
   m_AspectRatios = m_DataStructure.getDataAs<Float32ArrayType>(m_InputValues->aspect_ratios_array_path);
 
-  m_NumFeatures = centroids.getNumberOfTuples();
+  m_NumFeatures = RequireTupleCount(centroids.getNumberOfTuples());
   m_MessageHandler.sendInfoMessage("Computing Feature Shapes");
   m_Throttle.reset(m_NumFeatures > 0 ? m_NumFeatures - 1 : 0, "Computing Feature Shapes");
 

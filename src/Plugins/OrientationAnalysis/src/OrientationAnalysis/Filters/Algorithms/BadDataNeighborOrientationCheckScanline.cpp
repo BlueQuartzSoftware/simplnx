@@ -150,7 +150,12 @@ Result<> BadDataNeighborOrientationCheckScanline::operator()()
   std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
 
   // Cache the small ensemble array because each neighbor comparison needs its crystal structure.
-  const usize numCrystalStructures = crystalStructures.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> localCrystalStructures(numCrystalStructures);
   {
     const auto& csStore = crystalStructures.getDataStoreRef();

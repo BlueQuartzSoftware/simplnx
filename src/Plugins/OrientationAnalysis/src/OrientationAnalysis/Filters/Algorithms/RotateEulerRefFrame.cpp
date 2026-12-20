@@ -35,7 +35,12 @@ Result<> RotateEulerRefFrame::operator()()
 
   auto& eulerAngles = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->euler_angle_data_path);
   auto& eulerStore = eulerAngles.getDataStoreRef();
-  const usize totalTuples = eulerAngles.getNumberOfTuples();
+  auto totalTuplesResult = ResolveTupleCount(eulerAngles.getNumberOfTuples(), eulerAngles.getName());
+  if(totalTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(totalTuplesResult));
+  }
+  const usize totalTuples = totalTuplesResult.value();
   m_Throttle.reset(totalTuples, "Rotating Euler reference frame");
 
   FloatVec3Type axis = {m_InputValues->rotation_axis[0], m_InputValues->rotation_axis[1], m_InputValues->rotation_axis[2]};

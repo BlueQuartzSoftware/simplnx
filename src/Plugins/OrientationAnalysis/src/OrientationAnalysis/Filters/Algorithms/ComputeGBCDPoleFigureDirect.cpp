@@ -322,7 +322,12 @@ Result<> ComputeGBCDPoleFigureDirect::operator()()
   }
 
   const int32 phaseIdx = m_InputValues->phase_of_interest;
-  const usize numGbcdPhases = gbcd.getNumberOfTuples();
+  auto numGbcdPhasesResult = ResolveTupleCount(gbcd.getNumberOfTuples(), gbcd.getName());
+  if(numGbcdPhasesResult.invalid())
+  {
+    return ConvertResult(std::move(numGbcdPhasesResult));
+  }
+  const usize numGbcdPhases = numGbcdPhasesResult.value();
   if(phaseIdx <= 0 || static_cast<usize>(phaseIdx) >= numGbcdPhases || static_cast<usize>(phaseIdx) >= numCrystalStructures)
   {
     return MakeErrorResult(-34643,

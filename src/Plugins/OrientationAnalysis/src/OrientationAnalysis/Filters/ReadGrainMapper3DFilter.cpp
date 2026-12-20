@@ -172,7 +172,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
     }
 
     // Reverse the DCT Image Dimensions
-    const ShapeType tupleDims = {dims[2], dims[1], dims[0]};
+    const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
 
     // Get the available Data sets
     DataPath cellAMPath = pLabDCTImageGeometryPath.createChildPath(pLabDCTCellAttributeMatrixNameValue);
@@ -214,7 +214,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
     }
 
     auto phases = reader.getPhaseVector();
-    std::vector<usize> ensembleTupleDims{phases.size() + 1};
+    const TupleShapeType ensembleTupleDims({phases.size() + 1});
     {
       auto createAttributeMatrixAction = std::make_unique<CreateAttributeMatrixAction>(cellEnsembleAMPath, ensembleTupleDims);
       resultOutputActions.value().appendAction(std::move(createAttributeMatrixAction));
@@ -257,7 +257,7 @@ IFilter::PreflightResult ReadGrainMapper3DFilter::preflightImpl(const DataStruct
     }
 
     // Reverse the ABSORPTION Image Dimensions
-    const ShapeType tupleDims = {dims[2], dims[1], dims[0]};
+    const TupleShapeType tupleDims({dims[2], dims[1], dims[0]});
     // Create the 'Data' data array
     resultOutputActions.value().appendAction(std::make_unique<CreateArrayAction>(
         DataType::uint16, tupleDims, std::vector<usize>{1ULL},

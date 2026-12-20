@@ -68,13 +68,14 @@ public:
   /**
    * @brief Checks Phase of Interest against the ensemble counts. preflightImpl() calls it.
    * @param phaseOfInterest One-based phase index.
-   * @param numGbcdPhases Number of tuples of the GBCD array.
-   * @param numCrystalStructures Number of tuples of the Crystal Structures array.
+   * @param numGbcdPhases Number of tuples of the GBCD array, if known.
+   * @param numCrystalStructures Number of tuples of the Crystal Structures array, if known.
    * @param gbcdArrayPath GBCD array path, for the message.
    * @param crystalStructuresArrayPath Crystal Structures array path, for the message.
    * @return k_PhaseNotPositiveError, k_PhaseNotInGbcdError or k_PhaseNotInCrystalStructuresError, or a valid result.
    */
-  static Result<> ValidatePhaseOfInterest(int32 phaseOfInterest, usize numGbcdPhases, usize numCrystalStructures, const DataPath& gbcdArrayPath, const DataPath& crystalStructuresArrayPath);
+  static Result<> ValidatePhaseOfInterest(int32 phaseOfInterest, TupleCountType numGbcdPhases, TupleCountType numCrystalStructures, const DataPath& gbcdArrayPath,
+                                          const DataPath& crystalStructuresArrayPath);
 
   /// Error code for a Phase of Interest that is 0 or negative.
   static constexpr int32 k_PhaseNotPositiveError = -96715;

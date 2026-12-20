@@ -69,8 +69,18 @@ Result<> ComputeAvgCAxes::operator()()
   const auto& cellPhasesStoreRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path).getDataStoreRef();
   auto& avgCAxesStoreRef = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->avg_c_axes_array_path).getDataStoreRef();
 
-  const usize totalPoints = featureIdsStoreRef.getNumberOfTuples();
-  const usize totalFeatures = avgCAxesStoreRef.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(featureIdsStoreRef.getNumberOfTuples(), "feature IDs");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
+  auto totalFeaturesResult = ResolveTupleCount(avgCAxesStoreRef.getNumberOfTuples(), "average c-axes");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
 
   // Feature IDs select output tuples in random order, so accumulation stays
   // local until the final write.

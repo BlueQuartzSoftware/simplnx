@@ -83,7 +83,12 @@ Result<> AlignSectionsMisorientation::findShifts(std::vector<int64>& xShifts, st
   const auto& cellPhases = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->cell_phases_array_path);
   const auto& quats = m_DataStructure.getDataRefAs<Float32ArrayType>(m_InputValues->quats_array_path);
   const auto& crystalStructures = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path);
-  const usize numCrystalStructures = crystalStructures.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
 
   SizeVec3Type udims = gridGeomPtr->getDimensions();
 

@@ -251,7 +251,7 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
                                                                                  std::vector<float>{1.0f, 1.0f, 1.0f}, write_pole_figure::k_ImageAttrMatName, IGeometry::LengthUnit::Unspecified);
     resultOutputActions.value().appendAction(std::move(createImageGeometryAction));
 
-    const std::vector<size_t> intensityImageArrayDims = std::vector<usize>{intensityImageDims.rbegin(), intensityImageDims.rend()};
+    const TupleShapeType intensityImageArrayDims(ShapeType(intensityImageDims.rbegin(), intensityImageDims.rend()));
     std::vector<size_t> cDims = {1ULL};
     DataPath path = pOutputIntensityGeometryPath.createChildPath(write_pole_figure::k_ImageAttrMatName).createChildPath(fmt::format("Phase_{}_{}", 1, pIntensityPlot1Name));
     auto createArray1 = std::make_unique<CreateArrayAction>(DataType::float64, intensityImageArrayDims, cDims, path);
@@ -266,7 +266,7 @@ IFilter::PreflightResult WritePoleFigureFilter::preflightImpl(const DataStructur
     resultOutputActions.value().appendAction(std::move(createArray3));
 
     path = pOutputIntensityGeometryPath.createChildPath(write_pole_figure::k_MetaDataName);
-    auto createMetaData = std::make_unique<CreateStringArrayAction>(std::vector<usize>{0ULL}, path);
+    auto createMetaData = std::make_unique<CreateStringArrayAction>(TupleShapeType({0ULL}), path);
     resultOutputActions.value().appendAction(std::move(createMetaData));
   }
 

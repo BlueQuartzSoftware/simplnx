@@ -78,11 +78,11 @@ GbcdBoundaryFixture CreateGbcdBoundaryFixture(const usize faceCount, const std::
 
   auto* triangleGeomPtr = TriangleGeom::Create(fixture.data_structure, fixture.triangle_geometry_path.getTargetName());
   REQUIRE(triangleGeomPtr != nullptr);
-  auto* faceDataPtr = AttributeMatrix::Create(fixture.data_structure, faceDataPath.getTargetName(), {faceCount}, triangleGeomPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(fixture.data_structure, faceDataPath.getTargetName(), TupleShapeType({faceCount}), triangleGeomPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
-  auto* featureDataPtr = AttributeMatrix::Create(fixture.data_structure, featureDataPath.getTargetName(), {3}, triangleGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(fixture.data_structure, featureDataPath.getTargetName(), TupleShapeType({3}), triangleGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
-  auto* phaseDataPtr = AttributeMatrix::Create(fixture.data_structure, phaseDataPath.getTargetName(), {2}, triangleGeomPtr->getId());
+  auto* phaseDataPtr = AttributeMatrix::Create(fixture.data_structure, phaseDataPath.getTargetName(), TupleShapeType({2}), triangleGeomPtr->getId());
   REQUIRE(phaseDataPtr != nullptr);
 
   auto faceLabelsStore = data_store_utilities::CreateDataStore<int32>(fixture.data_structure, fixture.face_labels_path, {faceCount}, {2});
@@ -389,9 +389,9 @@ TEST_CASE("OrientationAnalysis::ComputeGBCDFilter: Phase and Laue Index Bounds",
   SECTION("Participating Phase returns an error")
   {
     auto& featurePhasesStoreRef = featurePhasesArrayRef.getDataStoreRef();
-    for(usize featureIdx = 1; featureIdx < featurePhasesStoreRef.getNumberOfTuples(); featureIdx++)
+    for(usize featureIdx = 1; featureIdx < RequireTupleCount(featurePhasesStoreRef.getNumberOfTuples()); featureIdx++)
     {
-      featurePhasesStoreRef[featureIdx] = static_cast<int32>(crystalStructuresArrayRef.getNumberOfTuples());
+      featurePhasesStoreRef[featureIdx] = static_cast<int32>(RequireTupleCount(crystalStructuresArrayRef.getNumberOfTuples()));
     }
     auto executeResult = filter.execute(dataStructure, args);
     SIMPLNX_RESULT_REQUIRE_INVALID(executeResult.result);

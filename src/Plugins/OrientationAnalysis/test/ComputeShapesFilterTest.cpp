@@ -101,10 +101,10 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter", "[SimplnxCore][ComputeShap
     const auto& calculated = dataStructure.getDataRefAs<Float32ArrayType>(calculatedPath);
     REQUIRE(exemplar.getNumberOfComponents() == 3);
     REQUIRE(calculated.getNumberOfComponents() == 3);
-    REQUIRE(exemplar.getNumberOfTuples() == calculated.getNumberOfTuples());
+    REQUIRE(RequireTupleCount(exemplar.getNumberOfTuples()) == RequireTupleCount(calculated.getNumberOfTuples()));
     usize equalFeatures = 0;
     usize mirroredFeatures = 0;
-    for(usize feature = 0; feature < calculated.getNumberOfTuples(); feature++)
+    for(usize feature = 0; feature < RequireTupleCount(calculated.getNumberOfTuples()); feature++)
     {
       CAPTURE(feature);
       const usize offset = 3 * feature;
@@ -179,7 +179,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Geometry cell tuple count",
   Arguments args;
   args.insertOrAssign(FilterType::k_SelectedImageGeometryPath_Key, std::make_any<DataPath>(DataPath({"Grid"})));
   args.insertOrAssign(FilterType::k_CellFeatureIdsArrayPath_Key, std::make_any<DataPath>(inputPath));
-  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", ShapeType{2}, imageGeomPtr->getId());
+  auto* featureAMPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({2}), imageGeomPtr->getId());
   REQUIRE(featureAMPtr != nullptr);
   REQUIRE(DataArray<float32>::Create(dataStructure, "Centroids", std::make_shared<DataStore<float32>>(ShapeType{2}, ShapeType{3}, 0), featureAMPtr->getId()) != nullptr);
   args.insertOrAssign(FilterType::k_CentroidsArrayPath_Key, std::make_any<DataPath>(DataPath({"Grid", "Feature Data", "Centroids"})));
@@ -203,7 +203,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Cell Feature Ids requires 1
   imageGeomPtr->setDimensions({2, 1, 1});
   REQUIRE(imageGeomPtr->setSpacing({1.0F, 1.0F, 1.0F}).valid());
   REQUIRE(imageGeomPtr->setOrigin({0.0F, 0.0F, 0.0F}).valid());
-  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", {1, 1, 2}, imageGeomPtr->getId());
+  auto* cellDataPtr = AttributeMatrix::Create(dataStructure, "Cell Data", TupleShapeType({1, 1, 2}), imageGeomPtr->getId());
   REQUIRE(cellDataPtr != nullptr);
   imageGeomPtr->setCellData(*cellDataPtr);
   auto* featureIdsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Feature Ids", {1, 1, 2}, {2}, cellDataPtr->getId());
@@ -211,7 +211,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Cell Feature Ids requires 1
   (*featureIdsPtr)[1] = 0;
   (*featureIdsPtr)[2] = 2;
   (*featureIdsPtr)[3] = 0;
-  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", {3}, imageGeomPtr->getId());
+  auto* featureDataPtr = AttributeMatrix::Create(dataStructure, "Feature Data", TupleShapeType({3}), imageGeomPtr->getId());
   REQUIRE(featureDataPtr != nullptr);
   auto* centroidsPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {3}, {3}, featureDataPtr->getId());
   (*centroidsPtr)[3] = 0.5F;
@@ -278,13 +278,13 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Planar rectangle uses activ
   REQUIRE(geometryPtr->setSpacing(spacing[plane]).valid());
   REQUIRE(geometryPtr->setOrigin(origin[plane]).valid());
   const ShapeType shape = {dims[plane][2], dims[plane][1], dims[plane][0]};
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", shape, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType::FromStorage(shape), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(*cellsPtr);
   auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", shape, {1}, cellsPtr->getId());
   REQUIRE(idsPtr != nullptr);
   idsPtr->fill(1);
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2}, geometryPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}), geometryPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   auto* centersPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {2}, {3}, featuresPtr->getId());
   REQUIRE(centersPtr != nullptr);
@@ -357,7 +357,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Discrete grain preserves or
   const std::array<FloatVec3Type, 3> spacings = {{{2, 4, 8}, {8, 2, 4}, {4, 2, 8}}};
   REQUIRE(geometryPtr->setSpacing(spacings[transform]).valid());
   REQUIRE(geometryPtr->setOrigin({10, 20, 30}).valid());
-  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", {3, 3, 3}, geometryPtr->getId());
+  auto* cellsPtr = AttributeMatrix::Create(dataStructure, "Cells", TupleShapeType({3, 3, 3}), geometryPtr->getId());
   REQUIRE(cellsPtr != nullptr);
   geometryPtr->setCellData(*cellsPtr);
   auto* idsPtr = unit_test::CreateTestDataArray<int32>(dataStructure, "Ids", {3, 3, 3}, {1}, cellsPtr->getId());
@@ -387,7 +387,7 @@ TEST_CASE("OrientationAnalysis::ComputeShapesFilter: Discrete grain preserves or
       }
     }
   }
-  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", {2}, geometryPtr->getId());
+  auto* featuresPtr = AttributeMatrix::Create(dataStructure, "Features", TupleShapeType({2}), geometryPtr->getId());
   REQUIRE(featuresPtr != nullptr);
   auto* centersPtr = unit_test::CreateTestDataArray<float32>(dataStructure, "Centroids", {2}, {3}, featuresPtr->getId());
   REQUIRE(centersPtr != nullptr);

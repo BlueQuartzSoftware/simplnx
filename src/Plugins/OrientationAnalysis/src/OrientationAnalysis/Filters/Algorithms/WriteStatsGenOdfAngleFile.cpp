@@ -224,7 +224,12 @@ template <typename MaskT>
 Result<> ExecuteDirect(const Int32DataStoreType& phasesStore, const Float32DataStoreType& eulersStore, const DataStore<MaskT>* maskStore, const WriteStatsGenOdfAngleFileInputValues& inputValues,
                        const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = phasesStore.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(phasesStore.getNumberOfTuples(), "phases");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   const int32* phasesPtr = phasesStore.data();
   const float32* eulersPtr = eulersStore.data();
   const MaskT* maskPtr = maskStore == nullptr ? nullptr : maskStore->data();
@@ -282,7 +287,12 @@ template <typename MaskT>
 Result<> ExecuteScanline(const Int32AbstractDataStoreType& phasesStore, const Float32AbstractDataStoreType& eulersStore, const AbstractDataStore<MaskT>* maskStore,
                          const WriteStatsGenOdfAngleFileInputValues& inputValues, const IFilter::MessageHandler& messageHandler, const std::atomic_bool& shouldCancel)
 {
-  const usize totalPoints = phasesStore.getNumberOfTuples();
+  auto totalPointsResult = ResolveTupleCount(phasesStore.getNumberOfTuples(), "phases");
+  if(totalPointsResult.invalid())
+  {
+    return ConvertResult(std::move(totalPointsResult));
+  }
+  const usize totalPoints = totalPointsResult.value();
   auto phasesBuffer = std::make_unique<int32[]>(k_ChunkTuples);
   auto eulersBuffer = std::make_unique<float32[]>(k_ChunkTuples * k_EulerComponents);
   std::unique_ptr<MaskT[]> maskBuffer;

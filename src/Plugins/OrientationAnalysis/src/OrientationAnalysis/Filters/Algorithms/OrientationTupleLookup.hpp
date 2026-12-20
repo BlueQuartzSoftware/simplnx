@@ -151,9 +151,15 @@ template <typename T, usize Components>
 Result<> GatherLookupTuples(const AbstractDataStore<T>& store, nonstd::span<const int32> indexes, nonstd::span<usize> order, nonstd::span<T> gathered, nonstd::span<T> page,
                             const std::atomic_bool& shouldCancel, int32 errorCode, const DataPath& path, bool reuseOrder = false)
 {
+  auto storeTuplesResult = ResolveTupleCount(store.getNumberOfTuples(), "input array");
+  if(storeTuplesResult.invalid())
+  {
+    return ConvertResult(std::move(storeTuplesResult));
+  }
+  const usize storeTuples = storeTuplesResult.value();
   constexpr usize k_Maximum = (std::numeric_limits<usize>::max)();
   if(indexes.size() > k_Maximum / Components || gathered.size() < indexes.size() * Components || order.size() < indexes.size() || page.empty() || page.size() % Components != 0 ||
-     store.getNumberOfComponents() != Components || store.getNumberOfTuples() > k_Maximum / Components)
+     store.getNumberOfComponents() != Components || storeTuples > k_Maximum / Components)
   {
     return MakeErrorResult(
         errorCode, fmt::format("Orientation lookup array '{}' requires {} components and complete tuple buffers. Check the selected array and working buffer sizes.", path.toString(), Components));
@@ -164,10 +170,10 @@ Result<> GatherLookupTuples(const AbstractDataStore<T>& store, nonstd::span<cons
   {
     if(indexes[slot] > 0)
     {
-      if(static_cast<usize>(indexes[slot]) >= store.getNumberOfTuples())
+      if(static_cast<usize>(indexes[slot]) >= storeTuples)
       {
         return MakeErrorResult(errorCode, fmt::format("Orientation lookup array '{}' contains {} tuples, but requested tuple {} is outside [0, {}). Check the selected feature and phase arrays.",
-                                                      path.toString(), store.getNumberOfTuples(), indexes[slot], store.getNumberOfTuples()));
+                                                      path.toString(), storeTuples, indexes[slot], storeTuples));
       }
       if(!reuseOrder)
       {
@@ -194,7 +200,7 @@ Result<> GatherLookupTuples(const AbstractDataStore<T>& store, nonstd::span<cons
       {
         return result;
       }
-      const usize count = (std::min)(pageTuples, store.getNumberOfTuples() - first);
+      const usize count = (std::min)(pageTuples, storeTuples - first);
       result = MergeResults(std::move(result), store.copyIntoBuffer(first * Components, page.first(count * Components)));
       if(result.invalid())
       {

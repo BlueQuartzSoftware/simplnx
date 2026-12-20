@@ -366,14 +366,24 @@ Result<> ComputeGBCD::operator()()
     return ConvertResult(std::move(ioResult));
   }
 
-  usize totalPhases = crystalStructures.getNumberOfTuples();
+  auto totalPhasesResult = ResolveTupleCount(crystalStructures.getNumberOfTuples(), crystalStructures.getName());
+  if(totalPhasesResult.invalid())
+  {
+    return ConvertResult(std::move(totalPhasesResult));
+  }
+  const usize totalPhases = totalPhasesResult.value();
   std::vector<uint32> crystalStructuresCache(totalPhases);
   if(Result<> ioResult = crystalStructures.getDataStoreRef().copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), totalPhases)); ioResult.invalid())
   {
     return ConvertResult(std::move(ioResult));
   }
   const std::vector<ebsdlib::LaueOps::Pointer> orientationOps = ebsdlib::LaueOps::GetAllOrientationOps();
-  usize totalFaces = faceLabels.getNumberOfTuples();
+  auto totalFacesResult = ResolveTupleCount(faceLabels.getNumberOfTuples(), faceLabels.getName());
+  if(totalFacesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFacesResult));
+  }
+  const usize totalFaces = totalFacesResult.value();
   usize triangleChunkSize = 50000;
 
   triangleChunkSize = std::min(totalFaces, triangleChunkSize);

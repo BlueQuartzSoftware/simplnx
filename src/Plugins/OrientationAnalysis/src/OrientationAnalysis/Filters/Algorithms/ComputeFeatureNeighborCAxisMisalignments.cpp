@@ -25,7 +25,12 @@ ComputeFeatureNeighborCAxisMisalignments::ComputeFeatureNeighborCAxisMisalignmen
 Result<> ComputeFeatureNeighborCAxisMisalignments::operator()()
 {
   const auto& crystalStructuresStoreRef = m_DataStructure.getDataRefAs<UInt32ArrayType>(m_InputValues->crystal_structures_array_path).getDataStoreRef();
-  const usize numCrystalStructures = crystalStructuresStoreRef.getNumberOfTuples();
+  auto numCrystalStructuresResult = ResolveTupleCount(crystalStructuresStoreRef.getNumberOfTuples(), "crystal structures");
+  if(numCrystalStructuresResult.invalid())
+  {
+    return ConvertResult(std::move(numCrystalStructuresResult));
+  }
+  const usize numCrystalStructures = numCrystalStructuresResult.value();
   std::vector<uint32> crystalStructuresCache(numCrystalStructures);
   if(Result<> ioResult = crystalStructuresStoreRef.copyIntoBuffer(0, nonstd::span<uint32>(crystalStructuresCache.data(), numCrystalStructures)); ioResult.invalid())
   {
@@ -55,7 +60,12 @@ Result<> ComputeFeatureNeighborCAxisMisalignments::operator()()
 
   // The neighbor traversal accesses feature data in random order.
   const auto& featurePhasesStoreRef = m_DataStructure.getDataRefAs<Int32ArrayType>(m_InputValues->feature_phases_array_path).getDataStoreRef();
-  const usize totalFeatures = featurePhasesStoreRef.getNumberOfTuples();
+  auto totalFeaturesResult = ResolveTupleCount(featurePhasesStoreRef.getNumberOfTuples(), "feature phases");
+  if(totalFeaturesResult.invalid())
+  {
+    return ConvertResult(std::move(totalFeaturesResult));
+  }
+  const usize totalFeatures = totalFeaturesResult.value();
   std::vector<int32> featurePhasesCache(totalFeatures);
   if(Result<> ioResult = featurePhasesStoreRef.copyIntoBuffer(0, nonstd::span<int32>(featurePhasesCache.data(), totalFeatures)); ioResult.invalid())
   {
