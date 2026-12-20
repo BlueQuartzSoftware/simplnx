@@ -28,7 +28,7 @@ namespace nx::core::sampling
 [[nodiscard]] inline Result<> FindActiveFeatures(const DataStructure& dataStructure, const DataPath& destFeatureAttributeMatrixPath, const DataPath& featureIdsArrayPath,
                                                  const DataPath& destFeatureIdsArrayPath, std::vector<bool>& activeObjects, const std::atomic_bool& shouldCancel)
 {
-  const usize totalFeatures = dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples();
+  const usize totalFeatures = RequireTupleCount(dataStructure.getDataRefAs<AttributeMatrix>(destFeatureAttributeMatrixPath).getNumberOfTuples());
   if(0 == totalFeatures)
   {
     return MakeErrorResult(-600, "The number of Features is 0 and should be greater than 0");
@@ -36,7 +36,7 @@ namespace nx::core::sampling
 
   const auto& destFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(destFeatureIdsArrayPath).getDataStoreRef();
   activeObjects.assign(totalFeatures, false);
-  const usize totalPoints = destFeatureIds.getNumberOfTuples();
+  const usize totalPoints = RequireTupleCount(destFeatureIds.getNumberOfTuples());
   constexpr usize k_BatchSize = 40000;
   std::vector<int32> batch(std::min(k_BatchSize, totalPoints));
   for(usize offset = 0; offset < totalPoints;)
@@ -117,10 +117,10 @@ inline Result<> RenumberFeatures(DataStructure& dataStructure, const DataPath& n
 {
   const auto& destImageGeom = dataStructure.getDataRefAs<ImageGeom>(newGeomPath);
   const auto& destFeatureIds = dataStructure.getDataRefAs<Int32ArrayType>(destFeatureIdsArrayPath);
-  if(destImageGeom.getNumberOfCells() != destFeatureIds.getNumberOfTuples())
+  if(destImageGeom.getNumberOfCells() != RequireTupleCount(destFeatureIds.getNumberOfTuples()))
   {
     return MakeErrorResult(-606, fmt::format("Image geometry '{}' has {} cells, but destination Feature Ids array '{}' has {} tuples. Provide one Feature Ids tuple per image cell.",
-                                             newGeomPath.toString(), destImageGeom.getNumberOfCells(), destFeatureIdsArrayPath.toString(), destFeatureIds.getNumberOfTuples()));
+                                             newGeomPath.toString(), destImageGeom.getNumberOfCells(), destFeatureIdsArrayPath.toString(), RequireTupleCount(destFeatureIds.getNumberOfTuples())));
   }
   return RenumberFeatures(dataStructure, destCellFeatAttributeMatrixPath, featureIdsArrayPath, destFeatureIdsArrayPath, messageHandler, shouldCancel);
 }

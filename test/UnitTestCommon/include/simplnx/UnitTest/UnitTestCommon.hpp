@@ -664,10 +664,10 @@ template <typename T>
 Result<FloatArrayComparison<T>> EvaluateFloatArraysWithNans(const DataArray<T>& exemplaryArray, const DataArray<T>& generatedArray, const T& epsilon, bool checkNans)
 {
   static_assert(std::is_floating_point_v<T>);
-  if(exemplaryArray.getNumberOfTuples() != generatedArray.getNumberOfTuples())
+  if(RequireTupleCount(exemplaryArray.getNumberOfTuples()) != RequireTupleCount(generatedArray.getNumberOfTuples()))
   {
-    return MakeErrorResult<FloatArrayComparison<T>>(
-        -90051, fmt::format("Floating-array comparison requires equal tuple counts: exemplar {}, computed {}.", exemplaryArray.getNumberOfTuples(), generatedArray.getNumberOfTuples()));
+    return MakeErrorResult<FloatArrayComparison<T>>(-90051, fmt::format("Floating-array comparison requires equal tuple counts: exemplar {}, computed {}.",
+                                                                        RequireTupleCount(exemplaryArray.getNumberOfTuples()), RequireTupleCount(generatedArray.getNumberOfTuples())));
   }
   if(exemplaryArray.getNumberOfComponents() != generatedArray.getNumberOfComponents())
   {

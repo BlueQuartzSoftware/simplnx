@@ -112,7 +112,7 @@ usize INodeGeometry1D::getNumberOfCells() const
 usize INodeGeometry1D::getNumberOfEdges() const
 {
   const auto* edgesPtr = getEdges();
-  return edgesPtr == nullptr ? 0 : edgesPtr->getNumberOfTuples();
+  return edgesPtr == nullptr ? 0 : RequireTupleCount(edgesPtr->getNumberOfTuples());
 }
 
 void INodeGeometry1D::setEdgePointIds(usize edgeId, nonstd::span<usize> vertexIds)
@@ -346,7 +346,7 @@ Result<> INodeGeometry1D::validate() const
   {
     return result;
   }
-  usize amNumTuples = amPtr->getNumberOfTuples();
+  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
 
   if(numTuples != amNumTuples)
   {

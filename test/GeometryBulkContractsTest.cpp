@@ -244,9 +244,9 @@ void RequireLists(const INodeGeometry1D::ElementDynamicListType* listsPtr, const
 void RequireTopology(const UInt64ArrayType* arrayPtr, const std::set<std::vector<uint64>>& expected)
 {
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getNumberOfTuples() == expected.size());
+  REQUIRE(RequireTupleCount(arrayPtr->getNumberOfTuples()) == expected.size());
   std::set<std::vector<uint64>> actual;
-  for(usize tupleIndex = 0; tupleIndex < arrayPtr->getNumberOfTuples(); ++tupleIndex)
+  for(usize tupleIndex = 0; tupleIndex < RequireTupleCount(arrayPtr->getNumberOfTuples()); ++tupleIndex)
   {
     std::vector<uint64> record(arrayPtr->getNumberOfComponents());
     for(usize componentIndex = 0; componentIndex < record.size(); ++componentIndex)
@@ -309,7 +309,7 @@ TEST_CASE("Geometry list resize preserves resident failures and context", "[simp
     REQUIRE(arrayPtr != nullptr);
     geometryPtr->setVertices(*arrayPtr);
     result = geometryPtr->resizeVertexList(k_TargetTuples);
-    CHECK(store->getTupleShape() == ShapeType{2});
+    CHECK(store->getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(store->getSize() == 6);
     for(usize valueIndex = 0; valueIndex < store->getSize(); ++valueIndex)
     {
@@ -346,7 +346,7 @@ TEST_CASE("Geometry list resize preserves resident failures and context", "[simp
       geometryPtr->setPolyhedraList(*arrayPtr);
       result = geometryPtr->resizePolyhedraList(k_TargetTuples);
     }
-    CHECK(store->getTupleShape() == ShapeType{2});
+    CHECK(store->getTupleShape().copyDimensions() == ShapeType{2});
     REQUIRE(store->getSize() == 2 * components);
     for(usize valueIndex = 0; valueIndex < store->getSize(); ++valueIndex)
     {
@@ -457,7 +457,7 @@ TEST_CASE("Geometry extraction clears cached IDs after output-resize failures", 
     REQUIRE(outputPtr != nullptr);
     auto* mutableOutputPtr = dataStructure.getDataAs<UInt64ArrayType>(outputPtr->getId());
     REQUIRE(mutableOutputPtr != nullptr);
-    auto store = std::make_shared<FailingResidentStore<uint64>>(outputPtr->getTupleShape(), outputPtr->getComponentShape(), uint64{77});
+    auto store = std::make_shared<FailingResidentStore<uint64>>(outputPtr->getTupleShape().copyDimensions(), outputPtr->getComponentShape(), uint64{77});
     store->reject_resize = true;
     auto setDataStoreResult3 = mutableOutputPtr->setDataStore(store);
     SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult3);
@@ -478,7 +478,7 @@ TEST_CASE("Geometry extraction clears cached IDs after output-resize failures", 
       REQUIRE(outputPtr != nullptr);
       auto* mutableOutputPtr = dataStructure.getDataAs<UInt64ArrayType>(outputPtr->getId());
       REQUIRE(mutableOutputPtr != nullptr);
-      auto store = std::make_shared<FailingResidentStore<uint64>>(outputPtr->getTupleShape(), outputPtr->getComponentShape(), uint64{77});
+      auto store = std::make_shared<FailingResidentStore<uint64>>(outputPtr->getTupleShape().copyDimensions(), outputPtr->getComponentShape(), uint64{77});
       store->reject_resize = true;
       auto setDataStoreResult2 = mutableOutputPtr->setDataStore(store);
       SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult2);
@@ -547,7 +547,7 @@ TEST_CASE("RectGrid element sizes return bulk failures and clear cached IDs", "[
     CAPTURE(failingWrite);
     auto* sizesPtr = dataStructure.getDataAs<Float32ArrayType>(unit_test::RequireValue(geometryPtr->getElementSizesId()));
     REQUIRE(sizesPtr != nullptr);
-    auto store = std::make_shared<FailingResidentStore<float32>>(sizesPtr->getTupleShape(), sizesPtr->getComponentShape(), -77.0F);
+    auto store = std::make_shared<FailingResidentStore<float32>>(sizesPtr->getTupleShape().copyDimensions(), sizesPtr->getComponentShape(), -77.0F);
     store->failing_write_call = failingWrite;
     auto setDataStoreResult = sizesPtr->setDataStore(store);
     SIMPLNX_RESULT_REQUIRE_VALID(setDataStoreResult);
@@ -613,11 +613,11 @@ TEST_CASE("GeometryUtilities computes triangle normals with float arithmetic", "
 
   REQUIRE(triangleGeomPtr->getVertices() == verticesPtr);
   REQUIRE(triangleGeomPtr->getFaces() == facesPtr);
-  REQUIRE(verticesPtr->getTupleShape() == ShapeType{6});
+  REQUIRE(verticesPtr->getTupleShape().copyDimensions() == ShapeType{6});
   REQUIRE(verticesPtr->getComponentShape() == ShapeType{3});
-  REQUIRE(facesPtr->getTupleShape() == ShapeType{4});
+  REQUIRE(facesPtr->getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(facesPtr->getComponentShape() == ShapeType{3});
-  REQUIRE(normalsPtr->getTupleShape() == ShapeType{4});
+  REQUIRE(normalsPtr->getTupleShape().copyDimensions() == ShapeType{4});
   REQUIRE(normalsPtr->getComponentShape() == ShapeType{3});
 
   std::array<float32, 18> actualVertices = {};

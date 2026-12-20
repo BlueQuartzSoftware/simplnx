@@ -344,35 +344,35 @@ TEST_CASE("StorageFormatPlan: factory preserves scalar and zero-dimension metada
 {
   auto emptyTuples = EmptyDataStore<uint64>::Create(ShapeType{}, ShapeType{3}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(emptyTuples);
-  REQUIRE(emptyTuples.value()->getTupleShape().empty());
+  REQUIRE(emptyTuples.value()->getTupleShape().copyDimensions().empty());
   REQUIRE(emptyTuples.value()->getComponentShape() == ShapeType{3});
-  REQUIRE(emptyTuples.value()->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(emptyTuples.value()->getNumberOfTuples()) == 1);
   REQUIRE(emptyTuples.value()->getNumberOfComponents() == 3);
   REQUIRE(emptyTuples.value()->getSize() == 3);
   REQUIRE(emptyTuples.value()->memoryUsage() == 3 * sizeof(uint64));
 
   auto emptyComponents = EmptyDataStore<uint64>::Create(ShapeType{3}, ShapeType{}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(emptyComponents);
-  REQUIRE(emptyComponents.value()->getTupleShape() == ShapeType{3});
+  REQUIRE(emptyComponents.value()->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(emptyComponents.value()->getComponentShape().empty());
-  REQUIRE(emptyComponents.value()->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(emptyComponents.value()->getNumberOfTuples()) == 3);
   REQUIRE(emptyComponents.value()->getNumberOfComponents() == 1);
   REQUIRE(emptyComponents.value()->getSize() == 3);
   REQUIRE(emptyComponents.value()->memoryUsage() == 3 * sizeof(uint64));
 
   auto scalar = EmptyDataStore<uint64>::Create(ShapeType{}, ShapeType{}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(scalar);
-  REQUIRE(scalar.value()->getTupleShape().empty());
+  REQUIRE(scalar.value()->getTupleShape().copyDimensions().empty());
   REQUIRE(scalar.value()->getComponentShape().empty());
-  REQUIRE(scalar.value()->getNumberOfTuples() == 1);
+  REQUIRE(RequireTupleCount(scalar.value()->getNumberOfTuples()) == 1);
   REQUIRE(scalar.value()->getNumberOfComponents() == 1);
   REQUIRE(scalar.value()->getSize() == 1);
   REQUIRE(scalar.value()->memoryUsage() == sizeof(uint64));
 
   auto zeroDimension = EmptyDataStore<uint64>::Create(ShapeType{4, 0, 8}, ShapeType{2}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(zeroDimension);
-  REQUIRE(zeroDimension.value()->getTupleShape() == ShapeType{4, 0, 8});
-  REQUIRE(zeroDimension.value()->getNumberOfTuples() == 0);
+  REQUIRE(zeroDimension.value()->getTupleShape().copyDimensions() == ShapeType{4, 0, 8});
+  REQUIRE(RequireTupleCount(zeroDimension.value()->getNumberOfTuples()) == 0);
   REQUIRE(zeroDimension.value()->getNumberOfComponents() == 2);
   REQUIRE(zeroDimension.value()->getSize() == 0);
   REQUIRE(zeroDimension.value()->memoryUsage() == 0);
@@ -380,7 +380,7 @@ TEST_CASE("StorageFormatPlan: factory preserves scalar and zero-dimension metada
   auto zeroComponentDimension = EmptyDataStore<uint64>::Create(ShapeType{3}, ShapeType{2, 0}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(zeroComponentDimension);
   REQUIRE(zeroComponentDimension.value()->getComponentShape() == ShapeType{2, 0});
-  REQUIRE(zeroComponentDimension.value()->getNumberOfTuples() == 3);
+  REQUIRE(RequireTupleCount(zeroComponentDimension.value()->getNumberOfTuples()) == 3);
   REQUIRE(zeroComponentDimension.value()->getNumberOfComponents() == 0);
   REQUIRE(zeroComponentDimension.value()->getSize() == 0);
   REQUIRE(zeroComponentDimension.value()->memoryUsage() == 0);
@@ -411,24 +411,24 @@ TEST_CASE("StorageFormatPlan: placeholder resize validates complete counts befor
   SIMPLNX_RESULT_REQUIRE_VALID(valueStore);
   auto valueOverflow = valueStore.value()->resizeTuples({maximum});
   REQUIRE(valueOverflow.invalid());
-  CHECK(valueStore.value()->getTupleShape() == ShapeType{3});
-  CHECK(valueStore.value()->getNumberOfTuples() == 3);
+  CHECK(valueStore.value()->getTupleShape().copyDimensions() == ShapeType{3});
+  CHECK(RequireTupleCount(valueStore.value()->getNumberOfTuples()) == 3);
   CHECK(valueStore.value()->getDataFormat().empty());
 
   auto byteStore = EmptyDataStore<uint64>::Create({3}, {1}, "");
   SIMPLNX_RESULT_REQUIRE_VALID(byteStore);
   auto byteOverflow = byteStore.value()->resizeTuples({maximum / sizeof(uint64) + 1});
   REQUIRE(byteOverflow.invalid());
-  CHECK(byteStore.value()->getTupleShape() == ShapeType{3});
-  CHECK(byteStore.value()->getNumberOfTuples() == 3);
+  CHECK(byteStore.value()->getTupleShape().copyDimensions() == ShapeType{3});
+  CHECK(RequireTupleCount(byteStore.value()->getNumberOfTuples()) == 3);
   CHECK(byteStore.value()->getDataFormat().empty());
 
   REQUIRE(byteStore.value()->resizeTuples({}).valid());
-  CHECK(byteStore.value()->getTupleShape().empty());
-  CHECK(byteStore.value()->getNumberOfTuples() == 1);
+  CHECK(byteStore.value()->getTupleShape().copyDimensions().empty());
+  CHECK(RequireTupleCount(byteStore.value()->getNumberOfTuples()) == 1);
   REQUIRE(byteStore.value()->resizeTuples({0}).valid());
-  CHECK(byteStore.value()->getTupleShape() == ShapeType{0});
-  CHECK(byteStore.value()->getNumberOfTuples() == 0);
+  CHECK(byteStore.value()->getTupleShape().copyDimensions() == ShapeType{0});
+  CHECK(RequireTupleCount(byteStore.value()->getNumberOfTuples()) == 0);
 }
 
 TEST_CASE("StorageFormatPlan: construction API is mandatory", "[StorageFormatPlan][T03]")
@@ -474,7 +474,7 @@ TEST_CASE("StorageFormatPlan: Empty conversion selects metadata without allocati
   REQUIRE(converted != nullptr);
   CHECK(converted->getStoreType() == IDataStore::StoreType::Empty);
   CHECK(converted->getDataFormat() == k_SelectedFormat.str());
-  CHECK(converted->getTupleShape() == ShapeType{3});
+  CHECK(converted->getTupleShape().copyDimensions() == ShapeType{3});
   CHECK(converted->getComponentShape() == ShapeType{1});
 }
 
@@ -509,7 +509,7 @@ TEST_CASE("StorageFormatPlan: import resolver receives 100 GB logical bytes from
   SIMPLNX_RESULT_REQUIRE_VALID(firstFetch);
   auto* sourceArrayPtr = firstFetch.value().getDataAs<UInt8ArrayType>(k_LargeArrayPath);
   REQUIRE(sourceArrayPtr != nullptr);
-  REQUIRE(sourceArrayPtr->getTupleShape() == ShapeType{static_cast<usize>(k_LogicalBytes)});
+  REQUIRE(sourceArrayPtr->getTupleShape().copyDimensions() == ShapeType{static_cast<usize>(k_LogicalBytes)});
   REQUIRE(sourceArrayPtr->getComponentShape() == ShapeType{1});
   REQUIRE(sourceArrayPtr->getIDataStore()->getStoreType() == IDataStore::StoreType::Empty);
   REQUIRE(sourceArrayPtr->getIDataStore()->getPlannedStoreType() == IDataStore::StoreType::OutOfCore);
@@ -612,7 +612,7 @@ void CheckImportPolicyArray(const DataStructure& dataStructure, const DataPath& 
   const auto* arrayPtr = dataStructure.getDataAs<Int32ArrayType>(path);
   REQUIRE(arrayPtr != nullptr);
   CHECK(dataStructure.getData(arrayPtr->getId()) == arrayPtr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{Count});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{Count});
   REQUIRE(arrayPtr->getComponentShape() == ShapeType{1});
   REQUIRE(arrayPtr->size() == Count);
   REQUIRE(arrayPtr->getIDataStore() != nullptr);

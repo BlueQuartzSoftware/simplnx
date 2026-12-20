@@ -244,7 +244,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Cancellation preserves a source read 
     for(usize index = 0; index < arrayCount; index++)
     {
       const DataPath path({name, "Cell Data", std::to_string(index)});
-      result = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, path).apply(ds, IDataAction::Mode::Execute);
+      result = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, path).apply(ds, IDataAction::Mode::Execute);
       SIMPLNX_RESULT_REQUIRE_VALID(result);
       if(std::string_view(name) == "Source")
       {
@@ -280,7 +280,7 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   {
     auto geometry = CreateImageGeometryAction(DataPath({name}), {2, 1, 1}, {0, 0, 0}, {1, 1, 1}, "Cell Data", IGeometry::LengthUnit::Micrometer).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(geometry);
-    auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({name, "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
+    auto array = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, DataPath({name, "Cell Data", "Marker"})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     REQUIRE_NOTHROW(ds.getDataRefAs<Int32ArrayType>(DataPath({name, "Cell Data", "Marker"})));
     auto& values = ds.getDataRefAs<Int32ArrayType>(DataPath({name, "Cell Data", "Marker"}));
@@ -302,14 +302,14 @@ TEST_CASE("simplnx::ImageGeometryResample: Prepared metadata stops copy", "[simp
   }
   SECTION("Rows to copy")
   {
-    auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {1}, DataPath({"Destination", "Cell Data", "Extra"})).apply(ds, IDataAction::Mode::Execute);
+    auto array = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {1}, DataPath({"Destination", "Cell Data", "Extra"})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     destination.setDimensions({1, usize{1} << 63, 1});
     expectedCode = -86231;
   }
   SECTION("Array value count")
   {
-    auto array = CreateArrayAction(DataType::int32, {1, 1, 2}, {16}, DataPath({"Destination", "Cell Data", "Extra"})).apply(ds, IDataAction::Mode::Execute);
+    auto array = CreateArrayAction(DataType::int32, TupleShapeType({1, 1, 2}), {16}, DataPath({"Destination", "Cell Data", "Extra"})).apply(ds, IDataAction::Mode::Execute);
     SIMPLNX_RESULT_REQUIRE_VALID(array);
     const auto* extraPtr = ds.getDataAs<Int32ArrayType>(DataPath({"Destination", "Cell Data", "Extra"}));
     REQUIRE(extraPtr != nullptr);

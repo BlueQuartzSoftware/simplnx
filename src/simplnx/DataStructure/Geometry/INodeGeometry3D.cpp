@@ -107,7 +107,7 @@ Result<> INodeGeometry3D::resizePolyhedraList(usize size)
 usize INodeGeometry3D::getNumberOfPolyhedra() const
 {
   const auto* polyhedraPtr = getPolyhedra();
-  return polyhedraPtr == nullptr ? 0 : polyhedraPtr->getNumberOfTuples();
+  return polyhedraPtr == nullptr ? 0 : RequireTupleCount(polyhedraPtr->getNumberOfTuples());
 }
 
 void INodeGeometry3D::setCellPointIds(usize cellId, nonstd::span<usize> vertexIds)
@@ -310,7 +310,7 @@ Result<> INodeGeometry3D::validate() const
   {
     return result;
   }
-  usize amNumTuples = amPtr->getNumberOfTuples();
+  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
 
   if(numTuples != amNumTuples)
   {

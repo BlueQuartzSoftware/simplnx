@@ -48,7 +48,8 @@ std::vector<int32> FindEulerCharacteristicValues(const TriangleGeom& triangleGeo
   std::vector<UniqueEdgesType> uniqueEdges(numRegions);
   std::vector<UniqueVertType> uniqueVerts(numRegions);
 
-  for(IGeometry::MeshIndexType tIdx = 0; tIdx < triangleList.getNumberOfTuples(); ++tIdx)
+  const usize tupleCount = RequireTupleCount(triangleList.getNumberOfTuples());
+  for(IGeometry::MeshIndexType tIdx = 0; tIdx < tupleCount; ++tIdx)
   {
     const usize offset = tIdx * k_NumVertsPerElem;
 

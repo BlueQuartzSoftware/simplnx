@@ -95,10 +95,10 @@ public:
       }
 
       usize offset = 0;
-      const auto numTuples = numNeighborsStore.getNumberOfTuples();
+      const auto numTuples = RequireTupleCount(numNeighborsStore.getNumberOfTuples());
       // The higher import layer selects out-of-core stores. This branch
       // materializes an in-memory ListStore.
-      auto listStorePtr = std::make_shared<ListStore<T>>(numNeighborsStore.getTupleShape());
+      auto listStorePtr = std::make_shared<ListStore<T>>(numNeighborsStore.getTupleShape().requireDimensions());
       AbstractListStore<T>& listStore = *listStorePtr.get();
       for(usize i = 0; i < numTuples; i++)
       {
@@ -199,8 +199,8 @@ public:
     }
     auto& numNeighborsStore = *numNeighborsResult.value();
 
-    const auto numTuples = numNeighborsStore.getNumberOfTuples();
-    const auto tupleShape = numNeighborsStore.getTupleShape();
+    const auto numTuples = RequireTupleCount(numNeighborsStore.getNumberOfTuples());
+    const auto tupleShape = numNeighborsStore.getTupleShape().requireDimensions();
 
     // The higher import layer selects out-of-core stores. This branch reads the
     // packed values and reconstructs an in-memory ListStore.

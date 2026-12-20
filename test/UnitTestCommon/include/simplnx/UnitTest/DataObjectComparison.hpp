@@ -31,7 +31,7 @@ inline bool CompareBaseGroup(const BaseGroup& exemplarObject, const BaseGroup& t
 
 inline bool CompareIArray(const IArray& exemplarObject, const IArray& testObject)
 {
-  return testObject.getTupleShape() == exemplarObject.getTupleShape() && testObject.getComponentShape() == exemplarObject.getComponentShape();
+  return testObject.getTupleShape().copyDimensions() == exemplarObject.getTupleShape().copyDimensions() && testObject.getComponentShape() == exemplarObject.getComponentShape();
 }
 
 inline bool CompareINeighborList(const INeighborList& exemplarObject, const INeighborList& testObject)
@@ -147,7 +147,7 @@ inline bool CompareStringArray(const StringArray& exemplarObject, const StringAr
 
 inline bool CompareAttributeMatrix(const AttributeMatrix& exemplarObject, const AttributeMatrix& testObject)
 {
-  if(testObject.getShape() != exemplarObject.getShape())
+  if(testObject.getShape().requireDimensions() != exemplarObject.getShape().requireDimensions())
   {
     return false;
   }

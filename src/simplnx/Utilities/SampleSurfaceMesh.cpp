@@ -221,7 +221,7 @@ struct SampleSurfaceMeshFunctor
                       const IFilter::MessageHandler& messageHandler)
   {
     const AbstractDataStore<T>& faceLabelsSM = dynamic_cast<const DataArray<T>&>(iFaceLabels).getDataStoreRef();
-    const usize numFaces = faceLabelsSM.getNumberOfTuples();
+    const usize numFaces = RequireTupleCount(faceLabelsSM.getNumberOfTuples());
 
     messageHandler.sendInfoMessage("Counting number of Features...");
 

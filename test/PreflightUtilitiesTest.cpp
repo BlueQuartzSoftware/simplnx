@@ -22,7 +22,7 @@ TEST_CASE("simplnx::AppendUnchangedAttributeMatricesWarning: reports source path
   REQUIRE(sourcePtr != nullptr);
   const auto* nestedPtr = DataGroup::Create(dataStructure, "Nested", sourcePtr->getId());
   REQUIRE(nestedPtr != nullptr);
-  const auto* selectedPtr = AttributeMatrix::Create(dataStructure, "Selected Features", {3}, sourcePtr->getId());
+  const auto* selectedPtr = AttributeMatrix::Create(dataStructure, "Selected Features", TupleShapeType({3}), sourcePtr->getId());
   REQUIRE(selectedPtr != nullptr);
   REQUIRE(dataStructure.setAdditionalParent(selectedPtr->getId(), nestedPtr->getId()));
 
@@ -32,8 +32,8 @@ TEST_CASE("simplnx::AppendUnchangedAttributeMatricesWarning: reports source path
 
   SECTION("Copied matrices appear in path order")
   {
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Other Features", {2}, nestedPtr->getId()) != nullptr);
-    REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble", {2}, sourcePtr->getId()) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Other Features", TupleShapeType({2}), nestedPtr->getId()) != nullptr);
+    REQUIRE(AttributeMatrix::Create(dataStructure, "Ensemble", TupleShapeType({2}), sourcePtr->getId()) != nullptr);
     AppendUnchangedAttributeMatricesWarning(dataStructure, {selectedPath, nestedPath, DataPath({"Source", "Ensemble"})}, {selectedPath}, "cropped geometry", result);
     REQUIRE(result.warnings().size() == 1);
     CHECK(result.warnings().front().code == -4041);
@@ -121,10 +121,10 @@ TEST_CASE("simplnx::PreflightGeometryTransformation: rejects renumbering Feature
   (*facesPtr)[2] = 2;
   geometryPtr->setVertices(*verticesPtr);
   geometryPtr->setFaceList(*facesPtr);
-  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", {1}, geometryPtr->getId());
+  auto* faceDataPtr = AttributeMatrix::Create(dataStructure, "FaceData", TupleShapeType({1}), geometryPtr->getId());
   REQUIRE(faceDataPtr != nullptr);
   geometryPtr->setFaceAttributeMatrix(*faceDataPtr);
-  REQUIRE(AttributeMatrix::Create(dataStructure, "FeatureData", {2}, geometryPtr->getId()) != nullptr);
+  REQUIRE(AttributeMatrix::Create(dataStructure, "FeatureData", TupleShapeType({2}), geometryPtr->getId()) != nullptr);
   if(idsKind == "StringArray")
   {
     REQUIRE(StringArray::CreateWithValues(dataStructure, "Ids", {1}, {"1"}, faceDataPtr->getId()) != nullptr);

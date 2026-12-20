@@ -839,7 +839,7 @@ TEST_CASE("ImageGeometryIO")
 
     auto cellDataShape = std::vector<usize>(dims.crbegin(), dims.crend());
 
-    REQUIRE(cellDataPtr->getShape() == cellDataShape);
+    REQUIRE(cellDataPtr->getShape().requireDimensions() == cellDataShape);
 
     unit_test::CheckArraysInheritTupleDims(newDataStructure);
   }
@@ -1042,7 +1042,7 @@ TEST_CASE("xdmf")
     item = realDistribution(generator);
   }
   auto* vertsPtr = DataArray<float32>::Create(dataStructure, "Verts", std::move(vertsDataStore), geomId);
-  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "VertexData", {k_NumVerts}, geomId);
+  auto* vertexDataPtr = AttributeMatrix::Create(dataStructure, "VertexData", TupleShapeType({k_NumVerts}), geomId);
   vertexGeomPtr->setVertexAttributeMatrix(*vertexDataPtr);
   vertexGeomPtr->setVertices(*vertsPtr);
   auto vertexAssociatedData = std::make_unique<DataStore<int32>>(k_NumVerts, 0);
@@ -2132,14 +2132,14 @@ TEST_CASE("H5 StringArray import without TupleDimensions uses the dataset size",
   SIMPLNX_RESULT_REQUIRE_VALID(loaded);
   auto* arrayPtr = loaded.value().getDataAs<StringArray>(DataPath({"Strings"}));
   REQUIRE(arrayPtr != nullptr);
-  REQUIRE(arrayPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(arrayPtr->getTupleShape().copyDimensions() == ShapeType{3});
   REQUIRE(arrayPtr->values() == std::vector<std::string>{"a", "b", "c"});
 
   auto metadata = dream3d::LoadDataStructureMetadata(filePath);
   SIMPLNX_RESULT_REQUIRE_VALID(metadata);
   auto* placeholderPtr = metadata.value().getDataAs<StringArray>(DataPath({"Strings"}));
   REQUIRE(placeholderPtr != nullptr);
-  REQUIRE(placeholderPtr->getTupleShape() == ShapeType{3});
+  REQUIRE(placeholderPtr->getTupleShape().copyDimensions() == ShapeType{3});
 }
 
 TEST_CASE("H5 StringArray import rejects an unreadable TupleDimensions attribute", "[simplnx][H5][StringStore]")

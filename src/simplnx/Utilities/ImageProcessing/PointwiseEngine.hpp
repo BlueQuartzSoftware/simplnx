@@ -277,8 +277,8 @@ Result<> ApplyPointwiseImpl(const AbstractDataStore<T>& inputStore, AbstractData
   const usize targetValues = std::max<usize>(1, options.target_scratch_bytes / k_BytesPerValue);
   Result<PointwiseBatchPlan> planResult =
       MakePointwiseBatchPlan(totalValues, targetValues,
-                             {{inputStore.getStoreType(), inputStore.getTupleShape(), inputStore.getNumberOfComponents(), "input"},
-                              {outputStore.getStoreType(), outputStore.getTupleShape(), outputStore.getNumberOfComponents(), "output", PointwiseEndpointLayout::Access::Write}});
+                             {{inputStore.getStoreType(), inputStore.getTupleShape().requireDimensions(), inputStore.getNumberOfComponents(), "input"},
+                              {outputStore.getStoreType(), outputStore.getTupleShape().requireDimensions(), outputStore.getNumberOfComponents(), "output", PointwiseEndpointLayout::Access::Write}});
   if(planResult.invalid())
   {
     return ConvertResult(std::move(planResult));

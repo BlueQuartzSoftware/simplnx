@@ -123,7 +123,7 @@ Result<> StringArrayIO::WriteData(DataStructureWriter& dataStructureWriter, cons
 
   // Tuple dimensions let metadata-only import create a placeholder without values.
   {
-    result = datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape());
+    result = datasetWriter.writeVectorAttribute<usize>(k_TupleDimsAttrName, stringArray.getTupleShape().copyDimensions());
     if(result.invalid())
     {
       return result;
@@ -150,7 +150,7 @@ Result<> StringArrayIO::finishImportingData(DataStructure& dataStructure, const 
   std::vector<std::string> strings = datasetReader.readAsVectorOfStrings();
   try
   {
-    auto stringStore = std::make_shared<StringStore>(std::move(strings), stringArrayPtr->getTupleShape());
+    auto stringStore = std::make_shared<StringStore>(std::move(strings), stringArrayPtr->getTupleShape().copyDimensions());
     stringArrayPtr->setStore(stringStore);
   } catch(const std::invalid_argument& error)
   {

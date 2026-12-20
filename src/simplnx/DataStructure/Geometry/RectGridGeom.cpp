@@ -100,7 +100,7 @@ Result<> ValidateBoundsArray(const Float32ArrayType* bounds, std::string_view ax
   {
     return {};
   }
-  const usize size = bounds->getNumberOfTuples();
+  const usize size = RequireTupleCount(bounds->getNumberOfTuples());
   if(size < 2)
   {
     return MakeErrorResult(-4006, fmt::format("RectGridGeom: {} bounds array must contain at least 2 values to define at least 1 cell, but {} value(s) provided.", axis, size));

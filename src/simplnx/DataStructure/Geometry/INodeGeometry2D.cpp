@@ -107,7 +107,7 @@ Result<> INodeGeometry2D::resizeFaceList(usize size)
 usize INodeGeometry2D::getNumberOfFaces() const
 {
   const auto* facesPtr = getFaces();
-  return facesPtr == nullptr ? 0 : facesPtr->getNumberOfTuples();
+  return facesPtr == nullptr ? 0 : RequireTupleCount(facesPtr->getNumberOfTuples());
 }
 
 void INodeGeometry2D::setFacePointIds(usize faceId, nonstd::span<usize> vertexIds)
@@ -299,7 +299,7 @@ Result<> INodeGeometry2D::validate() const
   {
     return result;
   }
-  usize amNumTuples = amPtr->getNumberOfTuples();
+  usize amNumTuples = RequireTupleCount(amPtr->getNumberOfTuples());
 
   if(numTuples != amNumTuples)
   {

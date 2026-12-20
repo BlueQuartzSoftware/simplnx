@@ -144,7 +144,7 @@ struct RefreshDataArrayStoreFunctor
 
     if(dataArrayPtr->getStoreType() == IDataStore::StoreType::Empty)
     {
-      auto plannedResult = data_store_utilities::CreatePlannedDataStore<T>(dataStructure, path, dataArrayPtr->getTupleShape(), dataArrayPtr->getComponentShape(), "");
+      auto plannedResult = data_store_utilities::CreatePlannedDataStore<T>(dataStructure, path, dataArrayPtr->getTupleShape().copyDimensions(), dataArrayPtr->getComponentShape(), "");
       if(plannedResult.invalid())
       {
         return ConvertResult(std::move(plannedResult));
@@ -165,7 +165,7 @@ struct RefreshDataArrayStoreFunctor
     Result<std::string> formatResult;
     try
     {
-      const auto bytes = CalculateStoreCopyBytes(dataArrayPtr->getTupleShape(), dataArrayPtr->getComponentShape(), sizeof(T));
+      const auto bytes = CalculateStoreCopyBytes(dataArrayPtr->getTupleShape().copyDimensions(), dataArrayPtr->getComponentShape(), sizeof(T));
       formatResult = ResolveNumericStorageFormat(dataStructure, path, GetDataType<T>(), bytes, "");
     } catch(const std::bad_alloc&)
     {
@@ -231,7 +231,7 @@ struct RefreshNeighborListStoreFunctor
   {
     auto& neighborList = dataStructure.getDataRefAs<NeighborList<T>>(path);
     // Tuple metadata supplies a lower-bound policy estimate without list reads.
-    const auto bytes = CalculateStoreCopyBytes(neighborList.getTupleShape(), ShapeType{1}, sizeof(T));
+    const auto bytes = CalculateStoreCopyBytes(neighborList.getTupleShape().copyDimensions(), ShapeType{1}, sizeof(T));
     const auto format = array_creation_utilities::ResolveStorageFormat(dataStructure, path, GetDataType<T>(), bytes, "");
     neighborList.setStore(std::shared_ptr<AbstractListStore<T>>(neighborList.getStore()->deepCopy(format)));
   }
@@ -275,13 +275,13 @@ Result<> Dream3dPreflightCache::RefreshStores(DataStructure& dataStructure)
       // same shape. Rebuild a materialized string store from its values.
       if(stringArrayPtr->isPlaceholder())
       {
-        stringArrayPtr->setStore(std::make_shared<EmptyStringStore>(stringArrayPtr->getTupleShape()));
+        stringArrayPtr->setStore(std::make_shared<EmptyStringStore>(stringArrayPtr->getTupleShape().copyDimensions()));
       }
       else
       {
         try
         {
-          stringArrayPtr->setStore(std::make_shared<StringStore>(stringArrayPtr->values(), stringArrayPtr->getTupleShape()));
+          stringArrayPtr->setStore(std::make_shared<StringStore>(stringArrayPtr->values(), stringArrayPtr->getTupleShape().copyDimensions()));
         } catch(const std::invalid_argument& error)
         {
           auto refreshResult = MakeErrorResult(-94131, fmt::format("Cannot refresh strings at '{}': {}. Reload the source with consistent tuple dimensions.", path.toString(), error.what()));

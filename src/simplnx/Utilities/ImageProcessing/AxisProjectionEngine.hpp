@@ -1683,10 +1683,10 @@ Result<> ApplyAxisProjection(const AbstractDataStore<TIn>& in, AbstractDataStore
   // engine callers.
   if constexpr(!ReduceFn::k_IsAssociative)
   {
-    if(in.getTupleShape().size() != 3)
+    if(in.getTupleShape().copyDimensions().size() != 3)
     {
-      return MakeErrorResult(-8344, fmt::format("Axis projection (median pencil) requires a 3-dimensional input tuple shape, but got rank {} for projection dimensions {}.", in.getTupleShape().size(),
-                                                string_utilities::FormatDimensions3D(dims)));
+      return MakeErrorResult(-8344, fmt::format("Axis projection (median pencil) requires a 3-dimensional input tuple shape, but got rank {} for projection dimensions {}.",
+                                                in.getTupleShape().copyDimensions().size(), string_utilities::FormatDimensions3D(dims)));
     }
   }
 

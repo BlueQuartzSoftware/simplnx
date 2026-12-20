@@ -86,7 +86,7 @@ struct BoolMaskCompare : public MaskCompare
   }
   usize getNumberOfTuples() const override
   {
-    return m_data_store.getNumberOfTuples();
+    return RequireTupleCount(m_data_store.getNumberOfTuples());
   }
   usize getNumberOfComponents() const override
   {
@@ -126,7 +126,7 @@ struct UInt8MaskCompare : public MaskCompare
   }
   usize getNumberOfTuples() const override
   {
-    return m_data_store.getNumberOfTuples();
+    return RequireTupleCount(m_data_store.getNumberOfTuples());
   }
   usize getNumberOfComponents() const override
   {
