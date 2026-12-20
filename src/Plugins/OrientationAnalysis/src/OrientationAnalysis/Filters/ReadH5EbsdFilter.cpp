@@ -385,15 +385,15 @@ IFilter::PreflightResult ReadH5EbsdFilter::preflightImpl(const DataStructure& /*
 
   // Now create the Ensemble arrays for the XTal Structures, Material Names and LatticeConstants
   cDims[0] = 1;
-  const usize ensembleCount = static_cast<usize>(numPhases + 1);
-  if(ensembleCount == 0)
+  const int32 phaseCount = numPhases;
+  if(phaseCount < 0)
   {
     return {.output_actions = MakeErrorResult<OutputActions>(
                 -67501, fmt::format("H5EBSD File: Number of phases is ZERO. This should not have happened. Please check the source data.", pReadH5EbsdFilterValue.input_file_path)),
             .output_values = std::move(preflightUpdatedValues)};
   }
 
-  tupleDims = TupleShapeType({ensembleCount});
+  tupleDims = TupleShapeType({static_cast<usize>(phaseCount) + 1});
   // Create the Ensemble AttributeMatrix
   {
     auto createDataGroupAction = std::make_unique<CreateAttributeMatrixAction>(pCellEnsembleAttributeMatrixNameValue, tupleDims);
