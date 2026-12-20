@@ -13,9 +13,9 @@ using namespace nx::core;
 
 namespace nx::core
 {
-CreateStringArrayAction::CreateStringArrayAction(const TupleShapeType& tDims, const DataPath& path, std::string initializeValue)
+CreateStringArrayAction::CreateStringArrayAction(TupleShapeType tDims, const DataPath& path, std::string initializeValue)
 : IDataCreationAction(path)
-, m_Dims(tDims)
+, m_Dims(std::move(tDims))
 , m_InitializeValue(std::move(initializeValue))
 {
 }

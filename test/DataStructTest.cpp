@@ -27,6 +27,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 #include "simplnx/Filter/Actions/CopyDataObjectExcludingAction.hpp"
+#include "simplnx/Filter/Actions/CreateArrayAction.hpp"
 #include "simplnx/UnitTest/RequireValue.hpp"
 #include "simplnx/UnitTest/UnitTestCommon.hpp"
 #include "simplnx/Utilities/DataArrayUtilities.hpp"
@@ -3536,7 +3537,12 @@ TEST_CASE("simplnx::DataStructure: tuple validation keeps every known count", "[
   auto* strings = StringArray::CreateWithStore(data, pending.getTargetName(), std::make_shared<PendingStringStore>());
   REQUIRE(strings != nullptr);
   CHECK_FALSE(strings->getElementCount().has_value());
+  CHECK_THROWS_AS(strings->empty(), std::logic_error);
+  CHECK_THROWS_AS(strings->size(), std::logic_error);
   CHECK_FALSE(data.getMemoryUsageEstimate().has_value());
+  const CreateArrayAction other(DataType::uint8, TupleShapeType({4}), {1}, DataPath({"Unrelated"}));
+  const auto preview = other.apply(data, IDataAction::Mode::Preflight);
+  SIMPLNX_RESULT_REQUIRE_VALID(preview);
   const auto json = data.exportHierarchyAsJson();
   CHECK(FindNode(json.at("objects"), "Pending").at("num_tuples").is_null());
   CHECK(FindNode(json.at("objects"), "Zero").at("num_tuples") == 0);

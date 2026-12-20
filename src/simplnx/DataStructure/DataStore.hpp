@@ -90,7 +90,7 @@ public:
    * @param componentShape Component dimensions in slowest-to-fastest order.
    * @param initValue Initial value retained for future growth; nullopt leaves initial elements unwritten.
    */
-  DataStore(ShapeType tupleShape, ShapeType componentShape, std::optional<T> initValue)
+  DataStore(const ShapeType& tupleShape, ShapeType componentShape, std::optional<T> initValue)
   : ParentType(initValue)
   , m_ComponentShape(std::move(componentShape))
   , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
@@ -115,7 +115,7 @@ public:
    * @param tupleShape Tuple dimensions in slowest-to-fastest order.
    * @param componentShape Component dimensions in slowest-to-fastest order.
    */
-  DataStore(std::unique_ptr<value_type[]> buffer, ShapeType tupleShape, ShapeType componentShape)
+  DataStore(std::unique_ptr<value_type[]> buffer, const ShapeType& tupleShape, ShapeType componentShape)
   : ParentType(GetMudflap<T>())
   , m_ComponentShape(std::move(componentShape))
   , m_TupleShape(TupleShapeType::FromStorage(tupleShape))

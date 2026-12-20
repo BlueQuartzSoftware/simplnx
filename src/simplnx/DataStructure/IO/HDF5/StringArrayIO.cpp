@@ -6,6 +6,7 @@
 #include "simplnx/DataStructure/StringArray.hpp"
 #include "simplnx/DataStructure/StringStore.hpp"
 
+#include "simplnx/Utilities/DataArrayUtilities.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/H5Support.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/DatasetIO.hpp"
 #include "simplnx/Utilities/Parsing/HDF5/IO/GroupIO.hpp"
@@ -91,7 +92,11 @@ Result<> StringArrayIO::readData(DataStructureReader& dataStructureReader, const
   StringArray* dataPtr = nullptr;
   if(useEmptyDataStore)
   {
-
+    auto count = ComputeDimensionProduct(tupleShape, dataArrayName, dimension_conversion::k_StringTupleOverflow);
+    if(count.invalid())
+    {
+      return ConvertResult(std::move(count));
+    }
     dataPtr = StringArray::CreateWithStore(dataStructureReader.getDataStructure(), dataArrayName, std::make_shared<EmptyStringStore>(tupleShape), importId, parentId);
   }
   else

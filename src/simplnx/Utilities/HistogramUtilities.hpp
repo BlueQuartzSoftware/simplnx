@@ -201,10 +201,13 @@ Result<> GenerateHistogramAtComponent(const AbstractDataStore<Type>& inputStore,
 
   const float32 increment = CalculateIncrement(rangeMinMax.first, rangeMinMax.second, numBins);
 
-  // Fill Bins
+  auto count = ResolveTupleCount(inputStore.getNumberOfTuples(), "histogram input");
+  if(count.invalid())
+  {
+    return ConvertResult(std::move(count));
+  }
+  const usize tupleCount = count.value();
   FillBinRanges(binRangesStore, rangeMinMax, numBins, increment);
-
-  const usize tupleCount = RequireTupleCount(inputStore.getNumberOfTuples());
   for(usize i = 0; i < tupleCount; i++)
   {
     if(shouldCancel)

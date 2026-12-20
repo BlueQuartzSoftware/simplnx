@@ -110,11 +110,11 @@ public:
   }
 
   /**
-   * @brief Clears the list store by setting the number of tuples to zero.
+   * @brief Retains the tuple shape. A placeholder has no list values to clear.
    */
   void clear() override
   {
-    m_TupleShape = TupleShapeType({0});
+    // No values are allocated.
   }
 
   /**
@@ -131,7 +131,7 @@ public:
    */
   usize getNumberOfLists() const override
   {
-    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
+    return RequireTupleCount(this->getNumberOfTuples());
   }
 
   /**
@@ -141,7 +141,7 @@ public:
    */
   usize size() const override
   {
-    return RequireTupleCount(m_TupleShape.getNumberOfTuples());
+    return RequireTupleCount(this->getNumberOfTuples());
   }
 
   /**
@@ -287,7 +287,7 @@ public:
     auto tupleDimsResult = datasetReader.readVectorAttribute<usize>("TupleDimensions");
     if(tupleDimsResult.invalid())
     {
-      clear();
+      m_TupleShape = TupleShapeType({0});
     }
     else
     {

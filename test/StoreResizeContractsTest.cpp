@@ -105,3 +105,22 @@ TEST_CASE("ListStore resize preserves initialized lists and rejects impossible l
     CHECK(store.getList(1) == std::vector<int32>{-4});
   }
 }
+
+TEST_CASE("simplnx::ListStore clearing values preserves row geometry", "[simplnx][StoreResizeContracts][TupleShape]")
+{
+  ListStore<int32> lists(ShapeType{2, 3});
+  lists.addEntry(0, 42);
+  lists.addEntry(5, 43);
+  SECTION("clear")
+  {
+    lists.clear();
+  }
+  SECTION("clearAllLists")
+  {
+    lists.clearAllLists();
+  }
+  REQUIRE(lists.getTupleShape().requireDimensions() == ShapeType{2, 3});
+  REQUIRE(lists.size() == 6);
+  CHECK(lists.getList(0).empty());
+  CHECK(lists.getList(5).empty());
+}

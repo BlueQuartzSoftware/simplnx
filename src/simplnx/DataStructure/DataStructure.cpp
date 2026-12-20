@@ -1361,13 +1361,13 @@ Result<ShapeComparison> DataStructure::validateNumberOfTuples(const std::vector<
   counts.reserve(dataPaths.size());
   for(const auto& dataPath : dataPaths)
   {
-    const auto* array = getDataAs<IArray>(dataPath);
-    if(array == nullptr)
+    const auto* arrayPtr = getDataAs<IArray>(dataPath);
+    if(arrayPtr == nullptr)
     {
       return MakeErrorResult<ShapeComparison>(TupleShapeType::k_InvalidArray,
                                               fmt::format("Only NeighborList, StringArray and DataArray can be validated for tuple counts. Check '{}'.", dataPath.toString()));
     }
-    counts.push_back(array->getNumberOfTuples());
+    counts.push_back(arrayPtr->getNumberOfTuples());
   }
   const auto comparison = CompareTupleCounts(counts);
   if(comparison == ShapeComparison::Different)
@@ -1543,7 +1543,7 @@ std::optional<uint64> DataStructure::getMemoryUsageEstimate() const
     {
       continue;
     }
-    if(const auto* array = dynamic_cast<const IArray*>(dataPtr.get()); array != nullptr && !array->getNumberOfTuples().has_value())
+    if(const auto* arrayPtr = dynamic_cast<const IArray*>(dataPtr.get()); arrayPtr != nullptr && !arrayPtr->getNumberOfTuples().has_value())
     {
       return std::nullopt;
     }

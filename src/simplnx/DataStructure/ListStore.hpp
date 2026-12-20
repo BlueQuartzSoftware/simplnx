@@ -296,8 +296,10 @@ public:
    */
   void clear() override
   {
-    m_TupleShape = TupleShapeType({0});
-    m_Array.clear();
+    for(auto& list : m_Array)
+    {
+      list.clear();
+    }
   }
 
   /**

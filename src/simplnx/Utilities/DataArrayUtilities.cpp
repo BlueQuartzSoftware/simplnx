@@ -426,22 +426,25 @@ Result<> ValidateFeatureIdsToFeatureAttributeMatrixIndexing(const DataStructure&
 {
   messageHandler.sendMessage(IFilter::ProgressMessageType{IFilter::ProgressMessageType::Type::Info, fmt::format("Validating range of values within input array '{}'...", featureIds.getName())});
 
-  usize numFeatures = 0;
-
-  // The source can be an AttributeMatrix or one feature-level array.
-  const auto* targetAttributeMatrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
-  if(nullptr != targetAttributeMatrixPtr)
+  const auto* matrixPtr = dataStructure.getDataAs<AttributeMatrix>(sourceDataPath);
+  const auto* arrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
+  if(matrixPtr == nullptr && arrayPtr == nullptr)
   {
-    numFeatures = RequireTupleCount(targetAttributeMatrixPtr->getNumberOfTuples());
+    return MakeErrorResult(TupleShapeType::k_InvalidArray, fmt::format("Select a feature Attribute Matrix or array at '{}'.", sourceDataPath.toString()));
   }
-  const auto* targetFeatureArrayPtr = dataStructure.getDataAs<IArray>(sourceDataPath);
-  if(nullptr != targetFeatureArrayPtr)
+  auto features = ResolveTupleCount(matrixPtr != nullptr ? matrixPtr->getNumberOfTuples() : arrayPtr->getNumberOfTuples(), sourceDataPath.toString());
+  if(features.invalid())
   {
-    numFeatures = RequireTupleCount(targetFeatureArrayPtr->getNumberOfTuples());
+    return ConvertResult(std::move(features));
   }
-
+  const usize numFeatures = features.value();
   const auto& featureIdsStore = featureIds.getDataStoreRef();
-  if(RequireTupleCount(featureIdsStore.getNumberOfTuples()) == 0)
+  auto featureIdCount = ResolveTupleCount(featureIdsStore.getNumberOfTuples(), featureIds.getName());
+  if(featureIdCount.invalid())
+  {
+    return ConvertResult(std::move(featureIdCount));
+  }
+  if(featureIdCount.value() == 0)
   {
     return {};
   }

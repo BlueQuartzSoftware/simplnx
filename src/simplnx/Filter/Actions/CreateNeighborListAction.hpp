@@ -25,7 +25,7 @@ class SIMPLNX_EXPORT CreateNeighborListAction : public IDataCreationAction
 public:
   CreateNeighborListAction() = delete;
 
-  CreateNeighborListAction(DataType type, const TupleShapeType& tupleShape, const DataPath& path, std::string dataFormat = "");
+  CreateNeighborListAction(DataType type, TupleShapeType tupleShape, const DataPath& path, std::string dataFormat = "");
 
   ~CreateNeighborListAction() noexcept override;
 

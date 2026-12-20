@@ -126,6 +126,20 @@ Result<> CreateRectGridGeometryAction::apply(DataStructure& dataStructure, Mode 
     return addGeometryPath(std::move(result));
   }
 
+  DimensionType dims = {m_NumXBoundTuples - 1, m_NumYBoundTuples - 1, m_NumZBoundTuples - 1};
+  if(m_ArrayHandlingType != ArrayHandlingType::Create)
+  {
+    dims = {RequireTupleCount(xBoundsPtr->getNumberOfTuples()) - 1, RequireTupleCount(yBoundsPtr->getNumberOfTuples()) - 1, RequireTupleCount(zBoundsPtr->getNumberOfTuples()) - 1};
+  }
+
+  // Cell AttributeMatrix tuple order is ZYX to match cell arrays.
+  const DimensionType reversedDims(dims.rbegin(), dims.rend());
+  auto cellShape = TupleShapeType::Create(reversedDims, getCreatedPath().createChildPath(m_CellDataName).toString());
+  if(cellShape.invalid())
+  {
+    return ConvertResult(std::move(cellShape));
+  }
+
   DataPath parentPath = getCreatedPath().getParent();
   if(!parentPath.empty())
   {
@@ -144,16 +158,8 @@ Result<> CreateRectGridGeometryAction::apply(DataStructure& dataStructure, Mode 
   {
     return MakeErrorResult(-5908, fmt::format("{}CreateRectGridGeometryAction: Failed to create RectGridGeometry:'{}'", k_Prefix, getCreatedPath().toString()));
   }
-  DimensionType dims = {m_NumXBoundTuples - 1, m_NumYBoundTuples - 1, m_NumZBoundTuples - 1};
-  if(m_ArrayHandlingType != ArrayHandlingType::Create)
-  {
-    dims = {RequireTupleCount(xBoundsPtr->getNumberOfTuples()) - 1, RequireTupleCount(yBoundsPtr->getNumberOfTuples()) - 1, RequireTupleCount(zBoundsPtr->getNumberOfTuples()) - 1};
-  }
   rectGridGeomPtr->setDimensions(dims);
-
-  // Cell AttributeMatrix tuple order is ZYX to match cell arrays.
-  const DimensionType reversedDims(dims.rbegin(), dims.rend());
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, TupleShapeType::FromStorage(reversedDims), rectGridGeomPtr->getId());
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, m_CellDataName, std::move(cellShape.value()), rectGridGeomPtr->getId());
   if(attributeMatrixPtr == nullptr)
   {
     return MakeErrorResult(-5909, fmt::format("{}CreateRectGridGeometryAction: Failed to create RectGridGeometry: '{}'", k_Prefix, getCreatedPath().createChildPath(m_CellDataName).toString()));

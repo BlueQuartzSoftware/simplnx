@@ -191,12 +191,12 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -82010, fmt::format("Precomputed transformation matrix must have a valid path. Invalid path given: '{}'", pComputedTransformationMatrixPath.toString()))};
     }
-    const auto totalElements = RequireTupleCount(precomputedMatrixPtr->getNumberOfTuples()) * precomputedMatrixPtr->getNumberOfComponents();
-    if(totalElements != 16)
+    const auto totalElements = precomputedMatrixPtr->getElementCount();
+    if(totalElements.has_value() && *totalElements != 16)
     {
       return {.output_actions = MakeErrorResult<OutputActions>(
                   -82019, fmt::format("Precomputed transformation matrix at path '{}' has {} total elements ({} tuples * {} components), but it MUST have 16 total elements.",
-                                      pComputedTransformationMatrixPath.toString(), totalElements, RequireTupleCount(precomputedMatrixPtr->getNumberOfTuples()),
+                                      pComputedTransformationMatrixPath.toString(), *totalElements, FormatTupleCount(precomputedMatrixPtr->getNumberOfTuples()),
                                       precomputedMatrixPtr->getNumberOfComponents()))};
     }
   }
@@ -312,11 +312,12 @@ IFilter::PreflightResult nx::core::PreflightGeometryTransformation(const DataStr
                                         featureIdsPath.toString()))};
       }
       const auto& featureIds = *featureIdsPtr;
-      if(RequireTupleCount(featureIds.getNumberOfTuples()) != *elementCount)
+      const auto count = featureIds.getNumberOfTuples();
+      if(count.has_value() && count->value != *elementCount)
       {
         return IFilter::MakePreflightErrorResult(
             -67454, fmt::format("**Feature Ids** DataArray '{}' has {} tuples, but the selected geometry '{}' has {} elements. Select an array with one tuple per element.", featureIdsPath.toString(),
-                                RequireTupleCount(featureIds.getNumberOfTuples()), pSelectedGeometryPathValue.toString(), *elementCount));
+                                count->value, pSelectedGeometryPathValue.toString(), *elementCount));
       }
     }
 

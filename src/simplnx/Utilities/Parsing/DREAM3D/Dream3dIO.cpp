@@ -1755,7 +1755,14 @@ Result<> ReadLegacyAttributeMatrix(DataStructure& dataStructure, const nx::core:
   ShapeType tDims = std::move(tDimsResult.value());
   auto reversedTDims = ShapeType(tDims.crbegin(), tDims.crend());
 
-  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, TupleShapeType::FromStorage(reversedTDims), parentId);
+  auto shape = reversedTDims.empty() ? Result<TupleShapeType>{TupleShapeType::Scalar()} : TupleShapeType::Create(reversedTDims, amName);
+  if(shape.invalid())
+  {
+    auto failure = ConvertResult(std::move(shape));
+    failure.warnings() = std::move(leadingWarnings);
+    return failure;
+  }
+  auto* attributeMatrixPtr = AttributeMatrix::Create(dataStructure, amName, std::move(shape.value()), parentId);
 
   std::vector<Result<>> daResults;
   if(importChildren)

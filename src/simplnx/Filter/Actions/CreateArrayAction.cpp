@@ -39,11 +39,11 @@ struct CreateArrayFunctor
 
 namespace nx::core
 {
-CreateArrayAction::CreateArrayAction(DataType type, const TupleShapeType& tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat, std::string fillValue,
+CreateArrayAction::CreateArrayAction(DataType type, TupleShapeType tDims, const std::vector<usize>& cDims, const DataPath& path, std::string dataFormat, std::string fillValue,
                                      std::optional<ShapeType> chunkShapeHint, DataStoreInitializationMode initializationMode)
 : IDataCreationAction(path)
 , m_Type(type)
-, m_Dims(tDims)
+, m_Dims(std::move(tDims))
 , m_CDims(cDims)
 , m_DataFormat(std::move(dataFormat))
 , m_FillValue(std::move(fillValue))

@@ -500,7 +500,7 @@ private:
   {
   };
 
-  EmptyDataStore(ValidatedConstruction /*unused*/, ShapeType tupleShape, ShapeType componentShape, usize componentCount, std::string dataFormat)
+  EmptyDataStore(ValidatedConstruction /*unused*/, const ShapeType& tupleShape, ShapeType componentShape, usize componentCount, std::string dataFormat)
   : m_ComponentShape(std::move(componentShape))
   , m_TupleShape(TupleShapeType::FromStorage(tupleShape))
   , m_NumComponents(componentCount)
